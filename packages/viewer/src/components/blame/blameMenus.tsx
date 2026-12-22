@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCommit, IconCopy, IconDiff, IconGitGraph, IconPullRequest, IconUser } from "@rae/design-system/icons";
-import type { GitBlameCommit, GitRequest } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCommit, IconCopy, IconDiff, IconGitGraph, IconPullRequest, IconUser } from "@pervidere/design-system/icons";
+import type { GitBlameCommit, GitRequest } from "@pervidere/schema";
 import { useAgent } from "../../lib/agent.ts";
 import { blameApplies, blameOn, closeCommitPopover, openCommitPopover, showCommitDiff, showCommitForLine, showCommitInGit, toggleBlame, withGitRefs } from "../../lib/blame.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";

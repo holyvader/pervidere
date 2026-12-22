@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@rae/design-system";
-import { IconAttachment, IconCheck, IconChevronRight, IconClose, IconQueued } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
+import { IconAttachment, IconCheck, IconChevronRight, IconClose, IconQueued } from "@pervidere/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { activitySummary, type ConversationEntry, turnFiles, type TurnFile } from "../../lib/conversationGroups.ts";
@@ -83,7 +83,7 @@ export function FileBadge({ f }: { f: TurnFile }) {
       type="button"
       data-menu=""
       data-change={KIND[f.status]}
-      className="rae-ai-badge"
+      className="pv-ai-badge"
       display="inline-flex"
       alignItems="center"
       gap="1"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent, Snapshot } from "@rae/schema";
+import type { AgentEvent, Snapshot } from "@pervidere/schema";
 import { followEnd, freshIds, freshOnScreen, INPUT_PAUSE_MS, isBurst, markPanelInput, mergeTick, nextActiveFile, panelBusy, PREVIEW_MAX, projectPath, TICK_MS, totalCost, userBusy } from "../src/lib/followClaude.ts";
 
 const tool = (name: string, summary: string): AgentEvent => ({ type: "tool", id: "t", name, summary });

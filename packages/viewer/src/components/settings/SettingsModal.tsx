@@ -23,8 +23,8 @@ import {
   useAppThemes,
   useDiagramPalette,
   useTextSize,
-} from "@rae/design-system";
-import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@rae/design-system/icons";
+} from "@pervidere/design-system";
+import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";

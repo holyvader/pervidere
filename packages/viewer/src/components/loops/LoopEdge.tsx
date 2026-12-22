@@ -1,4 +1,4 @@
-import type { LoopWhen } from "@rae/schema";
+import type { LoopWhen } from "@pervidere/schema";
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, getBezierPath, Position } from "@xyflow/react";
 import { memo } from "react";
 
@@ -24,9 +24,9 @@ function LoopEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, 
   } else [path, lx, ly] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`rae-loop-edge rae-loop-edge--${when}`} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className={`pv-loop-edge pv-loop-edge--${when}`} />
       <EdgeLabelRenderer>
-        <div className="rae-loop-chip nodrag nopan" data-when={when} {...(selected ? { "data-selected": "" } : {})} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}>
+        <div className="pv-loop-chip nodrag nopan" data-when={when} {...(selected ? { "data-selected": "" } : {})} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}>
           {data?.words}
           {data?.max ? (
             <>

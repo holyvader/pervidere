@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deleteFile } from "../src/codeNav.ts";
 
-const top = mkdtempSync(join(tmpdir(), "rae-del-"));
+const top = mkdtempSync(join(tmpdir(), "pv-del-"));
 afterAll(() => rmSync(top, { recursive: true, force: true }));
 const root = join(top, "app");
 const trash = join(top, "Trash");

@@ -2,10 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TerminalEvent, TerminalInfo } from "@rae/schema";
+import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
 import { closeTerminal, followTerminals, resizeTerminal, shellEnv, shellOf, stopAllTerminals, tail, terminalRequest } from "../src/terminal.ts";
 
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-term-")));
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-term-")));
 const post = (op: string, body: unknown, method = "POST", type = "application/json") => terminalRequest(op, method, type, async () => body);
 afterAll(stopAllTerminals);
 
@@ -71,10 +71,10 @@ describe("terminal", () => {
     expect(shellOf({ SHELL: "/bin/fish" }, "darwin")).toEqual(["/bin/fish", "-l"]);
     expect(shellOf({}, "darwin")).toEqual(["/bin/zsh", "-l"]);
     expect(shellOf({ SHELL: "/bin/bash" }, "linux")).toEqual(["/bin/bash"]);
-    const env = shellEnv({ HOME: "/h", NO_COLOR: "1", RAE_FAKE_AGENT: "1", ELECTRON_RUN_AS_NODE: "1" }, "/bin");
+    const env = shellEnv({ HOME: "/h", NO_COLOR: "1", PERVIDERE_FAKE_AGENT: "1", ELECTRON_RUN_AS_NODE: "1" }, "/bin");
     expect(env).toMatchObject({ HOME: "/h", PATH: "/bin", TERM: "xterm-256color", LANG: "en_US.UTF-8" });
     expect(Object.keys(env)).not.toContain("NO_COLOR");
-    expect(Object.keys(env)).not.toContain("RAE_FAKE_AGENT");
+    expect(Object.keys(env)).not.toContain("PERVIDERE_FAKE_AGENT");
     expect(Object.keys(env)).not.toContain("ELECTRON_RUN_AS_NODE");
   });
 

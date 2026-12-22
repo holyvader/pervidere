@@ -1,5 +1,5 @@
-import type { GraphNode } from "@rae/schema";
-import { Box, CodeToken, Eyebrow, Flex, Stack, TagChip, Text, Wrap } from "@rae/design-system";
+import type { GraphNode } from "@pervidere/schema";
+import { Box, CodeToken, Eyebrow, Flex, Stack, TagChip, Text, Wrap } from "@pervidere/design-system";
 import { useMemo } from "react";
 import { duration, renderingLabel } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
@@ -8,7 +8,7 @@ import { CODE_BOX } from "./codeBox.ts";
 import { NodeChip } from "./Relations.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
-import { IconCopy } from "@rae/design-system/icons";
+import { IconCopy } from "@pervidere/design-system/icons";
 import { routeEndpoints, summaryLine } from "../../graph/routeEndpoints.ts";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
 import { routeRequestsEntries } from "../views/endpointsMenu.tsx";
@@ -117,7 +117,7 @@ function RouteRequests({ node }: { node: GraphNode }) {
       <Eyebrow>Backend requests</Eyebrow>
       <button
         type="button"
-        className="rae-route-reqs"
+        className="pv-route-reqs"
         data-menu=""
         title="Show its endpoints: method, URL, where and when each runs, the call paths"
         onClick={() => showEndpoints(node.id)}

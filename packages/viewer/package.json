@@ -1,5 +1,5 @@
 {
-  "name": "@rae/viewer",
+  "name": "@pervidere/viewer",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -41,8 +41,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
-    "@rae/design-system": "workspace:*",
-    "@rae/schema": "workspace:*",
+    "@pervidere/design-system": "workspace:*",
+    "@pervidere/schema": "workspace:*",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^12.12.0",

@@ -21,7 +21,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 
 // ── Setup: the app, its scan, the viewer ─────────────────────────────────────────────────────────
-const app = realpathSync(mkdtempSync(join(tmpdir(), "rae-server-debug-")));
+const app = realpathSync(mkdtempSync(join(tmpdir(), "pervidere-server-debug-")));
 const files: Record<string, string> = {
   "package.json": JSON.stringify({ name: "server-debug-app", private: true, type: "module", scripts: { dev: `PORT=${appPort} node server.js` } }),
   "package-lock.json": "{}",
@@ -51,7 +51,7 @@ for (const [f, text] of Object.entries(files)) {
 }
 const snapshots = join(app, ".explorer/snapshots");
 execFileSync("bun", ["run", "scan", app, "--out", snapshots, "--no-merge"], { cwd: repo, stdio: "ignore" });
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
 const stop = () => {
   try {
     process.kill(-server.pid!, "SIGTERM");
@@ -78,7 +78,7 @@ const fail = async (why: string): Promise<never> => {
   process.exit(1);
 };
 const step = (s: string) => console.log(`✓ ${s}`);
-const statusText = () => page.locator(".rae-dbg__status").textContent();
+const statusText = () => page.locator(".pv-dbg__status").textContent();
 /** The dev script runs (with the debugger, or not) and printed its address (no request: it would pause). */
 const listening = async (debug: boolean) => {
   for (let i = 0; i < 100; i++) {
@@ -91,28 +91,28 @@ const listening = async (debug: boolean) => {
 const request = () => fetch(`http://localhost:${appPort}/`).then((r) => r.text(), (e) => `error ${e}`);
 
 await page.goto(url);
-await page.waitForFunction(() => (window as unknown as { __rae?: { getState(): { snapshot?: unknown } } }).__rae?.getState().snapshot, null, { timeout: 30_000 });
+await page.waitForFunction(() => (window as unknown as { __pv?: { getState(): { snapshot?: unknown } } }).__pv?.getState().snapshot, null, { timeout: 30_000 });
 
 // ── A breakpoint on the server's code ────────────────────────────────────────────────────────────
-type Dev = { __rae: { getState(): { setViewMode(v: string): void } }; __raeCode: { openCode(at: { file: string; line: number }): void } };
+type Dev = { __pv: { getState(): { setViewMode(v: string): void } }; __pvCode: { openCode(at: { file: string; line: number }): void } };
 await page.evaluate(() => {
   const w = window as unknown as Dev;
-  w.__rae.getState().setViewMode("code");
-  w.__raeCode.openCode({ file: "lib/users.js", line: 1 });
+  w.__pv.getState().setViewMode("code");
+  w.__pvCode.openCode({ file: "lib/users.js", line: 1 });
 });
-await page.locator(".cm-raeBpGutter").waitFor({ timeout: 10_000 }).catch(() => fail("no breakpoint gutter in the Code view"));
-const g = (await page.locator(".cm-raeBpGutter").boundingBox())!;
+await page.locator(".cm-pvBpGutter").waitFor({ timeout: 10_000 }).catch(() => fail("no breakpoint gutter in the Code view"));
+const g = (await page.locator(".cm-pvBpGutter").boundingBox())!;
 const n = (await page.locator(".cm-lineNumbers .cm-gutterElement", { hasText: /^3$/ }).boundingBox())!;
 await page.mouse.click(g.x + g.width / 2, n.y + n.height / 2);
-await page.locator('.cm-raeBp[data-kind="bp"]').waitFor({ timeout: 3000 }).catch(() => fail("no breakpoint mark after a click in the gutter"));
+await page.locator('.cm-pvBp[data-kind="bp"]').waitFor({ timeout: 3000 }).catch(() => fail("no breakpoint mark after a click in the gutter"));
 await page.keyboard.press("Control+j");
 await page.getByRole("tab", { name: /^Debug/ }).first().click();
-await page.locator(".rae-dbg__server").waitFor({ timeout: 5000 }).catch(() => fail("no server line in the Debug tab"));
+await page.locator(".pv-dbg__server").waitFor({ timeout: 5000 }).catch(() => fail("no server line in the Debug tab"));
 step("breakpoint set on lib/users.js:3; the Debug tab offers to debug the server");
 
 // ── Start dev with the debugger ──────────────────────────────────────────────────────────────────
-await page.locator(".rae-dbg__server button", { hasText: /with debugger/ }).click();
-await page.waitForFunction(() => /runs with the debugger/.test(document.querySelector(".rae-dbg__server")?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => fail("the server line doesn't say dev runs with the debugger"));
+await page.locator(".pv-dbg__server button", { hasText: /with debugger/ }).click();
+await page.waitForFunction(() => /runs with the debugger/.test(document.querySelector(".pv-dbg__server")?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => fail("the server line doesn't say dev runs with the debugger"));
 if (!(await page.getByRole("tab", { name: /^Debug/ }).first().getAttribute("aria-selected"))?.includes("true")) await fail("starting dev took the Debug tab away");
 await listening(true);
 step("Start dev with debugger: the Debug tab stays, dev runs with the debugger");
@@ -120,29 +120,29 @@ step("Start dev with debugger: the Debug tab stays, dev runs with the debugger")
 // ── A request pauses in getUser ──────────────────────────────────────────────────────────────────
 // (the request answers once resumed: not awaited now)
 const answered = request();
-await page.waitForFunction(() => /Server paused on a breakpoint in getUser \(users\.js:3\)/.test(document.querySelector(".rae-dbg__status")?.textContent ?? ""), null, { timeout: 15_000 }).catch(async () => fail(`no server pause shown (status: ${await statusText()})`));
+await page.waitForFunction(() => /Server paused on a breakpoint in getUser \(users\.js:3\)/.test(document.querySelector(".pv-dbg__status")?.textContent ?? ""), null, { timeout: 15_000 }).catch(async () => fail(`no server pause shown (status: ${await statusText()})`));
 await page.getByText(/^id$/).first().waitFor({ timeout: 3000 }).catch(() => fail("Scope doesn't show id"));
 step("a request pauses: Server paused on a breakpoint in getUser (users.js:3), Scope shows id");
 
-const prompt = page.locator(".rae-dbg__prompt");
+const prompt = page.locator(".pv-dbg__prompt");
 await prompt.click();
 await page.keyboard.type("id * 10");
 await page.keyboard.press("Enter");
-await page.waitForFunction(() => /› id \* 10\s*10/.test(document.querySelector(".rae-dbg__log")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("the console didn't evaluate id * 10 in the paused frame"));
+await page.waitForFunction(() => /› id \* 10\s*10/.test(document.querySelector(".pv-dbg__log")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("the console didn't evaluate id * 10 in the paused frame"));
 step("the console evaluates in the server's paused frame");
 
-await page.locator(".rae-dbg__toolbar").click({ position: { x: 300, y: 10 } });
+await page.locator(".pv-dbg__toolbar").click({ position: { x: 300, y: 10 } });
 await page.keyboard.press("F10");
-await page.waitForFunction(() => /after a step in getUser \(users\.js:4\)/.test(document.querySelector(".rae-dbg__status")?.textContent ?? ""), null, { timeout: 5000 }).catch(async () => fail(`F10 didn't step to users.js:4 (status: ${await statusText()})`));
+await page.waitForFunction(() => /after a step in getUser \(users\.js:4\)/.test(document.querySelector(".pv-dbg__status")?.textContent ?? ""), null, { timeout: 5000 }).catch(async () => fail(`F10 didn't step to users.js:4 (status: ${await statusText()})`));
 await page.keyboard.press("F8");
 const body = await Promise.race([answered, Bun.sleep(8000).then(() => "timeout")]);
 if (body !== "Hello Ada") await fail(`the request didn't answer after F8 (${body})`);
-await page.waitForFunction(() => [...document.querySelectorAll(".rae-dbg__entry")].some((e) => e.querySelector(".rae-dbg__srvbadge") && /getUser\s*1/.test(e.textContent ?? "")), null, { timeout: 5000 }).catch(() => fail("no server console line with its badge"));
+await page.waitForFunction(() => [...document.querySelectorAll(".pv-dbg__entry")].some((e) => e.querySelector(".pv-dbg__srvbadge") && /getUser\s*1/.test(e.textContent ?? "")), null, { timeout: 5000 }).catch(() => fail("no server console line with its badge"));
 step("F10 steps, F8 resumes (the request answers); the server's console.log shows with its badge");
 
 // ── Restart without the debugger ─────────────────────────────────────────────────────────────────
-await page.locator(".rae-dbg__server button", { hasText: /without debugger/ }).click();
-await page.waitForFunction(() => /with debugger/.test(document.querySelector(".rae-dbg__server button")?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => fail("Restart without debugger didn't come back to the offer"));
+await page.locator(".pv-dbg__server button", { hasText: /without debugger/ }).click();
+await page.waitForFunction(() => /with debugger/.test(document.querySelector(".pv-dbg__server button")?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => fail("Restart without debugger didn't come back to the offer"));
 await listening(false);
 const plain = await Promise.race([request(), Bun.sleep(5000).then(() => "timeout")]);
 if (plain !== "Hello Ada") await fail(`with the debugger off the request still waits (${plain})`);

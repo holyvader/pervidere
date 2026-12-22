@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { openLinked } from "./follow.ts";
@@ -206,11 +206,11 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const pick = Math.min(at, Math.max(items.length - 1, 0));
   const placeholder = opened === "files" ? "Go to file…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
   return (
-    <div className="rae-codev__palette rae-quickopen" role="dialog" aria-label={placeholder}>
+    <div className="pv-codev__palette pv-quickopen" role="dialog" aria-label={placeholder}>
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- a picker opened by a key: typing goes there
         autoFocus
-        className="rae-codev__palette-input"
+        className="pv-codev__palette-input"
         placeholder={placeholder}
         value={typed}
         onChange={(e) => (setQuery(e.target.value), setAt(0))}
@@ -232,7 +232,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         }}
       />
       <div
-        className="rae-codev__palette-list"
+        className="pv-codev__palette-list"
         ref={list}
         role="listbox"
         // a right / middle press keeps the field's focus, so the picker is still there for the contextmenu event
@@ -246,23 +246,23 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
             role="option"
             aria-selected={i === pick}
             data-i={i}
-            className="rae-codev__palette-item"
+            className="pv-codev__palette-item"
             // before the input's blur closes the picker
             onMouseDown={(e) => (e.preventDefault(), e.button === 0 && it.run())}
             onContextMenu={(e) => (e.stopPropagation(), it.menu(outsidePalette(e)))}
             onMouseMove={() => i !== pick && setAt(i)}
           >
             {it.kind && <PaletteIcon kind={it.kind} />}
-            <span className="rae-codev__palette-label">
+            <span className="pv-codev__palette-label">
               <Marked text={it.label} q={query.trim()} at={it.marks?.name} />
             </span>
-            {it.detail && <span className="rae-codev__palette-detail">{it.marks ? <Marked text={it.detail} q="" at={it.marks.dir} /> : it.detail}</span>}
-            {it.note && <span className="rae-codev__palette-detail">{it.note}</span>}
-            {it.hint && <kbd className="rae-codev__palette-hint">{it.hint}</kbd>}
+            {it.detail && <span className="pv-codev__palette-detail">{it.marks ? <Marked text={it.detail} q="" at={it.marks.dir} /> : it.detail}</span>}
+            {it.note && <span className="pv-codev__palette-detail">{it.note}</span>}
+            {it.hint && <kbd className="pv-codev__palette-hint">{it.hint}</kbd>}
           </div>
         ))}
         {!items.length && (
-          <div className="rae-codev__palette-empty">
+          <div className="pv-codev__palette-empty">
             {palette === "commands" ? "No command matches" : palette === "routes" ? (routes.length ? "No route matches" : "This project has no routes") : palette === "line" ? (file ? "Type a line number" : "Open a file first") : palette === "symbols" ? (symbols.length ? "No symbol matches" : "This file declares no elements") : palette === "project" ? "No symbol matches" : palette === "recent" ? (recent.length > 1 ? "No recent file matches" : "The files you open are listed here") : "No file matches"}
           </div>
         )}
@@ -282,7 +282,7 @@ function outsidePalette(e: ReactMouseEvent): MouseEvent {
 function PaletteIcon({ kind }: { kind: GraphNode["kind"] }) {
   const Icon = KIND_META[kind].icon;
   return (
-    <span className="rae-codev__palette-icon" data-kind={kind} aria-hidden>
+    <span className="pv-codev__palette-icon" data-kind={kind} aria-hidden>
       <Icon size={14} />
     </span>
   );

@@ -1,4 +1,4 @@
-import type { MiddlewareMatcher } from "@rae/schema";
+import type { MiddlewareMatcher } from "@pervidere/schema";
 import { memberName, type N, unwrap, walk } from "../../extract/util.ts";
 import type { ExtractHooks } from "../extract.ts";
 

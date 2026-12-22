@@ -7,7 +7,7 @@ import { forgetFormatters, formatterFor, formatText, launchOf } from "../src/for
 const dirs: string[] = [];
 /** A git repository with these files (its root is where looking up stops). */
 const project = (files: Record<string, string>, outer?: Record<string, string>) => {
-  const top = mkdtempSync(join(tmpdir(), "rae-fmt-"));
+  const top = mkdtempSync(join(tmpdir(), "pv-fmt-"));
   dirs.push(top);
   const dir = join(top, "repo");
   mkdirSync(join(dir, ".git"), { recursive: true });

@@ -1,4 +1,4 @@
-import { Box } from "@rae/design-system";
+import { Box } from "@pervidere/design-system";
 import type { ComponentProps } from "react";
 
 /** A view's body inside its container: the container draws the edge, width and fold (R1). */

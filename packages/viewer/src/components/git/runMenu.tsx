@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCoverage, IconPlay } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCoverage, IconPlay } from "@pervidere/design-system/icons";
 import { runAll } from "../../lib/tests.ts";
 
 /** The window's Run button: a menu of the test runs that fit here. */

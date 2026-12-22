@@ -17,7 +17,7 @@ function Picture({ url, file, size, error }: { url?: string; file: string; size?
   const shown = dims?.url === url ? dims : undefined;
   return (
     <div
-      className="rae-imgprev"
+      className="pv-imgprev"
       aria-label={`Preview of ${file}`}
       onContextMenu={(e) =>
         openMenu(
@@ -31,9 +31,9 @@ function Picture({ url, file, size, error }: { url?: string; file: string; size?
         )
       }
     >
-      <div className="rae-imgprev__stage" data-actual={actual || undefined}>
+      <div className="pv-imgprev__stage" data-actual={actual || undefined}>
         {error ? (
-          <p className="rae-imgprev__note">Couldn't show {file}: {error}</p>
+          <p className="pv-imgprev__note">Couldn't show {file}: {error}</p>
         ) : url ? (
           <img
             src={url}
@@ -43,10 +43,10 @@ function Picture({ url, file, size, error }: { url?: string; file: string; size?
             onLoad={(e) => setDims({ url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           />
         ) : (
-          <p className="rae-imgprev__note">Reading {file}…</p>
+          <p className="pv-imgprev__note">Reading {file}…</p>
         )}
       </div>
-      <div className="rae-imgprev__info">
+      <div className="pv-imgprev__info">
         {[shown && `${shown.w} × ${shown.h}`, size !== undefined && formatBytes(size), actual ? "actual size" : "fitted"].filter(Boolean).join(" · ")}
       </div>
     </div>

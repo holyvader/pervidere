@@ -5,7 +5,7 @@
  * no project tabs in the top bar, and the page with no project open.
  * Sets itself up: a git copy of packages/fixtures/next-app ("web-app" 3.0.0) with the user's own
  * worktree (hotfix) and a ticket worktree (branch.<b>.raeissue = ACME-7), a plain copy of react-app
- * (no git), both scanned, and a dev server on PORT (default 5251) with RAE_WORKTREES_DIR in the temp folder.
+ * (no git), both scanned, and a dev server on PORT (default 5251) with PERVIDERE_WORKTREES_DIR in the temp folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/projects.ts [outDir]
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
@@ -20,7 +20,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-proj-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-proj-e2e-")));
 const web = join(tmp, "web");
 const hotfix = join(tmp, "web-hotfix");
 const ticket = join(tmp, "web-acme-7");
@@ -47,7 +47,7 @@ for (const dir of [notes, web]) execFileSync("bun", [join(repo, "packages/scanne
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads"), RAE_WORKTREES_DIR: worktrees },
+  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_WORKTREES_DIR: worktrees },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -94,7 +94,7 @@ const until = async (fn: () => Promise<boolean>, ms: number) => {
 await page.addInitScript(() => {
   if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
 });
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const root = () => store<string | undefined>("s.snapshot?.rootDir");
 const menu = page.locator("[role=menu]").last();
 async function menuText(target: ReturnType<Page["locator"]>, position?: { x: number; y: number }) {
@@ -111,8 +111,8 @@ const row = (dir: string) => panel.locator(`[data-proj-item][data-dir="${dir}"]`
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
-  if ((await root()) !== web) await page.evaluate((d) => (window as any).__raeProjects.read(d, {}), web);
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
+  if ((await root()) !== web) await page.evaluate((d) => (window as any).__pvProjects.read(d, {}), web);
   await until(async () => (await root()) === web, 20000);
   check((await root()) === web, `web is open (${await root()})`);
 
@@ -129,10 +129,10 @@ try {
   check((await header.innerText()).includes("2 worktrees"), "…and counts its 2 worktrees");
   check((await row(web).getAttribute("data-state")) === "screen" && ((await row(web).getAttribute("aria-label")) ?? "").startsWith("Main checkout, main"), `the main checkout row is on screen (${await row(web).getAttribute("aria-label")})`);
   const t = row(ticket);
-  check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".rae-proj__badge").innerText()) === "ACME-7" && (await t.locator(".rae-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
+  check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".pv-proj__badge").innerText()) === "ACME-7" && (await t.locator(".pv-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
   check((await t.innerText()).includes("ACME-7-fix-login"), "…its second line names the branch");
   const h = row(hotfix);
-  check((await h.locator(".rae-proj__badge").innerText()) === "Worktree" && (await h.innerText()).includes("1 changed"), "the user's own worktree: Worktree badge, 1 changed");
+  check((await h.locator(".pv-proj__badge").innerText()) === "Worktree" && (await h.innerText()).includes("1 changed"), "the user's own worktree: Worktree badge, 1 changed");
   const order = await panel.locator(`[data-proj-item][data-dir]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-dir")));
   check(order.indexOf(web) < order.indexOf(ticket) && order.indexOf(ticket) < order.indexOf(hotfix), "rows: main checkout, then the ticket, then other worktrees");
   check((await panel.getByRole("group", { name: "Folders without git" }).innerText()).includes("fixture-react-app"), "a folder without git is listed apart, by its package name");
@@ -151,7 +151,7 @@ try {
   // ── menus ────────────────────────────────────────────────────────────────────────────────────
   const tm = await menuText(t);
   check(tm.includes("Open ticket ACME-7") && tm.includes("Copy") && tm.includes("Ask Claude about this worktree") && tm.includes("Remove worktree…") && tm.includes("Remove worktree and branch…"), `ticket row menu (${tm.slice(0, 200)})`);
-  const bm = await menuText(t.locator(".rae-proj__badge"));
+  const bm = await menuText(t.locator(".pv-proj__badge"));
   check(bm.includes("Open ticket") && bm.includes("Copy key") && bm.includes("Unlink ticket"), `ticket badge menu (${bm})`);
   const gm = await menuText(header);
   check(gm.includes("Open main checkout") && gm.includes("New worktree…") && gm.includes("Prune missing worktrees") && gm.includes("Remove from list"), `repository header menu (${gm.slice(0, 200)})`);

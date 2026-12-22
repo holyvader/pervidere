@@ -1,5 +1,5 @@
-import type { GraphNode, ParamDef, PropDef } from "@rae/schema";
-import { Box, Button, CodeToken, Eyebrow, Stack, Text } from "@rae/design-system";
+import type { GraphNode, ParamDef, PropDef } from "@pervidere/schema";
+import { Box, Button, CodeToken, Eyebrow, Stack, Text } from "@pervidere/design-system";
 import { useState } from "react";
 import { otherProps, ownProps } from "../../lib/props.ts";
 import { SourceCode } from "../Code.tsx";

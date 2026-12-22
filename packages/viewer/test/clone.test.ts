@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { CloneHost, CloneRepo } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { CloneHost, CloneRepo } from "@pervidere/schema";
 import { cloneUrlOf, folderNameOf, updatedLabel, visibleRepos } from "../src/lib/cloneRepo.ts";
 import { cloneAreaMenuEntries, hostMenuEntries, repoMenuEntries } from "../src/components/clone/cloneMenus.tsx";
 import { areaMenuEntries, noProjectMenuEntries } from "../src/components/projects/projectsMenus.tsx";

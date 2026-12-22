@@ -1,5 +1,5 @@
-import { Box, chakra, Flex, Text, textPx } from "@rae/design-system";
-import type { SkillDef } from "@rae/schema";
+import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import type { SkillDef } from "@pervidere/schema";
 import { useEffect, useRef } from "react";
 import { openMenu } from "../menus/menuHost.ts";
 import { skillMenu } from "./conversationMenu.tsx";
@@ -33,14 +33,14 @@ export function SlashSkills({ skills, active, off, loading, onPick, onHover }: {
       <Text px="2.5" pb="1" fontSize={textPx(10.5)} fontWeight="semibold" color="fg.subtle" textTransform="uppercase" letterSpacing="0.04em">
         Skills
       </Text>
-      <Box ref={list} role="listbox" id="rae-slash-skills" aria-label="Skills" maxH="220px" overflowY="auto">
+      <Box ref={list} role="listbox" id="pv-slash-skills" aria-label="Skills" maxH="220px" overflowY="auto">
         {skills.map((s, i) => {
           const isOff = off.includes(s.name);
           return (
             <chakra.div
               key={`${s.source}:${s.name}`}
               role="option"
-              id={`rae-slash-${i}`}
+              id={`pv-slash-${i}`}
               data-index={i}
               aria-selected={i === active}
               display="flex"

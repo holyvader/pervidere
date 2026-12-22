@@ -7,6 +7,6 @@ import { parseChangelog, type Release, type ReleaseCommit } from "./whatsNew.ts"
  * lib/whatsNew.ts so its pure parts load under `bun test`.
  */
 
-export const APP_VERSION: string | undefined = typeof __RAE_APP_VERSION__ === "string" ? __RAE_APP_VERSION__ : undefined;
-export const RELEASE_COMMITS: ReleaseCommit[] = typeof __RAE_RELEASE_COMMITS__ === "object" && Array.isArray(__RAE_RELEASE_COMMITS__) ? __RAE_RELEASE_COMMITS__ : [];
+export const APP_VERSION: string | undefined = typeof __PERVIDERE_APP_VERSION__ === "string" ? __PERVIDERE_APP_VERSION__ : undefined;
+export const RELEASE_COMMITS: ReleaseCommit[] = typeof __PERVIDERE_RELEASE_COMMITS__ === "object" && Array.isArray(__PERVIDERE_RELEASE_COMMITS__) ? __PERVIDERE_RELEASE_COMMITS__ : [];
 export const RELEASES: Release[] = parseChangelog(changelogText);

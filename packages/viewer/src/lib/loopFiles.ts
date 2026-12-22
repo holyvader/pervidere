@@ -1,4 +1,4 @@
-import type { LibraryScope, LoopGraph, LoopList } from "@rae/schema";
+import type { LibraryScope, LoopGraph, LoopList } from "@pervidere/schema";
 import { create } from "zustand";
 import { loopVersion } from "./loopGraph.ts";
 

@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { isOutdated } from "./api.ts";
 import { isComparison } from "./diff.ts";
 import { diffRequestOf, read, wasUpdated } from "./projects.ts";

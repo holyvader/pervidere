@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconChevronLeft, IconChevronRight, IconClose, IconCodeDiff, IconCopy, IconDiff, IconSplit } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconChevronLeft, IconChevronRight, IconClose, IconCodeDiff, IconCopy, IconDiff, IconSplit } from "@pervidere/design-system/icons";
 import { type BaseWhere, allChangesSinceBase, baseDelta, changedOrder, closeBaseCompare, deltaText, diffInCode, fileDiffWithBase, goToChange, useBaseCompare } from "../../lib/baseCompare.ts";
 import { type ElementDelta, hunksOf } from "../../lib/baseDelta.ts";
 import type { DiffLine } from "../../lib/lineDiff.ts";

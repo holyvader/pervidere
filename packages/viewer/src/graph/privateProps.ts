@@ -1,4 +1,4 @@
-import type { GraphNode, ParamDef, Snapshot } from "@rae/schema";
+import type { GraphNode, ParamDef, Snapshot } from "@pervidere/schema";
 import type { GraphIndex } from "./relations.ts";
 
 /**

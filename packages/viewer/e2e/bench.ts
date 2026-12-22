@@ -2,7 +2,7 @@
  * Canvas performance with a big diagram: every node of a snapshot drawn, then pan and wheel-zoom
  * at the zoomed-out fit, at 0.5× and at 1×, timing frames (requestAnimationFrame intervals) in the page.
  * Prereq: a big snapshot (e2e/benchSnapshot.ts) and a dev server on it:
- *   RAE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
+ *   PERVIDERE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
  * Run: bun packages/viewer/e2e/bench.ts [chromium|webkit] [snapshot file] [screenshot dir]
  * Browser: PW_CHROMIUM_PATH=<chromium binary> for chromium; webkit from Playwright's install.
  */
@@ -32,16 +32,16 @@ await page.addInitScript(() => {
 // BENCH_CSS: extra CSS for experiments (what costs what)
 if (process.env.BENCH_CSS) await page.addInitScript((css) => addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: css }))), process.env.BENCH_CSS);
 await page.goto(url);
-await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 60000 });
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 60000 });
 await page.waitForTimeout(1000);
 
 const t0 = Date.now();
 await page.evaluate(() => {
-  const s = (window as any).__rae.getState();
+  const s = (window as any).__pv.getState();
   s.clear();
   s.addNodes(Object.keys(s.snapshot.nodes), { fit: true });
 });
-await page.waitForFunction(() => (window as any).__rae.getState().placed.length > 0, null, { timeout: 120000 });
+await page.waitForFunction(() => (window as any).__pv.getState().placed.length > 0, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
 const placeMs = Date.now() - t0;
 
@@ -51,7 +51,7 @@ const dom = () =>
     elements: document.querySelectorAll(".react-flow *").length,
     nodes: document.querySelectorAll(".react-flow__node").length,
     edges: document.querySelectorAll(".react-flow__edge").length,
-    labels: document.querySelectorAll(".rae-edge-label").length,
+    labels: document.querySelectorAll(".pv-edge-label").length,
     zoom: +(getComputedStyle(document.querySelector(".react-flow__viewport")!).transform.match(/matrix\(([^,]+)/)?.[1] ?? 1),
   }));
 

@@ -1,14 +1,14 @@
 {
-  "name": "@rae/scanner",
+  "name": "@pervidere/scanner",
   "private": true,
   "license": "MIT",
   "type": "module",
   "bin": {
-    "rae-scan": "./src/cli.ts"
+    "pervidere-scan": "./src/cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.332",
-    "@rae/schema": "workspace:*",
+    "@pervidere/schema": "workspace:*",
     "oxc-parser": "^0.156.0",
     "oxc-resolver": "^11.24.2",
     "typescript": "7.1.0-beta"

@@ -1,4 +1,4 @@
-import type { PreviewBox, PreviewMark, PreviewShotStep } from "@rae/schema";
+import type { PreviewBox, PreviewMark, PreviewShotStep } from "@pervidere/schema";
 
 /*
  * Live preview screenshots (the page's menu ▸ Screenshot, the bar's camera). The page is on another

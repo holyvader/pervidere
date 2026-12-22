@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { beforeLoad, canExit, canFlip, dropParked, exitWorkspace, flipWorkspace, isAway, useWorkspace } from "../src/lib/workspace.ts";
 import { useExplorer } from "../src/store.ts";

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import type { PortListener } from "@rae/schema";
+import type { PortListener } from "@pervidere/schema";
 
 /*
  * What listens on a TCP port, and ending it (the Scripts console's "free the port": a dev server

@@ -1,4 +1,4 @@
-import type { ApiCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@rae/schema";
+import type { ApiCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@pervidere/schema";
 import { contextOfCall, contextUses } from "../lib/contexts.ts";
 import type { GraphIndex } from "./relations.ts";
 

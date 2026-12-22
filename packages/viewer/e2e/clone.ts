@@ -1,6 +1,6 @@
 /**
  * Clone repository… end to end (G2), in Chromium against the Vite dev server on PORT (default 5606),
- * with the fake gh / glab (RAE_FAKE_HOST=1): github.com, gitlab.com, a self-hosted GitLab
+ * with the fake gh / glab (PERVIDERE_FAKE_HOST=1): github.com, gitlab.com, a self-hosted GitLab
  * (git.corp.test) and a GitHub Enterprise host whose sign-in expired (ghe.old.test). acme/shop on
  * github.com clones from a local bare repository (a file:// URL: no network). Steps: the palette's
  * Git: Clone…, the hosts and the signed-out host's hint, search, a host filter, keyboard selection,
@@ -21,7 +21,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-clone-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-clone-e2e-")));
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: gitEnv, stdio: "ignore" });
 // the "hosted" repository: the react-app fixture, committed, as a bare repository
@@ -70,7 +70,7 @@ writeFileSync(
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...gitEnv, RAE_SNAPSHOTS: snapshots, RAE_FAKE_HOST: "1", RAE_FAKE_HOST_FILE: world },
+  env: { ...gitEnv, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: world },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -135,7 +135,7 @@ try {
   await page.getByRole("tab", { name: "Projects" }).click();
   const panel = page.locator("[data-projects-panel]");
   await panel.waitFor({ timeout: 5000 });
-  const areaItems = await menuOf(panel.locator(".rae-proj__list"));
+  const areaItems = await menuOf(panel.locator(".pv-proj__list"));
   check(areaItems.includes("Clone repository…"), `the Projects panel's menu: ${areaItems.slice(0, 3).join(" · ")}`, `the Projects panel's menu should offer Clone repository…: ${areaItems.join(" · ")}`);
   await page.keyboard.press("Escape");
   check(await panel.getByRole("button", { name: "Clone repository…" }).isVisible(), "the Projects panel has a Clone repository… button", "the Projects panel should have a Clone repository… button");
@@ -144,17 +144,17 @@ try {
   await page.locator("body").click({ position: { x: 800, y: 400 } });
   await page.keyboard.press("Control+Shift+P");
   await page.keyboard.type("Git: Clone");
-  await page.locator(".rae-quickopen").getByText("Git: Clone…").first().click();
+  await page.locator(".pv-quickopen").getByText("Git: Clone…").first().click();
   const dialog = page.getByRole("dialog", { name: "Clone repository" });
   await dialog.waitFor({ timeout: 5000 }).then(() => ok("Git: Clone… opens the dialog"), () => fail("Git: Clone… should open the Clone repository dialog"));
   const rows = dialog.locator("[data-repo]");
   await rows.first().waitFor({ timeout: 10000 });
   check((await rows.count()) === 6, "every host's repositories are listed (6)", `expected 6 repositories, got ${await rows.count()}`);
   check((await rows.first().getAttribute("data-repo")) === "github.com/acme/shop", "newest first (acme/shop)", `the first row: ${await rows.first().getAttribute("data-repo")}`);
-  const chips = await dialog.locator(".rae-clone__host").allInnerTexts();
+  const chips = await dialog.locator(".pv-clone__host").allInnerTexts();
   check(["github.com", "gitlab.com", "git.corp.test", "ghe.old.test"].every((h) => chips.some((c) => c.includes(h))), `host chips: ${chips.map((c) => c.replace(/\s+/g, " ")).join(" | ")}`, `host chips should name every host: ${chips.join(" | ")}`);
-  check(await dialog.locator('.rae-clone__host[data-host="ghe.old.test"][data-state="signed-out"]').isVisible(), "the expired GitHub Enterprise host shows as signed out", "ghe.old.test should be signed out");
-  const notes = await dialog.locator(".rae-clone__note").allInnerTexts();
+  check(await dialog.locator('.pv-clone__host[data-host="ghe.old.test"][data-state="signed-out"]').isVisible(), "the expired GitHub Enterprise host shows as signed out", "ghe.old.test should be signed out");
+  const notes = await dialog.locator(".pv-clone__note").allInnerTexts();
   check(notes.some((n) => n.includes("gh auth login --hostname ghe.old.test")), "the signed-out host says how to sign in", `the note should say gh auth login --hostname ghe.old.test: ${notes.join(" | ")}`);
   await shot("clone-dialog.png");
 
@@ -164,13 +164,13 @@ try {
   await page.waitForTimeout(150);
   check((await rows.count()) === 1 && (await rows.first().getAttribute("data-repo")) === "git.corp.test/qt/ca/demo", "search by description finds the self-hosted GitLab project", `search "payments": ${await rows.count()} rows`);
   await search.fill("");
-  await dialog.locator('.rae-clone__host[data-host="git.corp.test"]').click();
+  await dialog.locator('.pv-clone__host[data-host="git.corp.test"]').click();
   check((await rows.count()) === 2, "the git.corp.test chip shows only its 2 projects", `git.corp.test filter: ${await rows.count()} rows`);
   await shot("clone-selfhosted.png");
-  const hostItems = await menuOf(dialog.locator('.rae-clone__host[data-host="git.corp.test"]'));
+  const hostItems = await menuOf(dialog.locator('.pv-clone__host[data-host="git.corp.test"]'));
   check(hostItems[0] === "Open git.corp.test" && hostItems.includes("Show all hosts"), `right-click on a host chip: ${hostItems.join(" · ")}`, `host chip menu: ${hostItems.join(" · ")}`);
   await page.keyboard.press("Escape");
-  await dialog.locator(".rae-clone__host").first().click();
+  await dialog.locator(".pv-clone__host").first().click();
 
   // ── keyboard: ↓ from the search box selects the first row; the folder name follows ───────────
   await search.focus();
@@ -239,7 +239,7 @@ try {
   await page.locator("body").click({ position: { x: 800, y: 400 } });
   await page.keyboard.press("Control+Shift+P");
   await page.keyboard.type("Git: Clone");
-  await page.locator(".rae-quickopen").getByText("Git: Clone…").first().click();
+  await page.locator(".pv-quickopen").getByText("Git: Clone…").first().click();
   await dialog.waitFor({ timeout: 5000 });
   await dialog.locator('[data-repo="github.com/acme/shop"]').click();
   check((await dialog.locator("[data-clone-parent]").inputValue()) === clones, "the destination folder is remembered", `parent: ${await dialog.locator("[data-clone-parent]").inputValue()}`);

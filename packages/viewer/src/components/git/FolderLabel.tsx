@@ -4,12 +4,12 @@
  * headers and the Changes view's rows (AC2) use it.
  */
 export function FolderLabel({ dir }: { dir: string }) {
-  if (!dir) return <span className="rae-allch__folder-tail">/</span>;
+  if (!dir) return <span className="pv-allch__folder-tail">/</span>;
   const cut = dir.lastIndexOf("/");
   return (
     <>
-      {cut > 0 && <span className="rae-allch__folder-head">{dir.slice(0, cut + 1)}</span>}
-      <span className="rae-allch__folder-tail">{dir.slice(cut + 1)}</span>
+      {cut > 0 && <span className="pv-allch__folder-head">{dir.slice(0, cut + 1)}</span>}
+      <span className="pv-allch__folder-tail">{dir.slice(cut + 1)}</span>
     </>
   );
 }

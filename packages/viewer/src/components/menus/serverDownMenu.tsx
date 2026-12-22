@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCopy, IconRescan } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCopy, IconRescan } from "@pervidere/design-system/icons";
 import { checkServer } from "../../lib/serverLink.ts";
 import { copyText } from "./elementMenu.tsx";
 

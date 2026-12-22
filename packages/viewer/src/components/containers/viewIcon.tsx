@@ -1,4 +1,4 @@
-import { IconAgent, IconDetails, IconDiff, IconFiles, IconSearch } from "@rae/design-system/icons";
+import { IconAgent, IconDetails, IconDiff, IconFiles, IconSearch } from "@pervidere/design-system/icons";
 import { sideViewItem } from "../../lib/pluginBridge.ts";
 import type { ViewId } from "../../lib/viewLayout.ts";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";

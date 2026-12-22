@@ -1,4 +1,4 @@
-import type { GitBlame, GitBlameCommit, GitBlameOrigin, GitCommitDetails } from "@rae/schema";
+import type { GitBlame, GitBlameCommit, GitBlameOrigin, GitCommitDetails } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 

@@ -1,4 +1,4 @@
-import { IconCode, IconCodeDiff } from "@rae/design-system/icons";
+import { IconCode, IconCodeDiff } from "@pervidere/design-system/icons";
 import { CHANGE_WORD, changeOf, isComparison } from "../../lib/diff.ts";
 import { hasCode } from "../../lib/nodeDiff.ts";
 import { useExplorer } from "../../store.ts";
@@ -11,12 +11,12 @@ export function CodeActions({ id }: { id: string }) {
   const change = snapshot && isComparison(snapshot) ? changeOf(snapshot, id) : undefined;
   const { showCode, showCodeDiff } = useExplorer.getState();
   return (
-    <span className="rae-view__acts">
-      <button type="button" className="rae-view__act" aria-label={`Show the code of ${n.name}`} title="Show the code" onClick={(e) => (e.stopPropagation(), showCode(id))}>
+    <span className="pv-view__acts">
+      <button type="button" className="pv-view__act" aria-label={`Show the code of ${n.name}`} title="Show the code" onClick={(e) => (e.stopPropagation(), showCode(id))}>
         <IconCode size={13} />
       </button>
       {change && (
-        <button type="button" className="rae-view__act" aria-label={`Show the code diff of ${n.name}`} title={`Show the code diff (${CHANGE_WORD[change]})`} onClick={(e) => (e.stopPropagation(), showCodeDiff(id))}>
+        <button type="button" className="pv-view__act" aria-label={`Show the code diff of ${n.name}`} title={`Show the code diff (${CHANGE_WORD[change]})`} onClick={(e) => (e.stopPropagation(), showCodeDiff(id))}>
           <IconCodeDiff size={13} />
         </button>
       )}

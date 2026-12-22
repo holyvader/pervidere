@@ -1,5 +1,5 @@
-import type { GraphNode, LiveHook, LiveInstance, LiveValue } from "@rae/schema";
-import { Alert, Button, FormField, HStack, Input, Modal, Select, Spinner, Stack, Switch, Text, Textarea } from "@rae/design-system";
+import type { GraphNode, LiveHook, LiveInstance, LiveValue } from "@pervidere/schema";
+import { Alert, Button, FormField, HStack, Input, Modal, Select, Spinner, Stack, Switch, Text, Textarea } from "@pervidere/design-system";
 import { useMemo, useState } from "react";
 import { fieldFor, initialText, parseField, type PropField, type PropShape } from "../../lib/liveValues.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
@@ -108,12 +108,12 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
     const setText = (v: string) => setTexts((t) => ({ ...t, [key]: v }));
     const def = state ? undefined : defaults.get(f.name);
     const label = (
-      <span className="rae-live__flabel">
-        <span className="rae-live__fname">{f.name}</span>
-        {f.optional && <span className="rae-live__fopt">?</span>}
-        <span className="rae-live__ftype">{f.type}</span>
-        {def !== undefined && <span className="rae-live__ftype">= {def}</span>}
-        {edited && <span className="rae-live__badge rae-live__badge--edited">edited</span>}
+      <span className="pv-live__flabel">
+        <span className="pv-live__fname">{f.name}</span>
+        {f.optional && <span className="pv-live__fopt">?</span>}
+        <span className="pv-live__ftype">{f.type}</span>
+        {def !== undefined && <span className="pv-live__ftype">= {def}</span>}
+        {edited && <span className="pv-live__badge pv-live__badge--edited">edited</span>}
       </span>
     );
     const hint = f.edit === "readOnly" ? f.why : f.docs;
@@ -121,7 +121,7 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
     let control;
     if (f.edit === "readOnly") {
       const v = state ? states.find((s) => s.key === key)?.value : live.get(f.name);
-      control = <div className="rae-live__fro">{v ? <ValueText value={v} /> : <span className="rae-live__v rae-live__v--kw">undefined</span>}</div>;
+      control = <div className="pv-live__fro">{v ? <ValueText value={v} /> : <span className="pv-live__v pv-live__v--kw">undefined</span>}</div>;
     } else if (f.edit === "boolean") {
       control = (
         <HStack gap="2">
@@ -199,7 +199,7 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
             <Spinner size="xs" /> Reading the prop types…
           </HStack>
         )}
-        <div className="rae-live__fsection">Props</div>
+        <div className="pv-live__fsection">Props</div>
         {!fields.main.length && shapes !== undefined && (
           <Text fontSize="sm" color="fg.muted">
             This component takes no props of its own.
@@ -216,7 +216,7 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
           ))}
         {states.length > 0 && (
           <>
-            <div className="rae-live__fsection">State</div>
+            <div className="pv-live__fsection">State</div>
             {states.map(row)}
           </>
         )}

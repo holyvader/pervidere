@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import type { ThreadRecord } from "@rae/schema";
+import type { ThreadRecord } from "@pervidere/schema";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
@@ -67,12 +67,12 @@ export async function captureTree(tree: string, message: string): Promise<{ head
 export const MARKER_NAME = MARKER;
 
 /**
- * Where thread worktrees go: RAE_THREADS_DIR, else the app's data (desktop) or, in dev, a folder of the
+ * Where thread worktrees go: PERVIDERE_THREADS_DIR, else the app's data (desktop) or, in dev, a folder of the
  * temp folder of that data folder's own (never shared by two dev servers with different records: S1).
  */
-/** Where the app's worktrees go (worktrees.ts): RAE_WORKTREES_DIR, else the app's data (desktop) or a temp folder of that data folder's own (dev). */
-export const worktreesRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.RAE_WORKTREES_DIR || (desktop ? join(dataDir, "worktrees") : join(tmpdir(), "rae-worktrees", hash20(real(dataDir))));
-export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.RAE_THREADS_DIR || (desktop ? join(dataDir, "threads") : join(tmpdir(), "rae-threads", hash20(real(dataDir))));
+/** Where the app's worktrees go (worktrees.ts): PERVIDERE_WORKTREES_DIR, else the app's data (desktop) or a temp folder of that data folder's own (dev). */
+export const worktreesRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_WORKTREES_DIR || (desktop ? join(dataDir, "worktrees") : join(tmpdir(), "rae-worktrees", hash20(real(dataDir))));
+export const threadsRootFor = (dataDir: string, desktop: boolean, env = process.env) => env.PERVIDERE_THREADS_DIR || (desktop ? join(dataDir, "threads") : join(tmpdir(), "rae-threads", hash20(real(dataDir))));
 
 export const real = (p: string) => {
   try {

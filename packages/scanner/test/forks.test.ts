@@ -49,12 +49,12 @@ const events = async (body: Record<string, unknown>) => {
 const texts = (ev: AgentEvent[]) => ev.flatMap((e) => (e.type === "text" ? [e.text] : e.type === "error" ? [`error: ${e.message}`] : []));
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-forks-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-forks-")));
   ctx = { threadsRoot: join(tmp, "threads"), dataDir: join(tmp, "data"), running: threadRunning, workingIn: (d) => !!agentRunning(d) };
-  process.env.RAE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_FAKE_AGENT = "1";
 });
 afterAll(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   rmSync(tmp, { recursive: true, force: true });
 });
 afterEach(() => {
@@ -212,7 +212,7 @@ describe("forks: turns in a copy (L1c, L6, L7, guard)", () => {
     expect(treeDenial(tree, guarded, "Edit", { file_path: join(r, "other/x.ts") }, { fold: false })).toContain("own copy");
     mkdirSync(ctx.threadsRoot, { recursive: true });
     expect(treeDenial(tree, guarded, "Write", { file_path: join(ctx.threadsRoot, "x/y") }, { fold: false })).toContain("own copy");
-    expect(treeDenial(tree, guarded, "Edit", { file_path: "/tmp/rae-elsewhere.txt" }, { fold: false })).toBeUndefined();
+    expect(treeDenial(tree, guarded, "Edit", { file_path: "/tmp/pv-elsewhere.txt" }, { fold: false })).toBeUndefined();
     expect(treeDenial(tree, guarded, "Read", { file_path: join(r, "src/a.txt") })).toBeUndefined();
     expect(treeDenial(join(tmp, "nope"), guarded, "Edit", { file_path: "x" })).toContain("own copy");
     expect(treeDenial(tree, guarded, "Edit", {})).toContain("own copy");

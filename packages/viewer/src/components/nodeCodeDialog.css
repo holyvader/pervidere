@@ -1,4 +1,4 @@
 /* The Code dialog's tree sash (CM2): it sits in the 12px gap between the tree and the code. */
-.rae-codedlg__sash { position: relative; flex: none; width: 12px; margin: 0 -12px; cursor: col-resize; touch-action: none; z-index: 1; outline: none; }
-.rae-codedlg__sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 4px; border-radius: 2px; background: transparent; transition: background var(--rae-dur-hover, 120ms) ease; }
-.rae-codedlg__sash:hover::after, .rae-codedlg__sash[data-dragging]::after, .rae-codedlg__sash:focus-visible::after { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 45%, transparent); }
+.pv-codedlg__sash { position: relative; flex: none; width: 12px; margin: 0 -12px; cursor: col-resize; touch-action: none; z-index: 1; outline: none; }
+.pv-codedlg__sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 4px; border-radius: 2px; background: transparent; transition: background var(--pv-dur-hover, 120ms) ease; }
+.pv-codedlg__sash:hover::after, .pv-codedlg__sash[data-dragging]::after, .pv-codedlg__sash:focus-visible::after { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 45%, transparent); }

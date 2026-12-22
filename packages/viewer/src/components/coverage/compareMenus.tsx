@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconBack, IconCode, IconCopy, IconFilter, IconForward, IconPlay, IconSelect, IconViewOptions } from "@rae/design-system/icons";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconBack, IconCode, IconCopy, IconFilter, IconForward, IconPlay, IconSelect, IconViewOptions } from "@pervidere/design-system/icons";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import type { ReactNode } from "react";
 import type { ChangesScope, ChangesViewKind } from "../../lib/allChanges.ts";
 import { closeCompareDialog } from "../../lib/compareDialog.ts";

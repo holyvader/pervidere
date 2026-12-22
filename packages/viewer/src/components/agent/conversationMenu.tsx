@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@rae/design-system/icons";
-import type { AgentLimit, SkillDef } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@pervidere/design-system/icons";
+import type { AgentLimit, SkillDef } from "@pervidere/schema";
 import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";

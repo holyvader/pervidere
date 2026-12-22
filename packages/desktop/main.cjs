@@ -8,10 +8,10 @@ const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
 
-const URL_PREFIX = "RAE_SERVER_URL=";
+const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
 const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binaries");
-const serverBin = path.join(res, app.isPackaged ? "rae-server" : `rae-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
+const serverBin = path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
 // the app's built-in plugins (Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
@@ -61,7 +61,7 @@ const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"])
 let sidecar = null;
 
 function showFailure(win, reason, details) {
-  const call = `window.raeServerFailed && window.raeServerFailed(${JSON.stringify(reason)}, ${JSON.stringify(details)})`;
+  const call = `window.pvServerFailed && window.pvServerFailed(${JSON.stringify(reason)}, ${JSON.stringify(details)})`;
   const run = () => win.webContents.executeJavaScript(call).catch(() => {});
   if (!win.webContents.getURL().startsWith("file:")) void win.loadFile(loadingPage).then(run);
   else run();
@@ -110,11 +110,11 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
 
 function start(win) {
   // from source only (tests, a sidecar started by hand): a loopback sidecar that's already running
-  if (!app.isPackaged && process.env.RAE_SIDECAR_URL) {
-    const url = menuBar.sidecarUrlFrom(process.env.RAE_SIDECAR_URL, app.isPackaged);
-    if (!url) return showFailure(win, "RAE_SIDECAR_URL must be a loopback http address (http://127.0.0.1:<port>).", String(process.env.RAE_SIDECAR_URL).slice(0, 200));
+  if (!app.isPackaged && process.env.PERVIDERE_SIDECAR_URL) {
+    const url = menuBar.sidecarUrlFrom(process.env.PERVIDERE_SIDECAR_URL, app.isPackaged);
+    if (!url) return showFailure(win, "PERVIDERE_SIDECAR_URL must be a loopback http address (http://127.0.0.1:<port>).", String(process.env.PERVIDERE_SIDECAR_URL).slice(0, 200));
     sidecarOrigin = new URL(url).origin;
-    console.log(`[rae] opening ${url}`);
+    console.log(`[pervidere] opening ${url}`);
     void win.loadURL(url);
     return;
   }
@@ -122,7 +122,7 @@ function start(win) {
   mkdirSync(logDir, { recursive: true });
   sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
     // NODE_USE_SYSTEM_CA: Bun then trusts the OS certificate store (macOS keychain) for every HTTPS call, not only its bundled roots.
-    env: { ...process.env, NODE_USE_SYSTEM_CA: "1", RAE_TSGO_PATH: tsgo, RAE_CDP_PIPE: "3,4" },
+    env: { ...process.env, NODE_USE_SYSTEM_CA: "1", PERVIDERE_TSGO_PATH: tsgo, PERVIDERE_CDP_PIPE: "3,4" },
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
   });
@@ -143,14 +143,14 @@ function start(win) {
         } catch {
           /* isOwnPage refuses everything on http then */
         }
-        console.log(`[rae] opening ${url}`);
+        console.log(`[pervidere] opening ${url}`);
         void win.loadURL(url);
       }
     }
   });
   sidecar.stderr.on("data", (chunk) => {
     for (const line of String(chunk).split("\n").filter(Boolean)) {
-      console.error(`[rae-server] ${line}`);
+      console.error(`[pervidere-server] ${line}`);
       stderr.push(line);
       if (stderr.length > 20) stderr.shift();
     }
@@ -248,7 +248,7 @@ function nativeContextMenu(win, params) {
 }
 
 // ── the menu bar (menu.cjs: the skeleton, the page's state sanitised, the template) ──────────────
-// The page publishes what applies (viewer lib/appMenu.ts, `window.__raeMenu`): main long-polls it
+// The page publishes what applies (viewer lib/appMenu.ts, `window.__pvMenu`): main long-polls it
 // with `next(version)`, applies it as a patch or a rebuild, and sends a click back as `run(id)`.
 // Both calls are one fixed expression with JSON data, on the sidecar's own http page only
 // (`shouldTalkTo`); the page gets nothing from Electron. The app commands' shortcuts are the page's
@@ -266,7 +266,7 @@ function menuTalks(win) {
 /** A click on an app command: the page runs it (an unknown id does nothing there). */
 function runMenuCommand(command) {
   const win = BrowserWindow.getAllWindows()[0];
-  if (menuTalks(win)) void win.webContents.executeJavaScript(`window.__raeMenu&&window.__raeMenu.run(${JSON.stringify(command)})`, true).catch(() => {});
+  if (menuTalks(win)) void win.webContents.executeJavaScript(`window.__pvMenu&&window.__pvMenu.run(${JSON.stringify(command)})`, true).catch(() => {});
   // the marks show only what the page reports (Electron flips a checkbox / radio on click)
   const menu = Menu.getApplicationMenu();
   if (menu && menuBarState.template) menuBar.restoreChecked(menuBarState.template, (id) => menu.getMenuItemById(id));
@@ -309,9 +309,9 @@ async function pumpMenu(win) {
   const gen = ++menuBarState.gen;
   menuBarState.live = gen;
   try {
-    // the page defines __raeMenu once its settings are synced (main.tsx): asked again meanwhile
+    // the page defines __pvMenu once its settings are synced (main.tsx): asked again meanwhile
     await menuBar.followMenu({
-      ask: (version) => win.webContents.executeJavaScript(`window.__raeMenu?window.__raeMenu.next(${version}):null`),
+      ask: (version) => win.webContents.executeJavaScript(`window.__pvMenu?window.__pvMenu.next(${version}):null`),
       alive: () => gen === menuBarState.gen && menuTalks(win),
       apply: (state) => {
         menuBarState.state = state;

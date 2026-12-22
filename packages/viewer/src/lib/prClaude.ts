@@ -1,4 +1,4 @@
-import type { LoopGraph, ReviewThread, Snapshot } from "@rae/schema";
+import type { LoopGraph, ReviewThread, Snapshot } from "@pervidere/schema";
 import { useAgent } from "./agent.ts";
 import { armLoop, runGraph } from "./agentLoop.ts";
 import { fetchSource } from "./api.ts";

@@ -1,4 +1,4 @@
-import type { ReviewThread, Snapshot } from "@rae/schema";
+import type { ReviewThread, Snapshot } from "@pervidere/schema";
 import { Position } from "@xyflow/react";
 import { type CSSProperties, useMemo } from "react";
 import type { Collapse } from "../../graph/collapse.ts";
@@ -238,14 +238,14 @@ export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, coll
       sel.has(n.id)
         ? ({ ...n, selected: true } as ElementFlowNode)
         : related.nodes.has(n.id) || marked.has(n.id)
-          ? ({ ...n, className: "rae-related" } as ElementFlowNode)
+          ? ({ ...n, className: "pv-related" } as ElementFlowNode)
           : n,
     );
   }, [shownNodes, selection, related, collapse]);
 
   // What a Claude edit just added fades in: only those nodes are re-created, and again once it's done
   const appearingNodes = useMemo(
-    () => (appearing.size ? selectedNodes.map((n) => (appearing.has(n.id) ? ({ ...n, className: n.className ? `${n.className} rae-appear` : "rae-appear" } as ElementFlowNode) : n)) : selectedNodes),
+    () => (appearing.size ? selectedNodes.map((n) => (appearing.has(n.id) ? ({ ...n, className: n.className ? `${n.className} pv-appear` : "pv-appear" } as ElementFlowNode) : n)) : selectedNodes),
     [selectedNodes, appearing],
   );
   // The file Claude is editing: its module card or frame only (a merged file's node too), so the

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, missingCounts, missingOf, placeCoverage, summaryOf, toLf } from "@rae/schema/coverage";
+import { type CoverageFileData, type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, type FileCoverage, missingCounts, missingOf, placeCoverage, summaryOf, toLf } from "@pervidere/schema/coverage";
 import { hashOf, readCappedFile, TEXT_MAX } from "./testsCoverage.ts";
 
 /*
@@ -31,7 +31,7 @@ interface RootState {
   /** File sizes on disk, by id. */
   sizes: Map<string, number>;
 }
-const mem: Map<string, RootState> = ((globalThis as { __raeCoverage?: Map<string, RootState> }).__raeCoverage ??= new Map());
+const mem: Map<string, RootState> = ((globalThis as { __pvCoverage?: Map<string, RootState> }).__pvCoverage ??= new Map());
 const LOADED_MAX = 6;
 
 const real = (p: string) => {

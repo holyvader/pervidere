@@ -9,22 +9,22 @@ import { makeGitFixture } from "./gitFixture.ts";
 
 /* The Git workspace's Merge requests pane (GT3): GET /api/git/mrs and /api/git/mr through the fake gh / glab. */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-mrs-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-mrs-")));
 const gh = makeGitFixture(join(tmp, "gh"), { provider: "github", bulk: false });
 const sh = makeGitFixture(join(tmp, "sh"), { provider: "selfhosted", bulk: false });
-const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE };
+const saved = { on: process.env.PERVIDERE_FAKE_HOST, file: process.env.PERVIDERE_FAKE_HOST_FILE };
 afterAll(() => {
-  if (saved.on === undefined) delete process.env.RAE_FAKE_HOST;
-  else process.env.RAE_FAKE_HOST = saved.on;
-  if (saved.file === undefined) delete process.env.RAE_FAKE_HOST_FILE;
-  else process.env.RAE_FAKE_HOST_FILE = saved.file;
+  if (saved.on === undefined) delete process.env.PERVIDERE_FAKE_HOST;
+  else process.env.PERVIDERE_FAKE_HOST = saved.on;
+  if (saved.file === undefined) delete process.env.PERVIDERE_FAKE_HOST_FILE;
+  else process.env.PERVIDERE_FAKE_HOST_FILE = saved.file;
   refreshTools();
   resetMe();
   rmSync(tmp, { recursive: true, force: true });
 });
 const use = (worldFile: string) => {
-  process.env.RAE_FAKE_HOST = "1";
-  process.env.RAE_FAKE_HOST_FILE = worldFile;
+  process.env.PERVIDERE_FAKE_HOST = "1";
+  process.env.PERVIDERE_FAKE_HOST_FILE = worldFile;
   refreshTools();
   resetMe();
 };

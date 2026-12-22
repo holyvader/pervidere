@@ -1,8 +1,8 @@
 import { closeSearchPanel, openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { EditorSelection, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, type KeyBinding } from "@codemirror/view";
-import { Alert, Flex, HStack, Spinner, Text } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import { Alert, Flex, HStack, Spinner, Text } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { useEffect, useRef, useState } from "react";
 import { fetchSource } from "../lib/api.ts";
 import { checkerAnswers } from "../lib/codeEditor.ts";
@@ -30,14 +30,14 @@ const mod = (e: MouseEvent) => (isMac ? e.metaKey : e.ctrlKey);
 /** The lines of the element shown, marked (a declaration with the rest of its file around it). */
 function shownLines(doc: EditorState["doc"], from: number, to: number): Extension {
   const b = new RangeSetBuilder<Decoration>();
-  const mark = Decoration.line({ class: "cm-raeShown" });
+  const mark = Decoration.line({ class: "cm-pvShown" });
   for (let n = Math.max(1, from); n <= Math.min(to, doc.lines); n++) b.add(doc.line(n).from, doc.line(n).from, mark);
   return EditorView.decorations.of(b.finish());
 }
 
 const dialogTheme = EditorView.theme({
-  ".cm-raeShown": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 7%, transparent)" },
-  ".cm-raeShown + .cm-line:not(.cm-raeShown)": { boxShadow: "inset 0 1px 0 color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 30%, transparent)" },
+  ".cm-pvShown": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 7%, transparent)" },
+  ".cm-pvShown + .cm-line:not(.cm-pvShown)": { boxShadow: "inset 0 1px 0 color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 30%, transparent)" },
 });
 
 export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode; snapshot: Snapshot; line?: number }) {
@@ -177,8 +177,8 @@ export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode
           <Spinner size="sm" /> <Text>Reading {file}…</Text>
         </HStack>
       )}
-      <div className="rae-codev__code rae-codedlg__code" data-rae-lang={editorLanguage(file)} data-readonly aria-label={`Code of ${file}`} hidden={text === undefined}>
-        <div ref={host} className="rae-codev__cm" />
+      <div className="pv-codev__code pv-codedlg__code" data-pv-lang={editorLanguage(file)} data-readonly aria-label={`Code of ${file}`} hidden={text === undefined}>
+        <div ref={host} className="pv-codev__cm" />
       </div>
       {loaded?.truncated && <Text fontSize="xs" color="fg.subtle">The file is longer than shown here.</Text>}
     </Flex>

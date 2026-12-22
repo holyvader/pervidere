@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { type ChangesMenuContext, elementEntries, fileEntries, goneEntries, goneKey, parseGone, windowEntries } from "../src/components/git/changesMenu.tsx";
 import { conversationText, itemEntries, itemText } from "../src/components/agent/conversationMenu.tsx";
 import { edgeEntries, paneEntries, stepEntries } from "../src/components/loops/loopMenu.tsx";

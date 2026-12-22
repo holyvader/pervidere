@@ -37,7 +37,7 @@ export function RunLog({ log, empty, resetKey, onLink, onClear, label }: { log: 
   return (
     <pre
       ref={box}
-      className="rae-scripts__log"
+      className="pv-scripts__log"
       data-menu=""
       tabIndex={-1}
       aria-label={label}
@@ -60,7 +60,7 @@ export function RunLog({ log, empty, resetKey, onLink, onClear, label }: { log: 
         if (at && onLink && !window.getSelection()?.toString()) onLink(at.file, at.line, at.col);
       }}
     >
-      {!log ? empty : pieces ? pieces.map((p, i) => ("file" in p ? <span key={i} className="rae-runlog__link" data-log-file={p.file} data-log-line={p.line} data-log-col={p.col} title={`Open ${p.file.split("/").pop()} at line ${p.line}`}>{p.text}</span> : p.text)) : log}
+      {!log ? empty : pieces ? pieces.map((p, i) => ("file" in p ? <span key={i} className="pv-runlog__link" data-log-file={p.file} data-log-line={p.line} data-log-col={p.col} title={`Open ${p.file.split("/").pop()} at line ${p.line}`}>{p.text}</span> : p.text)) : log}
     </pre>
   );
 }

@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { ScanEvent, Snapshot } from "@rae/schema";
+import type { ScanEvent, Snapshot } from "@pervidere/schema";
 import { scanDiff } from "./diffScan.ts";
 import { latestTree } from "./latestScan.ts";
 import { addTypes, type ScanOptions, scanStructure, writeSnapshot } from "./scan.ts";
@@ -10,8 +10,8 @@ export type { ScanEvent };
  * A scan as a stream of events, for UIs: the structure snapshot is written (and announced) first,
  * so the diagram can show right away; the type pass then runs and overwrites the same file.
  *
- * The packaged app's server runs this in-process; `rae-scan --events` prints it as NDJSON for the
- * Vite dev plugin. Both send the events (`ScanEvent`, in @rae/schema) to the viewer as NDJSON.
+ * The packaged app's server runs this in-process; `pervidere-scan --events` prints it as NDJSON for the
+ * Vite dev plugin. Both send the events (`ScanEvent`, in @pervidere/schema) to the viewer as NDJSON.
  */
 export interface ScanJobOptions extends Omit<ScanOptions, "onCount"> {
   outDir: string;

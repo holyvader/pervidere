@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { FOLDER_PREFIX, isFolder } from "../graph/drawn.ts";
 import { displayName } from "./displayName.ts";
 import { KIND_META } from "./kinds.tsx";

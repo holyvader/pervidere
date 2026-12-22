@@ -1,6 +1,6 @@
-import { Button, EmptyState } from "@rae/design-system";
-import { IconFilter, IconHistory } from "@rae/design-system/icons";
-import type { GitCommit, GitRequest } from "@rae/schema";
+import { Button, EmptyState } from "@pervidere/design-system";
+import { IconFilter, IconHistory } from "@pervidere/design-system/icons";
+import type { GitCommit, GitRequest } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { LANE_PITCH } from "../../lib/gitGraph.ts";
@@ -233,7 +233,7 @@ export function LogTable() {
 
   if (!lines.length && !pageLoading)
     return (
-      <div className="rae-gitlog__state" data-no-match="" onContextMenu={(e) => openMenu(e, emptyLogMenu())}>
+      <div className="pv-gitlog__state" data-no-match="" onContextMenu={(e) => openMenu(e, emptyLogMenu())}>
         {filters.file && filters.follow ? (
           <EmptyState icon={<IconHistory />} title="No commits changed this file yet">
             <Button size="xs" variant="outline" onClick={() => clearFilter("file")}>
@@ -252,33 +252,33 @@ export function LogTable() {
 
   return (
     <>
-      <div role="row" className="rae-gitlog__cols" style={{ paddingRight: box.sb }} onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols))}>
-        <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--subject" style={{ flex: 1, minWidth: 0, paddingLeft: 0 }}>
+      <div role="row" className="pv-gitlog__cols" style={{ paddingRight: box.sb }} onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols))}>
+        <div role="columnheader" className="pv-gitlog__col pv-gitlog__col--subject" style={{ flex: 1, minWidth: 0, paddingLeft: 0 }}>
           <span style={{ width: graphW, flexShrink: 0, position: "relative", alignSelf: "stretch" }}>
-            <span className="rae-gitlog__col-grip" aria-hidden="true" onPointerDown={(e) => resizeCol("graph", e.clientX, graphW, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
+            <span className="pv-gitlog__col-grip" aria-hidden="true" onPointerDown={(e) => resizeCol("graph", e.clientX, graphW, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
           </span>
           Subject
         </div>
         {shownCols.author !== undefined && (
-          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--author" style={{ width: shownCols.author, flexShrink: 0 }}>
-            <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("author", e.clientX, shownCols.author!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
+          <div role="columnheader" className="pv-gitlog__col pv-gitlog__col--author" style={{ width: shownCols.author, flexShrink: 0 }}>
+            <span className="pv-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("author", e.clientX, shownCols.author!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
             Author
           </div>
         )}
         {shownCols.date !== undefined && (
-          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--date" style={{ width: shownCols.date, flexShrink: 0 }}>
-            <span className="rae-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("date", e.clientX, shownCols.date!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
+          <div role="columnheader" className="pv-gitlog__col pv-gitlog__col--date" style={{ width: shownCols.date, flexShrink: 0 }}>
+            <span className="pv-gitlog__col-grip" style={{ left: -3, right: "auto" }} aria-hidden="true" onPointerDown={(e) => resizeCol("date", e.clientX, shownCols.date!, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
             Date
           </div>
         )}
         {shownCols.hash !== undefined && (
-          <div role="columnheader" className="rae-gitlog__col rae-gitlog__col--hash" style={{ width: shownCols.hash, flexShrink: 0 }}>
+          <div role="columnheader" className="pv-gitlog__col pv-gitlog__col--hash" style={{ width: shownCols.hash, flexShrink: 0 }}>
             Hash
           </div>
         )}
       </div>
       {newOnTop > 0 && win.scrollTop > rowH && (
-        <div className="rae-gitlog__newpill" onContextMenu={(e) => openMenu(e, newCommitsMenu(() => toTop(ref.current)))}>
+        <div className="pv-gitlog__newpill" onContextMenu={(e) => openMenu(e, newCommitsMenu(() => toTop(ref.current)))}>
           <Button size="2xs" variant="subtle" data-menu="" onClick={() => toTop(ref.current)}>
             {newOnTop} new {newOnTop === 1 ? "commit" : "commits"} ↑
           </Button>
@@ -293,7 +293,7 @@ export function LogTable() {
         aria-activedescendant={cursorRow}
         tabIndex={0}
         data-menu=""
-        className="rae-gitlog__grid"
+        className="pv-gitlog__grid"
         style={{ ["--gl-row" as string]: `${rowH}px` }}
         onKeyDown={onKey}
         onContextMenu={onGridMenu}
@@ -310,28 +310,28 @@ export function LogTable() {
                   role="row"
                   aria-rowindex={at + 1}
                   aria-label={`Uncommitted changes, ${line.files} ${line.files === 1 ? "file" : "files"}`}
-                  className="rae-gitlog__row"
+                  className="pv-gitlog__row"
                   data-uncommitted=""
                   onClick={() => ref.current?.focus({ preventScroll: true })}
                   onDoubleClick={openAllChanges}
                   onContextMenu={(e) => openMenu(e, uncommittedMenu())}
                 >
-                  <div role="gridcell" className="rae-gitlog__subject" style={{ flex: 1 }}>
+                  <div role="gridcell" className="pv-gitlog__subject" style={{ flex: 1 }}>
                     <UncommittedCell col={headCol ?? 0} h={rowH} width={graphW} />
-                    <span className="rae-gitlog__subject-text">Uncommitted changes ({line.files} {line.files === 1 ? "file" : "files"})</span>
+                    <span className="pv-gitlog__subject-text">Uncommitted changes ({line.files} {line.files === 1 ? "file" : "files"})</span>
                   </div>
                 </div>
               );
             if (line.kind === "loading")
               return (
-                <div key="loading" role="row" aria-rowindex={at + 1} className="rae-gitlog__row rae-gitlog__row--info" aria-busy="true">
+                <div key="loading" role="row" aria-rowindex={at + 1} className="pv-gitlog__row pv-gitlog__row--info" aria-busy="true">
                   <span style={{ width: graphW }} />
                   <span style={{ display: "block", width: 180, height: 8, borderRadius: 4, background: "var(--chakra-colors-bg-muted)" }} />
                 </div>
               );
             if (line.kind === "cap")
               return (
-                <div key="cap" role="row" aria-rowindex={at + 1} tabIndex={-1} data-menu="" className="rae-gitlog__row rae-gitlog__row--info" data-cap="" onContextMenu={(e) => openMenu(e, capRowMenu())}>
+                <div key="cap" role="row" aria-rowindex={at + 1} tabIndex={-1} data-menu="" className="pv-gitlog__row pv-gitlog__row--info" data-cap="" onContextMenu={(e) => openMenu(e, capRowMenu())}>
                   {CAP_TEXT}
                   {hasFilters(filters) && (
                     <Button size="2xs" variant="ghost" onClick={clearFilters}>
@@ -412,7 +412,7 @@ function Row(p: {
       aria-rowindex={p.at + 1}
       aria-selected={p.selected}
       aria-label={rowName(c, r.merge)}
-      className="rae-gitlog__row"
+      className="pv-gitlog__row"
       data-sha={c.sha}
       data-col={r.col}
       data-lanes={r.width}
@@ -428,23 +428,23 @@ function Row(p: {
       onContextMenu={(e) => p.onMenu(e, c.sha)}
       onMouseEnter={() => p.onHover(r.color)}
     >
-      <div role="gridcell" className="rae-gitlog__subject">
+      <div role="gridcell" className="pv-gitlog__subject">
         <GraphCell row={r} h={p.rowH} width={p.graphW} fade={p.fade} head={p.head} hl={p.hl} />
         <RefChips refs={c.refs} color={r.color} requests={p.requests} />
-        <span className="rae-gitlog__subject-text">{c.subject}</span>
+        <span className="pv-gitlog__subject-text">{c.subject}</span>
       </div>
       {p.cols.author !== undefined && (
-        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__author" style={{ width: p.cols.author }}>
+        <div role="gridcell" className="pv-gitlog__cell pv-gitlog__author" style={{ width: p.cols.author }}>
           {c.author}
         </div>
       )}
       {p.cols.date !== undefined && (
-        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__date" style={{ width: p.cols.date }} title={fullDate(c.authorDate)}>
+        <div role="gridcell" className="pv-gitlog__cell pv-gitlog__date" style={{ width: p.cols.date }} title={fullDate(c.authorDate)}>
           {shortDate(c.authorDate, p.now)}
         </div>
       )}
       {p.cols.hash !== undefined && (
-        <div role="gridcell" className="rae-gitlog__cell rae-gitlog__hash" style={{ width: p.cols.hash }}>
+        <div role="gridcell" className="pv-gitlog__cell pv-gitlog__hash" style={{ width: p.cols.hash }}>
           {shortSha(c.sha)}
         </div>
       )}

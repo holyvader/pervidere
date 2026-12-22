@@ -1,6 +1,6 @@
 import { propSource } from "../src/types/tsgo.ts";
 import { describe, expect, test, beforeAll } from "bun:test";
-import type { Edge, Snapshot } from "@rae/schema";
+import type { Edge, Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 
 const fixture = (name: string) => new URL(`../../fixtures/${name}/`, import.meta.url).pathname;
@@ -163,7 +163,7 @@ describe("aliases and externals: only packages are external", () => {
   const { tmpdir } = require("node:os") as typeof import("node:os");
   /** Writes a throwaway project; returns its root. */
   const project = (files: Record<string, string>) => {
-    const root = mkdtempSync(join(tmpdir(), "rae-alias-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-alias-"));
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(root, path, ".."), { recursive: true });
       writeFileSync(join(root, path), text);
@@ -237,7 +237,7 @@ describe("generics and extends", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "rae-gen-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-gen-"));
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "package.json"), `{ "name": "gen" }`);
     writeFileSync(
@@ -267,7 +267,7 @@ describe("App Router routes", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "rae-routes-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-routes-"));
     const files: Record<string, string> = {
       "package.json": `{ "name": "r", "dependencies": { "next": "15" } }`,
       "app/layout.tsx": `export default function Root({ children }: { children: unknown }) { return <html>{children as never}</html>; }`,
@@ -320,7 +320,7 @@ describe("middleware matching", () => {
   const { join } = require("node:path") as typeof import("node:path");
   const { tmpdir } = require("node:os") as typeof import("node:os");
   const app = (middleware: string) => {
-    const root = mkdtempSync(join(tmpdir(), "rae-mw-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-mw-"));
     const files: Record<string, string> = {
       "package.json": `{ "name": "m", "dependencies": { "next": "16" } }`,
       "app/layout.tsx": `export default function L({ children }: { children: unknown }) { return <html>{children as never}</html>; }`,
@@ -374,7 +374,7 @@ describe("static / dynamic rendering", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "rae-render-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-render-"));
     const files: Record<string, string> = {
       "package.json": `{ "name": "r", "dependencies": { "next": "16" } }`,
       "app/layout.tsx": `export default function L({ children }: { children: unknown }) { return <html>{children as never}</html>; }`,
@@ -417,7 +417,7 @@ describe("Cache Components: \"use cache\", cacheLife / cacheTag, invalidation, p
   const { join } = require("node:path") as typeof import("node:path");
   const { tmpdir } = require("node:os") as typeof import("node:os");
   const project = (files: Record<string, string>) => {
-    const root = mkdtempSync(join(tmpdir(), "rae-cc-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-cc-"));
     const base: Record<string, string> = {
       "package.json": `{ "name": "c", "dependencies": { "next": "16" } }`,
       "next.config.ts": `const config = { cacheComponents: true, partialPrefetching: true };\nexport default config;`,
@@ -509,7 +509,7 @@ describe("type text", () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs");
     const { join } = require("node:path") as typeof import("node:path");
     const { tmpdir } = require("node:os") as typeof import("node:os");
-    const root = mkdtempSync(join(tmpdir(), "rae-types-"));
+    const root = mkdtempSync(join(tmpdir(), "pv-types-"));
     const project = (files: Record<string, string>) => {
       for (const [path, text] of Object.entries(files)) {
         mkdirSync(join(root, path, ".."), { recursive: true });

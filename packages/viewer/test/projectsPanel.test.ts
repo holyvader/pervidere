@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { WorktreeList } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { WorktreeList } from "@pervidere/schema";
 import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel } from "../src/lib/projectsPanel.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "../src/components/projects/projectsMenus.tsx";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";

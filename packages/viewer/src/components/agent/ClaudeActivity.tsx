@@ -1,5 +1,5 @@
-import { StateDot } from "@rae/design-system";
-import { IconLocate } from "@rae/design-system/icons";
+import { StateDot } from "@pervidere/design-system";
+import { IconLocate } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import { loopHere, useAgent } from "../../lib/agent.ts";
 import { openFromSummary, screenKey, summarySegments, threadsWithState, useThreads } from "../../lib/threads.ts";
@@ -85,17 +85,17 @@ export function ClaudeActivity() {
   const summary = ["Claude", ...segments.map((x) => x.text)].join(" · ");
   const name = `${summary}${detail ? ` — ${detail}` : ""}`;
   return (
-    <div role="group" aria-label="Claude activity" className="rae-status__ai">
-      <button type="button" className="rae-status__ai-text" data-summary="" data-waiting={shown.waiting || undefined} aria-label={name} title={`${name}\nShow Claude's threads`} onClick={openFromSummary}>
-        <span className="rae-status__ai-word">Claude</span>
+    <div role="group" aria-label="Claude activity" className="pv-status__ai">
+      <button type="button" className="pv-status__ai-text" data-summary="" data-waiting={shown.waiting || undefined} aria-label={name} title={`${name}\nShow Claude's threads`} onClick={openFromSummary}>
+        <span className="pv-status__ai-word">Claude</span>
         {segments.map((x) => (
-          <span key={x.state} className="rae-status__ai-seg" data-state={x.state}>
+          <span key={x.state} className="pv-status__ai-seg" data-state={x.state}>
             <span aria-hidden>·</span>
             <StateDot state={x.state} size={6} spin={x.state === "working"} />
             {x.text}
           </span>
         ))}
-        {detail && <span className="rae-status__clip">— {detail}</span>}
+        {detail && <span className="pv-status__clip">— {detail}</span>}
       </button>
       <StatusIcon label="Follow Claude" icon={<IconLocate />} pressed={follow} onClick={() => useAgent.getState().setFollow(!follow)} />
     </div>

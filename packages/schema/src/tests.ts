@@ -206,7 +206,7 @@ export interface TestsInfo {
   /** Source file → its test files, by-name first. */
   links: Record<string, TestLink[]>;
   truncated?: true;
-  /** RAE_FAKE_TESTS=1: the Tests workspace shows a "Test runner: fake" banner. */
+  /** PERVIDERE_FAKE_TESTS=1: the Tests workspace shows a "Test runner: fake" banner. */
   fake?: true;
 }
 export interface TestsState {

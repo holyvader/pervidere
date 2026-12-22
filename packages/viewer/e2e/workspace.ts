@@ -1,10 +1,10 @@
 /**
  * Headless end-to-end test of several projects, Claude threads and AI settings (areas 1–3),
- * against the fake agent (RAE_FAKE_AGENT=1): no login, no network.
+ * against the fake agent (PERVIDERE_FAKE_AGENT=1): no login, no network.
  * It sets everything up itself: copies of packages/fixtures/next-app and react-app in a temp folder
- * (git repos; next-app gets `rae-sleep` and `rae-serve` scripts and a second commit, so a comparison
- * exists), scanned with --no-merge, and a dev server on PORT (default 5198) with RAE_FAKE_AGENT=1,
- * RAE_SNAPSHOTS and RAE_THREADS_DIR in the temp folder — stopped at the end (its process group).
+ * (git repos; next-app gets `pv-sleep` and `pv-serve` scripts and a second commit, so a comparison
+ * exists), scanned with --no-merge, and a dev server on PORT (default 5198) with PERVIDERE_FAKE_AGENT=1,
+ * PERVIDERE_SNAPSHOTS and PERVIDERE_THREADS_DIR in the temp folder — stopped at the end (its process group).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/workspace.ts [outDir]
  * Fails on any console error. KEEP=1 leaves the server and the folder for a look afterwards.
  */
@@ -21,7 +21,7 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
 // ── Setup (F0.3): two fixture copies, their scans, the server ──────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-ws-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-ws-e2e-")));
 const next = join(tmp, "next-app");
 const react = join(tmp, "react-app");
 const snapshots = join(tmp, "snapshots");
@@ -33,12 +33,12 @@ for (const [from, to] of [["next-app", next], ["react-app", react]] as const) {
 }
 {
   const pkg = JSON.parse(readFileSync(join(next, "package.json"), "utf8"));
-  writeFileSync(join(next, "package.json"), JSON.stringify({ ...pkg, version: "1.2.0", packageManager: "bun@1", scripts: { ...pkg.scripts, "rae-sleep": "sleep 600", "rae-serve": "node rae-serve.mjs" } }, null, 2) + "\n");
+  writeFileSync(join(next, "package.json"), JSON.stringify({ ...pkg, version: "1.2.0", packageManager: "bun@1", scripts: { ...pkg.scripts, "pv-sleep": "sleep 600", "pv-serve": "node pv-serve.mjs" } }, null, 2) + "\n");
   writeFileSync(
-    join(next, "rae-serve.mjs"),
+    join(next, "pv-serve.mjs"),
     [
       `import { createServer } from "node:http";`,
-      `const s = createServer((_, res) => { res.setHeader("Content-Type", "text/html"); res.end("<!doctype html><html><body><h1>rae-serve</h1><p id=cwd>" + process.cwd() + "</p></body></html>"); });`,
+      `const s = createServer((_, res) => { res.setHeader("Content-Type", "text/html"); res.end("<!doctype html><html><body><h1>pv-serve</h1><p id=cwd>" + process.cwd() + "</p></body></html>"); });`,
       `s.listen(0, "127.0.0.1", () => console.log("Local: http://localhost:" + s.address().port + "/"));`,
     ].join("\n") + "\n",
   );
@@ -59,7 +59,7 @@ for (const dir of [react, next]) execFileSync("bun", [join(repo, "packages/scann
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: threadsDir },
+  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: threadsDir },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -119,7 +119,7 @@ const until = async (fn: () => Promise<boolean>, ms: number) => {
 await page.addInitScript(() => {
   if (!localStorage.getItem("rae.scanMerge")) localStorage.setItem("rae.scanMerge", "false");
 });
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const api = async <T,>(path: string) => (await (await fetch(`${url}${path}`)).json()) as T;
 async function settle() {
   for (let t = 0, seen = false; t < 60; t++) {
@@ -131,7 +131,7 @@ async function settle() {
 }
 async function open() {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   await settle();
 }
 const root = () => store<string>("s.snapshot?.rootDir");
@@ -170,20 +170,20 @@ try {
   check((await (await proj("next-app")).getAttribute("data-state")) === "screen", "Projects panel: the project on screen is its selected row");
   // the diagram: two elements added, one undone; Code: a file with unsaved text
   await page.evaluate(() => {
-    const s = (window as any).__rae.getState();
+    const s = (window as any).__pv.getState();
     s.addNodes(["components/TodoItem.tsx#TodoItem"]);
     s.addNodes(["components/Header.tsx#Header"], { select: "components/Header.tsx#Header" });
     s.undo();
   });
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
-  await page.evaluate(() => (window as any).__raeCode.openCode({ file: "components/TodoItem.tsx", line: 1, col: 1 }));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "components/TodoItem.tsx", line: 1, col: 1 }));
   await page.locator(".cm-content").first().waitFor({ timeout: 10000 });
   await page.locator(".cm-content").first().click();
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("// x\n");
   await page.waitForTimeout(400);
   const snapA = await store<{ visible: string[]; past: number; sel?: string }>("({ visible: s.visible, past: s.past.length, sel: s.selectedId })");
-  const codeA = await page.evaluate(() => { const c = (window as any).__raeCodeStore.getState(); return { tabs: c.tabs, active: c.active, dirty: c.dirty }; });
+  const codeA = await page.evaluate(() => { const c = (window as any).__pvCodeStore.getState(); return { tabs: c.tabs, active: c.active, dirty: c.dirty }; });
   check(!!codeA.dirty["components/TodoItem.tsx"], "F1.1.a the edited file is unsaved before the switch");
   // open react-app through ⌘O → pick
   await page.keyboard.press("Control+o");
@@ -236,7 +236,7 @@ try {
   check(!after.some((r) => (!reread && /\/api\/snapshots\/[^?]+\.json/.test(r)) || r.includes("/api/agent/history")), `F1.1.b the switch back fetched no snapshot (but a quiet re-read's) and no history (${after.filter((r) => r.includes("/api/snapshots/") || r.includes("/api/scan") || r.includes("history")).join(", ")})`);
   check(!loadingSeen, "F1.1.b no loading screen");
   const snapB = await store<{ visible: string[]; past: number; sel?: string }>("({ visible: s.visible, past: s.past.length, sel: s.selectedId })");
-  const codeB = await page.evaluate(() => { const c = (window as any).__raeCodeStore.getState(); return { tabs: c.tabs, active: c.active, dirty: c.dirty }; });
+  const codeB = await page.evaluate(() => { const c = (window as any).__pvCodeStore.getState(); return { tabs: c.tabs, active: c.active, dirty: c.dirty }; });
   check(JSON.stringify(snapA) === JSON.stringify(snapB), `F1.1.a diagram, undo and selection kept (${JSON.stringify(snapA)} vs ${JSON.stringify(snapB)})`);
   check(JSON.stringify(codeA) === JSON.stringify(codeB), `F1.1.a Code tabs, active tab and dirty kept (${JSON.stringify(codeB)})`);
   await page.waitForTimeout(500);
@@ -277,7 +277,7 @@ try {
   // F1.1.d a comparison kept for ⌃⇧G survives a round trip to another project. Since #85 a comparison
   // opens in the All changes dialog, not as the window's snapshot: the old check no longer applies there
   // (it failed on main before the Projects panel); the dialog is closed and the rest goes on.
-  await page.evaluate((dir) => (window as any).__raeProjects.read(dir, { diff: { base: "main~1", head: "main" } }), next);
+  await page.evaluate((dir) => (window as any).__pvProjects.read(dir, { diff: { base: "main~1", head: "main" } }), next);
   await until(async () => !!(await store<boolean>("!!s.snapshot?.diff")) || (await page.getByRole("dialog").count()) > 0, 30000);
   await settle();
   if (!(await store<boolean>("!!s.snapshot?.diff"))) {
@@ -293,12 +293,12 @@ try {
     await page.waitForTimeout(2600);
     await (await proj("next-app")).click();
     await page.waitForTimeout(300);
-    const parked = await page.evaluate(() => !!(window as any).__raeWorkspace.getState().parked);
+    const parked = await page.evaluate(() => !!(window as any).__pvWorkspace.getState().parked);
     check(parked, "F1.1.d parked is set after the round trip");
     check(!requests.slice(mark).some((r) => r.includes("/api/git/trees/remove")), "F1.1.d no trees/remove during the round trip");
     await page.keyboard.press("Control+Shift+G");
     if (!(await until(() => store<boolean>("!!s.snapshot?.diff && Object.keys(s.snapshot.nodes).length > 0"), 5000)))
-      console.log("DEBUG", await page.evaluate(() => JSON.stringify({ ws: Object.entries((window as any).__raeWorkspace.getState()).map(([k, v]) => [k, typeof v === "object" ? !!v : v]), diff: !!(window as any).__rae.getState().snapshot?.diff, n: Object.keys((window as any).__rae.getState().snapshot?.nodes ?? {}).length, active: document.activeElement?.outerHTML.slice(0, 160) })));
+      console.log("DEBUG", await page.evaluate(() => JSON.stringify({ ws: Object.entries((window as any).__pvWorkspace.getState()).map(([k, v]) => [k, typeof v === "object" ? !!v : v]), diff: !!(window as any).__pv.getState().snapshot?.diff, n: Object.keys((window as any).__pv.getState().snapshot?.nodes ?? {}).length, active: document.activeElement?.outerHTML.slice(0, 160) })));
     check(await store<boolean>("!!s.snapshot?.diff && Object.keys(s.snapshot.nodes).length > 0"), "F1.1.d ⌃⇧G shows the comparison again with its nodes");
     await page.keyboard.press("Control+Shift+G");
     await until(async () => !(await store<boolean>("!!s.snapshot?.diff")), 5000);
@@ -307,21 +307,21 @@ try {
   await until(async () => (await root()) === next, 5000);
   // F1.4.a a script keeps running in the background; the console is as it was
   {
-    await page.evaluate(() => (window as any).__raeScripts.getState().run("rae-sleep"));
-    await until(async () => (await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-sleep"]?.summary.status)) === "running", 5000);
-    const id = await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-sleep"]?.summary.id);
+    await page.evaluate(() => (window as any).__pvScripts.getState().run("pv-sleep"));
+    await until(async () => (await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-sleep"]?.summary.status)) === "running", 5000);
+    const id = await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-sleep"]?.summary.id);
     await (await proj("react-app")).click();
     await page.waitForTimeout(500);
     await (await proj("next-app")).click();
     await page.waitForTimeout(800);
-    const back = await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-sleep"]?.summary);
+    const back = await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-sleep"]?.summary);
     check(back?.id === id && back?.status === "running", `F1.4.a the console lists the same run, still running (${back?.id} ${back?.status})`);
   }
   // F1.4.b a change on disk while away is read on return, quietly; F1.1.a undo, redo, selection and
   // the diagram survive that re-read
   {
     await page.evaluate(() => {
-      const s = (window as any).__rae.getState();
+      const s = (window as any).__pv.getState();
       // from a known diagram, so both additions below are steps of their own (earlier checks may have shown them)
       s.hideNodes(["components/TodoItem.tsx#TodoItem", "components/Header.tsx#Header"]);
       s.addNodes(["components/TodoItem.tsx#TodoItem"], { select: "components/TodoItem.tsx#TodoItem" });
@@ -345,7 +345,7 @@ try {
     await settle();
     const afterAway = await store<{ past: number; future: number }>(keptState);
     check(beforeAway.past > 0 && beforeAway.future > 0 && JSON.stringify(afterAway) === JSON.stringify(beforeAway), `F1.1.a after more than 2 s away the quiet re-read keeps undo, redo, selection and the diagram (${JSON.stringify(beforeAway)} vs ${JSON.stringify(afterAway)})`);
-    await page.evaluate(() => (window as any).__rae.getState().undo());
+    await page.evaluate(() => (window as any).__pv.getState().undo());
     check((await store<number>("s.past.length")) === beforeAway.past - 1, "F1.1.a …and Undo still undoes");
   }
   // F1.1.f a reload keeps both tabs and the active one
@@ -411,26 +411,26 @@ try {
   // the status bar: one Claude indicator with the summary, in every view, with the panel closed
   await page.keyboard.press("Escape");
   for (const v of ["diagram", "code", "tree", "preview"]) {
-    await page.evaluate((m) => (window as any).__rae.getState().setViewMode(m), v);
+    await page.evaluate((m) => (window as any).__pv.getState().setViewMode(m), v);
     await page.waitForTimeout(150);
     const groups = page.getByRole("group", { name: "Claude activity" });
     const text = (await groups.first().innerText().catch(() => "")).replace(/\s+/g, " ");
     check((await groups.count()) === 1 && /Claude · 2 working/.test(text), `F2.3.a ${v}: one Claude group in the status bar with the summary (${text})`);
     if (v === "diagram") {
       const claudeButtons = await groups.getByRole("button", { name: /^Claude/ }).count();
-      const spinners = await page.locator(".rae-status .chakra-spinner").count();
+      const spinners = await page.locator(".pv-status .chakra-spinner").count();
       const onWorking = await groups.locator('[data-state="working"] .chakra-spinner').count();
       check(claudeButtons === 1 && spinners === 1 && onWorking === 1, `D2 while working: one Claude control, one spinner in the status bar, on the working count (buttons ${claudeButtons}, spinners ${spinners}, on working ${onWorking})`);
     }
   }
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("diagram"));
   await until(async () => (await api<{ running?: unknown[] }>("api/agent")).running?.length === 0, 15000);
   await openPanel();
   check((await stateOf("Fix header")) === "done" && (await stateOf("Main")) === "done", `F2.3.b both end done (${await stateOf("Fix header")}, ${await stateOf("Main")})`);
   // F2.3.b needs input: [[bash ls]] in Ask before edits, Allow → done
   await threadTab("Fix header").click();
-  const prevMode = await page.evaluate(() => (window as any).__raeAgent.getState().mode);
-  await page.evaluate(() => (window as any).__raeAgent.getState().setMode("default"));
+  const prevMode = await page.evaluate(() => (window as any).__pvAgent.getState().mode);
+  await page.evaluate(() => (window as any).__pvAgent.getState().setMode("default"));
   await say("[[bash ls]]");
   await until(async () => (await stateOf("Fix header")) === "needs-input", 8000);
   check((await stateOf("Fix header")) === "needs-input", "F2.3.b [[bash ls]] in Ask before edits → needs-input");
@@ -450,7 +450,7 @@ try {
   await panel().getByRole("button", { name: /^Allow/ }).first().click();
   await until(async () => (await stateOf("Fix header")) === "done", 8000);
   check((await stateOf("Fix header")) === "done", `F2.3.b Allow → done (${Date.now() - t0}ms)`);
-  // F2.3.f two threads sleeping, a third asking, rae-sleep running: answering and listing stay quick
+  // F2.3.f two threads sleeping, a third asking, pv-sleep running: answering and listing stay quick
   await threadTab("Main").click();
   await say("[[sleep 6000]]");
   await threadTab("Fix header").click();
@@ -459,7 +459,7 @@ try {
   await say("[[bash ls]]");
   await until(async () => (await stateOf("Ask first")) === "needs-input", 8000);
   await shot("threads");
-  const sleeping = (await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-sleep"]?.summary.status)) === "running";
+  const sleeping = (await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-sleep"]?.summary.status)) === "running";
   const working = (await stateOf("Main")) === "working" && (await stateOf("Fix header")) === "working";
   const t1 = Date.now();
   await panel().getByRole("button", { name: /^Allow/ }).first().click();
@@ -468,9 +468,9 @@ try {
   const t2 = Date.now();
   await threadsOf(next);
   const listMs = Date.now() - t2;
-  check(working && sleeping && (await stateOf("Ask first")) === "done" && allowMs < 1000 && listMs < 1000, `F2.3.f with two threads sleeping and rae-sleep running, Allow completes in ${allowMs}ms and GET /api/threads in ${listMs}ms (working=${working} rae-sleep=${sleeping})`);
+  check(working && sleeping && (await stateOf("Ask first")) === "done" && allowMs < 1000 && listMs < 1000, `F2.3.f with two threads sleeping and pv-sleep running, Allow completes in ${allowMs}ms and GET /api/threads in ${listMs}ms (working=${working} pv-sleep=${sleeping})`);
   await until(async () => (await api<{ running?: unknown[] }>("api/agent")).running?.length === 0, 10000);
-  await page.evaluate((m) => (window as any).__raeAgent.getState().setMode(m), prevMode);
+  await page.evaluate((m) => (window as any).__pvAgent.getState().setMode(m), prevMode);
   await threadTab("Fix header").click();
   // F2.2.c a turn goes on across a project switch
   await say("[[sleep 3000]] [[write a.txt]]");
@@ -500,30 +500,30 @@ try {
   }
   await openPanel();
   check((await threadTab("Fix header").getAttribute("aria-selected")) === "true" && (await logText()).includes("[[sleep 3000]] [[write a.txt]]"), "F2.5.d the workspace tab's panel shows its thread and its conversation");
-  await page.evaluate((d) => (window as any).__raeScripts.getState().load(d), fix!.dir);
-  const info = await until(async () => !!(await page.evaluate(() => (window as any).__raeScripts.getState().info?.scripts?.["rae-serve"])), 8000);
-  check(info, "F2.5.a the Scripts console lists the thread's own rae-serve");
-  await page.evaluate(() => (window as any).__raeScripts.getState().run("rae-serve"));
-  await until(async () => !!(await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-serve"]?.summary.url)), 15000);
-  const run = await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-serve"]?.summary);
+  await page.evaluate((d) => (window as any).__pvScripts.getState().load(d), fix!.dir);
+  const info = await until(async () => !!(await page.evaluate(() => (window as any).__pvScripts.getState().info?.scripts?.["pv-serve"])), 8000);
+  check(info, "F2.5.a the Scripts console lists the thread's own pv-serve");
+  await page.evaluate(() => (window as any).__pvScripts.getState().run("pv-serve"));
+  await until(async () => !!(await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-serve"]?.summary.url)), 15000);
+  const run = await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-serve"]?.summary);
   check(run?.dir === fix!.dir && /^http:\/\/(localhost|127\.0\.0\.1)/.test(run?.url ?? ""), `F2.5.e.1 the run's folder is the tree, with an address (${run?.dir} ${run?.url})`);
   let mark2 = requests.length;
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("preview"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
   await until(async () => requests.slice(mark2).some((r) => r.startsWith("POST /api/preview")), 8000);
   check(requests.slice(mark2).some((r) => r.startsWith("POST /api/preview")), "F2.5.e.2 the thread's preview asked for a proxy");
   const proxied = await (await fetch(run!.url)).text().catch(() => "");
   check(proxied.includes(fix!.dir!), "F2.5.e.3 the thread's server runs from the tree");
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("diagram"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("diagram"));
   await (await proj("next-app")).click();
   await until(async () => (await root()) === next, 5000);
   await page.waitForTimeout(500);
-  const own = await page.evaluate(() => (window as any).__raeScripts.getState().runs["rae-serve"]?.summary.status);
-  check(own !== "running", `F2.5.e.4 the project's own tab has no rae-serve run (${own})`);
+  const own = await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-serve"]?.summary.status);
+  check(own !== "running", `F2.5.e.4 the project's own tab has no pv-serve run (${own})`);
   // F2.5.b the worktree isn't under Recent
   await page.keyboard.press("Control+o");
   const sw2 = page.getByRole("dialog", { name: "Switch folder" });
   await sw2.waitFor();
-  check((await sw2.getByText(fix!.dir!.split("/").at(-1)!, { exact: true }).count()) === 0 && (await sw2.getByText(/rae-ws-e2e.*threads/).count()) === 0, "F2.5.b the thread's folder isn't under Recent");
+  check((await sw2.getByText(fix!.dir!.split("/").at(-1)!, { exact: true }).count()) === 0 && (await sw2.getByText(/pv-ws-e2e.*threads/).count()) === 0, "F2.5.b the thread's folder isn't under Recent");
   await page.keyboard.press("Escape");
   // F2.4.b Discard: confirm, archived, the tree and the workspace tab gone (F2.5.c)
   await openPanel();
@@ -599,7 +599,7 @@ try {
   check(plain.model == null && plain.effort == null && !plain.instructions, `F3.1.e every field on default: no model, effort or instructions sent (${JSON.stringify(plain)})`);
   const settingsDlg = page.getByRole("dialog", { name: "Settings" });
   const openClaudeSettings = async () => {
-    await page.evaluate(() => (window as any).__rae.getState().setSettingsOpen(true));
+    await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true));
     await settingsDlg.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: /^Claude/ }).click();
   };
   await openClaudeSettings();
@@ -608,8 +608,8 @@ try {
   await settingsDlg.getByRole("combobox", { name: "Default mode" }).selectOption("plan");
   await page.keyboard.press("Escape");
   await settingsDlg.waitFor({ state: "hidden" });
-  check((await page.evaluate(() => (window as any).__raeAgent.getState().mode)) === "plan", "F3.1 the project's Default mode is the composer's mode");
-  await page.evaluate(() => (window as any).__raeAgent.getState().setMode("edit"));
+  check((await page.evaluate(() => (window as any).__pvAgent.getState().mode)) === "plan", "F3.1 the project's Default mode is the composer's mode");
+  await page.evaluate(() => (window as any).__pvAgent.getState().setMode("edit"));
   await say("[[settings]]");
   await until(async () => (await lastLine("fake-settings")).includes("opus"), 8000);
   check((await lastLine("fake-settings")).includes('"model":"opus"'), `F3.1.d next-app's project Model is sent (${await lastLine("fake-settings")})`);

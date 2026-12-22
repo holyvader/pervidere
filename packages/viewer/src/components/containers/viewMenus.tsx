@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconClose, IconDetailsClose } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconClose, IconDetailsClose } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import { CONTAINER_LABEL, CONTAINERS, type ContainerId, DEFAULT_RATIO, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
 import { agentHooks } from "../../lib/agent.ts";

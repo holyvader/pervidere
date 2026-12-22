@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { noRepoMenu } from "../src/components/git/gitInitMenus.tsx";
 import { canInitRepository, initRepository, projectRepoState, useGitInit, workingTreeRoot } from "../src/lib/gitInit.ts";
 import { useGitStatus } from "../src/lib/gitStatus.ts";

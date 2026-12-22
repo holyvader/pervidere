@@ -1,6 +1,6 @@
 /**
  * Headless end-to-end test of comparing two coverage runs (F18) against the fake runner
- * (RAE_FAKE_TESTS=1, Appendix C). Self-contained: a copy of packages/fixtures/tests-app in a temp
+ * (PERVIDERE_FAKE_TESTS=1, Appendix C). Self-contained: a copy of packages/fixtures/tests-app in a temp
  * folder, scanned, its own dev server on PORT (default 5401), stopped at the end (its process group).
  * Runs: A = all of shop; B = the same after un-skipping `[cov:admin]` in the copy's Badge.test.tsx;
  * C = skipped again; then a price.test.ts-only run (AC 6). No measured source is edited between runs
@@ -22,7 +22,7 @@ const keep = process.env.KEEP === "1";
 const t0 = Date.now();
 
 // ── Setup ─────────────────────────────────────────────────────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-covcmp-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-covcmp-e2e-")));
 const proj = join(tmp, "tests-app");
 cpSync(join(repo, "packages/fixtures/tests-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
@@ -36,7 +36,7 @@ if (!skipped.includes('it.skip("shows the admin mark [cov:admin]"')) throw new E
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_FAKE_TESTS: "1", RAE_SNAPSHOTS: snapshots, RAE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_TESTS: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -72,8 +72,8 @@ const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) 
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("rae.scanMerge") || localStorage.setItem("rae.scanMerge", "false"));
 
-const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", "D", `return ${r}`)((window as any).__raeTests, (window as any).__rae, (window as any).__raeCoverage, (window as any).__raeCompare), read) as Promise<R>;
-const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__raeTests, (window as any).__rae, (window as any).__raeCoverage), cond, { timeout, polling: 100 });
+const ev = <R,>(read: string) => page.evaluate((r) => new Function("T", "E", "C", "D", `return ${r}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage, (window as any).__pvCompare), read) as Promise<R>;
+const waitFor = (cond: string, timeout = 15000) => page.waitForFunction((c) => new Function("T", "E", "C", `return ${c}`)((window as any).__pvTests, (window as any).__pv, (window as any).__pvCoverage), cond, { timeout, polling: 100 });
 let endedRun = "";
 const waitRunEnd = async () => {
   await waitFor(`T.store.getState().run && T.store.getState().run.id !== ${JSON.stringify(endedRun)} && T.store.getState().run.status !== "running"`, 25000);
@@ -129,7 +129,7 @@ const closeWindow = async () => {
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeTests && (window as any).__raeCoverage, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvTests && (window as any).__pvCoverage, null, { timeout: 30000 });
   await waitFor("T.store.getState().info?.packages.length > 0");
 
   // ── run A: all of shop with coverage (the Tests workspace) ──────────────────────────────────────
@@ -139,7 +139,7 @@ try {
   await waitRunEnd();
   await waitFor('C.getState().summaries["packages/shop"]?.snapshot.scope.key === "all"');
   const runA = await ev<string>('C.getState().summaries["packages/shop"].snapshot.id');
-  await page.evaluate(() => (window as any).__rae.getState().leavePluginSpace());
+  await page.evaluate(() => (window as any).__pv.getState().leavePluginSpace());
   if ((await ev<string>("C.getState().mode")) === "off") await status.click();
   await waitFor('C.getState().mode === "all"');
   await covBar.waitFor({ timeout: 5000 });
@@ -170,15 +170,15 @@ try {
   check((await dlg.locator("[data-act=cmp-run-base]").innerText()).includes("all tests in shop") && (await dlg.locator("[data-act=cmp-run-head]").innerText()).includes("main @"), "the header names both runs (scope · age · branch @ sha)");
 
   // ── AC 2: the file list ─────────────────────────────────────────────────────────────────────────
-  const listed = await dlg.locator(".rae-ccmp-list__row").evaluateAll((rs) => rs.map((r) => `${(r as HTMLElement).dataset.mCmpfile?.split("/").pop()}:${(r as HTMLElement).dataset.flag}`));
+  const listed = await dlg.locator(".pv-ccmp-list__row").evaluateAll((rs) => rs.map((r) => `${(r as HTMLElement).dataset.mCmpfile?.split("/").pop()}:${(r as HTMLElement).dataset.flag}`));
   check(JSON.stringify(listed) === '["Badge.tsx:gained"]', `AC 2: only Badge.tsx as changed coverage (${listed.join(", ")})`);
-  const badgeRow = dlg.locator(`.rae-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`);
+  const badgeRow = dlg.locator(`.pv-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`);
   const badgeText = (await badgeRow.innerText()).replace(/\s+/g, " ").trim();
   check(badgeText === "▲ Badge.tsx 63.6% → 90.9%", `AC 2: Badge.tsx Branches 63.6% → 90.9% ▲ (${badgeText})`);
   const noChange = dlg.locator("[data-act=cmp-nochange]");
   check((await noChange.innerText()).trim() === "No change (3)", `AC 2: No change (3), folded (${await noChange.innerText()})`);
   await noChange.click();
-  const same = await dlg.locator(".rae-ccmp-list__row[data-flag=same]").evaluateAll((rs) => rs.map((r) => (r as HTMLElement).dataset.mCmpfile?.split("/").pop()).sort());
+  const same = await dlg.locator(".pv-ccmp-list__row[data-flag=same]").evaluateAll((rs) => rs.map((r) => (r as HTMLElement).dataset.mCmpfile?.split("/").pop()).sort());
   check(JSON.stringify(same) === '["checkout.ts","fees.ts","price.ts"]' && !(await dlg.locator('[data-m-cmpfile$="Badge.test.tsx"]').count()), `AC 2: price, checkout, fees under No change; no test file (${same.join(", ")})`);
   await noChange.click({ button: "right" });
   const ncL = await labelsOr();
@@ -193,13 +193,13 @@ try {
   check(JSON.stringify(gainedAB) === "[6,9,11,12,13,14,15,16]", `AC 3: exactly eight rows gained: 6, 9, 11–16 (${gainedAB})`);
   check((await deltaLines("lost")).length === 0, "AC 3: none lost");
   const r11 = dlg.locator(`section[data-path$="Badge.tsx"] tr[data-b="11"]`).first();
-  const cells11 = await r11.locator("td.rae-cdiff__code").evaluateAll((cs) => cs.map((c) => (c as HTMLElement).dataset.cov));
+  const cells11 = await r11.locator("td.pv-cdiff__code").evaluateAll((cs) => cs.map((c) => (c as HTMLElement).dataset.cov));
   check(JSON.stringify(cells11) === '["missed","covered"]', `AC 3: line 11 left missed, right covered (${cells11})`);
   const r1to3 = await dlg.locator(`section[data-path$="Badge.tsx"] tr[data-cmp-line]`).evaluateAll((rs) =>
-    rs.filter((r) => ["1", "2", "3"].includes((r as HTMLElement).dataset.b ?? "")).map((r) => `${[...r.querySelectorAll<HTMLElement>("td.rae-cdiff__code")].map((c) => c.dataset.cov).join("/")}${r.querySelector(".rae-cdelta")?.textContent}`),
+    rs.filter((r) => ["1", "2", "3"].includes((r as HTMLElement).dataset.b ?? "")).map((r) => `${[...r.querySelectorAll<HTMLElement>("td.pv-cdiff__code")].map((c) => c.dataset.cov).join("/")}${r.querySelector(".pv-cdelta")?.textContent}`),
   );
   check(JSON.stringify(r1to3) === '["missed/missed·","missed/missed·","missed/missed·"]', `AC 3: lines 1–3 missed on both sides with · (${r1to3.join(", ")})`);
-  check((await r11.locator(".rae-cdelta").innerText()).trim() === "▲", "the delta column shows ▲ on a gained row");
+  check((await r11.locator(".pv-cdelta").innerText()).trim() === "▲", "the delta column shows ▲ on a gained row");
   await shot("02-code-tab");
 
   // ── AC 9: right-click a gained row: D10's entries, inside the dialog; ⇧F10 on it too ─────────────
@@ -230,7 +230,7 @@ try {
   check(has(await labelsOr(), "Copy summary"), "the totals' menu: Copy summary");
   check(has(await shiftF10(dlg.locator("[data-act=cmp-totals]")), "Copy summary"), "⇧F10 on the totals");
   // the window's own menu (empty space of the list)
-  await dlg.locator(".rae-ccmp-list").click({ button: "right", position: { x: 20, y: 200 } });
+  await dlg.locator(".pv-ccmp-list").click({ button: "right", position: { x: 20, y: 200 } });
   const winL = await labelsOr();
   check(has(winL, "Show every file", "Back", "View", "Files listed", "Swap sides", "Copy summary"), `the window's menu (${winL.join(" · ")})`);
   // Show in the Render tree tab (from line 13: Row's site in Badge)
@@ -239,11 +239,11 @@ try {
   await pickMenu("Show in the Render tree tab");
 
   // ── AC 10: the Render tree tab: Row ▲ (missed → partial) ────────────────────────────────────────
-  await dlg.locator(".rae-rtree__list [role=treeitem]").first().waitFor({ timeout: 8000 });
+  await dlg.locator(".pv-rtree__list [role=treeitem]").first().waitFor({ timeout: 8000 });
   check((await dlg.getByRole("radio", { name: "Render tree" }).getAttribute("aria-checked")) === "true" || (await dlg.getByRole("radio", { name: "Render tree" }).getAttribute("data-state")) === "checked", "Show in the Render tree tab switched the view");
-  const rowTree = dlg.locator(".rae-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first();
+  const rowTree = dlg.locator(".pv-rtree__list [role=treeitem]", { hasText: /^<Row/ }).first();
   await rowTree.waitFor({ timeout: 8000 });
-  await page.waitForFunction(() => document.querySelector("[data-act=cmp-window] .rae-rtree__list [role=treeitem][data-delta]"), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector("[data-act=cmp-window] .pv-rtree__list [role=treeitem][data-delta]"), null, { timeout: 8000 }).catch(() => {});
   const rowMark = { delta: await rowTree.getAttribute("data-delta"), cov: await rowTree.getAttribute("data-cov"), text: (await rowTree.innerText()).replace(/\s+/g, " ") };
   check(rowMark.delta === "gained" && rowMark.cov === "partial" && rowMark.text.includes("▲"), `AC 10: Row's row ▲ (missed → partial) (${JSON.stringify(rowMark)})`);
   await rowTree.click({ button: "right" });
@@ -252,8 +252,8 @@ try {
   await shot("03-render-tree");
   // Call tree and Diagram tabs carry marks too
   await dlg.getByRole("radio", { name: "Call tree" }).click();
-  await dlg.locator(".rae-calls [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
-  check((await dlg.locator(".rae-calls [role=treeitem][data-cov]").count()) > 0, "the Call tree tab: rows with the newer run's marks");
+  await dlg.locator(".pv-calls [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  check((await dlg.locator(".pv-calls [role=treeitem][data-cov]").count()) > 0, "the Call tree tab: rows with the newer run's marks");
   await dlg.getByRole("radio", { name: "Diagram" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll("[data-act=cmp-window] .react-flow__node")].some((n) => n.textContent?.includes("→")), null, { timeout: 10000 }).catch(() => {});
   const chips = await dlg.locator(".react-flow__node").evaluateAll((ns) => ns.map((n) => n.textContent ?? "").filter((t) => t.includes("→")).length);
@@ -266,9 +266,9 @@ try {
   await shot("04-diagram");
   // By element
   await dlg.getByRole("radio", { name: "By element" }).click();
-  const elText = (await dlg.locator(".rae-ccmp-list__row[data-m-el]").first().innerText()).replace(/\s+/g, " ").trim();
+  const elText = (await dlg.locator(".pv-ccmp-list__row[data-m-el]").first().innerText()).replace(/\s+/g, " ").trim();
   check(elText === "▲ Badge 3 / 5 → 4 / 5 statements · 7 / 11 → 10 / 11 branches", `By element: ${elText}`);
-  await dlg.locator(".rae-ccmp-list__row[data-m-el]").first().click({ button: "right" });
+  await dlg.locator(".pv-ccmp-list__row[data-m-el]").first().click({ button: "right" });
   const elL = await labelsOr();
   check(has(elL, "Show the lines", "Copy name", 'Copy "Badge'), `an element row's menu (${elL.join(" · ")})`);
   await dlg.getByRole("radio", { name: /^All/ }).click();
@@ -288,13 +288,13 @@ try {
   check((await dlg.locator("[data-act=cmp-run-base]").getAttribute("title")) !== null, "the window opened on C and B");
   check((await total("Statements")) === "Statements 63.6% → 59% ▼" && (await total("Branches")) === "Branches 73.3% → 63.3% ▼", `AC 4: the totals show ▼ (${await total("Statements")} · ${await total("Branches")})`);
   await dlg.getByRole("radio", { name: /^Lost/ }).click();
-  const lostList = await dlg.locator(".rae-ccmp-list__row").evaluateAll((rs) => rs.map((r) => (r as HTMLElement).dataset.mCmpfile?.split("/").pop()));
+  const lostList = await dlg.locator(".pv-ccmp-list__row").evaluateAll((rs) => rs.map((r) => (r as HTMLElement).dataset.mCmpfile?.split("/").pop()));
   check(JSON.stringify(lostList) === '["Badge.tsx"]', `AC 4: the Lost filter holds Badge.tsx (${lostList})`);
-  await dlg.locator(`.rae-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`).click();
+  await dlg.locator(`.pv-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`).click();
   await dlg.locator(`section[data-path$="Badge.tsx"] tr[data-cmp-line]`).first().waitFor({ timeout: 8000 });
   const lostCB = await deltaLines("lost");
   check(JSON.stringify(lostCB) === "[6,9,11,12,13,14,15,16]" && (await deltaLines("gained")).length === 0, `AC 4: the same eight lines lost with ▼ (${lostCB})`);
-  check((await dlg.locator(`section[data-path$="Badge.tsx"] tr[data-b="11"] .rae-cdelta`).first().innerText()).trim() === "▼", "AC 4: ▼ in the delta column");
+  check((await dlg.locator(`section[data-path$="Badge.tsx"] tr[data-b="11"] .pv-cdelta`).first().innerText()).trim() === "▼", "AC 4: ▼ in the delta column");
   await dlg.locator(`section[data-path$="Badge.tsx"] tr[data-b="11"]`).first().click({ button: "right" });
   const lostL = await labelsOr();
   check(JSON.stringify(lostL) === JSON.stringify(["Copy line", 'Copy "Badge.tsx:11 lost (1× → 0×)"', "Show in the Render tree tab", "Open in Code with the lens (closes this window)", "Ask Claude why this lost coverage"]), `D10: a lost row's menu ends with Ask Claude why this lost coverage (${lostL.join(" · ")})`);
@@ -306,7 +306,7 @@ try {
   await closeWindow();
 
   // ── AC 6: a price.test.ts run against all of shop: the banner; Badge.tsx only in the older run ──
-  await page.evaluate(() => (window as any).__rae.getState().setViewMode("code"));
+  await page.evaluate(() => (window as any).__pv.getState().setViewMode("code"));
   const parts = `${P}/price.ts`.split("/");
   for (let k = 1; k < parts.length; k++) {
     const dir = page.locator(`[role=treeitem][data-id="dir:${parts.slice(0, k).join("/")}"]`).first();
@@ -322,7 +322,7 @@ try {
   await waitFor('C.getState().summaries["packages/shop"]?.snapshot.scope.label === "from price.test.ts"');
   // the run picker: an all-of-shop run's row › Compare with the shown one
   await covBar.locator("[data-act=cov-runs]").click();
-  const allRow = page.locator(".rae-covpick__row", { hasText: "all tests in shop" }).first();
+  const allRow = page.locator(".pv-covpick__row", { hasText: "all tests in shop" }).first();
   await allRow.waitFor({ timeout: 5000 });
   await allRow.click({ button: "right" });
   await pickMenu("Compare with the shown one");
@@ -330,7 +330,7 @@ try {
   const banner = dlg.locator("[data-act=cmp-banner-scopes]");
   await banner.waitFor({ timeout: 8000 });
   check((await banner.innerText()).trim() === "Different scopes: 'all tests in shop' and 'from price.test.ts'", `AC 6: ${await banner.innerText()}`);
-  const badgeOnly = dlg.locator(`.rae-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`);
+  const badgeOnly = dlg.locator(`.pv-ccmp-list__row[data-m-cmpfile="${P}/Badge.tsx"]`);
   check((await badgeOnly.getAttribute("data-flag")) === "only-old" && (await badgeOnly.innerText()).includes("only in the older run"), `AC 6: Badge.tsx is "only in the older run" (${(await badgeOnly.innerText()).replace(/\s+/g, " ")})`);
   await banner.click({ button: "right" });
   const banL = await labelsOr();
@@ -338,9 +338,9 @@ try {
   check(has(await shiftF10(banner), "Copy", "Choose another run…"), "⇧F10 on the banner");
   // Choose another run…: the chooser lists the package's other runs; right-click a row in it
   await dlg.locator("[data-act=cmp-run-base]").click();
-  const chooserRow = page.locator(".rae-ccmp-chooser .rae-covpick__row").first();
+  const chooserRow = page.locator(".pv-ccmp-chooser .pv-covpick__row").first();
   await chooserRow.waitFor({ timeout: 5000 });
-  check((await page.locator(".rae-ccmp-chooser .rae-covpick__row").count()) >= 2, "Choose another run: the package's other runs are listed");
+  check((await page.locator(".pv-ccmp-chooser .pv-covpick__row").count()) >= 2, "Choose another run: the package's other runs are listed");
   await chooserRow.click({ button: "right" });
   check(has(await labelsOr(), "Use as the older run", "Copy run name"), "a chooser row's menu");
   await page.keyboard.press("Escape");
@@ -361,8 +361,8 @@ try {
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   await dlg.waitFor({ timeout: 8000 });
-  await page.locator(".rae-ccmp-chooser .rae-covpick__row").first().waitFor({ timeout: 8000 }).catch(() => {});
-  check((await page.locator(".rae-ccmp-chooser .rae-covpick__row").count()) >= 1, "the palette's Compare runs…: the window opens with the run chooser");
+  await page.locator(".pv-ccmp-chooser .pv-covpick__row").first().waitFor({ timeout: 8000 }).catch(() => {});
+  check((await page.locator(".pv-ccmp-chooser .pv-covpick__row").count()) >= 1, "the palette's Compare runs…: the window opens with the run chooser");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   await closeWindow();

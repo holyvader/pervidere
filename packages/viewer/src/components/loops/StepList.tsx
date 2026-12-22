@@ -1,6 +1,6 @@
-import { Box, Flex, Text, textPx } from "@rae/design-system";
-import { IconWarning } from "@rae/design-system/icons";
-import type { LoopGraph } from "@rae/schema";
+import { Box, Flex, Text, textPx } from "@pervidere/design-system";
+import { IconWarning } from "@pervidere/design-system/icons";
+import type { LoopGraph } from "@pervidere/schema";
 import { useMemo, useRef } from "react";
 import { stepRows, useLoopEditor } from "../../lib/loopEditor.ts";
 import { branchesOf, groupOf, secondLine } from "../../lib/loopGraph.ts";

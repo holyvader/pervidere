@@ -3,12 +3,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GitSynced } from "@rae/schema";
+import type { GitSynced } from "@pervidere/schema";
 import { gitLogRequest, parseSynced } from "../src/gitLog.ts";
 import { CLEAN_ENV } from "./gitFixture.ts";
 
 /* What changed (GET /api/git/synced): the commits a sync brought in from the target branch. */
-const tmp = mkdtempSync(join(tmpdir(), "rae-synced-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-synced-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const root = join(tmp, "repo");
 mkdirSync(root);

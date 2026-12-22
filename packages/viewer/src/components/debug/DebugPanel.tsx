@@ -1,9 +1,9 @@
-import type { DebugConsoleEntry, DebugFrame, DebugStatus, LiveValue } from "@rae/schema";
+import type { DebugConsoleEntry, DebugFrame, DebugStatus, LiveValue } from "@pervidere/schema";
 import { consoleFormat, plainConsoleText } from "../../lib/consoleFormat.ts";
 import { parseLog } from "../../lib/logParse.ts";
 import { LinkText, LogEventRow } from "../output/LogEvents.tsx";
-import { ActionIconButton, SegmentedControl, Select } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@rae/design-system/icons";
+import { ActionIconButton, SegmentedControl, Select } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { openCode } from "../../lib/codeEditor.ts";
 import {
@@ -56,13 +56,13 @@ export function DebugPanel() {
   // the server's state shows as soon as the tab does (a pause from another window, a debug run)
   useEffect(() => followDebugger(), []);
   return (
-    <div className="rae-dbg">
-      <div className="rae-dbg__side">
+    <div className="pv-dbg">
+      <div className="pv-dbg__side">
         <Toolbar status={status} />
         <StatusLine status={status} error={error} on={on} preview={preview} />
         <ServerLine status={status} />
         <TestRunLine />
-        <div className="rae-dbg__sections">
+        <div className="pv-dbg__sections">
           {/* VS Code's order: the variables first, the stack after */}
           {paused && <Scope />}
           <Watch />
@@ -81,7 +81,7 @@ function Toolbar({ status }: { status?: DebugStatus }) {
   const can = !!status?.attached || paused;
   const anyRuntime = !!status?.attached || !!status?.servers?.length;
   return (
-    <div className="rae-dbg__toolbar" role="toolbar" aria-label="Debugger">
+    <div className="pv-dbg__toolbar" role="toolbar" aria-label="Debugger">
       {paused ? (
         <ActionIconButton label="Resume (F8)" icon={<IconResume />} size="2xs" color="green.fg" disabled={!can} onClick={() => debugCommand("resume")} />
       ) : (
@@ -90,7 +90,7 @@ function Toolbar({ status }: { status?: DebugStatus }) {
       <ActionIconButton label="Step over (F10)" icon={<IconStepOver />} size="2xs" disabled={!paused} onClick={() => debugCommand("stepOver")} />
       <ActionIconButton label="Step into (F11)" icon={<IconStepInto />} size="2xs" disabled={!paused} onClick={() => debugCommand("stepInto")} />
       <ActionIconButton label="Step out (Shift+F11)" icon={<IconStepOut />} size="2xs" disabled={!paused} onClick={() => debugCommand("stepOut")} />
-      <span className="rae-dbg__spacer" />
+      <span className="pv-dbg__spacer" />
       <Select
         size="xs"
         label="Pause on exceptions"
@@ -133,7 +133,7 @@ function StatusLine({ status, error, on, preview }: { status?: DebugStatus; erro
   } else if (status?.attached) text = "Page: running. Set a breakpoint in the Code view's gutter (left of the line numbers).";
   else text = "Page: connecting to the preview…";
   return (
-    <p className={`rae-dbg__status${tone ? ` rae-dbg__status--${tone}` : ""}`} role="status">
+    <p className={`pv-dbg__status${tone ? ` pv-dbg__status--${tone}` : ""}`} role="status">
       {text}
     </p>
   );
@@ -153,22 +153,22 @@ function ServerLine({ status }: { status?: DebugStatus }) {
   const project = processes.filter((p) => p.scripts > 0).length;
   if (server.running && server.debug)
     return (
-      <div className="rae-dbg__server" role="status">
+      <div className="pv-dbg__server" role="status">
         <IconServer size={12} />
-        <span className="rae-dbg__servertext">
+        <span className="pv-dbg__servertext">
           Server: <code>{server.script}</code> runs with the debugger
           {!processes.length ? ": starting…" : project ? ": ready" : ": ready once a page loads your server code"}
         </span>
-        <button type="button" className="rae-dbg__link" onClick={() => void debugServer(false)} title={`Stops ${server.script} and starts it again without Node's inspector`}>
+        <button type="button" className="pv-dbg__link" onClick={() => void debugServer(false)} title={`Stops ${server.script} and starts it again without Node's inspector`}>
           Restart without debugger
         </button>
       </div>
     );
   return (
-    <div className="rae-dbg__server">
+    <div className="pv-dbg__server">
       <IconServer size={12} />
-      <span className="rae-dbg__servertext">Server components, route handlers and actions stop at breakpoints too once the dev server runs with the debugger.</span>
-      <button type="button" className="rae-dbg__btn" onClick={() => void debugServer(true)} title={`${server.running ? "Restart" : "Start"} ${server.script} with Node's inspector on`}>
+      <span className="pv-dbg__servertext">Server components, route handlers and actions stop at breakpoints too once the dev server runs with the debugger.</span>
+      <button type="button" className="pv-dbg__btn" onClick={() => void debugServer(true)} title={`${server.running ? "Restart" : "Start"} ${server.script} with Node's inspector on`}>
         <IconDebug size={12} /> {server.running ? `Restart ${server.script} with debugger` : `Start ${server.script} with debugger`}
       </button>
     </div>
@@ -181,10 +181,10 @@ function TestRunLine() {
   const line = debugRunLine(run);
   if (!line || !run) return null;
   return (
-    <div className="rae-dbg__server" role="status" data-testrun="" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => debugRunMenu(run))}>
+    <div className="pv-dbg__server" role="status" data-testrun="" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => debugRunMenu(run))}>
       <IconTests size={12} />
-      <span className="rae-dbg__servertext">{line}</span>
-      <button type="button" className="rae-dbg__link" onClick={() => showRunInTests(run)}>
+      <span className="pv-dbg__servertext">{line}</span>
+      <button type="button" className="pv-dbg__link" onClick={() => showRunInTests(run)}>
         Show in Tests
       </button>
     </div>
@@ -202,16 +202,16 @@ function isServerFile(file: string): boolean {
 function Section({ title, count, actions, children, defaultOpen = true }: { title: string; count?: number; actions?: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="rae-dbg__section">
-      <header className="rae-dbg__head">
-        <button type="button" className="rae-dbg__headbtn" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <section className="pv-dbg__section">
+      <header className="pv-dbg__head">
+        <button type="button" className="pv-dbg__headbtn" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
           {title}
-          {count !== undefined && <span className="rae-dbg__count">{count}</span>}
+          {count !== undefined && <span className="pv-dbg__count">{count}</span>}
         </button>
         {open && actions}
       </header>
-      {open && <div className="rae-dbg__body">{children}</div>}
+      {open && <div className="pv-dbg__body">{children}</div>}
     </section>
   );
 }
@@ -231,15 +231,15 @@ function CallStack({ frames, asyncFrom }: { frames: DebugFrame[]; asyncFrom?: nu
   });
   return (
     <Section title="Call stack" count={frames.length}>
-      <ul className="rae-dbg__list" aria-label="Call stack">
+      <ul className="pv-dbg__list" aria-label="Call stack">
         {rows.map((r) =>
           r.kind === "async" ? (
-            <li key="async" className="rae-dbg__sep">
+            <li key="async" className="pv-dbg__sep">
               async
             </li>
           ) : r.kind === "fold" ? (
             <li key={`fold${r.at}`}>
-              <button type="button" className="rae-dbg__fold" onClick={() => setShowLib(true)}>
+              <button type="button" className="pv-dbg__fold" onClick={() => setShowLib(true)}>
                 {r.n} library frame{r.n === 1 ? "" : "s"}
               </button>
             </li>
@@ -266,21 +266,21 @@ function CallStack({ frames, asyncFrom }: { frames: DebugFrame[]; asyncFrom?: nu
             >
               <button
                 type="button"
-                className="rae-dbg__frame"
+                className="pv-dbg__frame"
                 aria-current={r.i === selected || undefined}
                 disabled={!r.f.id}
                 onClick={() => selectFrame(r.i)}
                 title={r.f.file ? `${r.f.file}:${r.f.line}` : r.f.url}
               >
-                <span className="rae-dbg__fname">{r.f.name}</span>
-                <span className="rae-dbg__fsite">{r.f.file ? shortSite(r.f.file, r.f.line) : (r.f.url.split("/").pop() ?? "")}</span>
+                <span className="pv-dbg__fname">{r.f.name}</span>
+                <span className="pv-dbg__fsite">{r.f.file ? shortSite(r.f.file, r.f.line) : (r.f.url.split("/").pop() ?? "")}</span>
               </button>
             </li>
           ),
         )}
       </ul>
       {showLib && (
-        <button type="button" className="rae-dbg__fold" onClick={() => setShowLib(false)}>
+        <button type="button" className="pv-dbg__fold" onClick={() => setShowLib(false)}>
           Fold library frames
         </button>
       )}
@@ -298,7 +298,7 @@ function Scope() {
   const openScope = local >= 0 ? local : frame.scopes.findIndex((sc) => sc.type !== "global");
   return (
     <Section title="Scope">
-      <div role="tree" aria-label="Scope" className="rae-live__tree">
+      <div role="tree" aria-label="Scope" className="pv-live__tree">
         {frame.self && frame.self.t !== "undefined" && <ValueRow key={`${frame.id}this`} inst={0} path={{ section: "this", keys: [] }} label="this" value={frame.self} depth={0} load={loadRef} />}
         {frame.scopes.map((sc, i) => (
           <ValueRow
@@ -331,13 +331,13 @@ function Watch() {
   const [text, setText] = useState("");
   return (
     <Section title="Watch" count={watches.length || undefined}>
-      <ul className="rae-dbg__list" aria-label="Watch expressions">
+      <ul className="pv-dbg__list" aria-label="Watch expressions">
         {watches.map((w) => {
           const v = values[w];
           return (
             <li
               key={w}
-              className="rae-dbg__watch"
+              className="pv-dbg__watch"
               onContextMenu={(e) =>
                 openMenu(e, [
                   { type: "item", value: "copy", label: "Copy expression", onSelect: () => copyText(w, "the expression") },
@@ -346,14 +346,14 @@ function Watch() {
               }
             >
               {v?.value ? (
-                <div className="rae-live__tree rae-dbg__grow">
+                <div className="pv-live__tree pv-dbg__grow">
                   <ValueRow inst={0} path={{ section: w, keys: [] }} label={w} value={v.value} depth={0} load={loadRef} />
                 </div>
               ) : (
-                <span className="rae-dbg__grow rae-live__row">
-                  <span className="rae-live__k">{w}</span>
-                  <span className="rae-live__colon">:</span>
-                  <span className={v?.error ? "rae-dbg__err" : "rae-dbg__muted"}>{v?.error ?? (paused ? "…" : "not available (not paused)")}</span>
+                <span className="pv-dbg__grow pv-live__row">
+                  <span className="pv-live__k">{w}</span>
+                  <span className="pv-live__colon">:</span>
+                  <span className={v?.error ? "pv-dbg__err" : "pv-dbg__muted"}>{v?.error ?? (paused ? "…" : "not available (not paused)")}</span>
                 </span>
               )}
               <ActionIconButton label={`Remove ${w}`} icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => removeWatch(w)} />
@@ -362,7 +362,7 @@ function Watch() {
         })}
       </ul>
       <input
-        className="rae-dbg__input"
+        className="pv-dbg__input"
         aria-label="Add a watch expression"
         placeholder="Add an expression to watch…"
         spellCheck={false}
@@ -395,11 +395,11 @@ function Breakpoints() {
       count={list.length || undefined}
       actions={
         list.length > 0 && (
-          <span className="rae-dbg__actions">
-            <button type="button" className="rae-dbg__link" onClick={() => setAllEnabled(!list.every((b) => b.enabled))}>
+          <span className="pv-dbg__actions">
+            <button type="button" className="pv-dbg__link" onClick={() => setAllEnabled(!list.every((b) => b.enabled))}>
               {list.every((b) => b.enabled) ? "Disable all" : "Enable all"}
             </button>
-            <button type="button" className="rae-dbg__link" onClick={removeAllBreakpoints}>
+            <button type="button" className="pv-dbg__link" onClick={removeAllBreakpoints}>
               Remove all
             </button>
           </span>
@@ -407,16 +407,16 @@ function Breakpoints() {
       }
     >
       {list.length === 0 ? (
-        <p className="rae-dbg__muted rae-dbg__pad">None yet. Click left of a line number in the Code view; right-click there for a condition or a logpoint.</p>
+        <p className="pv-dbg__muted pv-dbg__pad">None yet. Click left of a line number in the Code view; right-click there for a condition or a logpoint.</p>
       ) : (
-        <ul className="rae-dbg__list" aria-label="Breakpoints">
+        <ul className="pv-dbg__list" aria-label="Breakpoints">
           {sorted.map((b) => {
             const bind = bound.get(b.id);
             const line = bind?.line ?? b.line;
             return (
               <li
                 key={b.id}
-                className="rae-dbg__bp"
+                className="pv-dbg__bp"
                 onContextMenu={(e) =>
                   !(e.target as HTMLElement).closest("input") &&
                   openMenu(
@@ -437,18 +437,18 @@ function Breakpoints() {
                   )
                 }
               >
-                <input type="checkbox" className="rae-dbg__check" checked={b.enabled} onChange={(e) => setBreakpoint(b.file, b.line, { enabled: e.target.checked })} aria-label={`Enabled: ${shortSite(b.file, line)}`} />
-                <button type="button" className="rae-dbg__bpsite" onClick={() => openCode({ file: b.file, line })} title={`${b.file}:${line}`}>
-                  {b.log && <IconLogpoint size={12} className="rae-dbg__lpicon" aria-label="Logpoint" />}
+                <input type="checkbox" className="pv-dbg__check" checked={b.enabled} onChange={(e) => setBreakpoint(b.file, b.line, { enabled: e.target.checked })} aria-label={`Enabled: ${shortSite(b.file, line)}`} />
+                <button type="button" className="pv-dbg__bpsite" onClick={() => openCode({ file: b.file, line })} title={`${b.file}:${line}`}>
+                  {b.log && <IconLogpoint size={12} className="pv-dbg__lpicon" aria-label="Logpoint" />}
                   <span>{shortSite(b.file, line)}</span>
-                  {(b.log || b.condition) && <code className="rae-dbg__bpexpr">{b.log ?? `when ${b.condition}`}</code>}
-                  {attached && b.enabled && bind && !bind.bound && !(serverDebug && isServerFile(b.file)) && <span className="rae-dbg__muted"> not in the page yet</span>}
-                  {!!bind?.hits && <span className="rae-dbg__count">{bind.hits}×</span>}
+                  {(b.log || b.condition) && <code className="pv-dbg__bpexpr">{b.log ?? `when ${b.condition}`}</code>}
+                  {attached && b.enabled && bind && !bind.bound && !(serverDebug && isServerFile(b.file)) && <span className="pv-dbg__muted"> not in the page yet</span>}
+                  {!!bind?.hits && <span className="pv-dbg__count">{bind.hits}×</span>}
                 </button>
                 <ActionIconButton label={`Remove ${shortSite(b.file, line)}`} icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => removeBreakpoint(b.id)} />
                 {b.enabled && !serverDebug && server && isServerFile(b.file) && (
                   // server code only stops once the dev server runs with the debugger: say so where it's set
-                  <button type="button" className="rae-dbg__link rae-dbg__bpfix" onClick={() => void debugServer(true)} title={`${b.file} runs on the server: it stops once ${server.script} runs with the debugger`}>
+                  <button type="button" className="pv-dbg__link pv-dbg__bpfix" onClick={() => void debugServer(true)} title={`${b.file} runs on the server: it stops once ${server.script} runs with the debugger`}>
                     Server code: {server.running ? "restart" : "start"} {server.script} with debugger
                   </button>
                 )}
@@ -488,25 +488,25 @@ function ConsoleArgs({ args }: { args: LiveValue[] }) {
   const parsed = plain !== undefined && plain.length < 200_000 ? parseLog(plain, { group: true }).filter((x) => x.kind !== "text" || x.raw.trim()) : undefined;
   if (parsed && parsed.length === 1 && parsed[0]!.kind !== "text") {
     return (
-      <span className="rae-dbg__args rae-dbg__parsed">
+      <span className="pv-dbg__args pv-dbg__parsed">
         <LogEventRow e={parsed[0]!} ekey="0" open={open} onToggle={() => setOpen(!open)} root={useExplorer.getState().snapshot?.rootDir} />
       </span>
     );
   }
   return (
-    <span className="rae-dbg__args">
-      <span className="rae-dbg__fmt">
+    <span className="pv-dbg__args">
+      <span className="pv-dbg__fmt">
         {segs.map((sg, i) =>
           "text" in sg ? (
-            <span key={i} className="rae-dbg__str" style={sg.style}>
+            <span key={i} className="pv-dbg__str" style={sg.style}>
               <LinkText text={sg.text} />
             </span>
           ) : sg.value.t === "string" ? (
-            <span key={i} className="rae-dbg__str">
+            <span key={i} className="pv-dbg__str">
               {sg.value.v}
             </span>
           ) : sg.value.t === "more" && sg.value.ref ? (
-            <span key={i} className="rae-live__tree rae-dbg__inline">
+            <span key={i} className="pv-live__tree pv-dbg__inline">
               <ValueRow inst={0} path={{ section: "", keys: [] }} label="" value={sg.value} depth={0} load={loadRef} />
             </span>
           ) : (
@@ -539,8 +539,8 @@ function Console() {
   const logpoints = entries.filter((e) => e.logpoint).length;
   const fromServer = entries.some((e) => e.source === "server");
   return (
-    <div className="rae-dbg__console">
-      <div className="rae-dbg__ctools">
+    <div className="pv-dbg__console">
+      <div className="pv-dbg__ctools">
         <SegmentedControl
           label="Show"
           value={filter}
@@ -552,21 +552,21 @@ function Console() {
             { value: "logpoints", label: `Logpoints${logpoints ? ` (${logpoints})` : ""}` },
           ]}
         />
-        <span className="rae-dbg__spacer" />
-        <label className="rae-dbg__verbose">
+        <span className="pv-dbg__spacer" />
+        <label className="pv-dbg__verbose">
           <input type="checkbox" checked={verbose} onChange={(e) => useDebugger.setState({ verbose: e.target.checked })} /> Verbose
         </label>
         <ActionIconButton label="Clear the console" icon={<IconClear />} size="2xs" color="fg.subtle" onClick={clearConsole} />
       </div>
       <ol
-        className="rae-dbg__log"
+        className="pv-dbg__log"
         aria-label="Console"
         onClick={(e) => {
           const at = consoleLinkAt(e.target);
           if (at && !window.getSelection()?.toString()) openConsoleLink(at);
         }}
         onContextMenu={(e) => {
-          const li = (e.target as HTMLElement).closest<HTMLElement>(".rae-dbg__entry");
+          const li = (e.target as HTMLElement).closest<HTMLElement>(".pv-dbg__entry");
           const at = consoleLinkAt(e.target);
           openMenu(e, () =>
             groups(
@@ -587,27 +587,27 @@ function Console() {
         }}
       >
         {shown.length === 0 && (
-          <li className="rae-dbg__muted rae-dbg__pad">
+          <li className="pv-dbg__muted pv-dbg__pad">
             {filter === "logpoints" ? "No logpoint has logged yet." : filter === "server" ? "Nothing logged by your server code yet." : "The page's console.log, warnings and errors show here, with your logpoints (and your server code's, when it runs with the debugger)."}
           </li>
         )}
-        {shown.length > SHOWN_MAX && <li className="rae-dbg__muted rae-dbg__pad">{shown.length - SHOWN_MAX} earlier entries not shown</li>}
+        {shown.length > SHOWN_MAX && <li className="pv-dbg__muted pv-dbg__pad">{shown.length - SHOWN_MAX} earlier entries not shown</li>}
         {shown.slice(-SHOWN_MAX).map((e) => (
-          <li key={e.seq} data-seq={e.seq} className={`rae-dbg__entry rae-dbg__entry--${e.level}${e.logpoint ? " rae-dbg__entry--lp" : ""}`}>
+          <li key={e.seq} data-seq={e.seq} className={`pv-dbg__entry pv-dbg__entry--${e.level}${e.logpoint ? " pv-dbg__entry--lp" : ""}`}>
             {e.source === "server" && (
-              <span className="rae-dbg__srvbadge" title="Logged on the dev server (Node), not in the page">
+              <span className="pv-dbg__srvbadge" title="Logged on the dev server (Node), not in the page">
                 server
               </span>
             )}
             {e.logpoint && (
-              <span className="rae-dbg__lpbadge" title="Logged by your logpoint, not by the app's code">
+              <span className="pv-dbg__lpbadge" title="Logged by your logpoint, not by the app's code">
                 <IconLogpoint size={11} /> logpoint
               </span>
             )}
-            {LEVEL_LABEL[e.level] && <span className="rae-dbg__sr">{LEVEL_LABEL[e.level]}: </span>}
+            {LEVEL_LABEL[e.level] && <span className="pv-dbg__sr">{LEVEL_LABEL[e.level]}: </span>}
             <ConsoleArgs args={e.args} />
             {e.at && (
-              <button type="button" className="rae-dbg__at" onClick={() => openCode({ file: e.at!.file, line: e.at!.line })} title={`${e.at.file}:${e.at.line}`}>
+              <button type="button" className="pv-dbg__at" onClick={() => openCode({ file: e.at!.file, line: e.at!.line })} title={`${e.at.file}:${e.at.line}`}>
                 {shortSite(e.at.file, e.at.line)}
               </button>
             )}
@@ -615,7 +615,7 @@ function Console() {
         ))}
       </ol>
       <input
-        className="rae-dbg__input rae-dbg__prompt"
+        className="pv-dbg__input pv-dbg__prompt"
         aria-label={paused ? `Evaluate in ${paused.name}` : "Evaluate in the page"}
         placeholder={!attached ? "Evaluate (when the preview is attached, or the server is paused)" : paused ? `› evaluate in ${paused.name}…` : "› evaluate in the page…"}
         disabled={!attached}

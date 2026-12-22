@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { changedDeclarations, changedInWorkingTree, changedLines } from "../src/lib/changedElements.ts";
 
 const decl = (id: string, line: number, endLine: number, kind: GraphNode["kind"] = "function"): GraphNode =>

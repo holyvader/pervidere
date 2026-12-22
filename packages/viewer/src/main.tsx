@@ -1,4 +1,4 @@
-import { applyStoredColorMode, applyStoredDiagramPalette, applyStoredTextSize, DesignSystemProvider } from "@rae/design-system";
+import { applyStoredColorMode, applyStoredDiagramPalette, applyStoredTextSize, DesignSystemProvider } from "@pervidere/design-system";
 import "@xyflow/react/dist/style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -29,23 +29,23 @@ void import("./lib/appMenu.ts").then((m) => m.startAppMenu());
 // plugins: after the store (A3); the app never waits for them
 void import("./lib/plugins.ts").then((m) => {
   m.startPlugins();
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__raePlugins = m.usePlugins;
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvPlugins = m.usePlugins;
 });
 
 // Dev-only handle for debugging and headless tests.
-// VITE_RAE_HANDLE=1 at build time: the same handle in a production build, for profiling it (e2e/zoomProfile.ts).
-if (import.meta.env.DEV || import.meta.env.VITE_RAE_HANDLE) (window as unknown as { __rae: typeof useExplorer }).__rae = useExplorer;
+// VITE_PERVIDERE_HANDLE=1 at build time: the same handle in a production build, for profiling it (e2e/zoomProfile.ts).
+if (import.meta.env.DEV || import.meta.env.VITE_PERVIDERE_HANDLE) (window as unknown as { __pv: typeof useExplorer }).__pv = useExplorer;
 // the loop editor, the conversation and the loop runner, for the loop e2e's assertions only
-if (import.meta.env.DEV) void Promise.all([import("./lib/loopEditor.ts"), import("./lib/agent.ts"), import("./lib/agentLoop.ts")]).then(([e, a, l]) => ((window as unknown as Record<string, unknown>).__raeLoops = { editor: e.useLoopEditor, agent: a.useAgent, loop: l.useLoop }));
-// (tests: a file of the project in the Code view, `__raeCode.openCode({ file, line, col })`; Code to the side, `__raeCode.openCodeToSide()`)
-if (import.meta.env.DEV) void import("./lib/codeEditor.ts").then((m) => ((window as unknown as { __raeCode: { openCode: typeof m.openCode; openCodeToSide: typeof m.openCodeToSide } }).__raeCode = { openCode: m.openCode, openCodeToSide: m.openCodeToSide }));
-// (tests: a status bar warning, `__raeWarn({ key, title, detail, file, source })`)
-if (import.meta.env.DEV) void import("./lib/warnings.ts").then((m) => ((window as unknown as { __raeWarn: typeof m.warn }).__raeWarn = m.warn));
+if (import.meta.env.DEV) void Promise.all([import("./lib/loopEditor.ts"), import("./lib/agent.ts"), import("./lib/agentLoop.ts")]).then(([e, a, l]) => ((window as unknown as Record<string, unknown>).__pvLoops = { editor: e.useLoopEditor, agent: a.useAgent, loop: l.useLoop }));
+// (tests: a file of the project in the Code view, `__pvCode.openCode({ file, line, col })`; Code to the side, `__pvCode.openCodeToSide()`)
+if (import.meta.env.DEV) void import("./lib/codeEditor.ts").then((m) => ((window as unknown as { __pvCode: { openCode: typeof m.openCode; openCodeToSide: typeof m.openCodeToSide } }).__pvCode = { openCode: m.openCode, openCodeToSide: m.openCodeToSide }));
+// (tests: a status bar warning, `__pvWarn({ key, title, detail, file, source })`)
+if (import.meta.env.DEV) void import("./lib/warnings.ts").then((m) => ((window as unknown as { __pvWarn: typeof m.warn }).__pvWarn = m.warn));
 
 // (tests: the code store, project reads, the workspace pair, the scripts store, the open projects, Claude and its threads)
 if (import.meta.env.DEV)
   void Promise.all([import("./lib/codeEditor.ts"), import("./lib/projects.ts"), import("./lib/workspace.ts"), import("./lib/scripts.ts"), import("./lib/openProjects.ts"), import("./lib/agent.ts"), import("./lib/threads.ts")]).then(([c, p, w, sc, op, ag, th]) =>
-    Object.assign(window as unknown as Record<string, unknown>, { __raeCodeStore: c.useCodeEditor, __raeProjects: { read: p.read }, __raeWorkspace: w.useWorkspace, __raeScripts: sc.useScripts, __raeOpen: op.useOpenProjects, __raeAgent: ag.useAgent, __raeThreads: th.useThreads }),
+    Object.assign(window as unknown as Record<string, unknown>, { __pvCodeStore: c.useCodeEditor, __pvProjects: { read: p.read }, __pvWorkspace: w.useWorkspace, __pvScripts: sc.useScripts, __pvOpen: op.useOpenProjects, __pvAgent: ag.useAgent, __pvThreads: th.useThreads }),
   );
 
 // errors outside rendering (event handlers, promises): a notice, not silence
@@ -62,4 +62,4 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 // (tests: compare with master, lib/baseCompare.ts)
-if (import.meta.env.DEV) void import("./lib/baseCompare.ts").then((m) => ((window as unknown as Record<string, unknown>).__raeBase = { state: m.useBaseCompare, toggle: m.toggleBaseCompare, shown: m.shownElement }));
+if (import.meta.env.DEV) void import("./lib/baseCompare.ts").then((m) => ((window as unknown as Record<string, unknown>).__pvBase = { state: m.useBaseCompare, toggle: m.toggleBaseCompare, shown: m.shownElement }));

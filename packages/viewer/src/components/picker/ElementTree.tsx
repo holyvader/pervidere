@@ -1,4 +1,4 @@
-import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@rae/design-system/icons";
+import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@pervidere/design-system/icons";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
-import type { NodeKind } from "@rae/schema";
+import type { NodeKind } from "@pervidere/schema";
 import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/kinds.tsx";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
@@ -290,7 +290,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   return (
     <>
-      <div className="rae-tree-search" hidden={hideFilter}>
+      <div className="pv-tree-search" hidden={hideFilter}>
         <input
           ref={inputRef}
           value={query}
@@ -322,7 +322,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         {query && (
           <button
             type="button"
-            className="rae-tree-search__clear"
+            className="pv-tree-search__clear"
             aria-label="Clear the filter"
             title="Clear the filter"
             onClick={() => {
@@ -335,7 +335,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         )}
       </div>
       {command === null && (
-        <div className="rae-tree-kinds" hidden={hideFilter} role="group" aria-label="Filter by kind">
+        <div className="pv-tree-kinds" hidden={hideFilter} role="group" aria-label="Filter by kind">
           {KIND_FILTERS.filter((k) => presentKinds.has(k.kind)).map((k) => {
             const Icon = k.kind === "style" ? IconStyleFile : KIND_META[k.kind].icon;
             const on = kinds.has(k.kind);
@@ -343,7 +343,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               <button
                 key={k.kind}
                 type="button"
-                className="rae-tree-kind"
+                className="pv-tree-kind"
                 data-kind={k.kind}
                 aria-pressed={on}
                 title={on ? `Showing ${k.label.toLowerCase()} · click to stop` : `Only ${k.label.toLowerCase()} (⇧-click to add to the others chosen)`}
@@ -365,12 +365,12 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         </div>
       )}
       {command !== null ? (
-        <div className="rae-tree" ref={list}>
+        <div className="pv-tree" ref={list}>
           {commands!.render(command)}
         </div>
       ) : (
-      <div className="rae-tree" role="tree" aria-label={mode === "browse" ? (section && section !== "files" ? (section === "routes" ? "Routes" : "Libraries") : "Files") : "Project elements"} ref={list}>
-        {rows.length === 0 && <div className="rae-tree__empty">{!query && !kinds.size && emptyText ? emptyText : "Nothing matches."}</div>}
+      <div className="pv-tree" role="tree" aria-label={mode === "browse" ? (section && section !== "files" ? (section === "routes" ? "Routes" : "Libraries") : "Files") : "Project elements"} ref={list}>
+        {rows.length === 0 && <div className="pv-tree__empty">{!query && !kinds.size && emptyText ? emptyText : "Nothing matches."}</div>}
         {rows.map((r, i) => {
           const n = r.node;
           const node = n.id ? snapshot?.nodes[n.id] : undefined;
@@ -393,7 +393,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               aria-level={r.depth + 1}
               aria-expanded={n.children.length ? r.open : undefined}
               aria-checked={tick ? tick !== "off" : undefined}
-              className="rae-tree__row"
+              className="pv-tree__row"
               data-inactive={note ? "" : undefined}
               data-id={n.id ?? n.key}
               data-drawn={mode === "browse" && drawn?.(n) ? "" : undefined}
@@ -442,7 +442,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
             >
               <span
                 aria-hidden
-                className="rae-tree__chev"
+                className="pv-tree__chev"
                 onClick={(e) => {
                   if (!n.children.length) return;
                   e.stopPropagation();
@@ -452,55 +452,55 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 {n.children.length ? r.open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
               </span>
               {tick && (
-                <span className="rae-tree__tick" data-state={tick} aria-hidden>
+                <span className="pv-tree__tick" data-state={tick} aria-hidden>
                   {TICK[tick]}
                 </span>
               )}
-              <span className="rae-tree__icon" data-kind={n.kind === "folder" || n.kind === "libraries" ? n.kind : n.kind === "package" ? "external" : n.kind === "routes" ? "route" : node?.kind}>
+              <span className="pv-tree__icon" data-kind={n.kind === "folder" || n.kind === "libraries" ? n.kind : n.kind === "package" ? "external" : n.kind === "routes" ? "route" : node?.kind}>
                 <Icon size={14} />
               </span>
-              <span className="rae-tree__name" data-change={change}>
+              <span className="pv-tree__name" data-change={change}>
                 {n.name}
               </span>
               {change && (
-                <span className="rae-tree__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+                <span className="pv-tree__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                   {CHANGE_LETTER[change]}
                 </span>
               )}
               {big && (
-                <span className="rae-tree__big" title={big.title} aria-label={big.title}>
+                <span className="pv-tree__big" title={big.title} aria-label={big.title}>
                   {big.label}
                 </span>
               )}
               {cov && (
-                <span className="rae-tree__cov" data-cov={cov.state} title={`Coverage: ${coverageLine(cov)}`}>
+                <span className="pv-tree__cov" data-cov={cov.state} title={`Coverage: ${coverageLine(cov)}`}>
                   {cov.chip}
                 </span>
               )}
-              {dirChanged && <span className="rae-tree__change" data-change="dir" title={n.kind === "file" ? "Unchanged file: elements in it changed" : "Changes inside"} />}
+              {dirChanged && <span className="pv-tree__change" data-change="dir" title={n.kind === "file" ? "Unchanged file: elements in it changed" : "Changes inside"} />}
               {/* the picker says why a row can't be added; the file tree only greys it (the why in its tooltip) */}
-              {note && mode !== "browse" && <span className="rae-tree__note">{note}</span>}
+              {note && mode !== "browse" && <span className="pv-tree__note">{note}</span>}
               {gitFile && (
-                <span className="rae-tree__note" title={gitFile.from ? `renamed from ${gitFile.from}` : undefined}>
+                <span className="pv-tree__note" title={gitFile.from ? `renamed from ${gitFile.from}` : undefined}>
                   +{gitFile.additions} −{gitFile.deletions}
                 </span>
               )}
-              {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="rae-tree__note" title={n.children.length === 1 ? "1 declaration in this file" : `${n.children.length} declarations in this file`}>{n.children.length}</span>}
-              {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="rae-tree__note">{node.fileName}</span>}
+              {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="pv-tree__note" title={n.children.length === 1 ? "1 declaration in this file" : `${n.children.length} declarations in this file`}>{n.children.length}</span>}
+              {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="pv-tree__note">{node.fileName}</span>}
               {node && requests?.has(node.id) && (
-                <span className="rae-tree__note rae-tree__req" title={summaryLine(requests.get(node.id)!)}>
+                <span className="pv-tree__note pv-tree__req" title={summaryLine(requests.get(node.id)!)}>
                   {countLabel(requests.get(node.id))}
                 </span>
               )}
               {!note && node?.route?.next?.rendering && (
-                <span className="rae-tree__note" title={node.route.next?.rendering.reasons.join("\n")}>
+                <span className="pv-tree__note" title={node.route.next?.rendering.reasons.join("\n")}>
                   {renderingLabel(node.route.next?.rendering)}
                 </span>
               )}
             </button>
           );
         })}
-        {truncated && <div className="rae-tree__more">More elements: refine the filter.</div>}
+        {truncated && <div className="pv-tree__more">More elements: refine the filter.</div>}
       </div>
       )}
     </>

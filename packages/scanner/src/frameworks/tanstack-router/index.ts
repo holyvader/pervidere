@@ -1,4 +1,4 @@
-import type { NodeId, SegmentKind } from "@rae/schema";
+import type { NodeId, SegmentKind } from "@pervidere/schema";
 import type { FileExtract } from "../../extract/types.ts";
 import type { FrameworkAdapter, GraphContext } from "../types.ts";
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitCommitFile } from "@rae/schema";
+import type { GitCommitFile } from "@pervidere/schema";
 import { BRANCHES_MIN_W, COMMIT_MIN_W, fitPanes, LOG_MIN_W, logColumns, SUBJECT_MIN_TEXT } from "../src/components/gitlog/gitLogView.ts";
 import { fileRows, historyFile, nextFileRow } from "../src/lib/gitCommitFiles.ts";
 

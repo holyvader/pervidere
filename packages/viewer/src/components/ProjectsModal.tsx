@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Checkbox, Flex, HStack, Modal, Stack, Text } from "@rae/design-system";
+import { Alert, Badge, Box, Button, Checkbox, Flex, HStack, Modal, Stack, Text } from "@pervidere/design-system";
 import { useEffect, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { scannedFolders } from "../lib/folders.ts";
@@ -8,7 +8,7 @@ import { openMenu } from "./menus/menuHost.ts";
 import { manageRowEntries } from "./menus/projectMenu.tsx";
 import { removeProjects, viewKey } from "../lib/projects.ts";
 import { discardThreadsOf, threadsOfProjects } from "../lib/threads.ts";
-import { frameworkName, type ThreadRecord } from "@rae/schema";
+import { frameworkName, type ThreadRecord } from "@pervidere/schema";
 import { plural } from "../lib/text.ts";
 
 export interface ProjectsModalProps {

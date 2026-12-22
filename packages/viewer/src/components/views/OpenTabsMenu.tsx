@@ -1,5 +1,5 @@
-import { ActionIconButton, ContextMenu, type MenuEntry } from "@rae/design-system";
-import { IconChevronDown } from "@rae/design-system/icons";
+import { ActionIconButton, ContextMenu, type MenuEntry } from "@pervidere/design-system";
+import { IconChevronDown } from "@pervidere/design-system/icons";
 import { type RefObject, useEffect, useState } from "react";
 import { keyHint } from "../../lib/keymap.ts";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
@@ -34,7 +34,7 @@ export function OpenTabsMenu({ strip, active, entries }: { strip: RefObject<HTML
   if (!cut) return null;
   return (
     <span
-      className="rae-codev__tabs-more"
+      className="pv-codev__tabs-more"
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         setAt({ x: r.left, y: r.bottom });

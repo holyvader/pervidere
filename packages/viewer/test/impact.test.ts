@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Edge, GraphNode, NodeKind, RouteInfo, Snapshot } from "@rae/schema";
+import type { Edge, GraphNode, NodeKind, RouteInfo, Snapshot } from "@pervidere/schema";
 import { impactOf } from "../src/graph/impact.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 

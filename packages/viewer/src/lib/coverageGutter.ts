@@ -1,6 +1,6 @@
 import { type EditorState, type Extension, Facet, RangeSet, StateEffect, StateField, type Text, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
-import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, placeCoverage, remapCoverage, toLf } from "@rae/schema/coverage";
+import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, placeCoverage, remapCoverage, toLf } from "@pervidere/schema/coverage";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { codeStripMenu } from "../components/coverage/coverageMenus.tsx";
 import { useExplorer } from "../store.ts";
@@ -135,7 +135,7 @@ class CovMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeCov";
+    el.className = "cm-pvCov";
     el.dataset.state = this.m.state;
     // (the words show in the editor's own tooltip, covTips: no native title)
     el.dataset.words = this.words;
@@ -155,7 +155,7 @@ class RiskMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeRisk";
+    el.className = "cm-pvRisk";
     el.dataset.state = this.state;
     el.textContent = "⚠";
     el.setAttribute("aria-hidden", "true");
@@ -210,7 +210,7 @@ function draw(model: CovModel, doc: Text, now: Shown["now"], under: Under[]): Sh
     const from = doc.line(l).from;
     gutterMarks.push(new CovMarker(m, m.words).range(from));
     if (m.risk) riskMarks.push(new RiskMarker(m.state).range(from));
-    if (m.state !== "stale") deco.push(Decoration.line({ attributes: { class: "cm-raeCovLine", "data-state": m.state } }).range(from));
+    if (m.state !== "stale") deco.push(Decoration.line({ attributes: { class: "cm-pvCovLine", "data-state": m.state } }).range(from));
   }
   const unders: Shown["unders"] = [];
   for (const u of under) {
@@ -221,7 +221,7 @@ function draw(model: CovModel, doc: Text, now: Shown["now"], under: Under[]): Sh
     const to = u.endCol === null ? endLine.to : Math.min(endLine.from + u.endCol, endLine.to);
     if (to <= from) continue;
     unders.push({ ...u, from, to });
-    deco.push(Decoration.mark({ class: "cm-raeCovMiss", attributes: { "data-line": String(u.line) } }).range(from, to));
+    deco.push(Decoration.mark({ class: "cm-pvCovMiss", attributes: { "data-line": String(u.line) } }).range(from, to));
   }
   return { model, gutter: RangeSet.of(gutterMarks), risk: RangeSet.of(riskMarks), deco: Decoration.set(deco, true), now, unders };
 }
@@ -354,9 +354,9 @@ function stripMenu(view: EditorView, e: MouseEvent, line: number, under?: Under)
 
 const tip = (title: string, sub?: string) => {
   const el = document.createElement("div");
-  el.className = "cm-raeCovTip";
+  el.className = "cm-pvCovTip";
   const b = document.createElement("div");
-  b.className = "cm-raeCovTip__title";
+  b.className = "cm-pvCovTip__title";
   // `code` in backticks: shown as code
   for (const [i, part] of title.split("`").entries()) {
     if (i % 2) {
@@ -368,7 +368,7 @@ const tip = (title: string, sub?: string) => {
   el.appendChild(b);
   if (sub) {
     const s = document.createElement("div");
-    s.className = "cm-raeCovTip__sub";
+    s.className = "cm-pvCovTip__sub";
     s.textContent = sub;
     el.appendChild(s);
   }
@@ -402,7 +402,7 @@ function covTipAt(view: EditorView, e: MouseEvent): { key: string; tip: Tooltip 
   const shown = view.state.field(covField, false);
   if (!shown?.model) return null;
   const target = e.target as HTMLElement;
-  if (target.closest?.(".cm-raeCovGutter, .cm-raeRiskGutter")) {
+  if (target.closest?.(".cm-pvCovGutter, .cm-pvRiskGutter")) {
     const block = view.lineBlockAtHeight(e.clientY - view.documentTop);
     const line = view.state.doc.lineAt(block.from);
     const mark = shown.now.get(line.number);
@@ -560,7 +560,7 @@ const setSiteFlash = StateEffect.define<{ from: number; to: number; state: strin
 const siteFlashField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(v, tr) {
-    for (const e of tr.effects) if (e.is(setSiteFlash)) v = e.value ? Decoration.set([Decoration.mark({ class: "cm-raeCovSite", attributes: { "data-state": e.value.state } }).range(e.value.from, e.value.to)]) : Decoration.none;
+    for (const e of tr.effects) if (e.is(setSiteFlash)) v = e.value ? Decoration.set([Decoration.mark({ class: "cm-pvCovSite", attributes: { "data-state": e.value.state } }).range(e.value.from, e.value.to)]) : Decoration.none;
     // the next act (typing, a click elsewhere) ends it (reduced motion keeps it until then)
     if (tr.docChanged || tr.isUserEvent("select")) return tr.effects.some((e) => e.is(setSiteFlash)) ? v.map(tr.changes) : Decoration.none;
     return v;
@@ -583,7 +583,7 @@ export function coverageLens(file: string): Extension {
     siteFlashField,
     sync,
     gutter({
-      class: "cm-raeRiskGutter",
+      class: "cm-pvRiskGutter",
       markers: (view) => view.state.field(covField).risk,
       domEventHandlers: {
         click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
@@ -591,7 +591,7 @@ export function coverageLens(file: string): Extension {
       },
     }),
     gutter({
-      class: "cm-raeCovGutter",
+      class: "cm-pvCovGutter",
       markers: (view) => view.state.field(covField).gutter,
       domEventHandlers: {
         click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
@@ -602,7 +602,7 @@ export function coverageLens(file: string): Extension {
     covTips,
     EditorView.domEventHandlers({
       click: (e, view) => {
-        const el = (e.target as HTMLElement).closest?.(".cm-raeCovMiss");
+        const el = (e.target as HTMLElement).closest?.(".cm-pvCovMiss");
         if (!el) return false;
         const pos = view.posAtDOM(el);
         const u = view.state.field(covField, false)?.unders.find((x) => pos >= x.from && pos < x.to);
@@ -610,7 +610,7 @@ export function coverageLens(file: string): Extension {
         return false;
       },
       contextmenu: (e, view) => {
-        const el = (e.target as HTMLElement).closest?.(".cm-raeCovMiss");
+        const el = (e.target as HTMLElement).closest?.(".cm-pvCovMiss");
         if (!el) return false;
         const pos = view.posAtDOM(el);
         const shown = view.state.field(covField, false);
@@ -628,22 +628,22 @@ export function coverageLens(file: string): Extension {
 }
 
 const covTheme = EditorView.baseTheme({
-  ".cm-raeCovGutter .cm-gutterElement": { width: "4px", padding: "0", display: "flex", alignItems: "stretch" },
-  ".cm-raeCov": { width: "4px", height: "100%", minHeight: "1em" },
-  ".cm-raeCov[data-state=covered]": { width: "2px", background: "var(--cov-covered)" },
-  ".cm-raeCov[data-state=missed]": { background: "var(--cov-missed)" },
-  ".cm-raeCov[data-state=partial]": { background: "var(--cov-dash-partial)" },
-  ".cm-raeCov[data-state=stale]": { width: "3px", background: "repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px)" },
+  ".cm-pvCovGutter .cm-gutterElement": { width: "4px", padding: "0", display: "flex", alignItems: "stretch" },
+  ".cm-pvCov": { width: "4px", height: "100%", minHeight: "1em" },
+  ".cm-pvCov[data-state=covered]": { width: "2px", background: "var(--cov-covered)" },
+  ".cm-pvCov[data-state=missed]": { background: "var(--cov-missed)" },
+  ".cm-pvCov[data-state=partial]": { background: "var(--cov-dash-partial)" },
+  ".cm-pvCov[data-state=stale]": { width: "3px", background: "repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px)" },
   // F17: on a line the merge view colours ("Show diff"), its background wins; strip, underline and ⚠ carry coverage
-  ".cm-raeCovLine[data-state=covered]:not(.cm-changedLine)": { background: "var(--cov-tint-covered)" },
-  ".cm-raeCovLine[data-state=missed]:not(.cm-changedLine)": { background: "var(--cov-tint-missed)" },
-  ".cm-raeCovLine[data-state=partial]:not(.cm-changedLine)": { background: "var(--cov-tint-partial)" },
-  ".cm-raeRiskGutter .cm-gutterElement": { padding: "0 1px", fontSize: "10px", lineHeight: "inherit", display: "flex", alignItems: "center" },
-  ".cm-raeRisk": { color: "var(--chakra-colors-coverage-missed-fg)" },
-  ".cm-raeCovGutter .cm-gutterElement, .cm-raeRiskGutter .cm-gutterElement": { cursor: "pointer" },
-  ".cm-raeCovMiss": { textDecoration: "underline dotted 2px var(--cov-missed)", textUnderlineOffset: "3px" },
-  ".cm-raeCovTip": { padding: "4px 8px", fontSize: "12px", maxWidth: "420px", fontFamily: "var(--chakra-fonts-body)" },
-  ".cm-raeCovTip__title": { fontWeight: "600" },
-  ".cm-raeCovTip__title code": { fontFamily: "var(--chakra-fonts-mono)", fontWeight: "400" },
-  ".cm-raeCovTip__sub": { color: "var(--chakra-colors-fg-muted)" },
+  ".cm-pvCovLine[data-state=covered]:not(.cm-changedLine)": { background: "var(--cov-tint-covered)" },
+  ".cm-pvCovLine[data-state=missed]:not(.cm-changedLine)": { background: "var(--cov-tint-missed)" },
+  ".cm-pvCovLine[data-state=partial]:not(.cm-changedLine)": { background: "var(--cov-tint-partial)" },
+  ".cm-pvRiskGutter .cm-gutterElement": { padding: "0 1px", fontSize: "10px", lineHeight: "inherit", display: "flex", alignItems: "center" },
+  ".cm-pvRisk": { color: "var(--chakra-colors-coverage-missed-fg)" },
+  ".cm-pvCovGutter .cm-gutterElement, .cm-pvRiskGutter .cm-gutterElement": { cursor: "pointer" },
+  ".cm-pvCovMiss": { textDecoration: "underline dotted 2px var(--cov-missed)", textUnderlineOffset: "3px" },
+  ".cm-pvCovTip": { padding: "4px 8px", fontSize: "12px", maxWidth: "420px", fontFamily: "var(--chakra-fonts-body)" },
+  ".cm-pvCovTip__title": { fontWeight: "600" },
+  ".cm-pvCovTip__title code": { fontFamily: "var(--chakra-fonts-mono)", fontWeight: "400" },
+  ".cm-pvCovTip__sub": { color: "var(--chakra-colors-fg-muted)" },
 });

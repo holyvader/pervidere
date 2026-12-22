@@ -1,6 +1,6 @@
-import { ActionIconButton, Button, Popover, Spinner } from "@rae/design-system";
-import { IconCopy, IconPullRequest } from "@rae/design-system/icons";
-import type { GitBlameCommit, GitRequest } from "@rae/schema";
+import { ActionIconButton, Button, Popover, Spinner } from "@pervidere/design-system";
+import { IconCopy, IconPullRequest } from "@pervidere/design-system/icons";
+import type { GitBlameCommit, GitRequest } from "@pervidere/schema";
 import { type MouseEvent, useEffect, useMemo } from "react";
 import { closeCommitDiff, closeCommitPopover, fullDate, loadOrigin, relativeDate, showCommitDiff, showCommitInGit, useBlame } from "../../lib/blame.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
@@ -48,12 +48,12 @@ function BlamePopover() {
 
   return (
     <Popover open onOpenChange={(o) => !o && Date.now() - pop.openedAt > 400 && closeCommitPopover()} at={pop.at} placement="bottom-start" label={uncommitted ? "Not committed yet" : `Commit ${pop.sha.slice(0, 8)}`} width="440px">
-      <div className="rae-blame-pop" data-blame-popover={pop.sha} data-menu="" tabIndex={-1} onContextMenu={menu}>
+      <div className="pv-blame-pop" data-blame-popover={pop.sha} data-menu="" tabIndex={-1} onContextMenu={menu}>
         {uncommitted ? (
           <>
-            <div className="rae-blame-pop__subject">Not committed yet</div>
-            <div className="rae-blame-pop__meta">Line {pop.line} has changes in your working tree that aren't in any commit yet.</div>
-            <div className="rae-blame-pop__actions">
+            <div className="pv-blame-pop__subject">Not committed yet</div>
+            <div className="pv-blame-pop__meta">Line {pop.line} has changes in your working tree that aren't in any commit yet.</div>
+            <div className="pv-blame-pop__actions">
               <Button size="xs" variant="outline" data-action="blame-commit" onClick={() => (closeCommitPopover(), void openCommitDialog({ only: [pop.file] }))}>
                 Commit this file…
               </Button>
@@ -61,8 +61,8 @@ function BlamePopover() {
           </>
         ) : (
           <>
-            <div className="rae-blame-pop__subject" data-blame-subject="">{full?.commit?.subject ?? commit?.summary ?? pop.sha.slice(0, 8)}</div>
-            <div className="rae-blame-pop__meta">
+            <div className="pv-blame-pop__subject" data-blame-subject="">{full?.commit?.subject ?? commit?.summary ?? pop.sha.slice(0, 8)}</div>
+            <div className="pv-blame-pop__meta">
               <span data-blame-author="">{full?.commit?.author ?? commit?.author}</span>
               {(full?.commit?.authorDate ?? commit?.date) && (
                 <span title={fullDate(full?.commit?.authorDate ?? commit!.date)}>
@@ -70,33 +70,33 @@ function BlamePopover() {
                 </span>
               )}
             </div>
-            <div className="rae-blame-pop__sha">
+            <div className="pv-blame-pop__sha">
               <code data-blame-sha={pop.sha}>{pop.sha.slice(0, 10)}</code>
               <ActionIconButton label="Copy hash" size="2xs" icon={<IconCopy size={12} />} onClick={() => copyText(pop.sha, "the hash")} />
               {full && <span data-blame-files={full.files.length}>{(full.filesTruncated ?? full.files.length) === 1 ? "1 file changed" : `${full.filesTruncated ?? full.files.length} files changed`}</span>}
               {!details && <Spinner size="xs" />}
             </div>
-            {full?.commit?.body && <pre className="rae-blame-pop__body">{full.commit.body}</pre>}
-            {details && "error" in details && details.error && <div className="rae-blame-pop__note">Couldn't read the commit: {details.error}</div>}
-            <div className="rae-blame-pop__request" data-blame-request={origin?.phase === "done" ? (request ? request.number : "none") : "asking"}>
+            {full?.commit?.body && <pre className="pv-blame-pop__body">{full.commit.body}</pre>}
+            {details && "error" in details && details.error && <div className="pv-blame-pop__note">Couldn't read the commit: {details.error}</div>}
+            <div className="pv-blame-pop__request" data-blame-request={origin?.phase === "done" ? (request ? request.number : "none") : "asking"}>
               {origin?.phase !== "done" ? (
-                <span className="rae-blame-pop__note">
+                <span className="pv-blame-pop__note">
                   <Spinner size="xs" /> Looking for the request that brought it…
                 </span>
               ) : request ? (
-                <button type="button" className="rae-blame-pop__req" data-request-open={request.number} title={request.url ?? ""} onClick={() => openBlameRequest(request)}>
+                <button type="button" className="pv-blame-pop__req" data-request-open={request.number} title={request.url ?? ""} onClick={() => openBlameRequest(request)}>
                   <IconPullRequest size={12} />
-                  <span className="rae-blame-pop__reqnum">{request.provider === "gitlab" ? `!${request.number}` : `#${request.number}`}</span>
-                  <span className="rae-blame-pop__reqtitle">{request.title ?? (request.provider === "gitlab" ? "Merge request" : "Pull request")}</span>
-                  {request.state && <span className="rae-blame-pop__note">{request.state}</span>}
+                  <span className="pv-blame-pop__reqnum">{request.provider === "gitlab" ? `!${request.number}` : `#${request.number}`}</span>
+                  <span className="pv-blame-pop__reqtitle">{request.title ?? (request.provider === "gitlab" ? "Merge request" : "Pull request")}</span>
+                  {request.state && <span className="pv-blame-pop__note">{request.state}</span>}
                 </button>
               ) : (
-                <span className="rae-blame-pop__note" title={origin.note ?? origin.error ?? ""}>
+                <span className="pv-blame-pop__note" title={origin.note ?? origin.error ?? ""}>
                   {origin.error ? `Couldn't tell which request brought it: ${origin.error}` : "Committed straight to the branch: no request found"}
                 </span>
               )}
             </div>
-            <div className="rae-blame-pop__actions">
+            <div className="pv-blame-pop__actions">
               <Button size="xs" variant="outline" data-action="blame-show-commit" onClick={() => showCommitInGit(pop.root, pop.sha)}>
                 Show commit
               </Button>

@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { openInView } from "../components/views/follow.ts";
 import { useExplorer } from "../store.ts";

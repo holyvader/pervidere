@@ -1,6 +1,6 @@
-import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@rae/design-system";
-import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@rae/design-system/icons";
-import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@rae/schema";
+import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@pervidere/design-system";
+import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
+import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Edge, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import { type CSSProperties, Fragment, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { runMenuEntries } from "./runMenu.tsx";
@@ -14,7 +14,7 @@ import { layoutOffThread } from "../../graph/layoutOffThread.ts";
 import { withFiles } from "../../lib/diff.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
 import { runChangedFiles, useTests } from "../../lib/tests.ts";
-import { patchLine, patchRuleLine } from "@rae/schema/coverage";
+import { patchLine, patchRuleLine } from "@pervidere/schema/coverage";
 import { type ChangesCov, ChangesCovContext, changesElementCov, coverageUnavailable, riskCount, useChangesCoverage, useChangesCov } from "./changesCoverage.ts";
 import { CovGlyph } from "../coverage/CovGlyph.tsx";
 import { ARROW, callMark, type CompareData, coverageSource, type DeltaMark, elementMark, elementRows, otherRuns, renderMark, totalsDelta, totalsText } from "../../lib/coverageCompare.ts";
@@ -25,7 +25,7 @@ import { useRunChooser } from "../../lib/coverageCompareOpen.ts";
 import { compareElementMenu, type CompareFilter, type CompareMenuContext, compareWindowMenu } from "../coverage/compareMenus.tsx";
 import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
 import { CoverageCompare } from "./CoverageCompare.tsx";
-import type { CoverageSummary } from "@rae/schema/coverage";
+import type { CoverageSummary } from "@pervidere/schema/coverage";
 import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
@@ -277,7 +277,7 @@ export function ChangesModal() {
       ) : wt ? (
         <AllChanges key={snapshot!.rootDir} src={wt} />
       ) : (
-        <div className="rae-allch__note">
+        <div className="pv-allch__note">
           <Spinner size="sm" /> Reading git…
         </div>
       )}
@@ -298,11 +298,11 @@ function CompareTitle({ comparison: c }: { comparison: Comparison }) {
   const d = c.snapshot?.diff;
   const req = d?.head.request;
   return (
-    <span className="rae-allch__title">
+    <span className="pv-allch__title">
       <IconDiff size={15} />
       {req ? (
         <>
-          <span className="rae-allch__title-n">{`${req.provider === "gitlab" ? "!" : "#"}${req.number}`}</span> {req.title ?? d?.head.ref}
+          <span className="pv-allch__title-n">{`${req.provider === "gitlab" ? "!" : "#"}${req.number}`}</span> {req.title ?? d?.head.ref}
         </>
       ) : (
         c.label
@@ -331,9 +331,9 @@ function CompareActions({ comparison: c }: { comparison: Comparison }) {
   return (
     <>
       {mine && run.phase && (
-        <span className="rae-allch__run" title={run.error ?? run.line}>
+        <span className="pv-allch__run" title={run.error ?? run.line}>
           {run.phase === "running" && run.url ? (
-            <button type="button" className="rae-thread__link" onClick={() => openInBrowser(run.url!)}>
+            <button type="button" className="pv-thread__link" onClick={() => openInBrowser(run.url!)}>
               {run.url} ↗
             </button>
           ) : run.phase === "failed" ? (
@@ -359,14 +359,14 @@ function CompareReading({ comparison: c }: { comparison: Comparison }) {
   const p = c.progress;
   if (c.error || p?.phase === "failed")
     return (
-      <div className="rae-allch__note" role="alert">
+      <div className="pv-allch__note" role="alert">
         Couldn't read {c.label}: {c.error ?? p?.message}
       </div>
     );
-  if (p?.phase === "cancelled") return <div className="rae-allch__note">Reading {c.label} was stopped.</div>;
+  if (p?.phase === "cancelled") return <div className="pv-allch__note">Reading {c.label} was stopped.</div>;
   const what = !p || p.stage === "discover" ? "Getting both sides" : p.stage === "parse" && p.parse ? `Reading files · ${p.parse.done} / ${p.parse.total}` : p.stage === "graph" ? "Comparing" : "Adding types";
   return (
-    <div className="rae-allch__note" role="status">
+    <div className="pv-allch__note" role="status">
       <Spinner size="sm" /> {what}…
     </div>
   );
@@ -618,7 +618,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     // the dialog is a portal: React would bubble its events on to the side panel that opened it
     // (the file tree's own right-click menu, its keys); they end here
     <div
-      className="rae-allch"
+      className="pv-allch"
       ref={root}
       onKeyDown={(e) => {
         onKeyDown(e);
@@ -632,8 +632,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
         else e.preventDefault();
       }}
     >
-      <aside className="rae-allch__side" aria-label="Changed files" style={{ width: side }}>
-        <div className="rae-allch__side-head">
+      <aside className="pv-allch__side" aria-label="Changed files" style={{ width: side }}>
+        <div className="pv-allch__side-head">
           <SegmentedControl
             label="Files listed"
             value={allFiles ? "all" : "changed"}
@@ -662,9 +662,9 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
         )}
         <SideSash width={side} onWidth={setSide} />
       </aside>
-      <section className="rae-allch__main">
-        <div className="rae-allch__bar">
-          <span className="rae-allch__nav">
+      <section className="pv-allch__main">
+        <div className="pv-allch__bar">
+          <span className="pv-allch__nav">
             <ActionIconButton label="Back (⌘ [ · Alt+←)" icon={<IconBack size={14} />} size="2xs" onClick={back} disabled={history.i === 0} />
             <ActionIconButton label="Forward (⌘ ] · Alt+→)" icon={<IconForward size={14} />} size="2xs" onClick={forward} disabled={history.i >= history.stack.length - 1} />
           </span>
@@ -678,46 +678,46 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             })}
           />
           <Crumbs snapshot={snapshot} scope={scope} element={element} onScope={setScope} />
-          <span className="rae-allch__cov" title={covReason ?? "Coverage of the changed lines: the lens's marks in this window (the app's lens is not changed)"}>
+          <span className="pv-allch__cov" title={covReason ?? "Coverage of the changed lines: the lens's marks in this window (the app's lens is not changed)"}>
             {/* a plain switch (exempt from the menu rule: the window's menu covers it), said in the PR */}
             <Switch checked={covOn} disabled={!!covReason} onCheckedChange={setCovWanted} label="Coverage">
               Coverage
             </Switch>
             {cov && (
-              <span className="rae-allch__patch" data-act="allch-patch" title={patchRuleLine(cov.total)}>
+              <span className="pv-allch__patch" data-act="allch-patch" title={patchRuleLine(cov.total)}>
                 {patchLine(cov.total)}
               </span>
             )}
           </span>
           {(!comparison || covReason === "Run coverage first") && <RunMenu busy={busy} onChanged={comparison ? undefined : runChangedNow} container={root} />}
-          <span className="rae-allch__n">{scope.kind === "gone" ? "removed" : changedCount === 0 && scope.kind !== "all" ? "unchanged" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span>
-          <span className="rae-allch__legend">
-            <span className="rae-stack__change" data-change="added" title="added">A</span> <span className="rae-allch__word">added</span>
-            <span className="rae-stack__change" data-change="changed" title="changed">M</span> <span className="rae-allch__word">changed</span>
-            <span className="rae-stack__change" data-change="removed" title="removed">D</span> <span className="rae-allch__word">removed</span>
+          <span className="pv-allch__n">{scope.kind === "gone" ? "removed" : changedCount === 0 && scope.kind !== "all" ? "unchanged" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span>
+          <span className="pv-allch__legend">
+            <span className="pv-stack__change" data-change="added" title="added">A</span> <span className="pv-allch__word">added</span>
+            <span className="pv-stack__change" data-change="changed" title="changed">M</span> <span className="pv-allch__word">changed</span>
+            <span className="pv-stack__change" data-change="removed" title="removed">D</span> <span className="pv-allch__word">removed</span>
           </span>
         </div>
         <CodeReviewContext.Provider value={review}>
         <ChangesCovContext.Provider value={cov}>
-        <div className="rae-allch__view" ref={viewBox}>
+        <div className="pv-allch__view" ref={viewBox}>
           {comparison && previewSeen && (
             <ComparePreview comparison={comparison} snapshot={snapshot} index={index} shown={scope.kind === "el" ? scope.id : undefined} goPath={goPath} onPick={pickOnPage} container={root} active={view === "preview"} />
           )}
           {view === "preview" ? null : !byFile ? (
-            <div className="rae-allch__note">
+            <div className="pv-allch__note">
               <Spinner size="sm" /> Reading the changes…
             </div>
           ) : !files.length ? (
-            <div className="rae-allch__note">No changes.</div>
+            <div className="pv-allch__note">No changes.</div>
           ) : view === "code" ? (
             code()
           ) : notDrawn && pickedFile ? (
-            <div className="rae-allch__scroll rae-allch__instead">
-              <p className="rae-view__note rae-allch__lead">Nothing to draw for {baseName(pickedFile.path)} here ({notDrawn}). Its changes:</p>
+            <div className="pv-allch__scroll pv-allch__instead">
+              <p className="pv-view__note pv-allch__lead">Nothing to draw for {baseName(pickedFile.path)} here ({notDrawn}). Its changes:</p>
               {code([pickedFile])}
             </div>
           ) : !drawn.size ? (
-            <div className="rae-allch__note">No scanned element changed (styles, or files the scan doesn't read): see Code.</div>
+            <div className="pv-allch__note">No scanned element changed (styles, or files the scan doesn't read): see Code.</div>
           ) : view === "diagram" ? (
             <ReactFlowProvider>
               <ChangesDiagram snapshot={snapshot} index={index} review={rkey && reviewFor === rkey ? reviewByNode : NO_REVIEW} all={drawn} max={allFiles ? DIAGRAM_MAX_ALL : DIAGRAM_MAX} pickAny={allFiles} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} cov={cov} />
@@ -745,7 +745,7 @@ function RunMenu({ busy, onChanged, container }: { busy: boolean; onChanged?: ()
     <>
       <button
         type="button"
-        className="rae-allch__covrun"
+        className="pv-allch__covrun"
         data-act="allch-run"
         aria-haspopup="menu"
         aria-expanded={!!at}
@@ -766,34 +766,34 @@ function RunMenu({ busy, onChanged, container }: { busy: boolean; onChanged?: ()
 function Crumbs({ snapshot, scope, element, onScope }: { snapshot: Snapshot; scope: Scope; element?: GraphNode; onScope: (s: Scope) => void }) {
   const dirs = scope.kind === "all" ? [] : dirName(scope.path).split("/").filter(Boolean);
   return (
-    <nav className="rae-allch__crumbs" aria-label="What the views show" title={["All changes", ...(scope.kind === "all" ? [] : [scope.path]), ...(scope.kind === "el" ? [element ? displayName(element) : (snapshot.nodes[scope.id]?.name ?? "")] : scope.kind === "gone" ? [scope.name] : [])].join(" › ")}>
-      <button type="button" className="rae-allch__crumb" data-m-all="" data-last={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
+    <nav className="pv-allch__crumbs" aria-label="What the views show" title={["All changes", ...(scope.kind === "all" ? [] : [scope.path]), ...(scope.kind === "el" ? [element ? displayName(element) : (snapshot.nodes[scope.id]?.name ?? "")] : scope.kind === "gone" ? [scope.name] : [])].join(" › ")}>
+      <button type="button" className="pv-allch__crumb" data-m-all="" data-last={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
         All changes
       </button>
       {scope.kind !== "all" && (
         <>
           {dirs.map((d, i) => (
             <Fragment key={i}>
-              <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb-dir" data-m-dir={dirs.slice(0, i + 1).join("/")}>{d}</span>
+              <span className="pv-allch__sep">›</span>
+              <span className="pv-allch__crumb-dir" data-m-dir={dirs.slice(0, i + 1).join("/")}>{d}</span>
             </Fragment>
           ))}
-          <span className="rae-allch__sep">›</span>
-          <button type="button" className="rae-allch__crumb" data-m-file={scope.path} data-last={scope.kind === "file" || undefined} onClick={() => onScope({ kind: "file", path: scope.path })}>
+          <span className="pv-allch__sep">›</span>
+          <button type="button" className="pv-allch__crumb" data-m-file={scope.path} data-last={scope.kind === "file" || undefined} onClick={() => onScope({ kind: "file", path: scope.path })}>
             {baseName(scope.path)}
           </button>
           {scope.kind === "el" && (
             <>
-              <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb" data-last data-m-el={scope.id}>
+              <span className="pv-allch__sep">›</span>
+              <span className="pv-allch__crumb" data-last data-m-el={scope.id}>
                 {element ? displayName(element) : snapshot.nodes[scope.id]?.name}
               </span>
             </>
           )}
           {scope.kind === "gone" && (
             <>
-              <span className="rae-allch__sep">›</span>
-              <span className="rae-allch__crumb" data-last data-gone data-m-gone={goneKey(scope)}>
+              <span className="pv-allch__sep">›</span>
+              <span className="pv-allch__crumb" data-last data-gone data-m-gone={goneKey(scope)}>
                 {scope.name}
               </span>
             </>
@@ -819,7 +819,7 @@ function SideSash({ width, onWidth }: { width: number; onWidth: (w: number) => v
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
   };
-  return <div className="rae-allch__sash" role="separator" aria-orientation="vertical" aria-label="Resize the list" title="Drag to resize · double-click to reset" onPointerDown={onPointerDown} onDoubleClick={() => onWidth(SIDE_WIDTH)} />;
+  return <div className="pv-allch__sash" role="separator" aria-orientation="vertical" aria-label="Resize the list" title="Drag to resize · double-click to reset" onPointerDown={onPointerDown} onDoubleClick={() => onWidth(SIDE_WIDTH)} />;
 }
 
 /* ---------------------------------------------------------------- the left tree */
@@ -870,21 +870,21 @@ function ChangedFilesTree({
   };
   const totals = files.reduce((t, f) => ({ add: t.add + f.additions, del: t.del + f.deletions }), { add: 0, del: 0 });
   return (
-    <div className="rae-tree rae-allch__tree" role="tree" aria-label="Changed files" ref={list} onKeyDown={onKeyDown}>
-      <button type="button" role="treeitem" className="rae-tree__row rae-allch__row" aria-selected={scope.kind === "all"} data-on={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
-        <span className="rae-tree__icon">
+    <div className="pv-tree pv-allch__tree" role="tree" aria-label="Changed files" ref={list} onKeyDown={onKeyDown}>
+      <button type="button" role="treeitem" className="pv-tree__row pv-allch__row" aria-selected={scope.kind === "all"} data-on={scope.kind === "all" || undefined} onClick={() => onScope({ kind: "all" })}>
+        <span className="pv-tree__icon">
           <IconFiles size={14} />
         </span>
-        <span className="rae-tree__name">All changes</span>
-        <span className="rae-scm__counts">
-          <span className="rae-allch__dim">{files.length} files</span>
-          {totals.add > 0 && <span className="rae-scm__add">+{totals.add}</span>}
-          {totals.del > 0 && <span className="rae-scm__del">−{totals.del}</span>}
+        <span className="pv-tree__name">All changes</span>
+        <span className="pv-scm__counts">
+          <span className="pv-allch__dim">{files.length} files</span>
+          {totals.add > 0 && <span className="pv-scm__add">+{totals.add}</span>}
+          {totals.del > 0 && <span className="pv-scm__del">−{totals.del}</span>}
         </span>
       </button>
       {folders.map(([dir, of]) => (
         <div key={dir} role="group" aria-label={dir || "project root"}>
-          <div className="rae-scm__group rae-allch__folder" data-m-dir={dir} title={dir || "The project's root folder"}>
+          <div className="pv-scm__group pv-allch__folder" data-m-dir={dir} title={dir || "The project's root folder"}>
             <FolderLabel dir={dir} />
           </div>
           {of.map((lf) => {
@@ -918,7 +918,7 @@ function ChangedFilesTree({
                   aria-selected={on}
                   data-on={on || undefined}
                   data-inview={(inView === f.path && !on) || undefined}
-                  className="rae-tree__row rae-allch__row"
+                  className="pv-tree__row pv-allch__row"
                   data-gone={deleted || undefined}
                   data-m-file={f.path}
                   title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · ${STATUS_WORD[f.status]}${unscanned ? " · not scanned: shown in Code" : ""}`}
@@ -929,7 +929,7 @@ function ChangedFilesTree({
                 >
                   <span
                     aria-hidden
-                    className="rae-tree__chev"
+                    className="pv-tree__chev"
                     onClick={(e) => {
                       if (!kids) return;
                       e.stopPropagation();
@@ -938,22 +938,22 @@ function ChangedFilesTree({
                   >
                     {kids ? isOpen ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
                   </span>
-                  <span className="rae-tree__icon" data-unscanned={unscanned || undefined}>
+                  <span className="pv-tree__icon" data-unscanned={unscanned || undefined}>
                     <IconFile size={14} />
                   </span>
-                  <span className="rae-tree__name" data-change={TONE[f.status]}>
+                  <span className="pv-tree__name" data-change={TONE[f.status]}>
                     {baseName(f.path)}
                   </span>
                   {cov && riskCount(cov.patches.get(f.path)) > 0 && (
-                    <span className="rae-cov-risk rae-allch__risk" data-act="allch-risk" title={`${riskCount(cov.patches.get(f.path))} changed lines never ran or ran partly`}>
+                    <span className="pv-cov-risk pv-allch__risk" data-act="allch-risk" title={`${riskCount(cov.patches.get(f.path))} changed lines never ran or ran partly`}>
                       ⚠ {riskCount(cov.patches.get(f.path))}
                     </span>
                   )}
-                  <span className="rae-scm__counts">
-                    {f.additions > 0 && <span className="rae-scm__add">+{f.additions}</span>}
-                    {f.deletions > 0 && <span className="rae-scm__del">−{f.deletions}</span>}
+                  <span className="pv-scm__counts">
+                    {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
+                    {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}
                   </span>
-                  <span className="rae-tree__change rae-scm__letter" data-change={TONE[f.status]}>
+                  <span className="pv-tree__change pv-scm__letter" data-change={TONE[f.status]}>
                     {LETTER[f.status]}
                   </span>
                 </button>
@@ -967,16 +967,16 @@ function ChangedFilesTree({
                         role="treeitem"
                         aria-selected={elOn}
                         data-on={elOn || undefined}
-                        className="rae-tree__row rae-scm__el rae-allch__row"
+                        className="pv-tree__row pv-scm__el pv-allch__row"
                         data-m-el={e.node.id}
                         title={`${e.node.name} · ${e.change} · line ${e.line}`}
                         onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: e.node.id, path: f.path })}
                       >
-                        <span className="rae-tree__icon" data-kind={e.node.kind}>
+                        <span className="pv-tree__icon" data-kind={e.node.kind}>
                           <NodeIcon node={e.node} size={13} />
                         </span>
-                        <span className="rae-tree__name">{displayName(e.node)}</span>
-                        <span className="rae-tree__change rae-scm__letter" data-change={e.change}>
+                        <span className="pv-tree__name">{displayName(e.node)}</span>
+                        <span className="pv-tree__change pv-scm__letter" data-change={e.change}>
                           {MARK[e.change]}
                         </span>
                       </button>
@@ -994,15 +994,15 @@ function ChangedFilesTree({
                         data-on={rOn || undefined}
                         data-gone
                         data-m-gone={goneKey({ path: f.path, name: r.name, line: r.line })}
-                        className="rae-tree__row rae-scm__el rae-allch__row"
+                        className="pv-tree__row pv-scm__el pv-allch__row"
                         title={`${r.name} · removed (was line ${r.line})${r.usedIn.length ? ` · was used in ${r.usedIn.join(", ")}` : ""}`}
                         onClick={() => onScope({ kind: "gone", path: f.path, name: r.name, line: r.line })}
                       >
-                        <span className="rae-tree__icon" data-kind={r.kind === "value" ? "function" : r.kind}>
+                        <span className="pv-tree__icon" data-kind={r.kind === "value" ? "function" : r.kind}>
                           <IconFile size={13} />
                         </span>
-                        <span className="rae-tree__name">{r.name}</span>
-                        <span className="rae-tree__change rae-scm__letter" data-change="removed">
+                        <span className="pv-tree__name">{r.name}</span>
+                        <span className="pv-tree__change pv-scm__letter" data-change="removed">
                           D
                         </span>
                       </button>
@@ -1038,7 +1038,7 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
         data-inview={(inView && !on) || undefined}
         data-unchanged=""
         data-m-file={path}
-        className="rae-tree__row rae-allch__row"
+        className="pv-tree__row pv-allch__row"
         title={`${path} · unchanged`}
         onClick={(e) => onScope(on && e.detail > 0 ? { kind: "all" } : { kind: "file", path })}
         onKeyDown={(e) => {
@@ -1047,7 +1047,7 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
       >
         <span
           aria-hidden
-          className="rae-tree__chev"
+          className="pv-tree__chev"
           onClick={(e) => {
             if (!els.length) return;
             e.stopPropagation();
@@ -1056,10 +1056,10 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
         >
           {els.length ? open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
         </span>
-        <span className="rae-tree__icon">
+        <span className="pv-tree__icon">
           <IconFile size={14} />
         </span>
-        <span className="rae-tree__name">{baseName(path)}</span>
+        <span className="pv-tree__name">{baseName(path)}</span>
       </button>
       {open &&
         els.map((n) => {
@@ -1073,14 +1073,14 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
               data-on={elOn || undefined}
               data-unchanged=""
               data-m-el={n.id}
-              className="rae-tree__row rae-scm__el rae-allch__row"
+              className="pv-tree__row pv-scm__el pv-allch__row"
               title={`${n.name} · unchanged · line ${n.loc!.line}`}
               onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: n.id, path })}
             >
-              <span className="rae-tree__icon" data-kind={n.kind}>
+              <span className="pv-tree__icon" data-kind={n.kind}>
                 <NodeIcon node={n} size={13} />
               </span>
-              <span className="rae-tree__name">{displayName(n)}</span>
+              <span className="pv-tree__name">{displayName(n)}</span>
             </button>
           );
         })}
@@ -1094,26 +1094,26 @@ function RemovedList({ removed, onOpen, compact }: { removed: RemovedHere[]; onO
   const rows = (
     <div role="list" aria-label="Removed">
       {removed.map((r) => (
-        <button key={`${r.path}:${r.name}`} type="button" role="listitem" data-m-gone={goneKey(r)} className="rae-allch__removed-row" title={`${r.path}, line ${r.line} (before the change): show its diff`} onClick={() => onOpen(r)}>
-          <span className="rae-stack__change" data-change="removed">
+        <button key={`${r.path}:${r.name}`} type="button" role="listitem" data-m-gone={goneKey(r)} className="pv-allch__removed-row" title={`${r.path}, line ${r.line} (before the change): show its diff`} onClick={() => onOpen(r)}>
+          <span className="pv-stack__change" data-change="removed">
             D
           </span>
-          <span className="rae-allch__removed-name">{r.kind === "component" ? `<${r.name} />` : r.kind === "hook" || r.kind === "function" ? `${r.name}()` : r.name}</span>
-          <span className="rae-allch__dim">{baseName(r.path)}</span>
-          {r.usedIn.length > 0 && <span className="rae-allch__dim">· was used in {r.usedIn.map(baseName).join(", ")}</span>}
+          <span className="pv-allch__removed-name">{r.kind === "component" ? `<${r.name} />` : r.kind === "hook" || r.kind === "function" ? `${r.name}()` : r.name}</span>
+          <span className="pv-allch__dim">{baseName(r.path)}</span>
+          {r.usedIn.length > 0 && <span className="pv-allch__dim">· was used in {r.usedIn.map(baseName).join(", ")}</span>}
         </button>
       ))}
     </div>
   );
   // over the diagram: folded to its title until opened, so it hides no cards
   return compact ? (
-    <details className="rae-allch__removed" data-compact>
-      <summary className="rae-allch__removed-head">Removed ({removed.length})</summary>
+    <details className="pv-allch__removed" data-compact>
+      <summary className="pv-allch__removed-head">Removed ({removed.length})</summary>
       {rows}
     </details>
   ) : (
-    <div className="rae-allch__removed">
-      <div className="rae-allch__removed-head">Removed</div>
+    <div className="pv-allch__removed">
+      <div className="pv-allch__removed-head">Removed</div>
       {rows}
     </div>
   );
@@ -1263,7 +1263,7 @@ function ChangesDiagram({
           ({
             ...n,
             draggable: true,
-            className: [n.className, context.has(n.id) && n.type === "card" ? "rae-allch__context" : ""].filter(Boolean).join(" ") || undefined,
+            className: [n.className, context.has(n.id) && n.type === "card" ? "pv-allch__context" : ""].filter(Boolean).join(" ") || undefined,
             data: { ...n.data, change: changes.get(n.id) },
           }) as ElementFlowNode,
       ),
@@ -1322,16 +1322,16 @@ function ChangesDiagram({
   const covOpts = useMemo(() => ({ on: !!cov, changed: cov?.changed }), [cov]);
   return (
     <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts} marks={marks}>
-    <div className="rae-allch__diagram rae-canvas" ref={shell} data-selection={selection.length ? "" : undefined} data-lod={lod}>
-      <div className="rae-allch__tools">
-        <label className="rae-allch__check" title="Also draw what the changed elements use and what uses them (dimmed)">
+    <div className="pv-allch__diagram pv-canvas" ref={shell} data-selection={selection.length ? "" : undefined} data-lod={lod}>
+      <div className="pv-allch__tools">
+        <label className="pv-allch__check" title="Also draw what the changed elements use and what uses them (dimmed)">
           <input type="checkbox" checked={around} disabled={cutDown} onChange={(e) => setAround(e.target.checked)} /> What they use and what uses them
         </label>
-        <label className="rae-allch__check" title="Draw only the picked file or element, with what it uses and what uses it, instead of every change">
+        <label className="pv-allch__check" title="Draw only the picked file or element, with what it uses and what uses it, instead of every change">
           <input type="checkbox" checked={only} onChange={(e) => onOnly(e.target.checked)} /> Only the pick
         </label>
         <RelationFilters />
-        {cut && <span className="rae-allch__dim">First {max} of {ids.size}: pick a file with "Only the pick" for the rest</span>}
+        {cut && <span className="pv-allch__dim">First {max} of {ids.size}: pick a file with "Only the pick" for the rest</span>}
       </div>
       <RemovedList removed={removed} onOpen={onOpenRemoved} compact />
       <LodContext.Provider value={lod}>
@@ -1427,7 +1427,7 @@ function FocusView({ focusKey, cutDown, laidOut }: { focusKey: string; cutDown: 
 function ChangeMark({ change }: { change?: ElementChange }) {
   if (!change) return null;
   return (
-    <span className="rae-stack__change" data-change={change} title={change}>
+    <span className="pv-stack__change" data-change={change} title={change}>
       {MARK[change]}
     </span>
   );
@@ -1437,7 +1437,7 @@ function ChangeMark({ change }: { change?: ElementChange }) {
 function Chevron({ branch, open, onFlip }: { branch: boolean; open: boolean; onFlip: () => void }) {
   return (
     <span
-      className="rae-rtree__chev"
+      className="pv-rtree__chev"
       aria-hidden
       onClick={(e) => {
         if (!branch) return;
@@ -1450,7 +1450,7 @@ function Chevron({ branch, open, onFlip }: { branch: boolean; open: boolean; onF
   );
 }
 
-const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="rae-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
+const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="pv-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
 
 /** A tree cut down to the branches holding one of `ids` (the change and the way down to it); undefined if none. */
 function pruneTo(n: StackNode, ids: ReadonlySet<string>): StackNode | undefined {
@@ -1465,9 +1465,9 @@ function elementName(n: GraphNode | undefined, id: string): ReactNode {
   if (n.kind === "component")
     return (
       <>
-        <span className="rae-jsx">&lt;</span>
+        <span className="pv-jsx">&lt;</span>
         {name}
-        <span className="rae-jsx"> /&gt;</span>
+        <span className="pv-jsx"> /&gt;</span>
       </>
     );
   return name;
@@ -1564,7 +1564,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
           role="treeitem"
           aria-level={depth + 1}
           tabIndex={0}
-          className="rae-rtree__row"
+          className="pv-rtree__row"
           data-change="removed"
           data-m-gone={goneKey(gone)}
           data-opens=""
@@ -1576,9 +1576,9 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         >
           {guides(depth)}
           <Chevron branch={false} open={false} onFlip={() => undefined} />
-          <span className="rae-rtree__line">
-            <span className="rae-rtree__name rae-allch__removed-name">{gone.kind === "component" ? `<${gone.name} />` : gone.name}</span>
-            <span className="rae-stack__change" data-change="removed" title="removed">
+          <span className="pv-rtree__line">
+            <span className="pv-rtree__name pv-allch__removed-name">{gone.kind === "component" ? `<${gone.name} />` : gone.name}</span>
+            <span className="pv-stack__change" data-change="removed" title="removed">
               D
             </span>
           </span>
@@ -1601,7 +1601,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
         aria-level={depth + 1}
         aria-expanded={branch ? isOpen : undefined}
         tabIndex={0}
-        className="rae-rtree__row"
+        className="pv-rtree__row"
         data-m-el={el ? n.id : undefined}
         data-kind={el?.kind}
         data-change={change}
@@ -1621,15 +1621,15 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
       >
         {guides(depth)}
         <Chevron branch={branch} open={isOpen} onFlip={() => flip(key)} />
-        <span className="rae-rtree__line">
-          {Icon && el?.kind !== "component" && <Icon size={13} className="rae-rtree__icon" aria-hidden />}
-          <span className="rae-rtree__name">{n.tag ? `<${n.tag} />` : elementName(el, n.id)}</span>
+        <span className="pv-rtree__line">
+          {Icon && el?.kind !== "component" && <Icon size={13} className="pv-rtree__icon" aria-hidden />}
+          <span className="pv-rtree__name">{n.tag ? `<${n.tag} />` : elementName(el, n.id)}</span>
           <ChangeMark change={change} />
           {cm ? <DeltaBadge m={cm} /> : change && <TreeCov el={el} />}
-          {conds?.length ? <span className="rae-rtree__pill">when {conds.map(formatCondition).join(" ∧ ")}</span> : null}
-          {n.via === "calls" && <span className="rae-allch__dim">calls</span>}
-          {depth === 0 && el?.kind !== "route" && n.kids.length > 1 && n.kids.every((k) => snapshot.nodes[k.id]?.kind === "route") && <span className="rae-allch__dim">shared by {n.kids.length} routes</span>}
-          {depth === 0 && special && <span className="rae-rtree__pill">{special}</span>}
+          {conds?.length ? <span className="pv-rtree__pill">when {conds.map(formatCondition).join(" ∧ ")}</span> : null}
+          {n.via === "calls" && <span className="pv-allch__dim">calls</span>}
+          {depth === 0 && el?.kind !== "route" && n.kids.length > 1 && n.kids.every((k) => snapshot.nodes[k.id]?.kind === "route") && <span className="pv-allch__dim">shared by {n.kids.length} routes</span>}
+          {depth === 0 && special && <span className="pv-rtree__pill">{special}</span>}
         </span>
       </div>,
     );
@@ -1640,7 +1640,7 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
   const routeRows = rows.length;
   if (loose.length) {
     rows.push(
-      <div key="loose" className="rae-allch__section" role="presentation">
+      <div key="loose" className="pv-allch__section" role="presentation">
         Not reached from a route
       </div>,
     );
@@ -1650,10 +1650,10 @@ function ChangesRenderTree({ snapshot, index, ids, focus, changes, removed, ghos
     });
   }
   return (
-    <div className="rae-view rae-rtree rae-allch__scroll" aria-label="Render tree of the changes" ref={box}>
-      <p className="rae-view__note rae-allch__lead">{cmp ? cmp.lead.render : "Every entry point's render tree, cut down to the branches that lead to a change, then the changes no route reaches. Unchanged elements on the way are dimmed."}</p>
-      <div className="rae-rtree__list" role="tree" aria-label="Render tree">
-        {routeRows || loose.length ? rows : <p className="rae-view__note rae-rtree__empty">Nothing changed here is rendered (hooks, functions and types show in the Call tree and Diagram).</p>}
+    <div className="pv-view pv-rtree pv-allch__scroll" aria-label="Render tree of the changes" ref={box}>
+      <p className="pv-view__note pv-allch__lead">{cmp ? cmp.lead.render : "Every entry point's render tree, cut down to the branches that lead to a change, then the changes no route reaches. Unchanged elements on the way are dimmed."}</p>
+      <div className="pv-rtree__list" role="tree" aria-label="Render tree">
+        {routeRows || loose.length ? rows : <p className="pv-view__note pv-rtree__empty">Nothing changed here is rendered (hooks, functions and types show in the Call tree and Diagram).</p>}
       </div>
       {/* what no tree shows (not a component, or nothing rendered it; a local wrapper of a placed one, `const Chart = dynamic(…)`, is that one) */}
       <RemovedList
@@ -1669,10 +1669,10 @@ function TreeCov({ el }: { el: GraphNode | undefined }) {
   const c = changesElementCov(useChangesCov(), el);
   if (!c) return null;
   return (
-    <span className="rae-allch__tcov" data-cov={c.state} data-risk={c.risk || undefined} title={c.chip}>
+    <span className="pv-allch__tcov" data-cov={c.state} data-risk={c.risk || undefined} title={c.chip}>
       <CovGlyph state={c.state} />
-      {c.risk && <span className="rae-cov-risk">⚠</span>}
-      <span className="rae-allch__tcovchip">{c.chip.replace(/^⚠ /, "")}</span>
+      {c.risk && <span className="pv-cov-risk">⚠</span>}
+      <span className="pv-allch__tcovchip">{c.chip.replace(/^⚠ /, "")}</span>
     </span>
   );
 }
@@ -1680,14 +1680,14 @@ function TreeCov({ el }: { el: GraphNode | undefined }) {
 /** A tree row's coverage change between two runs (F18): the newer run's glyph, ▲ / ▼, and "0× → 1×". */
 function DeltaBadge({ m }: { m: DeltaMark }) {
   return (
-    <span className="rae-allch__tcov" data-cov={m.state === "none" ? undefined : m.state} data-delta={m.delta} title={m.title}>
+    <span className="pv-allch__tcov" data-cov={m.state === "none" ? undefined : m.state} data-delta={m.delta} title={m.title}>
       <CovGlyph state={m.state} />
       {m.delta && (
-        <span className="rae-cdelta rae-allch__tdelta" data-delta={m.delta} aria-label={m.delta}>
+        <span className="pv-cdelta pv-allch__tdelta" data-delta={m.delta} aria-label={m.delta}>
           {ARROW[m.delta]}
         </span>
       )}
-      <span className="rae-allch__tcovchip">{m.chip}</span>
+      <span className="pv-allch__tcovchip">{m.chip}</span>
     </span>
   );
 }
@@ -1736,8 +1736,8 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
   const isOpen = (key: string, depth: number) => (depth < CALL_OPEN_DEPTH) !== toggled.has(key);
   if (!roots.length)
     return (
-      <div className="rae-allch__scroll">
-        <div className="rae-allch__note">None of these changes is a component, hook or function: nothing here calls anything.</div>
+      <div className="pv-allch__scroll">
+        <div className="pv-allch__note">None of these changes is a component, hook or function: nothing here calls anything.</div>
         <RemovedList removed={removed} onOpen={onOpenRemoved} />
       </div>
     );
@@ -1758,7 +1758,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         aria-level={depth + 1}
         aria-expanded={branch ? open : undefined}
         tabIndex={0}
-        className="rae-rtree__row rae-calls__row"
+        className="pv-rtree__row pv-calls__row"
         data-m-el={extra?.id}
         data-m-copy={extra?.id ? undefined : ""}
         data-root={depth === 0 || undefined}
@@ -1786,7 +1786,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
   const kindIcon = (n: GraphNode | undefined) => {
     if (!n) return null;
     const Icon = KIND_META[n.kind].icon;
-    return <Icon size={14} className="rae-calls__icon" data-kind={n.kind} aria-label={KIND_META[n.kind].label} />;
+    return <Icon size={14} className="pv-calls__icon" data-kind={n.kind} aria-label={KIND_META[n.kind].label} />;
   };
   // a removed one where its caller's old text had it: struck through, a click shows its diff
   const goneRow = (r: RemovedHere, key: string, depth: number) => {
@@ -1796,7 +1796,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
         role="treeitem"
         aria-level={depth + 1}
         tabIndex={0}
-        className="rae-rtree__row rae-calls__row"
+        className="pv-rtree__row pv-calls__row"
         data-change="removed"
         data-m-gone={goneKey(r)}
         data-opens=""
@@ -1807,11 +1807,11 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       >
         {guides(depth)}
         <Chevron branch={false} open={false} onFlip={() => undefined} />
-        <span className="rae-calls__name rae-allch__removed-name">{r.kind === "component" ? `<${r.name} />` : r.kind === "hook" || r.kind === "function" ? `${r.name}()` : r.name}</span>
-        <span className="rae-stack__change" data-change="removed" title="removed">
+        <span className="pv-calls__name pv-allch__removed-name">{r.kind === "component" ? `<${r.name} />` : r.kind === "hook" || r.kind === "function" ? `${r.name}()` : r.name}</span>
+        <span className="pv-stack__change" data-change="removed" title="removed">
           D
         </span>
-        <span className="rae-calls__dim">{baseName(r.path)}</span>
+        <span className="pv-calls__dim">{baseName(r.path)}</span>
       </div>,
     );
   };
@@ -1830,12 +1830,12 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           r.kids.length > 0,
           <>
             {kindIcon(n)}
-            <span className="rae-calls__name" data-change={change}>
+            <span className="pv-calls__name" data-change={change}>
               {r.member && n ? `${displayName(n)}.${r.member}` : label(n, r.id)}
             </span>
             <ChangeMark change={change} />
             {mark ? <DeltaBadge m={mark} /> : change && <TreeCov el={n} />}
-            <span className="rae-calls__dim">{n?.filePath.split("/").pop()}</span>
+            <span className="pv-calls__dim">{n?.filePath.split("/").pop()}</span>
           </>,
           { change, title: n?.filePath, id: r.id, mark },
         );
@@ -1848,10 +1848,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           depth,
           false,
           <>
-            <span className="rae-calls__badge" data-tone="http">
+            <span className="pv-calls__badge" data-tone="http">
               {r.call.method}
             </span>
-            <span className="rae-calls__path">{r.path ?? r.call.path}</span>
+            <span className="pv-calls__path">{r.path ?? r.call.path}</span>
           </>,
         );
         return;
@@ -1861,10 +1861,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           depth,
           false,
           <>
-            <span className="rae-calls__badge" data-tone="ctx">
+            <span className="pv-calls__badge" data-tone="ctx">
               CONTEXT
             </span>
-            <span className="rae-calls__path">{r.name}</span>
+            <span className="pv-calls__path">{r.name}</span>
           </>,
         );
         return;
@@ -1874,11 +1874,11 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           depth,
           false,
           <>
-            <span className="rae-calls__badge" data-tone="lib">
+            <span className="pv-calls__badge" data-tone="lib">
               {r.via === "hook" ? "HOOK" : "LIB"}
             </span>
-            <span className="rae-calls__path">{r.name}()</span>
-            <span className="rae-calls__dim">{(r.lib && snapshot.nodes[r.lib]?.name) ?? "a library"}</span>
+            <span className="pv-calls__path">{r.name}()</span>
+            <span className="pv-calls__dim">{(r.lib && snapshot.nodes[r.lib]?.name) ?? "a library"}</span>
           </>,
         );
         return;
@@ -1888,10 +1888,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           depth,
           r.kids.length > 0,
           <>
-            <span className="rae-calls__badge" data-tone="data">
+            <span className="pv-calls__badge" data-tone="data">
               INVALIDATES
             </span>
-            <span className="rae-calls__path">[{r.key.join(", ")}]</span>
+            <span className="pv-calls__path">[{r.key.join(", ")}]</span>
           </>,
         );
         if (open) r.kids.forEach((k, i) => walk(k, `${key}.${i}`, depth + 1));
@@ -1903,10 +1903,10 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           depth,
           false,
           <>
-            <span className="rae-calls__badge" data-tone="data">
+            <span className="pv-calls__badge" data-tone="data">
               QUERY
             </span>
-            <span className="rae-calls__path">{label(snapshot.nodes[r.id], r.id)}</span>
+            <span className="pv-calls__path">{label(snapshot.nodes[r.id], r.id)}</span>
           </>,
         );
         return;
@@ -1934,12 +1934,12 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
       callRows.length > 0 || callers.length > 0 || !!rendering?.by.length || rendered.length > 0,
       <>
         {kindIcon(n)}
-        <span className="rae-calls__name" data-change={change}>
+        <span className="pv-calls__name" data-change={change}>
           {label(n, n.id)}
         </span>
         <ChangeMark change={change} />
         {mark && <DeltaBadge m={mark} />}
-        <span className="rae-calls__dim">
+        <span className="pv-calls__dim">
           {n.filePath} · calls {tree.rows.length} · called by {callers.length}
           {lost.length > 0 && ` · removed ${lost.length}`}
           {rendering && ` · renders ${rendering.renders.length} · rendered by ${rendering.by.length}`}
@@ -1951,7 +1951,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     callRows.forEach((r, j) => walk(r, `${key}.${j}`, 1));
     if (callers.length) {
       const ck = `${key}.callers`;
-      const cOpen = row(ck, 1, true, <span className="rae-allch__dim">called by {callers.length}</span>);
+      const cOpen = row(ck, 1, true, <span className="pv-allch__dim">called by {callers.length}</span>);
       if (cOpen)
         callers.forEach((c, j) => {
           const cn = snapshot.nodes[c];
@@ -1962,11 +1962,11 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
             false,
             <>
               {kindIcon(cn)}
-              <span className="rae-calls__name" data-change={cc}>
+              <span className="pv-calls__name" data-change={cc}>
                 {label(cn, c)}
               </span>
               <ChangeMark change={cc} />
-              <span className="rae-calls__dim">{cn?.filePath.split("/").pop()}</span>
+              <span className="pv-calls__dim">{cn?.filePath.split("/").pop()}</span>
             </>,
             { change: cc, title: cn?.filePath, id: c },
           );
@@ -1975,7 +1975,7 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     const list = (k: string, title: string, ids: (string | RemovedHere)[]) => {
       if (!ids.length) return;
       const lk = `${key}.${k}`;
-      if (!row(lk, 1, true, <span className="rae-allch__dim">{title}</span>)) return;
+      if (!row(lk, 1, true, <span className="pv-allch__dim">{title}</span>)) return;
       ids.forEach((c, j) => {
         if (typeof c !== "string") return goneRow(c, `${lk}.${j}`, 2);
         const cn = snapshot.nodes[c];
@@ -1986,11 +1986,11 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
           false,
           <>
             {kindIcon(cn)}
-            <span className="rae-calls__name" data-change={cc}>
+            <span className="pv-calls__name" data-change={cc}>
               {label(cn, c)}
             </span>
             <ChangeMark change={cc} />
-            <span className="rae-calls__dim">{cn?.filePath.split("/").pop()}</span>
+            <span className="pv-calls__dim">{cn?.filePath.split("/").pop()}</span>
           </>,
           { change: cc, title: cn?.filePath, id: c },
         );
@@ -2002,9 +2002,9 @@ function ChangesCallTree({ snapshot, index, ids, focus, changes, removed, onOpen
     }
   });
   return (
-    <div className="rae-view rae-calls rae-allch__scroll" aria-label="Call tree of the changes" ref={box}>
-      <p className="rae-view__note rae-allch__lead">{cmp ? cmp.lead.calls : "What each changed component, hook and function calls, and who calls and renders it. Changed calls are marked."}</p>
-      <div className="rae-rtree__list" role="tree" aria-label="Call trees">
+    <div className="pv-view pv-calls pv-allch__scroll" aria-label="Call tree of the changes" ref={box}>
+      <p className="pv-view__note pv-allch__lead">{cmp ? cmp.lead.calls : "What each changed component, hook and function calls, and who calls and renders it. Changed calls are marked."}</p>
+      <div className="pv-rtree__list" role="tree" aria-label="Call trees">
         {rows}
       </div>
       {/* what no root's old text called or rendered (its caller unchanged, or a file deleted with it) */}
@@ -2036,8 +2036,8 @@ function CoverageRuns({ base, head, snapshot, index }: { base: string; head: str
       live = false;
     };
   }, [base, head]);
-  if (!sums) return <div className="rae-allch__note"><Spinner size="sm" /> Reading both runs…</div>;
-  if ("error" in sums) return <div className="rae-allch__note">Couldn't read the runs: {sums.error}</div>;
+  if (!sums) return <div className="pv-allch__note"><Spinner size="sm" /> Reading both runs…</div>;
+  if ("error" in sums) return <div className="pv-allch__note">Couldn't read the runs: {sums.error}</div>;
   return <CoverageRunsLoaded root={root} sums={sums} snapshot={snapshot} index={index} />;
 }
 
@@ -2164,7 +2164,7 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
   const [side, setSide] = usePersistentState("rae.allChangesSide", SIDE_WIDTH);
   return (
     <div
-      className="rae-allch"
+      className="pv-allch"
       ref={root}
       data-act="cmp-window"
       onKeyDown={(e) => {
@@ -2186,31 +2186,31 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
         openMenu(e, compareWindowMenu(ctx), "Coverage runs");
       }}
     >
-      <aside className="rae-allch__side" aria-label="Files compared" style={{ width: side }}>
+      <aside className="pv-allch__side" aria-label="Files compared" style={{ width: side }}>
         <CompareFileList ctx={ctx} files={files} elements={elements} />
         <SideSash width={side} onWidth={setSide} />
       </aside>
-      <section className="rae-allch__main">
+      <section className="pv-allch__main">
         <CompareHeader ctx={ctx} totals={totals} banners={src.banners} counts={counts} others={others} onPick={onPick} container={root} />
-        <div className="rae-allch__bar">
-          <span className="rae-allch__nav">
+        <div className="pv-allch__bar">
+          <span className="pv-allch__nav">
             <ActionIconButton label="Back (⌘ [ · Alt+←)" icon={<IconBack size={14} />} size="2xs" onClick={back} disabled={history.i === 0} />
             <ActionIconButton label="Forward (⌘ ] · Alt+→)" icon={<IconForward size={14} />} size="2xs" onClick={forward} disabled={history.i >= history.stack.length - 1} />
           </span>
           <SegmentedControl label="View" value={view} onValueChange={(v) => go({ view: v as ViewKind })} options={views} />
           <Crumbs snapshot={snapshot} scope={scope} element={scope.kind === "el" ? snapshot.nodes[scope.id] : undefined} onScope={(s) => go({ scope: s })} />
-          <span className="rae-allch__legend">
-            <span className="rae-cdelta" data-delta="gained">▲</span> <span className="rae-allch__word">gained</span>
-            <span className="rae-cdelta" data-delta="lost">▼</span> <span className="rae-allch__word">lost</span>
-            <span className="rae-cdelta" data-delta="new">+</span> <span className="rae-allch__word">new line</span>
+          <span className="pv-allch__legend">
+            <span className="pv-cdelta" data-delta="gained">▲</span> <span className="pv-allch__word">gained</span>
+            <span className="pv-cdelta" data-delta="lost">▼</span> <span className="pv-allch__word">lost</span>
+            <span className="pv-cdelta" data-delta="new">+</span> <span className="pv-allch__word">new line</span>
           </span>
         </div>
         <CompareMarksContext.Provider value={marks}>
-          <div className="rae-allch__view">
+          <div className="pv-allch__view">
             {view === "code" ? (
               <CoverageCompare source={src} files={codeFiles} ctx={ctx} showInTree={showInTree} />
             ) : !ids.size ? (
-              <div className="rae-allch__note">No scanned element is in a file whose coverage changed: see Code.</div>
+              <div className="pv-allch__note">No scanned element is in a file whose coverage changed: see Code.</div>
             ) : view === "diagram" ? (
               <ReactFlowProvider>
                 <ChangesDiagram snapshot={snapshot} index={index} review={NO_REVIEW} all={ids} max={DIAGRAM_MAX} pickAny focus={focus} only={false} onOnly={() => undefined} changes={NO_CHANGES} removed={[]} onOpen={openEl} onOpenRemoved={() => undefined} onAll={() => go({ scope: { kind: "all" } })} onShowIn={(id, v) => go({ scope: { kind: "el", id, path: snapshot.nodes[id]?.filePath ?? "" }, view: v })} menuHost={root} marks={cardMarks} cardMenu={(id) => compareElementMenu(ctx, id, elementMark(data, id)?.title)} />

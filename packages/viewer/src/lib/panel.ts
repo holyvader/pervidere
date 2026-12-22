@@ -77,7 +77,7 @@ useCodeEditor.subscribe((s, prev) => {
     const tab = tabOf(s.results.kind);
     // the Search side view open: a search shows there, the panel stays as it is
     // (the Search view on screen, in whichever container holds it: R5)
-    const searchView = typeof document !== "undefined" ? document.querySelector(".rae-sidesearch") : null;
+    const searchView = typeof document !== "undefined" ? document.querySelector(".pv-sidesearch") : null;
     if (tab === "search" && searchView && !searchView.closest("[inert]")) return usePanel.setState((p) => ({ last: { ...p.last, search: s.results } }));
     usePanel.setState((p) => ({ open: true, tab, last: { ...p.last, [tab]: s.results } }));
     if (useScripts.getState().open) useScripts.getState().close();

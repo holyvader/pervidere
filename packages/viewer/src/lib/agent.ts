@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@rae/schema";
+import type { AgentConversationRecord, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
 import { create } from "zustand";
 import { detailsShown, useExplorer } from "../store.ts";
 import { fetchSnapshot, readNdjson } from "./api.ts";

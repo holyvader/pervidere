@@ -1,4 +1,4 @@
-import type { GraphNode, JsxNode, PreviewItem, PreviewMark, PreviewSite, Snapshot } from "@rae/schema";
+import type { GraphNode, JsxNode, PreviewItem, PreviewMark, PreviewSite, Snapshot } from "@pervidere/schema";
 import { changeOf } from "./diff.ts";
 
 /*

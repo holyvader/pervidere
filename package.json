@@ -1,5 +1,5 @@
 {
-  "name": "react-app-explorer",
+  "name": "pervidere",
   "private": true,
   "license": "MIT",
   "version": "0.0.0",
@@ -9,13 +9,13 @@
   ],
   "scripts": {
     "scan": "bun packages/scanner/src/cli.ts",
-    "dev": "bun --filter @rae/viewer dev",
-    "build": "bun --filter @rae/viewer build",
+    "dev": "bun --filter @pervidere/viewer dev",
+    "build": "bun --filter @pervidere/viewer build",
     "test": "bun test packages/scanner packages/viewer/test packages/desktop/test",
     "lint": "oxlint",
     "typecheck": "tsc -p packages/schema --noEmit && tsc -p packages/scanner --noEmit && tsc -p packages/design-system --noEmit && tsc -p packages/viewer --noEmit && tsc -p packages/server --noEmit",
-    "desktop:dev": "bun --filter @rae/desktop dev",
-    "desktop:build": "bun --filter @rae/desktop build"
+    "desktop:dev": "bun --filter @pervidere/desktop dev",
+    "desktop:build": "bun --filter @pervidere/desktop build"
   },
   "devDependencies": {
     "@types/bun": "latest",

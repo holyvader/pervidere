@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { isComparison } from "../src/lib/diff.ts";
 import { useExplorer } from "../src/store.ts";
 

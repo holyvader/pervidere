@@ -1,4 +1,4 @@
-import { Button, Popover } from "@rae/design-system";
+import { Button, Popover } from "@pervidere/design-system";
 import { useReactFlow } from "@xyflow/react";
 import { useCallback, useMemo, useRef } from "react";
 import type { TreeNode } from "../../graph/tree.ts";
@@ -54,7 +54,7 @@ export function ExplorationPicker() {
   // New elements go where the canvas was right-clicked, else near the middle of what the user is looking at.
   const anchor = () => {
     if (searchAnchor) return searchAnchor;
-    const box = document.querySelector(".rae-canvas")?.getBoundingClientRect();
+    const box = document.querySelector(".pv-canvas")?.getBoundingClientRect();
     return box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : null;
   };
 
@@ -91,7 +91,7 @@ export function ExplorationPicker() {
       height="min(560px, calc(100dvh - 200px))"
       // opens above the canvas's bottom centre (Space, ⌘K, "Start exploration"); no button there: the
       // status bar and the empty diagram say a right-click on empty space adds an element
-      trigger={<div className="rae-add-anchor" aria-hidden />}
+      trigger={<div className="pv-add-anchor" aria-hidden />}
     >
       <ElementTree
         mode="toggle"
@@ -112,8 +112,8 @@ export function ExplorationPicker() {
           },
         }}
       />
-      <div className="rae-picker-hint">Click to add · again for all inside · once more to remove</div>
-      <div className="rae-picker-foot">
+      <div className="pv-picker-hint">Click to add · again for all inside · once more to remove</div>
+      <div className="pv-picker-foot">
         <output style={{ flex: 1 }}>
           <b>{visible.length}</b> of {total} drawn
         </output>

@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Button, EmptyState, Flex, Modal, Spinner, Text, textPx } from "@rae/design-system";
-import { IconAttachment, IconAudio, IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconFile, IconImage, IconVideo } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Button, EmptyState, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { IconAttachment, IconAudio, IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconFile, IconImage, IconVideo } from "@pervidere/design-system/icons";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { type AgentFile, dragHasFiles, fileUrl, filesOf, sizeText } from "../../lib/agentFiles.ts";
@@ -90,7 +90,7 @@ function FilePreview({ f, list, at }: { f: AgentFile; list: AgentFile[]; at: num
         </>
       }
     >
-      <div className="rae-afile" data-kind={f.kind} data-testid="attachment-preview">
+      <div className="pv-afile" data-kind={f.kind} data-testid="attachment-preview">
         {!shown ? (
           <EmptyState icon={KIND_ICON[f.kind]} title={src && !failed ? "No preview for this file" : "This file isn't here any more"} description={src && !failed ? "Claude got it with the message. Save a copy to open it in another app." : "Sent files are kept for 30 days."} />
         ) : f.kind === "image" ? (
@@ -145,7 +145,7 @@ export function FileChip({ f, list, onRemove }: { f: AgentFile; list: readonly A
       onContextMenu={(e) => openMenu(e, () => attachmentMenu(f, { list, onRemove }), f.name)}
     >
       {f.thumb ? (
-        <img className="rae-achip__thumb" src={f.thumb} alt="" />
+        <img className="pv-achip__thumb" src={f.thumb} alt="" />
       ) : (
         <Flex w="20px" h="20px" align="center" justify="center" color="fg.muted" flexShrink={0}>
           {KIND_ICON[f.kind]}
@@ -220,7 +220,7 @@ export function SentFiles({ files }: { files: AgentFile[] }) {
               onClick={() => previewFile(f, files)}
               onContextMenu={(e) => openMenu(e, () => attachmentMenu(f, { list: files }), f.name)}
             >
-              <img className="rae-asent__thumb" src={f.thumb} alt={f.name} />
+              <img className="pv-asent__thumb" src={f.thumb} alt={f.name} />
             </Box>
           ))}
         </Flex>
@@ -276,7 +276,7 @@ export function FileDropZone({ children, disabled }: { children: ReactNode; disa
     >
       {children}
       {over && (
-        <Flex className="rae-adrop" position="absolute" inset="2" zIndex="2" align="center" justify="center" direction="column" gap="1.5" pointerEvents="none" data-testid="attach-drop">
+        <Flex className="pv-adrop" position="absolute" inset="2" zIndex="2" align="center" justify="center" direction="column" gap="1.5" pointerEvents="none" data-testid="attach-drop">
           <IconImage size={22} />
           <Text fontWeight="medium">Drop to attach for Claude</Text>
           <Text fontSize={textPx(11.5)} color="fg.muted">

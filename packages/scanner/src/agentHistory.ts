@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentConversationRecord, AgentHistory } from "@rae/schema";
+import type { AgentConversationRecord, AgentHistory } from "@pervidere/schema";
 
 /*
  * The Claude panel's conversations, kept with each project: reopening it (or reloading the page)

@@ -1,5 +1,5 @@
-import { IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
-import type { MenuEntry } from "@rae/design-system";
+import { IconChevronDown, IconChevronRight } from "@pervidere/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { groups } from "../menus/elementMenu.tsx";
 import { menuOn } from "../menus/menuHost.ts";
@@ -16,15 +16,15 @@ export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actio
   // the header's right-click: fold, then the section's own actions
   const headMenu = menuOn(() => groups([{ type: "item", value: "fold", label: open ? "Collapse section" : "Expand section", onSelect: () => setOpen(!open) }], menu?.()), typeof title === "string" ? title : undefined);
   return (
-    <section className="rae-xsection" data-xsection={id} data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
-      <div className="rae-xsection__head" onContextMenu={headMenu}>
-        <button type="button" className="rae-xsection__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <section className="pv-xsection" data-xsection={id} data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
+      <div className="pv-xsection__head" onContextMenu={headMenu}>
+        <button type="button" className="pv-xsection__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={14} aria-hidden /> : <IconChevronRight size={14} aria-hidden />}
-          <span className="rae-xsection__title">{title}</span>
+          <span className="pv-xsection__title">{title}</span>
         </button>
-        {open && actions && <span className="rae-xsection__actions">{actions}</span>}
+        {open && actions && <span className="pv-xsection__actions">{actions}</span>}
       </div>
-      {open && <div className="rae-xsection__body">{children}</div>}
+      {open && <div className="pv-xsection__body">{children}</div>}
     </section>
   );
 }

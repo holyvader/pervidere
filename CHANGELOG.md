@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.1.67
+- Better: The app's code uses its new name, Pervidere, inside: packages, styles and environment variables
+  Nothing looks or works differently yet, and your settings and projects are untouched.
+  If you set RAE_… environment variables yourself, they are now PERVIDERE_…
+
 ## 0.1.66
 - New: A terminal in the bottom panel (⌃`): your own shell in the project's folder, in the theme's colours (#128)
   Several at once in tabs (⌃⇧`), kept over a reload. File paths with a line open in Code, addresses in the browser. Closing one asks first while a program runs in it.

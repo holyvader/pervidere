@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import type { NodeMouseHandler } from "@xyflow/react";
 import { useCallback, useRef, useState } from "react";
 import { useExplorer } from "../../store.ts";
@@ -52,7 +52,7 @@ export function useNodeTooltip() {
   const onNodeMouseLeave = useCallback<NodeMouseHandler<ElementFlowNode>>((e) => {
     clearTimeout(showTimer.current);
     // onto the tooltip (from its node, or from the frame around it, crossed on the way): it stays
-    if ((e.relatedTarget as Element | null)?.closest?.(".rae-tip")) return;
+    if ((e.relatedTarget as Element | null)?.closest?.(".pv-tip")) return;
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setTip(null), TIP_GRACE);
   }, []);

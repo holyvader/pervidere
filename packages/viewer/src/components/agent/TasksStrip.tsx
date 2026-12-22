@@ -1,6 +1,6 @@
-import { Box, chakra, Flex, Text, textPx } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconDone, IconInProgress, IconPending } from "@rae/design-system/icons";
-import type { AgentTodo } from "@rae/schema";
+import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight, IconDone, IconInProgress, IconPending } from "@pervidere/design-system/icons";
+import type { AgentTodo } from "@pervidere/schema";
 import { useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { copyText } from "../menus/elementMenu.tsx";

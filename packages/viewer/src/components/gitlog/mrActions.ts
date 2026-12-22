@@ -1,4 +1,4 @@
-import type { HostRequestDetail, HostRequestRow } from "@rae/schema";
+import type { HostRequestDetail, HostRequestRow } from "@pervidere/schema";
 import { useAgent } from "../../lib/agent.ts";
 import { openCompare } from "../../lib/compareDialog.ts";
 import { branchBase, requestForm } from "../../lib/gitCompare.ts";

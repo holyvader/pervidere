@@ -1,5 +1,5 @@
-import { Button, HStack, Input, Modal, Text, VStack } from "@rae/design-system";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import { Button, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { useRef, useState } from "react";
 import { pinSnapshot } from "../../lib/coverage.ts";
 import { openMenu } from "../menus/menuHost.ts";

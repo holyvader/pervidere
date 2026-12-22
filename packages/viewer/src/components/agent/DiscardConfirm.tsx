@@ -1,4 +1,4 @@
-import { Button, Flex, Modal, Text } from "@rae/design-system";
+import { Button, Flex, Modal, Text } from "@pervidere/design-system";
 import { useRef } from "react";
 
 /** The one discard question (A10, D1): a thread's finish bar and a parallel step's finish card. Focus starts on Cancel. */

@@ -9,7 +9,7 @@
  * - panel: side panels and sheets opening, collapsing, appearing.
  * - relayout: the diagram's camera (fit, focus, glide), re-layout, render stack morphs.
  *
- * In CSS use the variables (`var(--rae-dur-panel)`, `var(--rae-ease)`): they are 0ms under
+ * In CSS use the variables (`var(--pv-dur-panel)`, `var(--pv-ease)`): they are 0ms under
  * `prefers-reduced-motion`. In script use `motionMs(key)`, which reads the same preference.
  */
 export const MOTION = { hover: 100, popover: 140, panel: 180, relayout: 220 } as const;
@@ -19,7 +19,7 @@ export type MotionKey = keyof typeof MOTION;
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 /** A duration as its CSS variable, for inline styles: `transition: \`width ${dur("panel")} ${EASE}\``. */
-export const dur = (key: MotionKey) => `var(--rae-dur-${key})`;
+export const dur = (key: MotionKey) => `var(--pv-dur-${key})`;
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -27,5 +27,5 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
 export const motionMs = (key: MotionKey) => (reduced() ? 0 : MOTION[key]);
 
 /** The CSS variables, set on :root by the theme (and zeroed under reduced motion). */
-export const motionVars = Object.fromEntries([...Object.entries(MOTION).map(([k, v]) => [`--rae-dur-${k}`, `${v}ms`]), ["--rae-ease", EASE]]);
-export const motionVarsReduced = Object.fromEntries(Object.keys(MOTION).map((k) => [`--rae-dur-${k}`, "0ms"]));
+export const motionVars = Object.fromEntries([...Object.entries(MOTION).map(([k, v]) => [`--pv-dur-${k}`, `${v}ms`]), ["--pv-ease", EASE]]);
+export const motionVarsReduced = Object.fromEntries(Object.keys(MOTION).map((k) => [`--pv-dur-${k}`, "0ms"]));

@@ -3,7 +3,7 @@
    coverage seeds); never raw colours. Every tint has a second cue: a strip width, dashes, a glyph or a word.
    The aliases are declared again on every element a palette sets coverage colours on (Graphite's cards):
    a var() alias is resolved where it is declared, so a :root-only alias would keep the page's colours. */
-:root, .rae-card {
+:root, .pv-card {
   --cov-covered: var(--chakra-colors-coverage-covered-solid);
   --cov-missed: var(--chakra-colors-coverage-missed-solid);
   --cov-partial: var(--chakra-colors-coverage-partial-solid);
@@ -16,10 +16,10 @@
   --cov-dash-partial-x: repeating-linear-gradient(90deg, var(--cov-covered) 0 4px, var(--cov-partial) 4px 8px);
 }
 
-.rae-cov-glyph { flex-shrink: 0; display: inline-block; vertical-align: -1px; }
+.pv-cov-glyph { flex-shrink: 0; display: inline-block; vertical-align: -1px; }
 
 /* a chip: glyph + words, on the state's tint */
-.rae-cov {
+.pv-cov {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -33,37 +33,37 @@
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
-.rae-cov[data-cov="covered"] { background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
-.rae-cov[data-cov="missed"] { background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); }
-.rae-cov[data-cov="partial"] { background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
-.rae-cov[data-cov="none"] { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-subtle); }
+.pv-cov[data-cov="covered"] { background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
+.pv-cov[data-cov="missed"] { background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.pv-cov[data-cov="partial"] { background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.pv-cov[data-cov="none"] { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-subtle); }
 /* derived (&& / ||): a hollow look, the state stays */
-.rae-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.pv-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
 
 /* rows (trees, Explorer, the Coverage table): tint + a left bar; the glyph and words carry the state */
 [data-cov-row="covered"] { background: var(--cov-tint-covered); }
 [data-cov-row="missed"] { background: var(--cov-tint-missed); }
 [data-cov-row="partial"] { background: var(--cov-tint-partial); }
-.rae-cov-bar { position: relative; }
-.rae-cov-bar::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; }
-.rae-cov-bar[data-cov="covered"]::before { background: var(--cov-covered); width: 2px; }
-.rae-cov-bar[data-cov="missed"]::before { background: var(--cov-missed); }
-.rae-cov-bar[data-cov="partial"]::before { background: var(--cov-dash-partial); }
-.rae-cov-pct { margin-left: auto; padding-left: 6px; font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; }
-.rae-cov-entry { margin-left: auto; padding: 0 6px; font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
-.rae-cov-entry:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
-.rae-cov-entry + .rae-cov-pct { margin-left: 0; }
+.pv-cov-bar { position: relative; }
+.pv-cov-bar::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; }
+.pv-cov-bar[data-cov="covered"]::before { background: var(--cov-covered); width: 2px; }
+.pv-cov-bar[data-cov="missed"]::before { background: var(--cov-missed); }
+.pv-cov-bar[data-cov="partial"]::before { background: var(--cov-dash-partial); }
+.pv-cov-pct { margin-left: auto; padding-left: 6px; font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; }
+.pv-cov-entry { margin-left: auto; padding: 0 6px; font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.pv-cov-entry:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.pv-cov-entry + .pv-cov-pct { margin-left: 0; }
 
 /* a strip (the Call tree's line cell, the legend, the theme sample): width-coded */
-.rae-cov-strip { display: inline-block; width: 4px; height: 14px; border-radius: 1px; vertical-align: middle; flex-shrink: 0; }
-.rae-cov-strip[data-cov="covered"] { background: var(--cov-covered); width: 2px; margin-right: 2px; }
-.rae-cov-strip[data-cov="missed"] { background: var(--cov-missed); }
-.rae-cov-strip[data-cov="partial"] { background: var(--cov-dash-partial); }
-.rae-cov-strip[data-cov="stale"] { width: 3px; margin-right: 1px; background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
-.rae-cov-strip[data-cov="none"] { background: transparent; }
+.pv-cov-strip { display: inline-block; width: 4px; height: 14px; border-radius: 1px; vertical-align: middle; flex-shrink: 0; }
+.pv-cov-strip[data-cov="covered"] { background: var(--cov-covered); width: 2px; margin-right: 2px; }
+.pv-cov-strip[data-cov="missed"] { background: var(--cov-missed); }
+.pv-cov-strip[data-cov="partial"] { background: var(--cov-dash-partial); }
+.pv-cov-strip[data-cov="stale"] { width: 3px; margin-right: 1px; background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
+.pv-cov-strip[data-cov="none"] { background: transparent; }
 
 /* the Coverage bar (F12, design §2.6) */
-.rae-covbar {
+.pv-covbar {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -81,18 +81,18 @@
   color: var(--chakra-colors-fg-muted);
   outline: none;
 }
-.rae-covbar:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
-.rae-covbar__title { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--chakra-colors-fg); flex-shrink: 0; }
-.rae-covbar__totals { display: inline-flex; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rae-covbar__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rae-covbar__legend { display: inline-flex; gap: 10px; align-items: center; flex-shrink: 0; padding: 0 4px 0 10px; border-left: 1px solid var(--chakra-colors-border-muted); }
-.rae-covbar__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--chakra-colors-fg); cursor: default; outline: none; border-radius: 4px; }
-.rae-covbar__key:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-covbar:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-covbar__title { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--chakra-colors-fg); flex-shrink: 0; }
+.pv-covbar__totals { display: inline-flex; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-covbar__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv-covbar__legend { display: inline-flex; gap: 10px; align-items: center; flex-shrink: 0; padding: 0 4px 0 10px; border-left: 1px solid var(--chakra-colors-border-muted); }
+.pv-covbar__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--chakra-colors-fg); cursor: default; outline: none; border-radius: 4px; }
+.pv-covbar__key:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
 /* T2: the words show when the bar has room; else the swatches stay and the ? popover says the words */
-@container covbar (max-width: 1180px) { .rae-covbar__word { display: none; } }
-.rae-covbar__q { font-weight: 700; min-width: 26px; justify-content: center; border: 1px solid var(--chakra-colors-border); border-radius: 999px; height: 22px; padding: 0 7px; }
+@container covbar (max-width: 1180px) { .pv-covbar__word { display: none; } }
+.pv-covbar__q { font-weight: 700; min-width: 26px; justify-content: center; border: 1px solid var(--chakra-colors-border); border-radius: 999px; height: 22px; padding: 0 7px; }
 /* a legend swatch: a bit of a code line, its background under the code and its gutter strip at the left */
-.rae-cov-swatch {
+.pv-cov-swatch {
   display: inline-flex;
   align-items: stretch;
   width: 30px;
@@ -102,18 +102,18 @@
   padding: 2px 0 2px 2px;
   border-radius: 3px;
   border: 1px solid var(--chakra-colors-border-muted);
-  background: var(--rae-ed-bg, var(--chakra-colors-syntax-bg));
+  background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg));
 }
-.rae-cov-swatch .rae-cov-strip { height: auto; }
-.rae-cov-swatch[data-cov="covered"] { background: linear-gradient(var(--cov-tint-covered), var(--cov-tint-covered)), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
-.rae-cov-swatch[data-cov="missed"] { background: linear-gradient(var(--cov-tint-missed), var(--cov-tint-missed)), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
-.rae-cov-swatch[data-cov="partial"] { background: var(--cov-tint-partial), var(--rae-ed-bg, var(--chakra-colors-syntax-bg)); }
-.rae-covbar__keys { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.rae-covbar__keyrow { display: flex; align-items: flex-start; gap: 8px; outline: none; border-radius: 4px; }
-.rae-covbar__keyrow:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.rae-covbar__keyrow .rae-cov-swatch { margin-top: 1px; }
-.rae-covbar__spacer { flex: 1; min-width: 4px; }
-.rae-covbar__btn {
+.pv-cov-swatch .pv-cov-strip { height: auto; }
+.pv-cov-swatch[data-cov="covered"] { background: linear-gradient(var(--cov-tint-covered), var(--cov-tint-covered)), var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); }
+.pv-cov-swatch[data-cov="missed"] { background: linear-gradient(var(--cov-tint-missed), var(--cov-tint-missed)), var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); }
+.pv-cov-swatch[data-cov="partial"] { background: var(--cov-tint-partial), var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); }
+.pv-covbar__keys { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-covbar__keyrow { display: flex; align-items: flex-start; gap: 8px; outline: none; border-radius: 4px; }
+.pv-covbar__keyrow:focus-visible { box-shadow: 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-covbar__keyrow .pv-cov-swatch { margin-top: 1px; }
+.pv-covbar__spacer { flex: 1; min-width: 4px; }
+.pv-covbar__btn {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -127,19 +127,19 @@
   color: var(--chakra-colors-fg);
   flex-shrink: 0;
 }
-.rae-covbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
-.rae-covbar__btn:disabled { opacity: 0.45; cursor: default; }
-.rae-covbar__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.rae-covbar__btn[data-outline] { border: 1px solid var(--chakra-colors-border); }
-.rae-covbar__note { color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-covbar__help { font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding: 2px; }
-.rae-covbar__help p { margin: 0; }
+.pv-covbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
+.pv-covbar__btn:disabled { opacity: 0.45; cursor: default; }
+.pv-covbar__btn:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-covbar__btn[data-outline] { border: 1px solid var(--chakra-colors-border); }
+.pv-covbar__note { color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-covbar__help { font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding: 2px; }
+.pv-covbar__help p { margin: 0; }
 
 /* the What's missing list (F9, one component for the bar's popover, the Coverage tab and Details) */
-.rae-covmiss { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
-.rae-covmiss__group { display: flex; flex-direction: column; gap: 1px; }
-.rae-covmiss__head { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); font-weight: 600; padding: 2px 4px; }
-.rae-covmiss__item {
+.pv-covmiss { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.pv-covmiss__group { display: flex; flex-direction: column; gap: 1px; }
+.pv-covmiss__head { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--chakra-colors-fg-subtle); font-weight: 600; padding: 2px 4px; }
+.pv-covmiss__item {
   all: unset;
   box-sizing: border-box;
   display: flex;
@@ -152,91 +152,91 @@
   font-size: 11.5px;
   color: var(--chakra-colors-fg);
 }
-.rae-covmiss__item:hover, .rae-covmiss__item:focus-visible { background: var(--chakra-colors-bg-muted); }
-.rae-covmiss__item:focus-visible { outline: 1px solid var(--chakra-colors-selection-solid); }
-.rae-covmiss__lines { padding: 2px 6px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); }
-.rae-covmiss__empty { color: var(--chakra-colors-fg-muted); padding: 2px 4px; }
-.rae-covmiss__snippet { margin: 2px 0 4px 18px; padding: 4px 8px; border-radius: 4px; background: var(--chakra-colors-bg-subtle); font-family: var(--chakra-fonts-mono); font-size: 11.5px; white-space: pre; overflow-x: auto; }
-.rae-covmiss__snippet [data-hit] { background: var(--cov-tint-missed); display: block; }
+.pv-covmiss__item:hover, .pv-covmiss__item:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-covmiss__item:focus-visible { outline: 1px solid var(--chakra-colors-selection-solid); }
+.pv-covmiss__lines { padding: 2px 6px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; color: var(--chakra-colors-fg); }
+.pv-covmiss__empty { color: var(--chakra-colors-fg-muted); padding: 2px 4px; }
+.pv-covmiss__snippet { margin: 2px 0 4px 18px; padding: 4px 8px; border-radius: 4px; background: var(--chakra-colors-bg-subtle); font-family: var(--chakra-fonts-mono); font-size: 11.5px; white-space: pre; overflow-x: auto; }
+.pv-covmiss__snippet [data-hit] { background: var(--cov-tint-missed); display: block; }
 
 /* the status bar item (F10) */
-.rae-covstatus[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--cov-covered); border-radius: 4px; }
+.pv-covstatus[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--cov-covered); border-radius: 4px; }
 
 /* the Coverage tab (F8) */
-.rae-covtab { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 24px; min-height: 0; overflow: auto; flex: 1; }
-.rae-covtab__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rae-covtab__changed { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
-.rae-covtab__meters { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; }
-.rae-covtab__meter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; outline: none; }
-.rae-covtab__meter-row { display: flex; justify-content: space-between; gap: 6px; }
-.rae-covtab__meter-row span:last-child { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
-.rae-covtab table { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
-.rae-covtab th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--chakra-colors-fg-muted); padding: 4px 6px; border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; cursor: pointer; user-select: none; }
-.rae-covtab__sort { all: unset; cursor: pointer; border-radius: 3px; }
-.rae-covtab__sort:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring, var(--chakra-colors-blue-500)); outline-offset: 1px; }
-.rae-covtab__sortmark { font-size: 9px; }
-.rae-covtab td { padding: 3px 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-covtab td.num { font-family: var(--chakra-fonts-mono); font-variant-numeric: tabular-nums; }
-.rae-covtab tr[data-row] { cursor: default; outline: none; }
-.rae-covtab tr[data-row]:hover { background: var(--chakra-colors-bg-muted); }
-.rae-covtab tr[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
-.rae-covtab tr[data-row]:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
-.rae-covtab__file { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.rae-covtab__expand td { white-space: normal; background: var(--chakra-colors-bg-subtle); }
-.rae-covtab__expand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0; }
-.rae-covtab__foot { font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-covtab { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 24px; min-height: 0; overflow: auto; flex: 1; }
+.pv-covtab__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pv-covtab__changed { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
+.pv-covtab__meters { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; }
+.pv-covtab__meter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; outline: none; }
+.pv-covtab__meter-row { display: flex; justify-content: space-between; gap: 6px; }
+.pv-covtab__meter-row span:last-child { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.pv-covtab table { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
+.pv-covtab th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--chakra-colors-fg-muted); padding: 4px 6px; border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; cursor: pointer; user-select: none; }
+.pv-covtab__sort { all: unset; cursor: pointer; border-radius: 3px; }
+.pv-covtab__sort:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring, var(--chakra-colors-blue-500)); outline-offset: 1px; }
+.pv-covtab__sortmark { font-size: 9px; }
+.pv-covtab td { padding: 3px 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-covtab td.num { font-family: var(--chakra-fonts-mono); font-variant-numeric: tabular-nums; }
+.pv-covtab tr[data-row] { cursor: default; outline: none; }
+.pv-covtab tr[data-row]:hover { background: var(--chakra-colors-bg-muted); }
+.pv-covtab tr[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
+.pv-covtab tr[data-row]:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-covtab__file { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.pv-covtab__expand td { white-space: normal; background: var(--chakra-colors-bg-subtle); }
+.pv-covtab__expand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0; }
+.pv-covtab__foot { font-size: 12px; color: var(--chakra-colors-fg-muted); }
 /* T3: "+N more" opens a tooltip with the rest, one name a line in columns */
-.rae-covtab__more { color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 2px; cursor: default; }
-.rae-covtab__tiplist { display: block; columns: 2; column-gap: 16px; font-family: var(--chakra-fonts-mono); }
-.rae-covtab__tiplist > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-covtab__tipmore { column-span: all; margin-top: 4px; font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
-.rae-covtab__empty { flex: 1; outline: none; }
-.rae-covcallout { display: flex; flex-direction: column; gap: 6px; outline: none; }
-.rae-covcallout code { font-family: var(--chakra-fonts-mono); font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
+.pv-covtab__more { color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 2px; cursor: default; }
+.pv-covtab__tiplist { display: block; columns: 2; column-gap: 16px; font-family: var(--chakra-fonts-mono); }
+.pv-covtab__tiplist > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-covtab__tipmore { column-span: all; margin-top: 4px; font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
+.pv-covtab__empty { flex: 1; outline: none; }
+.pv-covcallout { display: flex; flex-direction: column; gap: 6px; outline: none; }
+.pv-covcallout code { font-family: var(--chakra-fonts-mono); font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
 
 /* the run picker */
-.rae-covpick { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
-.rae-covpick__row { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-.rae-covpick__row:hover, .rae-covpick__row:focus-visible { background: var(--chakra-colors-bg-muted); }
-.rae-covpick__row[aria-current="true"] { background: var(--chakra-colors-bg-emphasized); }
-.rae-covpick__sub { color: var(--chakra-colors-fg-muted); font-size: 11px; }
+.pv-covpick { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+.pv-covpick__row { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.pv-covpick__row:hover, .pv-covpick__row:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-covpick__row[aria-current="true"] { background: var(--chakra-colors-bg-emphasized); }
+.pv-covpick__sub { color: var(--chakra-colors-fg-muted); font-size: 11px; }
 
 /* Details "Tests & coverage" */
-.rae-covdetails { display: flex; flex-direction: column; gap: 8px; font-size: 12px; outline: none; }
-.rae-covdetails__head { font-size: 11px; font-weight: 600; color: var(--chakra-colors-fg-muted); }
-.rae-covdetails__tests, .rae-covdetails__numbers { display: flex; flex-direction: column; gap: 5px; }
-.rae-covdetails__links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.rae-covdetails__links li { display: flex; gap: 8px; align-items: baseline; }
-.rae-covdetails__actions { display: flex; gap: 6px; }
-.rae-covdetails__row { display: grid; grid-template-columns: 74px 104px 1fr; align-items: center; gap: 8px; outline: none; }
-.rae-covdetails__value { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
-.rae-covdetails__dim { color: var(--chakra-colors-fg-muted); }
-.rae-covdetails__dim[data-st="failed"], .rae-covdetails__dim[data-st="error"] { color: var(--chakra-colors-red-fg); }
-.rae-covdetails__link { all: unset; cursor: pointer; text-decoration: underline; color: var(--chakra-colors-fg); font-family: var(--chakra-fonts-mono); }
-.rae-covdetails__lens { all: unset; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; align-self: flex-start; color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); }
-.rae-covdetails__lens:hover { text-decoration: underline; }
+.pv-covdetails { display: flex; flex-direction: column; gap: 8px; font-size: 12px; outline: none; }
+.pv-covdetails__head { font-size: 11px; font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-covdetails__tests, .pv-covdetails__numbers { display: flex; flex-direction: column; gap: 5px; }
+.pv-covdetails__links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.pv-covdetails__links li { display: flex; gap: 8px; align-items: baseline; }
+.pv-covdetails__actions { display: flex; gap: 6px; }
+.pv-covdetails__row { display: grid; grid-template-columns: 74px 104px 1fr; align-items: center; gap: 8px; outline: none; }
+.pv-covdetails__value { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
+.pv-covdetails__dim { color: var(--chakra-colors-fg-muted); }
+.pv-covdetails__dim[data-st="failed"], .pv-covdetails__dim[data-st="error"] { color: var(--chakra-colors-red-fg); }
+.pv-covdetails__link { all: unset; cursor: pointer; text-decoration: underline; color: var(--chakra-colors-fg); font-family: var(--chakra-fonts-mono); }
+.pv-covdetails__lens { all: unset; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; align-self: flex-start; color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); }
+.pv-covdetails__lens:hover { text-decoration: underline; }
 
 /* the theme editor's sample */
-.rae-theme-cov { margin-top: 10px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 2px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; outline: none; }
-.rae-theme-cov__line { display: flex; align-items: center; gap: 6px; padding-right: 6px; }
-.rae-theme-cov__chips { display: flex; gap: 6px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
+.pv-theme-cov { margin-top: 10px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 2px; font-family: var(--chakra-fonts-mono); font-size: 11.5px; outline: none; }
+.pv-theme-cov__line { display: flex; align-items: center; gap: 6px; padding-right: 6px; }
+.pv-theme-cov__chips { display: flex; gap: 6px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
 
 /* the Render tree / Call tree rows with the lens on: the chip and % at the right end */
-[role="treeitem"][data-cov] > .rae-rtree__line { flex: 1; min-width: 0; }
-.rae-rtree__covchip { margin-left: auto; }
+[role="treeitem"][data-cov] > .pv-rtree__line { flex: 1; min-width: 0; }
+.pv-rtree__covchip { margin-left: auto; }
 
 /* T1 (Bart 2026-12-21: the lens should stand out more): in the trees the lens chips are pills (glyph +
    words on the state's tint, a rim in its colour), and a measured row gets a stronger tint and a bar at
    its left edge (unless the row's own selection / diff bar holds that edge). Coverage tokens only. */
-.rae-rtree__row .rae-cov, .rae-cov-pill, .rae-theme-cov__chips .rae-cov {
+.pv-rtree__row .pv-cov, .pv-cov-pill, .pv-theme-cov__chips .pv-cov {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: calc(19px * var(--rae-text-scale, 1));
+  height: calc(19px * var(--pv-text-scale, 1));
   padding: 0 8px 0 6px;
   border-radius: 999px;
   font-family: var(--chakra-fonts-body);
-  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-size: calc(11px * var(--pv-text-scale, 1));
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -244,140 +244,140 @@
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim, var(--cov-none)) 60%, transparent);
 }
-.rae-rtree__row .rae-cov .rae-cov-glyph, .rae-cov-pill .rae-cov-glyph, .rae-theme-cov__chips .rae-cov .rae-cov-glyph { width: 11px; height: 11px; }
-.rae-cov-pill { margin-left: auto; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
-.rae-cov-entry + .rae-cov-pill { margin-left: 0; }
-.rae-cov-pill[data-cov="covered"], .rae-rtree__row .rae-cov[data-cov="covered"], .rae-theme-cov__chips .rae-cov[data-cov="covered"] { --rim: var(--cov-covered); background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
-.rae-cov-pill[data-cov="missed"], .rae-rtree__row .rae-cov[data-cov="missed"], .rae-theme-cov__chips .rae-cov[data-cov="missed"] { --rim: var(--cov-missed); background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); box-shadow: inset 0 0 0 1.5px var(--cov-missed); }
-.rae-cov-pill[data-cov="partial"], .rae-rtree__row .rae-cov[data-cov="partial"], .rae-theme-cov__chips .rae-cov[data-cov="partial"] { --rim: var(--cov-partial); background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
-.rae-rtree__row .rae-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.pv-rtree__row .pv-cov .pv-cov-glyph, .pv-cov-pill .pv-cov-glyph, .pv-theme-cov__chips .pv-cov .pv-cov-glyph { width: 11px; height: 11px; }
+.pv-cov-pill { margin-left: auto; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
+.pv-cov-entry + .pv-cov-pill { margin-left: 0; }
+.pv-cov-pill[data-cov="covered"], .pv-rtree__row .pv-cov[data-cov="covered"], .pv-theme-cov__chips .pv-cov[data-cov="covered"] { --rim: var(--cov-covered); background: var(--chakra-colors-coverage-covered-subtle); color: var(--chakra-colors-coverage-covered-fg); }
+.pv-cov-pill[data-cov="missed"], .pv-rtree__row .pv-cov[data-cov="missed"], .pv-theme-cov__chips .pv-cov[data-cov="missed"] { --rim: var(--cov-missed); background: var(--chakra-colors-coverage-missed-subtle); color: var(--chakra-colors-coverage-missed-fg); box-shadow: inset 0 0 0 1.5px var(--cov-missed); }
+.pv-cov-pill[data-cov="partial"], .pv-rtree__row .pv-cov[data-cov="partial"], .pv-theme-cov__chips .pv-cov[data-cov="partial"] { --rim: var(--cov-partial); background: var(--chakra-colors-coverage-partial-subtle); color: var(--chakra-colors-coverage-missed-fg); }
+.pv-rtree__row .pv-cov[data-derived] { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
 /* the row: tint + the left bar (width-coded like the strip: covered 2 px, partly dashed, never ran 4 px) */
-.rae-rtree__row[data-cov-row="covered"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in srgb, var(--chakra-colors-coverage-covered-subtle) 70%, transparent); }
-.rae-rtree__row[data-cov-row="missed"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: var(--chakra-colors-coverage-missed-subtle); }
-.rae-rtree__row[data-cov-row]:hover { filter: brightness(0.97); }
-.rae-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"]) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.rae-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"])::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; pointer-events: none; }
-.rae-rtree__row[data-cov-row="covered"]:not([data-change]):not([aria-current="true"])::after { width: 2px; background: var(--cov-covered); }
-.rae-rtree__row[data-cov-row="missed"]:not([data-change]):not([aria-current="true"])::after { background: var(--cov-missed); }
-.rae-rtree__row[data-cov-row="partial"]:not([data-change]):not([aria-current="true"])::after { width: 3px; background: var(--cov-dash-partial); }
+.pv-rtree__row[data-cov-row="covered"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in srgb, var(--chakra-colors-coverage-covered-subtle) 70%, transparent); }
+.pv-rtree__row[data-cov-row="missed"]:not([aria-current="true"]):not([data-change="added"]):not([data-change="removed"]) { background: var(--chakra-colors-coverage-missed-subtle); }
+.pv-rtree__row[data-cov-row]:hover { filter: brightness(0.97); }
+.pv-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"]) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.pv-rtree__row[data-cov-row]:not([data-change]):not([aria-current="true"])::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; pointer-events: none; }
+.pv-rtree__row[data-cov-row="covered"]:not([data-change]):not([aria-current="true"])::after { width: 2px; background: var(--cov-covered); }
+.pv-rtree__row[data-cov-row="missed"]:not([data-change]):not([aria-current="true"])::after { background: var(--cov-missed); }
+.pv-rtree__row[data-cov-row="partial"]:not([data-change]):not([aria-current="true"])::after { width: 3px; background: var(--cov-dash-partial); }
 
 /* the diagram (F15, D6): a 3 px bar inside the card's left edge, the chip right after the name, a fill
    that leaves the diff's own fills alone (added / removed keep theirs) */
-.rae-cov--card { margin-left: 6px; vertical-align: 1px; }
-.rae-card[data-cov], .rae-frame[data-cov], .rae-row[data-cov] { --c: var(--cov-none); }
-.rae-card[data-cov="covered"], .rae-frame[data-cov="covered"], .rae-row[data-cov="covered"] { --c: var(--cov-covered); --c-bg: var(--chakra-colors-coverage-covered-subtle); }
-.rae-card[data-cov="missed"], .rae-frame[data-cov="missed"], .rae-row[data-cov="missed"] { --c: var(--cov-missed); --c-bg: var(--chakra-colors-coverage-missed-subtle); }
-.rae-card[data-cov="partial"], .rae-frame[data-cov="partial"], .rae-row[data-cov="partial"] { --c: var(--cov-dash-partial); --c-bg: var(--chakra-colors-coverage-partial-subtle); }
-.rae-cov-cardbar { position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--c); pointer-events: none; }
-.rae-card[data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
-.rae-row[data-cov] { position: relative; }
+.pv-cov--card { margin-left: 6px; vertical-align: 1px; }
+.pv-card[data-cov], .pv-frame[data-cov], .pv-row[data-cov] { --c: var(--cov-none); }
+.pv-card[data-cov="covered"], .pv-frame[data-cov="covered"], .pv-row[data-cov="covered"] { --c: var(--cov-covered); --c-bg: var(--chakra-colors-coverage-covered-subtle); }
+.pv-card[data-cov="missed"], .pv-frame[data-cov="missed"], .pv-row[data-cov="missed"] { --c: var(--cov-missed); --c-bg: var(--chakra-colors-coverage-missed-subtle); }
+.pv-card[data-cov="partial"], .pv-frame[data-cov="partial"], .pv-row[data-cov="partial"] { --c: var(--cov-dash-partial); --c-bg: var(--chakra-colors-coverage-partial-subtle); }
+.pv-cov-cardbar { position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--c); pointer-events: none; }
+.pv-card[data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
+.pv-row[data-cov] { position: relative; }
 /* R2 (fix round 2): inset past the row's own 4 px mark (selected, related, the diff's change), so both show */
-.rae-row[data-cov]::after { content: ""; position: absolute; left: 6px; top: 3px; bottom: 3px; width: 3px; border-radius: 1px; background: var(--c); pointer-events: none; }
+.pv-row[data-cov]::after { content: ""; position: absolute; left: 6px; top: 3px; bottom: 3px; width: 3px; border-radius: 1px; background: var(--c); pointer-events: none; }
 /* N1 (fix round 2): a collapsed frame (zoomed out) keeps its mark: the fill, a bar to scale, the chip under the title */
-.rae-frame[data-collapsed][data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
-.rae-frame[data-collapsed] > .rae-cov-cardbar { left: 4%; top: 8%; bottom: 8%; width: max(3px, 2.5%); }
-.rae-cov--block { font-size: 1em; margin-left: 0.4em; vertical-align: 0.1em; }
+.pv-frame[data-collapsed][data-cov]:not([data-change="added"]):not([data-change="removed"]) { background: color-mix(in oklab, var(--c-bg) 55%, var(--chakra-colors-card-bg)); }
+.pv-frame[data-collapsed] > .pv-cov-cardbar { left: 4%; top: 8%; bottom: 8%; width: max(3px, 2.5%); }
+.pv-cov--block { font-size: 1em; margin-left: 0.4em; vertical-align: 0.1em; }
 
 /* the Explorer (F15): the 3 px bar at the row's left, a dim % at the right */
-.rae-tree__row[data-cov] { position: relative; }
-.rae-tree__row[data-cov]::before { content: ""; position: absolute; left: 1px; top: 4px; bottom: 4px; width: 3px; border-radius: 1px; background: var(--c); }
-.rae-tree__row[data-cov="covered"] { --c: var(--cov-covered); }
-.rae-tree__row[data-cov="missed"] { --c: var(--cov-missed); }
-.rae-tree__row[data-cov="partial"] { --c: var(--cov-dash-partial); }
-.rae-tree__cov { margin-left: auto; padding-left: 8px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-tree__cov ~ .rae-tree__note { margin-left: 0; }
-.rae-file__header .rae-cov--card { margin-top: 4px; flex-shrink: 0; }
+.pv-tree__row[data-cov] { position: relative; }
+.pv-tree__row[data-cov]::before { content: ""; position: absolute; left: 1px; top: 4px; bottom: 4px; width: 3px; border-radius: 1px; background: var(--c); }
+.pv-tree__row[data-cov="covered"] { --c: var(--cov-covered); }
+.pv-tree__row[data-cov="missed"] { --c: var(--cov-missed); }
+.pv-tree__row[data-cov="partial"] { --c: var(--cov-dash-partial); }
+.pv-tree__cov { margin-left: auto; padding-left: 8px; font: calc(10px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.pv-tree__cov ~ .pv-tree__note { margin-left: 0; }
+.pv-file__header .pv-cov--card { margin-top: 4px; flex-shrink: 0; }
 
 /* Side by side (F16, design §2.12): the site a tree row opened, flashed in Code (1.2 s; reduced motion:
    until the next act), and the rows / cards a pick in Code lands on (data-cov-focus, 1.6 s). */
-.cm-raeCovSite { border-radius: 2px; outline: 1px solid var(--cov-missed); background: color-mix(in srgb, var(--cov-missed) 30%, transparent); animation: rae-cov-site 1.2s ease-out forwards; }
-.cm-raeCovSite[data-state="covered"] { outline-color: var(--cov-covered); background: color-mix(in srgb, var(--cov-covered) 30%, transparent); }
-.cm-raeCovSite[data-state="partial"] { outline-color: var(--cov-partial); background: color-mix(in srgb, var(--cov-partial) 30%, transparent); }
-.cm-raeCovSite[data-state="none"] { outline-color: var(--cov-none); background: color-mix(in srgb, var(--cov-none) 30%, transparent); }
-@keyframes rae-cov-site { 0%, 60% { opacity: 1; } 100% { background-color: transparent; outline-color: transparent; } }
-[data-cov-focus] { outline: 2px solid var(--cov-missed); outline-offset: -2px; animation: rae-cov-focus 1.6s ease-out forwards; }
+.cm-pvCovSite { border-radius: 2px; outline: 1px solid var(--cov-missed); background: color-mix(in srgb, var(--cov-missed) 30%, transparent); animation: pv-cov-site 1.2s ease-out forwards; }
+.cm-pvCovSite[data-state="covered"] { outline-color: var(--cov-covered); background: color-mix(in srgb, var(--cov-covered) 30%, transparent); }
+.cm-pvCovSite[data-state="partial"] { outline-color: var(--cov-partial); background: color-mix(in srgb, var(--cov-partial) 30%, transparent); }
+.cm-pvCovSite[data-state="none"] { outline-color: var(--cov-none); background: color-mix(in srgb, var(--cov-none) 30%, transparent); }
+@keyframes pv-cov-site { 0%, 60% { opacity: 1; } 100% { background-color: transparent; outline-color: transparent; } }
+[data-cov-focus] { outline: 2px solid var(--cov-missed); outline-offset: -2px; animation: pv-cov-focus 1.6s ease-out forwards; }
 [data-cov-focus][data-cov="covered"] { outline-color: var(--cov-covered); }
 [data-cov-focus][data-cov="partial"] { outline-color: var(--cov-partial); }
 [data-cov-focus][data-cov="none"], [data-cov-focus]:not([data-cov]) { outline-color: var(--cov-none); }
 /* (the value alternates a / b with each pick, so a second pick on the same row starts the fade again) */
-[data-cov-focus="b"] { animation-name: rae-cov-focus-b; }
-@keyframes rae-cov-focus { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
-@keyframes rae-cov-focus-b { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
+[data-cov-focus="b"] { animation-name: pv-cov-focus-b; }
+@keyframes pv-cov-focus { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
+@keyframes pv-cov-focus-b { 0%, 70% { outline-width: 2px; } 100% { outline-width: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .cm-raeCovSite, [data-cov-focus] { animation: none; }
+  .cm-pvCovSite, [data-cov-focus] { animation: none; }
 }
 /* Changed lines (F17, design §2.13): ⚠ on a changed row / card that didn't fully run */
-.rae-cov-risk { color: var(--chakra-colors-coverage-missed-fg); font-size: 10px; margin: 0 2px; }
+.pv-cov-risk { color: var(--chakra-colors-coverage-missed-fg); font-size: 10px; margin: 0 2px; }
 /* F17's precedence: an added / removed row keeps the diff's colour and drops the coverage tint (the glyph stays) */
 [data-change="added"][data-cov-row], [data-change="removed"][data-cov-row] { background: none; }
 /* Follow between the panes (F16): a text toggle, underlined when on */
-.rae-covbar__follow[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
-.rae-covbar__follow[aria-pressed="false"] { color: var(--chakra-colors-fg-muted); }
+.pv-covbar__follow[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.pv-covbar__follow[aria-pressed="false"] { color: var(--chakra-colors-fg-muted); }
 /* The All changes window with Coverage on (F17): a 3 px bar at the left of each new-side row's sign
    cell (width-coded as the strip), ⚠ beside it on a changed line that didn't fully run */
-.rae-cdiff__sign { position: relative; }
-.rae-cdiff__cov { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; font-size: 9px; line-height: 1.6; color: var(--chakra-colors-coverage-missed-fg); }
-.rae-cdiff__cov[data-cov="covered"] { background: var(--cov-covered); width: 2px; }
-.rae-cdiff__cov[data-cov="missed"] { background: var(--cov-missed); }
-.rae-cdiff__cov[data-cov="partial"] { background: var(--cov-dash-partial); }
-.rae-cdiff__cov[data-cov="stale"] { background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
-.rae-cdiff__cov:not(:empty) { text-indent: 5px; overflow: visible; white-space: nowrap; }
-.rae-cdiff tr[data-risk] .rae-cdiff__sign { padding-left: 14px !important; }
+.pv-cdiff__sign { position: relative; }
+.pv-cdiff__cov { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; font-size: 9px; line-height: 1.6; color: var(--chakra-colors-coverage-missed-fg); }
+.pv-cdiff__cov[data-cov="covered"] { background: var(--cov-covered); width: 2px; }
+.pv-cdiff__cov[data-cov="missed"] { background: var(--cov-missed); }
+.pv-cdiff__cov[data-cov="partial"] { background: var(--cov-dash-partial); }
+.pv-cdiff__cov[data-cov="stale"] { background: repeating-linear-gradient(180deg, var(--cov-none) 0 2px, transparent 2px 4px); }
+.pv-cdiff__cov:not(:empty) { text-indent: 5px; overflow: visible; white-space: nowrap; }
+.pv-cdiff tr[data-risk] .pv-cdiff__sign { padding-left: 14px !important; }
 
 /* Comparing two runs (F18): ▲ gained / ▼ lost, in their own colours (coverage.gained / coverage.lost: the
    theme's coverageGained / coverageLost seeds); the arrow is always there, so colour is never the only cue */
-.rae-cdelta { display: inline-block; min-width: 10px; text-align: center; font-weight: 700; color: var(--chakra-colors-fg-subtle); font-variant-numeric: tabular-nums; }
-.rae-cdelta[data-delta="gained"] { color: var(--chakra-colors-coverage-gained-fg); }
-.rae-cdelta[data-delta="lost"] { color: var(--chakra-colors-coverage-lost-fg); }
-.rae-cdelta[data-delta="new"] { color: var(--chakra-colors-diff-added-fg); font-weight: 600; }
+.pv-cdelta { display: inline-block; min-width: 10px; text-align: center; font-weight: 700; color: var(--chakra-colors-fg-subtle); font-variant-numeric: tabular-nums; }
+.pv-cdelta[data-delta="gained"] { color: var(--chakra-colors-coverage-gained-fg); }
+.pv-cdelta[data-delta="lost"] { color: var(--chakra-colors-coverage-lost-fg); }
+.pv-cdelta[data-delta="new"] { color: var(--chakra-colors-diff-added-fg); font-weight: 600; }
 /* the split table's middle column */
-.rae-ccmp td.rae-ccmp__delta { width: 18px; padding: 0 !important; text-align: center; user-select: none; border-left: 1px solid var(--chakra-colors-border-muted); border-right: 1px solid var(--chakra-colors-border-muted); }
-.rae-ccmp tr[data-delta="gained"] td.rae-ccmp__delta { background: var(--chakra-colors-coverage-gained-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
-.rae-ccmp tr[data-delta="lost"] td.rae-ccmp__delta { background: var(--chakra-colors-coverage-lost-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }
-.rae-ccmp td.rae-ccmp__strip { width: 8px; padding: 0 2px !important; }
-.rae-ccmp td.rae-ccmp__strip .rae-cov-strip { height: 100%; min-height: 14px; display: block; }
-.rae-ccmp td[data-cov-row] { background: none; }
-.rae-ccmp td.rae-cdiff__code[data-cov-row="covered"] { background: var(--cov-tint-covered); }
-.rae-ccmp td.rae-cdiff__code[data-cov-row="missed"] { background: var(--cov-tint-missed); }
-.rae-ccmp td.rae-cdiff__code[data-cov-row="partial"] { background: var(--cov-tint-partial); }
-.rae-ccmp td.rae-cdiff__num[data-type="add"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-ccmp td.rae-cdiff__num[data-type="del"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-ccmp tr[data-flash] td { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-ccmp-file { border-bottom: 1px solid var(--chakra-colors-border); }
-.rae-ccmp-file__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: 12px; }
-.rae-ccmp-file__head b { font-family: var(--chakra-fonts-mono); font-weight: 600; }
-.rae-ccmp__cols { display: grid; grid-template-columns: 1fr 18px 1fr; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 4px 10px 2px; }
-.rae-ccmp__note { padding: 6px 10px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-ccmp td.pv-ccmp__delta { width: 18px; padding: 0 !important; text-align: center; user-select: none; border-left: 1px solid var(--chakra-colors-border-muted); border-right: 1px solid var(--chakra-colors-border-muted); }
+.pv-ccmp tr[data-delta="gained"] td.pv-ccmp__delta { background: var(--chakra-colors-coverage-gained-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
+.pv-ccmp tr[data-delta="lost"] td.pv-ccmp__delta { background: var(--chakra-colors-coverage-lost-subtle); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }
+.pv-ccmp td.pv-ccmp__strip { width: 8px; padding: 0 2px !important; }
+.pv-ccmp td.pv-ccmp__strip .pv-cov-strip { height: 100%; min-height: 14px; display: block; }
+.pv-ccmp td[data-cov-row] { background: none; }
+.pv-ccmp td.pv-cdiff__code[data-cov-row="covered"] { background: var(--cov-tint-covered); }
+.pv-ccmp td.pv-cdiff__code[data-cov-row="missed"] { background: var(--cov-tint-missed); }
+.pv-ccmp td.pv-cdiff__code[data-cov-row="partial"] { background: var(--cov-tint-partial); }
+.pv-ccmp td.pv-cdiff__num[data-type="add"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-ccmp td.pv-cdiff__num[data-type="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-ccmp tr[data-flash] td { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-ccmp-file { border-bottom: 1px solid var(--chakra-colors-border); }
+.pv-ccmp-file__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: 12px; }
+.pv-ccmp-file__head b { font-family: var(--chakra-fonts-mono); font-weight: 600; }
+.pv-ccmp__cols { display: grid; grid-template-columns: 1fr 18px 1fr; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); padding: 4px 10px 2px; }
+.pv-ccmp__note { padding: 6px 10px; font-size: 12px; color: var(--chakra-colors-fg-muted); }
 /* the window's header lines */
-.rae-ccmp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: 12px; color: var(--chakra-colors-fg-muted); }
-.rae-ccmp-head__totals { display: inline-flex; gap: 14px; flex-wrap: wrap; outline: none; }
-.rae-ccmp-head__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rae-ccmp-head__count { margin-left: auto; }
-.rae-ccmp-runs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--chakra-colors-fg-muted); }
-.rae-ccmp-runs button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg); }
-.rae-ccmp-runs button:hover, .rae-ccmp-runs button:focus-visible { background: var(--chakra-colors-bg-muted); }
-.rae-ccmp-runs button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-ccmp-runs code { font-size: 11px; color: var(--chakra-colors-fg-subtle); }
-.rae-ccmp-banner { margin: 6px 12px 0; padding: 4px 10px; border-radius: 6px; background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); font-size: 12px; outline: none; }
+.pv-ccmp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-ccmp-head__totals { display: inline-flex; gap: 14px; flex-wrap: wrap; outline: none; }
+.pv-ccmp-head__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv-ccmp-head__count { margin-left: auto; }
+.pv-ccmp-runs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--chakra-colors-fg-muted); }
+.pv-ccmp-runs button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg); }
+.pv-ccmp-runs button:hover, .pv-ccmp-runs button:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-ccmp-runs button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-ccmp-runs code { font-size: 11px; color: var(--chakra-colors-fg-subtle); }
+.pv-ccmp-banner { margin: 6px 12px 0; padding: 4px 10px; border-radius: 6px; background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); font-size: 12px; outline: none; }
 /* the file list */
-.rae-ccmp-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; outline: none; }
-.rae-ccmp-list__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 10px; cursor: pointer; font-size: 12.5px; }
-.rae-ccmp-list__row:hover { background: var(--chakra-colors-bg-muted); }
-.rae-ccmp-list__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-ccmp-list__row[aria-current="true"] { background: var(--chakra-colors-selection-subtle, var(--chakra-colors-bg-muted)); }
-.rae-ccmp-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rae-ccmp-list__pct { font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; }
-.rae-ccmp-list__note { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-ccmp-list__group { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 6px 10px 2px; cursor: pointer; font-size: 11.5px; color: var(--chakra-colors-fg-subtle); }
-.rae-ccmp-list__group:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-ccmp-list__el { padding-left: 22px; }
-.rae-ccmp-list__sub { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-ccmp-filters { display: flex; gap: 4px; padding: 6px 10px; flex-wrap: wrap; }
-.rae-ccmp-chooser { display: flex; flex-direction: column; padding: 6px; max-height: 360px; overflow-y: auto; }
+.pv-ccmp-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; outline: none; }
+.pv-ccmp-list__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 10px; cursor: pointer; font-size: 12.5px; }
+.pv-ccmp-list__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ccmp-list__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-ccmp-list__row[aria-current="true"] { background: var(--chakra-colors-selection-subtle, var(--chakra-colors-bg-muted)); }
+.pv-ccmp-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ccmp-list__pct { font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-ccmp-list__note { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.pv-ccmp-list__group { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 6px 10px 2px; cursor: pointer; font-size: 11.5px; color: var(--chakra-colors-fg-subtle); }
+.pv-ccmp-list__group:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-ccmp-list__el { padding-left: 22px; }
+.pv-ccmp-list__sub { font-size: 11px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-ccmp-filters { display: flex; gap: 4px; padding: 6px 10px; flex-wrap: wrap; }
+.pv-ccmp-chooser { display: flex; flex-direction: column; padding: 6px; max-height: 360px; overflow-y: auto; }
 /* a tree row's / card chip's arrow */
-.rae-allch__tdelta { margin-left: 2px; }
+.pv-allch__tdelta { margin-left: 2px; }
 /* the theme sample's gained / lost line */
-.rae-theme-cov__delta { display: flex; gap: 10px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
-.rae-theme-cov__delta span[data-delta] { padding: 0 6px; border-radius: 4px; }
-.rae-theme-cov__delta span[data-delta="gained"] { background: var(--chakra-colors-coverage-gained-subtle); color: var(--chakra-colors-coverage-gained-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
-.rae-theme-cov__delta span[data-delta="lost"] { background: var(--chakra-colors-coverage-lost-subtle); color: var(--chakra-colors-coverage-lost-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }
+.pv-theme-cov__delta { display: flex; gap: 10px; padding-top: 4px; font-family: var(--chakra-fonts-body); }
+.pv-theme-cov__delta span[data-delta] { padding: 0 6px; border-radius: 4px; }
+.pv-theme-cov__delta span[data-delta="gained"] { background: var(--chakra-colors-coverage-gained-subtle); color: var(--chakra-colors-coverage-gained-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-gained-solid); }
+.pv-theme-cov__delta span[data-delta="lost"] { background: var(--chakra-colors-coverage-lost-subtle); color: var(--chakra-colors-coverage-lost-fg); box-shadow: inset 2px 0 0 var(--chakra-colors-coverage-lost-solid); }

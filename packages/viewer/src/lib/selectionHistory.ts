@@ -16,7 +16,7 @@ import { stackTransition } from "../components/views/stackTransition.ts";
 import { menuHooks } from "./menuHooks.ts";
 
 /** `i`: the entry's position among the steps (0 = the first); `stack`: a render stack place (how many places before it). */
-type Entry = { rae: string | null; i: number; stack?: number };
+type Entry = { pv: string | null; i: number; stack?: number };
 const state = (): Partial<Entry> => (history.state as Partial<Entry> | null) ?? {};
 
 // where we are, and how far Forward can go
@@ -37,7 +37,7 @@ useExplorer.subscribe((s, prev) => {
   if (navigating || s.stackPast.length !== prev.stackPast.length + 1 || s.stackFuture.length) return;
   index += 1;
   last = index;
-  history.pushState({ rae: null, i: index, stack: s.stackPast.length } satisfies Entry, "");
+  history.pushState({ pv: null, i: index, stack: s.stackPast.length } satisfies Entry, "");
   changed();
 });
 
@@ -48,18 +48,18 @@ useExplorer.subscribe((s, prev) => {
   // another snapshot: a fresh start, no stepping back into the old one's nodes
   if (s.snapshotName !== prev.snapshotName) {
     index = last = 0;
-    history.replaceState({ rae: s.selectedId ?? null, i: 0 } satisfies Entry, "");
+    history.replaceState({ pv: s.selectedId ?? null, i: 0 } satisfies Entry, "");
     return changed();
   }
-  if (!s.selectedId || s.selectedId === state().rae) return; // clearing the selection isn't a step
+  if (!s.selectedId || s.selectedId === state().pv) return; // clearing the selection isn't a step
   // a step after an entry of its own (a selection, or a render stack place) is a new entry
-  if (state().rae || state().stack !== undefined) {
+  if (state().pv || state().stack !== undefined) {
     index += 1;
     last = index; // a new step drops what Forward had
-    history.pushState({ rae: s.selectedId, i: index } satisfies Entry, "");
+    history.pushState({ pv: s.selectedId, i: index } satisfies Entry, "");
   } else {
     // the first selection takes over the page's own entry
-    history.replaceState({ rae: s.selectedId, i: index } satisfies Entry, "");
+    history.replaceState({ pv: s.selectedId, i: index } satisfies Entry, "");
   }
   changed();
 });
@@ -70,7 +70,7 @@ window.addEventListener("popstate", (e) => {
   index = entry.i ?? 0;
   last = Math.max(last, index);
   changed();
-  const id = entry.rae;
+  const id = entry.pv;
   const s = useExplorer.getState();
   navigating = true;
   try {

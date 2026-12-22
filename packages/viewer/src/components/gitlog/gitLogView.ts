@@ -1,5 +1,5 @@
-import type { SelectOption } from "@rae/design-system";
-import type { GitCommit, GitRefs, GitRequestList, GitTools } from "@rae/schema";
+import type { SelectOption } from "@pervidere/design-system";
+import type { GitCommit, GitRefs, GitRequestList, GitTools } from "@pervidere/schema";
 import { branchOptions } from "../../lib/branches.ts";
 import { GRAPH_COLORS } from "../../lib/gitGraph.ts";
 import { refPills, type RefPill } from "../../lib/gitLogModel.ts";
@@ -66,7 +66,7 @@ export function providerOptions(tools: GitTools | undefined): { value: "auto" | 
 }
 export const providerValue = (tools: GitTools | undefined) => tools?.setting ?? "auto";
 
-export const rowId = (sha: string) => `rae-gl-${sha}`;
+export const rowId = (sha: string) => `pv-gl-${sha}`;
 
 /** A row's accessible name: "Merge pull request #7, Alice Example, 4 January, merge commit, tag v1.0". */
 export function rowName(c: GitCommit, merge: boolean): string {

@@ -1,6 +1,6 @@
-import type { GraphNode } from "@rae/schema";
-import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelBar, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@rae/design-system";
-import { IconArrowDown, IconArrowUp, IconClose, IconCopy, IconDetailsClose, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@rae/design-system/icons";
+import type { GraphNode } from "@pervidere/schema";
+import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelBar, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@pervidere/design-system";
+import { IconArrowDown, IconArrowUp, IconClose, IconCopy, IconDetailsClose, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@pervidere/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { childEdges, downKinds, INVOKES, parentEdges } from "../graph/relations.ts";
 import { CHANGE_WORD } from "../lib/diff.ts";
@@ -489,19 +489,19 @@ function ReadBy({ ids }: { ids: string[] }) {
 function PathCrumbs({ path, line }: { path: string; line?: number }) {
   const parts = path.split("/");
   return (
-    <nav className="rae-dcrumbs" aria-label="Path" title={path}>
+    <nav className="pv-dcrumbs" aria-label="Path" title={path}>
       {parts.map((p, i) => {
         const last = i === parts.length - 1;
         return (
-          <span key={i} className="rae-dcrumbs__item">
-            {i > 0 && <span className="rae-dcrumbs__sep">›</span>}
+          <span key={i} className="pv-dcrumbs__item">
+            {i > 0 && <span className="pv-dcrumbs__sep">›</span>}
             {last ? (
-              <span className="rae-dcrumbs__file" onContextMenu={(e) => openMenu(e, [pathCopySubmenu(path, { line }), ...revealEntries(path)], p)}>
+              <span className="pv-dcrumbs__file" onContextMenu={(e) => openMenu(e, [pathCopySubmenu(path, { line }), ...revealEntries(path)], p)}>
                 {p}
-                {line !== undefined && <span className="rae-dcrumbs__line">:{line}</span>}
+                {line !== undefined && <span className="pv-dcrumbs__line">:{line}</span>}
               </span>
             ) : (
-              <button type="button" className="rae-dcrumbs__seg" onContextMenu={(e) => openElementMenu(e, `dir:${parts.slice(0, i + 1).join("/")}`)} title={`${parts.slice(0, i + 1).join("/")}: its details`} onClick={() => (useExplorer.getState().select(undefined), useExplorer.getState().inspect(`dir:${parts.slice(0, i + 1).join("/")}`))}>
+              <button type="button" className="pv-dcrumbs__seg" onContextMenu={(e) => openElementMenu(e, `dir:${parts.slice(0, i + 1).join("/")}`)} title={`${parts.slice(0, i + 1).join("/")}: its details`} onClick={() => (useExplorer.getState().select(undefined), useExplorer.getState().inspect(`dir:${parts.slice(0, i + 1).join("/")}`))}>
                 {p}
               </button>
             )}

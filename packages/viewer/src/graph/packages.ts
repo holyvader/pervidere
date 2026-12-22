@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { isChangedAsset, isGhost } from "../lib/diff.ts";
 
 /** Libraries hidden until the user opts in. */

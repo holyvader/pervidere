@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCoverage } from "@rae/design-system/icons";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCoverage } from "@pervidere/design-system/icons";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { ago, gitLabel } from "../../lib/coverage.ts";
 import { baselines, chooseRunToCompare, compareShownWith } from "../../lib/coverageCompareOpen.ts";
 import { I, later } from "../menus/elementMenu.tsx";

@@ -8,7 +8,7 @@ import type { GitWriteCtx } from "../src/gitWrite.ts";
 
 /* The Changes panel's Commit dialog: commit only the ticked files, push, Claude's message. */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitcommit-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitcommit-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const ID = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 // the server's git calls read process.env: an identity and no global config for them too
@@ -158,13 +158,13 @@ describe("commit message", () => {
     expect(cleanMessage("Commit message:\nFix a")).toBe("Fix a");
   });
   test("the fake agent's message (tests)", async () => {
-    process.env.RAE_FAKE_AGENT = "1";
+    process.env.PERVIDERE_FAKE_AGENT = "1";
     try {
       const r = await gitCommitMessage(ctx(), root, [{ file: "src/a.ts" }, { file: "b.ts" }], undefined);
       expect(r).toEqual({ status: 200, body: { message: fakeMessage([{ file: "src/a.ts" }, { file: "b.ts" }]) } });
       expect(fakeMessage([{ file: "src/a.ts" }])).toBe("Update a.ts\n\n- src/a.ts");
     } finally {
-      delete process.env.RAE_FAKE_AGENT;
+      delete process.env.PERVIDERE_FAKE_AGENT;
     }
   });
   test("failures in words", () => {

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { Snapshot, SnapshotIndexEntry } from "@rae/schema";
+import type { Snapshot, SnapshotIndexEntry } from "@pervidere/schema";
 import { addTypes, scanStructure, writeSnapshot } from "./scan.ts";
 
 export interface RefreshResult {

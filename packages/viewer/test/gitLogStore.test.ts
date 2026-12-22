@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { GitCommit, GitRefs } from "@rae/schema";
+import type { GitCommit, GitRefs } from "@pervidere/schema";
 import { cancelRefresh, goTo, loadDetails, loadFlow, loadMore, loadToEnd, openGitLog, refresh, requestRefresh, resetGitLog, useGitLog } from "../src/lib/gitLog.ts";
 
 /* The Git panel's store against a fake server (code review B3, S1, S3, S4, N10). */

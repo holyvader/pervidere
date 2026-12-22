@@ -1,4 +1,4 @@
-import type { ForkLane, ForkRecord } from "@rae/schema";
+import type { ForkLane, ForkRecord } from "@pervidere/schema";
 import { create } from "zustand";
 
 /*

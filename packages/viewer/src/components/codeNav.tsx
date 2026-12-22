@@ -1,6 +1,6 @@
-import { ActionIconButton, Button, HStack, Text } from "@rae/design-system";
-import { IconBack, IconForward, IconFocus } from "@rae/design-system/icons";
-import type { NodeId } from "@rae/schema";
+import { ActionIconButton, Button, HStack, Text } from "@pervidere/design-system";
+import { IconBack, IconForward, IconFocus } from "@pervidere/design-system/icons";
+import type { NodeId } from "@pervidere/schema";
 import { useContext } from "react";
 import { CodeNavContext } from "./codeNavContext.ts";
 import { isDeclarationSite } from "../lib/codeLinks.ts";
@@ -27,11 +27,11 @@ const NAMES = new Set<Tok["k"]>(["type", "fn", "plain", "tag", "name"]);
 export function CodeToken({ tok, prev, before }: { tok: Tok; prev?: Tok; before?: Tok }) {
   const nav = useContext(CodeNavContext);
   const id = nav && NAMES.has(tok.k) && prev?.t !== "." && !isDeclarationSite(before) ? nav.links.get(tok.t) : undefined;
-  if (!id || !nav) return <span className={`rae-tok--${tok.k}`}>{tok.t}</span>;
+  if (!id || !nav) return <span className={`pv-tok--${tok.k}`}>{tok.t}</span>;
   const n = nav.snapshot.nodes[id];
   const what = n ? `${displayName(n)} (${KIND_META[n.kind].label.toLowerCase()}, ${n.filePath})` : id;
   return (
-    <button type="button" className={`rae-tok--${tok.k} rae-code-view__link`} title={`Open ${what}`} onClick={() => useExplorer.getState().codeGo(id)}>
+    <button type="button" className={`pv-tok--${tok.k} pv-code-view__link`} title={`Open ${what}`} onClick={() => useExplorer.getState().codeGo(id)}>
       {tok.t}
     </button>
   );

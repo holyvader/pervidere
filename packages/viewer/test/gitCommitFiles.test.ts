@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitCommitFile } from "@rae/schema";
+import type { GitCommitFile } from "@pervidere/schema";
 import { allDirs, fileRows, filesTitle, OUTSIDE_KEY } from "../src/lib/gitCommitFiles.ts";
 import { linkSegments } from "../src/lib/gitRequestLinks.ts";
 

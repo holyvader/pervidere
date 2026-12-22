@@ -1,4 +1,4 @@
-import type { SkillDef } from "@rae/schema";
+import type { SkillDef } from "@pervidere/schema";
 
 /*
  * "/" in the Claude message box (Bart, 2026-12-18): the skills Claude Code can use, as a list over the

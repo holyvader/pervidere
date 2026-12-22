@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
-import type { PackageManager } from "@rae/schema";
-import type { TestPackage, TestRunnerId } from "@rae/schema/tests";
+import type { PackageManager } from "@pervidere/schema";
+import type { TestPackage, TestRunnerId } from "@pervidere/schema/tests";
 import { fakeTestsOn } from "./fakeTests.ts";
 import { managerOf } from "./scripts.ts";
 
@@ -55,14 +55,14 @@ export interface DetectedPackage extends TestPackage {
   e2eDirs?: string[];
   /** node --test: the script's own arguments (files / globs, --import / --require flags). */
   scriptArgs?: string[];
-  /** RAE_FAKE_TESTS=1 with `{"runner": …}` in rae-fake.json: that runner's shape, played by the fake. */
+  /** PERVIDERE_FAKE_TESTS=1 with `{"runner": …}` in pv-fake.json: that runner's shape, played by the fake. */
   fakeAs?: "node" | "playwright" | "bun";
 }
 
-/** rae-fake.json's `runner` (F0), read through the detection's filesystem. */
+/** pv-fake.json's `runner` (F0), read through the detection's filesystem. */
 function fakeRunnerOf(fs: DetectFs, dir: string): "node" | "playwright" | "bun" | undefined {
   try {
-    const r = (JSON.parse(fs.read(join(dir, "rae-fake.json")) ?? "{}") as { runner?: unknown }).runner;
+    const r = (JSON.parse(fs.read(join(dir, "pv-fake.json")) ?? "{}") as { runner?: unknown }).runner;
     return r === "node" || r === "playwright" || r === "bun" ? r : undefined;
   } catch {
     return undefined;
@@ -280,7 +280,7 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
       const why = "Not available for end-to-end tests";
       const missing = [...new Set(browsers.filter((b) => !b.installed).map((b) => browserOfProject(b.name)))];
       const hint = !fake && missing.length && missing.length === new Set(browsers.map((b) => browserOfProject(b.name))).size ? { installHint: { command: browserInstallCommand(manager, missing), why: `Browsers aren't installed for ${missing.join(", ")}` } } : {};
-      if (fake && fakeRunnerOf(fs, abs) === "playwright") out.push({ ...base, runner: "playwright", evidence: [...pw, "rae-fake.json (runner: playwright)"], state: "ready", can: { run: true, ...off }, debugNote: { why }, e2eDirs, fakeAs: "playwright" });
+      if (fake && fakeRunnerOf(fs, abs) === "playwright") out.push({ ...base, runner: "playwright", evidence: [...pw, "pv-fake.json (runner: playwright)"], state: "ready", can: { run: true, ...off }, debugNote: { why }, e2eDirs, fakeAs: "playwright" });
       else {
         const inst = installed(fs, abs, root, "@playwright/test");
         const version = typeof inst?.pkg.version === "string" ? inst.pkg.version : undefined;
@@ -299,10 +299,10 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
     // unit runners, strongest evidence first; the first runner with any evidence wins
     const ev: Partial<Record<TestRunnerId, string[]>> = {};
     let script: string[] | undefined;
-    const fakeRunner = fake && names.has("rae-fake.json") ? fakeRunnerOf(fs, abs) : undefined;
+    const fakeRunner = fake && names.has("pv-fake.json") ? fakeRunnerOf(fs, abs) : undefined;
     // (bun is played by the plain fake: its debug shim is checked against real bun, spec F3)
     const fakeAs = fakeRunner === "bun" ? undefined : fakeRunner;
-    if (fake && names.has("rae-fake.json") && !fakeAs) ev.fake = ["rae-fake.json", ...scripts.filter(([, c]) => c.trim() === "rae-fake").map(([n, c]) => `scripts.${n}: ${c}`)];
+    if (fake && names.has("pv-fake.json") && !fakeAs) ev.fake = ["pv-fake.json", ...scripts.filter(([, c]) => c.trim() === "pv-fake").map(([n, c]) => `scripts.${n}: ${c}`)];
     const vite = configs("vite.config").find((f) => /\btest\s*:/.test(fs.read(join(abs, f)) ?? ""));
     const vs = scriptWith("vitest");
     const vitest = [...configs("vitest.config"), ...configs("vitest.workspace", [...CONFIG_EXT, "json"]), ...(vite ? [`${vite} (test block)`] : []), ...("vitest" in deps ? [`${depKind("vitest")}.vitest`] : []), ...(vs ? [`scripts.${vs[0]}: ${vs[1]}`] : [])];
@@ -325,7 +325,7 @@ export function detectPackages(root: string, opts: { fs?: DetectFs; env?: Record
     const ns = scripts.find(([, c]) => /\bnode\s+(?:[^\s]+\s+)*--test\b/.test(c));
     const node = [...(ns ? [`scripts.${ns[0]}: ${ns[1]}`] : []), ...(opts.hasImport?.(abs, "node:test") ? ["a test file imports node:test"] : [])];
     if (node.length) ev.node = node;
-    if (fakeAs === "node") ev.node = ["rae-fake.json (runner: node)", ...(ev.node ?? [])];
+    if (fakeAs === "node") ev.node = ["pv-fake.json (runner: node)", ...(ev.node ?? [])];
     const runner = fakeAs === "node" ? "node" : (["fake", "vitest", "jest", "bun", "node"] as const).find((r) => ev[r]);
     if (!runner) continue;
     const evidence = ev[runner] ?? [];

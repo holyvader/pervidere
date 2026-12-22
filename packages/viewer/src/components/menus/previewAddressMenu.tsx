@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
-import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@rae/design-system/icons";
+import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
 import { type FrameSize, frameViewport, phoneById, phonesByBrand, type PreviewAddress } from "../../lib/previewAddress.ts";
 import { groups } from "./elementMenu.tsx";
 

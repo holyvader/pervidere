@@ -1,10 +1,10 @@
-import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@rae/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@rae/design-system/icons";
-import type { BranchIssue } from "@rae/schema/plugins";
+import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
+import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@pervidere/design-system/icons";
+import type { BranchIssue } from "@pervidere/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@rae/schema";
+import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { menuHooks } from "../../lib/menuHooks.ts";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
@@ -306,7 +306,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
       trigger={
         <chakra.button
           type="button"
-          className="rae-git-chip"
+          className="pv-git-chip"
           aria-haspopup="dialog"
           aria-label={`Branch ${name}${repo.dirty && !viewing ? ", uncommitted changes" : ""}: branches, fetch, update`}
           data-menu=""
@@ -314,9 +314,9 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
           title={viewing ? `The newest commit of ${viewing}` : `${repo.branch ?? "Detached HEAD"}${repo.dirty ? " · uncommitted changes" : ""}`}
         >
           <IconBranch size={14} />
-          <span className="rae-git-chip__name">{name}</span>
-          {viewing && <span className="rae-git-chip__tag">latest</span>}
-          {repo.dirty && !viewing && <span className="rae-git-chip__dirty" aria-hidden />}
+          <span className="pv-git-chip__name">{name}</span>
+          {viewing && <span className="pv-git-chip__tag">latest</span>}
+          {repo.dirty && !viewing && <span className="pv-git-chip__dirty" aria-hidden />}
           <IconChevronDown size={13} />
         </chakra.button>
       }
@@ -357,16 +357,16 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
       <Box p="2" pb="1">
         <chakra.button
           type="button"
-          className="rae-git-branch rae-git-branch--row"
+          className="pv-git-branch pv-git-branch--row"
           aria-current={shown?.kind === "worktree" || undefined}
           onClick={() => pick({ kind: "worktree" })}
           data-menu=""
           onContextMenu={(e) => openMenu(e, () => pickerAreaMenu(actions), "Working tree")}
         >
-          <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500 }}>
+          <span className="pv-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500 }}>
             Working tree
           </span>
-          <span className="rae-git-branch__note">what's on disk{repo.dirty ? ", uncommitted changes included" : ""}</span>
+          <span className="pv-git-branch__note">what's on disk{repo.dirty ? ", uncommitted changes included" : ""}</span>
         </chakra.button>
       </Box>
       <Flex align="center" gap="2" mx="3" my="1.5" h="30px" px="2.5" rounded="l2" borderWidth="1px" borderColor="border.emphasized" bg="bg.subtle" color="fg.subtle">
@@ -380,7 +380,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         pb="2"
         onContextMenu={(e) => {
           // the list's headers and gaps (a row opens its own menu first)
-          if ((e.target as HTMLElement).closest(".rae-git-branch")) return;
+          if ((e.target as HTMLElement).closest(".pv-git-branch")) return;
           openMenu(e, () => pickerAreaMenu(actions), "Branches");
         }}
       >
@@ -390,12 +390,12 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         {!groups.length && <Note>{q ? "No branch matches." : "No branches."}</Note>}
         {groups.map((g) => (
           <Box key={g.label} role="group" aria-label={g.label}>
-            <div className="rae-git-group">{g.label}</div>
+            <div className="pv-git-group">{g.label}</div>
             {g.rows.map(({ item: b, rest }) => (
               <chakra.button
                 key={b.ref}
                 type="button"
-                className="rae-git-branch"
+                className="pv-git-branch"
                 aria-current={(viewing && sameBranch(viewing, b.name)) || undefined}
                 data-branch-row={b.name}
                 data-menu=""
@@ -403,12 +403,12 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
                 onContextMenu={(e) => openMenu(e, () => rowMenu(b), b.name)}
                 title={`${b.name}: ${b.subject}\nClick to check out${b.remote ? ` (as ${localTwin(b.name, true)})` : ""}; right-click to view it read only`}
               >
-                <span className="rae-git-branch__name">
+                <span className="pv-git-branch__name">
                   {rest}
-                  {repo.defaultBranch && sameBranch(b.name, repo.defaultBranch) ? <span className="rae-git-branch__tag">default</span> : null}
-                  {repo.branch && sameBranch(b.name, repo.branch) ? <span className="rae-git-branch__tag">checked out</span> : null}
+                  {repo.defaultBranch && sameBranch(b.name, repo.defaultBranch) ? <span className="pv-git-branch__tag">default</span> : null}
+                  {repo.branch && sameBranch(b.name, repo.branch) ? <span className="pv-git-branch__tag">checked out</span> : null}
                 </span>
-                <span className="rae-git-branch__note">
+                <span className="pv-git-branch__note">
                   <Author name={b.author} />
                   {b.subject}
                 </span>
@@ -422,16 +422,16 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         <Box p="2" borderTopWidth="1px" borderColor="border" data-revert-all="">
           <chakra.button
             type="button"
-            className="rae-git-branch rae-git-branch--row"
+            className="pv-git-branch pv-git-branch--row"
             title="Put the project folder back to its last commit (a backup is saved first)"
             data-menu=""
             onContextMenu={(e) => openMenu(e, [{ type: "item", value: "revert", label: "Revert all changes…", onSelect: askRevert }], "Revert all changes")}
             onClick={askRevert}
           >
-            <span className="rae-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500, color: "var(--chakra-colors-diff-removed-fg)" }}>
+            <span className="pv-git-branch__name" style={{ fontFamily: "inherit", fontWeight: 500, color: "var(--chakra-colors-diff-removed-fg)" }}>
               Revert all changes…
             </span>
-            <span className="rae-git-branch__note">back to the last commit</span>
+            <span className="pv-git-branch__note">back to the last commit</span>
           </chakra.button>
         </Box>
       )}
@@ -518,7 +518,7 @@ export function CompareButton() {
       placement="bottom-end"
       width="780px"
       trigger={
-        <chakra.button type="button" className="rae-git-compare" data-on={open || undefined} aria-haspopup="dialog" title="Compare a pull request or branch with its base: opens what it changes in All changes">
+        <chakra.button type="button" className="pv-git-compare" data-on={open || undefined} aria-haspopup="dialog" title="Compare a pull request or branch with its base: opens what it changes in All changes">
           <IconDiff size={14} /> Compare
         </chakra.button>
       }
@@ -659,12 +659,12 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
           {listed?.list?.fallback && <Note>{listed.list.fallback}</Note>}
           {prGroups.map((g) => (
             <Box key={g.label} role="group" aria-label={g.label}>
-              <div className="rae-git-group">{g.label}</div>
+              <div className="pv-git-group">{g.label}</div>
               {g.rows.map(({ item: r, rest }) => (
                 <chakra.button
                   key={r.ref}
                   type="button"
-                  className="rae-git-pr"
+                  className="pv-git-pr"
                   onClick={() => pickRequest(r)}
                   title={r.headBranch}
                   onContextMenu={(e) =>
@@ -684,9 +684,9 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
                     )
                   }
                 >
-                  <span className="rae-git-pr__num">{numberOf(r)}</span>
-                  <span className="rae-git-pr__title">{r.title ?? r.headBranch ?? r.sha.slice(0, 7)}</span>
-                  <span className="rae-git-pr__meta">
+                  <span className="pv-git-pr__num">{numberOf(r)}</span>
+                  <span className="pv-git-pr__title">{r.title ?? r.headBranch ?? r.sha.slice(0, 7)}</span>
+                  <span className="pv-git-pr__meta">
                     <Author name={r.author} />
                     {[r.headBranch ? rest : undefined, r.draft ? "draft" : undefined, r.baseBranch ? `→ ${r.baseBranch}` : undefined, ago(r.updatedAt) && `updated ${ago(r.updatedAt)}`].filter(Boolean).join(" · ")}
                   </span>
@@ -706,7 +706,7 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
           {!branchGroups.length && <Note>{q ? "None matches." : "No other branch."}</Note>}
           {branchGroups.map((g) => (
             <Box key={g.label} role="group" aria-label={g.label}>
-              <div className="rae-git-group">{g.label}</div>
+              <div className="pv-git-group">{g.label}</div>
               {g.rows.map(({ item: b, rest }) => (
                 <BranchRow key={b.ref} name={rest} gitRef={b.ref} author={b.author} note={b.subject} title={b.name} onPick={() => pick({ base, head: b.name, against })} />
               ))}
@@ -732,13 +732,13 @@ function BranchRow({ name, author, note, title, gitRef, onPick }: { name: string
   return (
     <chakra.button
       type="button"
-      className="rae-git-branch"
+      className="pv-git-branch"
       onClick={onPick}
       onContextMenu={(e) => openMenu(e, compareBranchMenu({ name, title, gitRef, onPick }), name)}
       title={title ? `${title}${note ? `: ${author ? `${author} · ` : ""}${note}` : ""}` : note}>
-      <span className="rae-git-branch__name">{name}</span>
+      <span className="pv-git-branch__name">{name}</span>
       {(note || author) && (
-        <span className="rae-git-branch__note">
+        <span className="pv-git-branch__note">
           <Author name={author} />
           {note}
         </span>
@@ -751,7 +751,7 @@ function BranchRow({ name, author, note, title, gitRef, onPick }: { name: string
 const Author = ({ name }: { name?: string }) =>
   name ? (
     <>
-      <b className="rae-git-author">{name}</b>
+      <b className="pv-git-author">{name}</b>
       {" · "}
     </>
   ) : null;

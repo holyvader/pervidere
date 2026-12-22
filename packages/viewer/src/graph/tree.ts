@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { isFiltered, type LibraryFilter, packageOf } from "./packages.ts";
 import { insideProject, opensInCode } from "../lib/codeFiles.ts";
 

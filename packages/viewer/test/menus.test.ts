@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { copySubmenu, elementMenu, groups, importStatement, showInSubmenu } from "../src/components/menus/elementMenu.tsx";
 import { edgeMenuEntries, multiMenuEntries, nodeMenuEntries } from "../src/components/nodeMenu.tsx";
 import { keyHint } from "../src/lib/keymap.ts";
@@ -109,7 +109,7 @@ test("key hints follow the keymap (JetBrains unless VS Code was picked)", () => 
 describe("theme editor: a group's live sample", () => {
   test("Reset the group's colours (only when one is set), then Copy ▸ the group as JSON", async () => {
     const { colorGroupMenu } = await import("../src/components/settings/themeMenus.tsx");
-    const { BUILT_IN_THEMES, optionalDefaults } = await import("@rae/design-system");
+    const { BUILT_IN_THEMES, optionalDefaults } = await import("@pervidere/design-system");
     const paper = BUILT_IN_THEMES.find((t) => t.id === "paper")!;
     const defaults = optionalDefaults(paper);
     let reset = 0;

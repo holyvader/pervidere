@@ -1,5 +1,5 @@
-import { ActionIconButton } from "@rae/design-system";
-import { IconClose, IconPanelLeft } from "@rae/design-system/icons";
+import { ActionIconButton } from "@pervidere/design-system";
+import { IconClose, IconPanelLeft } from "@pervidere/design-system/icons";
 import { useMemo, useRef } from "react";
 import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -35,7 +35,7 @@ const TABS: { tab: PanelTab; label: string }[] = [
 /**
  * The bottom panel (VS Code's; lib/panel.ts): under the view, in every view, ⌘J. Tabs Problems ·
  * Usages · Search · Scripts · Debug · Terminal with their counts, Close on the right; drag its top edge to resize
- * (double-click resets). Opening and closing animate its height (`--rae-dur-panel`); a tab switch is instant.
+ * (double-click resets). Opening and closing animate its height (`--pv-dur-panel`); a tab switch is instant.
  */
 export function BottomPanel() {
   const { open, tab, height, last } = usePanel();
@@ -65,7 +65,7 @@ export function BottomPanel() {
 
   return (
     <section
-      className="rae-bpanel"
+      className="pv-bpanel"
       aria-label="Panel"
       data-container="bottom"
       {...viewDropProps("bottom")}
@@ -75,7 +75,7 @@ export function BottomPanel() {
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize the panel (double-click to reset)"
-        className="rae-bpanel__resize"
+        className="pv-bpanel__resize"
         onPointerDown={(e) => {
           drag.current = { y: e.clientY, h: height };
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -87,15 +87,15 @@ export function BottomPanel() {
         }}
         onDoubleClick={() => setPanelHeight(PANEL_HEIGHT)}
       />
-      <header className="rae-bpanel__bar">
-        <div role="tablist" aria-label="Panel" className="rae-bpanel__tabs">
+      <header className="pv-bpanel__bar">
+        <div role="tablist" aria-label="Panel" className="pv-bpanel__tabs">
           {TABS.map(({ tab: t, label }) => (
             <button
               key={t}
               type="button"
               role="tab"
               aria-selected={t === tab}
-              className="rae-bpanel__tab"
+              className="pv-bpanel__tab"
               onClick={() => pick(t)}
               onContextMenu={(e) =>
                 openMenu(e, [
@@ -108,8 +108,8 @@ export function BottomPanel() {
               }
             >
               {label}
-              {count(t) !== undefined && <span className="rae-bpanel__count">{count(t)}</span>}
-              {t === "debug" && paused && <span className="rae-bpanel__count rae-bpanel__count--paused">paused</span>}
+              {count(t) !== undefined && <span className="pv-bpanel__count">{count(t)}</span>}
+              {t === "debug" && paused && <span className="pv-bpanel__count pv-bpanel__count--paused">paused</span>}
             </button>
           ))}
           {moved.map((v) => (
@@ -118,7 +118,7 @@ export function BottomPanel() {
               type="button"
               role="tab"
               aria-selected={tab === panelTabOf(v.id)}
-              className="rae-bpanel__tab"
+              className="pv-bpanel__tab"
               data-menu=""
               data-view={v.id}
               draggable
@@ -143,9 +143,9 @@ export function BottomPanel() {
         </div>
         <ActionIconButton label={`Close the panel (${keyHint("panel")})`} icon={<IconClose />} size="2xs" color="fg.subtle" onClick={hidePanel} />
       </header>
-      <div className="rae-bpanel__body">
+      <div className="pv-bpanel__body">
         {isViewTab(tab) ? (
-          moved.some((v) => panelTabOf(v.id) === tab) ? <HostedView key={tab} id={tab.slice(5)} container="bottom" /> : <p className="rae-bpanel__empty">This view moved to another place.</p>
+          moved.some((v) => panelTabOf(v.id) === tab) ? <HostedView key={tab} id={tab.slice(5)} container="bottom" /> : <p className="pv-bpanel__empty">This view moved to another place.</p>
         ) : tab === "scripts" ? (
           <ScriptsConsole />
         ) : tab === "debug" ? (
@@ -157,7 +157,7 @@ export function BottomPanel() {
         ) : shown ? (
           <ResultsPanel results={shown} tools={shown.kind === "search" ? <ActionIconButton label="Show the search in the side panel" icon={<IconPanelLeft />} size="2xs" onClick={() => (hidePanel(), setSearchPlace("side"), showSideView("search"))} /> : undefined} />
         ) : (
-          <p className="rae-bpanel__empty">
+          <p className="pv-bpanel__empty">
             {tab === "usages"
                 ? `Find usages of a name (${keyHint("usages")}, or its right-click menu): they show here.`
                 : "Search the project's files."}
@@ -173,6 +173,6 @@ function ProblemsTab() {
   const { problems, tabs, active, other } = useCodeEditor(useShallow((s) => ({ problems: s.problems, tabs: s.tabs, active: s.active, other: s.other })));
   const onlyFile = useProblems((s) => s.onlyFile);
   const results = useMemo(() => problemResults(openProblems({ problems, tabs, active, other }, onlyFile), "the open files"), [problems, tabs, active, other, onlyFile]);
-  if (!tabs.length && !other) return <p className="rae-bpanel__empty">TypeScript's errors and warnings in the files you have open show here.</p>;
+  if (!tabs.length && !other) return <p className="pv-bpanel__empty">TypeScript's errors and warnings in the files you have open show here.</p>;
   return <ResultsPanel results={results} />;
 }

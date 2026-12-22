@@ -1,4 +1,4 @@
-import { BrandMark } from "@rae/design-system";
+import { BrandMark } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import "./watermark.css";
 
@@ -9,11 +9,11 @@ import "./watermark.css";
  */
 export function Watermark({ rows, children }: { rows: [label: ReactNode, keys?: string][]; children?: ReactNode }) {
   return (
-    <div className="rae-watermark">
+    <div className="pv-watermark">
       <BrandMark size={96} />
-      <dl className="rae-watermark__rows">
+      <dl className="pv-watermark__rows">
         {rows.map(([label, keys], i) => (
-          <div key={i} className="rae-watermark__row">
+          <div key={i} className="pv-watermark__row">
             <dt>{label}</dt>
             <dd>{keys && keys.split(" ").map((k) => <kbd key={k}>{k}</kbd>)}</dd>
           </div>

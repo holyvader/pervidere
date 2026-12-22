@@ -26,7 +26,7 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
 // ── Setup: the fixture with uncommitted edits, its scan, the server ──────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-codeview-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-codeview-e2e-")));
 const app = join(tmp, "next-app");
 const snapshots = join(tmp, "snapshots");
 cpSync(join(repo, "packages/fixtures/next-app"), app, { recursive: true, filter: (src) => !src.includes(".explorer") });
@@ -48,7 +48,7 @@ writeFileSync(
 writeFileSync(format, readFileSync(format, "utf8").replace("export const legacy = 1;\n", ""));
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
 const stop = () => {
   if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, folder ${tmp})`);
   try {
@@ -102,7 +102,7 @@ async function expectMenu(what: string, target: Locator, items: string[]) {
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
 }
-const doc = () => page.evaluate(() => (window as any).__raeEditor.state.doc.toString() as string);
+const doc = () => page.evaluate(() => (window as any).__pvEditor.state.doc.toString() as string);
 /** The middle of the first `word` in the shown lines (`deleted`: in a diff's removed lines). */
 const wordAt = (word: string, scope: string, lineHas = word) =>
   page.evaluate(
@@ -136,30 +136,30 @@ const hoverText = async (p: { x: number; y: number } | null) => {
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot && (window as any).__raeCode, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvCode, null, { timeout: 30000 });
   // (the right panels are kept between runs: the editor at full width)
   await page.evaluate(() => {
-    const e = (window as any).__rae.getState();
+    const e = (window as any).__pv.getState();
     e.setPanel("diagram", false);
     e.setPanel("preview", false);
   });
 
   // ── CV4: the change bars' quick diff ──────────────────────────────────────────────────────────
-  await page.evaluate(() => (window as any).__raeCode.openCode({ file: "components/TodoItem.tsx", line: 1 }));
-  const bars = page.locator(".cm-raeDiff[data-live]");
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "components/TodoItem.tsx", line: 1 }));
+  const bars = page.locator(".cm-pvDiff[data-live]");
   check(await until(async () => (await bars.count()) >= 3, 10000), "CV4 live change bars beside the edited lines");
   await expectMenu("CV4 a change bar", bars.first(), ["Show change", "Previous change", "Next change", "Copy old text", "Ask Claude about this change", "Revert this change"]);
   await bars.first().hover();
   check(await until(async () => (await bars.first().evaluate((el) => el.getBoundingClientRect().width)) > 5, 2000), "CV4 a bar widens under the pointer");
   await bars.first().click();
-  const peek = page.locator(".rae-qdiff");
+  const peek = page.locator(".pv-qdiff");
   check(await until(async () => (await peek.count()) === 1, 3000), "CV4 a click on a bar opens the quick diff");
   const peekText = (await peek.innerText().catch(() => "")).replace(/\s+/g, " ");
   check(peekText.includes("setDone(next);") && peekText.includes("formatTitle(todo.title.trim())") && peekText.includes("1 / 2"), `CV4 the peek: old and new lines, 1 / 2 (${peekText.slice(0, 120)})`);
   await shot("cv4-quick-diff");
   await expectMenu("CV4 the peek", peek, ["Previous change", "Next change", "Close", "Copy old text", "Revert this change"]);
   await page.getByRole("button", { name: "Next change" }).click();
-  check(await until(async () => (await page.locator(".rae-qdiff__at").innerText()).includes("2 / 2"), 2000), "CV4 Next change steps to the second change");
+  check(await until(async () => (await page.locator(".pv-qdiff__at").innerText()).includes("2 / 2"), 2000), "CV4 Next change steps to the second change");
   await page.getByRole("button", { name: /Revert this change/ }).click();
   check(await until(async () => (await doc()).includes("{formatTitle(todo.title)}"), 2000), "CV4 Revert this change puts the committed line back");
   check((await peek.count()) === 0, "CV4 the peek closes after Revert");
@@ -201,29 +201,29 @@ try {
   check(await until(async () => (await page.locator(".cm-search").count()) === 1, 2000), "AC6 Ctrl+F opens the find bar in the diff tab");
   await page.keyboard.press("Escape");
   await page.locator(".cm-content > .cm-line").first().click();
-  await page.evaluate(() => (window as any).__raeMenu.run("edit.find"));
+  await page.evaluate(() => (window as any).__pvMenu.run("edit.find"));
   check(await until(async () => (await page.locator(".cm-search").count()) === 1, 2000), "AC6 Edit › Find (the desktop menu's ⌘F) opens it in the diff tab");
   await page.keyboard.press("Escape");
   await page.evaluate(async (m) => (await import(m)).openAllChanges(), "/src/lib/compareDialog.ts");
-  await page.locator(".rae-allch__view").waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+  await page.locator(".pv-allch__view").waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
   await page.getByRole("radio", { name: /^Code/ }).first().click();
   await page.waitForTimeout(800);
   await page.keyboard.press("Control+f");
   await page.keyboard.type("setDone");
-  check(await until(async () => /of \d+/.test(await page.locator(".rae-find__count").innerText()), 3000), "AC6 Ctrl+F finds in the All changes window's Code tab");
+  check(await until(async () => /of \d+/.test(await page.locator(".pv-find__count").innerText()), 3000), "AC6 Ctrl+F finds in the All changes window's Code tab");
   await shot("ac6-all-changes-find");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  check((await page.locator(".rae-find").count()) === 0 && (await page.locator(".rae-allch__view").count()) === 1, "AC6 Esc closes the find bar, not the window");
-  await page.evaluate(() => (window as any).__raeMenu.run("edit.find"));
-  check(await until(async () => (await page.locator(".rae-find").count()) === 1, 2000), "AC6 Edit › Find opens the window's find bar");
+  check((await page.locator(".pv-find").count()) === 0 && (await page.locator(".pv-allch__view").count()) === 1, "AC6 Esc closes the find bar, not the window");
+  await page.evaluate(() => (window as any).__pvMenu.run("edit.find"));
+  check(await until(async () => (await page.locator(".pv-find").count()) === 1, 2000), "AC6 Edit › Find opens the window's find bar");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.locator(".rae-allch__view").waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  await page.locator(".pv-allch__view").waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
 
   // ── CM3 + CV2: the Code dialog's real editor ──────────────────────────────────────────────────
   await page.evaluate(() => {
-    const s = (window as any).__rae.getState();
+    const s = (window as any).__pv.getState();
     s.showCode("components/TodoItem.tsx#TodoItem");
   });
   const dlg = page.locator("[role=dialog]");
@@ -245,7 +245,7 @@ try {
     await page.keyboard.up("Control");
   }
   check(
-    await until(async () => (await page.evaluate(() => { const v = (window as any).__rae.getState().codeView; return v.stack.length === 2 && v.stack[1].line === 10; })), 5000),
+    await until(async () => (await page.evaluate(() => { const v = (window as any).__pv.getState().codeView; return v.stack.length === 2 && v.stack[1].line === 10; })), 5000),
     "CV2 Ctrl-click on a name declared in the same file goes to its line (a step of the dialog's Back / Forward)",
   );
   await expectMenu("CM3 the dialog's editor", dlg.locator(".cm-content > .cm-line").nth(9), ["Open in Code at this line", "Copy line"]);

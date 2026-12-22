@@ -24,7 +24,7 @@ describe("stack frames", () => {
 
 describe("source maps", () => {
   test("a bundler's map gives back the source line of generated code", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-map-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-map-"));
     try {
       writeFileSync(join(dir, "x.tsx"), ["type P = { a: string };", "", "export function Panel(p: P) {", "  const label: string = p.a;", '  return <section title={label}>MARKER</section>;', "}"].join("\n"));
       const out = await Bun.build({ entrypoints: [join(dir, "x.tsx")], sourcemap: "inline", target: "browser", external: ["react", "react/jsx-dev-runtime"] });
@@ -85,7 +85,7 @@ describe("resolving frames: only the dev server is fetched", () => {
 
 describe("a Node script whose code isn't on disk as run (vitest's transformed .ts, tester m9)", () => {
   test("the runtime's inline source map places a breakpoint on its source line and maps the pause back", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-inline-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-inline-"));
     try {
       // price.ts on disk; V8 runs vite-node's transform: two lines added on top, the map inline (scriptParsed's sourceMapURL)
       const src = ["export function price(qty: number, vip?: boolean) {", "  if (qty <= 0) {", '    throw new Error("empty");', "  }", "  const base = qty * 10;", "  const off = vip ? 5 : 0;", "  return base - off;", "}"];
@@ -106,7 +106,7 @@ describe("a Node script whose code isn't on disk as run (vitest's transformed .t
     }
   });
   test("a plain .js source readable on disk: the runtime's inline map wins over the disk copy (impl review R6)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-inline-js-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-inline-js-"));
     try {
       // calc.js as in the real vitest probe: its imports are hoisted, so a source line runs one line lower
       const src = ['import { price } from "./price";', "export function total(items) {", "  let sum = 0;", "  for (const q of items) {", "    sum += price(q);", "  }", "  return sum;", "}"];

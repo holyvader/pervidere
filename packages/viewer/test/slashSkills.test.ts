@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { SkillDef } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { SkillDef } from "@pervidere/schema";
 import { skillMenu } from "../src/components/agent/conversationMenu.tsx";
 import { applySkill, matchSkills, slashQuery } from "../src/lib/slashSkills.ts";
 

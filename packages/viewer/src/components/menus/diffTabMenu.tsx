@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCode } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCode } from "@pervidere/design-system/icons";
 import { setTabDiff } from "../../lib/codeEditor.ts";
 
 /**

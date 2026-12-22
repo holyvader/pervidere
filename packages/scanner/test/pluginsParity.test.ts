@@ -9,7 +9,7 @@ import { join } from "node:path";
  * plugin (`bun run dev`) answer the same /api/plugins requests the same way, gates included.
  */
 const repoRoot = join(import.meta.dir, "../../..");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-parity-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-plugins-parity-")));
 const fixtures = join(repoRoot, "packages/fixtures/plugins");
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
@@ -30,12 +30,12 @@ function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
 }
 
 beforeAll(async () => {
-  const env = { ...process.env, RAE_PLUGINS_DIR: fixtures };
+  const env = { ...process.env, PERVIDERE_PLUGINS_DIR: fixtures };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const port = 5500 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
 }, 40000);
 afterAll(() => {
   for (const p of procs) {

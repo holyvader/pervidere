@@ -1,5 +1,5 @@
-import { Alert, Box, Button, chakra, Flex, Text, textPx } from "@rae/design-system";
-import { IconBranch, IconCheck, IconChevronDown, IconChevronRight, IconError, IconInProgress, IconPending, IconPermission, IconStop, IconUndo, IconWarning } from "@rae/design-system/icons";
+import { Alert, Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { IconBranch, IconCheck, IconChevronDown, IconChevronRight, IconError, IconInProgress, IconPending, IconPermission, IconStop, IconUndo, IconWarning } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type AgentItem, type Lane, laneKey, threadHooks } from "../../lib/agent.ts";
 import { landMerged, laneActivity, laneStatus, outsideText } from "../../lib/agentLoop.ts";

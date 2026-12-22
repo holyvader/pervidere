@@ -56,7 +56,7 @@ describe("CDP → WebKit", () => {
 const bun = Bun.which("bun");
 describe.skipIf(!bun)("real bun (slow, the F3.0 spike): pauses, locals, step, resume; lines are the transpiled code's", () => {
   test("pause + locals + stepOver through the adapter; a .ts line lands on the transpiled line (why Debug stays off)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rae-bun-debug-"));
+    const dir = mkdtempSync(join(tmpdir(), "pv-bun-debug-"));
     const file = join(dir, "price.test.ts");
     writeFileSync(file, 'import { test, expect } from "bun:test";\ninterface P {\n  n: number;\n}\nfunction price(p: P): number {\n  const base = p.n * 2;\n  const tax = base / 10;\n  return base + tax;\n}\ntest("price", () => {\n  expect(price({ n: 5 })).toBe(11);\n});\n');
     const child = Bun.spawn([bun!, "--inspect-wait=127.0.0.1:0", "--no-orphans", "test", "--timeout=0", "./price.test.ts"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
@@ -87,7 +87,7 @@ describe.skipIf(!bun)("real bun (slow, the F3.0 spike): pauses, locals, step, re
       expect((paused[0]!.callFrames as { functionName: string }[])[0]!.functionName).toBe("price");
       expect(String(parsed.find((p) => String(p.url).endsWith("price.test.ts"))?.sourceMapURL)).toStartWith("data:application/json;base64,");
       expect(frame.scopeChain[0]!.type).toBe("local");
-      const props = await cdp.send<{ result: { name: string; value?: { value?: unknown } }[] }>("Runtime.getProperties", { objectId: frame.scopeChain[0]!.object.objectId, ownProperties: true, accessorPropertiesOnly: false, generatePreview: false, objectGroup: "rae-pause" });
+      const props = await cdp.send<{ result: { name: string; value?: { value?: unknown } }[] }>("Runtime.getProperties", { objectId: frame.scopeChain[0]!.object.objectId, ownProperties: true, accessorPropertiesOnly: false, generatePreview: false, objectGroup: "pv-pause" });
       expect(props.result.find((p) => p.name === "base")?.value?.value).toBe(10);
       await cdp.send("Debugger.stepOver");
       for (let i = 0; i < 100 && paused.length < 2; i++) await Bun.sleep(50);

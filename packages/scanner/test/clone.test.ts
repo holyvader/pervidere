@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CloneEvent } from "@rae/schema";
+import type { CloneEvent } from "@pervidere/schema";
 import {
   cloneFailure,
   cloneTarget,
@@ -26,10 +26,10 @@ import { resetToolPaths } from "../src/hostCli.ts";
 
 /* Clone a repository from the user's GitHub / GitLab logins (G2). */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-clone-")));
-const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE, hosts: process.env.RAE_FAKE_HOST_HOSTS };
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-clone-")));
+const saved = { on: process.env.PERVIDERE_FAKE_HOST, file: process.env.PERVIDERE_FAKE_HOST_FILE, hosts: process.env.PERVIDERE_FAKE_HOST_HOSTS };
 afterAll(() => {
-  for (const [k, v] of Object.entries({ RAE_FAKE_HOST: saved.on, RAE_FAKE_HOST_FILE: saved.file, RAE_FAKE_HOST_HOSTS: saved.hosts })) {
+  for (const [k, v] of Object.entries({ PERVIDERE_FAKE_HOST: saved.on, PERVIDERE_FAKE_HOST_FILE: saved.file, PERVIDERE_FAKE_HOST_HOSTS: saved.hosts })) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
@@ -122,9 +122,9 @@ describe("the fake CLIs' hosts and repos", () => {
         },
       }),
     );
-    process.env.RAE_FAKE_HOST = "1";
-    process.env.RAE_FAKE_HOST_FILE = world;
-    delete process.env.RAE_FAKE_HOST_HOSTS;
+    process.env.PERVIDERE_FAKE_HOST = "1";
+    process.env.PERVIDERE_FAKE_HOST_FILE = world;
+    delete process.env.PERVIDERE_FAKE_HOST_HOSTS;
     resetToolPaths();
     const l = await listCloneRepos({ refresh: true });
     expect(l.fake).toBe(true);
@@ -144,7 +144,7 @@ describe("the fake CLIs' hosts and repos", () => {
   test("a CLI logged in nowhere says how to sign in; a missing one is listed", async () => {
     const world = join(tmp, "world2.json");
     writeFileSync(world, JSON.stringify({ gh: "unauthed", glab: "missing" }));
-    process.env.RAE_FAKE_HOST_FILE = world;
+    process.env.PERVIDERE_FAKE_HOST_FILE = world;
     resetToolPaths();
     const l = await listCloneRepos({ refresh: true });
     expect(l.missing).toEqual(["glab"]);

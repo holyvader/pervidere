@@ -125,7 +125,7 @@ function tokens(text: string): HTMLElement[] {
   const out: HTMLElement[] = [];
   lexSource(text).forEach((line, n) => {
     if (n) out.push(Object.assign(document.createElement("span"), { textContent: " " }));
-    for (const tok of line) out.push(Object.assign(document.createElement("span"), { className: `rae-tok--${tok.k}`, textContent: tok.t }));
+    for (const tok of line) out.push(Object.assign(document.createElement("span"), { className: `pv-tok--${tok.k}`, textContent: tok.t }));
   });
   return out;
 }
@@ -168,15 +168,15 @@ function renderParts(parts: Part[], ctx: Ctx): Node[] {
     else if (isBlock(p)) out.push(renderBlock(p, ctx));
     else if (p.open === "(" && unionOfBlocks(p.parts)) {
       // `({ … } | { … })[]`: the alternatives a line each, between the parentheses
-      const box = span("rae-tv__group");
-      box.append(span("rae-tok--punct", "("));
+      const box = span("pv-tv__group");
+      box.append(span("pv-tok--punct", "("));
       renderTypeInto(box, p.parts, ctx, "");
-      box.append(span("rae-tok--punct", ")"));
+      box.append(span("pv-tok--punct", ")"));
       out.push(box);
     } else {
-      out.push(span("rae-tok--punct", p.open));
+      out.push(span("pv-tok--punct", p.open));
       out.push(...renderParts(p.parts, ctx));
-      out.push(span("rae-tok--punct", CLOSE[p.open]));
+      out.push(span("pv-tok--punct", CLOSE[p.open]));
     }
   }
   return out;
@@ -195,22 +195,22 @@ function renderTypeInto(row: HTMLElement, parts: Part[], ctx: Ctx, suffix: strin
   const alts = altsOf(parts);
   const text = flat(parts);
   if (alts.length >= 2 && (alts.some(hasBlock) || (alts.length >= 3 && text.length > UNION_MAX))) {
-    const list = Object.assign(document.createElement("div"), { className: "rae-tv__union" });
+    const list = Object.assign(document.createElement("div"), { className: "pv-tv__union" });
     alts.forEach((a, n) => {
       const alt = document.createElement("div");
-      alt.append(span("rae-tok--punct", "| "), ...renderParts(a, ctx));
-      if (n === alts.length - 1 && suffix) alt.append(span("rae-tok--punct", suffix));
+      alt.append(span("pv-tok--punct", "| "), ...renderParts(a, ctx));
+      if (n === alts.length - 1 && suffix) alt.append(span("pv-tok--punct", suffix));
       list.append(alt);
     });
     row.append(list);
     return;
   }
   row.append(...renderParts(parts, ctx));
-  if (suffix) row.append(span("rae-tok--punct", suffix));
+  if (suffix) row.append(span("pv-tok--punct", suffix));
 }
 
 function renderMember(parts: Part[], ctx: Ctx): HTMLElement {
-  const row = Object.assign(document.createElement("div"), { className: "rae-tv__member" });
+  const row = Object.assign(document.createElement("div"), { className: "pv-tv__member" });
   const first = typeof parts[0] === "string" ? parts[0] : undefined;
   const name = first ? MEMBER_NAME.exec(first) : null;
   if (!name) {
@@ -218,7 +218,7 @@ function renderMember(parts: Part[], ctx: Ctx): HTMLElement {
     return row;
   }
   if (name[1]!.trim()) row.append(...tokens(name[1]!));
-  row.append(span("rae-tv__name", name[2]), span("rae-tok--punct", `${name[3]}:`), document.createTextNode(" "));
+  row.append(span("pv-tv__name", name[2]), span("pv-tok--punct", `${name[3]}:`), document.createTextNode(" "));
   const rest = [first!.slice(name[0].length).trimStart(), ...parts.slice(1)].filter((p) => p !== "");
   renderTypeInto(row, rest, ctx, ";");
   return row;
@@ -226,10 +226,10 @@ function renderMember(parts: Part[], ctx: Ctx): HTMLElement {
 
 function renderBlock(g: Group, ctx: Ctx): HTMLElement {
   const members = splitTop(g.parts, ";").map(trimParts).filter((m) => m.length);
-  const box = span("rae-tv__obj");
+  const box = span("pv-tv__obj");
   const open = ctx.depth < ctx.foldFrom;
   if (open) box.classList.add("is-open");
-  const fold = Object.assign(document.createElement("button"), { type: "button", className: "rae-tv__fold", title: `Fold / unfold (${members.length} member${members.length === 1 ? "" : "s"}) · ⌥-click: everything inside` });
+  const fold = Object.assign(document.createElement("button"), { type: "button", className: "pv-tv__fold", title: `Fold / unfold (${members.length} member${members.length === 1 ? "" : "s"}) · ⌥-click: everything inside` });
   fold.setAttribute("aria-label", "Fold or unfold");
   // (never takes the focus: the editor keeps it, the completion list stays open)
   fold.addEventListener("mousedown", (e) => e.preventDefault());
@@ -238,16 +238,16 @@ function renderBlock(g: Group, ctx: Ctx): HTMLElement {
     const to = !box.classList.contains("is-open");
     box.classList.toggle("is-open", to);
     fold.setAttribute("aria-expanded", String(to));
-    if (e.altKey) for (const inner of box.querySelectorAll(".rae-tv__obj")) inner.classList.toggle("is-open", to);
+    if (e.altKey) for (const inner of box.querySelectorAll(".pv-tv__obj")) inner.classList.toggle("is-open", to);
   });
   fold.setAttribute("aria-expanded", String(open));
-  const body = Object.assign(document.createElement("div"), { className: "rae-tv__body" });
+  const body = Object.assign(document.createElement("div"), { className: "pv-tv__body" });
   const inner = { ...ctx, depth: ctx.depth + 1 };
   for (const m of members) body.append(renderMember(m, inner));
-  const sum = span("rae-tv__sum", ` ${summaryOf(members)} `);
+  const sum = span("pv-tv__sum", ` ${summaryOf(members)} `);
   sum.addEventListener("mousedown", (e) => e.preventDefault());
   sum.addEventListener("click", () => fold.click());
-  box.append(fold, span("rae-tok--punct", "{"), sum, body, span("rae-tok--punct", "}"));
+  box.append(fold, span("pv-tok--punct", "{"), sum, body, span("pv-tok--punct", "}"));
   return box;
 }
 
@@ -256,14 +256,14 @@ const OPEN_ALL_MAX = 14;
 
 /** `name: type` laid out (the type alone when there's no name). */
 export function typeView(name: string | undefined, type: string | undefined): HTMLElement {
-  const root = Object.assign(document.createElement("div"), { className: "rae-code rae-tv" });
-  const row = Object.assign(document.createElement("div"), { className: "rae-tv__member" });
+  const root = Object.assign(document.createElement("div"), { className: "pv-code pv-tv" });
+  const row = Object.assign(document.createElement("div"), { className: "pv-tv__member" });
   root.append(row);
-  if (name) row.append(span("rae-tv__name rae-tv__name--head", name));
+  if (name) row.append(span("pv-tv__name pv-tv__name--head", name));
   if (!type || type === name) return root;
   const members = (type.match(/;/g) ?? []).length;
   const ctx: Ctx = { depth: 0, foldFrom: members <= OPEN_ALL_MAX ? Number.POSITIVE_INFINITY : 1 };
-  if (name) row.append(span("rae-tok--punct", ":"), document.createTextNode(" "));
+  if (name) row.append(span("pv-tok--punct", ":"), document.createTextNode(" "));
   renderTypeInto(row, parseType(type), ctx, "");
   return root;
 }

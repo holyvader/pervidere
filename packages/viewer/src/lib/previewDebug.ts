@@ -1,4 +1,4 @@
-import type { LiveInstance, LivePath, LiveValue } from "@rae/schema";
+import type { LiveInstance, LivePath, LiveValue } from "@pervidere/schema";
 import { create } from "zustand";
 import { readSetting, writeSetting } from "./settings.ts";
 import type { PropShape } from "./liveValues.ts";

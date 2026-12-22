@@ -1,6 +1,6 @@
-import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@rae/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@rae/design-system/icons";
-import type { AgentMode } from "@rae/schema";
+import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
 import { type AgentItem, fromRecord, type Lane, MODE_HINT, MODE_LABEL, MODE_PLACEHOLDER, modesOffered, agentHooks, useAgent } from "../../lib/agent.ts";
@@ -28,7 +28,7 @@ import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { isEditable } from "../menus/textMenu.tsx";
 import { conversationMenu, conversationText } from "./conversationMenu.tsx";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, TOOL_WORDS } from "../../lib/conversationGroups.ts";
@@ -828,8 +828,8 @@ function Composer() {
             e.preventDefault();
             void useAgent.getState().addFiles(pasted);
           }}
-          aria-controls={slashOpen ? "rae-slash-skills" : undefined}
-          aria-activedescendant={slashOpen && slashList.length ? `rae-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
+          aria-controls={slashOpen ? "pv-slash-skills" : undefined}
+          aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
           onKeyDown={(e) => {
             // the skills list has the keys while it's open
             if (slashOpen) {

@@ -1,5 +1,5 @@
-import { ActionIconButton, Button, useAppThemes, useTextSize } from "@rae/design-system";
-import { IconClear, IconClose, IconPlus } from "@rae/design-system/icons";
+import { ActionIconButton, Button, useAppThemes, useTextSize } from "@pervidere/design-system";
+import { IconClear, IconClose, IconPlus } from "@pervidere/design-system/icons";
 import { useEffect, useRef } from "react";
 import { useEditorPrefs } from "../../lib/editorPrefs.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -56,9 +56,9 @@ export function TerminalPanel() {
   const asked = closing && own.find((t) => t.id === closing.id);
 
   return (
-    <div className="rae-term">
-      <div className="rae-term__bar" onContextMenu={(e) => openMenu(e, terminalAreaMenu(actions(), hidePanel), "Terminal")}>
-        <div role="tablist" aria-label="Terminals" className="rae-tabstrip rae-term__tabs">
+    <div className="pv-term">
+      <div className="pv-term__bar" onContextMenu={(e) => openMenu(e, terminalAreaMenu(actions(), hidePanel), "Terminal")}>
+        <div role="tablist" aria-label="Terminals" className="pv-tabstrip pv-term__tabs">
           {own.map((t) => {
             const name = names.get(t.id)!;
             const on = t.id === shown?.id;
@@ -68,7 +68,7 @@ export function TerminalPanel() {
                 role="tab"
                 tabIndex={on ? 0 : -1}
                 aria-selected={on}
-                className="rae-ttab"
+                className="pv-ttab"
                 data-terminal={t.id}
                 title={`${t.cwd}${t.exitCode === undefined ? "" : `\n${endedText(t.exitCode)}`}`}
                 onClick={() => pickTerminal(t)}
@@ -88,10 +88,10 @@ export function TerminalPanel() {
                 }}
                 onContextMenu={(e) => openMenu(e, terminalTabMenu(t, own, actions()), name)}
               >
-                <span className={t.exitCode === undefined ? "rae-ttab__name" : "rae-ttab__name rae-term__ended"}>{name}</span>
+                <span className={t.exitCode === undefined ? "pv-ttab__name" : "pv-ttab__name pv-term__ended"}>{name}</span>
                 <button
                   type="button"
-                  className="rae-ttab__end"
+                  className="pv-ttab__end"
                   tabIndex={-1}
                   aria-label={`Close ${name}`}
                   onClick={(e) => {
@@ -106,14 +106,14 @@ export function TerminalPanel() {
           })}
         </div>
         <ActionIconButton label={`New terminal (${keyHint("newTerminal")})`} icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => void newTerminal()} />
-        <span className="rae-term__space" />
+        <span className="pv-term__space" />
         {shown && <ActionIconButton label={keyHint("terminalClear") ? `Clear (${keyHint("terminalClear")})` : "Clear"} icon={<IconClear />} size="2xs" color="fg.subtle" onClick={() => void screens().then((s) => s.clearScreen(shown.id))} />}
       </div>
       {asked && (
         <div
           role="alertdialog"
           aria-label="Close the terminal?"
-          className="rae-term__ask"
+          className="pv-term__ask"
           onKeyDown={(e) => {
             if (e.key !== "Escape") return;
             e.stopPropagation();
@@ -135,7 +135,7 @@ export function TerminalPanel() {
       {shown ? (
         <TerminalScreen key={shown.id} id={shown.id} onMenu={(e, s) => openMenu(e, () => terminalMenu(shown, s.menuState(shown.id), actions(s)), names.get(shown.id))} />
       ) : (
-        <div className="rae-term__none" data-menu="" onContextMenu={(e) => openMenu(e, terminalAreaMenu(actions(), hidePanel), "Terminal")}>
+        <div className="pv-term__none" data-menu="" onContextMenu={(e) => openMenu(e, terminalAreaMenu(actions(), hidePanel), "Terminal")}>
           {known && (
             <Button size="xs" variant="outline" onClick={() => void newTerminal()}>
               New terminal
@@ -195,5 +195,5 @@ function TerminalScreen({ id, onMenu }: { id: string; onMenu: (e: React.MouseEve
     return () => cancelAnimationFrame(frame);
   }, [theme, textSize, fontFamily, fontSize]);
 
-  return <div ref={box} className="rae-term__box" data-menu="" onContextMenu={(e) => (loaded.current ? onMenu(e, loaded.current) : e.preventDefault())} />;
+  return <div ref={box} className="pv-term__box" data-menu="" onContextMenu={(e) => (loaded.current ? onMenu(e, loaded.current) : e.preventDefault())} />;
 }

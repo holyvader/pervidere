@@ -1,6 +1,6 @@
 /**
  * Layout / typography primitives re-exported from Chakra.
- * Apps import these from `@rae/design-system`, never from `@chakra-ui/react` directly.
+ * Apps import these from `@pervidere/design-system`, never from `@chakra-ui/react` directly.
  */
 export {
   Badge,

@@ -1,6 +1,6 @@
-import { Box, Button, Checkbox, Flex, Modal, Spinner, Text, textPx } from "@rae/design-system";
-import { IconChevronRight, IconViewDiagram } from "@rae/design-system/icons";
-import type { GitSyncedCommit } from "@rae/schema";
+import { Box, Button, Checkbox, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { IconChevronRight, IconViewDiagram } from "@pervidere/design-system/icons";
+import type { GitSyncedCommit } from "@pervidere/schema";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { closeSyncNews, dismissSync, syncTotals, toggleCommit, useSyncNews } from "../../lib/syncNews.ts";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";

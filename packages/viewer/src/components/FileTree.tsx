@@ -1,7 +1,7 @@
 import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
 import { ErrorBoundary } from "./errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./errors/recovery.ts";
-import { Panel } from "@rae/design-system";
+import { Panel } from "@pervidere/design-system";
 import { isPluginTreeView, TREE_WIDTH, useExplorer } from "../store.ts";
 import { sideViewItem } from "../lib/pluginBridge.ts";
 import { usePlugins } from "../lib/plugins.ts";

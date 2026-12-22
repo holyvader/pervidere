@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { SCHEMA_VERSION, type Snapshot, type SnapshotIndexEntry } from "@rae/schema";
+import { SCHEMA_VERSION, type Snapshot, type SnapshotIndexEntry } from "@pervidere/schema";
 import { loadCache, saveCache } from "./cache.ts";
 import { collectFiles } from "./collect.ts";
 import type { FileExtract } from "./extract/types.ts";

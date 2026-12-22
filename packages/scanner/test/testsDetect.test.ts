@@ -80,10 +80,10 @@ describe("F1 detection", () => {
     expect(detect({ "package.json": pj({}) }, {}, (_d, s) => s === "node:test")[0]).toMatchObject({ runner: "node", state: "ready", evidence: ["a test file imports node:test"] });
   });
   test("fake playing node / playwright (F0): the real runner's entry, played by the fake", () => {
-    const env = { RAE_FAKE_TESTS: "1" };
-    const node = detect({ "package.json": pj({ scripts: { test: "node --test" } }), "rae-fake.json": '{"runner":"node"}' }, env)[0]!;
+    const env = { PERVIDERE_FAKE_TESTS: "1" };
+    const node = detect({ "package.json": pj({ scripts: { test: "node --test" } }), "pv-fake.json": '{"runner":"node"}' }, env)[0]!;
     expect(node).toMatchObject({ runner: "node", state: "ready", fakeAs: "node" });
-    const pw = detect({ "package.json": pj({}), "playwright.config.ts": "export default { projects: [{ name: 'chromium' }, { name: 'webkit' }] }", "rae-fake.json": '{"runner":"playwright"}' }, env);
+    const pw = detect({ "package.json": pj({}), "playwright.config.ts": "export default { projects: [{ name: 'chromium' }, { name: 'webkit' }] }", "pv-fake.json": '{"runner":"playwright"}' }, env);
     expect(pw.map((p) => `${p.runner}:${p.state}:${p.fakeAs}`)).toEqual(["playwright:ready:playwright"]);
     expect(pw[0]!.can.browsers).toEqual([{ name: "chromium", installed: true }, { name: "webkit", installed: true }]);
     expect(publicPackage(pw[0]!)).not.toHaveProperty("fakeAs");
@@ -117,9 +117,9 @@ describe("F1 detection", () => {
     expect([browserInstallCommand("bun", ["chromium"]), browserInstallCommand("pnpm", ["firefox"])]).toEqual(["bunx playwright install chromium", "pnpm exec playwright install firefox"]);
   });
   test("the fake runner only with the flag, ahead of everything", () => {
-    const files = { "package.json": pj({ scripts: { test: "rae-fake" }, devDependencies: { vitest: "^3" } }), "rae-fake.json": "{}", ...vitestInstalled() };
+    const files = { "package.json": pj({ scripts: { test: "pv-fake" }, devDependencies: { vitest: "^3" } }), "pv-fake.json": "{}", ...vitestInstalled() };
     expect(detect(files)[0]!.runner).toBe("vitest");
-    expect(detect(files, { RAE_FAKE_TESTS: "1" })[0]).toMatchObject({ runner: "fake", state: "ready", evidence: ["rae-fake.json", "scripts.test: rae-fake"] });
+    expect(detect(files, { PERVIDERE_FAKE_TESTS: "1" })[0]).toMatchObject({ runner: "fake", state: "ready", evidence: ["pv-fake.json", "scripts.test: pv-fake"] });
   });
   test("workspaces (array, {packages}, pnpm-workspace.yaml) and the walk without them", () => {
     const pkgs = { "a/x/package.json": pj({ name: "x" }), "a/y/package.json": pj({}), "z/package.json": pj({}) };

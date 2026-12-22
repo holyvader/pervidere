@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { deleteSnapshots, fetchSnapshotList, isOutdated, lastSnapshotList, type ScanSettings, serverScanVersion, type SnapshotList } from "./api.ts";
 import { readMergeSetting, SCAN_PATH_KEY, startScan } from "./scanJob.ts";
 import { writeSetting } from "./settings.ts";

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { baseMenu } from "../src/components/compare/baseMenu.tsx";
 import { elementMenu } from "../src/components/menus/elementMenu.tsx";
 import { baseDelta, changedOrder, closeBaseCompare, deltaText, goToChange, refreshBaseCompare, stepChanged, toggleBaseCompare, useBaseCompare } from "../src/lib/baseCompare.ts";

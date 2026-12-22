@@ -1,5 +1,5 @@
 import { basename, dirname, join } from "node:path";
-import type { Edge, NodeId, RouteInfo, SegmentKind } from "@rae/schema";
+import type { Edge, NodeId, RouteInfo, SegmentKind } from "@pervidere/schema";
 import type { FileExtract } from "../../extract/types.ts";
 import type { GraphContext } from "../types.ts";
 import { seconds } from "./cache.ts";

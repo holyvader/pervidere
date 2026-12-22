@@ -6,7 +6,7 @@
  * transitions: WebKit rasterises animating layers at 1×), only the re-layout glides.
  */
 
-.rae-canvas {
+.pv-canvas {
   --sel: var(--chakra-colors-selection-solid);
   --sel-related: var(--chakra-colors-selection-related);
   --sel-ring: var(--chakra-colors-selection-ring);
@@ -31,8 +31,8 @@
    rasterised at 1× and scaled by the diagram's zoom: every faded node went blurry. A veil is
    plain paint, sharp at any zoom, and looks the same (30% canvas ≈ opacity 0.7: still readable,
    not disabled-looking; the edges are what fade). */
-.rae-canvas[data-selection] .react-flow__node:not(.selected):not(.rae-related) > :is(.rae-card, .rae-frame)::after,
-.rae-canvas[data-selection] .rae-edge-label:not([data-related])::after {
+.pv-canvas[data-selection] .react-flow__node:not(.selected):not(.pv-related) > :is(.pv-card, .pv-frame)::after,
+.pv-canvas[data-selection] .pv-edge-label:not([data-related])::after {
   content: "";
   position: absolute;
   inset: -1.5px;
@@ -41,7 +41,7 @@
   pointer-events: none;
   z-index: 20;
 }
-.rae-canvas[data-selection] .react-flow__edge:not(.rae-edge--related) {
+.pv-canvas[data-selection] .react-flow__edge:not(.pv-edge--related) {
   opacity: 0.18;
 }
 
@@ -59,14 +59,14 @@
 /* The Tinted diagram palette (design-system diagramPalettes.ts, <html data-palette>): a card is filled
    with its kind's tint and outlined in its line, in every state (hover, selected, diff) that builds on
    the card's own colours. Types keep their blueprint, folders and files their neutral look. */
-html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind="folder"], [data-kind="module"])) {
+html[data-palette="tinted"] .pv-card:where(:not([data-kind="type"], [data-kind="folder"], [data-kind="module"])) {
   --chakra-colors-card-bg: var(--k-soft);
   --chakra-colors-card-bg-selected: var(--k-soft);
   --line: var(--k-mid);
 }
 
 /* ---- cards: 52px, padding 0 12, icon 17, gap 10; the corners tell the kind ---------------- */
-.rae-card {
+.pv-card {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -75,48 +75,48 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.rae-card[data-kind="function"] { border-radius: 26px 8px 8px 26px; }       /* runs: a rounded lead-in */
-.rae-card[data-kind="hook"] { border-radius: 999px; }                      /* pill */
-.rae-card[data-kind="serverAction"] { border-radius: 10px 2px 10px 2px; }  /* crosses the boundary */
-.rae-card[data-kind="external"] { border-radius: 999px; border-style: dashed; }
-.rae-card[data-kind="folder"],
-.rae-card[data-missing] { border-style: dashed; }
+.pv-card[data-kind="function"] { border-radius: 26px 8px 8px 26px; }       /* runs: a rounded lead-in */
+.pv-card[data-kind="hook"] { border-radius: 999px; }                      /* pill */
+.pv-card[data-kind="serverAction"] { border-radius: 10px 2px 10px 2px; }  /* crosses the boundary */
+.pv-card[data-kind="external"] { border-radius: 999px; border-style: dashed; }
+.pv-card[data-kind="folder"],
+.pv-card[data-missing] { border-style: dashed; }
 
 /* hover, related, selected, dragging */
-.react-flow__node-card:hover .rae-card { border-color: var(--k-mid); background: var(--chakra-colors-card-bg-selected); }
-.react-flow__node.rae-related .rae-card { border: 1.5px solid var(--sel-related); }
-.react-flow__node.selected .rae-card { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); background: var(--chakra-colors-card-bg-selected); }
-.react-flow__node.dragging .rae-card { border-color: var(--chakra-colors-border-emphasized); background: var(--chakra-colors-card-bg-selected); box-shadow: var(--chakra-shadows-node-dragging); }
-.react-flow__node.selected.dragging .rae-card { border-color: var(--sel); box-shadow: 0 0 0 3px var(--sel-ring), var(--chakra-shadows-node-dragging); }
+.react-flow__node-card:hover .pv-card { border-color: var(--k-mid); background: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.pv-related .pv-card { border: 1.5px solid var(--sel-related); }
+.react-flow__node.selected .pv-card { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); background: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.dragging .pv-card { border-color: var(--chakra-colors-border-emphasized); background: var(--chakra-colors-card-bg-selected); box-shadow: var(--chakra-shadows-node-dragging); }
+.react-flow__node.selected.dragging .pv-card { border-color: var(--sel); box-shadow: 0 0 0 3px var(--sel-ring), var(--chakra-shadows-node-dragging); }
 
 /* Types are a blueprint: a dashed outline on a fine grid with corner marks: they describe the
    code and are gone once it's built. The dash and the grid hold in every state (states recolour the
    border and background colour only); the marks are a span of their own (::before / ::after are veils). */
-.rae-card[data-kind="type"] {
+.pv-card[data-kind="type"] {
   border-radius: 2px;
   border: 1.5px dashed color-mix(in oklab, var(--k) 75%, transparent);
   /* grey, not green: a green fill means "added" in a diff */
   background-color: var(--chakra-colors-bg-subtle);
   --grid-line: color-mix(in oklab, var(--chakra-colors-fg) 7%, transparent);
 }
-.rae-card[data-kind="type"],
-.react-flow__node .rae-card[data-kind="type"] {
+.pv-card[data-kind="type"],
+.react-flow__node .pv-card[data-kind="type"] {
   border-style: dashed !important;
   background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) !important;
   background-size: 8px 8px !important;
   background-position: -1px -1px !important;
 }
-.react-flow__node-card:hover .rae-card[data-kind="type"] { border-color: var(--k); }
-.rae-card__marks { position: absolute; inset: -5px; pointer-events: none; }
-.rae-card__marks::before, .rae-card__marks::after { content: ""; position: absolute; width: 7px; height: 7px; border: 2px solid var(--k); }
-.rae-card__marks::before { left: 0; top: 0; border-right: 0; border-bottom: 0; }
-.rae-card__marks::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
-.react-flow__node.selected .rae-card__marks::before, .react-flow__node.selected .rae-card__marks::after { border-color: var(--sel); }
+.react-flow__node-card:hover .pv-card[data-kind="type"] { border-color: var(--k); }
+.pv-card__marks { position: absolute; inset: -5px; pointer-events: none; }
+.pv-card__marks::before, .pv-card__marks::after { content: ""; position: absolute; width: 7px; height: 7px; border: 2px solid var(--k); }
+.pv-card__marks::before { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.pv-card__marks::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.react-flow__node.selected .pv-card__marks::before, .react-flow__node.selected .pv-card__marks::after { border-color: var(--sel); }
 
 /* Components are a tag, < > (the </> of JSX): both ends pointed. CSS borders can't make points, so
    the outline is an SVG under the content (TagOutline.tsx) and the box keeps no border, background
    or shadow; every state sets the outline's colours instead. Its name reads <TodoList /> (no icon). */
-.rae-card[data-kind="component"] {
+.pv-card[data-kind="component"] {
   --tag-depth: 13px; /* TAG_DEPTH in graph/layout.ts */
   --tag-fill: var(--chakra-colors-card-bg);
   --tag-line: var(--line);
@@ -128,23 +128,23 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   background: none !important;
   box-shadow: none !important;
 }
-.rae-card__tag { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.rae-card__tag-ring { fill: none; stroke: var(--tag-ring); stroke-width: 7px; stroke-linejoin: round; }
-.rae-card__tag-line { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: var(--tag-width); stroke-dasharray: var(--tag-dash); stroke-linejoin: round; }
-.rae-card[data-kind="component"] .rae-card__body { padding: 0 18px; }
-.rae-card[data-kind="component"] .rae-card__big { padding: 0 20px; }
-.rae-jsx { font-weight: 400; color: var(--k); }
-.rae-card[data-kind="component"][data-missing] { --tag-dash: 4 3; }
-.react-flow__node-card:hover .rae-card[data-kind="component"] { --tag-line: var(--k-mid); --tag-fill: var(--chakra-colors-card-bg-selected); }
-.react-flow__node.rae-related .rae-card[data-kind="component"] { --tag-line: var(--sel-related); --tag-width: 1.5px; }
-.react-flow__node.selected .rae-card[data-kind="component"] { --tag-line: var(--sel); --tag-width: 1.5px; --tag-ring: var(--sel-ring); --tag-fill: var(--chakra-colors-card-bg-selected); }
-.react-flow__node.dragging .rae-card[data-kind="component"] { --tag-line: var(--chakra-colors-border-emphasized); --tag-fill: var(--chakra-colors-card-bg-selected); }
-.react-flow__node.selected.dragging .rae-card[data-kind="component"] { --tag-line: var(--sel); }
+.pv-card__tag { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.pv-card__tag-ring { fill: none; stroke: var(--tag-ring); stroke-width: 7px; stroke-linejoin: round; }
+.pv-card__tag-line { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: var(--tag-width); stroke-dasharray: var(--tag-dash); stroke-linejoin: round; }
+.pv-card[data-kind="component"] .pv-card__body { padding: 0 18px; }
+.pv-card[data-kind="component"] .pv-card__big { padding: 0 20px; }
+.pv-jsx { font-weight: 400; color: var(--k); }
+.pv-card[data-kind="component"][data-missing] { --tag-dash: 4 3; }
+.react-flow__node-card:hover .pv-card[data-kind="component"] { --tag-line: var(--k-mid); --tag-fill: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.pv-related .pv-card[data-kind="component"] { --tag-line: var(--sel-related); --tag-width: 1.5px; }
+.react-flow__node.selected .pv-card[data-kind="component"] { --tag-line: var(--sel); --tag-width: 1.5px; --tag-ring: var(--sel-ring); --tag-fill: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.dragging .pv-card[data-kind="component"] { --tag-line: var(--chakra-colors-border-emphasized); --tag-fill: var(--chakra-colors-card-bg-selected); }
+.react-flow__node.selected.dragging .pv-card[data-kind="component"] { --tag-line: var(--sel); }
 /* the fade and the removed-ghost veils take the tag's shape */
-.rae-card[data-kind="component"]::before,
-.rae-card[data-kind="component"]::after { clip-path: var(--tag-clip); }
+.pv-card[data-kind="component"]::before,
+.pv-card[data-kind="component"]::after { clip-path: var(--tag-clip); }
 
-.rae-card__body {
+.pv-card__body {
   position: relative;
   z-index: 1;
   height: 100%;
@@ -155,16 +155,16 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   min-width: 0;
 }
 /* text clear of the rounded ends */
-.rae-card[data-kind="function"] .rae-card__body { padding-left: 16px; }
-.rae-card[data-kind="hook"] .rae-card__body,
-.rae-card[data-kind="external"] .rae-card__body { padding: 0 16px; }
+.pv-card[data-kind="function"] .pv-card__body { padding-left: 16px; }
+.pv-card[data-kind="hook"] .pv-card__body,
+.pv-card[data-kind="external"] .pv-card__body { padding: 0 16px; }
 
-.rae-card__tile { flex-shrink: 0; display: inline-flex; color: var(--k); }
-.rae-card[data-kind="folder"] .rae-card__tile,
-.rae-card[data-kind="module"] .rae-card__tile { color: var(--fg-subtle); }
-.rae-card__text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.rae-card .rae-name { font-size: 15px; font-weight: 600; line-height: 20px; }
-.rae-card__caption {
+.pv-card__tile { flex-shrink: 0; display: inline-flex; color: var(--k); }
+.pv-card[data-kind="folder"] .pv-card__tile,
+.pv-card[data-kind="module"] .pv-card__tile { color: var(--fg-subtle); }
+.pv-card__text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.pv-card .pv-name { font-size: 15px; font-weight: 600; line-height: 20px; }
+.pv-card__caption {
   font-size: 12.5px;
   line-height: 16px;
   color: var(--k-fg);
@@ -172,9 +172,9 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rae-card__extra { color: var(--fg-subtle); }
+.pv-card__extra { color: var(--fg-subtle); }
 /* a component's private props type, named in its caption: a link to its details (CardNode PropsTypeLink) */
-.rae-card__props {
+.pv-card__props {
   all: unset;
   font-family: var(--chakra-fonts-mono);
   font-size: 12px;
@@ -183,16 +183,16 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.rae-card__props:hover { text-decoration-style: solid; }
-.rae-card__props:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 1px; border-radius: 2px; }
-.rae-card__extra[data-boundary="client"] { color: var(--chakra-colors-boundary-client-fg); }
-.rae-card__extra[data-boundary="shared"] { color: var(--chakra-colors-boundary-shared-fg); }
-.rae-card__boundary { flex-shrink: 0; }
-.rae-card__badges { display: flex; gap: 4px; flex-shrink: 0; }
+.pv-card__props:hover { text-decoration-style: solid; }
+.pv-card__props:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 1px; border-radius: 2px; }
+.pv-card__extra[data-boundary="client"] { color: var(--chakra-colors-boundary-client-fg); }
+.pv-card__extra[data-boundary="shared"] { color: var(--chakra-colors-boundary-shared-fg); }
+.pv-card__boundary { flex-shrink: 0; }
+.pv-card__badges { display: flex; gap: 4px; flex-shrink: 0; }
 
 /* Code, code diff and remove, always shown: a small card on the node's top-right corner, half
    over its border (NodeTab). Above the node's chips; its other actions are in the details panel. */
-.rae-tab {
+.pv-tab {
   position: absolute;
   z-index: 4;
   top: 0;
@@ -205,17 +205,17 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   border: 1px solid var(--line);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
 }
-.rae-tab .rae-icon-btn { width: 20px; height: 18px; border-radius: 4px; color: var(--fg-subtle); }
-.rae-tab .rae-icon-btn:hover { color: var(--fg); }
-.react-flow__node.selected .rae-tab { border-color: var(--sel); }
-.rae-card[data-kind="component"] .rae-tab { right: 22px; }
-.rae-card[data-kind="hook"] .rae-tab,
-.rae-card[data-kind="external"] .rae-tab { right: 18px; }
+.pv-tab .pv-icon-btn { width: 20px; height: 18px; border-radius: 4px; color: var(--fg-subtle); }
+.pv-tab .pv-icon-btn:hover { color: var(--fg); }
+.react-flow__node.selected .pv-tab { border-color: var(--sel); }
+.pv-card[data-kind="component"] .pv-tab { right: 22px; }
+.pv-card[data-kind="hook"] .pv-tab,
+.pv-card[data-kind="external"] .pv-tab { right: 18px; }
 
 /* ---- shared text, badges and chips (cards and frames) ----------------------------------- */
-.rae-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rae-icon { color: var(--k); flex-shrink: 0; display: inline-flex; }
-.rae-name {
+.pv-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-icon { color: var(--k); flex-shrink: 0; display: inline-flex; }
+.pv-name {
   font-weight: 600;
   font-size: 14.5px;
   line-height: 20px;
@@ -224,7 +224,7 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   text-overflow: ellipsis;
   min-width: 0;
 }
-.rae-sub {
+.pv-sub {
   font-family: var(--chakra-fonts-mono);
   font-size: 11.5px;
   color: var(--fg-subtle);
@@ -232,10 +232,10 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rae-spacer { flex: 1; }
-.rae-badges { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
-.rae-badge,
-.rae-chip {
+.pv-spacer { flex: 1; }
+.pv-badges { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+.pv-badge,
+.pv-chip {
   flex-shrink: 0;
   font-size: 11.5px;
   line-height: 19px;
@@ -246,17 +246,17 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   box-shadow: inset 0 0 0 1px var(--line);
 }
 /* a file's Next.js role (page, layout…): the route's colour */
-.rae-badge--role { color: var(--chakra-colors-kind-route-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-kind-route-muted); }
+.pv-badge--role { color: var(--chakra-colors-kind-route-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-kind-route-muted); }
 /* a component's props count ("2 + 39 props"): mono, quiet */
 /* a file past the big-file limits (Settings → Code health) */
-.rae-chip--big { font-family: var(--chakra-fonts-mono); font-size: 11px; font-weight: 500; color: var(--chakra-colors-red-fg); background: var(--chakra-colors-red-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-red-muted); }
-.rae-chip--props { font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--fg-subtle); }
-.rae-chip[data-boundary="client"] { color: var(--chakra-colors-boundary-client-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-boundary-client-muted); }
-.rae-chip[data-boundary="shared"] { color: var(--chakra-colors-boundary-shared-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-boundary-shared-muted); }
+.pv-chip--big { font-family: var(--chakra-fonts-mono); font-size: 11px; font-weight: 500; color: var(--chakra-colors-red-fg); background: var(--chakra-colors-red-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-red-muted); }
+.pv-chip--props { font-family: var(--chakra-fonts-mono); font-size: 11px; color: var(--fg-subtle); }
+.pv-chip[data-boundary="client"] { color: var(--chakra-colors-boundary-client-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-boundary-client-muted); }
+.pv-chip[data-boundary="shared"] { color: var(--chakra-colors-boundary-shared-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-boundary-shared-muted); }
 
 /* ---- icon buttons --------------------------------------------------------------------- */
-.rae-actions { display: flex; flex-shrink: 0; }
-.rae-icon-btn {
+.pv-actions { display: flex; flex-shrink: 0; }
+.pv-icon-btn {
   all: unset;
   box-sizing: border-box;
   width: 22px;
@@ -268,12 +268,12 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   color: var(--chakra-colors-kind-module-fg);
   cursor: pointer;
 }
-.rae-icon-btn:hover { background: var(--chakra-colors-border-emphasized); color: var(--fg); }
-.rae-icon-btn:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 0; }
-.rae-icon-btn:disabled { opacity: 0.35; cursor: default; background: none; }
+.pv-icon-btn:hover { background: var(--chakra-colors-border-emphasized); color: var(--fg); }
+.pv-icon-btn:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 0; }
+.pv-icon-btn:disabled { opacity: 0.35; cursor: default; background: none; }
 
 /* ---- frames (file modules, folders, routes) ------------------------------------------- */
-.rae-frame {
+.pv-frame {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -284,12 +284,12 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   border-radius: 8px;
   background: var(--chakra-colors-card-frame);
 }
-.rae-frame[data-kind="folder"] { border-style: dashed; background: color-mix(in srgb, var(--chakra-colors-card-frame) 60%, transparent); }
-.react-flow__node.rae-related > .rae-frame { border: 1.5px solid var(--sel-related); }
-.react-flow__node.selected > .rae-frame { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); }
-.rae-frame[data-refused] { border: 1.5px dashed var(--chakra-colors-red-solid); background: color-mix(in srgb, var(--chakra-colors-red-subtle) 40%, var(--chakra-colors-card-frame)); }
+.pv-frame[data-kind="folder"] { border-style: dashed; background: color-mix(in srgb, var(--chakra-colors-card-frame) 60%, transparent); }
+.react-flow__node.pv-related > .pv-frame { border: 1.5px solid var(--sel-related); }
+.react-flow__node.selected > .pv-frame { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); }
+.pv-frame[data-refused] { border: 1.5px dashed var(--chakra-colors-red-solid); background: color-mix(in srgb, var(--chakra-colors-red-subtle) 40%, var(--chakra-colors-card-frame)); }
 
-.rae-frame__header {
+.pv-frame__header {
   height: 34px;
   flex-shrink: 0;
   display: flex;
@@ -300,33 +300,33 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   border-radius: 7px 7px 0 0;
   cursor: grab;
 }
-.rae-frame[data-kind="folder"] .rae-frame__header { border-bottom-style: dashed; }
+.pv-frame[data-kind="folder"] .pv-frame__header { border-bottom-style: dashed; }
 /* frames: hover only on the header, where they're selected and dragged, never over their content */
-.rae-frame__header:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-frame__header .rae-icon { color: var(--fg-subtle); }
-.rae-frame[data-kind="route"] .rae-frame__header .rae-icon { color: var(--k); }
-.rae-frame__title { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
-.rae-frame__title .rae-name { font-family: var(--chakra-fonts-mono); font-size: 13px; font-weight: 400; flex-shrink: 1; }
-.rae-frame__title .rae-sub { flex-shrink: 10; }
-.rae-frame__room { flex: 1; }
+.pv-frame__header:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-frame__header .pv-icon { color: var(--fg-subtle); }
+.pv-frame[data-kind="route"] .pv-frame__header .pv-icon { color: var(--k); }
+.pv-frame__title { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.pv-frame__title .pv-name { font-family: var(--chakra-fonts-mono); font-size: 13px; font-weight: 400; flex-shrink: 1; }
+.pv-frame__title .pv-sub { flex-shrink: 10; }
+.pv-frame__room { flex: 1; }
 
 /* ---- a file: its header, then its declarations as rows (graph/layout.ts: FILE_HEADER 62,
    ROW_HEIGHT 30, GROUP_GAP 8; components/nodes/CardNode.tsx RowCard) ---------------------- */
-.rae-frame[data-kind="module"] { border-radius: 10px; }
-.rae-file__header { position: relative; height: 62px; align-items: flex-start; gap: 9px; padding: 11px 12px 0 14px; border-radius: 9px 9px 0 0; }
-.rae-file__header .rae-icon { margin-top: 3px; color: var(--chakra-colors-kind-module-solid); }
-.rae-file__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rae-file__name { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-file__path { font-family: var(--chakra-fonts-mono); font-size: 11.5px; line-height: 16px; color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-file__header :is(.rae-chip, .rae-badge) { margin-top: 2px; flex-shrink: 0; }
-.rae-file__lock { margin-top: 4px; display: inline-flex; color: var(--fg-subtle); flex-shrink: 0; }
+.pv-frame[data-kind="module"] { border-radius: 10px; }
+.pv-file__header { position: relative; height: 62px; align-items: flex-start; gap: 9px; padding: 11px 12px 0 14px; border-radius: 9px 9px 0 0; }
+.pv-file__header .pv-icon { margin-top: 3px; color: var(--chakra-colors-kind-module-solid); }
+.pv-file__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pv-file__name { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-file__path { font-family: var(--chakra-fonts-mono); font-size: 11.5px; line-height: 16px; color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-file__header :is(.pv-chip, .pv-badge) { margin-top: 2px; flex-shrink: 0; }
+.pv-file__lock { margin-top: 4px; display: inline-flex; color: var(--fg-subtle); flex-shrink: 0; }
 /* a route: its URL in bold, the folder · what it serves dimmed below (graph/layout.ts ROUTE_HEADER 52) */
-.rae-route__header { position: relative; height: 52px; align-items: flex-start; gap: 9px; padding: 8px 12px 0 12px; }
-.rae-route__header .rae-icon { margin-top: 2px; }
-.rae-route__header :is(.rae-chip, .rae-badge) { margin-top: 1px; flex-shrink: 0; }
-.rae-route__name { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-route__header { position: relative; height: 52px; align-items: flex-start; gap: 9px; padding: 8px 12px 0 12px; }
+.pv-route__header .pv-icon { margin-top: 2px; }
+.pv-route__header :is(.pv-chip, .pv-badge) { margin-top: 1px; flex-shrink: 0; }
+.pv-route__name { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.rae-row {
+.pv-row {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -337,41 +337,41 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   padding: 0 12px 0 14px;
   color: var(--fg);
 }
-.rae-row__icon { display: inline-flex; flex-shrink: 0; color: var(--k); }
-.rae-row .rae-name { flex: 1; font-size: 13px; line-height: 18px; font-weight: 600; }
-.rae-row__meta { flex-shrink: 0; font-size: 11.5px; color: var(--fg-subtle); }
-.rae-row .rae-chip { flex-shrink: 0; }
+.pv-row__icon { display: inline-flex; flex-shrink: 0; color: var(--k); }
+.pv-row .pv-name { flex: 1; font-size: 13px; line-height: 18px; font-weight: 600; }
+.pv-row__meta { flex-shrink: 0; font-size: 11.5px; color: var(--fg-subtle); }
+.pv-row .pv-chip { flex-shrink: 0; }
 /* a hairline over the first row of each kind group, in the 8px gap above it */
-.rae-row[data-group-start]::before { content: ""; position: absolute; left: 14px; right: 12px; top: -4.5px; border-top: 1px solid var(--chakra-colors-border); }
+.pv-row[data-group-start]::before { content: ""; position: absolute; left: 14px; right: 12px; top: -4.5px; border-top: 1px solid var(--chakra-colors-border); }
 /* hover and selected fills stop 1.5px short of each side: a row spans its file, over its border
    (1px, 1.5px when selected or changed), which must show through */
-.rae-row { --row-fill: transparent; background: linear-gradient(var(--row-fill), var(--row-fill)) 1.5px 0 / calc(100% - 3px) 100% no-repeat; }
-.react-flow__node-card:hover .rae-row { --row-fill: var(--chakra-colors-bg-subtle); }
+.pv-row { --row-fill: transparent; background: linear-gradient(var(--row-fill), var(--row-fill)) 1.5px 0 / calc(100% - 3px) 100% no-repeat; }
+.react-flow__node-card:hover .pv-row { --row-fill: var(--chakra-colors-bg-subtle); }
 /* A row draws no border or fill of its own (the file's colour and border show through): its state
    is a bar against the file's left border, 4px wide, square, short of its top and bottom —
    selected, related, or its change in a diff. */
-.rae-row__mark { position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; background: transparent; }
-.react-flow__node.rae-related .rae-row__mark { background: var(--sel-related); }
-.react-flow__node.selected .rae-row { --row-fill: var(--chakra-colors-selection-row-bg); }
-.react-flow__node.selected .rae-row__mark { background: var(--sel); }
+.pv-row__mark { position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; background: transparent; }
+.react-flow__node.pv-related .pv-row__mark { background: var(--sel-related); }
+.react-flow__node.selected .pv-row { --row-fill: var(--chakra-colors-selection-row-bg); }
+.react-flow__node.selected .pv-row__mark { background: var(--sel); }
 /* a row's end: code / diff / remove, always (NodeTab inline); its other actions are in the details panel */
-.rae-row__actions { display: flex; align-items: center; flex-shrink: 0; margin-right: -6px; }
-.rae-actions--pinned .rae-icon-btn { width: 20px; height: 20px; color: var(--fg-subtle); }
-.rae-actions--pinned .rae-icon-btn:hover { color: var(--fg); }
-.rae-canvas[data-lod="compact"] .rae-row .rae-name { font-size: 16px; line-height: 20px; }
+.pv-row__actions { display: flex; align-items: center; flex-shrink: 0; margin-right: -6px; }
+.pv-actions--pinned .pv-icon-btn { width: 20px; height: 20px; color: var(--fg-subtle); }
+.pv-actions--pinned .pv-icon-btn:hover { color: var(--fg); }
+.pv-canvas[data-lod="compact"] .pv-row .pv-name { font-size: 16px; line-height: 20px; }
 /* diff: the bar in its change colour, the letter in a chip; removed: struck through */
-.rae-row[data-change] { --d: var(--chakra-colors-diff-changed-solid); --d-bg: var(--chakra-colors-diff-changed-subtle); --d-fg: var(--chakra-colors-diff-changed-fg); }
-.react-flow__node:not(.selected):not(.rae-related) .rae-row[data-change] .rae-row__mark { background: var(--d); }
+.pv-row[data-change] { --d: var(--chakra-colors-diff-changed-solid); --d-bg: var(--chakra-colors-diff-changed-subtle); --d-fg: var(--chakra-colors-diff-changed-fg); }
+.react-flow__node:not(.selected):not(.pv-related) .pv-row[data-change] .pv-row__mark { background: var(--d); }
 /* no tint: the bar and the letter carry the change */
-.rae-row[data-change="added"] { --d: var(--chakra-colors-diff-added-solid); --d-bg: var(--chakra-colors-diff-added-subtle); --d-fg: var(--chakra-colors-diff-added-fg); }
-.rae-row[data-change="removed"] { --d: var(--chakra-colors-diff-removed-solid); --d-bg: var(--chakra-colors-diff-removed-subtle); --d-fg: var(--chakra-colors-diff-removed-fg); }
-.rae-row[data-change="removed"] .rae-name { text-decoration: line-through; color: var(--fg-subtle); }
+.pv-row[data-change="added"] { --d: var(--chakra-colors-diff-added-solid); --d-bg: var(--chakra-colors-diff-added-subtle); --d-fg: var(--chakra-colors-diff-added-fg); }
+.pv-row[data-change="removed"] { --d: var(--chakra-colors-diff-removed-solid); --d-bg: var(--chakra-colors-diff-removed-subtle); --d-fg: var(--chakra-colors-diff-removed-fg); }
+.pv-row[data-change="removed"] .pv-name { text-decoration: line-through; color: var(--fg-subtle); }
 /* a file's rows fade their own content, never a veil over the file's background (it'd stripe it) */
-.rae-canvas[data-selection] .react-flow__node:not(.selected):not(.rae-related) > .rae-row > :is(.rae-name, .rae-row__icon, .rae-row__meta, .rae-chip, .rae-row__change, .rae-row__mark) { opacity: 0.7; }
-.rae-row__change { flex-shrink: 0; width: 18px; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center; border-radius: 4px; background: var(--d-bg); color: var(--d-fg); }
+.pv-canvas[data-selection] .react-flow__node:not(.selected):not(.pv-related) > .pv-row > :is(.pv-name, .pv-row__icon, .pv-row__meta, .pv-chip, .pv-row__change, .pv-row__mark) { opacity: 0.7; }
+.pv-row__change { flex-shrink: 0; width: 18px; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center; border-radius: 4px; background: var(--d-bg); color: var(--d-fg); }
 
 /* ---- edges: each relation its colour, dash as the second cue ---------------------------- */
-.react-flow__edge.rae-edge path.react-flow__edge-path {
+.react-flow__edge.pv-edge path.react-flow__edge-path {
   stroke: var(--e);
   stroke-width: var(--ew, 1.5px);
   /* a relation's dash, `--dash-on` / `--dash-off` (px), times `--ds`: long edges stretch it
@@ -380,66 +380,66 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   stroke-linecap: round;
 }
 /* where an edge meets a file: a dot on a row's end, a square on the file's header (ConditionEdge Port) */
-.rae-edge-port { fill: var(--e); stroke: var(--canvas, var(--chakra-colors-canvas-bg)); stroke-width: 2px; }
-.rae-edge--added .rae-edge-port { fill: var(--chakra-colors-diff-added-solid); }
-.rae-edge--removed .rae-edge-port { fill: var(--chakra-colors-diff-removed-solid); }
-.rae-edge--imports        { --e: var(--chakra-colors-relation-imports); }
-.rae-edge--imports-lazy   { --e: var(--chakra-colors-relation-imports); --dash-on: 4; --dash-off: 3; }
-.rae-edge--imports-type   { --e: var(--chakra-colors-relation-imports); --dash-on: 4; --dash-off: 3; opacity: 0.5; }
-.rae-edge--renders        { --e: var(--chakra-colors-relation-renders); }
-.rae-edge--usesHook       { --e: var(--chakra-colors-relation-uses-hook); }
-.rae-edge--usesType       { --e: var(--chakra-colors-relation-uses-type); }
-.rae-edge--navigates      { --e: var(--chakra-colors-relation-navigates); }
-.rae-edge--fetches        { --e: var(--chakra-colors-relation-fetches); --dash-on: 6; --dash-off: 3; }
-.rae-edge--revalidates    { --e: var(--chakra-colors-relation-revalidates); --dash-on: 1; --dash-off: 3; }
-.rae-edge--runsBefore     { --e: var(--chakra-colors-relation-runs-before); }
-.rae-edge--invalidates    { --e: var(--chakra-colors-relation-invalidates); --dash-on: 1; --dash-off: 3; }
-.rae-edge--routeFile      { --e: var(--chakra-colors-relation-route-file); --dash-on: 3; --dash-off: 3; }
-.rae-edge--invokes        { --e: var(--chakra-colors-relation-invokes); }
-.rae-edge--invokesAction  { --e: var(--chakra-colors-relation-invokes-action); }
-.rae-edge--declares       { --e: var(--chakra-colors-relation-declares); --dash-on: 2; --dash-off: 3; }
+.pv-edge-port { fill: var(--e); stroke: var(--canvas, var(--chakra-colors-canvas-bg)); stroke-width: 2px; }
+.pv-edge--added .pv-edge-port { fill: var(--chakra-colors-diff-added-solid); }
+.pv-edge--removed .pv-edge-port { fill: var(--chakra-colors-diff-removed-solid); }
+.pv-edge--imports        { --e: var(--chakra-colors-relation-imports); }
+.pv-edge--imports-lazy   { --e: var(--chakra-colors-relation-imports); --dash-on: 4; --dash-off: 3; }
+.pv-edge--imports-type   { --e: var(--chakra-colors-relation-imports); --dash-on: 4; --dash-off: 3; opacity: 0.5; }
+.pv-edge--renders        { --e: var(--chakra-colors-relation-renders); }
+.pv-edge--usesHook       { --e: var(--chakra-colors-relation-uses-hook); }
+.pv-edge--usesType       { --e: var(--chakra-colors-relation-uses-type); }
+.pv-edge--navigates      { --e: var(--chakra-colors-relation-navigates); }
+.pv-edge--fetches        { --e: var(--chakra-colors-relation-fetches); --dash-on: 6; --dash-off: 3; }
+.pv-edge--revalidates    { --e: var(--chakra-colors-relation-revalidates); --dash-on: 1; --dash-off: 3; }
+.pv-edge--runsBefore     { --e: var(--chakra-colors-relation-runs-before); }
+.pv-edge--invalidates    { --e: var(--chakra-colors-relation-invalidates); --dash-on: 1; --dash-off: 3; }
+.pv-edge--routeFile      { --e: var(--chakra-colors-relation-route-file); --dash-on: 3; --dash-off: 3; }
+.pv-edge--invokes        { --e: var(--chakra-colors-relation-invokes); }
+.pv-edge--invokesAction  { --e: var(--chakra-colors-relation-invokes-action); }
+.pv-edge--declares       { --e: var(--chakra-colors-relation-declares); --dash-on: 2; --dash-off: 3; }
 /* Flowing relations (Settings → Animate relations; `data-animate` on the canvas): each kind its
    own pattern (set by the canvas only while at most 120 edges are drawn) — `--f1 --f2 [--f3 --f4]`, dash gap [dash gap] in px, stretched by `--ds` on long edges
    like the static dashes — moving source → target at its own speed `--fv` (px/s). Full detail only
    (below it edges are plain lines), still while the view moves (`data-moving`: panning repaints less),
    and never with reduced motion. Removed (diff) and merged edges stay as they are. */
-.rae-edge--renders        { --f1: 10; --f2: 6;  --fv: 48; }
-.rae-edge--imports        { --f1: 6;  --f2: 6;  --fv: 28; }
-.rae-edge--imports-lazy   { --f1: 3;  --f2: 6;  --fv: 20; }
-.rae-edge--imports-type   { --f1: 2;  --f2: 6;  --fv: 14; }
-.rae-edge--usesHook       { --f1: 0.5; --f2: 5; --fv: 16; }
-.rae-edge--usesType       { --f1: 1;  --f2: 4;  --fv: 10; }
-.rae-edge--invokes        { --f1: 10; --f2: 4;  --f3: 1; --f4: 4; --fv: 30; }
-.rae-edge--invokesAction  { --f1: 12; --f2: 3;  --f3: 1; --f4: 3; --fv: 40; }
-.rae-edge--navigates      { --f1: 8;  --f2: 4;  --f3: 1; --f4: 4; --fv: 24; }
-.rae-edge--fetches        { --f1: 14; --f2: 6;  --fv: 18; }
-.rae-edge--revalidates    { --f1: 1;  --f2: 3;  --fv: 12; }
-.rae-edge--invalidates    { --f1: 1;  --f2: 3;  --f3: 1; --f4: 8; --fv: 12; }
-.rae-edge--runsBefore     { --f1: 6;  --f2: 3;  --fv: 36; }
-.rae-edge--routeFile      { --f1: 3;  --f2: 3;  --fv: 20; }
-.rae-edge--declares       { --f1: 2;  --f2: 3;  --fv: 8; }
-.rae-canvas[data-animate][data-lod="full"] .react-flow__edge.rae-edge:not(.rae-edge--removed, .rae-edge--bundle) path.react-flow__edge-path {
+.pv-edge--renders        { --f1: 10; --f2: 6;  --fv: 48; }
+.pv-edge--imports        { --f1: 6;  --f2: 6;  --fv: 28; }
+.pv-edge--imports-lazy   { --f1: 3;  --f2: 6;  --fv: 20; }
+.pv-edge--imports-type   { --f1: 2;  --f2: 6;  --fv: 14; }
+.pv-edge--usesHook       { --f1: 0.5; --f2: 5; --fv: 16; }
+.pv-edge--usesType       { --f1: 1;  --f2: 4;  --fv: 10; }
+.pv-edge--invokes        { --f1: 10; --f2: 4;  --f3: 1; --f4: 4; --fv: 30; }
+.pv-edge--invokesAction  { --f1: 12; --f2: 3;  --f3: 1; --f4: 3; --fv: 40; }
+.pv-edge--navigates      { --f1: 8;  --f2: 4;  --f3: 1; --f4: 4; --fv: 24; }
+.pv-edge--fetches        { --f1: 14; --f2: 6;  --fv: 18; }
+.pv-edge--revalidates    { --f1: 1;  --f2: 3;  --fv: 12; }
+.pv-edge--invalidates    { --f1: 1;  --f2: 3;  --f3: 1; --f4: 8; --fv: 12; }
+.pv-edge--runsBefore     { --f1: 6;  --f2: 3;  --fv: 36; }
+.pv-edge--routeFile      { --f1: 3;  --f2: 3;  --fv: 20; }
+.pv-edge--declares       { --f1: 2;  --f2: 3;  --fv: 8; }
+.pv-canvas[data-animate][data-lod="full"] .react-flow__edge.pv-edge:not(.pv-edge--removed, .pv-edge--bundle) path.react-flow__edge-path {
   --fp: calc((var(--f1) + var(--f2) + var(--f3, var(--f1)) + var(--f4, var(--f2))) * var(--ds, 1));
   stroke-dasharray:
     calc(var(--f1) * var(--ds, 1) * 1px) calc(var(--f2) * var(--ds, 1) * 1px)
     calc(var(--f3, var(--f1)) * var(--ds, 1) * 1px) calc(var(--f4, var(--f2)) * var(--ds, 1) * 1px);
-  animation: rae-flow calc(var(--fp) / var(--fv) * 1s) linear infinite;
+  animation: pv-flow calc(var(--fp) / var(--fv) * 1s) linear infinite;
 }
-.rae-canvas[data-animate][data-lod="full"] .react-flow__edge.rae-edge--fetches path.react-flow__edge-path { --ew: 2.25px; }
-.rae-canvas[data-animate][data-moving] .react-flow__edge path.react-flow__edge-path { animation-play-state: paused; }
-@keyframes rae-flow {
+.pv-canvas[data-animate][data-lod="full"] .react-flow__edge.pv-edge--fetches path.react-flow__edge-path { --ew: 2.25px; }
+.pv-canvas[data-animate][data-moving] .react-flow__edge path.react-flow__edge-path { animation-play-state: paused; }
+@keyframes pv-flow {
   to { stroke-dashoffset: calc(var(--fp) * -1px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rae-canvas[data-animate] .react-flow__edge path.react-flow__edge-path { animation: none !important; }
+  .pv-canvas[data-animate] .react-flow__edge path.react-flow__edge-path { animation: none !important; }
 }
 /* The selection's edges keep their relation colour, drawn a touch heavier. */
-.react-flow__edge.rae-edge--related path.react-flow__edge-path { --ew: 2px; }
+.react-flow__edge.pv-edge--related path.react-flow__edge-path { --ew: 2px; }
 
 
 /* Relation labels: mono, in the relation's colour, on a patch of canvas so no line runs through.
    One line (relation, then its condition quietly): local placement leaves 32px between rows. */
-.rae-edge-label {
+.pv-edge-label {
   position: absolute;
   pointer-events: all;
   --e: var(--chakra-colors-relation-imports);
@@ -456,43 +456,43 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   text-overflow: ellipsis;
   cursor: help;
 }
-.rae-edge-label b { font-weight: 400; color: var(--e); }
-.rae-edge-label[data-hovered] { z-index: 1101; box-shadow: 0 0 0 1px var(--chakra-colors-border); }
-.rae-edge-label__when { color: var(--fg-subtle); }
-.rae-edge-label b[data-kind="renders"] { --e: var(--chakra-colors-relation-renders); }
-.rae-edge-label b[data-kind="usesHook"] { --e: var(--chakra-colors-relation-uses-hook); }
-.rae-edge-label b[data-kind="usesType"] { --e: var(--chakra-colors-relation-uses-type); }
-.rae-edge-label b[data-kind="navigates"] { --e: var(--chakra-colors-relation-navigates); }
-.rae-edge-label b[data-kind="fetches"] { --e: var(--chakra-colors-relation-fetches); }
-.rae-edge-label b[data-kind="revalidates"] { --e: var(--chakra-colors-relation-revalidates); }
-.rae-edge-label b[data-kind="runsBefore"] { --e: var(--chakra-colors-relation-runs-before); }
-.rae-edge-label b[data-kind="invalidates"] { --e: var(--chakra-colors-relation-invalidates); }
-.rae-edge-label b[data-kind="routeFile"], .rae-edge-label b[data-kind="routeChild"] { --e: var(--chakra-colors-relation-route-file); }
-.rae-edge-label b[data-kind="invokes"] { --e: var(--chakra-colors-relation-invokes); }
-.rae-edge-label b[data-kind="invokesAction"] { --e: var(--chakra-colors-relation-invokes-action); }
-.rae-edge-label b[data-kind="declares"] { --e: var(--chakra-colors-relation-declares); }
-.rae-edge-label[data-related] b { font-weight: 500; }
-.rae-canvas[data-selection] .rae-edge-label:not([data-related])::after { inset: 0; background: color-mix(in srgb, var(--canvas) 82%, transparent); }
+.pv-edge-label b { font-weight: 400; color: var(--e); }
+.pv-edge-label[data-hovered] { z-index: 1101; box-shadow: 0 0 0 1px var(--chakra-colors-border); }
+.pv-edge-label__when { color: var(--fg-subtle); }
+.pv-edge-label b[data-kind="renders"] { --e: var(--chakra-colors-relation-renders); }
+.pv-edge-label b[data-kind="usesHook"] { --e: var(--chakra-colors-relation-uses-hook); }
+.pv-edge-label b[data-kind="usesType"] { --e: var(--chakra-colors-relation-uses-type); }
+.pv-edge-label b[data-kind="navigates"] { --e: var(--chakra-colors-relation-navigates); }
+.pv-edge-label b[data-kind="fetches"] { --e: var(--chakra-colors-relation-fetches); }
+.pv-edge-label b[data-kind="revalidates"] { --e: var(--chakra-colors-relation-revalidates); }
+.pv-edge-label b[data-kind="runsBefore"] { --e: var(--chakra-colors-relation-runs-before); }
+.pv-edge-label b[data-kind="invalidates"] { --e: var(--chakra-colors-relation-invalidates); }
+.pv-edge-label b[data-kind="routeFile"], .pv-edge-label b[data-kind="routeChild"] { --e: var(--chakra-colors-relation-route-file); }
+.pv-edge-label b[data-kind="invokes"] { --e: var(--chakra-colors-relation-invokes); }
+.pv-edge-label b[data-kind="invokesAction"] { --e: var(--chakra-colors-relation-invokes-action); }
+.pv-edge-label b[data-kind="declares"] { --e: var(--chakra-colors-relation-declares); }
+.pv-edge-label[data-related] b { font-weight: 500; }
+.pv-canvas[data-selection] .pv-edge-label:not([data-related])::after { inset: 0; background: color-mix(in srgb, var(--canvas) 82%, transparent); }
 
 /* ---- canvas chrome: the status bar under the canvas (CanvasStatusBar), the minimap -------- */
 /* the canvas fills what the status bar leaves */
-.rae-canvas-shell { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
-.rae-canvas-shell > .rae-canvas { flex: 1; min-height: 0; height: auto; }
-.rae-canvas .react-flow__panel { margin: 12px; }
+.pv-canvas-shell { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
+.pv-canvas-shell > .pv-canvas { flex: 1; min-height: 0; height: auto; }
+.pv-canvas .react-flow__panel { margin: 12px; }
 /* the minimap (canvas/Minimap.tsx): the diagram on a <canvas>, the view a box whose shadow dims the rest */
-.rae-minimap {
+.pv-minimap {
   position: relative;
   border-radius: 4px;
   overflow: hidden;
   background: color-mix(in srgb, var(--panel) 72%, transparent);
   cursor: pointer;
   touch-action: none;
-  transition: opacity var(--rae-dur-popover) var(--rae-ease);
+  transition: opacity var(--pv-dur-popover) var(--pv-ease);
 }
 /* the whole diagram is on screen: nothing to navigate */
-.rae-minimap[data-fits] { opacity: 0; pointer-events: none; }
-.rae-minimap canvas { display: block; }
-.rae-minimap__view {
+.pv-minimap[data-fits] { opacity: 0; pointer-events: none; }
+.pv-minimap canvas { display: block; }
+.pv-minimap__view {
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--sel) 60%, transparent);
   border-radius: 2px;
@@ -501,26 +501,26 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
 }
 
 /* ---- cursors: what a press would do ---------------------------------------------------- */
-.rae-canvas .react-flow__pane { cursor: grab; }
-.rae-canvas .react-flow__pane.dragging { cursor: grabbing; }
-.rae-canvas .react-flow__node-card { cursor: grab; }                 /* drag to move, click to select */
-.rae-canvas .react-flow__node-card:not(.draggable) { cursor: pointer; } /* a file's only element: auto-placed, click only */
-.rae-canvas .rae-frame__header { cursor: grab; }                      /* frames move by their header */
-.rae-canvas .rae-frame__room { cursor: grab; }                        /* the room pans, like the canvas */
-.rae-canvas .rae-frame__room[data-panning] { cursor: grabbing; }
-.rae-canvas .rae-icon-btn:not(:disabled) { cursor: pointer; }
-.rae-canvas .rae-icon-btn:disabled { cursor: not-allowed; }
-.rae-canvas[data-boxing] .react-flow__pane,
-.rae-canvas[data-boxing] .rae-frame__room { cursor: crosshair; }      /* Shift + drag: a selection box */
-.rae-canvas[data-adding] .react-flow__node-card,
-.rae-canvas[data-adding] .rae-frame__header { cursor: copy; }        /* ⌘ / Ctrl / Shift held: click adds to the selection */
-.rae-canvas[data-dragging],
-.rae-canvas[data-dragging] * { cursor: grabbing !important; }
-.rae-canvas[data-dragging][data-refused-drop],
-.rae-canvas[data-dragging][data-refused-drop] * { cursor: not-allowed !important; } /* it won't go in there */
+.pv-canvas .react-flow__pane { cursor: grab; }
+.pv-canvas .react-flow__pane.dragging { cursor: grabbing; }
+.pv-canvas .react-flow__node-card { cursor: grab; }                 /* drag to move, click to select */
+.pv-canvas .react-flow__node-card:not(.draggable) { cursor: pointer; } /* a file's only element: auto-placed, click only */
+.pv-canvas .pv-frame__header { cursor: grab; }                      /* frames move by their header */
+.pv-canvas .pv-frame__room { cursor: grab; }                        /* the room pans, like the canvas */
+.pv-canvas .pv-frame__room[data-panning] { cursor: grabbing; }
+.pv-canvas .pv-icon-btn:not(:disabled) { cursor: pointer; }
+.pv-canvas .pv-icon-btn:disabled { cursor: not-allowed; }
+.pv-canvas[data-boxing] .react-flow__pane,
+.pv-canvas[data-boxing] .pv-frame__room { cursor: crosshair; }      /* Shift + drag: a selection box */
+.pv-canvas[data-adding] .react-flow__node-card,
+.pv-canvas[data-adding] .pv-frame__header { cursor: copy; }        /* ⌘ / Ctrl / Shift held: click adds to the selection */
+.pv-canvas[data-dragging],
+.pv-canvas[data-dragging] * { cursor: grabbing !important; }
+.pv-canvas[data-dragging][data-refused-drop],
+.pv-canvas[data-dragging][data-refused-drop] * { cursor: not-allowed !important; } /* it won't go in there */
 
 /* ---- node tooltip (one for the whole canvas): same language as the details panel -------- */
-.rae-tip {
+.pv-tip {
   position: fixed;
   z-index: 1500;
   /* hoverable: the pointer on it keeps it open (Canvas), its code scrolls and selects */
@@ -533,10 +533,10 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   border-radius: 8px;
   box-shadow: 0 12px 24px -8px rgb(0 0 0 / 0.6);
   font: 13px/1.45 var(--chakra-fonts-body);
-  animation: rae-tip-in var(--rae-dur-popover) ease-out;
+  animation: pv-tip-in var(--pv-dur-popover) ease-out;
 }
 /* a type name's declaration, hovered in the tooltip (portalled to the body) */
-.rae-typecard {
+.pv-typecard {
   position: fixed;
   z-index: 1600;
   pointer-events: none;
@@ -547,19 +547,19 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   padding: 8px 10px;
   font: 11.5px/18px var(--chakra-fonts-mono);
 }
-.rae-typecard__head { font: 11px/16px var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); margin-bottom: 4px; }
-.rae-tip .rae-tok--link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.rae-tip .rae-tok--link:hover { text-decoration-style: solid; }
-@keyframes rae-tip-in {
+.pv-typecard__head { font: 11px/16px var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); margin-bottom: 4px; }
+.pv-tip .pv-tok--link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.pv-tip .pv-tok--link:hover { text-decoration-style: solid; }
+@keyframes pv-tip-in {
   from { opacity: 0; translate: 0 4px; }
   to { opacity: 1; translate: 0 0; }
 }
-.rae-tip__head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
-.rae-tip__tile svg { width: 17px; height: 17px; }
-.rae-tip__titles { min-width: 0; }
-.rae-tip__title { font-weight: 600; font-size: 15px; line-height: 20px; }
-.rae-tip__caption { color: var(--k-fg); font-size: 12px; line-height: 16px; }
-.rae-tip__path {
+.pv-tip__head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
+.pv-tip__tile svg { width: 17px; height: 17px; }
+.pv-tip__titles { min-width: 0; }
+.pv-tip__title { font-weight: 600; font-size: 15px; line-height: 20px; }
+.pv-tip__caption { color: var(--k-fg); font-size: 12px; line-height: 16px; }
+.pv-tip__path {
   margin: 8px 14px 0;
   font: 11px/1.5 var(--chakra-fonts-mono);
   color: var(--chakra-colors-fg-muted);
@@ -567,22 +567,22 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rae-tip__body { padding: 2px 14px 12px; }
-.rae-tip__section { margin-top: 9px; }
-.rae-tip__label { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--chakra-colors-kind-module-fg); margin-bottom: 4px; }
-.rae-tip__code {
+.pv-tip__body { padding: 2px 14px 12px; }
+.pv-tip__section { margin-top: 9px; }
+.pv-tip__label { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--chakra-colors-kind-module-fg); margin-bottom: 4px; }
+.pv-tip__code {
   font: 12.5px/20px var(--chakra-fonts-mono);
   background: var(--chakra-colors-syntax-bg);
   border: 1px solid var(--chakra-colors-border-muted);
   border-radius: 6px;
   padding: 6px 10px;
 }
-.rae-tip__code > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-tip__empty { color: var(--chakra-colors-fg-subtle); font-size: 11.5px; }
-.rae-tip__foot { margin-top: 9px; color: var(--chakra-colors-fg-subtle); font-size: 11px; }
-.rae-tip__more { font-size: 11px; color: var(--chakra-colors-fg-subtle); }
-.rae-tip__chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.rae-tip__chip {
+.pv-tip__code > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-tip__empty { color: var(--chakra-colors-fg-subtle); font-size: 11.5px; }
+.pv-tip__foot { margin-top: 9px; color: var(--chakra-colors-fg-subtle); font-size: 11px; }
+.pv-tip__more { font-size: 11px; color: var(--chakra-colors-fg-subtle); }
+.pv-tip__chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pv-tip__chip {
   display: inline-flex;
   align-items: center;
   height: 20px;
@@ -592,12 +592,12 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   color: color-mix(in oklab, var(--c) 70%, var(--chakra-colors-fg));
   background: color-mix(in oklab, var(--c) 16%, var(--chakra-colors-panel-bg));
 }
-/* code tokens (.rae-tok--*): syntax.css, shared with the details panel and the code diff */
+/* code tokens (.pv-tok--*): syntax.css, shared with the details panel and the code diff */
 
 /* What a file declares that isn't drawn: one more row at the foot of a file's list ("+ 3 more", in
    the room layout.ts FILE_PADDING_MORE leaves) or of a lone file's card ("+ show all", the card a
    row taller: cardHeightOf). A click adds them all. */
-.rae-contains {
+.pv-contains {
   all: unset;
   box-sizing: border-box;
   position: absolute;
@@ -616,28 +616,28 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   cursor: pointer;
 }
 /* in a card: the row is the card's foot, its body keeps the card's usual height above it */
-.rae-card .rae-contains { bottom: 0; border-radius: 0 0 8px 8px; }
-.rae-card[data-more] > .rae-card__body { height: 52px; }
-.rae-contains:hover { color: var(--fg); background: var(--chakra-colors-bg-muted); }
-.rae-contains:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1px; }
+.pv-card .pv-contains { bottom: 0; border-radius: 0 0 8px 8px; }
+.pv-card[data-more] > .pv-card__body { height: 52px; }
+.pv-contains:hover { color: var(--fg); background: var(--chakra-colors-bg-muted); }
+.pv-contains:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1px; }
 
 /* An imported project file that doesn't exist: faded, dashed outline */
-.rae-card[data-missing] .rae-card__body { opacity: 0.6; }
+.pv-card[data-missing] .pv-card__body { opacity: 0.6; }
 
 /* type definitions in the node tooltip: keep the source layout */
-.rae-tip__pre { white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 260px; overflow: hidden; }
+.pv-tip__pre { white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 260px; overflow: hidden; }
 
 /* route rendering, as `next build` labels it (◐ Partial, ○ Static…) */
-.rae-chip[data-render] { --c: var(--chakra-colors-kind-route-fg); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 35%, transparent); font-variant-numeric: tabular-nums; }
-.rae-chip[data-render="static"] { --c: var(--chakra-colors-kind-type-fg); }
-.rae-chip[data-render="ssg"] { --c: var(--chakra-colors-kind-function-fg); }
-.rae-chip[data-render="dynamic"] { --c: var(--chakra-colors-kind-server-action-fg); }
-.rae-chip[data-render="ppr"] { --c: var(--chakra-colors-kind-route-fg); }
-.rae-chip[data-render="blocking"] { --c: var(--chakra-colors-relation-runs-before); }
-.rae-chip[data-cache] { --c: var(--chakra-colors-kind-hook-fg); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 35%, transparent); }
+.pv-chip[data-render] { --c: var(--chakra-colors-kind-route-fg); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 35%, transparent); font-variant-numeric: tabular-nums; }
+.pv-chip[data-render="static"] { --c: var(--chakra-colors-kind-type-fg); }
+.pv-chip[data-render="ssg"] { --c: var(--chakra-colors-kind-function-fg); }
+.pv-chip[data-render="dynamic"] { --c: var(--chakra-colors-kind-server-action-fg); }
+.pv-chip[data-render="ppr"] { --c: var(--chakra-colors-kind-route-fg); }
+.pv-chip[data-render="blocking"] { --c: var(--chakra-colors-relation-runs-before); }
+.pv-chip[data-cache] { --c: var(--chakra-colors-kind-hook-fg); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 35%, transparent); }
 
 /* Shift + drag: the selection box */
-.rae-marquee {
+.pv-marquee {
   position: absolute;
   z-index: 1200;
   pointer-events: none;
@@ -647,20 +647,20 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
 }
 
 /* ---- diff mode: added (green), changed (amber), removed (red ghosts); selection stays blue ---- */
-.rae-card[data-change], .rae-frame[data-change] { --d: var(--chakra-colors-diff-changed-solid); --d-bg: var(--chakra-colors-diff-changed-subtle); }
-.rae-card[data-change="added"], .rae-frame[data-change="added"] { --d: var(--chakra-colors-diff-added-solid); --d-bg: var(--chakra-colors-diff-added-subtle); }
-.rae-card[data-change="removed"], .rae-frame[data-change="removed"] { --d: var(--chakra-colors-diff-removed-solid); --d-bg: var(--chakra-colors-diff-removed-subtle); }
-.react-flow__node:not(.selected) .rae-card[data-change] { border: 1.5px solid var(--d); }
-.react-flow__node:not(.selected) .rae-frame[data-change] { border-color: var(--d); border-width: 1.5px; }
+.pv-card[data-change], .pv-frame[data-change] { --d: var(--chakra-colors-diff-changed-solid); --d-bg: var(--chakra-colors-diff-changed-subtle); }
+.pv-card[data-change="added"], .pv-frame[data-change="added"] { --d: var(--chakra-colors-diff-added-solid); --d-bg: var(--chakra-colors-diff-added-subtle); }
+.pv-card[data-change="removed"], .pv-frame[data-change="removed"] { --d: var(--chakra-colors-diff-removed-solid); --d-bg: var(--chakra-colors-diff-removed-subtle); }
+.react-flow__node:not(.selected) .pv-card[data-change] { border: 1.5px solid var(--d); }
+.react-flow__node:not(.selected) .pv-frame[data-change] { border-color: var(--d); border-width: 1.5px; }
 /* added green, removed red: the fill stays when hovered or selected (the outline says those) */
-.react-flow__node .rae-card[data-change="added"] { background-color: color-mix(in oklab, var(--d-bg) 55%, var(--chakra-colors-card-bg)); }
+.react-flow__node .pv-card[data-change="added"] { background-color: color-mix(in oklab, var(--d-bg) 55%, var(--chakra-colors-card-bg)); }
 /* removed: stronger, the ghost veil over it lightens it again */
-.react-flow__node .rae-card[data-change="removed"] { background-color: color-mix(in oklab, var(--d) 16%, var(--d-bg)); }
+.react-flow__node .pv-card[data-change="removed"] { background-color: color-mix(in oklab, var(--d) 16%, var(--d-bg)); }
 /* removed: a ghost of what the base had */
-.react-flow__node:not(.selected) .rae-card[data-change="removed"],
-.react-flow__node:not(.selected) .rae-frame[data-change="removed"] { border-style: dashed; }
+.react-flow__node:not(.selected) .pv-card[data-change="removed"],
+.react-flow__node:not(.selected) .pv-frame[data-change="removed"] { border-style: dashed; }
 /* its contents dimmed under a veil (not `opacity`: WebKit would rasterise it blurry, see the selection fade) */
-.rae-card[data-change="removed"]::before, .rae-frame[data-change="removed"]::before {
+.pv-card[data-change="removed"]::before, .pv-frame[data-change="removed"]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -669,12 +669,12 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   pointer-events: none;
   z-index: 2; /* over the body (1), under the letter and actions (2, later in the box) */
 }
-.react-flow__node:not(.selected) .rae-card[data-kind="component"][data-change] { --tag-line: var(--d); --tag-width: 1.5px; }
-.react-flow__node:not(.selected) .rae-card[data-kind="component"][data-change="removed"] { --tag-dash: 4 3; }
-.react-flow__node .rae-card[data-kind="component"][data-change="added"] { --tag-fill: color-mix(in oklab, var(--d-bg) 55%, var(--chakra-colors-card-bg)); }
-.react-flow__node .rae-card[data-kind="component"][data-change="removed"] { --tag-fill: color-mix(in oklab, var(--d) 16%, var(--d-bg)); }
+.react-flow__node:not(.selected) .pv-card[data-kind="component"][data-change] { --tag-line: var(--d); --tag-width: 1.5px; }
+.react-flow__node:not(.selected) .pv-card[data-kind="component"][data-change="removed"] { --tag-dash: 4 3; }
+.react-flow__node .pv-card[data-kind="component"][data-change="added"] { --tag-fill: color-mix(in oklab, var(--d-bg) 55%, var(--chakra-colors-card-bg)); }
+.react-flow__node .pv-card[data-kind="component"][data-change="removed"] { --tag-fill: color-mix(in oklab, var(--d) 16%, var(--d-bg)); }
 /* the A / M / D letter on the top-left corner */
-.rae-change {
+.pv-change {
   position: absolute;
   top: -8px;
   left: -8px;
@@ -690,30 +690,30 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   background: var(--chakra-colors-diff-changed-solid);
   pointer-events: auto;
 }
-.rae-change[data-change="added"] { background: var(--chakra-colors-diff-added-solid); }
-.rae-change[data-change="removed"] { background: var(--chakra-colors-diff-removed-solid); }
+.pv-change[data-change="added"] { background: var(--chakra-colors-diff-added-solid); }
+.pv-change[data-change="removed"] { background: var(--chakra-colors-diff-removed-solid); }
 /* relations: new ones green and thicker, gone ones red and dashed */
-.react-flow__edge.rae-edge--added path.react-flow__edge-path { stroke: var(--chakra-colors-diff-added-solid); stroke-width: 2px; }
-.react-flow__edge.rae-edge--removed path.react-flow__edge-path { stroke: var(--chakra-colors-diff-removed-solid); stroke-dasharray: 5 4; opacity: 0.7; }
-.rae-edge-label b[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-edge-label b[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
+.react-flow__edge.pv-edge--added path.react-flow__edge-path { stroke: var(--chakra-colors-diff-added-solid); stroke-width: 2px; }
+.react-flow__edge.pv-edge--removed path.react-flow__edge-path { stroke: var(--chakra-colors-diff-removed-solid); stroke-dasharray: 5 4; opacity: 0.7; }
+.pv-edge-label b[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-edge-label b[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
 
 /* ---- level of detail (lod.ts: data-lod on the canvas, from the zoom) ----------------------
    Below full: names only, edges plain. Dashed edges were most of the raster cost when panning a
    big diagram (e2e/bench.ts: 4 fps at 0.5× with dashes, 60 without); arrows and labels are gone too
    (ConditionEdge), and a faded edge is a mixed colour, not `opacity` (a layer of its own). */
-.rae-canvas:not([data-lod="full"]) .react-flow__edge.rae-edge path.react-flow__edge-path { stroke-dasharray: none; }
-.rae-canvas[data-selection]:not([data-lod="full"]) .react-flow__edge:not(.rae-edge--related) { opacity: 1; }
-.rae-canvas[data-selection]:not([data-lod="full"]) .react-flow__edge.rae-edge:not(.rae-edge--related) path.react-flow__edge-path {
+.pv-canvas:not([data-lod="full"]) .react-flow__edge.pv-edge path.react-flow__edge-path { stroke-dasharray: none; }
+.pv-canvas[data-selection]:not([data-lod="full"]) .react-flow__edge:not(.pv-edge--related) { opacity: 1; }
+.pv-canvas[data-selection]:not([data-lod="full"]) .react-flow__edge.pv-edge:not(.pv-edge--related) path.react-flow__edge-path {
   stroke: color-mix(in srgb, var(--e) 18%, var(--canvas));
 }
-.rae-canvas[data-lod="compact"] .rae-card .rae-name { font-size: 20px; line-height: 24px; }
-.rae-canvas[data-lod="compact"] .rae-frame__title .rae-name { font-size: 17px; }
-.rae-canvas[data-lod="compact"] .rae-frame__header .rae-sub { display: none; }
+.pv-canvas[data-lod="compact"] .pv-card .pv-name { font-size: 20px; line-height: 24px; }
+.pv-canvas[data-lod="compact"] .pv-frame__title .pv-name { font-size: 17px; }
+.pv-canvas[data-lod="compact"] .pv-frame__header .pv-sub { display: none; }
 
 /* Overview: cards keep the background and outline they have at any zoom, with a large name; frames
    keep a large title. Edges keep one screen pixel whatever the zoom, so they read as lines, not a haze. */
-.rae-card__big {
+.pv-card__big {
   position: relative;
   z-index: 1;
   padding: 0 16px;
@@ -723,17 +723,17 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rae-canvas:is([data-lod="overview"], [data-lod="far"]) .rae-frame__header .rae-icon,
-.rae-canvas:is([data-lod="overview"], [data-lod="far"]) .rae-frame__header .rae-sub { display: none; }
-.rae-canvas:is([data-lod="overview"], [data-lod="far"]) .rae-frame__title .rae-name { font-size: 26px; line-height: 34px; font-weight: 600; }
-.rae-canvas:is([data-lod="overview"], [data-lod="far"]) .react-flow__edge.rae-edge path.react-flow__edge-path { vector-effect: non-scaling-stroke; --ew: 1px; }
-.rae-canvas:is([data-lod="overview"], [data-lod="far"]) .react-flow__edge.rae-edge--related path.react-flow__edge-path { --ew: 2px; }
+.pv-canvas:is([data-lod="overview"], [data-lod="far"]) .pv-frame__header .pv-icon,
+.pv-canvas:is([data-lod="overview"], [data-lod="far"]) .pv-frame__header .pv-sub { display: none; }
+.pv-canvas:is([data-lod="overview"], [data-lod="far"]) .pv-frame__title .pv-name { font-size: 26px; line-height: 34px; font-weight: 600; }
+.pv-canvas:is([data-lod="overview"], [data-lod="far"]) .react-flow__edge.pv-edge path.react-flow__edge-path { vector-effect: non-scaling-stroke; --ew: 1px; }
+.pv-canvas:is([data-lod="overview"], [data-lod="far"]) .react-flow__edge.pv-edge--related path.react-flow__edge-path { --ew: 2px; }
 
 /* Collapsed frames (overview / far, graph/collapse.ts): one block, its title sized to the block
    (container units), how many it holds under it. Selected and dragged anywhere. */
-.rae-frame[data-collapsed] { background: var(--chakra-colors-card-bg); border-width: 1.5px; }
-.rae-frame[data-collapsed][data-kind="folder"] { background: var(--chakra-colors-bg-subtle); }
-.rae-frame__block {
+.pv-frame[data-collapsed] { background: var(--chakra-colors-card-bg); border-width: 1.5px; }
+.pv-frame[data-collapsed][data-kind="folder"] { background: var(--chakra-colors-bg-subtle); }
+.pv-frame__block {
   flex: 1;
   min-height: 0;
   container-type: size;
@@ -745,7 +745,7 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   cursor: grab;
   overflow: hidden;
 }
-.rae-frame__block-title {
+.pv-frame__block-title {
   font: 600 clamp(24px, min(9cqw, 32cqh), 400px) / 1.15 var(--chakra-fonts-mono);
   color: var(--fg);
   overflow: hidden;
@@ -754,37 +754,37 @@ html[data-palette="tinted"] .rae-card:where(:not([data-kind="type"], [data-kind=
   direction: rtl; /* a long path keeps its end (the file name) */
   text-align: left;
 }
-.rae-frame__block-count { font: clamp(18px, min(5cqw, 18cqh), 240px) / 1.2 var(--chakra-fonts-body); color: var(--fg-subtle); }
-.react-flow__node:hover > .rae-frame[data-collapsed] { border-color: var(--chakra-colors-border-emphasized); }
+.pv-frame__block-count { font: clamp(18px, min(5cqw, 18cqh), 240px) / 1.2 var(--chakra-fonts-body); color: var(--fg-subtle); }
+.react-flow__node:hover > .pv-frame[data-collapsed] { border-color: var(--chakra-colors-border-emphasized); }
 /* Far out, a small block's title is a pixel or two on screen, and painting hundreds of them was most
    of a pan's cost in WebKit (23 → 48 fps): only blocks big enough to read keep a title (the
    native tooltip still names every block). */
-.rae-canvas[data-lod="far"] .rae-frame__block-count,
-.rae-canvas[data-lod="far"] .rae-frame__block-title { display: none; }
+.pv-canvas[data-lod="far"] .pv-frame__block-count,
+.pv-canvas[data-lod="far"] .pv-frame__block-title { display: none; }
 @container (min-width: 1200px) {
-  .rae-canvas[data-lod="far"] .rae-frame__block-title { display: block; }
+  .pv-canvas[data-lod="far"] .pv-frame__block-title { display: block; }
 }
 /* far out a border is a fraction of a pixel: blocks read by their fill */
-.rae-canvas[data-lod="far"] .rae-frame[data-collapsed] { background: var(--chakra-colors-bg-emphasized); }
+.pv-canvas[data-lod="far"] .pv-frame[data-collapsed] { background: var(--chakra-colors-bg-emphasized); }
 
 /* An element a Claude edit just added (store.appearing): it fades in where it lands, its relations
    just after it. APPEAR_MS (store.ts) covers it (motion `relayout`). */
-@keyframes rae-appear-in {
+@keyframes pv-appear-in {
   from { opacity: 0; transform: scale(0.96); }
 }
-@keyframes rae-appear-fade {
+@keyframes pv-appear-fade {
   from { opacity: 0; }
 }
-.react-flow__node.rae-appear > :is(.rae-card, .rae-frame) {
-  animation: rae-appear-in var(--rae-dur-relayout) var(--rae-ease) both;
+.react-flow__node.pv-appear > :is(.pv-card, .pv-frame) {
+  animation: pv-appear-in var(--pv-dur-relayout) var(--pv-ease) both;
   transform-origin: center;
 }
-.react-flow__edge.rae-appear {
-  animation: rae-appear-fade var(--rae-dur-panel) ease-out var(--rae-dur-hover) both;
+.react-flow__edge.pv-appear {
+  animation: pv-appear-fade var(--pv-dur-panel) ease-out var(--pv-dur-hover) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .react-flow__node.rae-appear > :is(.rae-card, .rae-frame),
-  .react-flow__edge.rae-appear { animation: none; }
+  .react-flow__node.pv-appear > :is(.pv-card, .pv-frame),
+  .react-flow__edge.pv-appear { animation: none; }
 }
 
 /* The file Claude is editing now (Follow Claude, data.ai): a static dashed outline on its file card

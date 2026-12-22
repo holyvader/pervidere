@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { affectsScan, watchProject } from "../src/watch.ts";
 
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "rae-watch-")));
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-watch-")));
 mkdirSync(join(dir, "src"), { recursive: true });
 mkdirSync(join(dir, "node_modules", "x"), { recursive: true });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -91,7 +91,7 @@ describe("a replaced file is still watched (git checkout, Discard, an atomic sav
       import { tmpdir } from "node:os";
       import { join } from "node:path";
       const { watchProject } = await import(${JSON.stringify(join(import.meta.dir, "../src/watch.ts"))});
-      const root = mkdtempSync(join(tmpdir(), "rae-watch-node-"));
+      const root = mkdtempSync(join(tmpdir(), "pv-watch-node-"));
       mkdirSync(join(root, "src"));
       writeFileSync(join(root, "src", "R.tsx"), "export const R = 0;\\n");
       const batches = [];

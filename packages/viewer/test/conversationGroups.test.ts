@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { Snapshot, SnapshotDiff } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { activityMenu, fileBadgeMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
 import { type AgentItem, drainQueue, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { activitySummary, conversationEntries, turnFiles } from "../src/lib/conversationGroups.ts";

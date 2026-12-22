@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconProjects } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconProjects } from "@pervidere/design-system/icons";
 import { useMemo } from "react";
 import { useClaudeTabStates, workspaceLabels } from "../../lib/openProjects.ts";
 import { labelOf } from "../../lib/projectLabels.ts";

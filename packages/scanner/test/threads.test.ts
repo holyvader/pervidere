@@ -30,12 +30,12 @@ const events = async (req: Parameters<typeof runAgent>[0]) => {
 const texts = (ev: AgentEvent[]) => ev.flatMap((e) => (e.type === "text" ? [e.text] : e.type === "error" ? [`error: ${e.message}`] : []));
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-threads-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-threads-")));
   ctx = { threadsRoot: join(tmp, "threads"), dataDir: join(tmp, "data"), running: threadRunning, workingIn: (d) => !!agentRunning(d) };
-  process.env.RAE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_FAKE_AGENT = "1";
 });
 afterAll(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -244,7 +244,7 @@ describe("threads: worktrees (F2.1)", () => {
     // dev: each data folder its own threads folder (S1)
     expect(threadsRootFor("/a/data", false, {})).not.toBe(threadsRootFor("/b/data", false, {}));
     expect(threadsRootFor("/a/data", true, {})).toBe("/a/data/threads");
-    expect(threadsRootFor("/a/data", false, { RAE_THREADS_DIR: "/x" })).toBe("/x");
+    expect(threadsRootFor("/a/data", false, { PERVIDERE_THREADS_DIR: "/x" })).toBe("/x");
   });
 
   test("F2.1 an altered record never gets a non-rae/ branch deleted: the branch comes from the marker and must be rae/", async () => {

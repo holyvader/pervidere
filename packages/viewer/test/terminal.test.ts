@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { TerminalInfo } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { TerminalInfo } from "@pervidere/schema";
 import { terminalAreaMenu, type TerminalActions, terminalMenu, terminalTabMenu } from "../src/components/terminal/terminalMenus.tsx";
 import { activeOf, onOutput, onTerminalEvent, terminalNames, useTerminals } from "../src/lib/terminal.ts";
 import { linksIn, terminalKey, terminalTheme } from "../src/lib/terminalView.ts";

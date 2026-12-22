@@ -1,4 +1,4 @@
-import { allThemes, Box, Button, ColorField, Flex, Text, textPx, useAppThemes } from "@rae/design-system";
+import { allThemes, Box, Button, ColorField, Flex, Text, textPx, useAppThemes } from "@pervidere/design-system";
 import { useEffect, useRef, useState } from "react";
 import { EDITOR_TOKENS, type EditorLanguage, type EditorThemeChoice, type EditorToken, editorThemeFor, resetEditorTokens, setEditorToken, tokenColor, tokenFace, type TokenStyle } from "../../lib/editorThemes.ts";
 
@@ -18,10 +18,10 @@ export function EditorPreview({ lang, appColours }: { lang: EditorLanguage; /** 
     };
   }, [lang]);
   return (
-    <pre className="rae-editor-preview" data-rae-lang={appColours ? undefined : lang} aria-label={`Preview of ${lang} code`}>
+    <pre className="pv-editor-preview" data-pv-lang={appColours ? undefined : lang} aria-label={`Preview of ${lang} code`}>
       {lines?.map((line, i) => (
-        <div key={i} className="rae-editor-preview__line">
-          <span className="rae-editor-preview__no">{i + 1}</span>
+        <div key={i} className="pv-editor-preview__line">
+          <span className="pv-editor-preview__no">{i + 1}</span>
           <span>
             {line.length ? line.map((r, j) => (r.cls ? <span key={j} className={r.cls}>{r.text}</span> : r.text)) : " "}
           </span>

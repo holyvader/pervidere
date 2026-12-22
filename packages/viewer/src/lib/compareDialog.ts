@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { buildIndex, type GraphIndex } from "../graph/relations.ts";
 import { fetchSnapshot, type ScanSettings } from "./api.ts";
@@ -155,5 +155,5 @@ export function refreshComparison() {
 }
 
 /** Opens the top bar's Compare list (the palette's command). */
-export const OPEN_COMPARE_EVENT = "rae:open-compare";
+export const OPEN_COMPARE_EVENT = "pv:open-compare";
 export const openCompareList = () => window.dispatchEvent(new Event(OPEN_COMPARE_EVENT));

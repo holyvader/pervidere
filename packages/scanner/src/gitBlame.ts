@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { GitBlame, GitBlameCommit, GitBlameOrigin, GitRequest } from "@rae/schema";
+import type { GitBlame, GitBlameCommit, GitBlameOrigin, GitRequest } from "@pervidere/schema";
 import { git, GIT_MISSING, gitPath, readOnlyGit, repoOf, repoRootOf } from "./git.ts";
 import { remoteRepo } from "./hostCli.ts";
 import { repoPath } from "./gitLog.ts";

@@ -26,11 +26,11 @@ export function Greeting({ user }: Props) {
   less: { file: "app.less", code: `// the page's card\n@gap: 8px;\n.card {\n  padding: @gap;\n  .rounded(4px);\n}` },
 };
 
-/** A sample as lines of runs, each with its `rae-hl-*` class (styled once, by the editor's own rules). */
+/** A sample as lines of runs, each with its `pv-hl-*` class (styled once, by the editor's own rules). */
 export function highlightLines(lang: EditorLanguage): { text: string; cls: string }[][] {
-  if (!document.getElementById("rae-hl-classes")) {
+  if (!document.getElementById("pv-hl-classes")) {
     const style = document.createElement("style");
-    style.id = "rae-hl-classes";
+    style.id = "pv-hl-classes";
     style.textContent = highlightClassesCss;
     document.head.appendChild(style);
   }
@@ -52,7 +52,7 @@ export function highlightLines(lang: EditorLanguage): { text: string; cls: strin
       if (m.to <= at || m.from >= end) continue;
       if (m.from > at) lines[lines.length - 1]!.push({ text: code.slice(at, m.from), cls });
       const stop = Math.min(m.to, end);
-      lines[lines.length - 1]!.push({ text: code.slice(Math.max(m.from, at), stop), cls: `${cls} rae-sx-${m.kind}`.trim() });
+      lines[lines.length - 1]!.push({ text: code.slice(Math.max(m.from, at), stop), cls: `${cls} pv-sx-${m.kind}`.trim() });
       at = stop;
     }
     if (at < end) lines[lines.length - 1]!.push({ text: code.slice(at, end), cls });

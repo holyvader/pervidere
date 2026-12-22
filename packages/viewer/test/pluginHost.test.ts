@@ -111,7 +111,7 @@ describe("the sandbox's markup (F7.6, A4, A6)", () => {
     const a = frameAttributes("word-count");
     expect(a.sandbox).toBe("allow-scripts");
     expect("hidden" in a).toBe(true);
-    expect(a["data-rae-plugin"]).toBe("word-count");
+    expect(a["data-pv-plugin"]).toBe("word-count");
     expect("allow" in a).toBe(false);
     expect("src" in a).toBe(false);
   });

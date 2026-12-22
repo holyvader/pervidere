@@ -2,19 +2,19 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestRunEvent, TestRunSummary } from "@rae/schema/tests";
+import type { TestRunEvent, TestRunSummary } from "@pervidere/schema/tests";
 import { fakeConfig, fakeTestsOn } from "../src/fakeTests.ts";
 import { testsRequest } from "../src/tests.ts";
 import { followTestRun, runDirOf, startTestRun, stopAllTestRuns } from "../src/testsRun.ts";
 
 /*
- * F0: the fake runner harness. RAE_FAKE_TESTS exactly "1"; a real child process through the same
+ * F0: the fake runner harness. PERVIDERE_FAKE_TESTS exactly "1"; a real child process through the same
  * spawn / progress / stop code as vitest; deterministic per marker (packages/fixtures/tests-app).
  */
 const fixture = join(import.meta.dir, "../../fixtures/tests-app");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-harness-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-harness-")));
 const root = join(tmp, "proj");
-const env = { ...process.env, RAE_FAKE_TESTS: "1" };
+const env = { ...process.env, PERVIDERE_FAKE_TESTS: "1" };
 const ctx = { knownRoot: (d: string) => d === root, env };
 
 beforeAll(() => cpSync(fixture, root, { recursive: true }));
@@ -40,13 +40,13 @@ const tests = (events: TestRunEvent[]) => events.flatMap((e) => (e.type === "tes
 
 describe("F0 the flag", () => {
   test("only exactly \"1\" turns it on", () => {
-    expect(fakeTestsOn({ RAE_FAKE_TESTS: "1" })).toBe(true);
-    for (const v of ["0", "true", "yes", " 1", "1 ", "", undefined]) expect(fakeTestsOn({ RAE_FAKE_TESTS: v })).toBe(false);
+    expect(fakeTestsOn({ PERVIDERE_FAKE_TESTS: "1" })).toBe(true);
+    for (const v of ["0", "true", "yes", " 1", "1 ", "", undefined]) expect(fakeTestsOn({ PERVIDERE_FAKE_TESTS: v })).toBe(false);
   });
-  test("rae-fake.json is read only with the flag on", () => {
+  test("pv-fake.json is read only with the flag on", () => {
     const shop = join(fixture, "packages/shop");
     expect(fakeConfig(shop, {})).toBeUndefined();
-    expect(fakeConfig(shop, { RAE_FAKE_TESTS: "1" })).toEqual({ coverage: "coverage.fake.json", debugEntry: "src/debug-me.mjs" });
+    expect(fakeConfig(shop, { PERVIDERE_FAKE_TESTS: "1" })).toEqual({ coverage: "coverage.fake.json", debugEntry: "src/debug-me.mjs" });
   });
   test("without the flag the fake packages are not runner fake", async () => {
     const r = await testsRequest("", "GET", new URLSearchParams({ path: root, refresh: "1" }), "", undefined, { knownRoot: ctx.knownRoot, env: {} });
@@ -124,17 +124,17 @@ describe("F0 the markers", () => {
     expect(end.endedAt! - end.startedAt).toBeLessThan(1500);
   });
 
-  test("the child's env has no RAE_* of the server (A17)", async () => {
+  test("the child's env has no PERVIDERE_* of the server (A17)", async () => {
     const files = ["packages/shop/src/checkout.test.ts"];
-    process.env.RAE_SECRET_TEST = "x";
+    process.env.PERVIDERE_SECRET_TEST = "x";
     const s = await startTestRun({ root, pkg: { dir: "packages/shop", abs: join(root, "packages/shop"), runner: "fake" }, mode: "run", label: "env", files, guard: { files: new Set(files) }, plan: { tests: [], printEnv: true } });
     if ("error" in s) throw new Error(s.error);
     const out: string[] = [];
     await new Promise<void>((ok) => followTestRun(s.id, 0, (e) => (e.type === "out" && out.push(e.text), e.type === "exit" && ok())));
-    delete process.env.RAE_SECRET_TEST;
+    delete process.env.PERVIDERE_SECRET_TEST;
     const keys = out.join("");
-    expect(keys).toContain("RAE_TESTS_PROGRESS");
-    expect(keys.replace("RAE_TESTS_PROGRESS", "")).not.toMatch(/RAE_/);
+    expect(keys).toContain("PERVIDERE_TESTS_PROGRESS");
+    expect(keys.replace("PERVIDERE_TESTS_PROGRESS", "")).not.toMatch(/PERVIDERE_/);
     expect(keys).toContain("NO_COLOR");
   });
 

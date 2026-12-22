@@ -1,4 +1,4 @@
-import type { AgentHistory, ThreadRecord, ThreadState } from "@rae/schema";
+import type { AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";

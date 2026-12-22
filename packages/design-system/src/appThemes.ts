@@ -1083,7 +1083,7 @@ function resolve(s: Omit<ThemeState, "active">): AppTheme {
   return find(s.id) ?? find(DEFAULT_THEME.dark)!;
 }
 
-const STYLE_ID = "rae-app-theme";
+const STYLE_ID = "pv-app-theme";
 
 /** What index.html's inline script paints before the app loads (no flash of the wrong ground). */
 const BOOT_KEY = "rae.themeBoot";
@@ -1111,7 +1111,7 @@ function apply(theme: AppTheme) {
     style = document.createElement("style");
     style.id = STYLE_ID;
     // before the diagram palettes' (same specificity: theirs win on the canvas)
-    const palettes = document.getElementById("rae-diagram-palettes");
+    const palettes = document.getElementById("pv-diagram-palettes");
     if (palettes) palettes.before(style);
     else document.head.appendChild(style);
   }

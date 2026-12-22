@@ -1,4 +1,4 @@
-import type { LiveValue } from "@rae/schema";
+import type { LiveValue } from "@pervidere/schema";
 import type { CSSProperties } from "react";
 
 /*

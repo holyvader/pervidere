@@ -1,4 +1,4 @@
-import type { GitStatusFile, GraphNode } from "@rae/schema";
+import type { GitStatusFile, GraphNode } from "@pervidere/schema";
 import { create } from "zustand";
 import { fetchGitStatus, fetchSource } from "./api.ts";
 import { type ElementDelta, elementDelta } from "./baseDelta.ts";

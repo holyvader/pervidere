@@ -13,7 +13,7 @@ import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_T
  * Note: no token may be called `value` (Chakra reads any object with a `value` key as a token).
  */
 const ok = (l: number, c: number, h: number, a?: number) => `oklch(${l} ${c} ${h}${a != null ? ` / ${a}` : ""})`;
-const scaled = (size: string) => `calc(${size} * var(--rae-text-scale, 1))`;
+const scaled = (size: string) => `calc(${size} * var(--pv-text-scale, 1))`;
 const v = (light: string, dark: string) => ({ value: { _light: light, _dark: dark } });
 const tone = ([light, dark]: TonePair) => v(ok(...light), ok(...dark));
 /** Another colour token's value (it follows that token: a theme or palette that sets it, both modes). */
@@ -88,7 +88,7 @@ const config = defineConfig({
         standard: { value: EASE },
       },
     },
-    // Every size follows the interface text size (`--rae-text-scale`, textSize.ts).
+    // Every size follows the interface text size (`--pv-text-scale`, textSize.ts).
     textStyles: {
       "2xs": { value: { fontSize: "2xs", lineHeight: scaled("0.75rem") } },
       xs: { value: { fontSize: "xs", lineHeight: scaled("1rem") } },

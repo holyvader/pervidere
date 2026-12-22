@@ -2,9 +2,9 @@
 //
 // main.cjs owns the bar's *skeleton* (which menus exist, item order, default labels, the macOS
 // roles); the page owns what a command does and when it applies. The page publishes a state
-// (`window.__raeMenu.next`, viewer lib/appMenu.ts) that main sanitises here, turns into an Electron
+// (`window.__pvMenu.next`, viewer lib/appMenu.ts) that main sanitises here, turns into an Electron
 // template with `buildTemplate`, and applies as a patch (`diffTemplates`) or a rebuild. A click on
-// an app command is sent back as `window.__raeMenu.run(<command id>)` on the sidecar's own page only
+// an app command is sent back as `window.__pvMenu.run(<command id>)` on the sidecar's own page only
 // (`shouldTalkTo`). Shortcuts are the page's own keys, shown in the menu (`isAppKey`: main tells
 // Electron to leave those keys to the page), except the menu-fired ⌘W of Close Tab.
 "use strict";
@@ -553,7 +553,7 @@ function shouldTalkTo(url, ownOrigin) {
 }
 
 /**
- * RAE_SIDECAR_URL (from source only: tests, a sidecar started by hand): a loopback http address to
+ * PERVIDERE_SIDECAR_URL (from source only: tests, a sidecar started by hand): a loopback http address to
  * load instead of spawning the sidecar. Null when packaged, unset or anything else.
  */
 function sidecarUrlFrom(value, isPackaged) {
@@ -603,7 +603,7 @@ const retryDelay = (misses) => (misses <= 40 ? 250 : 2000);
 /**
  * Follows the page's state for as long as `alive()` (same loop generation, still the sidecar's page):
  * `ask(version)` long-polls the page, a sanitised answer goes to `apply`. No answer (the page hasn't
- * defined `__raeMenu` yet: a slow start, a hidden or throttled window) or a rejected ask is asked again,
+ * defined `__pvMenu` yet: a slow start, a hidden or throttled window) or a rejected ask is asked again,
  * backing off (`retryDelay`) — never given up while alive.
  * @param {{ ask: (version: number) => Promise<unknown>, alive: () => boolean, apply: (state: object) => void, sleep: (ms: number) => Promise<unknown> }} io
  */

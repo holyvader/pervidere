@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Snapshot } from "@rae/schema";
-import { type CoverageFileData, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, placeCoverage, summaryOf } from "@rae/schema/coverage";
+import type { Snapshot } from "@pervidere/schema";
+import { type CoverageFileData, type CoverageSummaryRow, type FileCoverage, fromIstanbul, missingCounts, missingOf, placeCoverage, summaryOf } from "@pervidere/schema/coverage";
 import { scan } from "../../scanner/src/scan.ts";
 import { callTree, type CallRow } from "../src/graph/callTree.ts";
 import { renderStack, type StackNode } from "../src/graph/renderStack.ts";
@@ -238,7 +238,7 @@ describe("Details' render tree: each JSX element is its own site (A31, F13 AC 3)
   test("Badge: span missed, div covered, b missed 0 of 1, ul missed, i covered with a partial pill, em covered (never hidden), p covered", () => {
     const d = data("src/Badge.tsx");
     const out: string[] = [];
-    const walk = (ns: readonly import("@rae/schema").JsxNode[]) => {
+    const walk = (ns: readonly import("@pervidere/schema").JsxNode[]) => {
       for (const n of ns) {
         const c = jsxNodeCoverage(n, d);
         if (n.native) out.push(`${n.tag} ${c.state}${c.conds.length ? ` ${c.conds.map((x) => `${x.chip} ${x.state}${x.derived ? ` (${x.hint})` : ""}`).join(",")}` : ""}`);

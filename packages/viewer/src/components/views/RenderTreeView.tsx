@@ -1,9 +1,9 @@
-import { ContextMenu, type MenuEntry, Switch } from "@rae/design-system";
-import { IconFilter, IconLocate } from "@rae/design-system/icons";
+import { ContextMenu, type MenuEntry, Switch } from "@pervidere/design-system";
+import { IconFilter, IconLocate } from "@pervidere/design-system/icons";
 import { OPEN_FIND } from "../../lib/findText.ts";
 import { isMac } from "../../lib/keymap.ts";
-import { IconBack, IconChevronDown, IconChevronRight, IconCollapseAll, IconExpandAll, IconExternal, IconFile, IconForward, IconRenderTree, IconWarning } from "@rae/design-system/icons";
-import type { ChangeKind, GraphNode } from "@rae/schema";
+import { IconBack, IconChevronDown, IconChevronRight, IconCollapseAll, IconExpandAll, IconExternal, IconFile, IconForward, IconRenderTree, IconWarning } from "@pervidere/design-system/icons";
+import type { ChangeKind, GraphNode } from "@pervidere/schema";
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fileStarts } from "../../lib/fileViews.ts";
 import { badgesOf, type FileChanges, pinnedTree, renderForest, STACK_LIMIT, type StackBadge, type StackNode, treeFileChanges } from "../../graph/renderStack.ts";
@@ -431,9 +431,9 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const endpointsRoute = file ? routeOfFile(snapshot, file) : tab && pins.includes(tab) && snapshot.nodes[tab]?.kind === "route" ? tab : undefined;
   if (!file && !forest?.entries.length)
     return (
-      <div className="rae-view">
+      <div className="pv-view">
         <ViewStrip label="Render tree" />
-        <div className="rae-view--empty">
+        <div className="pv-view--empty">
           <p>Nothing renders anything here: no routes with a page, and no component renders another.</p>
         </div>
       </div>
@@ -506,14 +506,14 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const rendersShown = new Set<string>();
   // compare with master (lib/baseCompare.ts): the strip under the row it opened from (else the element's first row)
   const baseRow = baseOpen ? ((baseOpen.row && rows.some((r) => r.key === baseOpen.row) ? baseOpen.row : undefined) ?? rows.find((r) => r.kind === "el" && r.node.id === baseOpen.id)?.key) : undefined;
-  const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="rae-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
+  const guides = (depth: number) => Array.from({ length: depth }, (_, i) => <span key={i} className="pv-rtree__guide" style={{ left: 16 + i * 18 }} aria-hidden />);
 
   const treeTools = (
     <>
           {/* comparing: only what changed, or everything */}
           {snapshot.diff && !file && (
             <Switch size="xs" checked={changedOnlySetting} onCheckedChange={(on) => useExplorer.getState().setTreeChangedOnly(on)} label="Only entry points with changes">
-              <span className="rae-rtree__switch">Changed only</span>
+              <span className="pv-rtree__switch">Changed only</span>
             </Switch>
           )}
           {/* everything open is a lot across every entry point: only within a tab */}
@@ -524,10 +524,10 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
           </>
   );
   return (
-    <div className="rae-view rae-rtree" aria-label="Render tree">
+    <div className="pv-view pv-rtree" aria-label="Render tree">
       {missing && (
-        <div className="rae-view__bar">
-          <p className="rae-view__note" role="status">
+        <div className="pv-view__bar">
+          <p className="pv-view__note" role="status">
             <b>{displayName(missing)}</b> isn't in any {isRoutes ? "route's" : "entry point's"} render tree: its details are on the right.
           </p>
         </div>
@@ -538,32 +538,32 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
       {!file && <StartTabs snapshot={snapshot} pins={pins} active={pinned ? tab : undefined} tools={treeTools} />}
 
       {/* where the element shown sits, from its entry point (VS Code's sticky scroll, as a breadcrumb row) */}
-      <nav className="rae-crumbs" aria-label="Path to the element shown">
+      <nav className="pv-crumbs" aria-label="Path to the element shown">
         {trail.length ? (
           trail.map((x, i) => (
             <Fragment key={x.key}>
-              {i > 0 && <span className="rae-crumbs__sep">›</span>}
-              <button type="button" className="rae-crumbs__seg" data-last={i === trail.length - 1 || undefined} onClick={() => openRow(x)}>
+              {i > 0 && <span className="pv-crumbs__sep">›</span>}
+              <button type="button" className="pv-crumbs__seg" data-last={i === trail.length - 1 || undefined} onClick={() => openRow(x)}>
                 {nameOf(x.el, x.node.id, x.depth === 0)}
               </button>
             </Fragment>
           ))
         ) : (
-          <span className="rae-crumbs__note">{file ? (pinned ? `${pinned.length === 1 ? "1 start" : `${pinned.length} starts`} in this file` : "This file renders nothing") : selectedId ? "Not in this tree" : "Nothing selected"}</span>
+          <span className="pv-crumbs__note">{file ? (pinned ? `${pinned.length === 1 ? "1 start" : `${pinned.length} starts`} in this file` : "This file renders nothing") : selectedId ? "Not in this tree" : "Nothing selected"}</span>
         )}
         {file && (
-          <span className="rae-fileview__tools" role="toolbar" aria-label="Render tree tools">
+          <span className="pv-fileview__tools" role="toolbar" aria-label="Render tree tools">
             {treeTools}
           </span>
         )}
       </nav>
 
-      <div className="rae-view__scroll">
+      <div className="pv-view__scroll">
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
         {endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
-        <div className="rae-rtree__list" role="tree" aria-label="Render tree" ref={list} onKeyDown={(e) => stepRows(e, list.current)}>
+        <div className="pv-rtree__list" role="tree" aria-label="Render tree" ref={list} onKeyDown={(e) => stepRows(e, list.current)}>
           {rows.length === 0 && changedOnly && (
-            <p className="rae-view__note rae-rtree__empty" role="status">
+            <p className="pv-view__note pv-rtree__empty" role="status">
               No entry point's tree holds a changed file. Turn off "Changed only" to see them all.
             </p>
           )}
@@ -572,20 +572,20 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
             if (r.kind === "section") {
               const isOpen = openKeys.has(r.key);
               return (
-                <div key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={isOpen} tabIndex={0} className="rae-rtree__row rae-rtree__section" onClick={(e) => toggleOnce(r.key, e.timeStamp)} onKeyDown={branchKeys} title="Components nothing in the project renders: a library does (a router's object, a nodeTypes map…)">
-                  <span className="rae-rtree__chev" aria-hidden>{isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}</span>
-                  <span className="rae-rtree__line">
-                    <span className="rae-rtree__section-name">{r.label}</span>
-                    <span className="rae-rtree__count">{r.count}</span>
+                <div key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={isOpen} tabIndex={0} className="pv-rtree__row pv-rtree__section" onClick={(e) => toggleOnce(r.key, e.timeStamp)} onKeyDown={branchKeys} title="Components nothing in the project renders: a library does (a router's object, a nodeTypes map…)">
+                  <span className="pv-rtree__chev" aria-hidden>{isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}</span>
+                  <span className="pv-rtree__line">
+                    <span className="pv-rtree__section-name">{r.label}</span>
+                    <span className="pv-rtree__count">{r.count}</span>
                   </span>
                 </div>
               );
             }
             if (r.kind === "cut")
               return (
-                <div key={r.key} role="none" className="rae-rtree__group" style={{ paddingLeft: 8 + r.depth * 18 }} title={`The tree is listed up to its first ${STACK_LIMIT} elements: what else renders here isn't shown`}>
+                <div key={r.key} role="none" className="pv-rtree__group" style={{ paddingLeft: 8 + r.depth * 18 }} title={`The tree is listed up to its first ${STACK_LIMIT} elements: what else renders here isn't shown`}>
                   {guides(r.depth)}
-                  <span className="rae-rtree__warn">
+                  <span className="pv-rtree__warn">
                     <IconWarning size={13} aria-hidden />
                     More not listed: cut at {STACK_LIMIT} elements
                   </span>
@@ -605,7 +605,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   aria-level={r.depth + 1}
                   aria-expanded={isOpen}
                   tabIndex={0}
-                  className="rae-rtree__row rae-rtree__when"
+                  className="pv-rtree__row pv-rtree__when"
                   data-own={r.own || undefined}
                   data-cov={pc.chip?.state}
                   data-cov-focus={covMarks.has(r.key) ? covMarkValue : undefined}
@@ -618,8 +618,8 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   title={[`What's under it renders when ${r.text}`, ...pc.lines].join("\n")}
                 >
                   {guides(r.depth)}
-                  <span className="rae-rtree__line">
-                    <span className="rae-rtree__pill">
+                  <span className="pv-rtree__line">
+                    <span className="pv-rtree__pill">
                       <span
                         aria-hidden
                         onClick={(e) => {
@@ -631,10 +631,10 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                       </span>
                       <span aria-hidden>◇</span> when {clip(r.text)}
                     </span>
-                    {r.own && <span className="rae-rtree__own">own</span>}
-                    {!isOpen && <span className="rae-rtree__count">{r.count} inside</span>}
+                    {r.own && <span className="pv-rtree__own">own</span>}
+                    {!isOpen && <span className="pv-rtree__count">{r.count} inside</span>}
                     {/* D5: one chip at the row's right end, the worst of its conditions */}
-                    {pc.chip && <CovChip state={pc.chip.state} text={pc.chip.hint === pc.chip.chip ? pc.chip.chip : `${pc.chip.hint.replace(/ in the tests$/, "")} · ${pc.chip.chip}`} title={pc.lines.join("\n")} className="rae-rtree__covchip" derived={!!pc.chip.derived} />}
+                    {pc.chip && <CovChip state={pc.chip.state} text={pc.chip.hint === pc.chip.chip ? pc.chip.chip : `${pc.chip.hint.replace(/ in the tests$/, "")} · ${pc.chip.chip}`} title={pc.lines.join("\n")} className="pv-rtree__covchip" derived={!!pc.chip.derived} />}
                   </span>
                 </div>
               );
@@ -664,7 +664,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 aria-expanded={r.branch ? isOpen : undefined}
                 aria-current={marks(r) || undefined}
                 tabIndex={0}
-                className="rae-rtree__row"
+                className="pv-rtree__row"
                 data-own={r.own || undefined}
                 data-kind={el?.kind}
                 data-change={change}
@@ -684,7 +684,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 {/* indent guides, one per level */}
                 {guides(r.depth)}
                 <span
-                  className="rae-rtree__chev"
+                  className="pv-rtree__chev"
                   aria-hidden
                   onClick={(e) => {
                     if (!r.branch) return;
@@ -694,42 +694,42 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 >
                   {r.branch ? isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} /> : null}
                 </span>
-                <span className="rae-rtree__line">
+                <span className="pv-rtree__line">
                 {rc && <CovGlyph state={rc.state} />}
                 {rc?.risk && (
-                  <span className="rae-cov-risk" title="Changed and not fully run">
+                  <span className="pv-cov-risk" title="Changed and not fully run">
                     ⚠
                   </span>
                 )}
                 {change && (
-                  <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+                  <span className="pv-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                     {CHANGE_LETTER[change]}
                   </span>
                 )}
-                {Icon && el?.kind !== "component" && !libTag && <Icon size={13} className="rae-rtree__icon" aria-hidden />}
+                {Icon && el?.kind !== "component" && !libTag && <Icon size={13} className="pv-rtree__icon" aria-hidden />}
                 {/* handed in as a prop: its name first, as it's written (`header={<Header />}`) */}
                 {r.prop && (
-                  <span className="rae-rtree__prop" title={`handed in as the prop "${r.prop}"`}>
+                  <span className="pv-rtree__prop" title={`handed in as the prop "${r.prop}"`}>
                     {r.prop}
                   </span>
                 )}
-                <span className="rae-rtree__name">
+                <span className="pv-rtree__name">
                   {el?.kind === "component" || libTag ? (
                     <>
-                      <span className="rae-jsx">&lt;</span>
+                      <span className="pv-jsx">&lt;</span>
                       {libTag ?? partTag ?? name}
-                      <span className="rae-jsx"> /&gt;</span>
+                      <span className="pv-jsx"> /&gt;</span>
                     </>
                   ) : (
                     name
                   )}
                 </span>
-                {r.own && <span className="rae-rtree__own" title="Part of the own render shown above, not what it was handed">own</span>}
+                {r.own && <span className="pv-rtree__own" title="Part of the own render shown above, not what it was handed">own</span>}
                 {/* a component handed JSX: its own render around it, or not */}
                 {r.ownToggle && (
                   <button
                     type="button"
-                    className="rae-rtree__ownbtn"
+                    className="pv-rtree__ownbtn"
                     aria-pressed={r.ownToggle.on}
                     title={`What ${name} renders itself: ${r.ownToggle.on ? "hide it" : "show it around what this call handed it, where it renders each"}`}
                     aria-label={`What ${name} renders itself`}
@@ -752,35 +752,35 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 )}
                 {/* a library's element: <Link /> and the package it's from */}
                 {libTag && el?.kind === "external" && (
-                  <span className="rae-rtree__lib" data-kind="external" title={`${libTag} from ${name} (a library)`}>
+                  <span className="pv-rtree__lib" data-kind="external" title={`${libTag} from ${name} (a library)`}>
                     <IconExternal size={11} aria-hidden />
                     {name}
                   </span>
                 )}
                 {libTag && el?.kind === "module" && (
-                  <span className="rae-rtree__lib" data-kind="module" title={`${libTag}, from ${el.filePath} (not a component the scan found: a context, a constant…)`}>
+                  <span className="pv-rtree__lib" data-kind="module" title={`${libTag}, from ${el.filePath} (not a component the scan found: a context, a constant…)`}>
                     <IconFile size={11} aria-hidden />
                     {name}
                   </span>
                 )}
-                {role && <span className="rae-stack__role">{role}</span>}
+                {role && <span className="pv-stack__role">{role}</span>}
                 {r.side && (
-                  <span className="rae-chip" data-boundary={r.side} title={`runs on the ${r.side === "client" ? "client" : r.side} from here down`}>
+                  <span className="pv-chip" data-boundary={r.side} title={`runs on the ${r.side === "client" ? "client" : r.side} from here down`}>
                     {r.side}
                   </span>
                 )}
                 {/* a top-level one: what its tree's files went through, one badge per kind */}
                 {diffOverlay && (r.depth === 0 || /^r\.\d+$/.test(r.key)) && changes.get(r.node.id) && <FileChangeBadges by={changes.get(r.node.id)!} snapshot={snapshot} />}
-                {!isOpen && r.branch && <span className="rae-rtree__count">{countBelow(r.node)} inside</span>}
+                {!isOpen && r.branch && <span className="pv-rtree__count">{countBelow(r.node)} inside</span>}
                 {/* Debug in the live preview: how many times it rendered there (all its instances) */}
                 {liveRenders[r.node.id] !== undefined && !rendersShown.has(r.node.id) && !!rendersShown.add(r.node.id) && (
-                  <span className="rae-renders" title={`${snapshot.nodes[r.node.id]?.name ?? "It"} rendered ${liveRenders[r.node.id]} time${liveRenders[r.node.id] === 1 ? "" : "s"} in the live preview (all its instances on the page together, counted while Debug is on; shown at its first row)`}>
+                  <span className="pv-renders" title={`${snapshot.nodes[r.node.id]?.name ?? "It"} rendered ${liveRenders[r.node.id]} time${liveRenders[r.node.id] === 1 ? "" : "s"} in the live preview (all its instances on the page together, counted while Debug is on; shown at its first row)`}>
                     ×{liveRenders[r.node.id]}
                   </span>
                 )}
                 {/* what it uses, as counts: a click lists them (a pick shows its details) */}
                 {uses.length > 0 && (
-                  <span className="rae-rtree__uses">
+                  <span className="pv-rtree__uses">
                     {uses.map((u) => (
                       <button
                         key={u.k}
@@ -798,7 +798,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 {!change && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
                 {entryCounts.get(r.key) && (
                   <span
-                    className="rae-cov-entry"
+                    className="pv-cov-entry"
                     title="Rows under this entry that ran / never ran in the tests (a click goes to the first that never ran)"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -812,7 +812,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   </span>
                 )}
                 {rc && rowRightText(rc) && (
-                  <span className="rae-cov-pct rae-cov-pill" data-cov={rc.state}>
+                  <span className="pv-cov-pct pv-cov-pill" data-cov={rc.state}>
                     <CovGlyph state={rc.state} size={11} />
                     {rowRightText(rc)}
                   </span>
@@ -840,9 +840,9 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
 /** One pill per kind of change: "A 3", "M 5"; the files in its tooltip. */
 function FileChangeBadges({ by, snapshot }: { by: FileChanges; snapshot: { nodes: Record<string, GraphNode | undefined> } }) {
   return (
-    <span className="rae-rtree__changes">
+    <span className="pv-rtree__changes">
       {CHANGE_ORDER.filter((c) => by[c].length).map((c) => (
-        <span key={c} className="rae-rtree__chg" data-change={c} title={`${CHANGE_WORD[c]} files in its tree: ${by[c].map((f) => snapshot.nodes[f]?.filePath ?? f).join(", ")}`}>
+        <span key={c} className="pv-rtree__chg" data-change={c} title={`${CHANGE_WORD[c]} files in its tree: ${by[c].map((f) => snapshot.nodes[f]?.filePath ?? f).join(", ")}`}>
           {CHANGE_LETTER[c]} {by[c].length}
         </span>
       ))}

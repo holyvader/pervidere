@@ -1,4 +1,4 @@
-import type { CacheInfo, NodeId } from "@rae/schema";
+import type { CacheInfo, NodeId } from "@pervidere/schema";
 import type { GraphContext } from "../types.ts";
 
 /** cacheLife profiles (Next 16): revalidate / expire in seconds. */

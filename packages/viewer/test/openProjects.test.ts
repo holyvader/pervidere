@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { EditorState } from "@codemirror/state";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { watchAway } from "../src/lib/awayCleanup.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { session } from "../src/lib/codeEditorSession.ts";

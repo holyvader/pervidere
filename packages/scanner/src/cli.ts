@@ -38,7 +38,7 @@ const { values, positionals } = parseArgs({
 });
 
 if (values.help || (positionals.length === 0 && !values.refresh)) {
-  console.log(`Usage: rae-scan <dir|entry-file> [options]
+  console.log(`Usage: pervidere-scan <dir|entry-file> [options]
 
 Options:
   --tsconfig <path>   tsconfig to use (default: nearest)

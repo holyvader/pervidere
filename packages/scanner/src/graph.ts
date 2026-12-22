@@ -1,5 +1,5 @@
 import { basename, dirname, relative } from "node:path";
-import type { ApiCall, Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@rae/schema";
+import type { ApiCall, Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@pervidere/schema";
 import type { FileExtract, RawJsxNode, Resolved } from "./extract/types.ts";
 import { activeAdapters, roleOf, runGraphPasses, type GraphContext } from "./frameworks/index.ts";
 import type { ProjectInfo } from "./project.ts";

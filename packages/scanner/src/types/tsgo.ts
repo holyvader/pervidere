@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { PropDef } from "@rae/schema";
+import type { PropDef } from "@pervidere/schema";
 import { API, SignatureKind, SymbolFlags, type Type, TypeFormatFlags } from "typescript/async";
 import type { DeclExtract, FileExtract, RawFn, RawHook } from "../extract/types.ts";
 import { legacyConfigLayer } from "../tsconfigCompat.ts";
@@ -23,7 +23,7 @@ const MAX_OWN_PROPS = 60;
 const MAX_INHERITED_PROPS = 250;
 const FILE_CONCURRENCY = 48;
 /** No progress for this long (no file answered, or the checker never got ready) → give up on types. */
-const STALL_MS = Number(process.env.RAE_TYPES_STALL_MS) || 60_000;
+const STALL_MS = Number(process.env.PERVIDERE_TYPES_STALL_MS) || 60_000;
 
 type Progress = { onProgress?: (m: string) => void; kick: () => void; tick: () => void; ready?: () => void };
 
@@ -75,11 +75,11 @@ function watchProcess(api: API): { died: Promise<never>; stop: () => void } {
 
 /**
  * Packaged apps ship TypeScript's native binary outside the Bun executable (it can't run from inside
- * one): RAE_TSGO_PATH points at it. Its lib.*.d.ts files must sit next to it — that build of tsgo
+ * one): PERVIDERE_TSGO_PATH points at it. Its lib.*.d.ts files must sit next to it — that build of tsgo
  * doesn't embed them and crashes without them.
  */
 export function tsgoPath(): string | undefined {
-  const exe = process.env.RAE_TSGO_PATH;
+  const exe = process.env.PERVIDERE_TSGO_PATH;
   if (!exe) return undefined;
   if (!existsSync(join(dirname(exe), "lib.d.ts"))) throw new Error(`TypeScript's lib files are missing next to ${exe}`);
   return exe;

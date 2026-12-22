@@ -4,22 +4,22 @@ import { request as httpsRequest } from "node:https";
 import { connect, isIP } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 import { createResolver, type GetText, type Resolver } from "./frames.ts";
-import { raePreviewHook } from "./hook.ts";
+import { pvPreviewHook } from "./hook.ts";
 
 /*
  * The live preview's proxy: the app's dev server at another port, the same in every way (paths,
  * cookies, websockets for HMR) except that each HTML page gets the preview script first in <head>
- * (`/__rae_preview/hook.js`), and `/__rae_preview/resolve` turns stack frames into source lines.
+ * (`/__pv_preview/hook.js`), and `/__pv_preview/resolve` turns stack frames into source lines.
  * Whatever the bundler (Vite, webpack, Turbopack, Rspack…): nothing of the app is changed on disk.
  *
  * One proxy per dev server, started on demand (`startPreview`) and kept while the server runs. Node's
  * http only, so the Vite plugin (Node) and the desktop sidecar (Bun) share it.
  */
 
-const HOOK_PATH = "/__rae_preview/hook.js";
-const RESOLVE_PATH = "/__rae_preview/resolve";
+const HOOK_PATH = "/__pv_preview/hook.js";
+const RESOLVE_PATH = "/__pv_preview/resolve";
 /** POST from the preview's own page: expires every cookie the page sent (HttpOnly ones too), for "Clear cookies and storage". */
-const CLEAR_PATH = "/__rae_preview/clear";
+const CLEAR_PATH = "/__pv_preview/clear";
 const TAG = `<script src="${HOOK_PATH}"></script>`;
 
 /** A dev server's origin: http(s), a host name or address, a port; nothing else. */
@@ -148,9 +148,9 @@ interface Running {
 /** The running previews by their own origin (the page's): the debugger maps the page's scripts through them. */
 // on globalThis too: a host loading this module again (Vite restarting) keeps one registry
 type PreviewEntry = { self: string; upstream: string; root: string; resolver: Resolver };
-export const previews: Map<string, PreviewEntry> = ((globalThis as { __raePreviews?: Map<string, PreviewEntry> }).__raePreviews ??= new Map());
+export const previews: Map<string, PreviewEntry> = ((globalThis as { __pvPreviews?: Map<string, PreviewEntry> }).__pvPreviews ??= new Map());
 
-const PROXIES = "__raePreviewProxies";
+const PROXIES = "__pvPreviewProxies";
 const g = globalThis as { [PROXIES]?: Map<string, Promise<Running>> };
 for (const p of g[PROXIES]?.values() ?? []) void p.then((r) => (r.server.close(), r.server.closeAllConnections()), () => {});
 const proxies = (g[PROXIES] = new Map<string, Promise<Running>>());
@@ -260,7 +260,7 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
     });
   let self = "";
   let resolver: ReturnType<typeof createResolver>;
-  const hookFn = raePreviewHook.toString();
+  const hookFn = pvPreviewHook.toString();
 
   // only requests addressed to this proxy itself: a page on another name that resolves here (DNS
   // rebinding) has another Host and is refused, so no site can read the dev app through it

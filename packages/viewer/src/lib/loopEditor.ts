@@ -1,4 +1,4 @@
-import type { LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@rae/schema";
+import type { LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";

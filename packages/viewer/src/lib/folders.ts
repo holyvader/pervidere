@@ -1,4 +1,4 @@
-import type { Framework } from "@rae/schema";
+import type { Framework } from "@pervidere/schema";
 import type { SnapshotList } from "./api.ts";
 
 /** A scanned folder: its newest snapshot (opened when it's picked) and how many there are. */

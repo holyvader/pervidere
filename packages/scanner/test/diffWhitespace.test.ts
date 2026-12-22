@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scanDiff } from "../src/diffScan.ts";
 import { git } from "../src/git.ts";
 
@@ -24,7 +24,7 @@ const commit = async (msg: string) => {
 };
 
 beforeAll(async () => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-ws-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-ws-")));
   repo = join(tmp, "repo");
   mkdirSync(repo);
   await sh(["init", "-q", "-b", "main"]);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Edge, GraphNode, Snapshot } from "@rae/schema";
+import type { Edge, GraphNode, Snapshot } from "@pervidere/schema";
 import { drawnGraph } from "../src/graph/drawn.ts";
 import { DEFAULT_EXCLUDED } from "../src/graph/packages.ts";
 import { buildTree } from "../src/graph/tree.ts";

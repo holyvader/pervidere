@@ -1,4 +1,4 @@
-import type { DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugStatus, LiveValue } from "@rae/schema";
+import type { DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugStatus, LiveValue } from "@pervidere/schema";
 import { create } from "zustand";
 import { showCode, useExplorer } from "../store.ts";
 import { elementAtLine, openCode } from "./codeEditor.ts";

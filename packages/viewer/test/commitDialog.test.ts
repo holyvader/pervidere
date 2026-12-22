@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitStatusFile } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitStatusFile } from "@pervidere/schema";
 import { type CommitMenuActions, commitFileMenu, commitFolderMenu, commitWindowMenu } from "../src/components/git/commitMenus.tsx";
 import { blocker, doneText, phaseText, refOf, subjectOf, tickedFiles } from "../src/lib/commitDialog.ts";
 

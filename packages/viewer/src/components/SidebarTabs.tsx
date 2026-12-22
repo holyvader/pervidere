@@ -1,4 +1,4 @@
-import { IconSplitStack } from "@rae/design-system/icons";
+import { IconSplitStack } from "@pervidere/design-system/icons";
 import { useAgent } from "../lib/agent.ts";
 import { keyHint } from "../lib/keymap.ts";
 import { usePlugins } from "../lib/plugins.ts";
@@ -49,25 +49,25 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
   if (host.container !== "right" || split) {
     const v = tabs[0]!;
     return (
-      <span className="rae-sidetabs" data-view-title={v.id} onContextMenu={(e) => menu(e, v.id)}>
-        <span className="rae-sidetabs__tab rae-sidetabs__title" aria-current={host.container === "right" ? "true" : undefined} title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
+      <span className="pv-sidetabs" data-view-title={v.id} onContextMenu={(e) => menu(e, v.id)}>
+        <span className="pv-sidetabs__tab pv-sidetabs__title" aria-current={host.container === "right" ? "true" : undefined} title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
           {/* (the bottom panel's tab already names it) */}
           {host.container === "bottom" ? null : viewInfo(v.id) ? v.title : (title ?? v.title)}
-          {v.id === "claude" && running && <span className="rae-sidetabs__dot" aria-label="working" />}
+          {v.id === "claude" && running && <span className="pv-sidetabs__dot" aria-label="working" />}
         </span>
         {host.container === "right" && host.half === 0 && <SplitButton split menu={(e) => menu(e, v.id)} />}
       </span>
     );
   }
   return (
-    <span role="tablist" aria-label="Sidebar" className="rae-sidetabs" onContextMenu={(e) => menu(e, host.view)}>
+    <span role="tablist" aria-label="Sidebar" className="pv-sidetabs" onContextMenu={(e) => menu(e, host.view)}>
       {tabs.map((v) => (
         <button
           key={v.id}
           type="button"
           role="tab"
           aria-selected={shown.includes(v.id)}
-          className="rae-sidetabs__tab"
+          className="pv-sidetabs__tab"
           data-menu=""
           data-view={v.id}
           title={v.id === "claude" ? `Claude (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
@@ -76,7 +76,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           {...dragProps(v.id, v.movable)}
         >
           {v.title}
-          {v.id === "claude" && running && <span className="rae-sidetabs__dot" aria-label="working" />}
+          {v.id === "claude" && running && <span className="pv-sidetabs__dot" aria-label="working" />}
         </button>
       ))}
       {canSplit() && <SplitButton split={false} menu={(e) => menu(e, host.view)} />}
@@ -90,7 +90,7 @@ function SplitButton({ split, menu }: { split: boolean; menu: (e: React.MouseEve
   return (
     <button
       type="button"
-      className="rae-sidetabs__split"
+      className="pv-sidetabs__split"
       aria-pressed={split}
       aria-label={label}
       title={label}

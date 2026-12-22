@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { PluginInfo } from "@rae/schema/plugins";
+import type { PluginInfo } from "@pervidere/schema/plugins";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { system } from "@rae/design-system";
+import { system } from "@pervidere/design-system";
 import { dropTimers, PLUGIN_CHIP_COLOR, pluginLanguageInputs, pluginState, pluginThemeId, pluginThemes, shouldPauseCode } from "../src/lib/pluginRules.ts";
 
 const fixtures = join(import.meta.dir, "../../fixtures/plugins");

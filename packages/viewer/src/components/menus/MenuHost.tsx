@@ -1,4 +1,4 @@
-import { ContextMenu, setContextMenuFallback } from "@rae/design-system";
+import { ContextMenu, setContextMenuFallback } from "@pervidere/design-system";
 import { useEffect, useMemo } from "react";
 import { closeMenu, openMenu, useMenuHost } from "./menuHost.ts";
 import { textMenu } from "./textMenu.tsx";

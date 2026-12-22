@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { getThemeState } from "@rae/design-system";
-import type { GitStatus, GraphNode, Snapshot } from "@rae/schema";
+import { getThemeState } from "@pervidere/design-system";
+import type { GitStatus, GraphNode, Snapshot } from "@pervidere/schema";
 import type { EditorView } from "@codemirror/view";
 import * as desktopMenu from "../../desktop/menu.cjs";
 import { MENU_ACTIONS, menuState, nextMenuState, runMenuCommand, scheduleMenuUpdate, setMenuSnapshotList } from "../src/lib/appMenu.ts";

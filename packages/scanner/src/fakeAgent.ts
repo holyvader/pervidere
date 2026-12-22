@@ -5,7 +5,7 @@ import type { HookCallback, Options, query as sdkQuery, SDKMessage } from "@anth
 import { promptParts } from "./agentAttachments.ts";
 
 /*
- * A stand-in for the Agent SDK's `query` (RAE_FAKE_AGENT=1): no Claude Code, no login, no network.
+ * A stand-in for the Agent SDK's `query` (PERVIDERE_FAKE_AGENT=1): no Claude Code, no login, no network.
  * It echoes the options it was given (`fake-options {…}`, sorted JSON) and obeys directives written
  * in the prompt, so the panel's features can be tested end to end:
  *
@@ -46,7 +46,7 @@ export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
 export const FAKE_COST = 0.01;
 
 /** Whether the fake agent is on: the variable must be exactly "1". */
-export const fakeAgentOn = (env: Record<string, string | undefined> = process.env) => env.RAE_FAKE_AGENT === "1";
+export const fakeAgentOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_AGENT === "1";
 
 export interface Directive {
   name: string;
@@ -81,7 +81,7 @@ export const promptStep = (prompt: string): string | undefined => /step "([^"]+)
 /** What `[[echo]]` says: the prompt as JSON, defused (no directive, no verdict left in it). */
 export const echoPrompt = (prompt: string) => `fake-prompt ${JSON.stringify(prompt.replaceAll("[[", "[ [").replaceAll("VERDICT:", "VERDICT -"))}`;
 
-/** A path the fake may write: relative, without `..`; absolute too with `abs` (RAE_FAKE_AGENT=1 only), still without `..`. */
+/** A path the fake may write: relative, without `..`; absolute too with `abs` (PERVIDERE_FAKE_AGENT=1 only), still without `..`. */
 export const safeFakePath = (p: string, abs = false) => !!p && (abs || (!isAbsolute(p) && !p.startsWith("\\"))) && !p.split(/[\\/]/).includes("..");
 
 /** The options a turn ran with, as the fake echoes them (sorted keys; absent ones left out). */
@@ -250,7 +250,7 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
     if (d.step !== undefined && d.step !== step) continue;
     if (d.name === "write" || d.name === "put" || d.name === "setline" || d.name === "rm") {
       const rel = d.args[0] ?? "";
-      // an absolute path (RAE_FAKE_AGENT=1 only): the hooks judge it like Claude Code's, but the fake
+      // an absolute path (PERVIDERE_FAKE_AGENT=1 only): the hooks judge it like Claude Code's, but the fake
       // itself never writes outside its folder (S4 end to end: an isolated thread's lane aiming at the main checkout)
       if (!safeFakePath(rel, fakeAgentOn())) {
         yield text((last = "fake-error bad path"));

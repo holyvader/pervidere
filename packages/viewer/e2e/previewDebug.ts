@@ -26,7 +26,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 
 // ── Setup: the app, its scan, both servers ───────────────────────────────────────────────────────
-const app = realpathSync(mkdtempSync(join(tmpdir(), "rae-debug-app-")));
+const app = realpathSync(mkdtempSync(join(tmpdir(), "pv-debug-app-")));
 symlinkSync(join(viewer, "node_modules"), join(app, "node_modules"), "dir");
 const files: Record<string, string> = {
   "package.json": JSON.stringify({ name: "debug-app", private: true, type: "module", dependencies: { react: "*", "react-dom": "*" } }),
@@ -60,7 +60,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge
 
 const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: "ignore" });
 const appServer = spawnGroup(join(viewer, "node_modules/.bin/vite"), ["--port", String(appPort), "--strictPort"], app);
-const server = spawnGroup("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], repo, { RAE_SNAPSHOTS: snapshots, RAE_CDP: String(cdpPort) });
+const server = spawnGroup("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], repo, { PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_CDP: String(cdpPort) });
 const stop = () => {
   for (const p of [appServer, server])
     try {
@@ -103,9 +103,9 @@ const fail = async (why: string): Promise<never> => {
 const step = (s: string) => console.log(`✓ ${s}`);
 
 await page.goto(url);
-await page.waitForFunction(() => (window as unknown as { __rae?: { getState(): { snapshot?: unknown } } }).__rae?.getState().snapshot, null, { timeout: 30_000 });
-await page.evaluate(() => (window as unknown as { __rae: { getState(): { setViewMode(v: string): void } } }).__rae.getState().setViewMode("preview"));
-const frame = (await (await page.waitForSelector("iframe.rae-preview__frame", { timeout: 20_000 })).contentFrame())!;
+await page.waitForFunction(() => (window as unknown as { __pv?: { getState(): { snapshot?: unknown } } }).__pv?.getState().snapshot, null, { timeout: 30_000 });
+await page.evaluate(() => (window as unknown as { __pv: { getState(): { setViewMode(v: string): void } } }).__pv.getState().setViewMode("preview"));
+const frame = (await (await page.waitForSelector("iframe.pv-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame.waitForSelector("input", { timeout: 20_000 });
 await page.waitForTimeout(1500);
 
@@ -114,8 +114,8 @@ await page.getByRole("button", { name: /^Debug:/ }).click();
 if (!(await page.getByText(/^Debug is on:/).isVisible())) await fail("no hint with Debug on and nothing selected");
 step("Debug on: the hint");
 await frame.locator("span[data-tone]").click();
-await page.locator(".rae-live").waitFor({ timeout: 5000 }).catch(() => fail("no Live values after picking Badge"));
-const badge = await page.locator(".rae-live").innerText();
+await page.locator(".pv-live").waitFor({ timeout: 5000 }).catch(() => fail("no Live values after picking Badge"));
+const badge = await page.locator(".pv-live").innerText();
 if (!/tone[\s\S]*"info"/.test(badge) || !/label[\s\S]*"len 0"/.test(badge)) await fail(`Badge's props not shown: ${badge}`);
 step("pick a component: its live props");
 
@@ -124,7 +124,7 @@ step("pick a component: its live props");
 // layout around the preview has moved)
 await frame.locator("input").focus();
 await page.keyboard.type("abc", { delay: 40 });
-await page.waitForFunction(() => /Last render: prop label changed/.test(document.querySelector(".rae-live")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("no 'prop label changed' reason"));
+await page.waitForFunction(() => /Last render: prop label changed/.test(document.querySelector(".pv-live")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("no 'prop label changed' reason"));
 step("the last render's reason");
 
 // Edit: a typed field, then save; the page shows it
@@ -141,56 +141,56 @@ await page.keyboard.press("ControlOrMeta+a");
 await page.keyboard.type("edited");
 await dlg.getByRole("button", { name: "Save" }).click();
 await frame.locator('span[data-tone="warn"]', { hasText: "edited" }).waitFor({ timeout: 5000 }).catch(() => fail("the page didn't take the edit"));
-await page.waitForFunction(() => /your edit/.test(document.querySelector(".rae-live")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("no 'your edit' reason"));
+await page.waitForFunction(() => /your edit/.test(document.querySelector(".pv-live")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => fail("no 'your edit' reason"));
 step("Edit: a dropdown of the type's values, applied on Save");
 
 // ── The debugger ──────────────────────────────────────────────────────────────────────────────
 // a breakpoint in the gutter on the input's line (App.tsx line 7): it pauses App's render there (a
 // line's first statement, as DevTools and VS Code)
-type Dev = { __rae: { getState(): { setViewMode(v: string): void } }; __raeCode: { openCode(at: { file: string; line: number }): void } };
+type Dev = { __pv: { getState(): { setViewMode(v: string): void } }; __pvCode: { openCode(at: { file: string; line: number }): void } };
 await page.evaluate(() => {
   const w = window as unknown as Dev;
-  w.__rae.getState().setViewMode("code");
-  w.__raeCode.openCode({ file: "src/App.tsx", line: 1 });
+  w.__pv.getState().setViewMode("code");
+  w.__pvCode.openCode({ file: "src/App.tsx", line: 1 });
 });
-await page.locator(".cm-raeBpGutter").waitFor({ timeout: 10_000 }).catch(() => fail("no breakpoint gutter in the Code view"));
+await page.locator(".cm-pvBpGutter").waitFor({ timeout: 10_000 }).catch(() => fail("no breakpoint gutter in the Code view"));
 const gutterAt = async (line: number) => {
-  const g = (await page.locator(".cm-raeBpGutter").boundingBox())!;
+  const g = (await page.locator(".cm-pvBpGutter").boundingBox())!;
   const n = (await page.locator(".cm-lineNumbers .cm-gutterElement", { hasText: new RegExp(`^${line}$`) }).boundingBox())!;
   return { x: g.x + g.width / 2, y: n.y + n.height / 2 };
 };
 let at = await gutterAt(7);
 await page.mouse.click(at.x, at.y);
-await page.locator('.cm-raeBp[data-kind="bp"]').waitFor({ timeout: 3000 }).catch(() => fail("no breakpoint mark after a click in the gutter"));
+await page.locator('.cm-pvBp[data-kind="bp"]').waitFor({ timeout: 3000 }).catch(() => fail("no breakpoint mark after a click in the gutter"));
 // a logpoint on the Badge line (8): right-click → Add logpoint…
 at = await gutterAt(8);
 await page.mouse.click(at.x, at.y, { button: "right" });
 await page.getByRole("menuitem", { name: "Add logpoint…" }).click();
 await page.keyboard.type('"typed", filter');
 await page.keyboard.press("Enter");
-await page.locator('.cm-raeBp[data-kind="log"]').waitFor({ timeout: 3000 }).catch(() => fail("no logpoint mark"));
+await page.locator('.cm-pvBp[data-kind="log"]').waitFor({ timeout: 3000 }).catch(() => fail("no logpoint mark"));
 step("breakpoint and logpoint set in the gutter");
 
-await page.evaluate(() => (window as unknown as Dev).__rae.getState().setViewMode("preview"));
-const frame2 = (await (await page.waitForSelector("iframe.rae-preview__frame", { timeout: 20_000 })).contentFrame())!;
+await page.evaluate(() => (window as unknown as Dev).__pv.getState().setViewMode("preview"));
+const frame2 = (await (await page.waitForSelector("iframe.pv-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame2.waitForSelector("input", { timeout: 20_000 });
 await page.waitForFunction(() => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"status"}' }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), null, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
 await frame2.locator("input").focus();
 // a key the page pauses on: its press isn't answered until it goes on, so it isn't awaited
 void page.keyboard.press("x").catch(() => {});
-await page.waitForFunction(() => /Paused in .*App\.tsx:7/.test(document.querySelector(".rae-pausedbar")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(() => fail("no paused bar at App.tsx:7"));
-if (!(await page.evaluate(() => /Paused on a breakpoint/.test(document.querySelector(".rae-dbg")?.textContent ?? "")))) await fail("the Debug tab doesn't say it paused on a breakpoint");
-if (!(await page.evaluate(() => !!document.querySelector(".cm-raePausedLine")))) await fail("the paused line isn't marked in the Code view");
+await page.waitForFunction(() => /Paused in .*App\.tsx:7/.test(document.querySelector(".pv-pausedbar")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(() => fail("no paused bar at App.tsx:7"));
+if (!(await page.evaluate(() => /Paused on a breakpoint/.test(document.querySelector(".pv-dbg")?.textContent ?? "")))) await fail("the Debug tab doesn't say it paused on a breakpoint");
+if (!(await page.evaluate(() => !!document.querySelector(".cm-pvPausedLine")))) await fail("the paused line isn't marked in the Code view");
 step("typing pauses on the breakpoint: paused bar, Debug tab, the line in the Code view");
-await page.locator(".rae-dbg__prompt").click();
+await page.locator(".pv-dbg__prompt").click();
 await page.keyboard.type("filter + '!'");
 await page.keyboard.press("Enter");
-await page.waitForFunction(() => /abcx!/.test(document.querySelector(".rae-dbg__log")?.textContent ?? ""), null, { timeout: 5000, polling: 200 }).catch(async () => fail(`the console didn't evaluate in the paused frame: ${await page.evaluate(() => document.querySelector(".rae-dbg")?.textContent?.slice(0, 600))}`));
+await page.waitForFunction(() => /abcx!/.test(document.querySelector(".pv-dbg__log")?.textContent ?? ""), null, { timeout: 5000, polling: 200 }).catch(async () => fail(`the console didn't evaluate in the paused frame: ${await page.evaluate(() => document.querySelector(".pv-dbg")?.textContent?.slice(0, 600))}`));
 step("the console evaluates in the paused frame");
 
 // D1: hovering a name in the paused file shows its value (in the frame), above its type
 const filterAt = await page.evaluate(() => {
-  const line = [...document.querySelectorAll(".rae-code-view .cm-line, .cm-content .cm-line")][6];
+  const line = [...document.querySelectorAll(".pv-code-view .cm-line, .cm-content .cm-line")][6];
   const span = [...(line?.querySelectorAll("span") ?? [])].find((x) => x.textContent === "filter" && x.children.length === 0);
   span?.scrollIntoView({ block: "nearest", inline: "center" });
   const r = span?.getBoundingClientRect();
@@ -198,7 +198,7 @@ const filterAt = await page.evaluate(() => {
 });
 if (!filterAt) await fail("no `filter` on line 7 in the Code view");
 await page.mouse.move(filterAt!.x, filterAt!.y);
-await page.waitForFunction(() => /abcx/.test(document.querySelector(".rae-codev__hover-value")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(async () => fail(`no value on hover: ${await page.evaluate(() => document.querySelector(".cm-tooltip-hover")?.textContent ?? "(no hover)")}`));
+await page.waitForFunction(() => /abcx/.test(document.querySelector(".pv-codev__hover-value")?.textContent ?? ""), null, { timeout: 8000, polling: 200 }).catch(async () => fail(`no value on hover: ${await page.evaluate(() => document.querySelector(".cm-tooltip-hover")?.textContent ?? "(no hover)")}`));
 if (outDir) {
   // (page.screenshot waits for the paused frame: the window's own capture instead, with a timeout)
   const cdp = await ctx.newCDPSession(page);
@@ -206,24 +206,24 @@ if (outDir) {
   if (shot) writeFileSync(join(outDir, "hover-value-paused.png"), Buffer.from(shot.data, "base64"));
 }
 // its row has a right-click menu
-await page.locator(".rae-codev__hover-value .rae-live__row").first().click({ button: "right" });
+await page.locator(".pv-codev__hover-value .pv-live__row").first().click({ button: "right" });
 await page.getByRole("menuitem", { name: "Add to Watch" }).waitFor({ timeout: 3000 }).catch(() => fail("no Add to Watch in the hover value's menu"));
 await page.keyboard.press("Escape");
 step("hover while paused: the name's value above its type, with its menu");
 await page.keyboard.press("F8");
-await page.waitForFunction(() => !document.querySelector(".rae-pausedbar"), null, { timeout: 5000, polling: 200 }).catch(() => fail("F8 didn't resume"));
-await page.waitForFunction(() => [...document.querySelectorAll(".rae-dbg__entry--lp")].some((e) => /typed/.test(e.textContent ?? "") && /logpoint/.test(e.textContent ?? "")), null, { timeout: 5000, polling: 200 }).catch(() => fail("no logpoint entry with its badge"));
+await page.waitForFunction(() => !document.querySelector(".pv-pausedbar"), null, { timeout: 5000, polling: 200 }).catch(() => fail("F8 didn't resume"));
+await page.waitForFunction(() => [...document.querySelectorAll(".pv-dbg__entry--lp")].some((e) => /typed/.test(e.textContent ?? "") && /logpoint/.test(e.textContent ?? "")), null, { timeout: 5000, polling: 200 }).catch(() => fail("no logpoint entry with its badge"));
 step("F8 resumes; the logpoint logged with its badge");
 // the breakpoints go (they're kept per project)
 await page.getByRole("button", { name: "Remove all" }).click();
 
 // Debug off: gone
 await page.getByRole("button", { name: /^Debug:/ }).click();
-if (await page.locator(".rae-live").count()) await fail("Live values still shown with Debug off");
+if (await page.locator(".pv-live").count()) await fail("Live values still shown with Debug off");
 step("Debug off");
 
 // L1: Debug off, Badge (still shown in the details) on the page: a row offers Debug, with its menu
-const offRow = page.locator(".rae-live__off");
+const offRow = page.locator(".pv-live__off");
 await offRow.waitFor({ timeout: 5000 }).catch(() => fail("no 'Turn on Debug' row in the details with Debug off"));
 if (!/Turn on Debug in Live preview to see and edit live props/.test(await offRow.innerText())) await fail("the Debug-off row's text");
 await offRow.click({ button: "right" });
@@ -232,7 +232,7 @@ await page.keyboard.press("Escape");
 step("Debug off: the details' row to turn it on, with its menu");
 
 // L1: a right-click on Badge in the page: Edit props… (it turns Debug on), the modal opens
-const frame3 = (await (await page.waitForSelector("iframe.rae-preview__frame", { timeout: 20_000 })).contentFrame())!;
+const frame3 = (await (await page.waitForSelector("iframe.pv-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame3.evaluate(() => {
   const el = document.querySelector("span[data-tone]")!;
   const r = el.getBoundingClientRect();

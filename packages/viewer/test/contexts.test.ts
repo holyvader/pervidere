@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GraphNode, HookUsage, JsxNode, Snapshot } from "@rae/schema";
+import type { GraphNode, HookUsage, JsxNode, Snapshot } from "@pervidere/schema";
 import { contextOfCall, contextsProvided, contextsRead, contextUses } from "../src/lib/contexts.ts";
 
 const loc = { line: 1, col: 1 };

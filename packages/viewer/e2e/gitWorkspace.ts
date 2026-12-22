@@ -1,6 +1,6 @@
 /**
  * The Git workspace (GT1) and its Merge requests tab (GT3) end to end, on the Git panel's fixture
- * (scanner/test/gitFixture.ts, a "GitHub" origin) with the fake gh (RAE_FAKE_HOST=1) whose world
+ * (scanner/test/gitFixture.ts, a "GitHub" origin) with the fake gh (PERVIDERE_FAKE_HOST=1) whose world
  * gets more open requests here (mine, a draft, one whose branch isn't here). Own dev server on PORT
  * (default 5611), stopped at the end. Fails on any console error. KEEP=1 leaves server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/gitWorkspace.ts [outDir]
@@ -18,7 +18,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitws-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitws-e2e-")));
 const fx = makeGitFixture(join(tmp, "fx"), { template: join(repo, "packages/fixtures/react-app"), bulk: false });
 // more open requests: Eve's own (on fix/typo, local only), a draft, one from a branch that isn't here
 const world = JSON.parse(readFileSync(fx.worldFile, "utf8"));
@@ -32,7 +32,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), fx.root, "--no-m
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, RAE_FAKE_HOST: "1", RAE_FAKE_HOST_FILE: fx.worldFile, RAE_SNAPSHOTS: snapshots },
+  env: { ...process.env, PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: fx.worldFile, PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -76,7 +76,7 @@ const fail = (msg: string) => {
 const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const menuItems = async (close = true) => {
   await page.getByRole("menu").first().waitFor({ timeout: 3000 });
   const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
@@ -85,18 +85,18 @@ const menuItems = async (close = true) => {
 };
 const has = (items: string[], re: RegExp) => items.some((t) => re.test(t));
 const shown = async () => (await store<string | undefined>("s.pluginSpace?.view")) === "git";
-const mrRow = (n: number) => page.locator(`.rae-mrs__row[data-mr="${n}"]`);
+const mrRow = (n: number) => page.locator(`.pv-mrs__row[data-mr="${n}"]`);
 const MOD = process.platform === "darwin" ? "Meta" : "Alt";
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   check((await store<string>("s.snapshot?.rootDir")) === fx.root, "the fixture project is open");
 
   // ── GT1: its own view ──
   const gitItem = page.getByRole("tab", { name: /^Git \(/ });
   await gitItem.click();
-  await page.locator(".rae-gitlog__row").first().waitFor({ timeout: 20000 });
+  await page.locator(".pv-gitlog__row").first().waitFor({ timeout: 20000 });
   check(await shown(), "GT1 the activity item enters the Git workspace");
   check((await gitItem.getAttribute("aria-selected")) === "true", "GT1 the item is marked active");
   const box = await page.evaluate(() => {
@@ -105,17 +105,17 @@ try {
     return { left: Math.round(w.left), bar: Math.round(bar.right), width: Math.round(w.width), win: window.innerWidth };
   });
   check(box.left === box.bar && box.width > box.win - box.bar - 2, `GT1 it fills the area right of the activity bar (left ${box.left} = bar ${box.bar}, ${box.width} px wide)`);
-  check((await page.locator(".rae-gitlog__body").getAttribute("data-layout")) === "side", "GT1 Branches · Log · Commit side by side in the full-size area");
-  check(!(await page.locator(".rae-bpanel").count()) || !(await page.locator('.rae-bpanel [role=tab]', { hasText: /^Git$/ }).count()), "GT1 the bottom panel has no Git tab");
+  check((await page.locator(".pv-gitlog__body").getAttribute("data-layout")) === "side", "GT1 Branches · Log · Commit side by side in the full-size area");
+  check(!(await page.locator(".pv-bpanel").count()) || !(await page.locator('.pv-bpanel [role=tab]', { hasText: /^Git$/ }).count()), "GT1 the bottom panel has no Git tab");
   await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+j`);
-  check(!(await page.locator('.rae-bpanel [role=tab]', { hasText: /^Git/ }).count()) && !(await page.getByRole("button", { name: /Maximize the panel/ }).count()), "GT1 ⌘J's panel: no Git tab, no Maximize");
+  check(!(await page.locator('.pv-bpanel [role=tab]', { hasText: /^Git/ }).count()) && !(await page.getByRole("button", { name: /Maximize the panel/ }).count()), "GT1 ⌘J's panel: no Git tab, no Maximize");
   check(!(await shown()), "GT1 ⌘J shows the panel under the main view: the Git workspace gives way (as Tests does)");
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/panel.ts" as string)).hidePanel());
   await gitItem.click();
   check(await shown(), "GT1 the item enters it again");
   await shot("git-workspace-log");
   // Esc in the log leaves; the item enters again; the item again leaves
-  await page.locator(".rae-gitlog__grid").focus();
+  await page.locator(".pv-gitlog__grid").focus();
   await page.keyboard.press("Escape");
   check(!(await shown()), "GT1 Esc in the workspace leaves it");
   check((await store<string>("s.treeView")) !== "git", "GT1 back on the side view it was on");
@@ -128,7 +128,7 @@ try {
   await page.keyboard.press(`${MOD}+9`);
   await page.waitForTimeout(300);
   check(await shown(), "GT1 ⌘9 enters the Git workspace");
-  check(await page.evaluate(() => !!document.activeElement?.closest(".rae-gitlog")), "GT1 ⌘9 puts the focus in the log");
+  check(await page.evaluate(() => !!document.activeElement?.closest(".pv-gitlog")), "GT1 ⌘9 puts the focus in the log");
   await page.keyboard.press(`${MOD}+9`);
   check(!(await shown()), "GT1 ⌘9 again (focus in it) leaves");
   // the palette's View: Git Log
@@ -137,12 +137,12 @@ try {
 
   // openGitWorkspace({ commit }) for blame's Show commit
   await page.evaluate(async (sha) => (await import(/* @vite-ignore */ "/src/lib/gitWorkspace.ts" as string)).openGitWorkspace({ commit: sha }), fx.shas.D!);
-  await page.waitForFunction((sha) => (window as any).__raeGitLog.getState().selected[0] === sha, fx.shas.D!, { timeout: 10000 }).then(
+  await page.waitForFunction((sha) => (window as any).__pvGitLog.getState().selected[0] === sha, fx.shas.D!, { timeout: 10000 }).then(
     () => ok("openGitWorkspace({ commit }) selects that commit in the log"),
     () => fail("openGitWorkspace({ commit }) selects that commit in the log"),
   );
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitWorkspace.ts" as string)).openGitWorkspace({ commit: "feat/login" }));
-  await page.waitForFunction((sha) => (window as any).__raeGitLog.getState().selected[0] === sha, fx.shas.D!, { timeout: 10000 }).then(
+  await page.waitForFunction((sha) => (window as any).__pvGitLog.getState().selected[0] === sha, fx.shas.D!, { timeout: 10000 }).then(
     () => ok("openGitWorkspace({ commit: a branch }) goes there through Go to"),
     () => fail("openGitWorkspace({ commit: a branch }) goes there through Go to"),
   );
@@ -156,24 +156,24 @@ try {
   const fl = (await filters.innerText()).replace(/\s+/g, " ");
   check(/Mine 1/.test(fl) && /Review requested 1/.test(fl) && /All 3/.test(fl), `GT3 filters with counts (${fl})`);
   const r12 = (await mrRow(12).innerText()).replace(/\s+/g, " ");
-  check(r12.includes("#12") && r12.includes("Search the list") && r12.includes("bob") && r12.includes("feat/search → main") && (await mrRow(12).locator('[data-ci="failed"]').count()) === 1 && (await mrRow(12).locator(".rae-mrs__comments").innerText()).includes("1"), `GT3 a row: number, title, author, branch → target, CI, comments (${r12})`);
-  check((await mrRow(18).locator(".rae-mrs__draft").count()) === 1 && (await mrRow(18).locator('[data-ci="running"]').count()) === 1, "GT3 a draft's chip and a running CI");
+  check(r12.includes("#12") && r12.includes("Search the list") && r12.includes("bob") && r12.includes("feat/search → main") && (await mrRow(12).locator('[data-ci="failed"]').count()) === 1 && (await mrRow(12).locator(".pv-mrs__comments").innerText()).includes("1"), `GT3 a row: number, title, author, branch → target, CI, comments (${r12})`);
+  check((await mrRow(18).locator(".pv-mrs__draft").count()) === 1 && (await mrRow(18).locator('[data-ci="running"]').count()) === 1, "GT3 a draft's chip and a running CI");
   await filters.getByRole("radio", { name: /^Mine/ }).click();
-  check((await page.locator(".rae-mrs__row").count()) === 1 && (await mrRow(15).count()) === 1, "GT3 Mine: Eve's own only");
+  check((await page.locator(".pv-mrs__row").count()) === 1 && (await mrRow(15).count()) === 1, "GT3 Mine: Eve's own only");
   await filters.getByRole("radio", { name: /^Review requested/ }).click();
-  check((await page.locator(".rae-mrs__row").count()) === 1 && (await mrRow(12).count()) === 1, "GT3 Review requested: the one Eve is asked to review");
+  check((await page.locator(".pv-mrs__row").count()) === 1 && (await mrRow(12).count()) === 1, "GT3 Review requested: the one Eve is asked to review");
   await filters.getByRole("radio", { name: /^All/ }).click();
   // the preview
   await mrRow(12).click();
-  const preview = page.locator('.rae-mrs__preview[data-preview="12"]');
-  await preview.locator(".rae-mrs__body").waitFor({ timeout: 10000 });
+  const preview = page.locator('.pv-mrs__preview[data-preview="12"]');
+  await preview.locator(".pv-mrs__body").waitFor({ timeout: 10000 });
   check((await preview.locator("strong", { hasText: "search field" }).count()) === 1 && (await preview.locator("li").count()) >= 2, "GT3 the description is rendered as Markdown");
-  check((await preview.locator(".rae-mrs__file").count()) === 2 && (await preview.locator('.rae-mrs__check [data-ci="failed"]').count()) === 1 && (await preview.locator(".rae-mrs__comment").count()) === 1, "GT3 files, CI checks and comments in the preview");
+  check((await preview.locator(".pv-mrs__file").count()) === 2 && (await preview.locator('.pv-mrs__check [data-ci="failed"]').count()) === 1 && (await preview.locator(".pv-mrs__comment").count()) === 1, "GT3 files, CI checks and comments in the preview");
   await shot("git-workspace-mrs");
   // keyboard: ↓ picks the next
-  await page.locator(".rae-mrs__list").focus();
+  await page.locator(".pv-mrs__list").focus();
   await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => (window as any).__raeMrs.getState().picked)) !== 12, "GT3 ↓ in the list picks the next request");
+  check((await page.evaluate(() => (window as any).__pvMrs.getState().picked)) !== 12, "GT3 ↓ in the list picks the next request");
   await mrRow(12).click();
 
   // menus
@@ -185,19 +185,19 @@ try {
   check(has(items, /^Show preview/) && has(items, /^Check out branch…/), "GT3 another row's menu: Show preview, Check out (not here: disabled)");
   check((await page.getByRole("menuitem", { name: /^Check out branch/ }).getAttribute("aria-disabled")) === "true" || (await page.getByRole("menuitem", { name: /^Check out branch/ }).getAttribute("data-disabled")) !== null, "GT3 a branch that isn't here: Check out disabled");
   await page.keyboard.press("Escape");
-  await preview.locator(".rae-mrs__phead").click({ button: "right", position: { x: 600, y: 10 } });
+  await preview.locator(".pv-mrs__phead").click({ button: "right", position: { x: 600, y: 10 } });
   items = await menuItems();
   check(has(items, /^Open in Compare/) && !has(items, /^Show preview/), "GT3 the preview's menu");
-  await preview.locator(".rae-mrs__file").first().click({ button: "right" });
+  await preview.locator(".pv-mrs__file").first().click({ button: "right" });
   items = await menuItems();
   check(has(items, /^Open in Compare at this file/) && has(items, /^Copy/), "GT3 a changed file's menu");
-  await preview.locator(".rae-mrs__check").first().click({ button: "right" });
+  await preview.locator(".pv-mrs__check").first().click({ button: "right" });
   items = await menuItems();
   check(has(items, /^Open in browser/) && has(items, /^Copy/), "GT3 a check's menu");
-  await preview.locator(".rae-mrs__comment").first().click({ button: "right" });
+  await preview.locator(".pv-mrs__comment").first().click({ button: "right" });
   items = await menuItems();
   check(has(items, /^Ask Claude about this comment/), "GT3 a comment's menu");
-  await page.locator(".rae-mrs__bar").click({ button: "right", position: { x: 380, y: 10 } });
+  await page.locator(".pv-mrs__bar").click({ button: "right", position: { x: 380, y: 10 } });
   items = await menuItems();
   check(has(items, /^Refresh/) && has(items, /^Review requested/), "GT3 the list bar's menu");
   await tabs.getByRole("radio", { name: /^Log/ }).click({ button: "right" });
@@ -221,7 +221,7 @@ try {
   check(await shown(), "GT3 closing Compare leaves you in the Git workspace");
   // Check out branch: the switch dialog (cancelled)
   await mrRow(15).click();
-  await page.locator('.rae-mrs__preview[data-preview="15"]').getByRole("button", { name: /Check out branch/ }).click();
+  await page.locator('.pv-mrs__preview[data-preview="15"]').getByRole("button", { name: /Check out branch/ }).click();
   const sw = page.getByRole("dialog").first();
   await sw.waitFor({ timeout: 5000 });
   check((await sw.innerText()).includes("fix/typo"), "GT3 Check out branch opens the switch dialog on its branch");
@@ -231,7 +231,7 @@ try {
   // openGitWorkspace({ request })
   await gitItem.click();
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/gitWorkspace.ts" as string)).openGitWorkspace({ request: 18 }));
-  await page.locator('.rae-mrs__preview[data-preview="18"]').waitFor({ timeout: 10000 }).then(
+  await page.locator('.pv-mrs__preview[data-preview="18"]').waitFor({ timeout: 10000 }).then(
     () => ok("openGitWorkspace({ request }) shows that request's preview"),
     () => fail("openGitWorkspace({ request }) shows that request's preview"),
   );
@@ -239,8 +239,8 @@ try {
 
   // gh fails: the list says why
   writeFileSync(fx.worldFile, JSON.stringify({ ...world, gh: "offline" }, null, 2));
-  await page.locator(".rae-mrs__bar").getByRole("button", { name: "Refresh the list" }).click();
-  await page.locator(".rae-mrs__state", { hasText: "Couldn't read the list" }).waitFor({ timeout: 10000 }).then(
+  await page.locator(".pv-mrs__bar").getByRole("button", { name: "Refresh the list" }).click();
+  await page.locator(".pv-mrs__state", { hasText: "Couldn't read the list" }).waitFor({ timeout: 10000 }).then(
     () => ok("GT3 a CLI failure says why, with Try again"),
     () => fail("GT3 a CLI failure says why, with Try again"),
   );

@@ -1,6 +1,6 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@rae/schema";
+import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@pervidere/schema";
 import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolPath, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";

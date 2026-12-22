@@ -1,6 +1,6 @@
 /**
  * Plugins (user-level folders with a `plugin.json`): the manifest, what the servers list, and the
- * shared id rules. Read by @rae/scanner/plugins (both servers) and the viewer (lib/plugins*.ts).
+ * shared id rules. Read by @pervidere/scanner/plugins (both servers) and the viewer (lib/plugins*.ts).
  * Host API v2 adds network, secrets, side views, git and Claude threads (each behind a permission
  * or a declaration); v3 lets a view name its container (`views[].container`). The host-pattern and branch-name rules here are the one implementation the
  * validator, the page and the server share.
@@ -18,7 +18,7 @@ export const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const PLUGIN_ITEM_ID_RE = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 /** A secret's id: no `.` and no `/`, so `<plugin>/<secret>` names one keychain entry one way. */
 export const SECRET_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-/** A language id (also used in a `[data-rae-lang="…"]` selector, A13). */
+/** A language id (also used in a `[data-pv-lang="…"]` selector, A13). */
 export const LANGUAGE_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 /** A file extension a language claims. */
 export const EXTENSION_RE = /^\.[a-z0-9]{1,12}$/;
@@ -149,7 +149,7 @@ export interface PluginList {
   apiVersion: number;
   plugins: PluginInfo[];
   truncated?: boolean;
-  /** RAE_FAKE_NET=1 / RAE_FAKE_KEYCHAIN=1: the plugin network / keychain are simulated (F0.4). */
+  /** PERVIDERE_FAKE_NET=1 / PERVIDERE_FAKE_KEYCHAIN=1: the plugin network / keychain are simulated (F0.4). */
   test?: { net?: true; keychain?: true };
 }
 

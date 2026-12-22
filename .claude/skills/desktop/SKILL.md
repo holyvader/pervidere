@@ -6,28 +6,28 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 # Desktop app (Electron + Bun sidecar)
 
 ## Shape
-- `packages/server` (`@rae/server`) — `src/server.ts` is the packaged app's backend: `Bun.serve` on
+- `packages/server` (`@pervidere/server`) — `src/server.ts` is the packaged app's backend: `Bun.serve` on
   127.0.0.1 (port from `--port`, 0 = random), serves the built viewer and the **same API as the Vite
   plugin** (`/api/snapshots`, `/api/fs`, `POST /api/scan`, `/api/git/*`…), with the same loopback-Host /
-  same-Origin guard. Scans run in-process via `@rae/scanner`'s `scan` + `writeSnapshot`. Prints
-  `RAE_SERVER_URL=http://127.0.0.1:<port>` once listening.
+  same-Origin guard. Scans run in-process via `@pervidere/scanner`'s `scan` + `writeSnapshot`. Prints
+  `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
   **Any API change must land in both** `packages/viewer/vite-plugin-snapshots.ts` and `server.ts`.
 - `packages/server/build.ts` — builds the viewer, generates `src/embedded.generated.ts`
   (git-ignored; one `with { type: "file" }` import per dist file), compiles server + scanner worker
   into one executable and copies TypeScript 7's native `tsc` next to it:
-  `packages/desktop/binaries/rae-server-<target triple>` and `binaries/tsgo/` (`tsc` + all `lib.*.d.ts`),
+  `packages/desktop/binaries/pervidere-server-<target triple>` and `binaries/tsgo/` (`tsc` + all `lib.*.d.ts`),
   and copies the repo's `plugins/` (Linear, Jira) to `binaries/builtin-plugins/`.
 - **Built-in plugins**: `builtinPluginsDirFor` (scanner/src/plugins.ts) = the sidecar's `--builtin-plugins <dir>`,
-  else `RAE_BUILTIN_PLUGINS_DIR` (set but empty: none), else from source the repo's `plugins/` (a compiled
+  else `PERVIDERE_BUILTIN_PLUGINS_DIR` (set but empty: none), else from source the repo's `plugins/` (a compiled
   sidecar — `import.meta.dir` in `$bunfs` — has no fallback). Plain folders on disk, not embedded: the
   plugin reader lstat's, realpath's and hashes them like a user plugin (same integrity, so the same consent).
   Listed with `builtin: true`; never written or removed (`/remove` → 400); a user-folder plugin with the same
   id wins (`overridesBuiltin`), and removing it keeps the keychain entries (bound by id). The server logs
   `plugins: <dir>; built in: <dir|none>` at start.
-- `packages/desktop` (`@rae/desktop`) — Electron. `main.cjs`: opens the window on `loading/index.html`,
+- `packages/desktop` (`@pervidere/desktop`) — Electron. `main.cjs`: opens the window on `loading/index.html`,
   spawns the sidecar with `--port 0 --snapshots <appData>/dev.rae.explorer/snapshots --log
-  ~/Library/Logs/dev.rae.explorer/server.log --builtin-plugins <resources>/builtin-plugins` and `RAE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
-  the URL it prints, shows why it died on the loading page (`window.raeServerFailed`). On quit it writes
+  ~/Library/Logs/dev.rae.explorer/server.log --builtin-plugins <resources>/builtin-plugins` and `PERVIDERE_TSGO_PATH=<resources>/tsgo/tsc`, navigates to
+  the URL it prints, shows why it died on the loading page (`window.pvServerFailed`). On quit it writes
   `quit` to the sidecar's stdin and kills it 400 ms later (a closed stdin also makes it stop its
   scripts). The page gets **nothing from Electron**: no preload, `contextIsolation` + `sandbox`, the
   window stays on the sidecar (127.0.0.1) and the loading page, only http(s) links open in the browser.
@@ -45,7 +45,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `<plugin>/<secret>`; a basic secret's value is `username:token`), with a 0600 index of names/bindings
   (and a slot secret's one saved host) in `<data>/plugin-secrets.json`; `PluginSecrets.savedHost` is the
   one validity rule for `/fetch`'s hosts, `GET /secrets`, `isPluginLink` (`/api/open`) and the value; on a
-  keychain platform error they are kept for the session only. `RAE_FAKE_NET=1` / `RAE_FAKE_KEYCHAIN=1`
+  keychain platform error they are kept for the session only. `PERVIDERE_FAKE_NET=1` / `PERVIDERE_FAKE_KEYCHAIN=1`
   (exactly "1") switch both to fakes, also in the packaged app (the Plugins page says so).
 - **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
@@ -54,7 +54,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `acceleratorOf` (keyHint glyphs → accelerators), `isAppKey`, `diffTemplates`, `restoreChecked`,
   `shouldTalkTo`. The page owns behaviour: viewer `lib/appMenu.ts` maps each command id to an existing
   function and rule (mostly the palette's own command: enabled exactly when `listCommands()` lists it),
-  publishes `window.__raeMenu = {next, run, calls}`. main long-polls `next(version)` and sends clicks as
+  publishes `window.__pvMenu = {next, run, calls}`. main long-polls `next(version)` and sends clicks as
   `run(id)` — one fixed `executeJavaScript` expression with JSON data, only on the sidecar's own http page
   (`shouldTalkTo`); the page gets nothing from Electron (no preload, no IPC). The loop (`followMenu`) never gives up while it's the same generation on the sidecar's page (no answer: 250 ms, then 2 s); `menuLoopAction` drops the state only on a committed navigation (`did-navigate`) and restarts a dead loop on `did-stop-loading` / a main-frame `did-fail-load` (a navigation that never commits: beforeunload "Stay", a refused link, a 204). State is untrusted: ≤ 64 KB,
   known ids, booleans, labels ≤ 80 chars, capped lists, convertible keys. Marks / enabled / labels are patched
@@ -67,7 +67,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **Menu e2e on Linux** (`bun --cwd packages/desktop e2e`, e2e/menu.ts): needs Electron's binary (`node
   install.js` in node_modules/electron once) and xvfb-run (the script re-runs itself under `xvfb-run -a`).
   It builds the viewer (or `VDIST=<dir>`), scans two fixture copies (one outside git), starts
-  `server.ts --static` from source, and launches Electron with `RAE_SIDECAR_URL=http://127.0.0.1:<port>`
+  `server.ts --static` from source, and launches Electron with `PERVIDERE_SIDECAR_URL=http://127.0.0.1:<port>`
   (from source only, loopback http only: skips spawning the sidecar), `--no-sandbox` and a temp
   `--user-data-dir`; reads `Menu.getApplicationMenu()` with `app.evaluate`, clicks items with
   `item.click(undefined, win)`, presses keys with `webContents.sendInputEvent`. macOS key order can't be
@@ -99,7 +99,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `require('…/package.json').version` checks (otherwise the binding is rejected with
   "Cannot find native binding").
 - TypeScript 7's Go binary can't run from inside a Bun executable → it ships as a resource folder,
-  and the scanner takes its path from `RAE_TSGO_PATH` (`types/tsgo.ts`). The npm build of tsgo does
+  and the scanner takes its path from `PERVIDERE_TSGO_PATH` (`types/tsgo.ts`). The npm build of tsgo does
   **not** embed its lib files: without `lib.*.d.ts` next to it, it panics on the first request.
 - The tsgo async client never rejects pending requests when its process dies, which used to hang
   the scan (the UI showed "scanning" forever). `applyTypes` watches the child and races its exit, so a
@@ -114,7 +114,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   Test "another machine" by hiding the local `.node` files while running the sidecar.
 - macOS signing: ad hoc (`codesign --sign -`), the sidecar and `tsgo/tsc` first, then the bundle (Apple Silicon won't run unsigned code). No hardened runtime: it would need entitlements for the sidecar (allow-jit, unsigned-executable-memory for JavaScriptCore, disable-library-validation for the embedded oxc addons) — add them with it, for notarization.
 - If the sidecar dies, `main.cjs` shows the reason (exit code/signal and the last stderr lines) on the
-  bundled loading page (`window.raeServerFailed`), with the quarantine fix command.
+  bundled loading page (`window.pvServerFailed`), with the quarantine fix command.
 - Downloaded builds are still quarantined and not notarized: users need right-click → Open, or
   `xattr -dr com.apple.quarantine "/Applications/React App Explorer.app"`. A real fix needs a
   Developer ID certificate plus notarization.
@@ -122,7 +122,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   Agent SDK (`pathToClaudeCodeExecutable`), never the SDK's bundled binary (the optional
   `@anthropic-ai/claude-agent-sdk-<platform>` packages, ~380 MB, stay out of the app). An app launched
   from Finder gets launchd's short PATH, so `findClaude` also looks in `~/.local/bin`, `/opt/homebrew/bin`…
-  (`RAE_CLAUDE_PATH` overrides). Test the sidecar with `env -i HOME USER LOGNAME TMPDIR PATH=/usr/bin:/bin`:
+  (`PERVIDERE_CLAUDE_PATH` overrides). Test the sidecar with `env -i HOME USER LOGNAME TMPDIR PATH=/usr/bin:/bin`:
   without `USER`/`TMPDIR` the CLI can't read its Keychain login and answers "Not logged in".
   With `snapshot` in the request the open snapshot follows the edits (`scanner/src/refresh.ts`: same
   file, debounced, typed once per turn); the sidecar refreshes in-process, the Vite plugin through
@@ -173,7 +173,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Turns take `mode` (ask → default + no edit/Bash tools, plan → plan, edit → acceptEdits), `agent`,
   `skillsOff` (→ `settings.skillOverrides`). In plan mode `ExitPlanMode` becomes a `plan` event and the turn is
   interrupted (it ends as "Plan ready"); TodoWrite becomes `todos` events.
-- **Fake agent** (`scanner/src/fakeAgent.ts`): `RAE_FAKE_AGENT=1` (exactly "1") replaces the SDK's `query` —
+- **Fake agent** (`scanner/src/fakeAgent.ts`): `PERVIDERE_FAKE_AGENT=1` (exactly "1") replaces the SDK's `query` —
   no login, no network. Every turn echoes its options (`fake-options {…}`) and acts on directives in the prompt:
   `[[write path]]`, `[[bash cmd]]`, `[[plan]]`, `[[todos]]`, `[[verdict done|changes]]`, `[[sleep ms]]`, each with
   an optional `turn=N` (a loop's iteration / review round). GET /api/agent says `fake: true`.
@@ -183,21 +183,21 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   backup commit (`worktreeCommit`, no ref) then `git reset` / `checkout` / `clean -fd` scoped to the folder
   (ignored files and the rest of a monorepo stay), and returns the backup sha (`git checkout <sha> -- .` restores).
   A dialog opened from a popover waits for the popover to close (180 ms): its focus going back would close it.
-- Scripts list a built-in `(install)` first (`INSTALL_SCRIPT` in @rae/schema): `<package manager> install`.
+- Scripts list a built-in `(install)` first (`INSTALL_SCRIPT` in @pervidere/schema): `<package manager> install`.
 - **Diagnosing a user's machine:** the app's server logs to `~/Library/Logs/dev.rae.explorer/server.log`
   (the previous run is kept as `.1`). It records startup facts (macOS version, CPU, temp folder, the
   TypeScript binary and its lib files) and every scan step. Ask for this file first.
-- The type pass also has a **stall watchdog** (`RAE_TYPES_STALL_MS`, default 60s with no file
+- The type pass also has a **stall watchdog** (`PERVIDERE_TYPES_STALL_MS`, default 60s with no file
   answered): a checker that stops responding without exiting would otherwise hang the scan.
-- **Scans stream** (`POST /api/scan` → NDJSON `ScanEvent`s, the type is in @rae/schema): progress, a
+- **Scans stream** (`POST /api/scan` → NDJSON `ScanEvent`s, the type is in @pervidere/schema): progress, a
   `result` once the structure snapshot is written, then `types` when the typed snapshot has
-  replaced the same file. Shared producer: `runScanJob` in `@rae/scanner/job`. The server runs it
-  in-process; the Vite plugin pipes `rae-scan --events`. Change one, check both.
+  replaced the same file. Shared producer: `runScanJob` in `@pervidere/scanner/job`. The server runs it
+  in-process; the Vite plugin pipes `pervidere-scan --events`. Change one, check both.
   Cancelling: the page aborts the request. The server's `req.signal` / stream `cancel()` aborts the
   job; the plugin SIGTERMs the CLI, which aborts its job. Either way the type checker is killed.
 - **The parser worker's path inside the executable** isn't next to the server: entry points are laid
   out relative to their common folder, so it's `/$bunfs/root/scanner/src/workers/extract.worker.js`.
-  `build.ts` passes it as `process.env.RAE_EXTRACT_WORKER` (define), and the guard checks the path is in
+  `build.ts` passes it as `process.env.PERVIDERE_EXTRACT_WORKER` (define), and the guard checks the path is in
   the binary. When it was missing, every project over 48 files (the inline threshold) hung in the
   file step, while small test projects passed. **Always test the packaged server on a big project.**
 - A worker `error` now fails the scan with its message (it used to wait forever).
@@ -205,20 +205,20 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   stretches (TypeScript loading a big project), which looked like a failure with no reason.
 - The scanner's worker must be a second entry point of the compile (`new Worker(new URL(...))`
   resolves inside the executable).
-- Production viewer builds don't expose `window.__rae`, so `e2e/smoke.ts` can't run against the
+- Production viewer builds don't expose `window.__pv`, so `e2e/smoke.ts` can't run against the
   packaged server; drive it with clicks instead.
 
 ## Run / build
 - App icon and branding: see the `design-system` skill ("Brand & shell"). `loading/index.html` shows the mark (inline SVG) while the sidecar starts.
 - `bun run desktop:build` → `packages/desktop/out/React App Explorer-darwin-<arch>/React App Explorer.app` and
   `out/React App Explorer_<version>_<arch>.dmg`. `bun run desktop:dev` builds the sidecar and opens a dev window
-  (`electron .`, reading `binaries/`); `bun --filter @rae/desktop start` skips the sidecar build.
+  (`electron .`, reading `binaries/`); `bun --filter @pervidere/desktop start` skips the sidecar build.
 - Releases: bump `version` in `packages/desktop/package.json`, build, publish the `.dmg` as a GitHub
   pre-release tagged `desktop-v<version>`.
 - Check a packaged build: run `…/React App Explorer.app/Contents/MacOS/React App Explorer` from a shell
-  (it logs `[rae] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
+  (it logs `[pervidere] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
   must be gone afterwards.
-- Test the sidecar alone: `RAE_TSGO_PATH=…/binaries/tsgo/tsc …/rae-server-<triple> --port 5288 --snapshots <dir> --builtin-plugins …/binaries/builtin-plugins`
+- Test the sidecar alone: `PERVIDERE_TSGO_PATH=…/binaries/tsgo/tsc …/pervidere-server-<triple> --port 5288 --snapshots <dir> --builtin-plugins …/binaries/builtin-plugins`
   (`curl 127.0.0.1:5288/api/plugins` lists jira and linear with `"builtin": true`; without the flag a compiled sidecar lists none)
   (never 5173 — that's the user's dev server).
 - **Other platforms:** `package.ts` makes the macOS app only (Linux / Windows: `@electron/packager`
@@ -226,13 +226,13 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `@typescript/typescript-*` installed. `build.ts --target bun-linux-x64|bun-windows-x64|…` picks them.
 - Unsigned builds: macOS Gatekeeper / Windows SmartScreen warn. Signing + notarization are not set up.
 - `/api/storage` (GET / PUT `{entries}`): the viewer's `rae.*` localStorage, kept in `<appData>/viewer-storage.json` next to the snapshots folder. The sidecar listens on `--port 0`, a new origin each launch, so the web view's localStorage would otherwise start empty.
-- **Ports** (`GET /api/ports?port=` → `{listeners: [{pid, command}]}`, `POST /api/ports/free {port, pids}` → `{killed}`): `@rae/scanner/ports` (lsof / ps; Windows netstat + tasklist / taskkill), routes in both servers; only pids still listening on that port, never the server's own.
-- **Live preview** (`POST /api/preview {target, path}` → `{url}`): `startPreview` from `@rae/scanner/preview` (scanner/src/preview/proxy.ts, Node's http only so both servers share it), routes in both `server.ts` and the Vite plugin. Only local dev servers; one proxy per target, kept while the server runs, listening on 127.0.0.1:0. The page script is `raePreviewHook.toString()`: it survives the sidecar's minified compile (checked), as long as it stays self-contained.
+- **Ports** (`GET /api/ports?port=` → `{listeners: [{pid, command}]}`, `POST /api/ports/free {port, pids}` → `{killed}`): `@pervidere/scanner/ports` (lsof / ps; Windows netstat + tasklist / taskkill), routes in both servers; only pids still listening on that port, never the server's own.
+- **Live preview** (`POST /api/preview {target, path}` → `{url}`): `startPreview` from `@pervidere/scanner/preview` (scanner/src/preview/proxy.ts, Node's http only so both servers share it), routes in both `server.ts` and the Vite plugin. Only local dev servers; one proxy per target, kept while the server runs, listening on 127.0.0.1:0. The page script is `pvPreviewHook.toString()`: it survives the sidecar's minified compile (checked), as long as it stays self-contained.
 - **Terminal** (`GET /api/terminal/events` NDJSON, `POST /api/terminal/{open,input,resize,clear,close}`; `scanner/src/terminal.ts`, both servers): the user's login shell in a pty (`pty.ts`, Bun's `terminal` spawn option; under Vite, which is Node, the shells live in a Bun child, `terminalHost.ts`). A shell runs whatever is typed, so nothing here may loosen the isTrusted gate or the JSON-only POSTs. Ended on quit (`stopAllTerminals`). Its menu's Paste needs `clipboard-read`, granted in main.cjs to the app's own top frame only.
-- **package.json scripts** (`/api/scripts?path=`, `POST /api/scripts/run {path, script}`, `POST /api/scripts/stop {id}`, `GET /api/scripts/log?id=&from=` NDJSON): shared logic in `@rae/scanner/scripts` (scanner/src/scripts.ts), routes in both `server.ts` and the Vite plugin. Only scripts the package.json names, run by name with the folder's package manager (lockfile → bun / pnpm / yarn / npm), never a command from the page; **in a pseudo-terminal** (macOS / Linux: the system's `script`, `inTerminal` in scripts.ts — `isTTY` true as in the user's shell: some servers start their UI only then, e.g. one that is also an MCP server on stdio; stdin is a pipe from a `sleep` that never ends, which the program's shell ends when it exits because macOS' `script` waits for end of input; `\r\n` and redrawn lines cleaned; stdout and stderr arrive merged; `RAE_SCRIPTS_NO_TTY=1` or no `script` → plain pipes with an open stdin); Stop sweeps the whole process tree (the terminal puts the program in a session of its own); the runs (and the preview proxies) are kept on `globalThis`, so the Vite dev API loading scripts.ts again on a restart (its config or a file it imports changed) still knows the runs it started — a restart used to forget them while their processes kept running (proxies of the previous copy are closed; the reloaded page asks for new ones); the child gets the **login shell's PATH** (`$SHELL -ilc`, once; an app from the Finder has a bare PATH) and its own process group, so Stop ends what it started. Runs live in the server process (a page reload follows them again). On quit, `main.cjs` writes `quit` to the sidecar's stdin and waits 400 ms before killing it: a kill alone would leave the scripts' process groups running.
+- **package.json scripts** (`/api/scripts?path=`, `POST /api/scripts/run {path, script}`, `POST /api/scripts/stop {id}`, `GET /api/scripts/log?id=&from=` NDJSON): shared logic in `@pervidere/scanner/scripts` (scanner/src/scripts.ts), routes in both `server.ts` and the Vite plugin. Only scripts the package.json names, run by name with the folder's package manager (lockfile → bun / pnpm / yarn / npm), never a command from the page; **in a pseudo-terminal** (macOS / Linux: the system's `script`, `inTerminal` in scripts.ts — `isTTY` true as in the user's shell: some servers start their UI only then, e.g. one that is also an MCP server on stdio; stdin is a pipe from a `sleep` that never ends, which the program's shell ends when it exits because macOS' `script` waits for end of input; `\r\n` and redrawn lines cleaned; stdout and stderr arrive merged; `PERVIDERE_SCRIPTS_NO_TTY=1` or no `script` → plain pipes with an open stdin); Stop sweeps the whole process tree (the terminal puts the program in a session of its own); the runs (and the preview proxies) are kept on `globalThis`, so the Vite dev API loading scripts.ts again on a restart (its config or a file it imports changed) still knows the runs it started — a restart used to forget them while their processes kept running (proxies of the previous copy are closed; the reloaded page asks for new ones); the child gets the **login shell's PATH** (`$SHELL -ilc`, once; an app from the Finder has a bare PATH) and its own process group, so Stop ends what it started. Runs live in the server process (a page reload follows them again). On quit, `main.cjs` writes `quit` to the sidecar's stdin and waits 400 ms before killing it: a kill alone would leave the scripts' process groups running.
 - **The Git panel** (both servers, shared routers in scanner): `GET /api/git/refs`, `/log`, `/commit`, `/resolve`, `/locate`, `/branch-flow`, `/commit-requests` (`gitLogRequest`, read only, `Cache-Control: no-store`) and `GET /api/git/switch-check`, `POST /api/git/branch-at`, `POST /api/git/switch` (`gitWriteRequest`; POST + JSON + body ≤ 4 KB → else 405 / 415 / 413; the server passes `scanning` into the context; each POST logs one line). Parity: scanner/test/gitLogParity.test.ts.
 - **A remote's Provider setting** (self-hosted GitLab / GitHub Enterprise): `POST /api/git/provider {path, remote, provider: github|gitlab|none|auto}` goes through `gitBranchRequest` like `/branch` and `/branch-issue` (both servers match `GIT_BRANCH_ROUTES`; POST + JSON + body ≤ 4 KB, 413 / errors with `no-store`; a project the app has read, not a thread's copy; `git config --local remote.<name>.raeprovider`, auto unsets). `GET /api/git/tools` answers the provider (`provider`, `providerFrom` setting | url | login, `setting`, `detected`, `remote`). Parity in gitLogParity.test.ts.
-- **Tests** (`GET /api/tests?path=[&refresh=1]` info, `GET /api/tests/state`, `POST /api/tests/run {path, scope, mode: run|debug}` (409 with `running` while one runs), `/stop`, `/dismiss`, `/clear`, `GET /api/tests/events?id=&from=` NDJSON): `@rae/scanner/tests`, routes in both `server.ts` and the Vite plugin, known roots only, 64 KB body cap, argv only. The runner gets its own process group; quit (stdin `quit` or end) runs `stopAllTestRuns` next to the scripts' stop. Coverage (stage 2): `mode: coverage` (409 `coverage-provider` with the install command when vitest's provider is missing), `GET /api/tests/coverage?file=`, `/coverage/snapshots`, `POST /coverage/files`, `/coverage/pin`, `/coverage/delete`; snapshots live in the data folder (`dirname(snapshotsDir)`/coverage), never in the project.
+- **Tests** (`GET /api/tests?path=[&refresh=1]` info, `GET /api/tests/state`, `POST /api/tests/run {path, scope, mode: run|debug}` (409 with `running` while one runs), `/stop`, `/dismiss`, `/clear`, `GET /api/tests/events?id=&from=` NDJSON): `@pervidere/scanner/tests`, routes in both `server.ts` and the Vite plugin, known roots only, 64 KB body cap, argv only. The runner gets its own process group; quit (stdin `quit` or end) runs `stopAllTestRuns` next to the scripts' stop. Coverage (stage 2): `mode: coverage` (409 `coverage-provider` with the install command when vitest's provider is missing), `GET /api/tests/coverage?file=`, `/coverage/snapshots`, `POST /coverage/files`, `/coverage/pin`, `/coverage/delete`; snapshots live in the data folder (`dirname(snapshotsDir)`/coverage), never in the project.
 - **git init** (`POST /api/git/init {path}`, `gitInit` in scanner/src/gitWrite.ts, routed with the other
   `GIT_WRITE_ROUTES` by both servers): an absolute path to a folder (no symlink) that is a project the app
   has read, not a thread's / lane's copy, no `.git` entry, not inside a repository; busy guards as the other
@@ -245,11 +245,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **git fetch / update** (`POST /api/git/fetch`, `POST /api/git/pull` with `{path}`; `gitFetch` / `gitPull` in scanner/src/gitApi.ts) and `POST /api/scan` with `latest: "<branch>"` (a branch's newest commit, `latestTree({ branch })`; the CLI's `--branch`): in both servers.
 - Scripts: a run ended by Stop (or quitting) is `stopped`, not `failed`; two run requests at once share one start (`starting`); on Windows a `.cmd` package manager starts through `cmd.exe /d /s /c` (script names with cmd.exe syntax refused); on quit the sidecar gives the scripts 150 ms, then kills their process groups. Branch names are checked with `isBranchName` (git's rules) and refused with a 400, never read as the working tree; `fetchBranch` fetches into a private ref, not FETCH_HEAD.
 
-- **Clone** (G2, `@rae/scanner/clone`, both servers): `GET /api/clone/repos[?q=&refresh=1]` (hosts from `gh auth status` /
+- **Clone** (G2, `@pervidere/scanner/clone`, both servers): `GET /api/clone/repos[?q=&refresh=1]` (hosts from `gh auth status` /
   `glab auth status` with no host, repos via `gh api user/repos?affiliation=…` / `glab api projects?membership=true…`, 100 a page,
   10 pages, cached 60 s; GitLab past the limit searched with `search=`), `GET /api/clone/check` (what Clone would refuse),
   `POST /api/clone {url, parentDir, folderName}` → NDJSON `CloneEvent`s. The parent must exist, be writable and lie in home,
-  the temp folder, /Volumes or `RAE_CLONE_ROOTS`; the folder is created first (mkdir, not recursive) so a failed or cancelled clone
+  the temp folder, /Volumes or `PERVIDERE_CLONE_ROOTS`; the folder is created first (mkdir, not recursive) so a failed or cancelled clone
   removes only it; URLs https/http/ssh/git/file or scp-like, never `-…` or `transport::`; `-c protocol.ext.allow=never`,
   `GIT_TERMINAL_PROMPT=0`; ≤ 3 clones at once. Cancel = the request aborted → git's process group killed.
 - **`GET /api/watch?path=`** (server.ts, same route in the Vite plugin): NDJSON — `watching`, then `changed {files}` per batch (scanner/src/watch.ts), `ping` every 25 s (`idleTimeout: 0` keeps it open). The viewer re-reads the project quietly on each batch.

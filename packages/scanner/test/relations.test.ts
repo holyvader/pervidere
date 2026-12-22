@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 
 /*
@@ -59,7 +59,7 @@ let s: Snapshot;
 const has = (kind: string, from: string, to: string) => s.edges.some((e) => e.kind === kind && e.from === from && e.to === to);
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "rae-relations-"));
+  dir = mkdtempSync(join(tmpdir(), "pv-relations-"));
   for (const [path, text] of Object.entries(FILES)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);

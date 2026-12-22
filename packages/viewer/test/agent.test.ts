@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentEvent } from "@rae/schema";
+import type { AgentEvent } from "@pervidere/schema";
 import { type Conversation, EMPTY_CONVERSATION, mergeChanged, modeMismatch, modesOffered, reduceAgent } from "../src/lib/agent.ts";
 import { parseBlocks } from "../src/lib/markdown.ts";
 import { reveal } from "../src/lib/reveal.ts";
@@ -136,7 +136,7 @@ describe("Ask Claude about this (references to diagram elements)", () => {
       react: { id: "react", kind: "external", name: "react", filePath: "react" },
     },
     edges: [],
-  } as unknown as import("@rae/schema").Snapshot;
+  } as unknown as import("@pervidere/schema").Snapshot;
   test("declarations with their lines, files, folders; libraries left out; each once", () => {
     const refs = refsOf(s, ["src/App.tsx#App", "src/App.tsx", "dir:src/hooks", "react", "src/App.tsx#App"]);
     expect(refs.map((r) => [r.kind, r.label, r.path, r.lines])).toEqual([
@@ -162,7 +162,7 @@ describe("elementForPath (mentions in the panel as links)", () => {
     },
     edges: [],
     diff: { nodes: { "src/Old.tsx": "removed" } },
-  } as unknown as import("@rae/schema").Snapshot;
+  } as unknown as import("@pervidere/schema").Snapshot;
   test("files by relative or absolute path, with or without a line; merged files too", () => {
     expect(elementForPath(s, "src/App.tsx")).toBe("src/App.tsx");
     expect(elementForPath(s, "./src/App.tsx:12")).toBe("src/App.tsx");
@@ -186,7 +186,7 @@ describe("the selection as context", () => {
       react: { id: "react", kind: "external", name: "react", filePath: "react" },
     },
     edges: [],
-  } as unknown as import("@rae/schema").Snapshot;
+  } as unknown as import("@pervidere/schema").Snapshot;
   test("what's selected, minus what's attached and what Claude can't open", () => {
     const attached = refsOf(s, ["src/App.tsx"]);
     expect(selectionRefs(s, ["src/App.tsx", "src/Card.tsx", "react"], attached).map((r) => r.id)).toEqual(["src/Card.tsx"]);
@@ -277,9 +277,9 @@ describe("fix round 2", () => {
 
   test("the file watcher follows the working tree with Claude's changes on it too (read with the diff kept)", async () => {
     const { followed } = await import("../src/lib/watch.ts");
-    const base = { rootDir: "/p", nodes: {}, edges: [] } as never as import("@rae/schema").Snapshot;
+    const base = { rootDir: "/p", nodes: {}, edges: [] } as never as import("@pervidere/schema").Snapshot;
     expect(followed(base)).toEqual({ dir: "/p", settings: {}, key: "/p|worktree" });
-    const session = { ...base, diff: { session: { at: "t" }, head: { worktree: true } } } as never as import("@rae/schema").Snapshot;
+    const session = { ...base, diff: { session: { at: "t" }, head: { worktree: true } } } as never as import("@pervidere/schema").Snapshot;
     expect(followed(session)).toEqual({ dir: "/p", settings: {}, key: "/p|worktree", session: true });
     // a branch is read from git: not followed
     expect(followed({ ...base, commit: { sha: "x" } } as never)).toBeUndefined();

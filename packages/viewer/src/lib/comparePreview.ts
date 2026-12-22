@@ -1,4 +1,4 @@
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { changeOf } from "./diff.ts";
 import type { RunView } from "./scripts.ts";
 import { readSetting } from "./settings.ts";

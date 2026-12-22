@@ -1,4 +1,4 @@
-import type { Condition, ImportType, JsxProp, Loc, ParamDef, PropDef, TypeParam, Navigation, MiddlewareMatcher, ApiCall, QueryUse } from "@rae/schema";
+import type { Condition, ImportType, JsxProp, Loc, ParamDef, PropDef, TypeParam, Navigation, MiddlewareMatcher, ApiCall, QueryUse } from "@pervidere/schema";
 
 /** Result of resolving an import specifier. */
 export type Resolved =

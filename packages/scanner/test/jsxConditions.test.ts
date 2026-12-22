@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Condition, JsxNode, Snapshot } from "@rae/schema";
+import type { Condition, JsxNode, Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 
 /*
@@ -14,7 +14,7 @@ let dir: string;
 let snap: Snapshot;
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "rae-jsxcond-"));
+  dir = mkdtempSync(join(tmpdir(), "pv-jsxcond-"));
   writeFileSync(join(dir, "package.json"), `{ "name": "jsxcond" }`);
   mkdirSync(join(dir, "src"));
   for (const f of ["Badge.tsx", "checkout.ts", "fees.ts", "main.tsx"]) cpSync(join(SHOP, f), join(dir, "src", f));

@@ -1,7 +1,7 @@
-import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, PanelBar, Popover, ProgressBar } from "@rae/design-system";
+import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, PanelBar, Popover, ProgressBar } from "@pervidere/design-system";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
-import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch } from "@rae/design-system/icons";
+import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage } from "../../lib/plugins.ts";
 import { openTicket, pickFilter, runViewAction, type SideViewItem } from "../../lib/pluginBridge.ts";
@@ -42,12 +42,12 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
         ))}
         <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={foldView} />
       </PanelBar>
-      <div className="rae-pview" aria-busy={busy || undefined}>
+      <div className="pv-pview" aria-busy={busy || undefined}>
         {item.running && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}
         {busy && !firstLoad && <ProgressBar value={null} size="xs" label={`Loading ${decl.title}`} />}
-        <div className="rae-pview__body">
+        <div className="pv-pview__body">
           {!item.running ? (
-            <div className="rae-pview__message" role="status">
+            <div className="pv-pview__message" role="status">
               <EmptyState icon={<PluginIcon name={decl.icon} size={22} />} title={`${m.name} isn't running`} description={item.reason}>
                 <Button size="xs" variant="outline" onClick={openPluginsPage}>
                   Open plugins
@@ -55,7 +55,7 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
               </EmptyState>
             </div>
           ) : state?.message ? (
-            <div className="rae-pview__message" role="status">
+            <div className="pv-pview__message" role="status">
               <EmptyState icon={<PluginIcon name={decl.icon} size={22} />} title={state.message.title} description={state.message.description}>
                 {state.message.action && (
                   <Button size="xs" variant="outline" onClick={() => runViewAction(key, state.message!.action!)}>
@@ -80,7 +80,7 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
 function FilterStrip({ viewKey, title, filters, chosen }: { viewKey: string; title: string; filters: ViewFilter[]; chosen?: Record<string, string> }) {
   const values = filterValues(filters, chosen);
   return (
-    <div className="rae-pview__filters" role="group" aria-label={`${title} filters`}>
+    <div className="pv-pview__filters" role="group" aria-label={`${title} filters`}>
       {filters.map((f) => (
         <FilterChip key={f.id} filter={f} value={values[f.id]!} onPick={(o) => o !== values[f.id] && pickFilter(viewKey, f.id, o)} />
       ))}
@@ -147,7 +147,7 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
       if (i >= 0) setActive(i);
     }
   };
-  const listId = `rae-pfilter-${filter.id}`;
+  const listId = `pv-pfilter-${filter.id}`;
   const heads = shownOptions.map((o, i) => (o.group && o.group !== (shownOptions[i - 1]?.group ?? "") ? o.group : undefined));
   return (
     <Popover
@@ -161,7 +161,7 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
         <button
           ref={chip}
           type="button"
-          className="rae-pview__chip"
+          className="pv-pview__chip"
           data-changed={changed || undefined}
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -174,14 +174,14 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
             }
           }}
         >
-          <span className="rae-pview__chip-label">{filter.label}:</span> {cut(label, 18)}
+          <span className="pv-pview__chip-label">{filter.label}:</span> {cut(label, 18)}
           <IconChevronDown size={12} />
         </button>
       }
     >
       <div onKeyDown={onKey}>
         {searchable && (
-          <div className="rae-pfilter__input">
+          <div className="pv-pfilter__input">
             <IconSearch size={13} />
             <input
               ref={input}
@@ -198,20 +198,20 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
             />
           </div>
         )}
-        <div ref={list} id={listId} className="rae-pfilter__list" role="listbox" aria-label={filter.label} tabIndex={searchable ? -1 : 0} aria-activedescendant={!searchable && shownOptions[active] ? `${listId}-${active}` : undefined}>
-          {shownOptions.length === 0 && <div className="rae-pfilter__none">Nothing matches</div>}
+        <div ref={list} id={listId} className="pv-pfilter__list" role="listbox" aria-label={filter.label} tabIndex={searchable ? -1 : 0} aria-activedescendant={!searchable && shownOptions[active] ? `${listId}-${active}` : undefined}>
+          {shownOptions.length === 0 && <div className="pv-pfilter__none">Nothing matches</div>}
           {shownOptions.map((o, i) => {
             const head = heads[i];
             return (
               <div key={o.id}>
                 {head && (
-                  <div className="rae-pfilter__group" role="presentation">
+                  <div className="pv-pfilter__group" role="presentation">
                     <Eyebrow>{head}</Eyebrow>
                   </div>
                 )}
-                <div id={`${listId}-${i}`} className="rae-pfilter__opt" role="option" aria-selected={o.id === value} data-active={i === active || undefined} onMouseEnter={() => setActive(i)} onClick={() => pick(o.id)}>
+                <div id={`${listId}-${i}`} className="pv-pfilter__opt" role="option" aria-selected={o.id === value} data-active={i === active || undefined} onMouseEnter={() => setActive(i)} onClick={() => pick(o.id)}>
                   <span style={{ width: 13, flex: "none", display: "inline-flex" }}>{o.id === value && <IconCheck size={13} />}</span>
-                  <span className="rae-pfilter__label" title={o.label}>
+                  <span className="pv-pfilter__label" title={o.label}>
                     {o.label}
                   </span>
                 </div>
@@ -311,7 +311,7 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
   const rowTail = (r: ViewRow) => (
     <>
       {r.actions.length > 0 && (
-        <span className="rae-pview__actions">
+        <span className="pv-pview__actions">
           {r.actions.map((a) => (
             <ActionIconButton
               key={a}
@@ -329,19 +329,19 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
           ))}
         </span>
       )}
-      {r.badge && <span className="rae-pview__desc rae-pview__badge">{r.badge}</span>}
+      {r.badge && <span className="pv-pview__desc pv-pview__badge">{r.badge}</span>}
     </>
   );
   if (!rows.length) return null;
   return (
-    <div ref={tree} className="rae-pview__tree" role="tree" aria-label={label} tabIndex={0} onKeyDown={onKey} aria-activedescendant={current ? `rae-prow-${current.row.id}` : undefined}>
+    <div ref={tree} className="pv-pview__tree" role="tree" aria-label={label} tabIndex={0} onKeyDown={onKey} aria-activedescendant={current ? `pv-prow-${current.row.id}` : undefined}>
       {flat.map((f, i) => {
         const r = f.row;
         return (
           <div
             key={r.id}
-            id={`rae-prow-${r.id}`}
-            className="rae-pview__row"
+            id={`pv-prow-${r.id}`}
+            className="pv-pview__row"
             data-section={r.section || undefined}
             data-two={(!!r.kicker && !r.section) || undefined}
             role="treeitem"
@@ -368,28 +368,28 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
             {r.kicker && !r.section ? (
               // two lines: the key and the status (in the icon's colour), then the title (design B, Bart 2026-12-15)
               <>
-                <span className="rae-pview__line">
+                <span className="pv-pview__line">
                   <PluginIcon name={r.icon} tone={r.tone} size={12} />
-                  <span className="rae-pview__kicker">{r.kicker}</span>
+                  <span className="pv-pview__kicker">{r.kicker}</span>
                   {r.description && (
-                    <span className="rae-pview__status" style={{ color: TONE_COLOR[r.tone ?? "default"] }}>
+                    <span className="pv-pview__status" style={{ color: TONE_COLOR[r.tone ?? "default"] }}>
                       · {r.description}
                     </span>
                   )}
-                  <span className="rae-pview__spacer" />
+                  <span className="pv-pview__spacer" />
                   {rowTail(r)}
                 </span>
-                <span className="rae-pview__title2">{r.label}</span>
+                <span className="pv-pview__title2">{r.label}</span>
               </>
             ) : (
               <>
-                <span className="rae-pview__chev" data-open={(r.children?.length && isOpen(r)) || undefined}>
+                <span className="pv-pview__chev" data-open={(r.children?.length && isOpen(r)) || undefined}>
                   {r.children?.length ? <IconChevronRight size={12} /> : null}
                 </span>
                 {!r.section && <PluginIcon name={r.icon} tone={r.tone} />}
-                <span className="rae-pview__label">{r.label}</span>
-                {r.description && <span className="rae-pview__desc">{r.description}</span>}
-                <span className="rae-pview__spacer" />
+                <span className="pv-pview__label">{r.label}</span>
+                {r.description && <span className="pv-pview__desc">{r.description}</span>}
+                <span className="pv-pview__spacer" />
                 {rowTail(r)}
               </>
             )}

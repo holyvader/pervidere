@@ -1,5 +1,5 @@
-import { Box, Button, Eyebrow, Flex, KindChip, Modal, Stack, TagChip, Text } from "@rae/design-system";
-import type { NodeId, Snapshot } from "@rae/schema";
+import { Box, Button, Eyebrow, Flex, KindChip, Modal, Stack, TagChip, Text } from "@pervidere/design-system";
+import type { NodeId, Snapshot } from "@pervidere/schema";
 import { Fragment, useMemo } from "react";
 import { type Chain, impactOf } from "../graph/impact.ts";
 import { CHANGE_WORD } from "../lib/diff.ts";

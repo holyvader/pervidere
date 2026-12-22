@@ -10,7 +10,7 @@ import { checkTarget, devAddress, originRewriter, previewCookie, startPreview } 
 const VIEWER = "http://localhost:5199";
 const page = "<html><head><title>x</title></head><body>app</body></html>";
 const servers: Server[] = [];
-const dir = mkdtempSync(join(tmpdir(), "rae-proxy-"));
+const dir = mkdtempSync(join(tmpdir(), "pv-proxy-"));
 afterAll(() => {
   for (const s of servers) s.close();
   rmSync(dir, { recursive: true, force: true });
@@ -52,7 +52,7 @@ describe("preview proxy targets", () => {
     if (!("url" in r)) throw new Error(r.error);
     const got = await through(r.url);
     expect(got.status).toBe(200);
-    expect(got.body).toContain('<head><script src="/__rae_preview/hook.js"></script>');
+    expect(got.body).toContain('<head><script src="/__pv_preview/hook.js"></script>');
     expect(got.cookie).toBe("sid=1; Path=/; HttpOnly; SameSite=None; Secure; Partitioned");
     expect((await through(r.url, "/go")).location).toBe(`${r.url}/there?x=1`);
   });
@@ -71,7 +71,7 @@ describe("preview proxy targets", () => {
     if (!("url" in r)) throw new Error(r.error);
     const got = await through(r.url);
     expect(got.status).toBe(200);
-    expect(got.body).toContain("/__rae_preview/hook.js");
+    expect(got.body).toContain("/__pv_preview/hook.js");
     expect((await through(r.url, "/go")).location).toBe(`${r.url}/there?x=1`);
   });
   test("a dev server that comes up after the preview, on the name's other address, is found on the next request", async () => {
@@ -99,7 +99,7 @@ describe("preview proxy targets", () => {
     const r = await startPreview(`http://127.0.0.1:${port}`, dir, VIEWER);
     if ("error" in r) throw new Error(r.error);
     const ask = (site?: string) =>
-      fetch(`${r.url}/__rae_preview/resolve`, { method: "POST", headers: { "content-type": "application/json", ...(site ? { "sec-fetch-site": site } : {}) }, body: JSON.stringify({ frames: [] }) }).then((res) => res.status);
+      fetch(`${r.url}/__pv_preview/resolve`, { method: "POST", headers: { "content-type": "application/json", ...(site ? { "sec-fetch-site": site } : {}) }, body: JSON.stringify({ frames: [] }) }).then((res) => res.status);
     expect(await ask("same-origin")).toBe(200);
     expect(await ask()).toBe(200);
     expect(await ask("cross-site")).toBe(403);
@@ -143,10 +143,10 @@ describe("preview proxy targets", () => {
     const port = await app(s, "127.0.0.1", () => `http://127.0.0.1:${port}`);
     const r = await startPreview(`http://127.0.0.1:${port}`, dir, VIEWER);
     if ("error" in r) throw new Error(r.error);
-    const res = await fetch(`${r.url}/__rae_preview/clear`, { method: "POST", headers: { cookie: "a=1; b=2; a=3", "sec-fetch-site": "same-origin" } });
+    const res = await fetch(`${r.url}/__pv_preview/clear`, { method: "POST", headers: { cookie: "a=1; b=2; a=3", "sec-fetch-site": "same-origin" } });
     expect(await res.json()).toEqual({ cleared: 2 });
     expect(res.headers.getSetCookie()).toEqual(["a=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned", "b=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned"]);
-    expect((await fetch(`${r.url}/__rae_preview/clear`, { method: "POST", headers: { "sec-fetch-site": "cross-site" } })).status).toBe(403);
+    expect((await fetch(`${r.url}/__pv_preview/clear`, { method: "POST", headers: { "sec-fetch-site": "cross-site" } })).status).toBe(403);
   });
 });
 

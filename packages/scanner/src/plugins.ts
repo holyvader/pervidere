@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
-import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@rae/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@pervidere/schema/plugins";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -23,16 +23,16 @@ export const FILE_MAX = 256 * 1024;
 export const PLUGINS_BODY_MAX = 2 * 1024 * 1024;
 const DEPTH_MAX = 4;
 
-/** The plugins folder: RAE_PLUGINS_DIR, else `<data>/plugins` (data = the folder beside the snapshots). */
-export const pluginsDirFor = (dataDir: string, env: string | undefined = process.env.RAE_PLUGINS_DIR) => (env ? env : join(dataDir, "plugins"));
+/** The plugins folder: PERVIDERE_PLUGINS_DIR, else `<data>/plugins` (data = the folder beside the snapshots). */
+export const pluginsDirFor = (dataDir: string, env: string | undefined = process.env.PERVIDERE_PLUGINS_DIR) => (env ? env : join(dataDir, "plugins"));
 
 /**
  * The built-in plugins folder (the app's own plugins: Linear, Jira): the server's flag
- * (`--builtin-plugins`, the desktop app's resources), else RAE_BUILTIN_PLUGINS_DIR (set but empty:
+ * (`--builtin-plugins`, the desktop app's resources), else PERVIDERE_BUILTIN_PLUGINS_DIR (set but empty:
  * none), else `fallback` (from source: the repo's `plugins/`). Read only: listed with `builtin`,
  * never written or removed; a user-folder plugin with the same id overrides it (`overridesBuiltin`).
  */
-export function builtinPluginsDirFor(flag: string | undefined, fallback: string | undefined, env: string | undefined = process.env.RAE_BUILTIN_PLUGINS_DIR): string | undefined {
+export function builtinPluginsDirFor(flag: string | undefined, fallback: string | undefined, env: string | undefined = process.env.PERVIDERE_BUILTIN_PLUGINS_DIR): string | undefined {
   if (flag) return flag;
   if (env !== undefined) return env || undefined;
   return fallback && existsSync(fallback) ? fallback : undefined;
@@ -661,12 +661,12 @@ export interface PluginsApiCtx extends PluginsCtx {
   limiter: NetLimiter;
   /** Pictures, videos and recordings in tickets: their own, roomier limits (a video asks for many ranges). */
   mediaLimiter?: NetLimiter;
-  /** RAE_FAKE_NET=1: the fake world's request log. */
+  /** PERVIDERE_FAKE_NET=1: the fake world's request log. */
   fakeLog?: FakeLogEntry[];
   test?: { net?: true; keychain?: true };
 }
 
-/** What both servers build once: the keychain, the network (real, or the fake world with RAE_FAKE_NET=1). */
+/** What both servers build once: the keychain, the network (real, or the fake world with PERVIDERE_FAKE_NET=1). */
 export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string): PluginsApiCtx {
   const store = selectStore(env);
   const fake = fakeNetOn(env) ? fakeNet() : undefined;

@@ -1,5 +1,5 @@
 import { opensInCode, projectFile } from "./codeFiles.ts";
-import type { GraphNode, NodeId, Snapshot } from "@rae/schema";
+import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import type { GraphIndex } from "../graph/relations.ts";
 import { pinsToTabs } from "./fileViews.ts";

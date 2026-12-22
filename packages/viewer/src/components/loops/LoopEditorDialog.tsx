@@ -1,7 +1,7 @@
-import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@rae/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@rae/design-system/icons";
+import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import type { LibraryScope } from "@rae/schema";
+import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";

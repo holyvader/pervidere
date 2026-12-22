@@ -37,7 +37,7 @@ const color = await import("../../design-system/src/color.ts");
 const themes = await import("../../design-system/src/appThemes.ts");
 const editor = await import("../src/lib/editorThemes.ts");
 
-const css = () => byId.get("rae-app-theme")?.textContent ?? "";
+const css = () => byId.get("pv-app-theme")?.textContent ?? "";
 
 describe("colour arithmetic", () => {
   test("hex round-trips, short hex expands, junk is rejected", () => {
@@ -366,11 +366,11 @@ describe("editor colours per language", () => {
     expect(editor.editorThemeFor("css", c, all, app)?.id).toBe("sepia");
     expect(editor.editorThemeFor("json", c, all, app)).toBeUndefined();
     const out = editor.editorThemeCss(c, all, app);
-    expect(out).toContain('[data-rae-lang="css"]');
-    expect(out).toContain("--rae-ed-bg: #f8f1e4;");
+    expect(out).toContain('[data-pv-lang="css"]');
+    expect(out).toContain("--pv-ed-bg: #f8f1e4;");
     expect(out).toContain("color-scheme: light;");
-    expect(out).toContain("--rae-ed-match:");
-    expect(out).not.toContain('[data-rae-lang="json"]');
+    expect(out).toContain("--pv-ed-match:");
+    expect(out).not.toContain('[data-pv-lang="json"]');
   });
 
   test("a deleted theme, or the app theme itself, adds nothing", () => {
@@ -386,13 +386,13 @@ describe("editor colours per language", () => {
     editor.setEditorToken("json", "property", { color: "#ABC" });
     editor.setEditorToken("json", "property", { bold: true });
     editor.setEditorToken("json", "comment", { italic: false });
-    const sheet = () => byId.get("rae-editor-themes")!.textContent;
-    expect(sheet()).toContain('[data-rae-lang="json"]');
-    expect(sheet()).toContain("--rae-ed-property: #aabbcc;");
-    expect(sheet()).toContain("--rae-ed-property-weight: 700;");
-    expect(sheet()).toContain("--rae-ed-comment-style: normal;");
+    const sheet = () => byId.get("pv-editor-themes")!.textContent;
+    expect(sheet()).toContain('[data-pv-lang="json"]');
+    expect(sheet()).toContain("--pv-ed-property: #aabbcc;");
+    expect(sheet()).toContain("--pv-ed-property-weight: 700;");
+    expect(sheet()).toContain("--pv-ed-comment-style: normal;");
     // no theme picked for JSON: only the token variables, no ground
-    expect(sheet()).not.toContain("--rae-ed-bg");
+    expect(sheet()).not.toContain("--pv-ed-bg");
     expect(JSON.parse(store.get("rae.editorThemes")!).tokens).toEqual({ json: { property: { color: "#aabbcc", bold: true }, comment: { italic: false } } });
     editor.setEditorToken("json", "property", undefined);
     editor.resetEditorTokens("json");
@@ -410,7 +410,7 @@ describe("editor colours per language", () => {
     expect(editor.tokenColor({ ...midnight, colors: { ...midnight.colors, function: "#123456" } }, "function")).toBe("#123456");
     expect(editor.tokenFace("parameter").italic).toBe(true);
     // another theme picked for a language lends its finer colours too
-    expect(editor.editorVariables(midnight)).toMatchObject({ "--rae-ed-function": d.function, "--rae-ed-operator": d.operator, "--rae-ed-global": d.global });
+    expect(editor.editorVariables(midnight)).toMatchObject({ "--pv-ed-function": d.function, "--pv-ed-operator": d.operator, "--pv-ed-global": d.global });
   });
 
   test("the finer code colours: every theme has them, readable on its code background, told apart from keywords, types and strings", () => {
@@ -446,8 +446,8 @@ describe("editor colours per language", () => {
       expect(color.contrast(t.colors.text, sel)).toBeGreaterThanOrEqual(4.5);
       expect(color.contrast(sel, t.colors.code)).toBeGreaterThanOrEqual(t.mode === "dark" ? 1.6 : 1.3);
       // a language's editor theme carries them too
-      expect(editor.editorVariables(t)["--rae-ed-selection"]).toBe(sel);
-      expect(editor.editorVariables(t)["--rae-ed-selection-inactive"]).toBe(quiet);
+      expect(editor.editorVariables(t)["--pv-ed-selection"]).toBe(sel);
+      expect(editor.editorVariables(t)["--pv-ed-selection-inactive"]).toBe(quiet);
     }
     // in Graphite clearly brighter than the old 28 % tint of the selection blue
     const graphite = themes.BUILT_IN_THEMES.find((t) => t.id === "graphite")!;
@@ -487,10 +487,10 @@ describe("editor colours per language", () => {
   test("choices are stored and written to the editor stylesheet", () => {
     editor.applyStoredEditorThemes();
     editor.setEditorLanguageTheme("less", "cocoa");
-    expect(byId.get("rae-editor-themes")!.textContent).toContain('[data-rae-lang="less"]');
+    expect(byId.get("pv-editor-themes")!.textContent).toContain('[data-pv-lang="less"]');
     expect(JSON.parse(store.get("rae.editorThemes")!)).toEqual({ default: "app", languages: { less: "cocoa" } });
     editor.setEditorLanguageTheme("less", editor.SAME_AS_DEFAULT);
-    expect(byId.get("rae-editor-themes")!.textContent).toBe("");
+    expect(byId.get("pv-editor-themes")!.textContent).toBe("");
     editor.setEditorDefaultTheme("snow");
     editor.resetEditorThemes();
     expect(JSON.parse(store.get("rae.editorThemes")!)).toEqual({ default: "app", languages: {} });

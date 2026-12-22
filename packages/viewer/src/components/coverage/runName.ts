@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { create } from "zustand";
 import { copyText } from "../menus/elementMenu.tsx";
 

@@ -1,4 +1,4 @@
-import type { Edge, GraphNode, NodeId, Snapshot } from "@rae/schema";
+import type { Edge, GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import type { GraphIndex } from "./relations.ts";
 
 /*

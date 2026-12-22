@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconClose, IconCopy, IconFile, IconSettings, IconTrash, IconWarning } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconClose, IconCopy, IconFile, IconSettings, IconTrash, IconWarning } from "@pervidere/design-system/icons";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { type AppWarning, clearWarnings, dropWarnings, warningText } from "../../lib/warnings.ts";
 import { useExplorer } from "../../store.ts";

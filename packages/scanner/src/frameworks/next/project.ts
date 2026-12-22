@@ -1,5 +1,5 @@
 import { join, relative } from "node:path";
-import type { FileRole } from "@rae/schema";
+import type { FileRole } from "@pervidere/schema";
 import type { ProjectContext, ProjectProbe } from "../types.ts";
 
 /** What the Next.js adapter finds in a project. */

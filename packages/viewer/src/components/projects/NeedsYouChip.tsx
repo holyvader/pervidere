@@ -1,4 +1,4 @@
-import { Box, textPx, Tooltip } from "@rae/design-system";
+import { Box, textPx, Tooltip } from "@pervidere/design-system";
 import { openMenu } from "../menus/menuHost.ts";
 import { nameOf, needsYouMenuEntries, showNeedsYou, useNeedsYou } from "./needsYou.tsx";
 import { openRow } from "./projectActions.ts";
@@ -16,7 +16,7 @@ export function NeedsYouChip() {
     <Tooltip content={dirs.map(nameOf).join("\n")}>
       <Box
         as="button"
-        className="rae-proj__needs"
+        className="pv-proj__needs"
         data-needs-you=""
         data-menu=""
         flexShrink={0}
@@ -24,7 +24,7 @@ export function NeedsYouChip() {
         onClick={showNeedsYou}
         onContextMenu={(e: React.MouseEvent) => openMenu(e, needsYouMenuEntries(dirs, open, showNeedsYou), "Needs you")}
       >
-        <span className="rae-proj__needs-dot" />
+        <span className="pv-proj__needs-dot" />
         {dirs.length} needs you
       </Box>
     </Tooltip>

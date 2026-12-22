@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconClose, IconCopy, IconDownload, IconSearch } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconClose, IconCopy, IconDownload, IconSearch } from "@pervidere/design-system/icons";
 import { create } from "zustand";
 import { type AgentFile, fileUrl, seenInline, sizeText } from "../../lib/agentFiles.ts";
 import { useExplorer } from "../../store.ts";

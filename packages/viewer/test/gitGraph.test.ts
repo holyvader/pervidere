@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { BUILT_IN_THEMES, contrast, themeTokens } from "@rae/design-system";
+import { BUILT_IN_THEMES, contrast, themeTokens } from "@pervidere/design-system";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { dotRows, EMPTY_GRAPH, extendGraph, type GraphCommit, type GraphRow, lin
 import { CLEAN_ENV, makeGitFixture } from "../../scanner/test/gitFixture.ts";
 
 /* The lane layout (Git panel spec F2.1–F2.9). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-graph-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-graph-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const S = fx.shas;

@@ -1,4 +1,4 @@
-import { Button } from "@rae/design-system";
+import { Button } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { canInitRepository, initRepository, useGitInit, workingTreeRoot } from "../../lib/gitInit.ts";
 import { openMenu } from "../menus/menuHost.ts";

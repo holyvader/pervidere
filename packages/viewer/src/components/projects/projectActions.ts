@@ -1,4 +1,4 @@
-import type { BranchIssue } from "@rae/schema/plugins";
+import type { BranchIssue } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { closeProject, switchTo, useOpenProjects } from "../../lib/openProjects.ts";
 import { issueUrl, openTicket, sideViewItem } from "../../lib/pluginBridge.ts";
@@ -114,7 +114,7 @@ export async function doPrune(via: string) {
   refreshNow();
 }
 
-/** A branch name from a ticket: `rae-142-projects-panel-in-the-sidebar`, at most 60 characters. */
+/** A branch name from a ticket: `pv-142-projects-panel-in-the-sidebar`, at most 60 characters. */
 export function branchFromTicket(key: string, title: string): string {
   const slug = `${key} ${title}`
     .toLowerCase()

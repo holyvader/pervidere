@@ -1,5 +1,5 @@
-import { Box, Button, chakra, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@rae/design-system";
-import { IconChevronRight } from "@rae/design-system/icons";
+import { Box, Button, chakra, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
+import { IconChevronRight } from "@pervidere/design-system/icons";
 import { useMemo, type MouseEvent as ReactMouseEvent } from "react";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "../../lib/releaseNotes.ts";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";

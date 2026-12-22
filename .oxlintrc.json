@@ -16,7 +16,7 @@
             "patterns": [
               {
                 "group": ["@chakra-ui/*", "@emotion/*", "lucide-react", "@ark-ui/*"],
-                "message": "UI comes from @rae/design-system (icons: @rae/design-system/icons). Add/wrap the component there instead."
+                "message": "UI comes from @pervidere/design-system (icons: @pervidere/design-system/icons). Add/wrap the component there instead."
               }
             ]
           }

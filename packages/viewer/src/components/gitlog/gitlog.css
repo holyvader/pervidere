@@ -1,208 +1,208 @@
 /* The Git panel (GitPanel.tsx): header, three panes, the log grid with its graph, the branch tree,
    the commit pane. Hot rows are plain HTML + CSS (they render by the hundred). Sizes scale with the
-   text size (--rae-text-scale); the graph is a drawing (fixed px lanes, design D6). */
+   text size (--pv-text-scale); the graph is a drawing (fixed px lanes, design D6). */
 
-.rae-gitlog { --gl-fs: calc(12.5px * var(--rae-text-scale, 1)); --gl-mono: calc(11.5px * var(--rae-text-scale, 1)); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--gl-fs); color: var(--chakra-colors-fg); container-type: inline-size; container-name: gitlog; }
-.rae-gitlog:focus { outline: none; }
+.pv-gitlog { --gl-fs: calc(12.5px * var(--pv-text-scale, 1)); --gl-mono: calc(11.5px * var(--pv-text-scale, 1)); position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: var(--gl-fs); color: var(--chakra-colors-fg); container-type: inline-size; container-name: gitlog; }
+.pv-gitlog:focus { outline: none; }
 
 /* header strip */
-.rae-gitlog__head { display: flex; align-items: center; gap: 8px; height: calc(38px * var(--rae-text-scale, 1)); padding: 0 6px 0 10px; flex-shrink: 0; background: var(--chakra-colors-panel-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
-.rae-gitlog__head:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-gitlog__repo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-gitlog__note { color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-gitlog__status { margin-left: auto; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.rae-gitlog__status[data-tone="error"] { color: var(--chakra-colors-fg); background: var(--chakra-colors-diff-removed-subtle); padding: 1px 6px; border-radius: 4px; }
-.rae-gitlog__status[data-tone="ok"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-gitlog__textbtn { all: unset; cursor: pointer; text-decoration: underline; color: inherit; }
-.rae-gitlog__textbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-gitlog__spacer { flex: 1; }
+.pv-gitlog__head { display: flex; align-items: center; gap: 8px; height: calc(38px * var(--pv-text-scale, 1)); padding: 0 6px 0 10px; flex-shrink: 0; background: var(--chakra-colors-panel-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
+.pv-gitlog__head:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-gitlog__repo { display: inline-flex; align-items: center; gap: 6px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__note { color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-gitlog__status { margin-left: auto; color: var(--chakra-colors-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-gitlog__status[data-tone="error"] { color: var(--chakra-colors-fg); background: var(--chakra-colors-diff-removed-subtle); padding: 1px 6px; border-radius: 4px; }
+.pv-gitlog__status[data-tone="ok"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-gitlog__textbtn { all: unset; cursor: pointer; text-decoration: underline; color: inherit; }
+.pv-gitlog__textbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-gitlog__spacer { flex: 1; }
 /* a host nothing names (self-hosted, no login, no setting): the honest line and Set provider… */
-.rae-gitlog__hostmsg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-gitlog__hostmsg-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-gitlog__hostmsg .rae-gitlog__textbtn { color: var(--chakra-colors-fg); flex-shrink: 0; }
-.rae-gitlog__hostmsg:focus-visible, [data-host-chip]:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 4px; }
-.rae-gitlog__provider { flex-shrink: 0; max-width: 260px; }
+.pv-gitlog__hostmsg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.pv-gitlog__hostmsg-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__hostmsg .pv-gitlog__textbtn { color: var(--chakra-colors-fg); flex-shrink: 0; }
+.pv-gitlog__hostmsg:focus-visible, [data-host-chip]:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; border-radius: 4px; }
+.pv-gitlog__provider { flex-shrink: 0; max-width: 260px; }
 
 /* the three panes */
 /* widths never add up past the panel (fitPanes, logColumns): nothing here scrolls the window sideways */
-.rae-gitlog__body { flex: 1; min-height: 0; min-width: 0; display: flex; position: relative; overflow: hidden; }
-.rae-gitlog__body[data-stacked] .rae-gitlog__mid { flex-direction: column; }
-.rae-gitlog__mid { flex: 1; min-width: 0; display: flex; min-height: 0; overflow: hidden; }
+.pv-gitlog__body { flex: 1; min-height: 0; min-width: 0; display: flex; position: relative; overflow: hidden; }
+.pv-gitlog__body[data-stacked] .pv-gitlog__mid { flex-direction: column; }
+.pv-gitlog__mid { flex: 1; min-width: 0; display: flex; min-height: 0; overflow: hidden; }
 /* no min-width: the panes give way so the log keeps LOG_MIN_W (gitLogView.ts fitPanes); a fixed
    380 px here plus two widened panes overflowed the panel (Bart, round 2) */
-.rae-gitlog__log { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.rae-gitlog__body[data-stacked] .rae-gitlog__log { min-height: 160px; }
+.pv-gitlog__log { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.pv-gitlog__body[data-stacked] .pv-gitlog__log { min-height: 160px; }
 /* D3 for a short panel (test report M2): short folds the filters into "Filters ▾" */
-.rae-gitlog__body[data-short] .rae-gitlog__wide { display: none; }
-.rae-gitlog__body[data-short] .rae-gitlog__narrow { display: inline; }
-.rae-gitlog__strip[data-openable] { cursor: pointer; }
-.rae-gitlog__strip { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
-.rae-gitlog__strip-sha { writing-mode: vertical-rl; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); margin-top: 6px; }
-.rae-gitlog__hsash { height: 6px; margin: -3px 0; position: relative; z-index: 2; cursor: row-resize; flex-shrink: 0; }
-.rae-gitlog__hsash:hover, .rae-gitlog__hsash[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
-.rae-gitlog__below { flex-shrink: 1; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); overflow: auto; display: flex; flex-direction: column; }
+.pv-gitlog__body[data-short] .pv-gitlog__wide { display: none; }
+.pv-gitlog__body[data-short] .pv-gitlog__narrow { display: inline; }
+.pv-gitlog__strip[data-openable] { cursor: pointer; }
+.pv-gitlog__strip { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.pv-gitlog__strip-sha { writing-mode: vertical-rl; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); margin-top: 6px; }
+.pv-gitlog__hsash { height: 6px; margin: -3px 0; position: relative; z-index: 2; cursor: row-resize; flex-shrink: 0; }
+.pv-gitlog__hsash:hover, .pv-gitlog__hsash[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
+.pv-gitlog__below { flex-shrink: 1; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); overflow: auto; display: flex; flex-direction: column; }
 
 /* states */
-.rae-gitlog__state { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
-.rae-gitlog__alert { padding: 12px; }
-.rae-gitlog__skel { display: flex; flex-direction: column; gap: 0; padding: 4px 0; }
-.rae-gitlog__skel > div { height: calc(24px * var(--rae-text-scale, 1)); display: flex; align-items: center; gap: 10px; padding: 0 10px; }
-.rae-gitlog__skel span { display: block; height: 8px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
-.rae-gitlog__hint { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-shrink: 0; }
-.rae-gitlog__hint code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
-.rae-gitlog__notice { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: var(--chakra-colors-diff-changed-subtle); flex-shrink: 0; }
-.rae-gitlog__notice:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-gitlog__mono { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
-.rae-gitlog__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pv-gitlog__state { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+.pv-gitlog__alert { padding: 12px; }
+.pv-gitlog__skel { display: flex; flex-direction: column; gap: 0; padding: 4px 0; }
+.pv-gitlog__skel > div { height: calc(24px * var(--pv-text-scale, 1)); display: flex; align-items: center; gap: 10px; padding: 0 10px; }
+.pv-gitlog__skel span { display: block; height: 8px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
+.pv-gitlog__hint { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-shrink: 0; }
+.pv-gitlog__hint code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
+.pv-gitlog__notice { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: var(--chakra-colors-diff-changed-subtle); flex-shrink: 0; }
+.pv-gitlog__notice:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-gitlog__mono { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); }
+.pv-gitlog__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* the log grid */
-.rae-gitlog__cols { display: flex; align-items: stretch; height: calc(22px * var(--rae-text-scale, 1)); flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; user-select: none; }
-.rae-gitlog__col { position: relative; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
-.rae-gitlog__col-grip { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 1; }
-.rae-gitlog__col-grip:hover, .rae-gitlog__col-grip[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
-.rae-gitlog__grid { flex: 1; min-height: 0; overflow: auto; position: relative; outline: none; overflow-anchor: none; }
-.rae-gitlog__grid:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-ring, var(--chakra-colors-selection-solid)); }
-.rae-gitlog__row { display: flex; align-items: center; height: var(--gl-row); white-space: nowrap; cursor: default; }
-.rae-gitlog__row:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-gitlog__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
-.rae-gitlog__grid:focus .rae-gitlog__row[data-cursor] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
-.rae-gitlog__row[data-flash] { animation: rae-gitlog-flash var(--rae-dur-relayout) var(--rae-ease); }
-@keyframes rae-gitlog-flash { from { background: var(--chakra-colors-selection-row-bg); } }
-.rae-gitlog__cell { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; flex-shrink: 0; }
+.pv-gitlog__cols { display: flex; align-items: stretch; height: calc(22px * var(--pv-text-scale, 1)); flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; user-select: none; }
+.pv-gitlog__col { position: relative; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.pv-gitlog__col-grip { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 1; }
+.pv-gitlog__col-grip:hover, .pv-gitlog__col-grip[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
+.pv-gitlog__grid { flex: 1; min-height: 0; overflow: auto; position: relative; outline: none; overflow-anchor: none; }
+.pv-gitlog__grid:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-ring, var(--chakra-colors-selection-solid)); }
+.pv-gitlog__row { display: flex; align-items: center; height: var(--gl-row); white-space: nowrap; cursor: default; }
+.pv-gitlog__row:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-gitlog__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.pv-gitlog__grid:focus .pv-gitlog__row[data-cursor] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-gitlog__row[data-flash] { animation: pv-gitlog-flash var(--pv-dur-relayout) var(--pv-ease); }
+@keyframes pv-gitlog-flash { from { background: var(--chakra-colors-selection-row-bg); } }
+.pv-gitlog__cell { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; flex-shrink: 0; }
 /* overflow: a narrow log (docked, Commit pane open) clips here, never over the next column (re-check N1) */
-.rae-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; overflow: hidden; }
-.rae-gitlog__subject-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-gitlog__row[data-merge] .rae-gitlog__subject-text { color: var(--chakra-colors-fg-subtle); }
-.rae-gitlog__author, .rae-gitlog__date { color: var(--chakra-colors-fg-muted); }
-.rae-gitlog__hash { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
-.rae-gitlog__row[data-uncommitted] .rae-gitlog__subject-text { color: var(--chakra-colors-diff-changed-fg); }
-.rae-gitlog__row--info { color: var(--chakra-colors-fg-subtle); padding: 0 10px; gap: 10px; }
-.rae-gitlog__row--info:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; overflow: hidden; }
+.pv-gitlog__subject-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__row[data-merge] .pv-gitlog__subject-text { color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__author, .pv-gitlog__date { color: var(--chakra-colors-fg-muted); }
+.pv-gitlog__hash { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__row[data-uncommitted] .pv-gitlog__subject-text { color: var(--chakra-colors-diff-changed-fg); }
+.pv-gitlog__row--info { color: var(--chakra-colors-fg-subtle); padding: 0 10px; gap: 10px; }
+.pv-gitlog__row--info:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 /* which columns show and how wide is LogTable's (logColumns, by the grid's own width), header and rows alike */
 
 /* the graph cell */
-.rae-gitlog__graph { flex-shrink: 0; height: 100%; overflow: hidden; display: block; }
-.rae-gitlog__graph[data-fade] { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
-.rae-gitlog__graph path { fill: none; stroke-width: 1.5; stroke-linecap: round; transition: opacity var(--rae-dur-hover) ease; }
-.rae-gitlog__graph circle { stroke-width: 1.5; }
-.rae-gitlog__grid[data-lane] .rae-gitlog__graph [data-c]:not([data-c-hit]) { opacity: 0.35; }
-.rae-gitlog__dash { stroke-dasharray: 2 2; }
+.pv-gitlog__graph { flex-shrink: 0; height: 100%; overflow: hidden; display: block; }
+.pv-gitlog__graph[data-fade] { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
+.pv-gitlog__graph path { fill: none; stroke-width: 1.5; stroke-linecap: round; transition: opacity var(--pv-dur-hover) ease; }
+.pv-gitlog__graph circle { stroke-width: 1.5; }
+.pv-gitlog__grid[data-lane] .pv-gitlog__graph [data-c]:not([data-c-hit]) { opacity: 0.35; }
+.pv-gitlog__dash { stroke-dasharray: 2 2; }
 
 /* ref pills */
-.rae-gitlog__pill { all: unset; display: inline-flex; align-items: center; gap: 3px; height: calc(18px * var(--rae-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: calc(11px * var(--rae-text-scale, 1)); font-family: var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.rae-gitlog__pill-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__pill { all: unset; display: inline-flex; align-items: center; gap: 3px; height: calc(18px * var(--pv-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: calc(11px * var(--pv-text-scale, 1)); font-family: var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.pv-gitlog__pill-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* in a log row the chips give way like the subject does: they truncate with an ellipsis (title = full name) */
-.rae-gitlog__subject > .rae-gitlog__pill { flex-shrink: 1; min-width: 0; }
-.rae-gitlog__pill:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-gitlog__pill[data-kind="head"] { font-weight: 700; }
-.rae-gitlog__pill[data-kind="remote"] { color: var(--chakra-colors-fg-subtle); border-style: dashed; }
-.rae-gitlog__pill[data-kind="tag"] { color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); border-color: transparent; }
-.rae-gitlog__pill[data-detached] { background: var(--chakra-colors-bg-emphasized); border-color: transparent; }
-.rae-gitlog__pill[data-kind="pr"] { border-color: transparent; color: var(--chakra-colors-diff-added-fg); background: var(--chakra-colors-diff-added-subtle); font-family: inherit; }
-.rae-gitlog__pill[data-kind="pr"][data-state="merged"] { color: var(--chakra-colors-graph-5); background: var(--chakra-colors-bg-muted); }
-.rae-gitlog__pill[data-kind="pr"][data-state="closed"] { color: var(--chakra-colors-fg-subtle); background: var(--chakra-colors-bg-muted); }
-.rae-gitlog__pill-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.rae-gitlog__pill-more { color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); flex-shrink: 0; }
-.rae-gitlog__differs { width: 5px; height: 5px; border-radius: 50%; background: var(--chakra-colors-diff-changed-solid); }
+.pv-gitlog__subject > .pv-gitlog__pill { flex-shrink: 1; min-width: 0; }
+.pv-gitlog__pill:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-gitlog__pill[data-kind="head"] { font-weight: 700; }
+.pv-gitlog__pill[data-kind="remote"] { color: var(--chakra-colors-fg-subtle); border-style: dashed; }
+.pv-gitlog__pill[data-kind="tag"] { color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); border-color: transparent; }
+.pv-gitlog__pill[data-detached] { background: var(--chakra-colors-bg-emphasized); border-color: transparent; }
+.pv-gitlog__pill[data-kind="pr"] { border-color: transparent; color: var(--chakra-colors-diff-added-fg); background: var(--chakra-colors-diff-added-subtle); font-family: inherit; }
+.pv-gitlog__pill[data-kind="pr"][data-state="merged"] { color: var(--chakra-colors-graph-5); background: var(--chakra-colors-bg-muted); }
+.pv-gitlog__pill[data-kind="pr"][data-state="closed"] { color: var(--chakra-colors-fg-subtle); background: var(--chakra-colors-bg-muted); }
+.pv-gitlog__pill-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.pv-gitlog__pill-more { color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-gitlog__differs { width: 5px; height: 5px; border-radius: 50%; background: var(--chakra-colors-diff-changed-solid); }
 
 /* the "N new commits" pill */
-.rae-gitlog__newpill { position: absolute; top: calc(26px * var(--rae-text-scale, 1)); left: 50%; transform: translateX(-50%); z-index: 3; }
+.pv-gitlog__newpill { position: absolute; top: calc(26px * var(--pv-text-scale, 1)); left: 50%; transform: translateX(-50%); z-index: 3; }
 
 /* filter bar */
-.rae-gitlog__filters { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; min-width: 0; }
-.rae-gitlog__goto { position: relative; width: 240px; max-width: 100%; }
-.rae-gitlog__goto-msg { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; padding: 3px 8px; border-radius: 4px; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-diff-removed-fg); white-space: nowrap; }
-.rae-gitlog__goto-list { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; min-width: 320px; max-height: 260px; overflow: auto; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); border-radius: 6px; box-shadow: var(--chakra-shadows-md); padding: 4px 0; }
-.rae-gitlog__goto-list header { padding: 2px 10px 4px; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); }
-.rae-gitlog__goto-row { display: flex; gap: 8px; align-items: center; padding: 3px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; }
-.rae-gitlog__goto-row[aria-selected="true"], .rae-gitlog__goto-row:hover { background: var(--chakra-colors-selection-row-bg); }
-.rae-gitlog__spin { width: 12px; height: 12px; border: 1.5px solid var(--chakra-colors-border-emphasized); border-top-color: var(--chakra-colors-fg-subtle); border-radius: 50%; animation: rae-gitlog-spin 0.8s linear infinite; position: absolute; right: 8px; top: 50%; margin-top: -6px; }
-@keyframes rae-gitlog-spin { to { transform: rotate(360deg); } }
-.rae-gitlog__fbtn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; font-size: calc(12px * var(--rae-text-scale, 1)); }
-.rae-gitlog__fbtn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
-.rae-gitlog__fbtn[data-on] { color: var(--chakra-colors-fg); border-color: var(--chakra-colors-border-emphasized); }
-.rae-gitlog__fbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-gitlog__chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.rae-gitlog__graphnote { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-gitlog__graphnote:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-gitlog__fpop { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
-.rae-gitlog__fieldrow { display: flex; gap: 8px; align-items: center; }
-.rae-gitlog__complete { max-height: 200px; overflow: auto; }
-.rae-gitlog__complete > div { padding: 2px 8px; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-gitlog__complete > div[aria-selected="true"], .rae-gitlog__complete > div:hover { background: var(--chakra-colors-selection-row-bg); }
-.rae-gitlog__wide { display: contents; }
-@container gitlog (max-width: 560px) { .rae-gitlog__wide { display: none; } }
-@container gitlog (min-width: 561px) { .rae-gitlog__narrow { display: none; } }
+.pv-gitlog__filters { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; min-width: 0; }
+.pv-gitlog__goto { position: relative; width: 240px; max-width: 100%; }
+.pv-gitlog__goto-msg { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; padding: 3px 8px; border-radius: 4px; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-diff-removed-fg); white-space: nowrap; }
+.pv-gitlog__goto-list { position: absolute; left: 0; top: 100%; z-index: 5; margin-top: 2px; min-width: 320px; max-height: 260px; overflow: auto; background: var(--chakra-colors-panel-bg); border: 1px solid var(--chakra-colors-border); border-radius: 6px; box-shadow: var(--chakra-shadows-md); padding: 4px 0; }
+.pv-gitlog__goto-list header { padding: 2px 10px 4px; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-gitlog__goto-row { display: flex; gap: 8px; align-items: center; padding: 3px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.pv-gitlog__goto-row[aria-selected="true"], .pv-gitlog__goto-row:hover { background: var(--chakra-colors-selection-row-bg); }
+.pv-gitlog__spin { width: 12px; height: 12px; border: 1.5px solid var(--chakra-colors-border-emphasized); border-top-color: var(--chakra-colors-fg-subtle); border-radius: 50%; animation: pv-gitlog-spin 0.8s linear infinite; position: absolute; right: 8px; top: 50%; margin-top: -6px; }
+@keyframes pv-gitlog-spin { to { transform: rotate(360deg); } }
+.pv-gitlog__fbtn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-gitlog__fbtn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.pv-gitlog__fbtn[data-on] { color: var(--chakra-colors-fg); border-color: var(--chakra-colors-border-emphasized); }
+.pv-gitlog__fbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-gitlog__chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.pv-gitlog__graphnote { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.pv-gitlog__graphnote:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-gitlog__fpop { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.pv-gitlog__fieldrow { display: flex; gap: 8px; align-items: center; }
+.pv-gitlog__complete { max-height: 200px; overflow: auto; }
+.pv-gitlog__complete > div { padding: 2px 8px; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-gitlog__complete > div[aria-selected="true"], .pv-gitlog__complete > div:hover { background: var(--chakra-colors-selection-row-bg); }
+.pv-gitlog__wide { display: contents; }
+@container gitlog (max-width: 560px) { .pv-gitlog__wide { display: none; } }
+@container gitlog (min-width: 561px) { .pv-gitlog__narrow { display: none; } }
 
 /* branches tree */
-.rae-gitlog__bfilter { padding: 6px 28px 6px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.rae-gitlog__tree { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 0; }
-.rae-gitlog__trow { display: flex; align-items: center; gap: 5px; height: var(--gl-trow); padding-right: 8px; white-space: nowrap; cursor: default; outline: none; }
-.rae-gitlog__trow:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-gitlog__trow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
-.rae-gitlog__trow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
-.rae-gitlog__trow[data-group] { color: var(--chakra-colors-fg-subtle); font-weight: 600; font-size: calc(11px * var(--rae-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.03em; }
-.rae-gitlog__trow[data-prefix] { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
-.rae-gitlog__tname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-gitlog__trow[data-current] .rae-gitlog__tname { font-weight: 700; }
-.rae-gitlog__tcount { font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--rae-text-scale, 1)); flex-shrink: 0; }
-.rae-gitlog__tcount[data-dir="up"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-gitlog__tcount[data-dir="down"] { color: var(--chakra-colors-diff-changed-fg); }
-.rae-gitlog__tcount[data-dir="gone"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-gitlog__tcount[data-dir="merged"] { color: var(--chakra-colors-fg-subtle); }
-.rae-gitlog__star { color: var(--chakra-colors-diff-changed-fg); flex-shrink: 0; }
-.rae-gitlog__flow { padding: 6px 10px; border-top: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-muted); line-height: 1.5; }
+.pv-gitlog__bfilter { padding: 6px 28px 6px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-gitlog__tree { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 0; }
+.pv-gitlog__trow { display: flex; align-items: center; gap: 5px; height: var(--gl-trow); padding-right: 8px; white-space: nowrap; cursor: default; outline: none; }
+.pv-gitlog__trow:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-gitlog__trow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.pv-gitlog__trow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-gitlog__trow[data-group] { color: var(--chakra-colors-fg-subtle); font-weight: 600; font-size: calc(11px * var(--pv-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.03em; }
+.pv-gitlog__trow[data-prefix] { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__tname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__trow[data-current] .pv-gitlog__tname { font-weight: 700; }
+.pv-gitlog__tcount { font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-gitlog__tcount[data-dir="up"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-gitlog__tcount[data-dir="down"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-gitlog__tcount[data-dir="gone"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-gitlog__tcount[data-dir="merged"] { color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__star { color: var(--chakra-colors-diff-changed-fg); flex-shrink: 0; }
+.pv-gitlog__flow { padding: 6px 10px; border-top: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-muted); line-height: 1.5; }
 
 /* commit pane */
-.rae-gitlog__details { height: 100%; display: flex; flex-direction: column; min-height: 0; min-width: 0; outline: none; }
-.rae-gitlog__details:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.rae-gitlog__dhead { padding: 10px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 6px; user-select: text; }
-.rae-gitlog__dsubject { font-weight: 600; font-size: calc(13.5px * var(--rae-text-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
-.rae-gitlog__dbody { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); line-height: 1.45; margin: 0; font: inherit; }
+.pv-gitlog__details { height: 100%; display: flex; flex-direction: column; min-height: 0; min-width: 0; outline: none; }
+.pv-gitlog__details:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-gitlog__dhead { padding: 10px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 6px; user-select: text; }
+.pv-gitlog__dsubject { font-weight: 600; font-size: calc(13.5px * var(--pv-text-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
+.pv-gitlog__dbody { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); line-height: 1.45; margin: 0; font: inherit; }
 /* labels as wide as the widest label, values take the rest and may shrink (never an auto column
    that grows to a value's chips and pushes the values off the pane) */
-.rae-gitlog__dmeta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; color: var(--chakra-colors-fg-muted); align-items: baseline; }
-.rae-gitlog__dmeta .rae-gitlog__pill { max-width: 100%; }
-.rae-gitlog__dmeta dt { color: var(--chakra-colors-fg-subtle); }
-.rae-gitlog__dmeta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.rae-gitlog__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
-.rae-gitlog__link:hover { text-decoration-color: currentColor; }
-.rae-gitlog__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-gitlog__unrelated { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-diff-changed-subtle); padding: 4px 8px; border-radius: 4px; line-height: 1.4; }
-.rae-gitlog__dactions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
-.rae-gitlog__files { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.rae-gitlog__fwrap { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-.rae-gitlog__fhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }
-.rae-gitlog__flist { overflow: auto; flex: 1; min-height: 60px; outline: none; }
-.rae-gitlog__frow { display: flex; align-items: center; gap: 6px; height: var(--gl-trow); padding-right: 10px; white-space: nowrap; cursor: default; }
-.rae-gitlog__frow:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-gitlog__frow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
-.rae-gitlog__frow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); outline: none; }
-.rae-gitlog__flist:focus-within .rae-gitlog__frow[data-cursor] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
-.rae-gitlog__flist:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.rae-gitlog__frow[data-outside] { opacity: 0.6; }
-.rae-gitlog__fletter { width: 12px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); font-weight: 700; flex-shrink: 0; text-align: center; }
-.rae-gitlog__fletter[data-s="modified"], .rae-gitlog__fletter[data-s="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
-.rae-gitlog__fletter[data-s="added"], .rae-gitlog__fletter[data-s="untracked"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-gitlog__fletter[data-s="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-gitlog__fname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-gitlog__fnums { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--rae-text-scale, 1)); flex-shrink: 0; }
-.rae-gitlog__fnums [data-t="add"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-gitlog__fnums [data-t="del"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-gitlog__empty { padding: 14px; color: var(--chakra-colors-fg-muted); }
+.pv-gitlog__dmeta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; color: var(--chakra-colors-fg-muted); align-items: baseline; }
+.pv-gitlog__dmeta .pv-gitlog__pill { max-width: 100%; }
+.pv-gitlog__dmeta dt { color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__dmeta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pv-gitlog__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
+.pv-gitlog__link:hover { text-decoration-color: currentColor; }
+.pv-gitlog__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-gitlog__unrelated { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-diff-changed-subtle); padding: 4px 8px; border-radius: 4px; line-height: 1.4; }
+.pv-gitlog__dactions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+.pv-gitlog__files { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.pv-gitlog__fwrap { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.pv-gitlog__fhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }
+.pv-gitlog__flist { overflow: auto; flex: 1; min-height: 60px; outline: none; }
+.pv-gitlog__frow { display: flex; align-items: center; gap: 6px; height: var(--gl-trow); padding-right: 10px; white-space: nowrap; cursor: default; }
+.pv-gitlog__frow:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-gitlog__frow[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.pv-gitlog__frow:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); outline: none; }
+.pv-gitlog__flist:focus-within .pv-gitlog__frow[data-cursor] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-gitlog__flist:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-gitlog__frow[data-outside] { opacity: 0.6; }
+.pv-gitlog__fletter { width: 12px; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); font-weight: 700; flex-shrink: 0; text-align: center; }
+.pv-gitlog__fletter[data-s="modified"], .pv-gitlog__fletter[data-s="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-gitlog__fletter[data-s="added"], .pv-gitlog__fletter[data-s="untracked"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-gitlog__fletter[data-s="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-gitlog__fname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__fnums { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: calc(10.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-gitlog__fnums [data-t="add"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-gitlog__fnums [data-t="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-gitlog__empty { padding: 14px; color: var(--chakra-colors-fg-muted); }
 @media (prefers-reduced-motion: reduce) {
-  .rae-gitlog__row[data-flash] { animation: none; }
-  .rae-gitlog__spin { animation-duration: 2s; }
+  .pv-gitlog__row[data-flash] { animation: none; }
+  .pv-gitlog__spin { animation-duration: 2s; }
 }
-.rae-gitlog__dmeta [data-full-hash] { word-break: break-all; min-width: 0; }
+.pv-gitlog__dmeta [data-full-hash] { word-break: break-all; min-width: 0; }
 
 /* the commit pane's host line (F9) */
-.rae-gitlog__host { margin: 2px 0 6px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--rae-text-scale, 1)); outline: none; }
-.rae-gitlog__host:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
-.rae-gitlog__hostreq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pv-gitlog__host { margin: 2px 0 6px; color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--pv-text-scale, 1)); outline: none; }
+.pv-gitlog__host:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-gitlog__hostreq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* F11 dialogs: a refusal's file list */
-.rae-gitlog__refusal-files {
+.pv-gitlog__refusal-files {
   margin: 4px 0 2px;
   padding-left: 16px;
   max-height: 160px;
@@ -211,72 +211,72 @@
 }
 
 /* the Commit changes dialog (CommitChangesModal.tsx, round 2): files │ diff, in a portal (outside
-   .rae-gitlog, so the panel's size variables are set again here) */
-.rae-gitlog-cm { --gl-fs: calc(12.5px * var(--rae-text-scale, 1)); --gl-mono: calc(11.5px * var(--rae-text-scale, 1)); flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(220px, 32%) minmax(0, 1fr); font-size: var(--gl-fs); color: var(--chakra-colors-fg); border-top: 1px solid var(--chakra-colors-border-muted); }
-.rae-gitlog-cm__files { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--chakra-colors-border-muted); }
-.rae-gitlog-cm__diff { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; outline: none; }
-.rae-gitlog-cm__title { display: inline-block; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
-.rae-gitlog-cm__sha { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); font-weight: 500; }
+   .pv-gitlog, so the panel's size variables are set again here) */
+.pv-gitlog-cm { --gl-fs: calc(12.5px * var(--pv-text-scale, 1)); --gl-mono: calc(11.5px * var(--pv-text-scale, 1)); flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(220px, 32%) minmax(0, 1fr); font-size: var(--gl-fs); color: var(--chakra-colors-fg); border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-gitlog-cm__files { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--chakra-colors-border-muted); }
+.pv-gitlog-cm__diff { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; outline: none; }
+.pv-gitlog-cm__title { display: inline-block; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.pv-gitlog-cm__sha { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); font-weight: 500; }
 
 /* the Git workspace (GT1): the view over the main area, and its tabs in the header strip */
-.rae-gitws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); }
-.rae-gitlog__tabs { display: inline-flex; flex-shrink: 0; }
+.pv-gitws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); }
+.pv-gitlog__tabs { display: inline-flex; flex-shrink: 0; }
 
 /* the Merge requests tab (GT3): list │ preview */
-.rae-mrs { flex: 1; min-height: 0; display: flex; }
-.rae-mrs__side { display: flex; flex-direction: column; min-width: 0; flex-shrink: 0; border-right: 1px solid var(--chakra-colors-border-muted); }
-.rae-mrs__bar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
-.rae-mrs__bar:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-mrs__when { color: var(--chakra-colors-fg-subtle); white-space: nowrap; font-size: calc(11.5px * var(--rae-text-scale, 1)); }
-.rae-mrs__note { padding: 4px 10px; color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--rae-text-scale, 1)); border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.rae-mrs__list { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
-.rae-mrs__list:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.rae-mrs__row { padding: 7px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); cursor: default; display: flex; flex-direction: column; gap: 3px; }
-.rae-mrs__row:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-mrs__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
-.rae-mrs__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rae-mrs__num { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
-.rae-mrs__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
-.rae-mrs__draft { flex-shrink: 0; font-size: calc(10.5px * var(--rae-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); }
-.rae-mrs__meta { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--rae-text-scale, 1)); }
-.rae-mrs__author { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
-.rae-mrs__branches { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
-.rae-mrs__comments { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
-.rae-mrs__updated { flex-shrink: 0; white-space: nowrap; }
+.pv-mrs { flex: 1; min-height: 0; display: flex; }
+.pv-mrs__side { display: flex; flex-direction: column; min-width: 0; flex-shrink: 0; border-right: 1px solid var(--chakra-colors-border-muted); }
+.pv-mrs__bar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); min-width: 0; }
+.pv-mrs__bar:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-mrs__when { color: var(--chakra-colors-fg-subtle); white-space: nowrap; font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-mrs__note { padding: 4px 10px; color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-mrs__list { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
+.pv-mrs__list:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-mrs__row { padding: 7px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); cursor: default; display: flex; flex-direction: column; gap: 3px; }
+.pv-mrs__row:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-mrs__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+.pv-mrs__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-mrs__num { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.pv-mrs__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.pv-mrs__draft { flex-shrink: 0; font-size: calc(10.5px * var(--pv-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); }
+.pv-mrs__meta { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-mrs__author { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.pv-mrs__branches { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.pv-mrs__comments { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.pv-mrs__updated { flex-shrink: 0; white-space: nowrap; }
 /* CI: the test-run tones (a host's checks are test runs; Tests & coverage theme group) */
-.rae-mrs__ci { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; background: var(--chakra-colors-fg-subtle); }
-.rae-mrs__ci[data-ci="passed"] { background: var(--chakra-colors-tests-passed-solid); }
-.rae-mrs__ci[data-ci="failed"] { background: var(--chakra-colors-tests-failed-solid); }
-.rae-mrs__ci[data-ci="running"], .rae-mrs__ci[data-ci="pending"] { background: var(--chakra-colors-tests-running-solid); }
-.rae-mrs__ci[data-ci="skipped"], .rae-mrs__ci[data-ci="canceled"] { background: var(--chakra-colors-tests-skipped-solid); }
-.rae-mrs__sash { width: 5px; margin-left: -3px; cursor: col-resize; flex-shrink: 0; position: relative; z-index: 1; }
-.rae-mrs__sash:hover { background: var(--chakra-colors-selection-solid); }
-.rae-mrs__main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-.rae-mrs__state { padding: 16px; color: var(--chakra-colors-fg-subtle); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.rae-mrs__state--main { flex: 1; align-items: center; justify-content: center; }
-.rae-mrs__preview { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
-.rae-mrs__phead { padding: 14px 18px 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 8px; }
-.rae-mrs__ptitle { font-size: calc(16px * var(--rae-text-scale, 1)); font-weight: 600; line-height: 1.3; margin: 0; }
-.rae-mrs__pmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--chakra-colors-fg-muted); }
-.rae-mrs__pmeta code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); background: var(--chakra-colors-bg-muted); padding: 0 4px; border-radius: 4px; }
-.rae-mrs__state-chip { font-size: calc(11px * var(--rae-text-scale, 1)); font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
-.rae-mrs__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.rae-mrs__body { padding: 4px 18px 24px; display: flex; flex-direction: column; }
-.rae-mrs__sec { padding: 12px 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.rae-mrs__sec:last-child { border-bottom: 0; }
-.rae-mrs__sec h3 { font-size: calc(12.5px * var(--rae-text-scale, 1)); font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
-.rae-mrs__muted { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
-.rae-mrs__check, .rae-mrs__file { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; min-width: 0; outline: none; }
-.rae-mrs__check:hover, .rae-mrs__file:hover { background: var(--chakra-colors-bg-subtle); }
-.rae-mrs__check:focus-visible, .rae-mrs__file:focus-visible, .rae-mrs__comment:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.rae-mrs__fst { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); width: 1.2em; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
-.rae-mrs__fst[data-st="added"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-mrs__fst[data-st="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-mrs__fst[data-st="modified"], .rae-mrs__fst[data-st="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
-.rae-mrs__fname { flex-shrink: 0; white-space: nowrap; }
-.rae-mrs__fdir { color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: calc(11.5px * var(--rae-text-scale, 1)); }
-.rae-mrs__delta { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; flex-shrink: 0; }
-.rae-mrs__delta [data-d="add"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-mrs__delta [data-d="del"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-mrs__comment { padding: 8px 10px; border: 1px solid var(--chakra-colors-border-muted); border-radius: 6px; margin-bottom: 8px; outline: none; }
-.rae-mrs__cmeta { margin-bottom: 4px; display: flex; gap: 6px; align-items: baseline; }
+.pv-mrs__ci { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; background: var(--chakra-colors-fg-subtle); }
+.pv-mrs__ci[data-ci="passed"] { background: var(--chakra-colors-tests-passed-solid); }
+.pv-mrs__ci[data-ci="failed"] { background: var(--chakra-colors-tests-failed-solid); }
+.pv-mrs__ci[data-ci="running"], .pv-mrs__ci[data-ci="pending"] { background: var(--chakra-colors-tests-running-solid); }
+.pv-mrs__ci[data-ci="skipped"], .pv-mrs__ci[data-ci="canceled"] { background: var(--chakra-colors-tests-skipped-solid); }
+.pv-mrs__sash { width: 5px; margin-left: -3px; cursor: col-resize; flex-shrink: 0; position: relative; z-index: 1; }
+.pv-mrs__sash:hover { background: var(--chakra-colors-selection-solid); }
+.pv-mrs__main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pv-mrs__state { padding: 16px; color: var(--chakra-colors-fg-subtle); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.pv-mrs__state--main { flex: 1; align-items: center; justify-content: center; }
+.pv-mrs__preview { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
+.pv-mrs__phead { padding: 14px 18px 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 8px; }
+.pv-mrs__ptitle { font-size: calc(16px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.3; margin: 0; }
+.pv-mrs__pmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--chakra-colors-fg-muted); }
+.pv-mrs__pmeta code { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); background: var(--chakra-colors-bg-muted); padding: 0 4px; border-radius: 4px; }
+.pv-mrs__state-chip { font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
+.pv-mrs__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pv-mrs__body { padding: 4px 18px 24px; display: flex; flex-direction: column; }
+.pv-mrs__sec { padding: 12px 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-mrs__sec:last-child { border-bottom: 0; }
+.pv-mrs__sec h3 { font-size: calc(12.5px * var(--pv-text-scale, 1)); font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.pv-mrs__muted { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
+.pv-mrs__check, .pv-mrs__file { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; min-width: 0; outline: none; }
+.pv-mrs__check:hover, .pv-mrs__file:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-mrs__check:focus-visible, .pv-mrs__file:focus-visible, .pv-mrs__comment:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-mrs__fst { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); width: 1.2em; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.pv-mrs__fst[data-st="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-mrs__fst[data-st="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-mrs__fst[data-st="modified"], .pv-mrs__fst[data-st="renamed"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-mrs__fname { flex-shrink: 0; white-space: nowrap; }
+.pv-mrs__fdir { color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-mrs__delta { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); white-space: nowrap; flex-shrink: 0; }
+.pv-mrs__delta [data-d="add"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-mrs__delta [data-d="del"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-mrs__comment { padding: 8px 10px; border: 1px solid var(--chakra-colors-border-muted); border-radius: 6px; margin-bottom: 8px; outline: none; }
+.pv-mrs__cmeta { margin-bottom: 4px; display: flex; gap: 6px; align-items: baseline; }

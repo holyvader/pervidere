@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconBranch, IconRescan } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconBranch, IconRescan } from "@pervidere/design-system/icons";
 import { canInitRepository, initRepository } from "../../lib/gitInit.ts";
 import { groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";

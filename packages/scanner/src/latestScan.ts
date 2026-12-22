@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { commitInfo, exportCommit, fetchBranch, git, GitError, isBranchName, readOnlyGit, repoOf } from "./git.ts";
 
 /** A local branch's newest commit, or null when there's no such branch. */

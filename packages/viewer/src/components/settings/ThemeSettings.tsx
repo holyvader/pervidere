@@ -29,9 +29,9 @@ import {
   themeWarnings,
   textPx,
   useAppThemes,
-} from "@rae/design-system";
+} from "@pervidere/design-system";
 import { CovChip } from "../coverage/CovGlyph.tsx";
-import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@rae/design-system/icons";
+import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@pervidere/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
@@ -50,15 +50,15 @@ import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
   const c = theme.colors;
   return (
-    <div className="rae-theme-tile__art" aria-hidden style={{ background: c.background, borderColor: c.border }}>
-      <div className="rae-theme-tile__bar" style={{ background: c.sidebar, borderColor: c.border }} />
-      <div className="rae-theme-tile__body">
-        <div className="rae-theme-tile__side" style={{ borderColor: c.border }}>
+    <div className="pv-theme-tile__art" aria-hidden style={{ background: c.background, borderColor: c.border }}>
+      <div className="pv-theme-tile__bar" style={{ background: c.sidebar, borderColor: c.border }} />
+      <div className="pv-theme-tile__body">
+        <div className="pv-theme-tile__side" style={{ borderColor: c.border }}>
           <i style={{ background: c.text, opacity: 0.8 }} />
           <i style={{ background: c.text, opacity: 0.45 }} />
           <i style={{ background: c.text, opacity: 0.45 }} />
         </div>
-        <div className="rae-theme-tile__code" style={{ background: c.code }}>
+        <div className="pv-theme-tile__code" style={{ background: c.code }}>
           <span>
             <i style={{ background: c.keyword, width: 12 }} />
             <i style={{ background: c.name, width: 16 }} />
@@ -85,8 +85,8 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
 /** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.master tokens, live). */
 function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
-    <div className="rae-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
-      <span className="rae-base-chip">
+    <div className="pv-theme-changes" aria-label="Changes sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      <span className="pv-base-chip">
         vs master <code>1a2b3c4</code>
       </span>
     </div>
@@ -95,24 +95,24 @@ function ChangesSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent)
 
 function IssueSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
-    <div className="rae-theme-issue" aria-label="Issue tracker sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
-      <header className="rae-pdoc__band rae-theme-issue__band">
-        <div className="rae-pdoc__kicker">
+    <div className="pv-theme-issue" aria-label="Issue tracker sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+      <header className="pv-pdoc__band pv-theme-issue__band">
+        <div className="pv-pdoc__kicker">
           <span>ABC-42</span>
           <TagChip color={STATUS_CHIP_COLOR}>
             <PluginIcon name="issues" tone="warning" size={12} /> In Progress
           </TagChip>
         </div>
-        <div className="rae-theme-issue__title">Checkout total is off by one cent</div>
-        <div className="rae-theme-issue__pills">
-          <span className="rae-pdoc__badge" data-tone="danger">Urgent</span>
-          <span className="rae-pdoc__badge" data-tone="warning">High</span>
-          <span className="rae-pdoc__badge" data-tone="success">Low</span>
-          <span className="rae-pdoc__badge" data-tone="default">Medium</span>
+        <div className="pv-theme-issue__title">Checkout total is off by one cent</div>
+        <div className="pv-theme-issue__pills">
+          <span className="pv-pdoc__badge" data-tone="danger">Urgent</span>
+          <span className="pv-pdoc__badge" data-tone="warning">High</span>
+          <span className="pv-pdoc__badge" data-tone="success">Low</span>
+          <span className="pv-pdoc__badge" data-tone="default">Medium</span>
         </div>
       </header>
-      <div className="rae-pdoc__md rae-theme-issue__body">
-        <span className="rae-theme-issue__row">
+      <div className="pv-pdoc__md pv-theme-issue__body">
+        <span className="pv-theme-issue__row">
           {(
             [
               ["circle", "default", "To do"],
@@ -150,21 +150,21 @@ function TestsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) =
     ["running", "loads the cart", ""],
   ] as const;
   return (
-    <div className="rae-theme-tests" aria-label="Tests sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+    <div className="pv-theme-tests" aria-label="Tests sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
       {rows.map(([st, name, ms]) => (
-        <div key={st} className="rae-tests__row" data-st={st}>
+        <div key={st} className="pv-tests__row" data-st={st}>
           <StatusIcon status={st} />
-          <span className="rae-tests__name" data-mode={st === "skipped" ? "skip" : undefined}>
+          <span className="pv-tests__name" data-mode={st === "skipped" ? "skip" : undefined}>
             {name}
           </span>
-          {ms && <span className="rae-tests__dur">{ms}</span>}
+          {ms && <span className="pv-tests__dur">{ms}</span>}
         </div>
       ))}
-      <div className="rae-theme-tests__badges">
-        <span className="rae-testsws__status" data-st="passed">
+      <div className="pv-theme-tests__badges">
+        <span className="pv-testsws__status" data-st="passed">
           <StatusIcon status="passed" /> Passed
         </span>
-        <span className="rae-testsws__status" data-st="failed">
+        <span className="pv-testsws__status" data-st="failed">
           <StatusIcon status="failed" /> Failed
         </span>
       </div>
@@ -184,26 +184,26 @@ function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
     ["none", "export type Cart = Item[];"],
   ] as const;
   return (
-    <div className="rae-theme-cov" aria-label="Coverage sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+    <div className="pv-theme-cov" aria-label="Coverage sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
       {lines.map(([st, code]) => (
-        <div key={st} className="rae-theme-cov__line" data-cov-row={st === "none" ? undefined : st} data-cov={st}>
-          <span className="rae-cov-strip" data-cov={st} aria-hidden />
+        <div key={st} className="pv-theme-cov__line" data-cov-row={st === "none" ? undefined : st} data-cov={st}>
+          <span className="pv-cov-strip" data-cov={st} aria-hidden />
           <span>{code}</span>
         </div>
       ))}
-      <div className="rae-theme-cov__chips">
+      <div className="pv-theme-cov__chips">
         <CovChip state="covered" text="100%" />
         <CovChip state="partial" text="1 of 2" />
         <CovChip state="missed" text="0×" />
         <CovChip state="none" text="not measured" />
       </div>
       {/* comparing two runs (F18): gained and lost */}
-      <div className="rae-theme-cov__delta">
+      <div className="pv-theme-cov__delta">
         <span data-delta="gained">
-          <span className="rae-cdelta" data-delta="gained">▲</span> gained 63.6% → 90.9%
+          <span className="pv-cdelta" data-delta="gained">▲</span> gained 63.6% → 90.9%
         </span>
         <span data-delta="lost">
-          <span className="rae-cdelta" data-delta="lost">▼</span> lost 1× → 0×
+          <span className="pv-cdelta" data-delta="lost">▼</span> lost 1× → 0×
         </span>
       </div>
     </div>
@@ -216,22 +216,22 @@ function CoverageSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
  */
 function PreviewSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
-    <div className="rae-theme-preview" aria-label="Live preview sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
+    <div className="pv-theme-preview" aria-label="Live preview sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
       {(["connected", "starting", "failed"] as const).map((st, i) => (
-        <div key={st} className="rae-addr" style={{ maxWidth: "none", pointerEvents: "none" }}>
-          <span className="rae-addr__chip" data-tag={i + 1}>
+        <div key={st} className="pv-addr" style={{ maxWidth: "none", pointerEvents: "none" }}>
+          <span className="pv-addr__chip" data-tag={i + 1}>
             {["PL", "CZ", "dev"][i]}
           </span>
-          <span className="rae-addr__show">
-            <span className="rae-addr__host">{["itkpl.ca.local:3000", "itkcz.ca.local:3000", "localhost:3000"][i]}</span>
-            <span className="rae-addr__path">/offers</span>
+          <span className="pv-addr__show">
+            <span className="pv-addr__host">{["itkpl.ca.local:3000", "itkcz.ca.local:3000", "localhost:3000"][i]}</span>
+            <span className="pv-addr__path">/offers</span>
           </span>
-          <span className="rae-addr__dot" data-state={st} />
+          <span className="pv-addr__dot" data-state={st} />
         </div>
       ))}
       <div style={{ display: "flex", gap: 6 }}>
         {[1, 2, 3, 4].map((t) => (
-          <span key={t} className="rae-addr__chip" data-tag={t}>
+          <span key={t} className="pv-addr__chip" data-tag={t}>
             Tag {t}
           </span>
         ))}
@@ -248,17 +248,17 @@ function ApiCallsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent
     ["DELETE", "delete", "/trips/{id}", "server", "event"],
   ];
   return (
-    <div className="rae-theme-preview rae-endpoints" aria-label="API calls sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu} style={{ margin: "8px 0 0" }}>
+    <div className="pv-theme-preview pv-endpoints" aria-label="API calls sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu} style={{ margin: "8px 0 0" }}>
       {rows.map(([m, tone, url, side, when]) => (
-        <div key={m} className="rae-endpoints__row" style={{ pointerEvents: "none" }}>
-          <span className="rae-endpoints__method" data-tone={tone}>
+        <div key={m} className="pv-endpoints__row" style={{ pointerEvents: "none" }}>
+          <span className="pv-endpoints__method" data-tone={tone}>
             {m}
           </span>
-          <span className="rae-endpoints__url">{url}</span>
-          <span className="rae-endpoints__badge" data-side={side}>
+          <span className="pv-endpoints__url">{url}</span>
+          <span className="pv-endpoints__badge" data-side={side}>
             {side === "both" ? "server + client" : side}
           </span>
-          <span className="rae-endpoints__when" data-when={when}>
+          <span className="pv-endpoints__when" data-when={when}>
             {when === "load" ? "on load" : "on action"}
           </span>
         </div>
@@ -314,7 +314,7 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
       {note && (
         <Flex role="status" align="flex-start" gap="2" mt="1" mb="1" p="2.5" rounded="l2" bg="selection.rowBg" fontSize={textPx(11.5)} color="fg">
           <Text flex="1">{note}</Text>
-          <button type="button" className="rae-theme-note__close" aria-label="Dismiss" onClick={() => onNote(undefined)}>
+          <button type="button" className="pv-theme-note__close" aria-label="Dismiss" onClick={() => onNote(undefined)}>
             ×
           </button>
         </Flex>
@@ -324,14 +324,14 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
           <Text fontSize={textPx(11)} color="fg.subtle" mb="1.5">
             {group}
           </Text>
-          <div className="rae-theme-grid" role="radiogroup" aria-label={`${group} themes`}>
+          <div className="pv-theme-grid" role="radiogroup" aria-label={`${group} themes`}>
             {themes.map((t) => {
               const chosen = t.id === active.id;
               const slot = sync && (t.id === light || t.id === dark);
               return (
                 <div
                   key={t.id}
-                  className="rae-theme-tile"
+                  className="pv-theme-tile"
                   data-chosen={chosen || undefined}
                   onContextMenu={(e) =>
                     openMenu(
@@ -362,16 +362,16 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
                     )
                   }
                 >
-                  <button type="button" role="radio" aria-checked={chosen} className="rae-theme-tile__pick" title={t.plugin ? `${t.label} · from ${t.plugin.name}` : (t.hint ?? t.label)} onClick={() => pick(t)}>
+                  <button type="button" role="radio" aria-checked={chosen} className="pv-theme-tile__pick" title={t.plugin ? `${t.label} · from ${t.plugin.name}` : (t.hint ?? t.label)} onClick={() => pick(t)}>
                     <ThemeSwatch theme={t} />
-                    <span className="rae-theme-tile__name">
+                    <span className="pv-theme-tile__name">
                       {t.label}
-                      {slot && <span className="rae-theme-tile__slot"> · {t.mode === "dark" ? "Dark" : "Light"} pick</span>}
-                      {t.plugin && <span className="rae-theme-tile__slot rae-theme-tile__plugin">{t.plugin.name}</span>}
+                      {slot && <span className="pv-theme-tile__slot"> · {t.mode === "dark" ? "Dark" : "Light"} pick</span>}
+                      {t.plugin && <span className="pv-theme-tile__slot pv-theme-tile__plugin">{t.plugin.name}</span>}
                     </span>
                   </button>
                   {group === "Custom" && (
-                    <button type="button" className="rae-theme-tile__edit" aria-label={`Edit ${t.label}`} title="Edit" onClick={() => (setAppTheme(t.id), onEdit(t.id))}>
+                    <button type="button" className="pv-theme-tile__edit" aria-label={`Edit ${t.label}`} title="Edit" onClick={() => (setAppTheme(t.id), onEdit(t.id))}>
                       <IconEdit size={12} />
                     </button>
                   )}
@@ -379,10 +379,10 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
               );
             })}
             {group === "Custom" && (
-              <button type="button" className="rae-theme-tile rae-theme-tile--new" onClick={create}>
+              <button type="button" className="pv-theme-tile pv-theme-tile--new" onClick={create}>
                 <IconPlus size={14} />
                 <span>New theme</span>
-                <span className="rae-theme-tile__hint">from {active.label}</span>
+                <span className="pv-theme-tile__hint">from {active.label}</span>
               </button>
             )}
           </div>
@@ -392,12 +392,12 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
   );
 }
 
-/** Saves a theme file (`<name>.rae-theme.json`) through the browser's download. */
+/** Saves a theme file (`<name>.pv-theme.json`) through the browser's download. */
 function downloadTheme(theme: AppTheme) {
   const url = URL.createObjectURL(new Blob([themeFile(theme)], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${theme.label.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "theme"}.rae-theme.json`;
+  a.download = `${theme.label.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "theme"}.pv-theme.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

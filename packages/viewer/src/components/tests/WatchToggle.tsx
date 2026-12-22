@@ -1,4 +1,4 @@
-import { IconChevronDown, IconWatch } from "@rae/design-system/icons";
+import { IconChevronDown, IconWatch } from "@pervidere/design-system/icons";
 import { toggleWatch, useTests } from "../../lib/tests.ts";
 import { watchLine, watchWhy } from "../../lib/testsWatch.ts";
 import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
@@ -16,11 +16,11 @@ export function WatchToggle() {
   const why = watchWhy(w.ready, loaded);
   const menu = (e: React.MouseEvent) => openMenu(e, watchChipMenu, "Watch");
   return (
-    <span className="rae-tests__watch" data-on={w.on || undefined} data-state={w.on ? (w.paused ?? w.state) : undefined}>
-      <button type="button" className="rae-tests__btn rae-tests__watch-btn" data-act="watch" data-menu="" aria-pressed={w.on} disabled={!!why && !w.on} title={why ?? (w.on ? "Watch is on: saved tests and the tests of saved files run again. Click to stop" : "Watch: run the tests of each file you save")} onClick={() => toggleWatch()} onContextMenu={menu}>
+    <span className="pv-tests__watch" data-on={w.on || undefined} data-state={w.on ? (w.paused ?? w.state) : undefined}>
+      <button type="button" className="pv-tests__btn pv-tests__watch-btn" data-act="watch" data-menu="" aria-pressed={w.on} disabled={!!why && !w.on} title={why ?? (w.on ? "Watch is on: saved tests and the tests of saved files run again. Click to stop" : "Watch: run the tests of each file you save")} onClick={() => toggleWatch()} onContextMenu={menu}>
         <IconWatch size={13} /> Watch{w.on && w.coverage ? " + coverage" : ""}
       </button>
-      <button type="button" className="rae-tests__btn rae-tests__watch-more" data-act="watch-more" data-menu="" aria-label="Watch options" aria-haspopup="menu" title="Watch options" onClick={(e) => openMenuBelow(e.currentTarget, watchChipMenu(), "Watch")} onContextMenu={menu}>
+      <button type="button" className="pv-tests__btn pv-tests__watch-more" data-act="watch-more" data-menu="" aria-label="Watch options" aria-haspopup="menu" title="Watch options" onClick={(e) => openMenuBelow(e.currentTarget, watchChipMenu(), "Watch")} onContextMenu={menu}>
         <IconChevronDown size={12} />
       </button>
     </span>
@@ -32,7 +32,7 @@ export function WatchLine() {
   const w = useTests((s) => s.watch);
   const line = watchLine(w);
   return (
-    <span className="rae-tests__watchline" aria-live="polite" data-state={w.on ? (w.paused ?? w.state) : undefined} data-menu={line ? "" : undefined} tabIndex={line ? -1 : undefined} onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")} title={line || undefined}>
+    <span className="pv-tests__watchline" aria-live="polite" data-state={w.on ? (w.paused ?? w.state) : undefined} data-menu={line ? "" : undefined} tabIndex={line ? -1 : undefined} onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")} title={line || undefined}>
       {line}
     </span>
   );

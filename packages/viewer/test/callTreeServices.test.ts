@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { type CallRow, callTree, fillUrl } from "../src/graph/callTree.ts";
 import { buildIndex } from "../src/graph/relations.ts";
@@ -84,7 +84,7 @@ const FILES: Record<string, string> = {
 let dir: string;
 let s: Snapshot;
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "rae-services-"));
+  dir = mkdtempSync(join(tmpdir(), "pv-services-"));
   for (const [p, text] of Object.entries(FILES)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), text);

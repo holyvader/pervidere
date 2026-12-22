@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { addRecent, addressFor, displayParts, nameFor, nextTag, pageSuggestions, parseAddressInput, pathOfPattern, type PreviewAddress, RECENT_MAX, saveAddress, PHONES, phoneById, frameViewport, normalizeFrameSize, clampSize, RESPONSIVE_MIN, DEFAULT_PHONE, frameScaleFor } from "../src/lib/previewAddress.ts";
 
 const PL: PreviewAddress = { id: "pl", name: "PL", url: "http://itkpl.ca.local:3000", tag: 1 };

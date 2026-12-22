@@ -1,5 +1,5 @@
-import type { GitStatusFile, GraphNode, Snapshot } from "@rae/schema";
-import { addPatches, type CoverageState, EMPTY_PATCH, type FileCoverage, firstColsOf, type LineState, type Patch, patchOf } from "@rae/schema/coverage";
+import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
+import { addPatches, type CoverageState, EMPTY_PATCH, type FileCoverage, firstColsOf, type LineState, type Patch, patchOf } from "@pervidere/schema/coverage";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";

@@ -1,4 +1,4 @@
-import type { Condition, JsxProp } from "@rae/schema";
+import type { Condition, JsxProp } from "@pervidere/schema";
 import type { RawJsxNode, RawRef } from "../../extract/types.ts";
 import { containsJsx, isFunction, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
 

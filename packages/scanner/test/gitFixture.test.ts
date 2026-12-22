@@ -8,7 +8,7 @@ import { resetGitPath } from "../src/git.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's harness (spec F0.1–F0.3, F0.7, F0.8). */
-const tmp = mkdtempSync(join(tmpdir(), "rae-gitfx-"));
+const tmp = mkdtempSync(join(tmpdir(), "pv-gitfx-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...CLEAN_ENV } }).trim();
 
@@ -60,14 +60,14 @@ describe("the fixture repository", () => {
     // the template's own files are there, with the history's
     expect(git(next.root, "ls-tree", "-r", "--name-only", "HEAD").split("\n")).toEqual(expect.arrayContaining(["app/page.tsx", "src/App.tsx", "src/components/Button.tsx"]));
   });
-  test("F0.7 RAE_FAKE_NO_GIT=1 hides git; any other value doesn't", async () => {
+  test("F0.7 PERVIDERE_FAKE_NO_GIT=1 hides git; any other value doesn't", async () => {
     for (const [v, missing] of [["1", true], ["true", false], ["0", false], [" 1 ", false]] as const) {
-      process.env.RAE_FAKE_NO_GIT = v;
+      process.env.PERVIDERE_FAKE_NO_GIT = v;
       resetGitPath();
       const o = await gitOverview(a.root);
       expect([v, o.repo === null && !!o.error]).toEqual([v, missing]);
     }
-    delete process.env.RAE_FAKE_NO_GIT;
+    delete process.env.PERVIDERE_FAKE_NO_GIT;
     resetGitPath();
   });
   test("F0.8 --big 20000 builds quickly", () => {

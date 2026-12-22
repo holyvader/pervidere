@@ -21,7 +21,7 @@ const keep = process.env.KEEP === "1";
 const ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Eve", GIT_AUTHOR_EMAIL: "eve@example.com", GIT_COMMITTER_NAME: "Eve", GIT_COMMITTER_EMAIL: "eve@example.com" };
 
 // ── Setup: the app at its first commit, then the working tree's change ───────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-removed-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-removed-e2e-")));
 const root = join(tmp, "app");
 const put = (path: string, text: string) => (mkdirSync(dirname(join(root, path)), { recursive: true }), writeFileSync(join(root, path), text));
 put("package.json", JSON.stringify({ name: "removed-e2e", private: true, dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" } }, null, 2));
@@ -47,7 +47,7 @@ put("src/api.ts", `export function loadUser() {\n  return { name: "Ann" };\n}\n`
 const snapshots = join(tmp, "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), root, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, ...ENV, RAE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, ...ENV, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 server.stdout!.on("data", (d) => (serverLog += d));
 server.stderr!.on("data", (d) => (serverLog += d));
@@ -97,8 +97,8 @@ const treeRows = (sel: string) =>
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
-  check((await page.evaluate(() => (window as any).__rae.getState().snapshot.rootDir)) === root, "the fixture app is open");
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
+  check((await page.evaluate(() => (window as any).__pv.getState().snapshot.rootDir)) === root, "the fixture app is open");
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/compareDialog.ts" as string)).openAllChanges());
   const dlg = page.getByRole("dialog").first();
   await dlg.waitFor({ timeout: 8000 });
@@ -106,7 +106,7 @@ try {
 
   // ── Render tree ──
   await dlg.getByText("Render tree", { exact: true }).first().click();
-  await dlg.locator('.rae-rtree [data-m-gone*="Promo"]').first().waitFor({ timeout: 8000 });
+  await dlg.locator('.pv-rtree [data-m-gone*="Promo"]').first().waitFor({ timeout: 8000 });
   const render = await treeRows('[aria-label="Render tree of the changes"] [role=tree]');
   const names = render.map((r) => r.replace(/^\d+:/, "").split(" ")[0]);
   const at = (n: string) => names.findIndex((x) => x.startsWith(n));
@@ -114,7 +114,7 @@ try {
   check(render[at("<Promo")]!.split(":")[0] === render[at("<Header")]!.split(":")[0], "…at the same depth as its old siblings");
   check((await dlg.locator('[aria-label="Render tree of the changes"] [aria-label=Removed] [data-m-gone*="Promo"]').count()) === 0, "…and not again in a Removed list at the bottom");
   await shot("1-render-tree");
-  await dlg.locator('.rae-rtree [data-m-gone*="Promo"]').first().click({ button: "right" });
+  await dlg.locator('.pv-rtree [data-m-gone*="Promo"]').first().click({ button: "right" });
   const rm = await menuItems();
   check(rm.inDialog && rm.items.some((t) => /^Show its diff/.test(t)), `the removed row's menu, inside the dialog (${rm.items.join(" · ")})`);
 
@@ -136,7 +136,7 @@ try {
   check(cm.inDialog && cm.items.some((t) => /^Show its diff/.test(t)) && cm.items.some((t) => /^Copy/.test(t)), `the removed call's menu, inside the dialog (${cm.items.join(" · ")})`);
   await dlg.locator(`${calls} [data-m-gone*="track"]`).first().click();
   await page.waitForTimeout(400);
-  check(await dlg.locator('.rae-allch__crumb[data-gone]').isVisible(), "a click on it shows its diff");
+  check(await dlg.locator('.pv-allch__crumb[data-gone]').isVisible(), "a click on it shows its diff");
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 } catch (e) {
   fail(String(e));

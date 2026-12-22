@@ -1,4 +1,4 @@
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import {
   IconAgent,
   IconBranch,
@@ -13,9 +13,9 @@ import {
   IconRescan,
   IconTag,
   IconUser,
-} from "@rae/design-system/icons";
-import type { GitCommitFile, GitRefBranch, GitRequest, GitTools } from "@rae/schema";
-import { IconStar } from "@rae/design-system/icons";
+} from "@pervidere/design-system/icons";
+import type { GitCommitFile, GitRefBranch, GitRequest, GitTools } from "@pervidere/schema";
+import { IconStar } from "@pervidere/design-system/icons";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { branchBase, requestOf } from "../../lib/gitCompare.ts";
 import { isAway } from "../../lib/workspace.ts";
@@ -95,7 +95,7 @@ export function hostChipMenu(reason: string | undefined, tools?: GitTools): Menu
   );
 }
 
-export const TEST_DATA_TEXT = "Test data: RAE_FAKE_HOST is on. The GitHub and GitLab CLIs are replaced by a fake that answers from a fixture file.";
+export const TEST_DATA_TEXT = "Test data: PERVIDERE_FAKE_HOST is on. The GitHub and GitLab CLIs are replaced by a fake that answers from a fixture file.";
 /** The "Test data" chip: the header's menu, its one Copy ▸ starting with What Test data means (test report m10). */
 export function testChipMenu(): MenuEntry[] {
   return headerMenu([item("copy:meaning", "What Test data means", () => copyText(TEST_DATA_TEXT, "what Test data means"))]);
@@ -478,8 +478,8 @@ export function diffRowMenu(row: HTMLElement, path: string, target: EventTarget 
   const b = Number(row.dataset.b) || undefined;
   const a = Number(row.dataset.a) || undefined;
   const line = b ?? a;
-  const text = row.querySelector(".rae-cdiff__code")?.textContent ?? "";
-  const fold = row.closest("section[data-path]")?.querySelector<HTMLButtonElement>(".rae-cdiff__fold button");
+  const text = row.querySelector(".pv-cdiff__code")?.textContent ?? "";
+  const fold = row.closest("section[data-path]")?.querySelector<HTMLButtonElement>(".pv-cdiff__fold button");
   return groups(
     selectionGroup(selectedTextAt(target)),
     [item("copy-line", "Copy line", () => copyText(text, "the line"), { icon: <IconCopy size={I} /> }), ...(line ? [item("copy-pl", b ? "Copy path:line" : "Copy path:line (before)", () => copyText(`${path}:${line}`, "path and line"))] : [])],

@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconBranch, IconComment, IconCopy, IconDiff, IconFilter, IconLink, IconNewTab, IconPullRequest, IconRescan } from "@rae/design-system/icons";
-import type { HostRequestCheck, HostRequestComment, HostRequestFile, HostRequestRow } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconBranch, IconComment, IconCopy, IconDiff, IconFilter, IconLink, IconNewTab, IconPullRequest, IconRescan } from "@pervidere/design-system/icons";
+import type { HostRequestCheck, HostRequestComment, HostRequestFile, HostRequestRow } from "@pervidere/schema";
 import { checkoutTarget, MR_FILTERS, type MrFilter, mrMark, mrNoun, pickRequest, setMrFilter, useMergeRequests } from "../../lib/mergeRequests.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";

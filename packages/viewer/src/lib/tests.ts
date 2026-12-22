@@ -1,4 +1,4 @@
-import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState, type TestsWatchEvent } from "@rae/schema/tests";
+import { type ChangedRunAnswer, isE2eRunner, type TestFileResult, type TestPackage, type TestResult, type TestRunEvent, type TestRunMode, type TestRunSummary, type TestScope, type TestsInfo, type TestsState, type TestsWatchEvent } from "@pervidere/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useExplorer, codeShown } from "../store.ts";
@@ -7,7 +7,7 @@ import { createWatch, WATCH_OFF, type WatchController, type WatchStart, type Wat
 import { readNdjson } from "./api.ts";
 import { debugCommand, followDebugger, sendBreakpoints, setBreakpoint, shortSite, useDebugger } from "./debugger.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
-import { INSTALL_SCRIPT } from "@rae/schema";
+import { INSTALL_SCRIPT } from "@pervidere/schema";
 import { showPanel } from "./panel.ts";
 import { useScripts } from "./scripts.ts";
 import { codeScope, type Filter, packageOfFile, type RunCtx } from "./testsView.ts";
@@ -480,8 +480,8 @@ const FOCUS_REFRESH_MS = 5000;
 export function startTests() {
   if (started) return;
   started = true;
-  // the e2e's handle (e2e/tests.ts), as `__rae` is the store's
-  if (import.meta.env.DEV) (window as unknown as { __raeTests: unknown }).__raeTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
+  // the e2e's handle (e2e/tests.ts), as `__pv` is the store's
+  if (import.meta.env.DEV) (window as unknown as { __pvTests: unknown }).__pvTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
   let root = rootNow();
   const w = watchController();
   // the controller follows the store: a run ended (the queue, a restart), the tests read again (the stream)

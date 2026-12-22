@@ -1,5 +1,5 @@
 /* The bottom panel (BottomPanel.tsx): VS Code's, under the view. */
-.rae-bpanel {
+.pv-bpanel {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -7,40 +7,40 @@
   min-height: 0;
   border-top: 1px solid var(--chakra-colors-border);
   background: var(--chakra-colors-panel-bg);
-  animation: rae-bpanel-in var(--rae-dur-panel) var(--rae-ease);
+  animation: pv-bpanel-in var(--pv-dur-panel) var(--pv-ease);
 }
-@keyframes rae-bpanel-in {
+@keyframes pv-bpanel-in {
   from { height: 0; }
 }
-.rae-bpanel__resize { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: row-resize; z-index: 2; touch-action: none; }
-.rae-bpanel__resize:hover { background: var(--chakra-colors-selection-solid); opacity: 0.6; transition: opacity var(--rae-dur-hover) var(--rae-ease); }
-.rae-bpanel__bar { display: flex; align-items: center; gap: 4px; height: calc(30px * var(--rae-text-scale, 1)); padding: 0 6px 0 8px; flex-shrink: 0; }
-.rae-bpanel__tabs { display: flex; align-items: stretch; align-self: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.rae-bpanel__tab {
+.pv-bpanel__resize { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: row-resize; z-index: 2; touch-action: none; }
+.pv-bpanel__resize:hover { background: var(--chakra-colors-selection-solid); opacity: 0.6; transition: opacity var(--pv-dur-hover) var(--pv-ease); }
+.pv-bpanel__bar { display: flex; align-items: center; gap: 4px; height: calc(30px * var(--pv-text-scale, 1)); padding: 0 6px 0 8px; flex-shrink: 0; }
+.pv-bpanel__tabs { display: flex; align-items: stretch; align-self: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pv-bpanel__tab {
   all: unset;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 0 8px;
   cursor: pointer;
-  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-size: calc(11px * var(--pv-text-scale, 1));
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--chakra-colors-fg-subtle);
   box-shadow: inset 0 -1px 0 transparent;
-  transition: color var(--rae-dur-hover) var(--rae-ease);
+  transition: color var(--pv-dur-hover) var(--pv-ease);
 }
-.rae-bpanel__tab:hover { color: var(--chakra-colors-fg); }
+.pv-bpanel__tab:hover { color: var(--chakra-colors-fg); }
 /* the selected tab: the shared tab shape (tabs.css, D25) */
-.rae-bpanel__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-bpanel__count { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); font: 500 calc(10.5px * var(--rae-text-scale, 1))/16px var(--chakra-fonts-mono); text-align: center; letter-spacing: 0; }
-.rae-bpanel__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.rae-bpanel__empty { margin: 0; padding: 10px 14px; color: var(--chakra-colors-fg-muted); font-size: calc(12.5px * var(--rae-text-scale, 1)); }
+.pv-bpanel__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-bpanel__count { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); font: 500 calc(10.5px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-mono); text-align: center; letter-spacing: 0; }
+.pv-bpanel__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pv-bpanel__empty { margin: 0; padding: 10px 14px; color: var(--chakra-colors-fg-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 /* the results and the scripts console fill it, flat */
-.rae-bpanel .rae-codev__results { height: auto; flex: 1; min-height: 0; border-top: 0; }
-.rae-bpanel .rae-scripts { position: static; height: auto; flex: 1; min-height: 0; border: 0; border-top: 1px solid var(--chakra-colors-border-muted); border-radius: 0; box-shadow: none; animation: none; }
+.pv-bpanel .pv-codev__results { height: auto; flex: 1; min-height: 0; border-top: 0; }
+.pv-bpanel .pv-scripts { position: static; height: auto; flex: 1; min-height: 0; border: 0; border-top: 1px solid var(--chakra-colors-border-muted); border-radius: 0; box-shadow: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .rae-bpanel { animation: none; }
+  .pv-bpanel { animation: none; }
 }
-.rae-bpanel__count--paused { background: var(--chakra-colors-orange-subtle); color: var(--chakra-colors-orange-fg); font-family: inherit; }
+.pv-bpanel__count--paused { background: var(--chakra-colors-orange-subtle); color: var(--chakra-colors-orange-fg); font-family: inherit; }

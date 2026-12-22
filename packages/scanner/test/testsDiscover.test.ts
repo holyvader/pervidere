@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { isTestFile, type TestFile, type TestNode, testId } from "@rae/schema/tests";
+import { isTestFile, type TestFile, type TestNode, testId } from "@pervidere/schema/tests";
 import { discoverTests, linkTests, mergeResults, parseTestFile, resolveImport, templateRe } from "../src/testsDiscover.ts";
 
 /* F2 discovery (oxc, never executed) and F5 source ↔ test links. */
@@ -77,7 +77,7 @@ describe("F2 the static tree", () => {
 });
 
 describe("F2 discovery over a folder", () => {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-discover-")));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-discover-")));
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
   const write = (f: string, t: string) => {
     mkdirSync(dirname(join(tmp, f)), { recursive: true });
@@ -156,8 +156,8 @@ describe("F2 results merged into the tree", () => {
 
 describe("discovery stays inside the project (code review N10)", () => {
   test("a test file that is a symlink to outside the root is left out", () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "rae-disc-link-")));
-    const out = realpathSync(mkdtempSync(join(tmpdir(), "rae-disc-out-")));
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "pv-disc-link-")));
+    const out = realpathSync(mkdtempSync(join(tmpdir(), "pv-disc-out-")));
     try {
       writeFileSync(join(out, "x.test.ts"), 'it("outside", () => {});');
       writeFileSync(join(root, "in.test.ts"), 'it("inside", () => {});');

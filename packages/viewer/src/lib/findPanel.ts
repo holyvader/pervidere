@@ -13,7 +13,7 @@ import {
 } from "@codemirror/search";
 import type { EditorState, Extension } from "@codemirror/state";
 import { type EditorView, keymap, type Panel, runScopeHandlers, type ViewUpdate } from "@codemirror/view";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { openMenu } from "../components/menus/menuHost.ts";
 import { isMac, keyHint } from "./keymap.ts";
 import { session } from "./codeEditorSession.ts";
@@ -77,18 +77,18 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pr
 
 function findPanel(view: EditorView): Panel {
   let query = getSearchQuery(view.state);
-  const button = (text: string, label: string, run: () => void, className = "rae-edfind__btn") => {
+  const button = (text: string, label: string, run: () => void, className = "pv-edfind__btn") => {
     const b = el("button", className, { type: "button", textContent: text, title: label }, { "aria-label": label.replace(/ \(.*\)$/, "") });
     // (a press keeps the focus in the field)
     b.addEventListener("mousedown", (e) => e.preventDefault());
     b.addEventListener("click", run);
     return b;
   };
-  const field = (name: string, placeholder: string, value: string) => el("input", "rae-edfind__input", { value, placeholder, name, autocomplete: "off", spellcheck: false }, { "aria-label": placeholder });
+  const field = (name: string, placeholder: string, value: string) => el("input", "pv-edfind__input", { value, placeholder, name, autocomplete: "off", spellcheck: false }, { "aria-label": placeholder });
   const find = field("search", "Find", query.search);
   find.setAttribute("main-field", "true");
   const replace = field("replace", "Replace", query.replace);
-  const count = el("span", "rae-edfind__count", {}, { role: "status" });
+  const count = el("span", "pv-edfind__count", {}, { role: "status" });
 
   const flags: Record<"caseSensitive" | "wholeWord" | "regexp", boolean> = { caseSensitive: query.caseSensitive, wholeWord: query.wholeWord, regexp: query.regexp };
   const commit = () => {
@@ -99,30 +99,30 @@ function findPanel(view: EditorView): Panel {
     const b = button(text, label, () => {
       flags[key] = !flags[key];
       commit();
-    }, "rae-edfind__opt");
+    }, "pv-edfind__opt");
     return { key, b, label };
   };
   const toggles = [toggle("caseSensitive", "Aa", "Match case"), toggle("wholeWord", "ab", "Match whole word"), toggle("regexp", ".*", "Use regular expression")];
 
-  const row1 = el("div", "rae-edfind__row");
-  const row2 = el("div", "rae-edfind__row");
+  const row1 = el("div", "pv-edfind__row");
+  const row2 = el("div", "pv-edfind__row");
   const canReplace = !view.state.readOnly;
-  const chevron = button("›", `Replace (${keyHint("replace")})`, () => showReplace(!!row2.hidden), "rae-edfind__btn rae-edfind__chevron");
+  const chevron = button("›", `Replace (${keyHint("replace")})`, () => showReplace(!!row2.hidden), "pv-edfind__btn pv-edfind__chevron");
   chevron.hidden = !canReplace;
   const showReplace = (on: boolean) => {
     row2.hidden = !on || !canReplace;
     chevron.setAttribute("aria-expanded", String(!row2.hidden));
     wantsReplace.set(view, !row2.hidden);
   };
-  const box = el("span", "rae-edfind__field");
+  const box = el("span", "pv-edfind__field");
   box.append(find, ...toggles.map((t) => t.b));
   const prev = button("↑", "Previous match (⇧↵)", () => findPrevious(view));
   const next = button("↓", "Next match (↵)", () => findNext(view));
-  const all = button("All", `Select every match (${isMac ? "⌥↵" : "Alt+Enter"})`, () => (selectMatches(view), view.focus()), "rae-edfind__btn rae-edfind__text");
+  const all = button("All", `Select every match (${isMac ? "⌥↵" : "Alt+Enter"})`, () => (selectMatches(view), view.focus()), "pv-edfind__btn pv-edfind__text");
   const close = button("✕", "Close (Esc)", () => closeSearchPanel(view));
   row1.append(chevron, box, count, prev, next, all, close);
-  row2.append(el("span", "rae-edfind__gap"), replace, button("Replace", "Replace this match (↵)", () => replaceNext(view), "rae-edfind__btn rae-edfind__text"), button("Replace all", "Replace every match", () => replaceAll(view), "rae-edfind__btn rae-edfind__text"));
-  const dom = el("div", "cm-search rae-edfind", {}, { role: "search", "aria-label": "Find in this file" });
+  row2.append(el("span", "pv-edfind__gap"), replace, button("Replace", "Replace this match (↵)", () => replaceNext(view), "pv-edfind__btn pv-edfind__text"), button("Replace all", "Replace every match", () => replaceAll(view), "pv-edfind__btn pv-edfind__text"));
+  const dom = el("div", "cm-search pv-edfind", {}, { role: "search", "aria-label": "Find in this file" });
   dom.append(row1, row2);
   showReplace(!!wantsReplace.get(view));
 

@@ -8,10 +8,10 @@ import { makeGitFixture } from "./gitFixture.ts";
 /*
  * Git panel parity (spec F1.15, R2; review A15, A17): the desktop server (packages/server) and the
  * Vite plugin (`bun run dev`) answer the Git panel's routes the same way — valid and hostile
- * requests, the gates, no-store — and a pair started with RAE_FAKE_NO_GIT=1 says git is missing.
+ * requests, the gates, no-store — and a pair started with PERVIDERE_FAKE_NO_GIT=1 says git is missing.
  */
 const repoRoot = join(import.meta.dir, "../../..");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitlog-parity-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitlog-parity-")));
 const fx = makeGitFixture(join(tmp, "fx"), { bulk: false });
 const S = fx.shas;
 const procs: ChildProcess[] = [];
@@ -34,12 +34,12 @@ function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
 }
 
 function start(extra: Record<string, string>, tag: string): [Promise<string>, Promise<string>] {
-  const env = { ...process.env, RAE_FAKE_HOST: "1", RAE_FAKE_HOST_FILE: fx.worldFile, ...extra };
+  const env = { ...process.env, PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: fx.worldFile, ...extra };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, `snap-desktop-${tag}`)], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const port = 5600 + Math.floor(Math.random() * 300);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, RAE_SNAPSHOTS: join(tmp, `snap-vite-${tag}`, "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, `snap-vite-${tag}`, "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  return [waitFor(desktop, /RAE_SERVER_URL=(\S+)/, 30000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000)];
+  return [waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 30000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000)];
 }
 
 /*
@@ -52,7 +52,7 @@ function start(extra: Record<string, string>, tag: string): [Promise<string>, Pr
 const TEST_MS = 30_000;
 beforeAll(async () => {
   const a = start({}, "a");
-  const b = start({ RAE_FAKE_NO_GIT: "1" }, "b");
+  const b = start({ PERVIDERE_FAKE_NO_GIT: "1" }, "b");
   [urls.desktop, urls.vite, urls.desktopNoGit, urls.viteNoGit] = await Promise.all([...a, ...b]);
   const P0 = `path=${encodeURIComponent(fx.root)}`;
   await Promise.all(
@@ -219,7 +219,7 @@ describe("both servers answer the Git panel's routes alike", () => {
     expect(db.body).toEqual(vb.body);
     expect(String(db.body.error)).toContain("no commit yet");
   }, TEST_MS);
-  test("A15 a pair started with RAE_FAKE_NO_GIT=1 says git is missing", async () => {
+  test("A15 a pair started with PERVIDERE_FAKE_NO_GIT=1 says git is missing", async () => {
     const [d, v] = await both(`/api/git/refs?${P}`, undefined, ["desktopNoGit", "viteNoGit"]);
     expect([d.status, v.status]).toEqual([200, 200]);
     expect(d.body).toEqual(v.body);

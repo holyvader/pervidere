@@ -1,14 +1,14 @@
 /* Git blame's commit popover (BlamePopover.tsx, GT2): token colours only, sizes follow the text size. */
-.rae-blame-pop { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; outline: none; font-size: calc(12.5px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg); max-height: min(520px, 70vh); overflow: auto; }
-.rae-blame-pop__subject { font-weight: 600; font-size: calc(13.5px * var(--rae-text-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
-.rae-blame-pop__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--chakra-colors-fg-muted); }
-.rae-blame-pop__sha { display: flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-subtle); }
-.rae-blame-pop__sha code { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
-.rae-blame-pop__body { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--chakra-colors-bg-muted); font-family: var(--chakra-fonts-body); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); max-height: 180px; overflow: auto; }
-.rae-blame-pop__request { min-height: 22px; display: flex; align-items: center; }
-.rae-blame-pop__req { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--chakra-colors-border); cursor: pointer; max-width: 100%; }
-.rae-blame-pop__req:hover, .rae-blame-pop__req:focus-visible { background: var(--chakra-colors-bg-muted); }
-.rae-blame-pop__reqnum { font-family: var(--chakra-fonts-mono); font-weight: 600; }
-.rae-blame-pop__reqtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rae-blame-pop__note { display: inline-flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-subtle); }
-.rae-blame-pop__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pv-blame-pop { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; outline: none; font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); max-height: min(520px, 70vh); overflow: auto; }
+.pv-blame-pop__subject { font-weight: 600; font-size: calc(13.5px * var(--pv-text-scale, 1)); line-height: 1.35; overflow-wrap: anywhere; }
+.pv-blame-pop__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--chakra-colors-fg-muted); }
+.pv-blame-pop__sha { display: flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-blame-pop__sha code { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-blame-pop__body { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--chakra-colors-bg-muted); font-family: var(--chakra-fonts-body); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); max-height: 180px; overflow: auto; }
+.pv-blame-pop__request { min-height: 22px; display: flex; align-items: center; }
+.pv-blame-pop__req { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--chakra-colors-border); cursor: pointer; max-width: 100%; }
+.pv-blame-pop__req:hover, .pv-blame-pop__req:focus-visible { background: var(--chakra-colors-bg-muted); }
+.pv-blame-pop__reqnum { font-family: var(--chakra-fonts-mono); font-weight: 600; }
+.pv-blame-pop__reqtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-blame-pop__note { display: inline-flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-blame-pop__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
-import { ActionIconButton } from "@rae/design-system";
-import { IconPanelBottom } from "@rae/design-system/icons";
+import { ActionIconButton } from "@pervidere/design-system";
+import { IconPanelBottom } from "@pervidere/design-system/icons";
 import { setSearchPlace, usePanel } from "../../lib/panel.ts";
 import { showSideView } from "../../lib/sideViews.ts";
 import { useExplorer } from "../../store.ts";
@@ -20,7 +20,7 @@ export function SearchView() {
   useEffect(() => {
     if (!shown) openSearch();
   }, [shown]);
-  return <div className="rae-sidesearch">{shown && (
+  return <div className="pv-sidesearch">{shown && (
         <ResultsPanel
           results={shown}
           narrow

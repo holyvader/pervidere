@@ -1,5 +1,5 @@
-import { Button, Spinner } from "@rae/design-system";
-import { IconWarning } from "@rae/design-system/icons";
+import { Button, Spinner } from "@pervidere/design-system";
+import { IconWarning } from "@pervidere/design-system/icons";
 import { checkServer, lastProjectName, lastServerLog, useServerLink } from "../lib/serverLink.ts";
 import { serverDownEntries } from "./menus/serverDownMenu.tsx";
 import { openMenu } from "./menus/menuHost.ts";
@@ -15,16 +15,16 @@ export function ServerDown({ full }: { full?: boolean }) {
   const project = lastProjectName();
   const log = lastServerLog();
   return (
-    <div className="rae-serverdown" data-full={full || undefined} role="alert" tabIndex={-1} data-menu="" onContextMenu={(e) => openMenu(e, serverDownEntries(log), "The app's server")}>
+    <div className="pv-serverdown" data-full={full || undefined} role="alert" tabIndex={-1} data-menu="" onContextMenu={(e) => openMenu(e, serverDownEntries(log), "The app's server")}>
       <IconWarning size={full ? 22 : 14} aria-hidden />
-      <div className="rae-serverdown__text">
+      <div className="pv-serverdown__text">
         <b>Can't reach the app's server</b>
         <span>
           {full ? (project ? `${project} opens again as soon as it answers.` : "Your project opens as soon as it answers.") : "Reading and saving wait until it answers; what you typed stays here."} If it doesn't come back, restart the app.
         </span>
-        {full && log && <span className="rae-serverdown__log">Its log: {log}</span>}
+        {full && log && <span className="pv-serverdown__log">Its log: {log}</span>}
       </div>
-      <span className="rae-serverdown__trying">
+      <span className="pv-serverdown__trying">
         <Spinner size="xs" /> Trying again…
       </span>
       <Button size="xs" variant="outline" onClick={() => void checkServer()}>

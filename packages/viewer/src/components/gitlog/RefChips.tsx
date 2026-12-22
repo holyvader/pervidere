@@ -1,5 +1,5 @@
-import type { GitRefLabel, GitRequest } from "@rae/schema";
-import { IconPullRequest, IconTag } from "@rae/design-system/icons";
+import type { GitRefLabel, GitRequest } from "@pervidere/schema";
+import { IconPullRequest, IconTag } from "@pervidere/design-system/icons";
 import { refPills, type RefPill } from "../../lib/gitLogModel.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { refPillMenu, requestChipMenu, requestNumber } from "./gitLogMenus.tsx";
@@ -24,7 +24,7 @@ export function RefChips({ refs, color, requests }: { refs?: readonly GitRefLabe
         <Pill key={`${p.kind}:${p.name}`} p={p} color={color} />
       ))}
       {rest.length > 0 && (
-        <span className="rae-gitlog__pill-more" title={rest.map(pillLabel).join(", ")}>
+        <span className="pv-gitlog__pill-more" title={rest.map(pillLabel).join(", ")}>
           +{rest.length}
         </span>
       )}
@@ -37,16 +37,16 @@ function Pill({ p, color }: { p: RefPill; color: number }) {
   const label = pillLabel(p);
   return (
     <span
-      className="rae-gitlog__pill"
+      className="pv-gitlog__pill"
       data-kind={p.kind}
       data-detached={(p.kind === "head" && p.detached) || undefined}
       data-ref={label}
       title={p.kind === "head" ? (p.detached ? "HEAD (detached)" : `${label} (checked out)`) : p.kind === "tag" ? `tag ${p.name}` : label}
       onContextMenu={(e) => openMenu(e, refPillMenu(p))}
     >
-      {p.kind === "head" && !p.detached && <span className="rae-gitlog__pill-dot" style={{ background: laneColor(color) }} />}
+      {p.kind === "head" && !p.detached && <span className="pv-gitlog__pill-dot" style={{ background: laneColor(color) }} />}
       {p.kind === "tag" && <IconTag size={10} />}
-      <span className="rae-gitlog__pill-label">{label}</span>
+      <span className="pv-gitlog__pill-label">{label}</span>
     </span>
   );
 }
@@ -55,7 +55,7 @@ export function RequestChip({ r, differs }: { r: GitRequest; differs?: boolean }
   const n = requestNumber(r);
   return (
     <span
-      className="rae-gitlog__pill"
+      className="pv-gitlog__pill"
       data-kind="pr"
       data-state={r.state ?? "open"}
       data-request={n}
@@ -66,7 +66,7 @@ export function RequestChip({ r, differs }: { r: GitRequest; differs?: boolean }
     >
       <IconPullRequest size={10} />
       {n}
-      {differs && <span className="rae-gitlog__differs" title="The branch here differs from the request's head" />}
+      {differs && <span className="pv-gitlog__differs" title="The branch here differs from the request's head" />}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import type { Edge, EdgeKind, NodeKind, Snapshot } from "@rae/schema";
+import type { Edge, EdgeKind, NodeKind, Snapshot } from "@pervidere/schema";
 import { edgeChange } from "../lib/diff.ts";
 import { isFiltered, type LibraryFilter } from "./packages.ts";
 

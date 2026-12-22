@@ -5,7 +5,7 @@ import { runChangedTests } from "./testsChanged.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
-import { allThemes, getThemeState, setAppTheme } from "@rae/design-system";
+import { allThemes, getThemeState, setAppTheme } from "@pervidere/design-system";
 import { toggleClaude, useAgent } from "./agent.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
 import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
@@ -34,7 +34,7 @@ import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
-import type { GitRepo } from "@rae/schema";
+import type { GitRepo } from "@pervidere/schema";
 import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
@@ -134,7 +134,7 @@ export function projectRepo(): GitRepo | undefined {
 /** The Git panel's Go to field (hash, branch or tag), once the panel shows it. */
 function focusGoTo(tries = 20) {
   if (typeof document === "undefined") return;
-  const input = document.querySelector<HTMLInputElement>(".rae-gitlog [data-goto] input");
+  const input = document.querySelector<HTMLInputElement>(".pv-gitlog [data-goto] input");
   if (input) {
     input.focus();
     input.select();

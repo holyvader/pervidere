@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitRefs } from "@rae/schema";
+import type { GitRefs } from "@pervidere/schema";
 import { branchFilterOptions, checkPath } from "../src/components/gitlog/gitLogView.ts";
 import { filtersToParams, looksLikeSha } from "../src/lib/gitLogModel.ts";
 

@@ -1,5 +1,5 @@
-import { Button, FormField, Input, Popover, SearchInput, SearchSelect, Select, TagChip } from "@rae/design-system";
-import { IconClose, IconFilter } from "@rae/design-system/icons";
+import { Button, FormField, Input, Popover, SearchInput, SearchSelect, Select, TagChip } from "@pervidere/design-system";
+import { IconClose, IconFilter } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { projectFiles } from "../../lib/allChanges.ts";
 import { clearFilter, clearFilters, clearGoTo, FAVORITES_KEY, goTo, goToCommit, setFilters, useGitLog } from "../../lib/gitLog.ts";
@@ -26,12 +26,12 @@ export function LogFilters() {
   const chips = filterChips(filters);
   const hidden = hidesGraph(filters) || filtered;
   return (
-    <div className="rae-gitlog__filters" role="toolbar" aria-label="Log filters">
+    <div className="pv-gitlog__filters" role="toolbar" aria-label="Log filters">
       <GoTo />
-      <div className="rae-gitlog__wide">
+      <div className="pv-gitlog__wide">
         <Fields key={epoch} />
       </div>
-      <span className="rae-gitlog__narrow">
+      <span className="pv-gitlog__narrow">
         <Popover
           open={more}
           onOpenChange={setMore}
@@ -39,18 +39,18 @@ export function LogFilters() {
           placement="bottom-start"
           width="320px"
           trigger={
-            <button type="button" className="rae-gitlog__fbtn" data-on={chips.length > 0 || undefined}>
+            <button type="button" className="pv-gitlog__fbtn" data-on={chips.length > 0 || undefined}>
               <IconFilter size={12} /> Filters ▾
             </button>
           }
         >
-          <div className="rae-gitlog__fpop">
+          <div className="pv-gitlog__fpop">
             <Fields key={epoch} stacked />
           </div>
         </Popover>
       </span>
       {chips.length > 0 && (
-        <span className="rae-gitlog__chips" aria-label="Active filters">
+        <span className="pv-gitlog__chips" aria-label="Active filters">
           {chips.map((c) => (
             <span key={c.key} tabIndex={0} data-menu="" data-chip={c.key} onContextMenu={(e) => openMenu(e, filterChipMenu(c.key))} style={{ display: "inline-flex", alignItems: "center" }}>
               <TagChip color="selection.solid" mono={c.key.startsWith("ref:") || c.key === "file"}>
@@ -67,7 +67,7 @@ export function LogFilters() {
         </span>
       )}
       {hidden && (
-        <span className="rae-gitlog__graphnote" tabIndex={0} data-menu="" data-graph-note="" onContextMenu={(e) => openMenu(e, graphHiddenMenu())}>
+        <span className="pv-gitlog__graphnote" tabIndex={0} data-menu="" data-graph-note="" onContextMenu={(e) => openMenu(e, graphHiddenMenu())}>
           <IconFilter size={12} /> {GRAPH_HIDDEN_TEXT}
         </span>
       )}
@@ -102,48 +102,48 @@ function GoTo() {
     if (e.key === "Escape") {
       stop();
       if (goto.state !== "idle") return clearGoTo();
-      field.current?.closest(".rae-gitlog")?.querySelector<HTMLElement>(".rae-gitlog__grid")?.focus();
+      field.current?.closest(".pv-gitlog")?.querySelector<HTMLElement>(".pv-gitlog__grid")?.focus();
     }
   };
   return (
-    <div className="rae-gitlog__goto" data-goto="">
+    <div className="pv-gitlog__goto" data-goto="">
       <SearchInput ref={field} size="xs" value={text} placeholder="Hash, branch or tag" aria-label="Go to a commit: hash, branch or tag" onValueChange={(v) => (setText(v), goto.state !== "idle" && goto.state !== "resolving" && clearGoTo())} onKeyDown={onKey} />
-      {goto.state === "resolving" && <span className="rae-gitlog__spin" aria-hidden="true" />}
+      {goto.state === "resolving" && <span className="pv-gitlog__spin" aria-hidden="true" />}
       {goto.state === "none" && (
-        <div className="rae-gitlog__goto-msg" role="status">
+        <div className="pv-gitlog__goto-msg" role="status">
           No commit, branch or tag matches “{goto.text}”
         </div>
       )}
       {matches.length > 0 && (
-        <div className="rae-gitlog__goto-list" role="listbox" aria-label="Several matches: pick one">
+        <div className="pv-gitlog__goto-list" role="listbox" aria-label="Several matches: pick one">
           <header>Several matches: pick one</header>
           {matches.map((m, i) => (
             <div
               key={`${m.kind}:${m.name ?? m.commit.sha}`}
               role="option"
               aria-selected={i === hi}
-              className="rae-gitlog__goto-row"
+              className="pv-gitlog__goto-row"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pickMatch(i)}
               onContextMenu={(e) => openMenu(e, gotoRowMenu(m.commit.sha, () => pickMatch(i)))}
             >
               {m.kind === "commit" ? (
                 <>
-                  <span className="rae-gitlog__mono">{shortSha(m.commit.sha)}</span>
+                  <span className="pv-gitlog__mono">{shortSha(m.commit.sha)}</span>
                   <span>
                     {m.commit.subject} · {m.commit.author}
                   </span>
                 </>
               ) : (
                 <span>
-                  {m.kind === "tag" ? "tag" : m.kind === "remote" ? "remote branch" : "branch"} <span className="rae-gitlog__mono">{m.name}</span>
+                  {m.kind === "tag" ? "tag" : m.kind === "remote" ? "remote branch" : "branch"} <span className="pv-gitlog__mono">{m.name}</span>
                 </span>
               )}
             </div>
           ))}
         </div>
       )}
-      <span className="rae-gitlog__live" role="status" aria-live="polite">
+      <span className="pv-gitlog__live" role="status" aria-live="polite">
         {goto.state === "none" ? "No commit matches" : ""}
       </span>
     </div>
@@ -222,7 +222,7 @@ function Fields({ stacked }: { stacked?: boolean }) {
           {refs?.me && (
             <button
               type="button"
-              className="rae-gitlog__fbtn"
+              className="pv-gitlog__fbtn"
               title={`Me: ${refs.me}`}
               onClick={() => {
                 setAuthor(refs.me!);
@@ -291,7 +291,7 @@ function CustomDates({ onDone }: { onDone: () => void }) {
   };
   return (
     <div
-      className="rae-gitlog__fpop"
+      className="pv-gitlog__fpop"
       data-custom-dates=""
       data-menu=""
       tabIndex={-1}
@@ -307,7 +307,7 @@ function CustomDates({ onDone }: { onDone: () => void }) {
       <FormField label="To" error={error && error !== "The start is after the end" ? error : undefined}>
         <Input size="xs" type="date" value={until} onChange={(e) => setUntil(e.target.value)} aria-label="To" />
       </FormField>
-      <div className="rae-gitlog__fieldrow">
+      <div className="pv-gitlog__fieldrow">
         <Button
           size="xs"
           colorPalette="accent"
@@ -388,12 +388,12 @@ function PathField({ stacked }: { stacked?: boolean }) {
         }}
       />
       {error && (
-        <span className="rae-gitlog__goto-msg" role="alert" data-path-error="">
+        <span className="pv-gitlog__goto-msg" role="alert" data-path-error="">
           {error}
         </span>
       )}
       {list.length > 0 && (
-        <div className="rae-gitlog__goto-list rae-gitlog__complete" role="listbox" aria-label="Paths">
+        <div className="pv-gitlog__goto-list pv-gitlog__complete" role="listbox" aria-label="Paths">
           {list.map((p, i) => (
             <div
               key={p}

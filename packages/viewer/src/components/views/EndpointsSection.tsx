@@ -70,19 +70,19 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   const stepMenu = (e: MouseEvent, step: PathStep, path: PathStep[], ep: Endpoint) => openMenu(e, viewMenuEntries(step.id, stepOwnEntries(snapshot, step, path, ep, () => openStep(step))), <ElementMenuTitle id={step.id} />);
   const site = (ep: Endpoint, x: EndpointSite, i: number) =>
     x.paths.map((path, j) => (
-      <div key={`${i}.${j}`} className="rae-endpoints__path" role="group" aria-label={`Call path ${j + 1}`}>
-        <span className="rae-endpoints__badge" data-side={x.side}>
+      <div key={`${i}.${j}`} className="pv-endpoints__path" role="group" aria-label={`Call path ${j + 1}`}>
+        <span className="pv-endpoints__badge" data-side={x.side}>
           {x.side}
         </span>
-        <span className="rae-endpoints__when" data-when={x.when}>
+        <span className="pv-endpoints__when" data-when={x.when}>
           {whenWord(x.when)}
         </span>
         {path.map((step, k) => (
           <Fragment key={k}>
-            {k > 0 && <span className="rae-endpoints__arrow" aria-hidden>→</span>}
+            {k > 0 && <span className="pv-endpoints__arrow" aria-hidden>→</span>}
             <button
               type="button"
-              className="rae-endpoints__step"
+              className="pv-endpoints__step"
               data-via={step.via}
               data-menu=""
               title={step.line && step.via !== "route" ? `${snapshot.nodes[step.id]?.filePath}:${step.line} — open the code here` : "Show its details"}
@@ -90,7 +90,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
               onContextMenu={(e) => stepMenu(e, step, path, ep)}
             >
               {stepLabel(snapshot, step)}
-              {step.line && step.via !== "route" ? <span className="rae-endpoints__line">:{step.line}</span> : null}
+              {step.line && step.via !== "route" ? <span className="pv-endpoints__line">:{step.line}</span> : null}
             </button>
           </Fragment>
         ))}
@@ -98,21 +98,21 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
     ));
 
   return (
-    <section ref={box} className="rae-endpoints" aria-label="Endpoints">
-      <div className="rae-endpoints__head" role="button" tabIndex={0} data-menu="" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen(!open))} onContextMenu={headMenu}>
-        <span className="rae-endpoints__fold" data-open={open} aria-hidden />
-        <span className="rae-endpoints__title">Endpoints</span>
-        <span className="rae-endpoints__summary">{summaryLine(data)}</span>
+    <section ref={box} className="pv-endpoints" aria-label="Endpoints">
+      <div className="pv-endpoints__head" role="button" tabIndex={0} data-menu="" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen(!open))} onContextMenu={headMenu}>
+        <span className="pv-endpoints__fold" data-open={open} aria-hidden />
+        <span className="pv-endpoints__title">Endpoints</span>
+        <span className="pv-endpoints__summary">{summaryLine(data)}</span>
       </div>
       {open && data.endpoints.length > 0 && (
-        <div className="rae-endpoints__list" role="tree" aria-label="Endpoints of this route">
+        <div className="pv-endpoints__list" role="tree" aria-label="Endpoints of this route">
           {data.endpoints.map((ep) => {
             const isOpen = keys.has(ep.key);
             const routes = usageKey === ep.key && index ? routesCalling(snapshot, index, ep.key, filter) : undefined;
             return (
               <Fragment key={ep.key}>
                 <div
-                  className="rae-endpoints__row"
+                  className="pv-endpoints__row"
                   role="treeitem"
                   aria-expanded={isOpen}
                   aria-label={`${ep.method} ${ep.url}`}
@@ -124,36 +124,36 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
                   onContextMenu={(e) => openMenu(e, endpointEntries(snapshot, data, ep, actionsFor(ep)), `${ep.method} ${ep.url}`)}
                   title={`${ep.method} ${ep.url}${ep.client ? ` · ${ep.client}` : ""} — ${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}; click for the call paths`}
                 >
-                  <span className="rae-endpoints__fold" data-open={isOpen} aria-hidden />
-                  <span className="rae-endpoints__method" data-tone={methodTone(ep.method)}>
+                  <span className="pv-endpoints__fold" data-open={isOpen} aria-hidden />
+                  <span className="pv-endpoints__method" data-tone={methodTone(ep.method)}>
                     {ep.method}
                   </span>
-                  <span className="rae-endpoints__url">{ep.url}</span>
-                  <span className="rae-endpoints__count" title={`${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}`}>
+                  <span className="pv-endpoints__url">{ep.url}</span>
+                  <span className="pv-endpoints__count" title={`${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}`}>
                     ×{ep.sites.length}
                   </span>
-                  <span className="rae-endpoints__badge" data-side={ep.side}>
+                  <span className="pv-endpoints__badge" data-side={ep.side}>
                     {sideWord(ep.side)}
                   </span>
-                  <span className="rae-endpoints__when" data-when={ep.when}>
+                  <span className="pv-endpoints__when" data-when={ep.when}>
                     {whenWord(ep.when)}
                   </span>
                 </div>
-                {isOpen && <div className="rae-endpoints__sites">{ep.sites.map((x, i) => site(ep, x, i))}</div>}
+                {isOpen && <div className="pv-endpoints__sites">{ep.sites.map((x, i) => site(ep, x, i))}</div>}
                 {routes && (
-                  <div className="rae-endpoints__usages" role="group" aria-label="Routes calling it">
-                    <span className="rae-endpoints__usages-title">Called by {routes.length === 1 ? "1 route" : `${routes.length} routes`}:</span>
+                  <div className="pv-endpoints__usages" role="group" aria-label="Routes calling it">
+                    <span className="pv-endpoints__usages-title">Called by {routes.length === 1 ? "1 route" : `${routes.length} routes`}:</span>
                     {routes.map((u) => (
                       <button
                         key={u.route}
                         type="button"
-                        className="rae-endpoints__step"
+                        className="pv-endpoints__step"
                         data-menu=""
                         aria-current={u.route === routeId || undefined}
                         onClick={() => (u.route === routeId ? undefined : showEndpoints(u.route))}
                         onContextMenu={(e) => openMenu(e, viewMenuEntries(u.route), <ElementMenuTitle id={u.route} />)}
                       >
-                        {snapshot.nodes[u.route]?.route?.url ?? u.route} <span className="rae-endpoints__line">×{u.sites}</span>
+                        {snapshot.nodes[u.route]?.route?.url ?? u.route} <span className="pv-endpoints__line">×{u.sites}</span>
                       </button>
                     ))}
                   </div>

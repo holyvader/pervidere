@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scanDiff } from "../src/diffScan.ts";
 import { gitOverview, gitRequests, parseDiffRequest } from "../src/gitApi.ts";
 import { runScanJob, type ScanEvent } from "../src/job.ts";
@@ -29,7 +29,7 @@ const commit = async (msg: string) => {
 let baseSha: string;
 let featureSha: string;
 beforeAll(async () => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-diff-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-diff-")));
   repo = join(tmp, "repo");
   trees = join(tmp, "trees");
   mkdirSync(repo);
@@ -281,18 +281,18 @@ describe("scanDiff: a pull request fetched from origin", () => {
 });
 
 describe("phase 4: finding git, the working tree, pruning exports", () => {
-  test("RAE_GIT picks the git to run", async () => {
+  test("PERVIDERE_GIT picks the git to run", async () => {
     const real = gitPath()!;
     expect(existsSync(real)).toBe(true);
-    const was = process.env.RAE_GIT;
-    process.env.RAE_GIT = real;
+    const was = process.env.PERVIDERE_GIT;
+    process.env.PERVIDERE_GIT = real;
     resetGitPath();
     expect(gitPath()).toBe(real);
-    process.env.RAE_GIT = join(tmp, "no-git-here");
+    process.env.PERVIDERE_GIT = join(tmp, "no-git-here");
     resetGitPath();
     expect(gitPath()).not.toBe(join(tmp, "no-git-here")); // missing: the next place is used
-    if (was === undefined) delete process.env.RAE_GIT;
-    else process.env.RAE_GIT = was;
+    if (was === undefined) delete process.env.PERVIDERE_GIT;
+    else process.env.PERVIDERE_GIT = was;
     resetGitPath();
   });
 
@@ -348,15 +348,15 @@ describe("phase 5: pull / merge requests from the GitHub / GitLab CLIs", () => {
     { number: 12, title: "Footer, and a title on Header", author: { login: "alice" }, headRefOid: featureSha, headRefName: "feature", baseRefName: "main", isDraft: false, url: "https://github.com/acme/demo/pull/12", updatedAt: "2026-11-01T10:00:00Z" },
     { number: 11, title: "Draft thing", author: { login: "bob" }, headRefOid: baseSha, headRefName: "draft", baseRefName: "develop", isDraft: true, url: "https://github.com/acme/demo/pull/11", updatedAt: "2026-10-30T10:00:00Z" },
   ]);
-  const env = { gh: process.env.RAE_GH, glab: process.env.RAE_GLAB };
+  const env = { gh: process.env.PERVIDERE_GH, glab: process.env.PERVIDERE_GLAB };
   const use = async (gh?: string, glab?: string) => {
-    process.env.RAE_GH = gh ?? join(tmp, "no-gh");
-    process.env.RAE_GLAB = glab ?? join(tmp, "no-glab");
+    process.env.PERVIDERE_GH = gh ?? join(tmp, "no-gh");
+    process.env.PERVIDERE_GLAB = glab ?? join(tmp, "no-glab");
     const { refreshTools } = await import("../src/gitApi.ts");
     refreshTools();
   };
   afterAll(async () => {
-    for (const [k, v] of [["RAE_GH", env.gh], ["RAE_GLAB", env.glab]] as const) {
+    for (const [k, v] of [["PERVIDERE_GH", env.gh], ["PERVIDERE_GLAB", env.glab]] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
@@ -483,7 +483,7 @@ describe("a typed diff: both sides typed", () => {
 
 describe("scan the latest from origin", () => {
   test("fetches origin's default branch, scans it from an export, leaves the checkout alone", async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "rae-latest-")));
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "pv-latest-")));
     const local = join(root, "local");
     const host = join(root, "host.git");
     const other = join(root, "other");

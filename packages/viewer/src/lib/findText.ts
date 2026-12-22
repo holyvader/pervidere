@@ -1,6 +1,6 @@
 /**
  * Find in text on the page, marked without touching React's DOM: the CSS Custom Highlight API
- * (`::highlight(rae-find)` / `::highlight(rae-find-current)` in index.css). Each scope (a code line,
+ * (`::highlight(pv-find)` / `::highlight(pv-find-current)` in index.css). Each scope (a code line,
  * an element's name) is searched as one string, so a match may span its token spans.
  */
 export function findRanges(root: ParentNode, query: string, scopes: string): Range[] {
@@ -50,7 +50,7 @@ export function paintRanges(name: string, ranges: Range[]) {
 export const isFindKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f";
 
 /** Opens the view's find (ViewFind) from a tool button: `window.dispatchEvent(new Event(OPEN_FIND))`. */
-export const OPEN_FIND = "rae:open-find";
+export const OPEN_FIND = "pv:open-find";
 
 /*
  * Who answers ⌘F besides the views: a dialog's own find (the Code dialog, All changes' Code tab),

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import type { ForkLane, ForkRecord } from "@rae/schema";
+import type { ForkLane, ForkRecord } from "@pervidere/schema";
 import { handoffProblem } from "./agentLoops.ts";
 import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
 import { git, gitPath } from "./git.ts";

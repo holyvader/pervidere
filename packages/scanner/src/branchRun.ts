@@ -12,8 +12,8 @@ import { listRuns, stopRun } from "./scripts.ts";
  * and starts it through the Scripts API, and removes it when the comparison is closed.
  */
 
-export const defaultRunsDir = () => join(tmpdir(), "rae-runs");
-const MARK = "rae-run";
+export const defaultRunsDir = () => join(tmpdir(), "pv-runs");
+const MARK = "pv-run";
 /** The project's own files a dev server usually needs that git doesn't have (ignored): copied over when the clone has none. */
 export const LOCAL_FILES = [".env", ".env.local", ".env.development", ".env.development.local", ".npmrc"];
 

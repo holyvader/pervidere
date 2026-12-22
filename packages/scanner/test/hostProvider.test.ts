@@ -16,7 +16,7 @@ import { makeGitFixture, SELF_HOST } from "./gitFixture.ts";
  * Self-hosted GitLab / GitHub Enterprise (Bart, 2026-12-16): the provider of a remote — the setting,
  * the URL, the CLI logged in to its host — and that host handed to gh / glab (args and env).
  */
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-hostprov-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-hostprov-")));
 const sh = makeGitFixture(join(tmp, "sh"), { provider: "selfhosted", bulk: false });
 const gl = makeGitFixture(join(tmp, "gl"), { provider: "gitlab", bulk: false });
 const ghe = makeGitFixture(join(tmp, "ghe"), { provider: "none", bulk: false });
@@ -27,12 +27,12 @@ git(ghe.root, "config", `url.${ghe.origin}.insteadOf`, `https://${GHE}/acme/demo
 
 const logFile = join(tmp, "calls.log");
 const hostLog = join(tmp, "hosts.log");
-const saved = { on: process.env.RAE_FAKE_HOST, file: process.env.RAE_FAKE_HOST_FILE, hosts: process.env.RAE_FAKE_HOST_HOSTS };
+const saved = { on: process.env.PERVIDERE_FAKE_HOST, file: process.env.PERVIDERE_FAKE_HOST_FILE, hosts: process.env.PERVIDERE_FAKE_HOST_HOSTS };
 afterAll(() => {
   for (const [k, v] of [
-    ["RAE_FAKE_HOST", saved.on],
-    ["RAE_FAKE_HOST_FILE", saved.file],
-    ["RAE_FAKE_HOST_HOSTS", saved.hosts],
+    ["PERVIDERE_FAKE_HOST", saved.on],
+    ["PERVIDERE_FAKE_HOST_FILE", saved.file],
+    ["PERVIDERE_FAKE_HOST_HOSTS", saved.hosts],
   ] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -41,7 +41,7 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 afterEach(() => {
-  delete process.env.RAE_FAKE_HOST_HOSTS;
+  delete process.env.PERVIDERE_FAKE_HOST_HOSTS;
   refreshTools();
 });
 
@@ -50,8 +50,8 @@ function world(file: string, patch: Record<string, unknown>) {
   writeFileSync(file, JSON.stringify({ ...w, log: logFile, hostLog, ...patch }));
   writeFileSync(logFile, "");
   writeFileSync(hostLog, "");
-  process.env.RAE_FAKE_HOST = "1";
-  process.env.RAE_FAKE_HOST_FILE = file;
+  process.env.PERVIDERE_FAKE_HOST = "1";
+  process.env.PERVIDERE_FAKE_HOST_FILE = file;
   refreshTools();
 }
 type HostCall = { tool: string; host: string; env: Record<string, string>; args: string[] };
@@ -97,14 +97,14 @@ describe("detection order: setting > URL > a CLI logged in to the host > unknown
     // the repo itself (refs, overview) doesn't know it from the URL
     expect((await gitOverview(sh.root)).repo?.remote?.provider).toBeUndefined();
   });
-  test("RAE_FAKE_HOST_HOSTS logs the fake in too (glab by default, gh: for gh)", async () => {
+  test("PERVIDERE_FAKE_HOST_HOSTS logs the fake in too (glab by default, gh: for gh)", async () => {
     world(sh.worldFile, { hosts: {} });
     expect((await gitTools(sh.root)).provider).toBeUndefined();
-    process.env.RAE_FAKE_HOST_HOSTS = SELF_HOST;
+    process.env.PERVIDERE_FAKE_HOST_HOSTS = SELF_HOST;
     refreshTools();
     expect(await gitTools(sh.root)).toMatchObject({ provider: "gitlab", providerFrom: "login", auto: "glab" });
-    expect(fakeLoggedIn("gh", undefined, { RAE_FAKE_HOST_HOSTS: `a.test, gh:${GHE}, glab:b.test` })).toEqual(["github.com", GHE]);
-    expect(fakeLoggedIn("glab", undefined, { RAE_FAKE_HOST_HOSTS: `a.test, gh:${GHE}, glab:b.test` })).toEqual(["gitlab.com", "a.test", "b.test"]);
+    expect(fakeLoggedIn("gh", undefined, { PERVIDERE_FAKE_HOST_HOSTS: `a.test, gh:${GHE}, glab:b.test` })).toEqual(["github.com", GHE]);
+    expect(fakeLoggedIn("glab", undefined, { PERVIDERE_FAKE_HOST_HOSTS: `a.test, gh:${GHE}, glab:b.test` })).toEqual(["gitlab.com", "a.test", "b.test"]);
   });
   test("no CLI logged in to the host: unknown, the honest message, no host call", async () => {
     world(sh.worldFile, { hosts: {}, gh: "ok" });

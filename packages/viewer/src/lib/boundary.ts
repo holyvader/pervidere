@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 
 /**
  * Where an element runs (server / client / shared), as cards, the tooltip and details show it.

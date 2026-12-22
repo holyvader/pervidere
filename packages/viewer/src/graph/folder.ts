@@ -1,4 +1,4 @@
-import type { GraphNode, NodeKind, Snapshot } from "@rae/schema";
+import type { GraphNode, NodeKind, Snapshot } from "@pervidere/schema";
 import { FOLDER_PREFIX } from "./drawn.ts";
 import { isFiltered, type LibraryFilter } from "./packages.ts";
 

@@ -1,9 +1,9 @@
 import { keyHint } from "../lib/keymap.ts";
-import { ActionIconButton, Box, BrandMark, Flex, Kbd, Spinner, Text, textPx, ToolGroup, Tooltip } from "@rae/design-system";
+import { ActionIconButton, Box, BrandMark, Flex, Kbd, Spinner, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
-import { IconAgent, IconSearch } from "@rae/design-system/icons";
+import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitCommit, GitRefs, GitRequest, GitTools } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitCommit, GitRefs, GitRequest, GitTools } from "@pervidere/schema";
 import {
   capRowMenu,
   childOf,
@@ -348,7 +348,7 @@ describe("the diff row and the Compare list (impl review N3)", () => {
     const button = { click: () => clicked++ };
     const el = {
       dataset: { ...(a ? { a: String(a) } : {}), ...(b ? { b: String(b) } : {}) },
-      querySelector: (sel: string) => (sel === ".rae-cdiff__code" ? { textContent: "const x = 1;" } : null),
+      querySelector: (sel: string) => (sel === ".pv-cdiff__code" ? { textContent: "const x = 1;" } : null),
       closest: (sel: string) => (sel === "section[data-path]" ? { querySelector: () => (fold ? button : null) } : null),
     };
     return { el: el as unknown as HTMLElement, clicks: () => clicked };

@@ -1,4 +1,4 @@
-import type { GitStatus } from "@rae/schema";
+import type { GitStatus } from "@pervidere/schema";
 import { create } from "zustand";
 import { isComparison } from "./diff.ts";
 import { fetchGitStatus } from "./api.ts";

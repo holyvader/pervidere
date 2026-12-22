@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
-import type { CoverageSnapshotInfo, CoverageSummary, FileCoverage } from "@rae/schema/coverage";
+import type { Snapshot } from "@pervidere/schema";
+import type { CoverageSnapshotInfo, CoverageSummary, FileCoverage } from "@pervidere/schema/coverage";
 import { againScope, clearAllCoverage, ensureFiles, fileCoverageOf, onCoverageSnapshot, onFilesChanged, rowFor, showSnapshot, useCoverage } from "../src/lib/coverage.ts";
 import { useExplorer } from "../src/store.ts";
 

@@ -1,4 +1,4 @@
-import type { HookUsage, LiveHook, LiveInstance, LiveValue } from "@rae/schema";
+import type { HookUsage, LiveHook, LiveInstance, LiveValue } from "@pervidere/schema";
 
 /*
  * The live preview's Debug values (schema `LiveValue`: the page's capped copy of a value), shown in

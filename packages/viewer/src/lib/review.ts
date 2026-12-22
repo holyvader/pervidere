@@ -1,4 +1,4 @@
-import type { GraphNode, ReviewThread, ReviewThreadList, Snapshot } from "@rae/schema";
+import type { GraphNode, ReviewThread, ReviewThreadList, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { readSetting, writeSetting } from "./settings.ts";
 

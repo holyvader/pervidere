@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Flex, textPx } from "@rae/design-system";
-import { IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@rae/design-system/icons";
+import { ActionIconButton, Box, Flex, textPx } from "@pervidere/design-system";
+import { IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";

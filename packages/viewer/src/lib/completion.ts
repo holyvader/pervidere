@@ -2,17 +2,17 @@
  * The code editor's completion list, IntelliJ-like: each row says what it is (a kind letter), its
  * parameters, its type and where it comes from; sections for your code, libraries and globals;
  * names not imported yet import themselves when picked. The server matches and ranks
- * (`rankCompletions` in @rae/schema/match); the editor narrows the same list as you type, and asks
+ * (`rankCompletions` in @pervidere/schema/match); the editor narrows the same list as you type, and asks
  * again only when the last answer was cut.
  */
 import { type Completion, type CompletionSection, insertCompletionText, pickedCompletion, startCompletion } from "@codemirror/autocomplete";
 import type { ChangeSpec, Text } from "@codemirror/state";
 import { readSetting, writeSetting } from "./settings.ts";
 import type { EditorView } from "@codemirror/view";
-import { rankCompletions, SECTIONS, sectionOf } from "@rae/schema/match";
+import { rankCompletions, SECTIONS, sectionOf } from "@pervidere/schema/match";
 import type { CodeCompletion } from "./api.ts";
 
-export type RaeCompletion = Completion & { item: CodeCompletion; ranges: number[]; owner?: string; /** A string value (inside quotes). */ value?: boolean; /** Its string's quote. */ quote?: string; /** A module path's part. */ path?: boolean; /** A JSX attribute's name. */ attr?: boolean; /** Its source is the row above's. */ sameSource?: boolean; /** A JSX tag's name. */ tagRow?: boolean; /** Run after it's inserted (at the end of what was inserted). */ afterPick?: (view: EditorView, end: number) => void };
+export type PvCompletion = Completion & { item: CodeCompletion; ranges: number[]; owner?: string; /** A string value (inside quotes). */ value?: boolean; /** Its string's quote. */ quote?: string; /** A module path's part. */ path?: boolean; /** A JSX attribute's name. */ attr?: boolean; /** Its source is the row above's. */ sameSource?: boolean; /** A JSX tag's name. */ tagRow?: boolean; /** Run after it's inserted (at the end of what was inserted). */ afterPick?: (view: EditorView, end: number) => void };
 
 /**
  * How much a name is used, for the list's order: each pick counts (kept, per the object's type
@@ -72,7 +72,7 @@ export const picking = { replaceWord: false };
  * The rows for what was typed, best first. One section after a `.` (`members`: the members) and
  * inside quotes (`values`: the strings the type allows, `home.title`, `"sm"`).
  */
-export function toOptions(items: readonly CodeCompletion[], word: string, more: boolean, mode?: "members" | "values" | "tags", doc?: Text, owner?: string): RaeCompletion[] {
+export function toOptions(items: readonly CodeCompletion[], word: string, more: boolean, mode?: "members" | "values" | "tags", doc?: Text, owner?: string): PvCompletion[] {
   const members = mode === "members";
   const values = mode === "values";
   const tags = mode === "tags";
@@ -96,7 +96,7 @@ export function toOptions(items: readonly CodeCompletion[], word: string, more: 
 }
 
 function applyCompletion(view: EditorView, completion: Completion, from: number, to: number) {
-  const { item, owner, value, path, attr, afterPick } = completion as RaeCompletion;
+  const { item, owner, value, path, attr, afterPick } = completion as PvCompletion;
   if (!value) notePick(owner, item.label);
   let end = to;
   if (picking.replaceWord) {
@@ -202,23 +202,23 @@ export const completionParts = [
   {
     position: 20,
     render: (c: Completion) => {
-      const kind = (c as Partial<RaeCompletion>).item?.kind ?? c.type;
-      const el = span("cm-raeKind", LETTERS[kind ?? ""] ?? "·");
+      const kind = (c as Partial<PvCompletion>).item?.kind ?? c.type;
+      const el = span("cm-pvKind", LETTERS[kind ?? ""] ?? "·");
       el.dataset.kind = kind ?? "";
       el.setAttribute("aria-hidden", "true");
       return el;
     },
   },
-  { position: 60, render: (c: Completion) => ((c as Partial<RaeCompletion>).item?.params ? span("cm-raeParams", (c as RaeCompletion).item.params!) : null) },
-  { position: 85, render: (c: Completion) => ((c as Partial<RaeCompletion>).item?.type ? span("cm-raeType", (c as RaeCompletion).item.type!) : null) },
+  { position: 60, render: (c: Completion) => ((c as Partial<PvCompletion>).item?.params ? span("cm-pvParams", (c as PvCompletion).item.params!) : null) },
+  { position: 85, render: (c: Completion) => ((c as Partial<PvCompletion>).item?.type ? span("cm-pvType", (c as PvCompletion).item.type!) : null) },
   {
     position: 90,
     render: (c: Completion) => {
-      const { item } = c as Partial<RaeCompletion>;
+      const { item } = c as Partial<PvCompletion>;
       if (!item?.source) return null;
-      const el = span("cm-raeSource", shortSource(item.source), item.import ? `Picking it adds: import { ${item.label} } from "${item.import}"` : item.source);
+      const el = span("cm-pvSource", shortSource(item.source), item.import ? `Picking it adds: import { ${item.label} } from "${item.import}"` : item.source);
       if (item.import) el.dataset.import = "";
-      if ((c as RaeCompletion).sameSource) el.dataset.same = "";
+      if ((c as PvCompletion).sameSource) el.dataset.same = "";
       return el;
     },
   },
@@ -226,7 +226,7 @@ export const completionParts = [
 
 /** A row's extra class: struck through when @deprecated, dimmed when it needs an import. */
 export function completionClass(c: Completion): string {
-  const item = (c as Partial<RaeCompletion>).item;
-  if (c.type === "empty") return "cm-raeEmpty";
-  return [item?.kind === "tag" && "cm-raeTagRow", (c as Partial<RaeCompletion>).tagRow && "cm-raeTagRow",item?.deprecated && "cm-raeDeprecated", item?.import && "cm-raeToImport", item?.own && "cm-raeOwn"].filter(Boolean).join(" ");
+  const item = (c as Partial<PvCompletion>).item;
+  if (c.type === "empty") return "cm-pvEmpty";
+  return [item?.kind === "tag" && "cm-pvTagRow", (c as Partial<PvCompletion>).tagRow && "cm-pvTagRow",item?.deprecated && "cm-pvDeprecated", item?.import && "cm-pvToImport", item?.own && "cm-pvOwn"].filter(Boolean).join(" ");
 }

@@ -41,7 +41,7 @@ import {
 import { highlight, language, structureCss } from "./codeHighlight.ts";
 import { structureHighlight } from "./codeStructure.ts";
 import type { CodeCompletion, CodeHint, CodeHover, CodeProblem, CodeSemantic } from "./api.ts";
-import { attributeValue, completionClass, completionParts, picking, type RaeCompletion, toOptions } from "./completion.ts";
+import { attributeValue, completionClass, completionParts, picking, type PvCompletion, toOptions } from "./completion.ts";
 import { type SignatureAsk, signatureHints } from "./signatureHelp.ts";
 import { pairedTags } from "./jsxTags.ts";
 import { typeView } from "./typeView.ts";
@@ -196,16 +196,16 @@ const caretWord = ViewPlugin.fromClass(
 const CARET_WORD = Decoration.mark({ class: "cm-selectionMatch" });
 
 /** An editor colour: the language's editor theme (lib/editorThemes.ts), else the app theme's. */
-const ed = (n: string, fallback: string) => `var(--rae-ed-${n}, ${fallback})`;
+const ed = (n: string, fallback: string) => `var(--pv-ed-${n}, ${fallback})`;
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 /** The keys, under the completion list. */
 const FOOTER = `"↵ insert  ·  ⇥ replace  ·  ${MAC ? "⌃Space" : "Ctrl+Space"} more  ·  ${MAC ? "⇧⌘Space" : "Ctrl+Shift+Space"} parameters"`;
 
 const theme = EditorView.theme({
-  "&": { height: "100%", fontSize: "var(--rae-codev-text)", backgroundColor: ed("bg", v("bg")), color: ed("fg", "var(--chakra-colors-fg)") },
+  "&": { height: "100%", fontSize: "var(--pv-codev-text)", backgroundColor: ed("bg", v("bg")), color: ed("fg", "var(--chakra-colors-fg)") },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--rae-code-font, var(--chakra-fonts-mono))", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--pv-code-font, var(--chakra-fonts-mono))", lineHeight: "1.6" },
   ".cm-content": { caretColor: ed("fg", "var(--chakra-colors-fg)"), padding: "10px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: ed("fg", "var(--chakra-colors-fg)"), borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: ed("bg", v("bg")), color: ed("gutter", "var(--chakra-colors-fg-subtle)"), border: "none" },
@@ -221,8 +221,8 @@ const theme = EditorView.theme({
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent", outline: `1px solid ${ed("bracket", "var(--chakra-colors-border-emphasized)")}` },
   "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent", outline: "1px solid var(--chakra-colors-diff-removed-fg)" },
   ".cm-foldGutter .cm-gutterElement": { padding: "0 4px", cursor: "pointer", color: ed("gutter", "var(--chakra-colors-fg-subtle)") },
-  ".cm-raeFold[data-open]": { opacity: "0", transition: "opacity .12s" },
-  ".cm-gutters:hover .cm-raeFold[data-open]": { opacity: "1" },
+  ".cm-pvFold[data-open]": { opacity: "0", transition: "opacity .12s" },
+  ".cm-gutters:hover .cm-pvFold[data-open]": { opacity: "1" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--chakra-colors-bg-muted)", border: "none", color: "var(--chakra-colors-fg-muted)", padding: "0 4px", borderRadius: "3px", cursor: "pointer" },
   ".cm-tooltip": { border: "1px solid var(--chakra-colors-border)", backgroundColor: "var(--chakra-colors-panel-bg, var(--chakra-colors-bg))", borderRadius: "6px", boxShadow: "var(--chakra-shadows-popover, 0 6px 24px rgba(0,0,0,.25))", overflow: "hidden" },
   // (as specific as CodeMirror's own 10em, or that one wins)
@@ -230,49 +230,49 @@ const theme = EditorView.theme({
   // (the base theme's rows are `.cm-tooltip.cm-tooltip-autocomplete > ul > li`: as specific, or it wins)
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "4px 10px 4px 8px", display: "flex", alignItems: "center", gap: "8px", lineHeight: "20px" },
   // (as specific as the base theme's, which draws a silver line under and fades the header)
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { display: "block", padding: "6px 8px 2px", borderBottom: "none", opacity: "1", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10.5px * var(--rae-text-scale, 1))", fontWeight: "600", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { display: "block", padding: "6px 8px 2px", borderBottom: "none", opacity: "1", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10.5px * var(--pv-text-scale, 1))", fontWeight: "600", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--chakra-colors-fg-subtle)" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section:not(:first-child)": { borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", marginTop: "2px" },
   ".cm-completionLabel": { flex: "none", whiteSpace: "pre" },
-  ".cm-raeKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "10px", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
-  ".cm-raeKind[data-kind=function], .cm-raeKind[data-kind=method]": { backgroundColor: "var(--chakra-colors-kind-function-solid)" },
-  ".cm-raeKind[data-kind=class]": { backgroundColor: "var(--chakra-colors-kind-component-solid)" },
-  ".cm-raeKind[data-kind=interface], .cm-raeKind[data-kind=type]": { backgroundColor: "var(--chakra-colors-kind-type-solid)" },
-  ".cm-raeKind[data-kind=variable], .cm-raeKind[data-kind=constant], .cm-raeKind[data-kind=property]": { backgroundColor: "var(--chakra-colors-kind-route-solid)" },
-  ".cm-raeKind[data-kind=enum], .cm-raeKind[data-kind=namespace]": { backgroundColor: "var(--chakra-colors-kind-external-solid)" },
+  ".cm-pvKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "10px", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvKind[data-kind=function], .cm-pvKind[data-kind=method]": { backgroundColor: "var(--chakra-colors-kind-function-solid)" },
+  ".cm-pvKind[data-kind=class]": { backgroundColor: "var(--chakra-colors-kind-component-solid)" },
+  ".cm-pvKind[data-kind=interface], .cm-pvKind[data-kind=type]": { backgroundColor: "var(--chakra-colors-kind-type-solid)" },
+  ".cm-pvKind[data-kind=variable], .cm-pvKind[data-kind=constant], .cm-pvKind[data-kind=property]": { backgroundColor: "var(--chakra-colors-kind-route-solid)" },
+  ".cm-pvKind[data-kind=enum], .cm-pvKind[data-kind=namespace]": { backgroundColor: "var(--chakra-colors-kind-external-solid)" },
   // (params give way first, then the type)
-  ".cm-raeParams": { flex: "0 100 auto", minWidth: "0", maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-subtle)" },
-  ".cm-raeType": { flex: "0 1 auto", minWidth: "0", marginLeft: "auto", paddingLeft: "16px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-muted)" },
-  ".cm-raeSource": { flex: "none", maxWidth: "260px", marginLeft: "auto", paddingLeft: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "right", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--rae-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)" },
-  ".cm-raeType + .cm-raeSource": { marginLeft: "0" },
-  ".cm-raeSource[data-import]": { fontStyle: "italic" },
-  ".cm-raeOwn .cm-completionLabel": { fontWeight: "500" },
+  ".cm-pvParams": { flex: "0 100 auto", minWidth: "0", maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvType": { flex: "0 1 auto", minWidth: "0", marginLeft: "auto", paddingLeft: "16px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-muted)" },
+  ".cm-pvSource": { flex: "none", maxWidth: "260px", marginLeft: "auto", paddingLeft: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "right", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvType + .cm-pvSource": { marginLeft: "0" },
+  ".cm-pvSource[data-import]": { fontStyle: "italic" },
+  ".cm-pvOwn .cm-completionLabel": { fontWeight: "500" },
   // a row's source when the row above has the same one (a member list): only on the selected row
-  ".cm-tooltip-autocomplete > ul > li:not([aria-selected]) .cm-raeSource[data-same]": { visibility: "hidden" },
-  ".cm-raeDeprecated .cm-completionLabel": { textDecoration: "line-through", opacity: "0.75" },
-  ".cm-raeToImport .cm-completionLabel": { opacity: "0.85" },
+  ".cm-tooltip-autocomplete > ul > li:not([aria-selected]) .cm-pvSource[data-same]": { visibility: "hidden" },
+  ".cm-pvDeprecated .cm-completionLabel": { textDecoration: "line-through", opacity: "0.75" },
+  ".cm-pvToImport .cm-completionLabel": { opacity: "0.85" },
   // the docs beside the list are drawn inside its tooltip: not clipped by it (the list scrolls itself)
   ".cm-tooltip.cm-tooltip-autocomplete": { overflow: "visible" },
   ".cm-tooltip.cm-completionInfo": { padding: "0", maxWidth: "360px", overflow: "hidden" },
   // the keys, under the list
   // a tag's rows: their type (`Element`, `DetailedHTMLProps<…>`) says nothing
-  ".cm-raeTagRow .cm-raeType": { display: "none" },
+  ".cm-pvTagRow .cm-pvType": { display: "none" },
   // a filled-in prop's value to type (Tab to the next): visible in both themes
   ".cm-snippetField": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 15%, transparent)", outline: "1px solid color-mix(in srgb, var(--chakra-colors-selection-solid, #3b82f6) 55%, transparent)", borderRadius: "2px" },
   ".cm-snippetFieldPosition": { borderLeft: "2px solid var(--chakra-colors-selection-solid, #3b82f6)", marginLeft: "-1px" },
-  ".cm-raeEmpty .cm-completionLabel": { fontStyle: "italic", color: "var(--chakra-colors-fg-subtle)", fontFamily: "var(--chakra-fonts-body)" },
-  ".cm-raeEmpty .cm-raeKind": { display: "none" },
+  ".cm-pvEmpty .cm-completionLabel": { fontStyle: "italic", color: "var(--chakra-colors-fg-subtle)", fontFamily: "var(--chakra-fonts-body)" },
+  ".cm-pvEmpty .cm-pvKind": { display: "none" },
   // hints: unused code faded, deprecated struck through (no underline)
   ".cm-lintRange-hint": { backgroundImage: "none" },
-  ".cm-raeUnused": { opacity: "0.55" },
-  ".cm-raeDeprecatedCode": { textDecoration: "line-through", textDecorationColor: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvUnused": { opacity: "0.55" },
+  ".cm-pvDeprecatedCode": { textDecoration: "line-through", textDecorationColor: "var(--chakra-colors-fg-subtle)" },
   // a problem's fix (Import…): the accent, not CodeMirror's grey chip
-  ".cm-diagnosticAction": { backgroundColor: "var(--chakra-colors-selection-solid, #3b82f6)", color: "var(--chakra-colors-bg)", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--rae-text-scale, 1))", padding: "1px 8px", borderRadius: "4px", marginLeft: "8px", border: "none", cursor: "pointer" },
-  ".cm-tooltip.cm-tooltip-autocomplete::after": { content: FOOTER, display: "block", padding: "3px 10px 4px", borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11px * var(--rae-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  ".rae-codev__hover-source": { padding: "0 10px 8px", color: "var(--chakra-colors-fg-subtle)", fontSize: "calc(11.5px * var(--rae-text-scale, 1))" },
+  ".cm-diagnosticAction": { backgroundColor: "var(--chakra-colors-selection-solid, #3b82f6)", color: "var(--chakra-colors-bg)", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))", padding: "1px 8px", borderRadius: "4px", marginLeft: "8px", border: "none", cursor: "pointer" },
+  ".cm-tooltip.cm-tooltip-autocomplete::after": { content: FOOTER, display: "block", padding: "3px 10px 4px", borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11px * var(--pv-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  ".pv-codev__hover-source": { padding: "0 10px 8px", color: "var(--chakra-colors-fg-subtle)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized))", color: "var(--chakra-colors-fg)" },
   ".cm-completionDetail": { color: "var(--chakra-colors-fg-subtle)", fontStyle: "normal", marginLeft: "1em" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "inherit", color: "var(--chakra-colors-selection-solid, #3b82f6)" },
-  ".cm-tooltip-lint": { fontSize: "calc(12px * var(--rae-text-scale, 1))", maxWidth: "560px", fontFamily: "var(--chakra-fonts-mono)" },
+  ".cm-tooltip-lint": { fontSize: "calc(12px * var(--pv-text-scale, 1))", maxWidth: "560px", fontFamily: "var(--chakra-fonts-mono)" },
   ".cm-diagnostic": { whiteSpace: "pre-wrap", padding: "4px 8px", borderLeftWidth: "3px" },
   ".cm-diagnostic-error": { borderLeftColor: "var(--chakra-colors-diff-removed-fg)" },
   ".cm-diagnostic-warning": { borderLeftColor: "var(--chakra-colors-diff-changed-fg)" },
@@ -281,27 +281,27 @@ const theme = EditorView.theme({
   ".cm-panels": { backgroundColor: "var(--chakra-colors-panel-bg)", color: "var(--chakra-colors-fg)" },
   ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--chakra-colors-border)" },
   ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--chakra-colors-border)" },
-  ".cm-search": { fontSize: "calc(12px * var(--rae-text-scale, 1))", padding: "4px 8px" },
+  ".cm-search": { fontSize: "calc(12px * var(--pv-text-scale, 1))", padding: "4px 8px" },
   ".cm-textfield": { border: "1px solid var(--chakra-colors-border)", borderRadius: "4px", backgroundColor: "transparent", color: "inherit", padding: "2px 6px" },
   ".cm-button": { backgroundImage: "none", backgroundColor: "transparent", border: "1px solid var(--chakra-colors-border)", borderRadius: "4px", color: "inherit" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-fg, #f5a524) 30%, transparent)" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-fg, #f5a524) 55%, transparent)" },
-  ".cm-raeLink": { textDecoration: "underline", textUnderlineOffset: "3px", color: "var(--sel)", cursor: "pointer" },
+  ".cm-pvLink": { textDecoration: "underline", textUnderlineOffset: "3px", color: "var(--sel)", cursor: "pointer" },
   // the bars: 3px, as wide as the strip under the pointer when they open the quick diff (easier to hit)
-  ".cm-raeDiffGutter": { width: "7px" },
-  ".cm-raeDiffGutter .cm-gutterElement": { padding: "0" },
-  ".cm-raeDiff": { width: "3px", height: "100%", transition: "width var(--rae-dur-hover) var(--rae-ease)" },
-  ".cm-raeDiff[data-live]": { cursor: "pointer" },
-  ".cm-raeDiffGutter .cm-gutterElement:hover .cm-raeDiff[data-live]": { width: "7px" },
-  ".cm-raeDiff[data-diff=added]": { backgroundColor: "var(--chakra-colors-diff-added-solid, var(--chakra-colors-diff-added-fg))" },
-  ".cm-raeDiff[data-diff=changed]": { backgroundColor: "var(--chakra-colors-diff-changed-solid, var(--chakra-colors-diff-changed-fg))" },
-  ".cm-raeDiff[data-diff=removed]": { height: "2px", backgroundColor: "var(--chakra-colors-diff-removed-solid, var(--chakra-colors-diff-removed-fg))" },
+  ".cm-pvDiffGutter": { width: "7px" },
+  ".cm-pvDiffGutter .cm-gutterElement": { padding: "0" },
+  ".cm-pvDiff": { width: "3px", height: "100%", transition: "width var(--pv-dur-hover) var(--pv-ease)" },
+  ".cm-pvDiff[data-live]": { cursor: "pointer" },
+  ".cm-pvDiffGutter .cm-gutterElement:hover .cm-pvDiff[data-live]": { width: "7px" },
+  ".cm-pvDiff[data-diff=added]": { backgroundColor: "var(--chakra-colors-diff-added-solid, var(--chakra-colors-diff-added-fg))" },
+  ".cm-pvDiff[data-diff=changed]": { backgroundColor: "var(--chakra-colors-diff-changed-solid, var(--chakra-colors-diff-changed-fg))" },
+  ".cm-pvDiff[data-diff=removed]": { height: "2px", backgroundColor: "var(--chakra-colors-diff-removed-solid, var(--chakra-colors-diff-removed-fg))" },
   // the diff against HEAD (the Changes view): your lines on the added green, what they replaced above them on red
   // one even tint per row; a mark behind words only where a line was edited (a wholly new or removed
   // line has none: every word would carry it, and the syntax colours drown in it)
   "&.cm-merge-b .cm-changedLine": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-added-fg) 11%, transparent)" },
   "&.cm-merge-b .cm-changedText": { background: "color-mix(in srgb, var(--chakra-colors-diff-added-fg) 26%, transparent)", borderRadius: "3px" },
-  "&.cm-merge-b .cm-raeWholeLine .cm-changedText": { background: "none" },
+  "&.cm-merge-b .cm-pvWholeLine .cm-changedText": { background: "none" },
   ".cm-deletedChunk": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-removed-fg) 11%, transparent)", paddingLeft: "6px", position: "relative" },
   ".cm-deletedChunk .cm-deletedText": { background: "color-mix(in srgb, var(--chakra-colors-diff-removed-fg) 26%, transparent)", borderRadius: "3px" },
   // a removed line with nothing of it kept: no marks either (unchanged pieces are spans without cm-deletedText)
@@ -314,14 +314,14 @@ const theme = EditorView.theme({
   ".cm-deletedChunk .cm-chunkButtons": { position: "sticky", left: "0", width: "max-content", padding: "2px 0", opacity: ".6" },
   ".cm-deletedChunk:hover .cm-chunkButtons, .cm-deletedChunk .cm-chunkButtons:focus-within": { opacity: "1" },
   ".cm-deletedChunk:not(:has(.cm-deletedLine))": { backgroundColor: "transparent" },
-  ".cm-deletedChunk .cm-chunkButtons button.cm-raeRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "11px", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
-  ".cm-deletedChunk .cm-chunkButtons button.cm-raeRevertChunk:hover": { color: "var(--chakra-colors-fg)", borderColor: "var(--chakra-colors-fg-subtle)" },
+  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "11px", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
+  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk:hover": { color: "var(--chakra-colors-fg)", borderColor: "var(--chakra-colors-fg-subtle)" },
   ".cm-collapsedLines": { color: "var(--chakra-colors-fg-subtle)", background: "var(--chakra-colors-bg-muted)", fontSize: "11px" },
 });
 
 /* ——— diff against HEAD (the Changes view): the file shown with what changed, editable, a change at a time ——— */
 
-const wholeLine = Decoration.line({ class: "cm-raeWholeLine" });
+const wholeLine = Decoration.line({ class: "cm-pvWholeLine" });
 
 /** Lines the diff added whole (no part of them was there before): marked so their words aren't highlighted one by one. */
 function wholeLineDeco(state: EditorState): DecorationSet {
@@ -412,7 +412,7 @@ export function diffAgainst(original: string, onMove?: (view: EditorView) => voi
           return el;
         }
         el.type = "button";
-        el.className = "cm-raeRevertChunk";
+        el.className = "cm-pvRevertChunk";
         el.textContent = "Revert";
         el.title = "Revert this change (back to the committed text)";
         el.onmousedown = action;
@@ -447,7 +447,7 @@ export { goToNextChunk, goToPreviousChunk };
 /* ——— the ⌘ / Ctrl link: the name under the mouse underlined while the key is held ——— */
 
 export const setLink = StateEffect.define<{ from: number; to: number } | null>();
-const linkMark = Decoration.mark({ class: "cm-raeLink" });
+const linkMark = Decoration.mark({ class: "cm-pvLink" });
 export const linkField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(value, tr) {
@@ -472,7 +472,7 @@ class DiffMarker extends GutterMarker {
   }
   toDOM() {
     const el = document.createElement("div");
-    el.className = "cm-raeDiff";
+    el.className = "cm-pvDiff";
     el.dataset.diff = this.mark;
     if (this.live) {
       el.dataset.live = "";
@@ -560,19 +560,19 @@ const diffGutter = (onBar?: ChangeBarPress) => [
   diffField,
   liveField,
   gutter({
-    class: "cm-raeDiffGutter",
+    class: "cm-pvDiffGutter",
     markers: (view) => [view.state.field(diffField), view.state.field(liveField).marks],
     domEventHandlers: onBar
       ? {
           mousedown: (view, block, event) => {
             const e = event as MouseEvent;
-            if (e.button !== 0 || !(e.target as HTMLElement).closest?.(".cm-raeDiff[data-live]")) return false;
+            if (e.button !== 0 || !(e.target as HTMLElement).closest?.(".cm-pvDiff[data-live]")) return false;
             e.preventDefault();
             return onBar(view, view.state.doc.lineAt(block.from).number, e, false);
           },
           contextmenu: (view, block, event) => {
             const e = event as MouseEvent;
-            if (!(e.target as HTMLElement).closest?.(".cm-raeDiffGutter")) return false;
+            if (!(e.target as HTMLElement).closest?.(".cm-pvDiffGutter")) return false;
             const line = view.state.doc.lineAt(block.from).number;
             if (!onBar(view, line, e, true)) return false;
             e.preventDefault();
@@ -626,12 +626,12 @@ function problemRange(doc: Text, p: Pick<CodeProblem, "line" | "col" | "endLine"
   return { from, to };
 }
 
-/** The checker's colours (`rae-sx-*` marks), moved along with edits until its next answer. */
+/** The checker's colours (`pv-sx-*` marks), moved along with edits until its next answer. */
 const setSemantic = StateEffect.define<DecorationSet>();
 const SEMANTIC_MARKS: Record<CodeSemantic["kind"], Decoration> = {
-  param: Decoration.mark({ class: "rae-sx-param" }),
-  tparam: Decoration.mark({ class: "rae-sx-tparam" }),
-  global: Decoration.mark({ class: "rae-sx-global" }),
+  param: Decoration.mark({ class: "pv-sx-param" }),
+  tparam: Decoration.mark({ class: "pv-sx-tparam" }),
+  global: Decoration.mark({ class: "pv-sx-global" }),
 };
 export const semanticField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -654,11 +654,11 @@ export function semanticDecorations(doc: Text, tokens: readonly CodeSemantic[]):
   return Decoration.set(ranges, true);
 }
 
-/** The `rae-sx-*` rules, added to the page once. */
+/** The `pv-sx-*` rules, added to the page once. */
 function structureStyles(): Extension {
-  if (typeof document !== "undefined" && !document.getElementById("rae-sx-classes")) {
+  if (typeof document !== "undefined" && !document.getElementById("pv-sx-classes")) {
     const style = document.createElement("style");
-    style.id = "rae-sx-classes";
+    style.id = "pv-sx-classes";
     style.textContent = structureCss;
     document.head.appendChild(style);
   }
@@ -673,7 +673,7 @@ export function toDiagnostics(doc: Text, problems: (CodeProblem | CodeHint)[], f
   return problems.map((p) => ({
     ...problemRange(doc, p),
     // a hint: faded (unused) or struck through (deprecated), its message on hover
-    ...("tag" in p ? { severity: "hint" as const, markClass: p.tag === "unused" ? "cm-raeUnused" : "cm-raeDeprecatedCode" } : { severity: p.severity }),
+    ...("tag" in p ? { severity: "hint" as const, markClass: p.tag === "unused" ? "cm-pvUnused" : "cm-pvDeprecatedCode" } : { severity: p.severity }),
     message: p.message,
     source: p.code ? `ts(${p.code})` : undefined,
     ...(fix && !("tag" in p) && MISSING_NAME.has(p.code) ? { actions: [{ name: "Import… (⌥↵)", apply: fix }] } : {}),
@@ -686,42 +686,42 @@ export function toDiagnostics(doc: Text, problems: (CodeProblem | CodeHint)[], f
  */
 export function hoverDom(info: CodeHover): HTMLElement {
   const box = document.createElement("div");
-  box.className = "rae-codev__hover";
+  box.className = "pv-codev__hover";
   if (info.kind) {
     const kind = document.createElement("div");
-    kind.className = "rae-codev__hover-kind";
+    kind.className = "pv-codev__hover-kind";
     kind.textContent = info.kind;
     box.append(kind);
   }
   const code = typeView(info.name, info.type);
-  code.classList.add("rae-codev__hover-code");
+  code.classList.add("pv-codev__hover-code");
   box.append(code);
   if (info.docs) {
     const p = document.createElement("p");
-    p.className = "rae-codev__hover-docs";
+    p.className = "pv-codev__hover-docs";
     p.textContent = info.docs;
     box.append(p);
   }
   if (info.props?.length) {
     // a component's props, as a JSX element takes them (required first)
     const list = document.createElement("div");
-    list.className = "rae-codev__hover-props";
+    list.className = "pv-codev__hover-props";
     const head = document.createElement("div");
-    head.className = "rae-codev__hover-kind";
+    head.className = "pv-codev__hover-kind";
     head.textContent = "props";
     list.append(head);
     for (const p of info.props) {
       const row = document.createElement("div");
-      row.className = "rae-codev__hover-prop";
+      row.className = "pv-codev__hover-prop";
       const sig = document.createElement("code");
-      sig.className = "rae-code";
+      sig.className = "pv-code";
       const name = document.createElement("b");
       name.textContent = p.name + (p.optional ? "?" : "");
       sig.append(name, `: ${p.type}`);
       row.append(sig);
       if (p.docs) {
         const d = document.createElement("span");
-        d.className = "rae-codev__hover-prop-docs";
+        d.className = "pv-codev__hover-prop-docs";
         d.textContent = p.docs;
         row.append(d);
       }
@@ -732,7 +732,7 @@ export function hoverDom(info: CodeHover): HTMLElement {
   for (const tag of info.tags ?? []) {
     if (tag.name === "example") continue;
     const p = document.createElement("p");
-    p.className = "rae-codev__hover-tag";
+    p.className = "pv-codev__hover-tag";
     const b = document.createElement("b");
     b.textContent = `@${tag.name}`;
     p.append(b, ` ${tag.text ?? ""}`);
@@ -964,12 +964,12 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
           // its declaration from the module (a project's own), then the import picking it adds
           const d = o.item.group === "project" ? await hooks.completionDetail(file, at.line, at.col, o.label, o.item.import) : undefined;
           const box = d?.type ? hoverDom(d) : document.createElement("div");
-          box.className = "rae-codev__hover";
+          box.className = "pv-codev__hover";
           const code = document.createElement("div");
-          code.className = "rae-code rae-codev__hover-code rae-codev__hover-import";
+          code.className = "pv-code pv-codev__hover-code pv-codev__hover-import";
           code.textContent = o.item.importDefault ? `import ${o.label} from "${o.item.import}"` : `import { ${o.label} } from "${o.item.import}"`;
           const note = document.createElement("div");
-          note.className = "rae-codev__hover-source";
+          note.className = "pv-codev__hover-source";
           note.textContent = "Not imported yet: picking it adds this import.";
           box.append(code, note);
           return box;
@@ -979,7 +979,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
         const box = hoverDom(d);
         if (d.source) {
           const src = document.createElement("div");
-          src.className = "rae-codev__hover-source";
+          src.className = "pv-codev__hover-source";
           src.textContent = d.source;
           box.append(src);
         }
@@ -994,7 +994,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     // asked for and nothing: say so (a row that does nothing)
     if (!shown.length && (ctx.explicit || fix)) shown.push(emptyRow(fix ? `No module exports ${fix.name}` : "No suggestions"));
     if (!shown.length) return null;
-    return { from: word.from, options: shown, filter: false, getMatch: (c) => (c as Partial<RaeCompletion>).ranges ?? [] };
+    return { from: word.from, options: shown, filter: false, getMatch: (c) => (c as Partial<PvCompletion>).ranges ?? [] };
   };
   /** ⌃Space: the list (open already: more of it, names to import matched anywhere in them too). */
   const openList = (view: EditorView) => {
@@ -1050,7 +1050,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     foldGutter({
       markerDOM: (open) => {
         const el = document.createElement("span");
-        el.className = "cm-raeFold";
+        el.className = "cm-pvFold";
         el.textContent = open ? "⌄" : "›";
         if (open) el.dataset.open = "";
         return el;
@@ -1111,7 +1111,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
         if (!info?.type && !value) return null;
         const range = at ?? paused!;
         const create = () => {
-          const dom = info?.type ? hoverDom(info) : Object.assign(document.createElement("div"), { className: "rae-codev__hover" });
+          const dom = info?.type ? hoverDom(info) : Object.assign(document.createElement("div"), { className: "pv-codev__hover" });
           if (value) dom.prepend(value);
           return { dom };
         };

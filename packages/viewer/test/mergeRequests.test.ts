@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitRefs, HostRequestRow } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitRefs, HostRequestRow } from "@pervidere/schema";
 import { mrCheckMenu, mrCommentMenu, mrFileMenu, mrListMenu, mrMenu } from "../src/components/gitlog/mrMenus.tsx";
 import { useGitLog } from "../src/lib/gitLog.ts";
 import { ago, checkoutTarget, filterCounts, filterRows, mrMark, reviewPrompt, setMrFilter, useMergeRequests } from "../src/lib/mergeRequests.ts";

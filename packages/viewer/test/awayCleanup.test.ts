@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { exportedShas, watchAway } from "../src/lib/awayCleanup.ts";
 
 const A = "a".repeat(40);

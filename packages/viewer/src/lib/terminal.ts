@@ -1,4 +1,4 @@
-import type { TerminalEvent, TerminalInfo } from "@rae/schema";
+import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { readNdjson } from "./api.ts";

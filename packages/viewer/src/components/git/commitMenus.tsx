@@ -1,6 +1,6 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconCodeDiff, IconCommit, IconCopy, IconOpen, IconPush, IconRescan, IconViewDiagram } from "@rae/design-system/icons";
-import type { GitStatusFile } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCodeDiff, IconCommit, IconCopy, IconOpen, IconPush, IconRescan, IconViewDiagram } from "@pervidere/design-system/icons";
+import type { GitStatusFile } from "@pervidere/schema";
 import type { ReactNode } from "react";
 import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";

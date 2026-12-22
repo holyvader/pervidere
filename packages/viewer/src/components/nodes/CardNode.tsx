@@ -1,5 +1,5 @@
-import type { GraphNode } from "@rae/schema";
-import { IconFolder } from "@rae/design-system/icons";
+import type { GraphNode } from "@pervidere/schema";
+import { IconFolder } from "@pervidere/design-system/icons";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { CovMark, NodeCovChip } from "../coverage/diagramCovStore.tsx";
 import { Fragment, memo, type ReactNode } from "react";
@@ -28,9 +28,9 @@ import { BaseLetter } from "../compare/BaseCompare.tsx";
 function JsxName({ name }: { name: string }) {
   return (
     <>
-      <span className="rae-jsx">&lt;</span>
+      <span className="pv-jsx">&lt;</span>
       {name}
-      <span className="rae-jsx"> /&gt;</span>
+      <span className="pv-jsx"> /&gt;</span>
     </>
   );
 }
@@ -44,7 +44,7 @@ function PropsTypeLink({ id, name, keyword, owner }: { id: string; name: string;
   return (
     <button
       type="button"
-      className="rae-card__props nodrag nopan"
+      className="pv-card__props nodrag nopan"
       title={label}
       aria-label={label}
       onClick={(e) => {
@@ -70,27 +70,27 @@ function RowCard({ data, node }: { data: CardFlowNode["data"]; node: GraphNode }
   const props = propsCount(node);
   const meta = node.kind === "type" ? (node.typeKind ?? "type") : node.isAsync ? "async" : undefined;
   return (
-    <div className="rae-row" data-kind={node.kind} data-change={data.change} data-group-start={data.row?.groupStart || undefined} data-missing={node.missing || undefined}>
+    <div className="pv-row" data-kind={node.kind} data-change={data.change} data-group-start={data.row?.groupStart || undefined} data-missing={node.missing || undefined}>
       <CovMark id={data.element.id} from={data.cov} bar={false} />
       <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
       {/* the row's state, as a bar at its left end: selected, related, its change in a diff */}
-      <span className="rae-row__mark" aria-hidden />
-      <span className="rae-row__icon" aria-hidden>
+      <span className="pv-row__mark" aria-hidden />
+      <span className="pv-row__icon" aria-hidden>
         <NodeIcon node={node} size={14} />
       </span>
-      <span className="rae-name">{isComponent ? <JsxName name={data.element.name} /> : data.element.name}</span>
-      <NodeCovChip id={data.element.id} from={data.cov} className="rae-cov--card" />
-      {full && meta && <span className="rae-row__meta">{meta}</span>}
+      <span className="pv-name">{isComponent ? <JsxName name={data.element.name} /> : data.element.name}</span>
+      <NodeCovChip id={data.element.id} from={data.cov} className="pv-cov--card" />
+      {full && meta && <span className="pv-row__meta">{meta}</span>}
       {data.review && <ReviewBadge id={data.element.id} {...data.review} />}
-      {full && props && <span className="rae-chip rae-chip--props">{propsChipLabel(props)}</span>}
+      {full && props && <span className="pv-chip pv-chip--props">{propsChipLabel(props)}</span>}
       {data.change && (
-        <span className="rae-row__change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
+        <span className="pv-row__change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
         </span>
       )}
       {!data.change && <BaseLetter id={data.element.id} where="diagram" variant="row" />}
       {full && (
-        <span className="rae-row__actions">
+        <span className="pv-row__actions">
           <NodeTab data={data} inline />
         </span>
       )}
@@ -106,17 +106,17 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
   // components are a tag, < >: their outline is an SVG (TagOutline), their name JSX
   const isComponent = node?.kind === "component";
   // types are a blueprint (canvas.css): dashed, a fine grid, corner marks
-  const tag = isComponent ? <TagOutline width={width ?? 240} height={height ?? CARD_HEIGHT} /> : node?.kind === "type" && <span className="rae-card__marks" aria-hidden />;
+  const tag = isComponent ? <TagOutline width={width ?? 240} height={height ?? CARD_HEIGHT} /> : node?.kind === "type" && <span className="pv-card__marks" aria-hidden />;
   // zoomed far out: the card with its name, large (no icon, caption, chips or actions); same background as at any zoom
   if (isBlocks(lod)) {
     const kind = element.kind === "folder" ? "folder" : node?.kind;
     if (!kind) return null;
     return (
-      <div className="rae-card" data-kind={kind} data-missing={node?.missing || undefined} data-change={data.change} data-ai={data.ai} data-lod="overview">
+      <div className="pv-card" data-kind={kind} data-missing={node?.missing || undefined} data-change={data.change} data-ai={data.ai} data-lod="overview">
         <CovMark id={data.element.id} from={data.cov} bar={false} />
         {tag}
         <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
-        <div className="rae-card__big">{isComponent ? <JsxName name={element.name} /> : element.name}</div>
+        <div className="pv-card__big">{isComponent ? <JsxName name={element.name} /> : element.name}</div>
         <Handle type="source" position={Position.Bottom} isConnectable={false} style={HIDDEN_HANDLE} />
       </div>
     );
@@ -124,16 +124,16 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
   // An added folder with nothing drawn inside yet: a dashed folder card.
   if (element.kind === "folder") {
     return (
-      <div className="rae-card" data-kind="folder">
+      <div className="pv-card" data-kind="folder">
         <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
-        <div className="rae-card__body">
-          <span className="rae-card__tile" aria-hidden>
+        <div className="pv-card__body">
+          <span className="pv-card__tile" aria-hidden>
             <IconFolder size={17} />
           </span>
-          <div className="rae-card__text">
-            <div className="rae-name">{element.name}</div>
-            <div className="rae-card__caption">
-              folder<span className="rae-card__extra">{data.scannedCount !== undefined ? ` · ${data.scannedCount} elements` : ""}</span>
+          <div className="pv-card__text">
+            <div className="pv-name">{element.name}</div>
+            <div className="pv-card__caption">
+              folder<span className="pv-card__extra">{data.scannedCount !== undefined ? ` · ${data.scannedCount} elements` : ""}</span>
             </div>
           </div>
         </div>
@@ -162,41 +162,41 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
   const caption: ReactNode[] = [
     !(isComponent && !node.route) && what,
     data.propsType && <PropsTypeLink key="props-type" {...data.propsType} owner={element.name} />,
-    ...extras.map((x) => <span key={`extra-${x}`} className="rae-card__extra">{x}</span>),
+    ...extras.map((x) => <span key={`extra-${x}`} className="pv-card__extra">{x}</span>),
     boundary && (
-      <span key="boundary" className="rae-card__extra" data-boundary={boundary}>
+      <span key="boundary" className="pv-card__extra" data-boundary={boundary}>
         {boundary}
       </span>
     ),
   ].filter(Boolean);
   return (
-    <div className="rae-card" data-kind={node.kind} data-missing={node.missing || undefined} data-change={data.change} data-ai={data.ai} data-more={data.undrawnContents ? "" : undefined}>
+    <div className="pv-card" data-kind={node.kind} data-missing={node.missing || undefined} data-change={data.change} data-ai={data.ai} data-more={data.undrawnContents ? "" : undefined}>
       {tag}
       <CovMark id={data.element.id} from={data.cov} />
       {data.change && (
-        <span className="rae-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
+        <span className="pv-change" data-change={data.change} title={`${CHANGE_WORD[data.change]} in this diff`}>
           {CHANGE_LETTER[data.change]}
         </span>
       )}
       {!data.change && <BaseLetter id={element.id} where="diagram" variant="card" />}
       <Handle type="target" position={Position.Top} isConnectable={false} style={HIDDEN_HANDLE} />
-      <div className="rae-card__body">
+      <div className="pv-card__body">
         {!isComponent && (
-          <span className="rae-card__tile" aria-hidden>
+          <span className="pv-card__tile" aria-hidden>
             <Icon size={17} />
           </span>
         )}
-        <div className="rae-card__text">
-          <div className="rae-name">
+        <div className="pv-card__text">
+          <div className="pv-name">
             {isComponent ? <JsxName name={element.name} /> : element.name}
             {/* D6: the coverage chip right after the name */}
-            <NodeCovChip id={data.element.id} from={data.cov} className="rae-cov--card" />
+            <NodeCovChip id={data.element.id} from={data.cov} className="pv-cov--card" />
           </div>
           {full && caption.length > 0 && (
-            <div className="rae-card__caption">
+            <div className="pv-card__caption">
               {caption.map((part, i) => (
                 <Fragment key={i}>
-                  {i > 0 && <span className="rae-card__extra"> · </span>}
+                  {i > 0 && <span className="pv-card__extra"> · </span>}
                   {part}
                 </Fragment>
               ))}
@@ -204,33 +204,33 @@ function CardNodeImpl({ data, width, height }: NodeProps<CardFlowNode>) {
           )}
         </div>
         {full && ((fileBadges && (node.role || moduleType)) || props || isIndex || data.big || data.review) && (
-          <span className="rae-card__badges">
+          <span className="pv-card__badges">
             {data.review && <ReviewBadge id={element.id} {...data.review} />}
             {data.big && (
-              <span className="rae-chip rae-chip--big" title={data.big.title}>
+              <span className="pv-chip pv-chip--big" title={data.big.title}>
                 {data.big.label}
               </span>
             )}
             {isIndex && (
-              <span className="rae-chip rae-chip--props" title={node.filePath}>
+              <span className="pv-chip pv-chip--props" title={node.filePath}>
                 index
               </span>
             )}
             {props && (
-              <span className="rae-chip rae-chip--props">
+              <span className="pv-chip pv-chip--props">
                 {propsChipLabel(props)}
               </span>
             )}
-            {fileBadges && node.role && <span className="rae-badge rae-badge--role">{node.role}</span>}
+            {fileBadges && node.role && <span className="pv-badge pv-badge--role">{node.role}</span>}
             {fileBadges && moduleType && (
-              <span className="rae-chip" data-boundary={moduleType}>
+              <span className="pv-chip" data-boundary={moduleType}>
                 {moduleType}
               </span>
             )}
           </span>
         )}
         {full && node.route?.next?.rendering && (
-          <span className="rae-chip rae-card__boundary" data-render={renderingKey(node.route.next?.rendering)} title={node.route.next?.rendering.reasons.join("\n")}>
+          <span className="pv-chip pv-card__boundary" data-render={renderingKey(node.route.next?.rendering)} title={node.route.next?.rendering.reasons.join("\n")}>
             {renderingLabel(node.route.next?.rendering)}
           </span>
         )}

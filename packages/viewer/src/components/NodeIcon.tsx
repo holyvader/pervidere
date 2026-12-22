@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 import { createElement } from "react";
 import { nodeIcon } from "../lib/kinds.tsx";
 

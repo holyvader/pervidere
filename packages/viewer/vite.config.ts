@@ -39,7 +39,7 @@ function releaseCommits(): { version: string; sha: string; subject: string; body
 export default defineConfig({
   plugins: [react(), snapshotsPlugin(repoRoot)],
   define: {
-    __RAE_APP_VERSION__: JSON.stringify(appVersion),
-    __RAE_RELEASE_COMMITS__: JSON.stringify(releaseCommits()),
+    __PERVIDERE_APP_VERSION__: JSON.stringify(appVersion),
+    __PERVIDERE_RELEASE_COMMITS__: JSON.stringify(releaseCommits()),
   },
 });

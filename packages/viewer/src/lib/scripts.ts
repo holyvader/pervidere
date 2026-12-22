@@ -1,4 +1,4 @@
-import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo } from "@rae/schema";
+import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { branchFollowing } from "./branchRun.ts";
 

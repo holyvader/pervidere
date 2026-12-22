@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { type ChangedRunAnswer, isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@rae/schema/tests";
+import { type ChangedRunAnswer, isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@pervidere/schema/tests";
 import { type Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
 import { fakeConfig, type FakePlan, type FakePlanTest } from "./fakeTests.ts";
@@ -8,7 +8,7 @@ import { isInside } from "./threads.ts";
 import { type DetectedPackage, detectPackages, packageOf, publicPackage } from "./testsDetect.ts";
 import { discoverTests, linkTests } from "./testsDiscover.ts";
 import { createHash } from "node:crypto";
-import type { CoverageSnapshotInfo } from "@rae/schema/coverage";
+import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { git } from "./git.ts";
 import { readCoverageDir } from "./testsCoverage.ts";
 import { clearAllCoverage, coverageSummary, deleteCoverage, fileCoverage, listCoverage, newestPerPackage, pinCoverage, saveCoverage, SNAPSHOT_ID } from "./testsCoverageStore.ts";
@@ -62,7 +62,7 @@ interface Known {
   info: TestsInfo;
   packages: DetectedPackage[];
 }
-const known: Map<string, Known> = ((globalThis as { __raeTestsInfo?: Map<string, Known> }).__raeTestsInfo ??= new Map());
+const known: Map<string, Known> = ((globalThis as { __pvTestsInfo?: Map<string, Known> }).__pvTestsInfo ??= new Map());
 
 /** Detection + discovery + links for a root (discovery reparses changed files only). */
 export async function testsInfo(root: string, env: Record<string, string | undefined> = process.env): Promise<Known> {

@@ -230,7 +230,7 @@ export function cleanMessage(text: string): string {
   return t;
 }
 
-/** The fake agent's message (RAE_FAKE_AGENT=1): what a test can predict. */
+/** The fake agent's message (PERVIDERE_FAKE_AGENT=1): what a test can predict. */
 export const fakeMessage = (files: CommitFile[]) => {
   const names = files.map((f) => f.file.slice(f.file.lastIndexOf("/") + 1));
   return `Update ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}\n\n${files.map((f) => `- ${f.file}`).join("\n")}`;

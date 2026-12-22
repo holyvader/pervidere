@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import type { GitOverview, Snapshot } from "@rae/schema";
-import type { BranchIssue, PluginInfo, PluginManifest } from "@rae/schema/plugins";
+import type { GitOverview, Snapshot } from "@pervidere/schema";
+import type { BranchIssue, PluginInfo, PluginManifest } from "@pervidere/schema/plugins";
 
 /*
  * lib/pluginBridge.ts driven as the app drives it (code review B1, S3, S5, S6, S7, N4 and the S4

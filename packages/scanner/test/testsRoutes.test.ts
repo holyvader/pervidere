@@ -7,9 +7,9 @@ import { getRun, runningIn, startTestRun, stateOf, stopAllTestRuns, titlePattern
 
 /* A15: every gate of /api/tests, in order, on the shared handler (testsParity.test.ts: both servers). */
 const fixture = join(import.meta.dir, "../../fixtures/tests-app");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-tests-routes-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-tests-routes-")));
 const root = join(tmp, "proj");
-const ctx = { knownRoot: (d: string) => d === root, env: { RAE_FAKE_TESTS: "1" } };
+const ctx = { knownRoot: (d: string) => d === root, env: { PERVIDERE_FAKE_TESTS: "1" } };
 const J = "application/json";
 const post = (sub: string, body: unknown, type = J) => testsRequest(sub, "POST", new URLSearchParams(), type, body, ctx);
 const run = (scope: unknown, mode?: string) => post("/run", { path: root, scope, ...(mode ? { mode } : {}) });
@@ -297,7 +297,7 @@ describe("code review N6, N11", () => {
     }
   });
   test("a fake debugEntry outside its package is not used", () => {
-    const cfg = join(root, "packages/nocov/rae-fake.json");
+    const cfg = join(root, "packages/nocov/pv-fake.json");
     const was = readFileSync(cfg, "utf8");
     writeFileSync(cfg, JSON.stringify({ debugEntry: "../../../../etc/hosts" }));
     try {

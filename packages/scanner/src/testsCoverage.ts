@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, type Stats, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { type CoverageFileData, type CoverageFn, fromIstanbul } from "@rae/schema/coverage";
-import { isTestFile } from "@rae/schema/tests";
+import { type CoverageFileData, type CoverageFn, fromIstanbul } from "@pervidere/schema/coverage";
+import { isTestFile } from "@pervidere/schema/tests";
 import { isInside } from "./threads.ts";
 
 /*
  * Coverage reports → CoverageFileData (F8): istanbul's coverage-final.json (vitest with either
- * provider, jest) and lcov (bun). The arithmetic is @rae/schema/coverage. Files are kept only when
+ * provider, jest) and lcov (bun). The arithmetic is @pervidere/schema/coverage. Files are kept only when
  * inside the project root and not a test file (A25); paths become project-relative. Each kept file's
  * hash and text come from ONE read (A37), and a file written after the run started is kept without
  * text and with no hash: wholly stale ("changed while the tests ran").

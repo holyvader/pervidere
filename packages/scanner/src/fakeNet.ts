@@ -3,7 +3,7 @@ import { byRange, fakePng } from "./fakeMedia.ts";
 import type { NetDeps, TransportRequest, TransportResponse } from "./pluginNet.ts";
 
 /*
- * RAE_FAKE_NET=1 (exactly "1", like fakeAgentOn): both servers give `pluginFetch` this world
+ * PERVIDERE_FAKE_NET=1 (exactly "1", like fakeAgentOn): both servers give `pluginFetch` this world
  * instead of DNS and sockets (spec F0.2). Nothing leaves the machine. Public hosts "resolve" to
  * 93.184.216.x but no socket is ever opened; the hostile ones resolve to private addresses and
  * must be refused before `transport` is called. Every request that reaches a host is logged
@@ -11,7 +11,7 @@ import type { NetDeps, TransportRequest, TransportResponse } from "./pluginNet.t
  * Jira token and whether its email matched (fakeJira.ts).
  */
 
-export const fakeNetOn = (env: Record<string, string | undefined> = process.env) => env.RAE_FAKE_NET === "1";
+export const fakeNetOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_NET === "1";
 
 export const FAKE_ADDRESSES: Record<string, string[]> = {
   "api.linear.app": ["93.184.216.10"],

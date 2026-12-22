@@ -1,6 +1,6 @@
-import { Button, SegmentedControl, Spinner } from "@rae/design-system";
-import { IconPlay } from "@rae/design-system/icons";
-import type { Snapshot } from "@rae/schema";
+import { Button, SegmentedControl, Spinner } from "@pervidere/design-system";
+import { IconPlay } from "@pervidere/design-system/icons";
+import type { Snapshot } from "@pervidere/schema";
 import { type RefObject, useCallback, useMemo, useState } from "react";
 import type { GraphIndex } from "../../graph/relations.ts";
 import { DEV_SCRIPTS, runBranch, runnableSha, useBranchRun } from "../../lib/branchRun.ts";
@@ -71,7 +71,7 @@ export function ComparePreview({
 
   const label = comparison.label;
   const afterEmpty = (
-    <div className="rae-cpreview__card">
+    <div className="pv-cpreview__card">
       {!sha ? (
         <p>This comparison is of the working tree: the main window's Live preview shows it.</p>
       ) : mine && run.phase === "failed" ? (
@@ -86,7 +86,7 @@ export function ComparePreview({
           <p>
             <Spinner size="xs" /> {run.phase === "cloning" ? "Copying the commit" : run.phase === "installing" ? "Installing its dependencies" : "Starting its dev server"}…
           </p>
-          {run.line && <p className="rae-cpreview__line">{run.line}</p>}
+          {run.line && <p className="pv-cpreview__line">{run.line}</p>}
         </>
       ) : (
         <>
@@ -102,7 +102,7 @@ export function ComparePreview({
     </div>
   );
   const beforeEmpty = (
-    <div className="rae-cpreview__card">
+    <div className="pv-cpreview__card">
       <p>Your app isn't running: start its dev server to see it beside the branch.</p>
       {devScript && (
         <Button size="xs" variant="outline" onClick={() => void useScripts.getState().run(devScript)}>
@@ -113,8 +113,8 @@ export function ComparePreview({
   );
 
   return (
-    <div className="rae-cpreview" data-sides={sides} style={active ? undefined : { display: "none" }}>
-      <div className="rae-cpreview__head">
+    <div className="pv-cpreview" data-sides={sides} style={active ? undefined : { display: "none" }}>
+      <div className="pv-cpreview__head">
         <SegmentedControl
           label="Pages shown"
           value={sides}
@@ -125,9 +125,9 @@ export function ComparePreview({
           ]}
         />
       </div>
-      <div className="rae-cpreview__panes">
+      <div className="pv-cpreview__panes">
         {sides === "both" && own && (
-          <div className="rae-cpreview__pane">
+          <div className="pv-cpreview__pane">
             <EmbeddedPreview
               snapshot={own}
               active={active}
@@ -147,7 +147,7 @@ export function ComparePreview({
             />
           </div>
         )}
-        <div className="rae-cpreview__pane">
+        <div className="pv-cpreview__pane">
           <EmbeddedPreview
             snapshot={snapshot}
             active={active}

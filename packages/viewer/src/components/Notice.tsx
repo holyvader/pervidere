@@ -1,4 +1,4 @@
-import { Alert, Box, Button } from "@rae/design-system";
+import { Alert, Box, Button } from "@pervidere/design-system";
 import { useExplorer } from "../store.ts";
 
 /** A short message at the bottom of the canvas (store `notice`); click to dismiss. Its action (D9) runs and dismisses. */

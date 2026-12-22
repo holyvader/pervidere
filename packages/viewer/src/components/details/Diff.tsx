@@ -1,6 +1,6 @@
-import type { GraphNode } from "@rae/schema";
-import { ActionIconButton, Box, Button, CodeToken, Flex, Stack, Text, textPx } from "@rae/design-system";
-import { IconCodeDiff } from "@rae/design-system/icons";
+import type { GraphNode } from "@pervidere/schema";
+import { ActionIconButton, Box, Button, CodeToken, Flex, Stack, Text, textPx } from "@pervidere/design-system";
+import { IconCodeDiff } from "@pervidere/design-system/icons";
 import { type ReactNode, useState } from "react";
 import { type ParamSide, propsTypeName, type SignatureChange, signatureChanges } from "../../lib/diff.ts";
 import { useExplorer } from "../../store.ts";

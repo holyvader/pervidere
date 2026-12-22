@@ -1,4 +1,4 @@
-import type { GitStatusFile } from "@rae/schema";
+import type { GitStatusFile } from "@pervidere/schema";
 import { create } from "zustand";
 import { type CommitFileRef, commitFiles, fetchGitStatus, generateCommitMessage, pushBranch } from "./api.ts";
 import { readAi } from "./aiSettings.ts";

@@ -1,4 +1,4 @@
-import type { PropDef } from "@rae/schema";
+import type { PropDef } from "@pervidere/schema";
 
 /**
  * Whether a prop is the component's own (declared in the project) rather than taken from a library

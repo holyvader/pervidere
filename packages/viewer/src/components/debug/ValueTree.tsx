@@ -1,6 +1,6 @@
-import type { LivePath, LiveValue } from "@rae/schema";
-import { ContextMenu } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconCopy } from "@rae/design-system/icons";
+import type { LivePath, LiveValue } from "@pervidere/schema";
+import { ContextMenu } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight, IconCopy } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { childrenOf, copyText, hiddenCount, pathText, preview } from "../../lib/liveValues.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
@@ -23,7 +23,7 @@ const KIND_CLASS: Partial<Record<LiveValue["t"], string>> = {
 };
 
 export function ValueText({ value }: { value: LiveValue }) {
-  return <span className={`rae-live__v rae-live__v--${KIND_CLASS[value.t] ?? "obj"}`}>{preview(value)}</span>;
+  return <span className={`pv-live__v pv-live__v--${KIND_CLASS[value.t] ?? "obj"}`}>{preview(value)}</span>;
 }
 
 /** Where a value is: a section of the instance and the keys down to it (or, in the debugger, a variable). */
@@ -75,7 +75,7 @@ export function ValueRow({ inst, path, label, value: given, depth, badges, defau
   return (
     <>
       <div
-        className="rae-live__row"
+        className="pv-live__row"
         role="treeitem"
         aria-expanded={opens ? open : undefined}
         aria-level={depth + 1}
@@ -93,13 +93,13 @@ export function ValueRow({ inst, path, label, value: given, depth, badges, defau
           }
         }}
       >
-        <span className="rae-live__caret" aria-hidden>
+        <span className="pv-live__caret" aria-hidden>
           {opens ? open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
         </span>
-        <span className="rae-live__k">{label}</span>
-        <span className="rae-live__colon">:</span>
+        <span className="pv-live__k">{label}</span>
+        <span className="pv-live__colon">:</span>
         {/* opened: the children say it, as DevTools keeps only the kind (`Array(3)`) */}
-        {open && kids ? <span className="rae-live__v rae-live__v--obj">{preview(value, 0)}</span> : <ValueText value={value} />}
+        {open && kids ? <span className="pv-live__v pv-live__v--obj">{preview(value, 0)}</span> : <ValueText value={value} />}
         {badges}
       </div>
       {/* beside the row, not in it: a pick in the menu mustn't bubble up as a click on the row */}
@@ -114,12 +114,12 @@ export function ValueRow({ inst, path, label, value: given, depth, badges, defau
       />
       )}
       {open && loading && (
-        <div className="rae-live__row rae-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
+        <div className="pv-live__row pv-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
           Loading…
         </div>
       )}
       {open && loaded?.from === given && loaded.value === null && (
-        <div className="rae-live__row rae-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
+        <div className="pv-live__row pv-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
           Gone from the page
         </div>
       )}
@@ -128,7 +128,7 @@ export function ValueRow({ inst, path, label, value: given, depth, badges, defau
           <ValueRow key={String(k.key)} inst={inst} path={{ section: path.section, keys: [...path.keys, k.key] }} label={k.label} value={k.value} depth={depth + 1} load={load} />
         ))}
       {open && hidden > 0 && (
-        <div className="rae-live__row rae-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
+        <div className="pv-live__row pv-live__row--note" style={{ paddingLeft: 20 + depth * 12 }}>
           … {hidden} more not shown
         </div>
       )}

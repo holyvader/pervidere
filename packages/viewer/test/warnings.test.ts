@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { warningEntries, warningsAreaEntries } from "../src/components/menus/warningsMenu.tsx";
 import { MAX_WARNINGS, clearWarnings, dropWarnings, formatKey, formatWarnings, markWarningsSeen, useWarnings, warn, warningText } from "../src/lib/warnings.ts";
 

@@ -1,4 +1,4 @@
-import type { AgentLimit, AgentTokens } from "@rae/schema";
+import type { AgentLimit, AgentTokens } from "@pervidere/schema";
 
 /* The plan's usage meters and a turn's tokens, in words (the Claude panel's ring and Done line). */
 

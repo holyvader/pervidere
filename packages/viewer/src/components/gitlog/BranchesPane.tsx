@@ -1,6 +1,6 @@
-import { ActionIconButton, PANEL_STRIP, Panel, SearchInput } from "@rae/design-system";
-import { IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconGitGraph, IconStar, IconTag } from "@rae/design-system/icons";
-import type { GitRefBranch } from "@rae/schema";
+import { ActionIconButton, PANEL_STRIP, Panel, SearchInput } from "@pervidere/design-system";
+import { IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconGitGraph, IconStar, IconTag } from "@pervidere/design-system/icons";
+import type { GitRefBranch } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { FAVORITES_KEY, goToCommit, loadFlow, setFilters, useGitLog } from "../../lib/gitLog.ts";
 import { showBranchChanges } from "../../lib/gitLogActions.ts";
@@ -51,7 +51,7 @@ export function BranchesPane({ width, max, setW, open, forced, setOpenSetting }:
           width: PANEL_STRIP,
           strip: (
             <div
-              className="rae-gitlog__strip"
+              className="pv-gitlog__strip"
               data-branches-strip=""
               data-openable={forced ? undefined : ""}
               // the whole strip opens the pane, as a tool window's stripe does (test report m7)
@@ -149,7 +149,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
     if (e.target !== e.currentTarget && !(e.target as HTMLElement).hasAttribute("data-empty")) return;
     const r = rows[cursor];
     if (e.target === e.currentTarget && r) {
-      const rect = document.getElementById(`rae-glb-${cursor}`)?.getBoundingClientRect();
+      const rect = document.getElementById(`pv-glb-${cursor}`)?.getBoundingClientRect();
       e.preventDefault();
       e.stopPropagation();
       return openMenu(new globalThis.MouseEvent("contextmenu", { clientX: rect ? rect.left + 24 : e.clientX, clientY: rect ? rect.top + rect.height / 2 : e.clientY }), menuFor(r));
@@ -206,17 +206,17 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
   const flow = selectedBranch ? flowOf(selectedBranch) : undefined;
   return (
     <>
-      <div className="rae-gitlog__bfilter">
+      <div className="pv-gitlog__bfilter">
         <SearchInput size="xs" value={text} placeholder="Filter branches" aria-label="Filter branches and tags" onValueChange={setText} onKeyDown={(e) => e.key === "Escape" && text && (e.preventDefault(), e.stopPropagation(), setText(""))} />
       </div>
       <div
         ref={tree}
-        className="rae-gitlog__tree"
+        className="pv-gitlog__tree"
         role="tree"
         aria-label="Branches and tags"
         tabIndex={0}
         data-menu=""
-        aria-activedescendant={rows[cursor] ? `rae-glb-${cursor}` : undefined}
+        aria-activedescendant={rows[cursor] ? `pv-glb-${cursor}` : undefined}
         style={{ ["--gl-trow" as string]: `${rowH}px` }}
         onKeyDown={onKey}
         onContextMenu={onTreeMenu}
@@ -227,11 +227,11 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
             const i = win.start + k;
             const pad = 8 + r.depth * 12;
             const common = {
-              id: `rae-glb-${i}`,
+              id: `pv-glb-${i}`,
               role: "treeitem" as const,
               "aria-level": r.depth + 1,
               "data-cursor": i === cursor || undefined,
-              className: "rae-gitlog__trow",
+              className: "pv-gitlog__trow",
               style: { paddingLeft: pad, ...(i === cursor ? { boxShadow: "inset 2px 0 0 var(--chakra-colors-border-emphasized)" } : {}) },
               onContextMenu: (e: MouseEvent) => onRowMenu(e, i),
             };
@@ -239,8 +239,8 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
               return (
                 <div key="head" {...common} aria-selected={selectedRef === "head"} data-head-row="" onClick={() => (setCursor(i), pickRow(r))}>
                   <IconGitGraph size={12} />
-                  <span className="rae-gitlog__tname">{r.label}</span>
-                  {selectedRef !== "head" && <span className="rae-gitlog__tcount" style={{ marginLeft: "auto", color: "var(--chakra-colors-fg-subtle)" }}>All</span>}
+                  <span className="pv-gitlog__tname">{r.label}</span>
+                  {selectedRef !== "head" && <span className="pv-gitlog__tcount" style={{ marginLeft: "auto", color: "var(--chakra-colors-fg-subtle)" }}>All</span>}
                 </div>
               );
             if (r.kind === "group")
@@ -248,7 +248,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
                 <div key={r.key} {...common} aria-expanded={r.open} data-group={r.prefix ? undefined : ""} data-prefix={r.prefix ? "" : undefined} data-group-key={r.key} onClick={() => (setCursor(i), toggleGroup(r.key))}>
                   {r.open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
                   <span>{r.label}</span>
-                  <span className="rae-gitlog__tcount" style={{ marginLeft: "auto", color: "var(--chakra-colors-fg-subtle)" }}>
+                  <span className="pv-gitlog__tcount" style={{ marginLeft: "auto", color: "var(--chakra-colors-fg-subtle)" }}>
                     {r.count}
                   </span>
                 </div>
@@ -263,7 +263,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
               return (
                 <div key={r.key} {...common} aria-selected={selectedRef === r.key} data-tag={r.tag.name} title={[r.tag.name, r.tag.subject].filter(Boolean).join("\n")} onClick={() => (setCursor(i), pickRow(r))}>
                   <IconTag size={11} />
-                  <span className="rae-gitlog__tname">{r.tag.name}</span>
+                  <span className="pv-gitlog__tname">{r.tag.name}</span>
                 </div>
               );
             const b = r.branch;
@@ -280,15 +280,15 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
                 onClick={() => (setCursor(i), pickRow(r))}
                 onDoubleClick={() => showBranchChanges(b)}
               >
-                <button type="button" className="rae-gitlog__star" aria-label={r.favourite ? "Remove from favourites" : "Add to favourites"} aria-pressed={r.favourite} onClick={(e) => (e.stopPropagation(), toggleFavourite(r.key))} style={{ all: "unset", cursor: "pointer", display: "inline-flex", opacity: r.favourite ? 1 : 0.25 }}>
+                <button type="button" className="pv-gitlog__star" aria-label={r.favourite ? "Remove from favourites" : "Add to favourites"} aria-pressed={r.favourite} onClick={(e) => (e.stopPropagation(), toggleFavourite(r.key))} style={{ all: "unset", cursor: "pointer", display: "inline-flex", opacity: r.favourite ? 1 : 0.25 }}>
                   <IconStar size={11} fill={r.favourite ? "currentColor" : "none"} />
                 </button>
-                <span className="rae-gitlog__tname">{r.label}</span>
-                {b.current && <span className="rae-gitlog__tcount" style={{ color: "var(--chakra-colors-fg-subtle)" }}>HEAD</span>}
+                <span className="pv-gitlog__tname">{r.label}</span>
+                {b.current && <span className="pv-gitlog__tcount" style={{ color: "var(--chakra-colors-fg-subtle)" }}>HEAD</span>}
                 {r.request && <RequestChip r={r.request} differs={!!r.request.sha && r.request.sha !== b.sha} />}
                 <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4 }}>
                   {counters(b, base).map((c) => (
-                    <span key={c.text} className="rae-gitlog__tcount" data-dir={c.dir}>
+                    <span key={c.text} className="pv-gitlog__tcount" data-dir={c.dir}>
                       {c.text}
                     </span>
                   ))}
@@ -298,14 +298,14 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
           })}
           <div style={{ height: win.bottom }} />
           {noMatch && (
-            <p className="rae-gitlog__empty" data-empty="">
+            <p className="pv-gitlog__empty" data-empty="">
               No branch or tag matches “{text}”
             </p>
           )}
         </div>
       </div>
       {selectedBranch && flow && !flow.error && (flow.forkPoint || flow.mergedBy || flow.inBase) && (
-        <div className="rae-gitlog__flow" data-flow={selectedBranch.name}>
+        <div className="pv-gitlog__flow" data-flow={selectedBranch.name}>
           <FlowLine f={flow} base={flow.base ?? base} />
         </div>
       )}
@@ -315,7 +315,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
 
 function FlowLine({ f, base }: { f: { forkPoint?: { sha: string; authorDate: string }; mergedBy?: { sha: string; authorDate: string }; inBase?: true }; base?: string }) {
   const link = (sha: string) => (
-    <button type="button" className="rae-gitlog__link" data-menu="" onClick={() => void goToCommit(sha)} onContextMenu={(e) => openMenu(e, shaLinkMenu(sha))}>
+    <button type="button" className="pv-gitlog__link" data-menu="" onClick={() => void goToCommit(sha)} onContextMenu={(e) => openMenu(e, shaLinkMenu(sha))}>
       {shortSha(sha)}
     </button>
   );

@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 /*
- * The live preview's page script, served by the proxy as `(${raePreviewHook})()` in a <script> it puts
+ * The live preview's page script, served by the proxy as `(${pvPreviewHook})()` in a <script> it puts
  * first in <head>, so it runs before React. Self-contained on purpose (it's sent as its source text):
  * no imports, no outside names, nothing a compiler would add helpers for.
  *
  * It installs React's DevTools hook (or wraps one already there), and after each commit lists the
  * component instances on screen — client components by their fibers, server components by React's
  * `_debugInfo` — each with the stack frame where its JSX was written. The frames go to the proxy
- * (`/__rae_preview/resolve`: source maps) and the list to the viewer (postMessage to the parent). The
+ * (`/__pv_preview/resolve`: source maps) and the list to the viewer (postMessage to the parent). The
  * viewer answers with the instances to mark; this script draws those marks over the page (a shadow
  * root, pointer-events off), and in inspect mode turns a click into a pick. `viewers`: the origins
  * allowed to talk to it (the proxy puts them in): messages from anyone else are ignored.
@@ -15,10 +15,10 @@
  * Lazy components (React.lazy, next/dynamic, a route's chunks) are simply there once they've
  * rendered: each commit lists what's on screen again.
  */
-export function raePreviewHook(viewers: string[]): void {
+export function pvPreviewHook(viewers: string[]): void {
   const w = window as unknown as Record<string, any>;
-  if (w.__raePreview || window.parent === window) return;
-  w.__raePreview = true;
+  if (w.__pvPreview || window.parent === window) return;
+  w.__pvPreview = true;
 
   // The page runs on another site than the viewer framing it: Chromium drops cookies that aren't
   // SameSite=None there (Lax is the default). The proxy rewrites the server's (previewCookie in
@@ -83,7 +83,7 @@ export function raePreviewHook(viewers: string[]): void {
 
   // only the viewers that started the proxy hear from this page, and only they are listened to
   const post = (msg: Record<string, unknown>) => {
-    for (const origin of viewers) window.parent.postMessage({ rae: "preview", ...msg }, origin);
+    for (const origin of viewers) window.parent.postMessage({ pv: "preview", ...msg }, origin);
   };
 
   // ── React's DevTools hook ────────────────────────────────────────────────────────────────────────
@@ -417,7 +417,7 @@ export function raePreviewHook(viewers: string[]): void {
     const frames = [...new Set([...insts.values()].map((i) => i.frame).filter((f): f is string => !!f && !siteCache.has(f)))];
     if (frames.length) {
       try {
-        const res = await fetch("/__rae_preview/resolve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frames }) });
+        const res = await fetch("/__pv_preview/resolve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frames }) });
         const sites = (await res.json()) as unknown[];
         frames.forEach((f, i) => siteCache.set(f, sites[i] ?? null));
       } catch {
@@ -476,7 +476,7 @@ export function raePreviewHook(viewers: string[]): void {
   };
 
   // ── the overlay ──────────────────────────────────────────────────────────────────────────────────
-  const host = document.createElement("rae-preview-overlay");
+  const host = document.createElement("pv-preview-overlay");
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `<style>
     :host { all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; }
@@ -758,7 +758,7 @@ export function raePreviewHook(viewers: string[]): void {
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !viewers.includes(e.origin)) return;
     const m = e.data;
-    if (!m || m.rae !== "preview") return;
+    if (!m || m.pv !== "preview") return;
     if (m.type === "marks") {
       const list = Array.isArray(m.marks) ? (m.marks as { id: unknown; label: unknown; change: unknown }[]) : [];
       marks = new Map(
@@ -835,7 +835,7 @@ export function raePreviewHook(viewers: string[]): void {
       history.go(m.go === -1 ? -1 : 1);
     } else if (m.type === "clear") {
       // "Clear cookies and storage": the proxy expires every cookie the page sends (HttpOnly too), then this page's own
-      void fetch("/__rae_preview/clear", { method: "POST", credentials: "same-origin" })
+      void fetch("/__pv_preview/clear", { method: "POST", credentials: "same-origin" })
         .catch(() => undefined)
         .finally(() => {
           try {

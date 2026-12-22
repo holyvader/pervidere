@@ -1,6 +1,6 @@
-import { ActionIconButton, Box, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@rae/design-system";
-import { IconPanelClose, IconPanelOpen } from "@rae/design-system/icons";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import { ActionIconButton, Box, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
+import { IconPanelClose, IconPanelOpen } from "@pervidere/design-system/icons";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { type PointerEvent as ReactPointerEvent, useCallback, useMemo, useRef } from "react";
 import type { TreeNode } from "../graph/tree.ts";
 import { changeOf } from "../lib/diff.ts";
@@ -112,7 +112,7 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               </Text>
               <ActionIconButton label="Hide the project tree" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => setTreeOpen(false)} />
             </Flex>
-            <Flex direction="column" flex="1" minH="0" className="rae-filetree">
+            <Flex direction="column" flex="1" minH="0" className="pv-filetree">
               <ElementTree mode="browse" onActivate={open} drawn={drawn} selectedId={node.id} inputRef={filterRef} placeholder="Filter files…" keep={keep} />
             </Flex>
             <Flex align="center" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" title="Assets (images, styles…), missing files and libraries: their code can't be shown here">
@@ -147,7 +147,7 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               const cmName = view && at !== null ? nameAt(view.state, at) : undefined;
               const row = cmLine ? cm : t.closest<HTMLElement>("[data-line], tr[data-type]");
               const line = cmLine?.number ?? (Number(row?.dataset.line ?? row?.dataset.b) || undefined);
-              const text = cmLine?.text ?? row?.querySelector(".rae-code, .rae-cdiff__code")?.textContent ?? "";
+              const text = cmLine?.text ?? row?.querySelector(".pv-code, .pv-cdiff__code")?.textContent ?? "";
               const goDecl = async () => {
                 if (!view || !cmName) return;
                 const { line: l, col } = lineCol(view.state.doc, cmName.from);
@@ -217,7 +217,7 @@ function TreeSash({ width, onWidth, onHide }: { width: number; onWidth: (w: numb
   };
   return (
     <div
-      className="rae-codedlg__sash"
+      className="pv-codedlg__sash"
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize the project tree"

@@ -1,5 +1,5 @@
-import { ActionIconButton } from "@rae/design-system";
-import { IconChevronDown, IconChevronUp, IconClose } from "@rae/design-system/icons";
+import { ActionIconButton } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronUp, IconClose } from "@pervidere/design-system/icons";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import "./findBar.css";
 
@@ -51,10 +51,10 @@ export function FindBar({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [inputRef]);
   return (
-    <div className="rae-find" data-place={place} role="search">
+    <div className="pv-find" data-place={place} role="search">
       <input
         ref={inputRef}
-        className="rae-find__input"
+        className="pv-find__input"
         value={query}
         placeholder={placeholder}
         aria-label={placeholder}
@@ -71,7 +71,7 @@ export function FindBar({
           }
         }}
       />
-      <span className="rae-find__count" aria-live="polite">
+      <span className="pv-find__count" aria-live="polite">
         {query ? (count ? `${(at ?? 0) + 1} of ${count}` : "No matches") : ""}
       </span>
       <ActionIconButton label="Previous match (⇧ Enter)" icon={<IconChevronUp />} size="2xs" disabled={!count} onClick={() => onStep(-1)} />

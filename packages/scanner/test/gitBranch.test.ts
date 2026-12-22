@@ -8,7 +8,7 @@ import type { ThreadsCtx } from "../src/threads.ts";
 
 /* A plugin's Create branch (spec F5.1–F5.3, review A7) and the branch ↔ ticket link (design F5.7). */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-branch-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-branch-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const g = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
 let n = 0;

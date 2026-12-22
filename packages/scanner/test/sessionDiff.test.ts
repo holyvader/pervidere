@@ -12,7 +12,7 @@ const put = (dir: string, file: string, text: string) => writeFileSync(join(dir,
 const component = (name: string, body = `<p>${name}</p>`) => `export function ${name}() {\n  return ${body};\n}\n`;
 
 beforeAll(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), "rae-session-")));
+  root = realpathSync(mkdtempSync(join(tmpdir(), "pv-session-")));
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 

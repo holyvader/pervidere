@@ -1,4 +1,4 @@
-import { Button, HStack, Input, Modal, Text, VStack } from "@rae/design-system";
+import { Button, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
 import { useEffect, useRef, useState } from "react";
 import { baseName, cancelFileAsk, confirmFileAsk, type FileAsk, useFileAsk } from "../lib/fileOps.ts";
 

@@ -1,5 +1,5 @@
 /*
- * The fake Jira Cloud world (Jira spec F0, review A9, A10, A15), behind RAE_FAKE_NET=1 like the fake
+ * The fake Jira Cloud world (Jira spec F0, review A9, A10, A15), behind PERVIDERE_FAKE_NET=1 like the fake
  * Linear (fakeNet.ts). Sites: acme.atlassian.net (the site), moved.atlassian.net (every request →
  * 302), nosite.atlassian.net (404 text/html), inside.atlassian.net (resolves to 10.0.0.7: refused
  * before transport). The fake decodes the Basic header itself and logs only which known token it

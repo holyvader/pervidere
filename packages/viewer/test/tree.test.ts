@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { buildTree, changesTree, openKeys, type TreeNode } from "../src/graph/tree.ts";
 import { branchOptions } from "../src/lib/branches.ts";
 

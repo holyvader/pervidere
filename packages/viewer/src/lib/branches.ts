@@ -1,5 +1,5 @@
-import type { SelectOption } from "@rae/design-system";
-import type { GitOverview, GitRepo } from "@rae/schema";
+import type { SelectOption } from "@pervidere/design-system";
+import type { GitOverview, GitRepo } from "@pervidere/schema";
 
 /** A branch name's kind of work: `feat/login` → `feat/`, `origin/fix/x` → `fix/` (none for `main`). */
 export const branchPrefix = (name: string, remote?: boolean): string | undefined => {

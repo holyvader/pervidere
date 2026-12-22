@@ -1,7 +1,7 @@
-import type { GraphNode } from "@rae/schema";
-import { ProgressBar } from "@rae/design-system";
-import { IconCode, IconCoverage, IconDebug, IconPlay } from "@rae/design-system/icons";
-import { type CoverageCounts, pct } from "@rae/schema/coverage";
+import type { GraphNode } from "@pervidere/schema";
+import { ProgressBar } from "@pervidere/design-system";
+import { IconCode, IconCoverage, IconDebug, IconPlay } from "@pervidere/design-system/icons";
+import { type CoverageCounts, pct } from "@pervidere/schema/coverage";
 import { useMemo } from "react";
 import { ago, rowFor, sourceFor, useCoverage, useFileCoverage } from "../../lib/coverage.ts";
 import { coverageLine, elementCoverage, folderCov, isFileLike } from "../../lib/coverageLens.ts";
@@ -33,7 +33,7 @@ export function DetailsCoverage({ node }: { node: GraphNode }) {
   if (!measured && !tests.length) return null;
   return (
     <Section title="Tests & coverage">
-      <div className="rae-covdetails" data-menu="" tabIndex={-1} aria-label="Tests & coverage" onContextMenu={(e) => openMenu(e, () => detailsCoverageMenu(file, node.id), "Tests & coverage")}>
+      <div className="pv-covdetails" data-menu="" tabIndex={-1} aria-label="Tests & coverage" onContextMenu={(e) => openMenu(e, () => detailsCoverageMenu(file, node.id), "Tests & coverage")}>
         {tests.length > 0 && <DetailsTests file={file} />}
         {measured && <DetailsNumbers node={node} />}
       </div>
@@ -50,31 +50,31 @@ function DetailsTests({ file }: { file: string }) {
   const pkg = tests[0] ? packageOfFile(info, tests[0]) : undefined;
   const files = tests.map((t) => t.file);
   return (
-    <div className="rae-covdetails__tests">
-      <div className="rae-covdetails__head">{links[0]?.by === "import" ? "Tested by" : "Tests"}</div>
-      <ul className="rae-covdetails__links">
+    <div className="pv-covdetails__tests">
+      <div className="pv-covdetails__head">{links[0]?.by === "import" ? "Tested by" : "Tests"}</div>
+      <ul className="pv-covdetails__links">
         {tests.map((t) => {
           const st = fileView(t, c).status;
           return (
             <li key={t.file}>
-              <button type="button" className="rae-covdetails__link" data-menu="" title={t.file} onClick={() => openInCode(t.file)} onContextMenu={(e) => openMenu(e, () => popoverRowMenu(t), base(t.file))}>
+              <button type="button" className="pv-covdetails__link" data-menu="" title={t.file} onClick={() => openInCode(t.file)} onContextMenu={(e) => openMenu(e, () => popoverRowMenu(t), base(t.file))}>
                 {base(t.file)}
               </button>
-              <span className="rae-covdetails__dim" data-st={st}>
+              <span className="pv-covdetails__dim" data-st={st}>
                 {STATUS_WORD[st]}
               </span>
             </li>
           );
         })}
       </ul>
-      <div className="rae-covdetails__actions">
-        <button type="button" className="rae-testbar__btn" data-act="details-run" disabled={busy || !pkg || !canRunPackage(pkg.dir)} onClick={() => void runFiles(files)}>
+      <div className="pv-covdetails__actions">
+        <button type="button" className="pv-testbar__btn" data-act="details-run" disabled={busy || !pkg || !canRunPackage(pkg.dir)} onClick={() => void runFiles(files)}>
           <IconPlay size={12} /> Run
         </button>
-        <button type="button" className="rae-testbar__btn" data-act="details-debug" disabled={busy || !pkg || !canDebugPackage(pkg.dir)} onClick={() => void runFiles(files, "debug")}>
+        <button type="button" className="pv-testbar__btn" data-act="details-debug" disabled={busy || !pkg || !canDebugPackage(pkg.dir)} onClick={() => void runFiles(files, "debug")}>
           <IconDebug size={12} /> Debug
         </button>
-        <button type="button" className="rae-testbar__btn" data-act="details-coverage" disabled={busy || !pkg || !canCoverPackage(pkg.dir)} onClick={() => void runFiles(files, "coverage")}>
+        <button type="button" className="pv-testbar__btn" data-act="details-coverage" disabled={busy || !pkg || !canCoverPackage(pkg.dir)} onClick={() => void runFiles(files, "coverage")}>
           <IconCoverage size={12} /> Coverage
         </button>
       </div>
@@ -85,9 +85,9 @@ function DetailsTests({ file }: { file: string }) {
 function Meter({ label, c, file }: { label: string; c: CoverageCounts; file: string }) {
   const text = `${label} ${countsText(c)}`;
   return (
-    <div className="rae-covdetails__row" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => detailsRowMenu(text, file), label))}>
-      <span className="rae-covdetails__label">{label}</span>
-      <span className="rae-covdetails__value">{countsText(c)}</span>
+    <div className="pv-covdetails__row" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => detailsRowMenu(text, file), label))}>
+      <span className="pv-covdetails__label">{label}</span>
+      <span className="pv-covdetails__value">{countsText(c)}</span>
       <ProgressBar value={pct(c) ?? 0} colorPalette="coverage.covered" label={text} />
     </div>
   );
@@ -103,34 +103,34 @@ function DetailsNumbers({ node }: { node: GraphNode }) {
   const fileLike = isFileLike(node);
   const range = useMemo<[number, number] | undefined>(() => (!fileLike && node.loc ? [node.loc.line, node.endLine ?? node.loc.line] : undefined), [fileLike, node.loc, node.endLine]);
   if (!row) return null;
-  if (!cov) return <div className="rae-covdetails__dim">{fc === undefined ? "Reading coverage…" : "No statements of its own in this run."}</div>;
+  if (!cov) return <div className="pv-covdetails__dim">{fc === undefined ? "Reading coverage…" : "No statements of its own in this run."}</div>;
   const t = cov.totals;
   const extra = cov.entered !== undefined ? `Entered ${cov.entered}×` : undefined;
   return (
-    <div className="rae-covdetails__numbers">
-      <div className="rae-covdetails__head">Coverage</div>
+    <div className="pv-covdetails__numbers">
+      <div className="pv-covdetails__head">Coverage</div>
       <Meter label="Statements" c={t.statements} file={node.filePath} />
-      {t.branches ? <Meter label="Branches" c={t.branches} file={node.filePath} /> : <div className="rae-covdetails__dim">Branches: not reported by bun</div>}
+      {t.branches ? <Meter label="Branches" c={t.branches} file={node.filePath} /> : <div className="pv-covdetails__dim">Branches: not reported by bun</div>}
       {extra ? (
-        <div className="rae-covdetails__row" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => detailsRowMenu(extra, node.filePath), "Entered"))}>
-          <span className="rae-covdetails__label">{extra}</span>
+        <div className="pv-covdetails__row" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => detailsRowMenu(extra, node.filePath), "Entered"))}>
+          <span className="pv-covdetails__label">{extra}</span>
         </div>
       ) : (
         <Meter label="Functions" c={t.functions} file={node.filePath} />
       )}
       {src && (
-        <div className="rae-covdetails__dim">
+        <div className="pv-covdetails__dim">
           {src.snapshot.scope.label.startsWith("from ") ? src.snapshot.scope.label : `from ${src.snapshot.scope.label}`} · {ago(src.snapshot.at, now)}
           {cov.stale || fc?.stale ? " · partly from before your edits" : ""}
         </div>
       )}
       {fc && (
         <>
-          <div className="rae-covdetails__head">What's missing</div>
+          <div className="pv-covdetails__head">What's missing</div>
           <MissingList file={node.filePath} fc={fc} range={range} go={(line) => openInCode(node.filePath, line)} inline />
         </>
       )}
-      <button type="button" className="rae-covdetails__lens" onClick={() => openWithLens(node.id)}>
+      <button type="button" className="pv-covdetails__lens" onClick={() => openWithLens(node.id)}>
         <IconCode size={12} /> Show in Code with the lens
       </button>
     </div>
@@ -145,7 +145,7 @@ export function FolderCoverage({ path }: { path: string }) {
   const t = cov.totals;
   return (
     <Section title="Coverage">
-      <div className="rae-covdetails" data-menu="" tabIndex={-1} aria-label="Coverage" onContextMenu={(e) => openMenu(e, () => detailsRowMenu(`${path}: ${coverageLine(cov)}`, path), "Coverage")}>
+      <div className="pv-covdetails" data-menu="" tabIndex={-1} aria-label="Coverage" onContextMenu={(e) => openMenu(e, () => detailsRowMenu(`${path}: ${coverageLine(cov)}`, path), "Coverage")}>
         <Meter label="Statements" c={t.statements} file={path} />
         {t.branches && <Meter label="Branches" c={t.branches} file={path} />}
         <Meter label="Functions" c={t.functions} file={path} />

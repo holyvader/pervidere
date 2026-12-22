@@ -1,4 +1,4 @@
-import { IconCode, IconCodeDiff, IconPlus, IconRemove } from "@rae/design-system/icons";
+import { IconCode, IconCodeDiff, IconPlus, IconRemove } from "@pervidere/design-system/icons";
 import type { MouseEvent, ReactNode } from "react";
 import { undrawnDeclarations } from "../../graph/drawn.ts";
 import { CHANGE_WORD } from "../../lib/diff.ts";
@@ -11,7 +11,7 @@ function IconBtn({ label, icon, onClick, disabled }: { label: string; icon: Reac
   return (
     <button
       type="button"
-      className="rae-icon-btn nodrag nopan"
+      className="pv-icon-btn nodrag nopan"
       title={label}
       aria-label={label}
       disabled={disabled}
@@ -29,7 +29,7 @@ const I = 12;
 
 /**
  * Code, code diff and remove: always shown, in a small tab on the node's top-right corner
- * (`.rae-tab`; a file's row has them at its right end, the tab would cover the row above). The
+ * (`.pv-tab`; a file's row has them at its right end, the tab would cover the row above). The
  * node's other actions are in the details panel (details/NodeActionBar.tsx, nodeActionList.tsx).
  */
 export function NodeTab({ data, frame, inline }: { data: ElementNodeData; frame?: boolean; inline?: boolean }) {
@@ -37,7 +37,7 @@ export function NodeTab({ data, frame, inline }: { data: ElementNodeData; frame?
   const { element, node, change } = data;
   const id = element.id;
   return (
-    <span className={`${inline ? "rae-actions rae-actions--pinned" : "rae-tab"} nodrag nopan`}>
+    <span className={`${inline ? "pv-actions pv-actions--pinned" : "pv-tab"} nodrag nopan`}>
       {node && hasCode(node) && <IconBtn label="Show the code" icon={<IconCode size={I} />} onClick={() => showCode(id)} />}
       {/* diff view on: what changed in its code (added: all new, removed: all gone) */}
       {node && change && hasCode(node) && <IconBtn label={`Show the code diff (${CHANGE_WORD[change].toLowerCase()} in this diff)`} icon={<IconCodeDiff size={I} />} onClick={() => showCodeDiff(id)} />}
@@ -59,7 +59,7 @@ export function ContainsButton({ data, label: text }: { data: ElementNodeData; l
   return (
     <button
       type="button"
-      className="rae-contains nodrag nopan"
+      className="pv-contains nodrag nopan"
       aria-label={label}
       title={label}
       onClick={(e) => {

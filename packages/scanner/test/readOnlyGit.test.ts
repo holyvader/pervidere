@@ -26,7 +26,7 @@ const fingerprint = async () =>
   ].join("\n--\n");
 
 beforeAll(async () => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-ro-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-ro-")));
   repo = join(tmp, "repo");
   trees = join(tmp, "trees");
   mkdirSync(join(repo, "src"), { recursive: true });

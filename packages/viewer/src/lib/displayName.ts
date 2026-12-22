@@ -1,4 +1,4 @@
-import type { GraphNode } from "@rae/schema";
+import type { GraphNode } from "@pervidere/schema";
 
 const INDEX_FILE = /^index\.[cm]?[jt]sx?$/;
 

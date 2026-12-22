@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { buildIndex } from "../src/graph/relations.ts";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { endpointEntries, endpointPaths, headlineEntries, routeRequestsEntries, stepOwnEntries } from "../src/components/views/endpointsMenu.tsx";
 import { requestsAreaEntries, requestsMarkdown } from "../src/components/explorer/routesRequestsMenu.tsx";
 import { allRouteEndpoints, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
@@ -17,7 +17,7 @@ import { allRouteEndpoints, methodTone, routeRequestRows, curlTemplate, endpoint
  */
 let s: Snapshot;
 beforeAll(async () => {
-  const dir = mkdtempSync(join(tmpdir(), "rae-endpoints-"));
+  const dir = mkdtempSync(join(tmpdir(), "pv-endpoints-"));
   cpSync(resolve(import.meta.dir, "../../fixtures/endpoints-app"), dir, { recursive: true, filter: (p) => !p.includes(".explorer") });
   s = await scan(dir, { cache: false, types: false, mergeSingleExport: false });
 });

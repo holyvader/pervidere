@@ -1,4 +1,4 @@
-import { chakra } from "@rae/design-system";
+import { chakra } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { showOnDiagram } from "../../lib/agent.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { mentionCopies, mentionTitle, youSteps } from "../src/components/plugins/mentionMenu.ts";
 
 /* The @mention menus in a Jira / Linear ticket (Bart 2026-12-16, design D). */

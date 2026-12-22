@@ -1,9 +1,9 @@
-import { ContextMenu } from "@rae/design-system";
-import { IconChevronRight, IconCopy, IconExternal, IconRoute } from "@rae/design-system/icons";
+import { ContextMenu } from "@pervidere/design-system";
+import { IconChevronRight, IconCopy, IconExternal, IconRoute } from "@pervidere/design-system/icons";
 import { openLocalPage } from "../../lib/openPage.ts";
 import { copyText, groups, showInSubmenu } from "../menus/elementMenu.tsx";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CHANGE_LETTER, changeOf } from "../../lib/diff.ts";
 import { type Crumb, type RouteContext, type RouteParam, resolveRoute } from "../../lib/preview.ts";
@@ -78,7 +78,7 @@ export function PreviewCrumbs({
     return (
       <button
         type="button"
-        className="rae-crumbs__item"
+        className="pv-crumbs__item"
         data-kind={c.kind}
         data-change={change}
         aria-current={c.id === shown ? "true" : undefined}
@@ -87,8 +87,8 @@ export function PreviewCrumbs({
         onContextMenu={(e) => openElementMenu(e, c.id)}
       >
         <NodeIcon node={node} size={12} />
-        <span className="rae-crumbs__label">{c.label}</span>
-        {change && change !== "removed" && <span className="rae-crumbs__change">{CHANGE_LETTER[change]}</span>}
+        <span className="pv-crumbs__label">{c.label}</span>
+        {change && change !== "removed" && <span className="pv-crumbs__change">{CHANGE_LETTER[change]}</span>}
       </button>
     );
   };
@@ -97,7 +97,7 @@ export function PreviewCrumbs({
   return (
     <>
       <div
-        className="rae-crumbs"
+        className="pv-crumbs"
         data-bar="route"
         role="navigation"
         aria-label="Route"
@@ -108,16 +108,16 @@ export function PreviewCrumbs({
       >
         {route?.route ? (
           <>
-            <button type="button" className="rae-crumbs__route" title={`Route ${route.route.url} — show its details`} onClick={() => onOpen(route.id)}>
+            <button type="button" className="pv-crumbs__route" title={`Route ${route.route.url} — show its details`} onClick={() => onOpen(route.id)}>
               <IconRoute size={13} aria-hidden />
-              <span className="rae-crumbs__url">{route.route.url}</span>
+              <span className="pv-crumbs__url">{route.route.url}</span>
             </button>
             {params.map((p) =>
               p.hidden ? (
                 <button
                   key={p.name}
                   type="button"
-                  className="rae-crumbs__param"
+                  className="pv-crumbs__param"
                   data-hidden={p.hidden}
                   title={`${p.name}: not in the URL, filled in by a proxy or middleware (${p.hidden === "set" ? "you declared it" : "inferred: no route takes the path as written"}). Click to ${p.value ? "change" : "set"} its value.`}
                   onClick={() => editParam(p)}
@@ -125,17 +125,17 @@ export function PreviewCrumbs({
                   {p.name} = {p.value || "?"}
                 </button>
               ) : (
-                <span key={p.name} className="rae-crumbs__param">
+                <span key={p.name} className="pv-crumbs__param">
                   {p.name} = {p.value || "∅"}
                 </span>
               ),
             )}
           </>
         ) : (
-          <span className="rae-crumbs__route" data-none="" title={hasRoutes ? "No route of this project serves this path" : "This project declares no routes"}>
+          <span className="pv-crumbs__route" data-none="" title={hasRoutes ? "No route of this project serves this path" : "This project declares no routes"}>
             <IconRoute size={13} aria-hidden />
-            <span className="rae-crumbs__url">{pathname}</span>
-            {hasRoutes && <span className="rae-crumbs__note">no route</span>}
+            <span className="pv-crumbs__url">{pathname}</span>
+            {hasRoutes && <span className="pv-crumbs__note">no route</span>}
           </span>
         )}
         {hasRoutes && (
@@ -170,18 +170,18 @@ export function PreviewCrumbs({
         }
       />
       {all.length > 0 && (
-        <div className="rae-crumbs" data-bar="crumbs" role="navigation" aria-label="Breadcrumb">
-          <ol className="rae-crumbs__list" ref={list} onScroll={(e) => e.currentTarget.toggleAttribute("data-cut", e.currentTarget.scrollLeft > 0)}>
+        <div className="pv-crumbs" data-bar="crumbs" role="navigation" aria-label="Breadcrumb">
+          <ol className="pv-crumbs__list" ref={list} onScroll={(e) => e.currentTarget.toggleAttribute("data-cut", e.currentTarget.scrollLeft > 0)}>
             {all.map((c, i) => (
               <Fragment key={c === "fold" ? "fold" : `${c.kind}:${c.id}:${i}`}>
                 {i > 0 && (
-                  <li className="rae-crumbs__chevron" aria-hidden>
+                  <li className="pv-crumbs__chevron" aria-hidden>
                     <IconChevronRight size={12} />
                   </li>
                 )}
                 <li>
                   {c === "fold" ? (
-                    <button type="button" className="rae-crumbs__item" title={elements.slice(KEEP_START, -KEEP_END).map((e) => e.label).join(" › ")} onClick={() => setUnfolded(chainKey)}>
+                    <button type="button" className="pv-crumbs__item" title={elements.slice(KEEP_START, -KEEP_END).map((e) => e.label).join(" › ")} onClick={() => setUnfolded(chainKey)}>
                       …
                     </button>
                   ) : (

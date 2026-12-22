@@ -1,4 +1,4 @@
-import type { GraphNode, HookUsage, JsxNode, NodeId, Snapshot } from "@rae/schema";
+import type { GraphNode, HookUsage, JsxNode, NodeId, Snapshot } from "@pervidere/schema";
 
 /** A React context a declaration reads: its name, and the project's hook it reads it through (if not directly). */
 export interface ContextRead {

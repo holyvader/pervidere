@@ -1,6 +1,6 @@
-import { ActionIconButton, EmptyState } from "@rae/design-system";
-import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@rae/design-system/icons";
-import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@rae/schema/tests";
+import { ActionIconButton, EmptyState } from "@pervidere/design-system";
+import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@pervidere/design-system/icons";
+import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@pervidere/schema/tests";
 import { useEffect, useMemo, useState } from "react";
 import { fetchSource } from "../../lib/api.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
@@ -49,17 +49,17 @@ export function TestsWorkspace() {
     { id: "coverage", label: "Coverage" },
   ];
   return (
-    <div className="rae-testsws" data-testid="tests-workspace">
+    <div className="pv-testsws" data-testid="tests-workspace">
       {/* the strip's gaps and the Copy button (R3): Result · Output │ Copy command line; data-menu: ⇧F10 on the button */}
-      <div className="rae-testsws__tabs" role="tablist" aria-label="Test detail" data-menu="" onContextMenu={menuOn(() => detailTabsMenu(tab, run?.command))}>
+      <div className="pv-testsws__tabs" role="tablist" aria-label="Test detail" data-menu="" onContextMenu={menuOn(() => detailTabsMenu(tab, run?.command))}>
         {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="rae-testsws__tab" onClick={() => setTestsTab(t.id)} onContextMenu={(e) => openMenu(e, () => tabMenu(t.id))}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="pv-testsws__tab" onClick={() => setTestsTab(t.id)} onContextMenu={(e) => openMenu(e, () => tabMenu(t.id))}>
             {t.label}
           </button>
         ))}
-        <span className="rae-tests__spacer" />
+        <span className="pv-tests__spacer" />
         {run && (
-          <span className="rae-testsws__cmd" title={run.command} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "copy-command", label: "Copy command line", onSelect: () => copyText(run.command, "the command line") }])}>
+          <span className="pv-testsws__cmd" title={run.command} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "copy-command", label: "Copy command line", onSelect: () => copyText(run.command, "the command line") }])}>
             {run.command}
           </span>
         )}
@@ -70,7 +70,7 @@ export function TestsWorkspace() {
       ) : tab === "coverage" ? (
         <CoverageTab />
       ) : (
-        <div className="rae-testsws__output">
+        <div className="pv-testsws__output">
           <RunLog
             log={output}
             label="Test output"
@@ -99,18 +99,18 @@ function ResultPane() {
   if (pkg) {
     const files = filesOf(info, pkg);
     return (
-      <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => packageMenu(pkg))}>
-        <div className="rae-testsws__title">{pkg.name ?? (pkg.dir || "project")}</div>
+      <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => packageMenu(pkg))}>
+        <div className="pv-testsws__title">{pkg.name ?? (pkg.dir || "project")}</div>
         <TestTable rows={files.map((f) => ({ key: `file:${f.file}`, name: f.file, status: fileView(f, c).status, ms: c.fileResults[f.file]?.durationMs }))} />
       </div>
     );
   }
   const empty = emptyCopy(info, c.run);
   return (
-    <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
+    <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
       <EmptyState title={empty.title} description={empty.description}>
         {empty.run && (
-          <button type="button" className="rae-tests__btn" data-act="empty-run" onClick={() => void runAll()}>
+          <button type="button" className="pv-tests__btn" data-act="empty-run" onClick={() => void runAll()}>
             <IconPlay size={13} /> Run
           </button>
         )}
@@ -121,7 +121,7 @@ function ResultPane() {
 
 function TestTable({ rows }: { rows: { key: string; name: string; status: ReturnType<typeof nodeStatus>; ms?: number }[] }) {
   return (
-    <table className="rae-testsws__table">
+    <table className="pv-testsws__table">
       <tbody>
         {rows.map((r) => (
           <tr
@@ -136,9 +136,9 @@ function TestTable({ rows }: { rows: { key: string; name: string; status: Return
             <td>
               <StatusIcon status={r.status} />
             </td>
-            <td className="rae-testsws__tname">{r.name}</td>
-            <td className="rae-tests__dim">{STATUS_WORD[r.status]}</td>
-            <td className="rae-tests__dur">{dur(r.ms)}</td>
+            <td className="pv-testsws__tname">{r.name}</td>
+            <td className="pv-tests__dim">{STATUS_WORD[r.status]}</td>
+            <td className="pv-tests__dur">{dur(r.ms)}</td>
           </tr>
         ))}
       </tbody>
@@ -150,18 +150,18 @@ function Actions({ file, node, result }: { file: TestFile; node?: TestNode; resu
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
   const why = busy ? "A run is in progress" : undefined;
   return (
-    <div className="rae-testsws__acts">
-      <button type="button" className="rae-tests__btn" data-act="detail-run" disabled={busy} title={why ?? "Run"} onClick={() => void (node ? runNodes([node.id]) : runFiles([file.file]))}>
+    <div className="pv-testsws__acts">
+      <button type="button" className="pv-tests__btn" data-act="detail-run" disabled={busy} title={why ?? "Run"} onClick={() => void (node ? runNodes([node.id]) : runFiles([file.file]))}>
         <IconPlay size={13} /> Run
       </button>
-      <button type="button" className="rae-tests__btn" data-act="detail-debug" disabled={busy || !canDebugPackage(file.package)} title={why ?? (canDebugPackage(file.package) ? "Debug: stops at your breakpoints" : (packageOfFile(useTests.getState().info, file)?.debugNote?.why ?? "This runner can't be debugged from here yet"))} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
+      <button type="button" className="pv-tests__btn" data-act="detail-debug" disabled={busy || !canDebugPackage(file.package)} title={why ?? (canDebugPackage(file.package) ? "Debug: stops at your breakpoints" : (packageOfFile(useTests.getState().info, file)?.debugNote?.why ?? "This runner can't be debugged from here yet"))} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
         <IconDebug size={13} /> Debug
       </button>
-      <button type="button" className="rae-tests__btn" data-act="open-test" onClick={() => openInCode(file.file, node?.line)}>
+      <button type="button" className="pv-tests__btn" data-act="open-test" onClick={() => openInCode(file.file, node?.line)}>
         <IconOpen size={13} /> Open test
       </button>
       {result?.status === "failed" && (
-        <button type="button" className="rae-tests__btn" data-act="ask-fix" onClick={() => askClaudeAbout(failureText(result))}>
+        <button type="button" className="pv-tests__btn" data-act="ask-fix" onClick={() => askClaudeAbout(failureText(result))}>
           <IconAgent size={13} /> Ask Claude to fix
         </button>
       )}
@@ -174,21 +174,21 @@ function NodeDetail({ file, node, c }: { file: TestFile; node: TestNode; c: RunC
   const result = c.results[node.id];
   const command = c.run?.command;
   return (
-    <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file, node, ...(result ? { result } : {}) }, command))}>
-      <div className="rae-testsws__crumbs">{crumbs(file.file, node.titles).join(" › ")} ›</div>
-      <div className="rae-testsws__head">
-        <span className="rae-testsws__title">{node.title}</span>
-        <span className="rae-testsws__status" data-st={status}>
+    <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file, node, ...(result ? { result } : {}) }, command))}>
+      <div className="pv-testsws__crumbs">{crumbs(file.file, node.titles).join(" › ")} ›</div>
+      <div className="pv-testsws__head">
+        <span className="pv-testsws__title">{node.title}</span>
+        <span className="pv-testsws__status" data-st={status}>
           <StatusIcon status={status} /> {STATUS_WORD[status][0]!.toUpperCase() + STATUS_WORD[status].slice(1)}
         </span>
-        {result?.durationMs !== undefined && <span className="rae-tests__dim">{dur(result.durationMs)}</span>}
+        {result?.durationMs !== undefined && <span className="pv-tests__dim">{dur(result.durationMs)}</span>}
       </div>
       <Actions file={file} node={node} {...(result ? { result } : {})} />
-      {status === "running" && <div className="rae-tests__dim">Running…</div>}
+      {status === "running" && <div className="pv-tests__dim">Running…</div>}
       {node.kind === "suite" || node.children?.length ? (
         <TestTable rows={(node.children ?? []).map((k) => ({ key: k.id, name: k.title, status: nodeStatus(k, file.file, c), ms: c.results[k.id]?.durationMs }))} />
       ) : status === "notrun" ? (
-        <div className="rae-tests__dim">Not run yet</div>
+        <div className="pv-tests__dim">Not run yet</div>
       ) : null}
       {result?.errors?.map((e, i) => <ErrorView key={i} e={e} />)}
     </div>
@@ -209,23 +209,23 @@ function FileDetail({ file, c }: { file: TestFile; c: RunCtx }) {
   };
   walk(fv.nodes, []);
   return (
-    <div className="rae-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file }, run?.command))}>
-      <div className="rae-testsws__head">
-        <span className="rae-testsws__title">{file.file.split("/").pop()}</span>
-        <span className="rae-testsws__status" data-st={fv.status}>
+    <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file }, run?.command))}>
+      <div className="pv-testsws__head">
+        <span className="pv-testsws__title">{file.file.split("/").pop()}</span>
+        <span className="pv-testsws__status" data-st={fv.status}>
           <StatusIcon status={fv.status} /> {STATUS_WORD[fv.status]}
         </span>
       </div>
       <Actions file={file} />
       {crashed && (
-        <div className="rae-testsws__crash">
+        <div className="pv-testsws__crash">
           {run!.note ?? "The run crashed"} ·{" "}
-          <button type="button" className="rae-tests__link" onClick={() => setTestsTab("output")}>
+          <button type="button" className="pv-tests__link" onClick={() => setTestsTab("output")}>
             Show output
           </button>
         </div>
       )}
-      {file.parseError && <div className="rae-testsws__msg">Couldn't read the tests in this file: {file.parseError}</div>}
+      {file.parseError && <div className="pv-testsws__msg">Couldn't read the tests in this file: {file.parseError}</div>}
       {fr?.errors?.map((e, i) => <ErrorView key={i} e={e} />)}
       {leaves.length > 0 && <TestTable rows={leaves} />}
     </div>
@@ -238,10 +238,10 @@ function ErrorView({ e }: { e: TestError }) {
   const other = e.frames.length - own.length;
   const [showOther, setShowOther] = useState(false);
   return (
-    <div className="rae-testsws__error">
-      <pre className="rae-testsws__msg">{e.message}</pre>
+    <div className="pv-testsws__error">
+      <pre className="pv-testsws__msg">{e.message}</pre>
       {(e.expected !== undefined || e.actual !== undefined) && (
-        <table className="rae-testsws__diff" data-menu="" tabIndex={-1} onContextMenu={(ev) => openMenu(ev, () => expectedMenu(e, selectedTextAt(ev.target)))}>
+        <table className="pv-testsws__diff" data-menu="" tabIndex={-1} onContextMenu={(ev) => openMenu(ev, () => expectedMenu(e, selectedTextAt(ev.target)))}>
           <thead>
             <tr>
               <th>Expected</th>
@@ -258,12 +258,12 @@ function ErrorView({ e }: { e: TestError }) {
           </tbody>
         </table>
       )}
-      {e.frames.length > 0 && <div className="rae-testsws__h">Stack</div>}
+      {e.frames.length > 0 && <div className="pv-testsws__h">Stack</div>}
       {(showOther ? e.frames : own).map((f, i) => (
         <FrameRow key={i} f={f} />
       ))}
       {other > 0 && (
-        <button type="button" className="rae-tests__link" onClick={() => setShowOther(!showOther)}>
+        <button type="button" className="pv-tests__link" onClick={() => setShowOther(!showOther)}>
           {showOther ? "▾" : "▸"} {other} {other === 1 ? "frame" : "frames"} in node_modules
         </button>
       )}
@@ -300,23 +300,23 @@ function FrameRow({ f }: { f: TestFrame }) {
   }, [open, root, f, text]);
   const toggle = () => f.own && setOpen(!open);
   return (
-    <div className="rae-testsws__frame" data-own={f.own || undefined}>
-      <div className="rae-testsws__frame-row" data-menu="" tabIndex={0} onClick={toggle} onKeyDown={(e) => e.key === "Enter" && toggle()} onContextMenu={(e) => openMenu(e, () => frameMenu(f, open, toggle))}>
-        <span className="rae-testsws__frame-at">
+    <div className="pv-testsws__frame" data-own={f.own || undefined}>
+      <div className="pv-testsws__frame-row" data-menu="" tabIndex={0} onClick={toggle} onKeyDown={(e) => e.key === "Enter" && toggle()} onContextMenu={(e) => openMenu(e, () => frameMenu(f, open, toggle))}>
+        <span className="pv-testsws__frame-at">
           {f.file}:{f.line}
-          {f.fn ? <span className="rae-tests__dim"> in {f.fn}</span> : null}
+          {f.fn ? <span className="pv-tests__dim"> in {f.fn}</span> : null}
         </span>
         {f.own && (
-          <button type="button" className="rae-tests__btn" data-act="open-at" onClick={(e) => (e.stopPropagation(), openInCode(f.file, f.line))}>
+          <button type="button" className="pv-tests__btn" data-act="open-at" onClick={(e) => (e.stopPropagation(), openInCode(f.file, f.line))}>
             Open at line
           </button>
         )}
       </div>
       {open && text !== undefined && (
-        <pre className="rae-testsws__snippet">
+        <pre className="pv-testsws__snippet">
           {snippet(text, f.line).map((l) => (
             <div key={l.n} data-at={l.at || undefined}>
-              <span className="rae-testsws__ln">{l.n}</span>
+              <span className="pv-testsws__ln">{l.n}</span>
               {l.text}
             </div>
           ))}

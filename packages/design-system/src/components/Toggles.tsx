@@ -179,7 +179,7 @@ export function SegmentedControl({
                   : undefined
             }
             // hover eases; the switch itself is instant
-            transition={on ? undefined : "background-color var(--rae-dur-hover, 100ms) ease, color var(--rae-dur-hover, 100ms) ease"}
+            transition={on ? undefined : "background-color var(--pv-dur-hover, 100ms) ease, color var(--pv-dur-hover, 100ms) ease"}
             _hover={on || o.disabled ? undefined : { color: tone ? `${tone}.fg` : "fg", bg: tone ? "blackAlpha.200" : "bg.emphasized" }}
             _disabled={{ opacity: 0.4, cursor: "default" }}
             _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "1px" }}

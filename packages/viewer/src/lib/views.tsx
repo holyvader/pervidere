@@ -1,4 +1,4 @@
-import { IconCode, IconInvokes, IconRenderTree, IconViewDiagram, IconViewPreview } from "@rae/design-system/icons";
+import { IconCode, IconInvokes, IconRenderTree, IconViewDiagram, IconViewPreview } from "@pervidere/design-system/icons";
 import type { ViewMode } from "../store.ts";
 
 /** The views, on ⌘1 – ⌘5 in this order: the file views (Code, Render tree, Call tree), then the Diagram and the Live preview. */

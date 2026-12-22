@@ -1,7 +1,7 @@
 /**
  * The Changes panel's Commit dialog end to end: a copy of packages/fixtures/react-app in a temp folder
  * as a git repo with a bare "origin" beside it (pushes stay on disk), three changed files, scanned,
- * and a dev server on PORT (default 5247) with RAE_FAKE_AGENT=1 (Write with Claude answers without
+ * and a dev server on PORT (default 5247) with PERVIDERE_FAKE_AGENT=1 (Write with Claude answers without
  * Claude). Right-clicks every place of the dialog (CLAUDE.md), writes the message with the fake,
  * unticks one file, Commit and push → the dialog closes, a notice says so, origin has the commit and
  * the unticked file is still changed; then Commit (no push) of the rest. Fails on any console error.
@@ -22,7 +22,7 @@ const keep = process.env.KEEP === "1";
 const ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Eve", GIT_AUTHOR_EMAIL: "eve@example.com", GIT_COMMITTER_NAME: "Eve", GIT_COMMITTER_EMAIL: "eve@example.com" };
 
 // ── Setup: the project, its origin, its scan, the server ─────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-commit-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-commit-e2e-")));
 const root = join(tmp, "app");
 const origin = join(tmp, "origin.git");
 cpSync(join(repo, "packages/fixtures/react-app"), root, { recursive: true, filter: (p) => !/node_modules|\.explorer/.test(p) });
@@ -42,7 +42,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), root, "--no-merg
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, ...ENV, RAE_FAKE_AGENT: "1", RAE_SNAPSHOTS: snapshots },
+  env: { ...process.env, ...ENV, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -81,7 +81,7 @@ const fail = (msg: string) => {
 };
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
-const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__rae.getState()), read) as Promise<T>;
+const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const menuItems = async (close = true) => {
   await page.getByRole("menu").first().waitFor({ timeout: 3000 });
   const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
@@ -99,9 +99,9 @@ const menuInDialog = () => page.locator('[role="dialog"] [role="menu"]').count()
 
 try {
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   check((await store<string>("s.snapshot?.rootDir")) === root, "the fixture project is open");
-  await page.evaluate(() => (window as any).__rae.getState().setTreeView("diff"));
+  await page.evaluate(() => (window as any).__pv.getState().setTreeView("diff"));
   const commitBtn = page.locator('[data-action="scm-commit"]');
   await commitBtn.waitFor({ timeout: 15000 });
   check((await page.locator('[data-action="scm-commit-push"]').count()) === 1, "the Changes panel has Commit and Commit and push");
@@ -120,7 +120,7 @@ try {
   check(rows.length === 3 && rows.includes("src/commitE2e.ts"), `the dialog lists the 3 changed files (${rows.join(", ")})`);
   check((await page.getByText("All files").count()) === 0, 'no "All files" switch');
   check((await page.locator('[data-action="commit-push"]').getAttribute("class"))!.length > 0, "Commit and push button there");
-  check(await page.locator(".rae-allch__file[data-path]").first().isVisible(), "the picked file's diff shows beside the list");
+  check(await page.locator(".pv-allch__file[data-path]").first().isVisible(), "the picked file's diff shows beside the list");
   const status = await page.locator("[data-commit-status]").innerText();
   check(/Write a commit message/.test(status), `with no message, the status says what's missing (${status})`);
   check(await page.locator('[data-action="commit"]').isDisabled(), "buttons are off until there's a message");
@@ -131,16 +131,16 @@ try {
   check((await menuInDialog()) === 1, "a file row's menu opens inside the dialog");
   const fileMenu = await menuItems();
   check(has(fileMenu, /^Show diff/) && has(fileMenu, /^Untick/) && has(fileMenu, /^Tick only this file/) && has(fileMenu, /^Copy/), `file row menu (${fileMenu.join(" · ")})`);
-  await page.locator(".rae-commit .rae-allch__folder").first().click({ button: "right" });
+  await page.locator(".pv-commit .pv-allch__folder").first().click({ button: "right" });
   const folderMenu = await menuItems();
   check(has(folderMenu, /^Tick these/) && has(folderMenu, /^Copy paths/), `folder menu (${folderMenu.join(" · ")})`);
-  await page.locator(".rae-commit__bar").click({ button: "right", position: { x: 200, y: 10 } });
+  await page.locator(".pv-commit__bar").click({ button: "right", position: { x: 200, y: 10 } });
   const barMenu = await menuItems();
   check(has(barMenu, /^Tick these 3/), `the list bar's menu (${barMenu.join(" · ")})`);
-  await page.locator(".rae-commit__msg-head").click({ button: "right", position: { x: 60, y: 8 } });
+  await page.locator(".pv-commit__msg-head").click({ button: "right", position: { x: 60, y: 8 } });
   const formMenu = await menuItems();
   check(has(formMenu, /^Commit/) && has(formMenu, /^Commit and push/) && has(formMenu, /^Write the message with Claude/) && has(formMenu, /git hooks/) && has(formMenu, /^Close/), `the window's menu (${formMenu.join(" · ")})`);
-  await page.locator(".rae-commit__diff tr[data-type]").first().click({ button: "right" });
+  await page.locator(".pv-commit__diff tr[data-type]").first().click({ button: "right" });
   const diffMenu = await menuItems();
   check(has(diffMenu, /^Copy line/), `a diff line's menu (${diffMenu.join(" · ")})`);
   // keyboard: ⇧F10 on a focused row
@@ -158,7 +158,7 @@ try {
 
   // untick the second changed file (it stays changed)
   const untick = rows.find((r) => r !== "src/commitE2e.ts")!;
-  await page.locator(".rae-commit__row", { has: page.locator(`[data-commit-file="${untick}"]`) }).locator("input[type=checkbox]").uncheck();
+  await page.locator(".pv-commit__row", { has: page.locator(`[data-commit-file="${untick}"]`) }).locator("input[type=checkbox]").uncheck();
   check((await page.locator('[data-action="commit"]').innerText()).includes("2 files"), "Commit says how many files are ticked");
   await shot("3-ready");
 

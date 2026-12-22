@@ -1,10 +1,10 @@
 import { forceLinting } from "@codemirror/lint";
 import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@rae/design-system";
-import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@rae/design-system/icons";
+import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
+import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@pervidere/design-system/icons";
 import { selectAll } from "@codemirror/commands";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchSource } from "../../lib/api.ts";
@@ -147,7 +147,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const marks = useDiffMarks(snapshot, file, loaded?.text);
   const sticky = useEditorPrefs((p) => p.stickyScroll);
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
-  // a plugin language on or off: `data-rae-lang` follows (F5), and whether the file edits
+  // a plugin language on or off: `data-pv-lang` follows (F5), and whether the file edits
   useLanguagesVersion();
   // (a file with no language here, `.gitignore` or YAML, edits as plain text; a binary one shows no text)
   const editable = checkerAnswers(snapshot);
@@ -219,7 +219,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const view = viewRef.current;
     if (!view || !focused || !shown()) return;
     session.current = { view, key: skey };
-    if (import.meta.env.DEV) (window as unknown as { __raeEditor?: EditorView }).__raeEditor = view;
+    if (import.meta.env.DEV) (window as unknown as { __pvEditor?: EditorView }).__pvEditor = view;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
   }, [focused, skey, loaded]);
 
@@ -540,12 +540,12 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
             : undefined
     : undefined;
   return (
-    <div className="rae-codev__code" data-rae-lang={editorLanguage(file)} data-readonly={!editable || undefined} aria-label={`Code of ${file}`}>
-      <div ref={host} className="rae-codev__cm" hidden={!!note} />
+    <div className="pv-codev__code" data-pv-lang={editorLanguage(file)} data-readonly={!editable || undefined} aria-label={`Code of ${file}`}>
+      <div ref={host} className="pv-codev__cm" hidden={!!note} />
       {!note && sticky && <StickyScroll viewRef={viewRef} snapshot={snapshot} file={file} />}
-      {note && <div className="rae-codev__note">{note}</div>}
+      {note && <div className="pv-codev__note">{note}</div>}
       {loaded?.truncated && (
-        <div className="rae-codev__note">
+        <div className="pv-codev__note">
           <ReadOnlyBadge why={TOO_LONG} /> The file is longer than shown here.
         </div>
       )}
@@ -683,32 +683,32 @@ function PeekBox({ peek, snapshot, rev }: { peek: CodePeek; snapshot: Snapshot; 
   const from = Math.max(1, target.line - PEEK_BEFORE);
   const shown = lines.slice(from - 1, from - 1 + PEEK_LINES);
   return (
-    <div className="rae-codev__peek">
-      <div className="rae-codev__peek-bar">
+    <div className="pv-codev__peek">
+      <div className="pv-codev__peek-bar">
         <b>{peek.name}</b>
-        <span className="rae-codev__tab-dir">
+        <span className="pv-codev__tab-dir">
           {target.file}:{target.line}
         </span>
-        <span className="rae-rtree__tools-gap" />
-        <button type="button" className="rae-codev__peek-open" onClick={() => (closePeek(), openCode({ file: target.file, line: target.line, col: target.col, endCol: target.endCol, name: peek.name }))}>
+        <span className="pv-rtree__tools-gap" />
+        <button type="button" className="pv-codev__peek-open" onClick={() => (closePeek(), openCode({ file: target.file, line: target.line, col: target.col, endCol: target.endCol, name: peek.name }))}>
           Open
         </button>
         <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" onClick={closePeek} />
       </div>
       {!loaded ? (
-        <div className="rae-codev__note">
+        <div className="pv-codev__note">
           <Spinner size="xs" /> Reading {target.file}…
         </div>
       ) : (
-        <div className="rae-codev__peek-code">
+        <div className="pv-codev__peek-code">
           {shown.map((toks, i) => (
-            <div key={i} className="rae-code-view__line" data-at={from + i === target.line || undefined}>
-              <span className="rae-code-view__no" aria-hidden>
+            <div key={i} className="pv-code-view__line" data-at={from + i === target.line || undefined}>
+              <span className="pv-code-view__no" aria-hidden>
                 {from + i}
               </span>
-              <span className="rae-code">
+              <span className="pv-code">
                 {toks.map((t, j) => (
-                  <span key={j} className={`rae-tok--${t.k}`}>
+                  <span key={j} className={`pv-tok--${t.k}`}>
                     {t.t}
                   </span>
                 ))}
@@ -775,7 +775,7 @@ function StickyScroll({ viewRef, snapshot, file }: { viewRef: { current: EditorV
   return (
     <button
       type="button"
-      className="rae-codev__sticky"
+      className="pv-codev__sticky"
       title="Go to the start of this declaration"
       onClick={() => {
         const view = viewRef.current;
@@ -785,10 +785,10 @@ function StickyScroll({ viewRef, snapshot, file }: { viewRef: { current: EditorV
         view.focus();
       }}
     >
-      <span className="rae-codev__sticky-no" style={{ width: pinned.gutter, paddingRight: pinned.numPad }}>
+      <span className="pv-codev__sticky-no" style={{ width: pinned.gutter, paddingRight: pinned.numPad }}>
         {pinned.line}
       </span>
-      <span className="rae-codev__sticky-text" style={{ paddingLeft: pinned.indent }}>
+      <span className="pv-codev__sticky-text" style={{ paddingLeft: pinned.indent }}>
         {pinned.text}
       </span>
     </button>

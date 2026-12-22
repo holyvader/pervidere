@@ -1,5 +1,5 @@
 import type { ElementCov } from "../../lib/coverageLens.ts";
-import type { ChangeKind, GraphNode } from "@rae/schema";
+import type { ChangeKind, GraphNode } from "@pervidere/schema";
 import type { Node } from "@xyflow/react";
 import type { DrawnElement } from "../../graph/drawn.ts";
 
@@ -51,7 +51,7 @@ export type FrameFlowNode = Node<ElementNodeData, "frame">;
 export type ElementFlowNode = CardFlowNode | FrameFlowNode;
 
 /** CSS class of a frame's drag handle (its header). */
-export const FRAME_HANDLE = "rae-frame-handle";
+export const FRAME_HANDLE = "pv-frame-handle";
 
 /** Handles only anchor edges: invisible and not interactive (the diagram can't be connected by hand). */
 export const HIDDEN_HANDLE = { opacity: 0, pointerEvents: "none", width: 1, height: 1, minWidth: 0, minHeight: 0, border: 0 } as const;

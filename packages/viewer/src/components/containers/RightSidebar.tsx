@@ -1,4 +1,4 @@
-import { Panel, PANEL_STRIP } from "@rae/design-system";
+import { Panel, PANEL_STRIP } from "@pervidere/design-system";
 import { useRef } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/plugins.ts";
@@ -46,8 +46,8 @@ export function RightSidebar() {
 function Split({ pair, ratio }: { pair: [ViewId, ViewId]; ratio: number }) {
   const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="rae-split" ref={box} data-split="">
-      <div className="rae-split__half" style={{ flex: `${ratio} 1 0` }} data-half="top">
+    <div className="pv-split" ref={box} data-split="">
+      <div className="pv-split__half" style={{ flex: `${ratio} 1 0` }} data-half="top">
         <HostedView key={pair[0]} id={pair[0]} container="right" half={0} />
       </div>
       <div
@@ -59,7 +59,7 @@ function Split({ pair, ratio }: { pair: [ViewId, ViewId]; ratio: number }) {
         aria-valuemax={85}
         tabIndex={0}
         data-menu=""
-        className="rae-split__sash"
+        className="pv-split__sash"
         onPointerDown={(e) => {
           e.preventDefault();
           const el = e.currentTarget;
@@ -89,7 +89,7 @@ function Split({ pair, ratio }: { pair: [ViewId, ViewId]; ratio: number }) {
         }}
         onContextMenu={(e) => openMenu(e, sashMenu(), "Split views")}
       />
-      <div className="rae-split__half" style={{ flex: `${1 - ratio} 1 0` }} data-half="bottom">
+      <div className="pv-split__half" style={{ flex: `${1 - ratio} 1 0` }} data-half="bottom">
         <HostedView key={pair[1]} id={pair[1]} container="right" half={1} />
       </div>
     </div>
@@ -106,7 +106,7 @@ function RightRail() {
   const shown = content ? ("split" in content ? content.split : [content.view]) : [];
   return (
     <div
-      className="rae-rail"
+      className="pv-rail"
       role="tablist"
       aria-orientation="vertical"
       aria-label="Right sidebar"
@@ -115,12 +115,12 @@ function RightRail() {
       {...viewDropProps("right")}
     >
       {views.map((v) => (
-        <div key={v.id} className="rae-rail__item" data-active={shown.includes(v.id) || undefined}>
+        <div key={v.id} className="pv-rail__item" data-active={shown.includes(v.id) || undefined}>
           <button
             type="button"
             role="tab"
             aria-selected={shown.includes(v.id)}
-            className="rae-rail__btn"
+            className="pv-rail__btn"
             aria-label={`Show ${v.title}`}
             title={v.id === "claude" && running ? "Claude · working" : v.title}
             data-menu=""
@@ -137,11 +137,11 @@ function RightRail() {
           >
             <ViewIcon id={v.id} />
           </button>
-          {v.id === "claude" && running && <span className="rae-rail__dot" aria-label="working" />}
+          {v.id === "claude" && running && <span className="pv-rail__dot" aria-label="working" />}
         </div>
       ))}
       {/* the rest of the rail: a click unfolds the sidebar as it was */}
-      <div className="rae-rail__fill" onClick={() => useExplorer.getState().setDetailsOpen(true)} />
+      <div className="pv-rail__fill" onClick={() => useExplorer.getState().setDetailsOpen(true)} />
     </div>
   );
 }

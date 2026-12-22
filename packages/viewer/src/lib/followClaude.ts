@@ -1,4 +1,4 @@
-import type { AgentEvent, Snapshot } from "@rae/schema";
+import type { AgentEvent, Snapshot } from "@pervidere/schema";
 import { changeOf } from "./diff.ts";
 
 /*

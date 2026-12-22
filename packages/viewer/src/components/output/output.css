@@ -1,97 +1,97 @@
 /* Output events (LogEvents.tsx): the Scripts output's structured view and the Debug console's parsed logs. Theme tokens only. */
-.rae-log {
+.pv-log {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 4px 0 10px;
   font-family: var(--chakra-fonts-mono);
-  font-size: calc(12px * var(--rae-text-scale, 1));
+  font-size: calc(12px * var(--pv-text-scale, 1));
   line-height: 1.6;
   color: var(--chakra-colors-fg);
   user-select: text;
   outline: none;
 }
-.rae-log__more { padding: 4px 14px; color: var(--chakra-colors-fg-subtle); font-family: var(--chakra-fonts-body); font-size: calc(11.5px * var(--rae-text-scale, 1)); }
-.rae-log__empty { padding: 10px 14px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; }
-.rae-log__ev--open { background: var(--chakra-colors-bg-subtle); box-shadow: inset 0 1px 0 var(--chakra-colors-border), inset 0 -1px 0 var(--chakra-colors-border); }
-.rae-log__head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; padding: 1px 14px 1px 6px; min-width: 0; outline: none; }
-.rae-log__head[role="button"] { cursor: pointer; }
-.rae-log__head[role="button"]:hover { background: var(--chakra-colors-bg-muted); }
-.rae-log__head:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); border-radius: 4px; }
-.rae-log__chev { width: 10px; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); font-size: 10px; }
-.rae-log__time { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
-.rae-log__lvl { flex-shrink: 0; font-size: calc(10px * var(--rae-text-scale, 1)); font-weight: 600; letter-spacing: 0.02em; padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
-.rae-log__lvl--error { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
-.rae-log__lvl--warn { background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); }
-.rae-log__lvl--browser { background: var(--chakra-colors-boundary-client-subtle); color: var(--chakra-colors-boundary-client-fg); }
-.rae-log__msg { font-family: var(--chakra-fonts-body); font-size: calc(12.5px * var(--rae-text-scale, 1)); flex: 0 1 auto; min-width: min(100%, 22ch); overflow-wrap: anywhere; }
-.rae-log__path { font-family: var(--chakra-fonts-mono); font-size: inherit; font-weight: 500; }
-.rae-log__etype { color: var(--chakra-colors-diff-removed-fg); flex-shrink: 0; }
-.rae-log__ev--warn .rae-log__etype { color: var(--chakra-colors-diff-changed-fg); }
-.rae-log__emsg { color: var(--chakra-colors-fg-muted); flex: 1 1 14ch; min-width: 14ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rae-log__ev--open .rae-log__emsg { white-space: normal; }
-.rae-log__rowfield, .rae-log__site { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; margin-left: auto; font-size: calc(11px * var(--rae-text-scale, 1)); }
-.rae-log__rowfield + .rae-log__rowfield { margin-left: 0; }
-.rae-log__count { flex-shrink: 0; font-size: calc(10.5px * var(--rae-text-scale, 1)); padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
-.rae-log__text { white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; min-width: 0; }
-.rae-log__text--error { color: var(--chakra-colors-diff-removed-fg); }
-.rae-log__text--warn { color: var(--chakra-colors-diff-changed-fg); }
-.rae-log__dim { color: var(--chakra-colors-fg-subtle); }
-.rae-log__ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.rae-log__st { flex-shrink: 0; }
-.rae-log__st--2 { color: var(--chakra-colors-diff-added-fg); }
-.rae-log__st--3 { color: var(--chakra-colors-fg-muted); }
-.rae-log__st--4 { color: var(--chakra-colors-diff-changed-fg); }
-.rae-log__st--5 { color: var(--chakra-colors-diff-removed-fg); font-weight: 600; }
-.rae-log__url.rae-log__st--5, .rae-log__url.rae-log__st--4 { font-weight: 400; }
-.rae-log__ms { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
-.rae-log__bar { display: inline-flex; width: 160px; height: 7px; border-radius: 4px; overflow: hidden; flex-shrink: 0; align-self: center; gap: 1px; background: var(--chakra-colors-bg-muted); }
-.rae-log__bar > span { min-width: 2px; }
-.rae-log__bar > .rae-log__bar--a { background: var(--chakra-colors-fg-subtle); }
-.rae-log__bar > .rae-log__bar--b { background: var(--chakra-colors-diff-master-solid); }
-.rae-log__bar > .rae-log__bar--c { background: var(--chakra-colors-boundary-client-solid); }
-.rae-log__bar > .rae-log__bar--d { background: var(--chakra-colors-diff-changed-solid); }
-.rae-log__timing { display: inline-flex; gap: 8px; font-size: calc(11px * var(--rae-text-scale, 1)); flex-shrink: 0; }
-.rae-log__tl.rae-log__bar--a { color: var(--chakra-colors-fg-subtle); }
-.rae-log__tl.rae-log__bar--b { color: var(--chakra-colors-diff-master-fg); }
-.rae-log__tl.rae-log__bar--c { color: var(--chakra-colors-boundary-client-fg); }
-.rae-log__tl.rae-log__bar--d { color: var(--chakra-colors-diff-changed-fg); }
-.rae-log__upstream { margin-left: auto; flex-shrink: 0; font-size: calc(11px * var(--rae-text-scale, 1)); }
-.rae-log__body { padding: 2px 14px 8px 24px; display: flex; flex-direction: column; gap: 6px; }
-.rae-log__body--split { flex-direction: row; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.rae-log__body--split > .rae-log__code { flex: 1 1 360px; min-width: 0; }
-.rae-log__fields { display: flex; flex-wrap: wrap; gap: 5px; font-size: calc(11px * var(--rae-text-scale, 1)); }
-.rae-log__field { padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
-.rae-log__field b { font-weight: 400; color: var(--chakra-colors-fg); }
-.rae-log__field--null, .rae-log__field--null b { color: var(--chakra-colors-fg-subtle); }
-.rae-log__fold { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); white-space: nowrap; }
-.rae-log__fold:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
-.rae-log__fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
-.rae-log__json { margin: 0; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); font-size: calc(11.5px * var(--rae-text-scale, 1)); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
-.rae-log__frames { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); column-gap: 14px; font-size: calc(11.5px * var(--rae-text-scale, 1)); line-height: 1.55; min-width: 0; }
-.rae-log__fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
-.rae-log__fn--app { font-weight: 600; }
-.rae-log__frames > .rae-runlog__link, .rae-log__frames > .rae-log__dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rae-log__code { border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); padding: 4px 0; font-size: calc(11.5px * var(--rae-text-scale, 1)); line-height: 1.5; overflow-x: auto; }
-.rae-log__codefile { padding: 0 10px 3px; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--rae-text-scale, 1)); }
-.rae-log__codeline { display: flex; gap: 12px; padding: 0 10px; white-space: pre; color: var(--chakra-colors-fg-muted); }
-.rae-log__codeline--mark { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-fg); }
-.rae-log__codeline--mark .rae-log__ln { color: var(--chakra-colors-diff-removed-fg); }
-.rae-log__caret { color: var(--chakra-colors-diff-removed-fg); }
-.rae-log__ln { width: 32px; flex-shrink: 0; text-align: right; color: var(--chakra-colors-fg-subtle); }
-.rae-log__fetches { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; column-gap: 12px; font-size: calc(11.5px * var(--rae-text-scale, 1)); border-left: 1px solid var(--chakra-colors-border-emphasized); padding-left: 12px; margin-left: 6px; }
-.rae-log__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-log__more { padding: 4px 14px; color: var(--chakra-colors-fg-subtle); font-family: var(--chakra-fonts-body); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-log__empty { padding: 10px 14px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; }
+.pv-log__ev--open { background: var(--chakra-colors-bg-subtle); box-shadow: inset 0 1px 0 var(--chakra-colors-border), inset 0 -1px 0 var(--chakra-colors-border); }
+.pv-log__head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; padding: 1px 14px 1px 6px; min-width: 0; outline: none; }
+.pv-log__head[role="button"] { cursor: pointer; }
+.pv-log__head[role="button"]:hover { background: var(--chakra-colors-bg-muted); }
+.pv-log__head:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); border-radius: 4px; }
+.pv-log__chev { width: 10px; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); font-size: 10px; }
+.pv-log__time { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
+.pv-log__lvl { flex-shrink: 0; font-size: calc(10px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.02em; padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-log__lvl--error { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
+.pv-log__lvl--warn { background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__lvl--browser { background: var(--chakra-colors-boundary-client-subtle); color: var(--chakra-colors-boundary-client-fg); }
+.pv-log__msg { font-family: var(--chakra-fonts-body); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex: 0 1 auto; min-width: min(100%, 22ch); overflow-wrap: anywhere; }
+.pv-log__path { font-family: var(--chakra-fonts-mono); font-size: inherit; font-weight: 500; }
+.pv-log__etype { color: var(--chakra-colors-diff-removed-fg); flex-shrink: 0; }
+.pv-log__ev--warn .pv-log__etype { color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__emsg { color: var(--chakra-colors-fg-muted); flex: 1 1 14ch; min-width: 14ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-log__ev--open .pv-log__emsg { white-space: normal; }
+.pv-log__rowfield, .pv-log__site { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; margin-left: auto; font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-log__rowfield + .pv-log__rowfield { margin-left: 0; }
+.pv-log__count { flex-shrink: 0; font-size: calc(10.5px * var(--pv-text-scale, 1)); padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
+.pv-log__text { white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.pv-log__text--error { color: var(--chakra-colors-diff-removed-fg); }
+.pv-log__text--warn { color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__dim { color: var(--chakra-colors-fg-subtle); }
+.pv-log__ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pv-log__st { flex-shrink: 0; }
+.pv-log__st--2 { color: var(--chakra-colors-diff-added-fg); }
+.pv-log__st--3 { color: var(--chakra-colors-fg-muted); }
+.pv-log__st--4 { color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__st--5 { color: var(--chakra-colors-diff-removed-fg); font-weight: 600; }
+.pv-log__url.pv-log__st--5, .pv-log__url.pv-log__st--4 { font-weight: 400; }
+.pv-log__ms { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.pv-log__bar { display: inline-flex; width: 160px; height: 7px; border-radius: 4px; overflow: hidden; flex-shrink: 0; align-self: center; gap: 1px; background: var(--chakra-colors-bg-muted); }
+.pv-log__bar > span { min-width: 2px; }
+.pv-log__bar > .pv-log__bar--a { background: var(--chakra-colors-fg-subtle); }
+.pv-log__bar > .pv-log__bar--b { background: var(--chakra-colors-diff-master-solid); }
+.pv-log__bar > .pv-log__bar--c { background: var(--chakra-colors-boundary-client-solid); }
+.pv-log__bar > .pv-log__bar--d { background: var(--chakra-colors-diff-changed-solid); }
+.pv-log__timing { display: inline-flex; gap: 8px; font-size: calc(11px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-log__tl.pv-log__bar--a { color: var(--chakra-colors-fg-subtle); }
+.pv-log__tl.pv-log__bar--b { color: var(--chakra-colors-diff-master-fg); }
+.pv-log__tl.pv-log__bar--c { color: var(--chakra-colors-boundary-client-fg); }
+.pv-log__tl.pv-log__bar--d { color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__upstream { margin-left: auto; flex-shrink: 0; font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-log__body { padding: 2px 14px 8px 24px; display: flex; flex-direction: column; gap: 6px; }
+.pv-log__body--split { flex-direction: row; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.pv-log__body--split > .pv-log__code { flex: 1 1 360px; min-width: 0; }
+.pv-log__fields { display: flex; flex-wrap: wrap; gap: 5px; font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-log__field { padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-log__field b { font-weight: 400; color: var(--chakra-colors-fg); }
+.pv-log__field--null, .pv-log__field--null b { color: var(--chakra-colors-fg-subtle); }
+.pv-log__fold { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--pv-text-scale, 1)); white-space: nowrap; }
+.pv-log__fold:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.pv-log__fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); border-radius: 3px; }
+.pv-log__json { margin: 0; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); font-size: calc(11.5px * var(--pv-text-scale, 1)); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
+.pv-log__frames { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); column-gap: 14px; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 1.55; min-width: 0; }
+.pv-log__fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
+.pv-log__fn--app { font-weight: 600; }
+.pv-log__frames > .pv-runlog__link, .pv-log__frames > .pv-log__dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-log__code { border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); padding: 4px 0; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 1.5; overflow-x: auto; }
+.pv-log__codefile { padding: 0 10px 3px; color: var(--chakra-colors-fg-subtle); font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-log__codeline { display: flex; gap: 12px; padding: 0 10px; white-space: pre; color: var(--chakra-colors-fg-muted); }
+.pv-log__codeline--mark { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-fg); }
+.pv-log__codeline--mark .pv-log__ln { color: var(--chakra-colors-diff-removed-fg); }
+.pv-log__caret { color: var(--chakra-colors-diff-removed-fg); }
+.pv-log__ln { width: 32px; flex-shrink: 0; text-align: right; color: var(--chakra-colors-fg-subtle); }
+.pv-log__fetches { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; column-gap: 12px; font-size: calc(11.5px * var(--pv-text-scale, 1)); border-left: 1px solid var(--chakra-colors-border-emphasized); padding-left: 12px; margin-left: 6px; }
+.pv-log__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the toolbar over it (Scripts: OutputToolbar) */
-.rae-logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--rae-text-scale, 1)); flex-shrink: 0; }
-.rae-logbar__search { display: flex; align-items: center; gap: 6px; width: 240px; max-width: 40%; height: 24px; padding: 0 8px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-subtle); }
-.rae-logbar__search input { all: unset; flex: 1; min-width: 0; color: var(--chakra-colors-fg); font-size: inherit; }
-.rae-logbar__chip { all: unset; cursor: pointer; padding: 1px 9px; border-radius: 999px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
-.rae-logbar__chip:hover { color: var(--chakra-colors-fg); }
-.rae-logbar__chip[aria-pressed="true"] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
-.rae-logbar__chip--error:not([aria-pressed="true"])[data-some] { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
-.rae-logbar__chip:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-logbar__spacer { flex: 1; }
-.rae-logbar__toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; }
-.rae-logbar__toggle input { margin: 0; accent-color: var(--chakra-colors-selection-solid); }
-.rae-logbar__hidden { color: var(--chakra-colors-fg-subtle); }
+.pv-logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-logbar__search { display: flex; align-items: center; gap: 6px; width: 240px; max-width: 40%; height: 24px; padding: 0 8px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-subtle); }
+.pv-logbar__search input { all: unset; flex: 1; min-width: 0; color: var(--chakra-colors-fg); font-size: inherit; }
+.pv-logbar__chip { all: unset; cursor: pointer; padding: 1px 9px; border-radius: 999px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-logbar__chip:hover { color: var(--chakra-colors-fg); }
+.pv-logbar__chip[aria-pressed="true"] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-logbar__chip--error:not([aria-pressed="true"])[data-some] { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
+.pv-logbar__chip:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-logbar__spacer { flex: 1; }
+.pv-logbar__toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; }
+.pv-logbar__toggle input { margin: 0; accent-color: var(--chakra-colors-selection-solid); }
+.pv-logbar__hidden { color: var(--chakra-colors-fg-subtle); }

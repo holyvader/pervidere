@@ -1,4 +1,4 @@
-import { PanelSection, type PanelSectionProps } from "@rae/design-system";
+import { PanelSection, type PanelSectionProps } from "@pervidere/design-system";
 
 /**
  * A details section that remembers being open or closed: collapse "Uses" once and it's collapsed

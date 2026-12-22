@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitCommit, GitRefs, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitCommit, GitRefs, Snapshot } from "@pervidere/schema";
 import { branchMenu, commitMenu, panelHooks, tagMenu } from "../src/components/gitlog/gitLogMenus.tsx";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { useGitLog } from "../src/lib/gitLog.ts";

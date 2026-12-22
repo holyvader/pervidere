@@ -1,13 +1,13 @@
 /* an image file in the Code view: fitted on a checkerboard, its size under it */
-.rae-imgprev { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); }
-.rae-imgprev__stage {
+.pv-imgprev { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); }
+.pv-imgprev__stage {
   flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px;
   --c1: var(--chakra-colors-bg-muted); --c2: var(--chakra-colors-bg);
   background: repeating-conic-gradient(var(--c1) 0 25%, var(--c2) 0 50%) 0 0 / 16px 16px;
 }
-.rae-imgprev__stage img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; image-rendering: auto; box-shadow: 0 0 0 1px var(--chakra-colors-border); }
-.rae-imgprev__stage[data-actual] { align-items: flex-start; justify-content: flex-start; }
-.rae-imgprev__stage[data-actual] img { max-width: none; max-height: none; cursor: zoom-out; }
-.rae-imgprev__note { color: var(--chakra-colors-fg-muted); font-style: italic; }
-.rae-imgprev__info { flex-shrink: 0; padding: 4px 14px; font-size: calc(11px * var(--rae-text-scale, 1)); font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); }
-.rae-codev__scroll[data-md="split"] > .rae-imgprev { border-left: 1px solid var(--chakra-colors-border); }
+.pv-imgprev__stage img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; image-rendering: auto; box-shadow: 0 0 0 1px var(--chakra-colors-border); }
+.pv-imgprev__stage[data-actual] { align-items: flex-start; justify-content: flex-start; }
+.pv-imgprev__stage[data-actual] img { max-width: none; max-height: none; cursor: zoom-out; }
+.pv-imgprev__note { color: var(--chakra-colors-fg-muted); font-style: italic; }
+.pv-imgprev__info { flex-shrink: 0; padding: 4px 14px; font-size: calc(11px * var(--pv-text-scale, 1)); font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); }
+.pv-codev__scroll[data-md="split"] > .pv-imgprev { border-left: 1px solid var(--chakra-colors-border); }

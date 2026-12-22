@@ -1,6 +1,6 @@
-import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIconButton } from "@rae/design-system";
-import { IconChevronLeft, IconChevronRight, IconCopy } from "@rae/design-system/icons";
-import type { GitCommitDetails, GitRequest } from "@rae/schema";
+import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIconButton } from "@pervidere/design-system";
+import { IconChevronLeft, IconChevronRight, IconCopy } from "@pervidere/design-system/icons";
+import type { GitCommitDetails, GitRequest } from "@pervidere/schema";
 import { Fragment, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { goToCommit, hostAsks, loadCommitRequests, loadDetails, panelProvider, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
 import { commitOf, compareWithWorktree, loadRelation, rangeAction, relationUnknown, selectionEnds, showCommitChanges, showRangeChanges, showRequestChanges, compareTwo, useRelations } from "../../lib/gitLogActions.ts";
@@ -44,7 +44,7 @@ export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stack
     return (
       <>
         <div
-          className="rae-gitlog__hsash"
+          className="pv-gitlog__hsash"
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize the Commit pane (double-click to reset)"
@@ -68,7 +68,7 @@ export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stack
           onDoubleClick={() => setH(0.45)}
           onContextMenu={(e) => openMenu(e, sashMenu({ reset: () => setH(0.45), collapse: () => setH(140 / Math.max(300, below.current?.parentElement?.clientHeight ?? 600)) }))}
         />
-        <div ref={below} className="rae-gitlog__below" style={{ height: `${Math.round(h * 100)}%` }}>
+        <div ref={below} className="pv-gitlog__below" style={{ height: `${Math.round(h * 100)}%` }}>
           {content}
         </div>
       </>
@@ -87,7 +87,7 @@ export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stack
           collapsed: !open,
           strip: (
             <div
-              className="rae-gitlog__strip"
+              className="pv-gitlog__strip"
               data-commit-strip=""
               data-openable=""
               // the whole strip opens the pane, as a tool window's stripe does (test report m7)
@@ -95,7 +95,7 @@ export function CommitPane({ stacked, width, max, setW, open, setOpen }: { stack
               onContextMenu={(e) => openMenu(e, stripMenu({ open: () => setOpen(true), reset: () => (setW(DEFAULT_W), setOpen(true)) }))}
             >
               <ActionIconButton label="Open the Commit pane" icon={<IconChevronLeft />} size="2xs" color="fg.subtle" data-menu="" onClick={() => setOpen(true)} />
-              {shown && <span className="rae-gitlog__strip-sha">{shortSha(shown)}</span>}
+              {shown && <span className="pv-gitlog__strip-sha">{shortSha(shown)}</span>}
             </div>
           ),
           width: PANEL_STRIP,
@@ -119,15 +119,15 @@ function CommitBody() {
   const d = useGitLog((s) => (s.shown ? s.details[s.against ? `${s.shown}:${s.against}` : s.shown] : undefined));
   const main = useGitLog((s) => (s.shown ? s.details[s.shown] : undefined));
   const region = (children: React.ReactNode, label: string, menu: (e: MouseEvent) => void) => (
-    <div className="rae-gitlog__details" tabIndex={-1} role="region" aria-label={label} onContextMenu={menu}>
+    <div className="pv-gitlog__details" tabIndex={-1} role="region" aria-label={label} onContextMenu={menu}>
       {children}
     </div>
   );
   if (selected.length > 1) return region(<MultiSummary shas={selected} />, `${selected.length} commits selected`, (e) => openMenu(e, multiSummaryMenu(selected)));
-  if (!shown) return region(<p className="rae-gitlog__empty">Select a commit to see what it changed</p>, "Commit", (e) => openMenu(e, headerMenu()));
+  if (!shown) return region(<p className="pv-gitlog__empty">Select a commit to see what it changed</p>, "Commit", (e) => openMenu(e, headerMenu()));
   if (!d || !main)
     return region(
-      <div className="rae-gitlog__skel" aria-busy="true">
+      <div className="pv-gitlog__skel" aria-busy="true">
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i}>
             <span style={{ width: `${40 + ((i * 23) % 40)}%` }} />
@@ -139,7 +139,7 @@ function CommitBody() {
     );
   if ("error" in d && !("files" in d))
     return region(
-      <div className="rae-gitlog__alert">
+      <div className="pv-gitlog__alert">
         <Alert status="error" title={`Couldn't read this commit: ${d.error}`}>
           <Button size="xs" variant="outline" mt="2" onClick={() => void loadDetails(shown, against, true)}>
             Retry
@@ -168,7 +168,7 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
   const c = head ?? details.commit;
   const root = !!c && c.parents.length === 0;
   const fromText = useMemo(() => (c ? requestRefs(c.subject, c.body, provider) : []), [c, provider]);
-  if (!c) return <p className="rae-gitlog__empty">Couldn't read this commit.</p>;
+  if (!c) return <p className="pv-gitlog__empty">Couldn't read this commit.</p>;
   const merge = c.parents.length > 1;
   const against = details.against ?? c.parents[0];
   const requestsHere = (requests ?? []).filter((r) => r.sha === sha);
@@ -181,15 +181,15 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
   };
   return (
     <>
-      <div className="rae-gitlog__dhead" data-commit={sha}>
-        {notice === sha && <div className="rae-gitlog__notice">{shortSha(sha)} isn't in the list shown.</div>}
-        <div className="rae-gitlog__dsubject">{c.subject || "(no subject)"}</div>
+      <div className="pv-gitlog__dhead" data-commit={sha}>
+        {notice === sha && <div className="pv-gitlog__notice">{shortSha(sha)} isn't in the list shown.</div>}
+        <div className="pv-gitlog__dsubject">{c.subject || "(no subject)"}</div>
         {c.body && (
-          <pre className="rae-gitlog__dbody">
+          <pre className="pv-gitlog__dbody">
             <Linked text={c.body} provider={provider} remote={repo?.remote?.url} />
           </pre>
         )}
-        <dl className="rae-gitlog__dmeta">
+        <dl className="pv-gitlog__dmeta">
           <dt>Author</dt>
           <dd>
             {c.author} &lt;{c.email}&gt;
@@ -212,7 +212,7 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
           )}
           <dt>Hash</dt>
           <dd style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span className="rae-gitlog__mono" data-full-hash="">
+            <span className="pv-gitlog__mono" data-full-hash="">
               {sha}
             </span>
             <ActionIconButton label="Copy the hash" icon={<IconCopy />} size="2xs" color="fg.subtle" onClick={() => copyText(sha, "the hash")} />
@@ -222,7 +222,7 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
               <dt>{merge ? "Parents" : "Parent"}</dt>
               <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {c.parents.map((p) => (
-                  <button key={p} type="button" className="rae-gitlog__link" data-parent={p} data-menu="" title={commitOf(p)?.subject} onClick={() => void goToCommit(p)} onContextMenu={(e) => openMenu(e, shaLinkMenu(p))}>
+                  <button key={p} type="button" className="pv-gitlog__link" data-parent={p} data-menu="" title={commitOf(p)?.subject} onClick={() => void goToCommit(p)} onContextMenu={(e) => openMenu(e, shaLinkMenu(p))}>
                     {shortSha(p)}
                   </button>
                 ))}
@@ -256,7 +256,7 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
           )}
         </dl>
         <HostLine sha={sha} />
-        <div className="rae-gitlog__dactions">
+        <div className="pv-gitlog__dactions">
           <Tooltip content={ROOT_REASON} disabled={!root}>
             <span>
               <Button size="xs" variant="outline" disabled={root} data-action="all-changes" onClick={() => showCommitChanges(sha)}>
@@ -272,9 +272,9 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
           </Button>
         </div>
       </div>
-      <div className="rae-gitlog__files">
+      <div className="pv-gitlog__files">
         {merge && (
-          <div className="rae-gitlog__fhead" data-merge-head="">
+          <div className="pv-gitlog__fhead" data-merge-head="">
             <span>{against === c.parents[0] ? "Changes against the first parent (what the merge brought in)" : `Changes against parent ${c.parents.indexOf(against ?? "") + 1}`}</span>
             <SegmentedControl compact label="Parent" value={against ?? c.parents[0]!} options={c.parents.map((p, i) => ({ value: p, label: `Parent ${i + 1}`, title: shortSha(p) }))} onValueChange={(v) => showAgainst(sha, v === c.parents[0] ? undefined : v)} />
           </div>
@@ -315,21 +315,21 @@ function HostLine({ sha }: { sha: string }) {
   if (!tool || !look) return null;
   const host = tool === "gh" ? "GitHub" : "GitLab";
   if (look.phase === "asking") return (
-      <div className="rae-gitlog__host" data-host-line="asking" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Asking ${host}…`))}>
+      <div className="pv-gitlog__host" data-host-line="asking" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Asking ${host}…`))}>
         Asking {host}…
       </div>
     );
   if (look.phase === "error")
     return (
-      <div className="rae-gitlog__host" data-host-line="error" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Couldn't ask ${host}: ${look.error}`, () => retryCommitRequests(sha)))}>
+      <div className="pv-gitlog__host" data-host-line="error" data-menu="" tabIndex={0} onContextMenu={(e) => openMenu(e, hostLineMenu(`Couldn't ask ${host}: ${look.error}`, () => retryCommitRequests(sha)))}>
         Couldn't ask {host}: {look.error}
       </div>
     );
   if (!look.requests.length) return null;
   return (
-    <div className="rae-gitlog__host" data-host-line="done">
+    <div className="pv-gitlog__host" data-host-line="done">
       {look.requests.slice(0, 5).map((r) => (
-        <div key={r.number} className="rae-gitlog__hostreq" data-host-request={r.number} onContextMenu={(e) => openMenu(e, requestChipMenu(r))}>
+        <div key={r.number} className="pv-gitlog__hostreq" data-host-request={r.number} onContextMenu={(e) => openMenu(e, requestChipMenu(r))}>
           <RequestChip r={r} />
           <span>
             {r.state ?? "open"}
@@ -401,7 +401,7 @@ function InBranches({ names, more }: { names: string[]; more?: boolean }) {
         <BranchChip key={n} name={n} />
       ))}
       {rest.length > 0 && (
-        <span className="rae-gitlog__pill-more" title={rest.join(", ")}>
+        <span className="pv-gitlog__pill-more" title={rest.join(", ")}>
           +{rest.length}
           {more ? "+" : ""}
         </span>
@@ -413,7 +413,7 @@ function InBranches({ names, more }: { names: string[]; more?: boolean }) {
 function BranchChip({ name }: { name: string }) {
   const b = branchByName(name);
   return (
-    <span className="rae-gitlog__pill" data-kind={b?.remote ? "remote" : "local"} tabIndex={0} data-menu="" data-branch-chip={name} onContextMenu={(e) => b && openMenu(e, branchMenu(b))}>
+    <span className="pv-gitlog__pill" data-kind={b?.remote ? "remote" : "local"} tabIndex={0} data-menu="" data-branch-chip={name} onContextMenu={(e) => b && openMenu(e, branchMenu(b))}>
       {name}
     </span>
   );
@@ -427,21 +427,21 @@ function MultiSummary({ shas }: { shas: string[] }) {
   const key = shas.join(",");
   useEffect(() => void loadRelation(key.split(",")), [key]);
   return (
-    <div className="rae-gitlog__dhead" data-multi={shas.length}>
-      <div className="rae-gitlog__dsubject">{shas.length} commits selected</div>
+    <div className="pv-gitlog__dhead" data-multi={shas.length}>
+      <div className="pv-gitlog__dsubject">{shas.length} commits selected</div>
       <div>{authors.join(", ")}</div>
       {range.related === false && range.newest && range.oldest && (
         // two commits not on one line: say what the range shows (test report m6)
-        <div className="rae-gitlog__unrelated" data-unrelated="">
+        <div className="pv-gitlog__unrelated" data-unrelated="">
           {unrelatedNote(range.newest, range.oldest.sha)}
         </div>
       )}
       {relationUnknown(shas) && range.newest && range.oldest && (
-        <div className="rae-gitlog__unrelated" data-unrelated="unknown">
+        <div className="pv-gitlog__unrelated" data-unrelated="unknown">
           {unknownRelationNote(range.newest, range.oldest.sha)}
         </div>
       )}
-      <div className="rae-gitlog__dactions">
+      <div className="pv-gitlog__dactions">
         <Tooltip content={ROOT_REASON} disabled={!range.disabled}>
           <span>
             <Button size="xs" variant="outline" disabled={range.disabled} onClick={() => showRangeChanges(shas)}>

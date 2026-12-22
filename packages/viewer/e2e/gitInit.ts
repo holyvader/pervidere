@@ -21,7 +21,7 @@ const url = `http://localhost:${port}/`;
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-gitinit-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-gitinit-e2e-")));
 const project = join(tmp, "plain-app");
 cpSync(join(repo, "packages/fixtures/react-app"), project, { recursive: true });
 const snapshots = join(tmp, "snapshots");
@@ -31,7 +31,7 @@ execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), project, "--no-t
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
   // (an identity for the first commit: no global config here)
-  env: { ...process.env, RAE_SNAPSHOTS: snapshots, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+  env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -108,7 +108,7 @@ try {
   await page.locator("body").click({ position: { x: 700, y: 400 } });
   await page.keyboard.press("Control+Shift+P");
   await page.keyboard.type("Initialize");
-  await page.locator(".rae-quickopen").getByText("Git: Initialize Repository").first().waitFor({ timeout: 5000 }).then(() => ok("the palette lists Git: Initialize Repository"), () => fail("the palette should list Git: Initialize Repository"));
+  await page.locator(".pv-quickopen").getByText("Git: Initialize Repository").first().waitFor({ timeout: 5000 }).then(() => ok("the palette lists Git: Initialize Repository"), () => fail("the palette should list Git: Initialize Repository"));
   await page.keyboard.press("Escape");
 
   // ── the Git panel's empty state: its menu, then Initialize from it ──────────────────────────
@@ -124,7 +124,7 @@ try {
   if (same(logMenu)) ok(`right-click on the Git panel's empty state: ${logMenu.join(" · ")}`);
   else fail(`the Git panel's empty state menu: ${logMenu.join(" · ")}`);
   await menu.getByRole("menuitem", { name: "Initialize Git Repository" }).click();
-  await page.locator('.rae-gitlog__state[data-state="No commits yet"]').waitFor({ timeout: 10000 }).then(() => ok("Initialize: the Git panel shows the new repository (no commits yet)"), () => fail("the Git panel should flip to the new repository"));
+  await page.locator('.pv-gitlog__state[data-state="No commits yet"]').waitFor({ timeout: 10000 }).then(() => ok("Initialize: the Git panel shows the new repository (no commits yet)"), () => fail("the Git panel should flip to the new repository"));
   const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: project, encoding: "utf8" }).stdout.trim();
   if (top === project) ok("the folder is a git repository on disk");
   else fail(`git rev-parse in the folder: ${top || "not a repository"}`);
@@ -136,23 +136,23 @@ try {
 
   // ── review #3: the first commit, from the Changes view ─────────────────────────────────────
   const onDisk = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: project, encoding: "utf8" }).stdout.split("\n").filter((l) => l && !l.startsWith(".explorer/")).length; // (the scanner's cache is never listed)
-  const section = page.locator(".rae-xsections");
+  const section = page.locator(".pv-xsections");
   await section.getByText(`Changes · ${onDisk}`).first().waitFor({ timeout: 15000 }).then(() => ok(`no commit yet: the Changes view lists every file as new (${onDisk})`), async () => fail(`the Changes view should list the ${onDisk} new files (${(await section.innerText().catch(() => "")).slice(0, 200)})`));
-  const untracked = await page.locator('.rae-tree[aria-label="Changed files"] [role=treeitem]').count();
+  const untracked = await page.locator('.pv-tree[aria-label="Changed files"] [role=treeitem]').count();
   if (untracked > 0) ok(`the Changes view shows the files (${untracked} rows)`);
   else fail("the Changes view should show the new files' rows");
   await page.locator("body").click({ position: { x: 700, y: 400 } });
   await page.keyboard.press("Control+Shift+P");
   await page.keyboard.type("Git: Commit");
-  await page.locator(".rae-quickopen").getByText("Git: Commit…").first().waitFor({ timeout: 5000 }).then(() => ok("the palette (and so the Git menu) offers Git: Commit…"), () => fail("the palette should offer Git: Commit… before the first commit"));
+  await page.locator(".pv-quickopen").getByText("Git: Commit…").first().waitFor({ timeout: 5000 }).then(() => ok("the palette (and so the Git menu) offers Git: Commit…"), () => fail("the palette should offer Git: Commit… before the first commit"));
   await page.keyboard.press("Enter");
   const dialog = page.locator("[data-commit-dialog]");
   await dialog.waitFor({ timeout: 10000 }).then(() => ok("Git: Commit… opens the Commit dialog"), () => fail("the Commit dialog should open"));
   await page.getByText(`${onDisk} of ${onDisk} changed files ticked · the first commit`).first().waitFor({ timeout: 10000 }).then(() => ok("the dialog ticks every file and says it's the first commit"), () => fail("the dialog should list every file for the first commit"));
   // its diff shows a new file in full (nothing to compare with)
-  await dialog.locator(".rae-commit__diff").getByText("export").first().waitFor({ timeout: 10000 }).then(() => ok("the dialog's diff shows the picked file as new"), () => fail("the dialog's diff should show the new file"));
+  await dialog.locator(".pv-commit__diff").getByText("export").first().waitFor({ timeout: 10000 }).then(() => ok("the dialog's diff shows the picked file as new"), () => fail("the dialog's diff should show the new file"));
   // the dialog's own right-click menu still opens inside it
-  await dialog.locator(".rae-commit__form").click({ button: "right", position: { x: 10, y: 10 } });
+  await dialog.locator(".pv-commit__form").click({ button: "right", position: { x: 10, y: 10 } });
   if (await menu.isVisible().catch(() => false)) ok(`right-click in the Commit dialog: ${(await menu.locator("[role=menuitem]").allInnerTexts()).map((t) => t.split("\n")[0]).join(" · ")}`);
   else fail("the Commit dialog's right-click menu should open");
   await page.keyboard.press("Escape");
@@ -164,11 +164,11 @@ try {
   if (subject === "First commit" && !left) ok("on disk: the first commit holds every file, nothing left over");
   else fail(`on disk: HEAD "${subject}", status "${left}"`);
   await page.getByText("No changes against the last commit.").first().waitFor({ timeout: 15000 }).then(() => ok("the Changes view reads the repository normally (no changes against the last commit)"), () => fail("the Changes view should say no changes against the last commit"));
-  await page.locator(".rae-gitlog").getByText("First commit").first().waitFor({ timeout: 15000 }).then(() => ok("the Git panel shows the first commit"), () => fail("the Git panel should show the first commit"));
+  await page.locator(".pv-gitlog").getByText("First commit").first().waitFor({ timeout: 15000 }).then(() => ok("the Git panel shows the first commit"), () => fail("the Git panel should show the first commit"));
   await page.locator("body").click({ position: { x: 700, y: 400 } });
   await page.keyboard.press("Control+Shift+P");
   await page.keyboard.type("Git:");
-  const offered = (await page.locator(".rae-quickopen").innerText().catch(() => "")).split("\n");
+  const offered = (await page.locator(".pv-quickopen").innerText().catch(() => "")).split("\n");
   const has = (label: string) => offered.some((l) => l.includes(label));
   if (has("Git: New Branch") && has("Git: Go to Commit") && !has("Git: Commit…") && !has("Git: Initialize")) ok("the Git commands follow: New Branch… and Go to Commit… on, Commit… off (nothing to commit), no Initialize");
   else fail(`the palette's Git commands after the first commit: ${offered.filter((l) => l.includes("Git:")).join(" · ")}`);

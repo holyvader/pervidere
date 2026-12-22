@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
-import type { ProjectChange } from "@rae/schema";
+import type { ProjectChange } from "@pervidere/schema";
 import { git, repoOf } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { worktreeCommit } from "./sessionDiff.ts";

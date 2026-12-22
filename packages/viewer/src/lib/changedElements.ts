@@ -1,4 +1,4 @@
-import type { GitStatusFile, GraphNode, Snapshot } from "@rae/schema";
+import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
 import { fetchSource } from "./api.ts";
 import { diffLines } from "./lineDiff.ts";
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { repoRootOf } from "../src/git.ts";
 
 describe("repoRootOf (the Code view's file reads: no git process)", () => {
-  const top = realpathSync(mkdtempSync(join(tmpdir(), "rae-root-")));
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "pv-root-")));
   const repo = join(top, "repo");
   mkdirSync(join(repo, "src/deep"), { recursive: true });
   execFileSync("git", ["init", "-q", repo]);

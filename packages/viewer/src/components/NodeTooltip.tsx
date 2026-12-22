@@ -1,8 +1,8 @@
-import type { GraphNode, ParamDef, Snapshot } from "@rae/schema";
+import type { GraphNode, ParamDef, Snapshot } from "@pervidere/schema";
 import { otherProps, ownProps } from "../lib/props.ts";
 import { createContext, type CSSProperties, type ReactNode, useContext, useState } from "react";
 import { createPortal } from "react-dom";
-import { tokenVar } from "@rae/design-system";
+import { tokenVar } from "@pervidere/design-system";
 import type { GraphIndex } from "../graph/relations.ts";
 import { cacheLabel, fileNote, KIND_META, renderingLabel } from "../lib/kinds.tsx";
 import { DefinitionCode, SourceCode, TypeCode, type TokenRenderer } from "./Code.tsx";
@@ -31,22 +31,22 @@ const MAX_ROWS = 8;
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rae-tip__section">
-      <div className="rae-tip__label">{label}</div>
+    <div className="pv-tip__section">
+      <div className="pv-tip__label">{label}</div>
       {children}
     </div>
   );
 }
 
 function More({ total }: { total: number }) {
-  return total > MAX_ROWS ? <span className="rae-tip__more">+{total - MAX_ROWS} more</span> : null;
+  return total > MAX_ROWS ? <span className="pv-tip__more">+{total - MAX_ROWS} more</span> : null;
 }
 
 function Chips({ items }: { items: { text: string; color: string }[] }) {
   return (
-    <div className="rae-tip__chips">
+    <div className="pv-tip__chips">
       {items.slice(0, MAX_ROWS).map((it, i) => (
-        <span key={i} className="rae-tip__chip" style={{ "--c": tokenVar(it.color) } as CSSProperties}>
+        <span key={i} className="pv-tip__chip" style={{ "--c": tokenVar(it.color) } as CSSProperties}>
           {it.text}
         </span>
       ))}
@@ -71,7 +71,7 @@ function TipType(props: { text: string; width?: number; flat?: boolean; optional
         const target = t.k === "type" ? targetOf(links.snapshot, links.owner, t.t) : undefined;
         if (!target || target.id === links.owner.id)
           return (
-            <span key={key} className={`rae-tok--${t.k}`}>
+            <span key={key} className={`pv-tok--${t.k}`}>
               {t.t}
             </span>
           );
@@ -82,7 +82,7 @@ function TipType(props: { text: string; width?: number; flat?: boolean; optional
         return (
           <span
             key={key}
-            className={`rae-tok--${t.k} rae-tok--link`}
+            className={`pv-tok--${t.k} pv-tok--link`}
             role="link"
             tabIndex={0}
             onMouseEnter={(e) => links.hover(target, e.currentTarget.getBoundingClientRect())}
@@ -128,8 +128,8 @@ function SignatureLine({ n }: { n: GraphNode }) {
     </span>
   );
   return (
-    <span className="rae-code">
-      <span className="rae-tok--fn">{n.name}</span>
+    <span className="pv-code">
+      <span className="pv-tok--fn">{n.name}</span>
       <Tok k="punct">(</Tok>
       {params.map(param)}
       {split && "\n"}
@@ -150,22 +150,22 @@ function TypeCard({ target, at }: { target: GraphNode; at: DOMRect }) {
   const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
   const below = at.bottom + 6 + 220 < window.innerHeight;
   return createPortal(
-    <div className="rae-typecard" style={{ left, ...(below ? { top: at.bottom + 6 } : { bottom: window.innerHeight - at.top + 6 }), maxWidth: width }}>
-      <div className="rae-typecard__head">
+    <div className="pv-typecard" style={{ left, ...(below ? { top: at.bottom + 6 } : { bottom: window.innerHeight - at.top + 6 }), maxWidth: width }}>
+      <div className="pv-typecard__head">
         {target.kind === "type" ? `${target.typeKind ?? "type"} · ${target.filePath}` : target.kind === "external" ? `from ${target.name}` : `${KIND_META[target.kind].label.toLowerCase()} · ${target.filePath}`} — click to go to it
       </div>
-      {target.typeText ? <DefinitionCode text={target.typeText} width={56} maxLines={16} /> : <span className="rae-tok--type">{target.name}</span>}
+      {target.typeText ? <DefinitionCode text={target.typeText} width={56} maxLines={16} /> : <span className="pv-tok--type">{target.name}</span>}
     </div>,
     document.body,
   );
 }
 
-const Tok = ({ k, children }: { k: "name" | "type" | "value" | "punct" | "keyword"; children: ReactNode }) => <span className={`rae-tok rae-tok--${k}`}>{children}</span>;
+const Tok = ({ k, children }: { k: "name" | "type" | "value" | "punct" | "keyword"; children: ReactNode }) => <span className={`pv-tok pv-tok--${k}`}>{children}</span>;
 
 function ParamRows({ params }: { params: ParamDef[] }) {
-  if (!params.length) return <div className="rae-tip__empty">none</div>;
+  if (!params.length) return <div className="pv-tip__empty">none</div>;
   return (
-    <div className="rae-tip__code">
+    <div className="pv-tip__code">
       {params.slice(0, MAX_ROWS).map((p, i) => (
         <div key={i}>
           <Tok k="name">{p.name}</Tok>
@@ -206,7 +206,7 @@ function GenericsSection({ n }: { n: GraphNode }) {
     <>
       {n.typeParams?.length ? (
         <Section label="Type parameters">
-          <div className="rae-tip__code">
+          <div className="pv-tip__code">
             {n.typeParams.slice(0, MAX_ROWS).map((t) => (
               <div key={t.name}>
                 <Tok k="name">{t.name}</Tok>
@@ -229,7 +229,7 @@ function GenericsSection({ n }: { n: GraphNode }) {
       ) : null}
       {n.extends?.length ? (
         <Section label="Extends">
-          <div className="rae-tip__code">
+          <div className="pv-tip__code">
             {n.extends.slice(0, MAX_ROWS).map((x, i) => (
               <div key={i}>
                 <Tok k="type">{x}</Tok>
@@ -248,7 +248,7 @@ function content(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
     <>
       {n.next?.cache && (
         <Section label="Cache">
-          <div className="rae-tip__code">
+          <div className="pv-tip__code">
             <Tok k="keyword">{cacheLabel(n.next?.cache)}</Tok>
             {n.next?.cache.tags?.length ? <Tok k="punct">{` · tags ${n.next?.cache.tags.join(", ")}`}</Tok> : null}
           </div>
@@ -273,7 +273,7 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
         <>
           <Section label="Props">
             {own.length ? (
-              <div className="rae-tip__code">
+              <div className="pv-tip__code">
                 {own.slice(0, MAX_ROWS).map((p) => (
                   <div key={p.name}>
                     <Tok k="name">{p.name}</Tok>
@@ -288,10 +288,10 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
                   </div>
                 ))}
                 <More total={own.length} />
-                {inherited > 0 && <span className="rae-tip__more">+{inherited} from libraries</span>}
+                {inherited > 0 && <span className="pv-tip__more">+{inherited} from libraries</span>}
               </div>
             ) : (
-              <div className="rae-tip__empty">{inherited ? `none of its own, ${inherited} from libraries` : "none"}</div>
+              <div className="pv-tip__empty">{inherited ? `none of its own, ${inherited} from libraries` : "none"}</div>
             )}
           </Section>
           {hookNames(n, s).length > 0 && (
@@ -303,7 +303,7 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
             {renders.length ? (
               <Chips items={renders.map((r) => ({ text: r.name, color: `kind.${r.kind}.solid` }))} />
             ) : (
-              <div className="rae-tip__empty">only native elements</div>
+              <div className="pv-tip__empty">only native elements</div>
             )}
           </Section>
         </>
@@ -318,7 +318,7 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
             <ParamRows params={n.signature?.params ?? []} />
           </Section>
           <Section label="Output">
-            <div className="rae-tip__code rae-tip__pre">
+            <div className="pv-tip__code pv-tip__pre">
               <TipType text={shownReturn(n.signature) ?? "unknown"} width={TIP_COLUMNS} />
             </div>
           </Section>
@@ -335,7 +335,7 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
         return (
           <>
             <Section label="Matcher">
-              <div className="rae-tip__code">
+              <div className="pv-tip__code">
                 {n.next?.middleware.matchers.length ? n.next?.middleware.matchers.map((m, i) => (
                   <div key={i}>
                     <Tok k="value">{m.source}</Tok>
@@ -343,7 +343,7 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
                 )) : <Tok k="punct">none — every route</Tok>}
               </div>
             </Section>
-            <div className="rae-tip__foot">Runs before {plural(ran, "route")}</div>
+            <div className="pv-tip__foot">Runs before {plural(ran, "route")}</div>
           </>
         );
       }
@@ -356,12 +356,12 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
             {exported.length ? (
               <Chips items={exported.map((d) => ({ text: `${d.exportNames?.includes("default") ? "default · " : ""}${d.name}`, color: `kind.${d.kind}.solid` }))} />
             ) : (
-              !reexports.length && <div className="rae-tip__empty">nothing</div>
+              !reexports.length && <div className="pv-tip__empty">nothing</div>
             )}
           </Section>
           {reexports.length > 0 && (
             <Section label="Re-exports">
-              <div className="rae-tip__code">
+              <div className="pv-tip__code">
                 {reexports.slice(0, MAX_ROWS).map((e, i) => (
                   <div key={i}>
                     <Tok k="name">{e.specifiers?.join(", ") || "*"}</Tok>
@@ -381,13 +381,13 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
       return (
         <>
           <Section label="URL">
-            <div className="rae-tip__code">
+            <div className="pv-tip__code">
               <Tok k="value">{r.url}</Tok>
             </div>
           </Section>
           {r.next?.rendering && (
             <Section label="Rendering">
-              <div className="rae-tip__code">
+              <div className="pv-tip__code">
                 <Tok k="keyword">{renderingLabel(r.next?.rendering)}</Tok>
                 <Tok k="punct"> — {r.next?.rendering.reasons[0]}</Tok>
               </div>
@@ -403,14 +403,14 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
           </Section>
           {r.next?.middleware && (
             <Section label="Middleware">
-              <div className="rae-tip__code">
+              <div className="pv-tip__code">
                 <Tok k="name">{s.nodes[r.next?.middleware.id]?.name ?? r.next?.middleware.id}</Tok>
                 <Tok k="punct"> · </Tok>
                 <Tok k="value">{r.next?.middleware.matcher ?? "every route"}</Tok>
               </div>
             </Section>
           )}
-          <div className="rae-tip__foot">Navigated to from {new Set(inc.filter((e) => e.kind === "navigates" || e.kind === "fetches").map((e) => e.from)).size} places</div>
+          <div className="pv-tip__foot">Navigated to from {new Set(inc.filter((e) => e.kind === "navigates" || e.kind === "fetches").map((e) => e.from)).size} places</div>
         </>
       );
     }
@@ -418,11 +418,11 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
       return (
         <>
           <Section label={n.typeKind === "interface" ? "Interface" : n.typeKind === "enum" ? "Enum" : "Type"}>
-            <div className="rae-tip__code rae-tip__pre">
+            <div className="pv-tip__code pv-tip__pre">
               <DefinitionCode text={n.typeText ?? ""} width={TIP_COLUMNS} maxLines={14} />
             </div>
           </Section>
-          <div className="rae-tip__foot">Used by {new Set(inc.filter((e) => e.kind === "usesType").map((e) => e.from)).size} declarations</div>
+          <div className="pv-tip__foot">Used by {new Set(inc.filter((e) => e.kind === "usesType").map((e) => e.from)).size} declarations</div>
         </>
       );
     case "external": {
@@ -430,9 +430,9 @@ function kindContent(n: GraphNode, s: Snapshot, index: GraphIndex): ReactNode {
       return (
         <>
           <Section label="Imported names">
-            {names.length ? <Chips items={names.map((x) => ({ text: x, color: "kind.external.solid" }))} /> : <div className="rae-tip__empty">side-effect import</div>}
+            {names.length ? <Chips items={names.map((x) => ({ text: x, color: "kind.external.solid" }))} /> : <div className="pv-tip__empty">side-effect import</div>}
           </Section>
-          <div className="rae-tip__foot">Used by {new Set(inc.map((e) => e.from)).size} modules / declarations</div>
+          <div className="pv-tip__foot">Used by {new Set(inc.map((e) => e.from)).size} modules / declarations</div>
         </>
       );
     }
@@ -494,7 +494,7 @@ function TipCoverage({ id }: { id: string }) {
   const files = useCoverage((s) => s.files);
   const cov = on ? elementCoverageNow(id, { summaries, files }) : undefined;
   if (!cov) return null;
-  return <div className="rae-tip__path rae-tip__cov" data-cov={cov.state}>Coverage: {coverageLine(cov)}{cov.stale ? " · partly from before your edits" : ""}</div>;
+  return <div className="pv-tip__path pv-tip__cov" data-cov={cov.state}>Coverage: {coverageLine(cov)}{cov.stale ? " · partly from before your edits" : ""}</div>;
 }
 
 function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onPointerEnter, onPointerLeave }: NodeTooltipProps & { n: GraphNode }) {
@@ -512,21 +512,21 @@ function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onP
   const above = diff ? roomAbove >= roomBelow : rect.top - TOP >= ROOM_ABOVE;
   const path = `${n.filePath}${n.loc && n.kind !== "module" && n.kind !== "external" ? `:${n.loc.line}` : ""}`;
   const titleBlock = (
-    <div className="rae-tip__head">
-      <span className="rae-card__tile rae-tip__tile">
+    <div className="pv-tip__head">
+      <span className="pv-card__tile pv-tip__tile">
         <Icon size={15} strokeWidth={2.2} />
       </span>
-      <div className="rae-tip__titles">
-        <div className="rae-tip__title">{displayName(n)}</div>
-        <div className="rae-tip__caption">{caption}</div>
-        {diff && <div className="rae-tip__path">{path}</div>}
+      <div className="pv-tip__titles">
+        <div className="pv-tip__title">{displayName(n)}</div>
+        <div className="pv-tip__caption">{caption}</div>
+        {diff && <div className="pv-tip__path">{path}</div>}
         <TipCoverage id={n.id} />
       </div>
     </div>
   );
   return (
     <div
-      className="rae-tip"
+      className="pv-tip"
       role="tooltip"
       data-kind={n.kind}
       data-side={above ? "top" : "bottom"}
@@ -546,10 +546,10 @@ function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onP
         // a changed element: one column, its signature over the changed lines
         <TipDiff node={n} snapshot={snapshot} onOpenDiff={onOpenDiff} head={titleBlock} signature={n.signature && <SignatureLine n={n} />} />
       ) : (
-        <div className="rae-tip__main">
+        <div className="pv-tip__main">
           {titleBlock}
-          <div className="rae-tip__path">{path}</div>
-          <div className="rae-tip__body">{content(n, snapshot, index)}</div>
+          <div className="pv-tip__path">{path}</div>
+          <div className="pv-tip__body">{content(n, snapshot, index)}</div>
         </div>
       )}
     </div>

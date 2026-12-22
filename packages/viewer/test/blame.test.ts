@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { ChangeSet, Text } from "@codemirror/state";
-import type { MenuEntry } from "@rae/design-system";
-import type { GitBlameCommit, GitRequest, Snapshot } from "@rae/schema";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { GitBlameCommit, GitRequest, Snapshot } from "@pervidere/schema";
 import { AGE_STEPS, ageSteps, blameApplies, blameBlocks, blameLabel, blameTooltip, relativeDate, shortAuthor, toggleBlame, useBlame } from "../src/lib/blame.ts";
 import { linesFromChunks } from "../src/lib/blameGutter.ts";
 import { Chunk } from "@codemirror/merge";

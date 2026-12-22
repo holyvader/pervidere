@@ -1,6 +1,6 @@
-import type { JsxNode } from "@rae/schema";
-import { Box, CodeToken, Flex, TagChip, Text, dur } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight } from "@rae/design-system/icons";
+import type { JsxNode } from "@pervidere/schema";
+import { Box, CodeToken, Flex, TagChip, Text, dur } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { CONDITION_LABEL, formatCondition } from "../lib/conditions.ts";
 import { useExplorer, diagramOpen } from "../store.ts";
@@ -9,8 +9,8 @@ import { countElements } from "../lib/renderTree.ts";
 import { SourceCode } from "./Code.tsx";
 import { openMenu } from "./menus/menuHost.ts";
 import { copyText, elementMenu } from "./menus/elementMenu.tsx";
-import type { MenuEntry } from "@rae/design-system";
-import type { CoverageFileData } from "@rae/schema/coverage";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { CoverageFileData } from "@pervidere/schema/coverage";
 import { useFilesCoverage, useLensOn } from "../lib/coverage.ts";
 import { jsxNodeCoverage, STATE_WORD } from "../lib/coverageLens.ts";
 import { CovChip, CovGlyph } from "./coverage/CovGlyph.tsx";
@@ -86,7 +86,7 @@ function RenderTreeNode({ node, depth, openDepth, cov }: { node: JsxNode; depth:
         rounded="l1"
         transition={`background ${dur("hover")} ease`}
         _hover={{ bg: "bg.subtle" }}
-        className="rae-jsxrow"
+        className="pv-jsxrow"
         data-cov={jc?.state}
         data-cov-row={jc && jc.state !== "none" ? jc.state : undefined}
         title={jc ? `<${node.tag}>: ${STATE_WORD[jc.state]}${jc.ran !== undefined ? `, ran ${jc.ran}×` : ""}` : undefined}

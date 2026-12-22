@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconArrowDown, IconArrowUp, IconCopy, IconUndo } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconArrowDown, IconArrowUp, IconCopy, IconUndo } from "@pervidere/design-system/icons";
 import type { QuickHunk } from "../../lib/quickDiff.ts";
 
 export interface QuickDiffActions {

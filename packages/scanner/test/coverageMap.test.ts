@@ -27,7 +27,7 @@ import {
   patchLine,
   patchOf,
   patchRuleLine,
-} from "@rae/schema/coverage";
+} from "@pervidere/schema/coverage";
 
 /*
  * The mapping library (spec F12, F8, F9 AC 1, F13's table) over the real vitest + v8 data of

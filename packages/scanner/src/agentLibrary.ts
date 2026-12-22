@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AgentDef, AgentLibrary, SkillDef } from "@rae/schema";
+import type { AgentDef, AgentLibrary, SkillDef } from "@pervidere/schema";
 
 /*
  * The agents and skills Claude Code reads for a project, as the files it reads them from:
@@ -440,7 +440,7 @@ function entryDir(root: string, scope: Scope, kind: "agent" | "skill", key: stri
 
 /** Writes `text` to `target` through a temp file in the same folder (rule 5); `create`: never over an existing file (409). */
 export function publish(dir: string, target: string, text: string, create: boolean): Answer | undefined {
-  const tmp = join(dir, `.rae-${randomUUID()}.tmp`);
+  const tmp = join(dir, `.pv-${randomUUID()}.tmp`);
   const fd = openSync(tmp, fsc.O_WRONLY | fsc.O_CREAT | fsc.O_EXCL | fsc.O_NOFOLLOW, 0o644);
   try {
     writeSync(fd, text);

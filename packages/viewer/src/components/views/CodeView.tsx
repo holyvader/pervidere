@@ -1,7 +1,7 @@
 import { TestBar } from "../tests/TestBar.tsx";
-import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@rae/design-system";
+import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
-import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@rae/design-system/icons";
+import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { session } from "../../lib/codeEditorSession.ts";
@@ -10,7 +10,7 @@ import { type Keymap, keyHint, useKeymap } from "../../lib/keymap.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { copySubmenu, copyText, groups as menuGroups, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -171,12 +171,12 @@ export function CodeView() {
 
   if (!snapshot) return null;
   return (
-    <div ref={root} className="rae-view rae-codev">
+    <div ref={root} className="pv-view pv-codev">
       <CodeStatus snapshot={snapshot} />
       {active ? (
         <>
-          <div className="rae-codev__main">
-            <div className="rae-codev__groups" data-split={split || undefined}>
+          <div className="pv-codev__main">
+            <div className="pv-codev__groups" data-split={split || undefined}>
               <Group snapshot={snapshot} side="left" focused={side === "left"} split={split} />
               {split && <Group snapshot={snapshot} side="right" focused={side === "right"} split={split} />}
             </div>
@@ -186,7 +186,7 @@ export function CodeView() {
       ) : (
         <>
         <ViewStrip label="Open files" views={false} lead={<FileViewSwitch side="left" />} tools={<PanelToggles />} />
-        <div className="rae-codev__empty-area">
+        <div className="pv-codev__empty-area">
           <Watermark
             rows={[
               ["Open a file", `${MOD}P`],
@@ -250,7 +250,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
   const [noticeMenu, setNoticeMenu] = useState<{ x: number; y: number }>();
   return (
-    <section className="rae-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
+    <section className="pv-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
       <ViewStrip
         label="Open files"
         views={false}
@@ -294,30 +294,30 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
                 key={file}
                 role="tab"
                 aria-selected={file === active}
-                className="rae-rtree__tab"
+                className="pv-rtree__tab"
                 data-change={change}
                 data-preview={previewTab === file || undefined}
                 onDoubleClick={() => (here(), keepTab(file))}
                 onAuxClick={(e) => e.button === 1 && (e.preventDefault(), here(), closeTab(file))}
                 onContextMenu={(e) => (e.preventDefault(), here(), setTabMenu({ at: { x: e.clientX, y: e.clientY }, file }))}
               >
-                <button type="button" className="rae-rtree__tab-open" title={`${file}${previewTab === file ? "\nPreview: the next file you click takes this tab. Double-click or edit keeps it." : ""}\nMiddle click closes`} onClick={() => (here(), showTab(file))}>
-                  {pinned.includes(file) && <IconPin size={11} className="rae-codev__tab-pin" aria-label="Pinned" />}
-                  <span className="rae-codev__tab-name">{baseName(file)}</span>
-                  {labels.get(file) && <span className="rae-codev__tab-dir">{labels.get(file)}</span>}
-                  {change && <span className="rae-codev__tab-change">{LETTER[change]}</span>}
-                  {diffTabs[file] && !isComparison(snapshot) && <span className="rae-codev__tab-diff" title={`Shown as a diff against ${diffRef ?? "HEAD"}`}>↔ {diffRef ?? "HEAD"}</span>}
+                <button type="button" className="pv-rtree__tab-open" title={`${file}${previewTab === file ? "\nPreview: the next file you click takes this tab. Double-click or edit keeps it." : ""}\nMiddle click closes`} onClick={() => (here(), showTab(file))}>
+                  {pinned.includes(file) && <IconPin size={11} className="pv-codev__tab-pin" aria-label="Pinned" />}
+                  <span className="pv-codev__tab-name">{baseName(file)}</span>
+                  {labels.get(file) && <span className="pv-codev__tab-dir">{labels.get(file)}</span>}
+                  {change && <span className="pv-codev__tab-change">{LETTER[change]}</span>}
+                  {diffTabs[file] && !isComparison(snapshot) && <span className="pv-codev__tab-diff" title={`Shown as a diff against ${diffRef ?? "HEAD"}`}>↔ {diffRef ?? "HEAD"}</span>}
                 </button>
                 <button
                   type="button"
-                  className="rae-rtree__tab-close rae-codev__tab-close"
+                  className="pv-rtree__tab-close pv-codev__tab-close"
                   data-dirty={dirty[file] || undefined}
                   aria-label={dirty[file] ? `Close ${baseName(file)} (unsaved changes)` : `Close ${baseName(file)}`}
                   title={dirty[file] ? `Unsaved changes: ${MOD}S saves` : "Close"}
                   onClick={() => (here(), closeTab(file))}
                 >
-                  <span className="rae-codev__tab-x">✕</span>
-                  {dirty[file] && <span className="rae-codev__tab-dot">●</span>}
+                  <span className="pv-codev__tab-x">✕</span>
+                  {dirty[file] && <span className="pv-codev__tab-dot">●</span>}
                 </button>
               </div>
             );
@@ -325,25 +325,25 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
       </ViewStrip>
       {active && (
         <>
-          <div className="rae-codev__path rae-crumbs">
-            <span className="rae-codev__crumbs" data-menu="" tabIndex={-1} title={active} onContextMenu={(e) => (e.preventDefault(), setPathMenu({ x: e.clientX, y: e.clientY }))}>
+          <div className="pv-codev__path pv-crumbs">
+            <span className="pv-codev__crumbs" data-menu="" tabIndex={-1} title={active} onContextMenu={(e) => (e.preventDefault(), setPathMenu({ x: e.clientX, y: e.clientY }))}>
               <PathCrumbs snapshot={snapshot} file={active} />
             </span>
             <ContextMenu at={pathMenu ?? null} onClose={() => setPathMenu(undefined)} title={active} entries={pathMenu ? pathMenuEntries(snapshot, active) : []} />
             {!exact && <ReadOnlyBadge why={readOnlyWhy(snapshot, source.label)} />}
             <ProblemsCount file={active} />
             {!picture && <DiffTools snapshot={snapshot} file={active} />}
-            {dirty[active] && <span className="rae-codev__unsaved">unsaved · {MOD}S</span>}
+            {dirty[active] && <span className="pv-codev__unsaved">unsaved · {MOD}S</span>}
             {mdMode && (
-              <span className="rae-codev__mdmode">
+              <span className="pv-codev__mdmode">
                 <SegmentedControl label={isSvgFile(active) ? "SVG view" : "Markdown view"} compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
               </span>
             )}
           </div>
           {fallback && (
-            <div className="rae-fileview__notice" role="status" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setNoticeMenu({ x: e.clientX, y: e.clientY }))}>
+            <div className="pv-fileview__notice" role="status" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setNoticeMenu({ x: e.clientX, y: e.clientY }))}>
               <span>{noViewWhy(fallback, active)}. Showing Code; the {fallback === "tree" ? "Render tree" : "Call tree"} comes back on the next file that has one.</span>
-              <button type="button" className="rae-fileview__notice-btn" onClick={() => useExplorer.getState().setFileView("code", side)}>
+              <button type="button" className="pv-fileview__notice-btn" onClick={() => useExplorer.getState().setFileView("code", side)}>
                 Stay on Code
               </button>
               <ContextMenu
@@ -354,17 +354,17 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             </div>
           )}
           {view === "tree" ? (
-            <div className="rae-fileview__body">
+            <div className="pv-fileview__body">
               <RenderTreeView file={active} />
             </div>
           ) : view === "calls" ? (
-            <div className="rae-fileview__body">
+            <div className="pv-fileview__body">
               <CallTreeView file={active} />
             </div>
           ) : (
           <>
           {exact && !picture && <TestBar file={active} />}
-          <div className="rae-codev__scroll" data-md={mdMode}>
+          <div className="pv-codev__scroll" data-md={mdMode}>
             {picture ? (
               <ImagePreview root={snapshot.rootDir} file={active} sha={sourceOf(snapshot).sha} version={snapshot} />
             ) : (
@@ -507,16 +507,16 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
       {active && (
         <StatusSlot side="right">
           {unsaved > 0 && (
-            <span className="rae-status__text rae-status__count" data-change="changed" title={`Unsaved files: ${MOD}S saves the one shown`}>
+            <span className="pv-status__text pv-status__count" data-change="changed" title={`Unsaved files: ${MOD}S saves the one shown`}>
               {unsaved} unsaved
             </span>
           )}
-          <span className="rae-status__text rae-status__mono">
+          <span className="pv-status__text pv-status__mono">
             Ln {line ?? 1}, Col {(col ?? 0) + 1}
           </span>
           {info && (
             <span
-              className="rae-status__text"
+              className="pv-status__text"
               title={
                 !fmtName
                   ? "No formatter configured: the editor's indentation"
@@ -529,7 +529,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
               {fmtName ? ` · ${fmtName}${info.missing ? " (not installed)" : ""}` : ""}
             </span>
           )}
-          <span className="rae-status__text">{LANGUAGES[ext] ?? (active && pluginLanguageFor(active)?.label) ?? (ext.toUpperCase() || "Text")}</span>
+          <span className="pv-status__text">{LANGUAGES[ext] ?? (active && pluginLanguageFor(active)?.label) ?? (ext.toUpperCase() || "Text")}</span>
         </StatusSlot>
       )}
     </>
@@ -542,7 +542,7 @@ function ProblemsCount({ file }: { file: string }) {
   const errors = problems.filter((p) => p.severity === "error").length;
   const warnings = problems.length - errors;
   return (
-    <button type="button" className="rae-codev__problems" data-severity={errors ? "error" : "warning"} onClick={() => showProblems(true)} title="TypeScript's problems in this file">
+    <button type="button" className="pv-codev__problems" data-severity={errors ? "error" : "warning"} onClick={() => showProblems(true)} title="TypeScript's problems in this file">
       {errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : ""}
       {errors && warnings ? " · " : ""}
       {warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : ""}
@@ -567,15 +567,15 @@ function DiffTools({ snapshot, file }: { snapshot: Snapshot; file: string }) {
     view.focus();
   };
   return (
-    <span className="rae-codev__diff">
+    <span className="pv-codev__diff">
       {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
-      {on && <span className="rae-codev__diff-count">Diff vs {ref ?? "HEAD"}</span>}
-      <button type="button" className="rae-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => setTabDiff(file, !on)}>
+      {on && <span className="pv-codev__diff-count">Diff vs {ref ?? "HEAD"}</span>}
+      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => setTabDiff(file, !on)}>
         <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
       </button>
       {on && changes && (
         <>
-          <span className="rae-codev__diff-count">{changes.count ? `${changes.at ? `change ${changes.at} of ` : ""}${changes.count}${changes.at ? "" : changes.count === 1 ? " change" : " changes"}` : "no changes"}</span>
+          <span className="pv-codev__diff-count">{changes.count ? `${changes.at ? `change ${changes.at} of ` : ""}${changes.count}${changes.at ? "" : changes.count === 1 ? " change" : " changes"}` : "no changes"}</span>
           <ActionIconButton label="Previous change (⇧F7)" icon={<IconChevronUp />} size="2xs" disabled={!changes.count} onClick={() => step(false)} />
           <ActionIconButton label="Next change (F7)" icon={<IconChevronDown />} size="2xs" disabled={!changes.count} onClick={() => step(true)} />
         </>
@@ -593,15 +593,15 @@ function RenameBox() {
   const files = new Set(plan?.edits.map((e) => e.file));
   const valid = /^[A-Za-z_$][\w$]*$/.test(rename.to);
   return (
-    <div className="rae-codev__palette rae-codev__rename" role="dialog" aria-label={`Rename ${rename.name}`}>
-      <div className="rae-codev__rename-title">
+    <div className="pv-codev__palette pv-codev__rename" role="dialog" aria-label={`Rename ${rename.name}`}>
+      <div className="pv-codev__rename-title">
         Rename <code>{rename.name}</code>
         {rename.busy && <Spinner size="xs" />}
       </div>
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by F2: typing the new name goes there
         autoFocus
-        className="rae-codev__palette-input"
+        className="pv-codev__palette-input"
         aria-label="New name"
         defaultValue={rename.name}
         onFocus={(e) => e.currentTarget.select()}
@@ -618,19 +618,19 @@ function RenameBox() {
           e.preventDefault();
         }}
       />
-      <div className="rae-codev__palette-list">
-        {!valid && <div className="rae-codev__palette-empty">Not a valid name</div>}
-        {plan?.refused && <div className="rae-codev__palette-empty">{plan.refused}</div>}
-        {plan?.error && <div className="rae-codev__palette-empty">Couldn't rename: {plan.error}</div>}
+      <div className="pv-codev__palette-list">
+        {!valid && <div className="pv-codev__palette-empty">Not a valid name</div>}
+        {plan?.refused && <div className="pv-codev__palette-empty">{plan.refused}</div>}
+        {plan?.error && <div className="pv-codev__palette-empty">Couldn't rename: {plan.error}</div>}
         {valid && plan && !plan.refused && !plan.error && (
           <>
-            <div className="rae-codev__palette-empty">
+            <div className="pv-codev__palette-empty">
               {plan.edits.length} {plan.edits.length === 1 ? "place" : "places"} in {files.size} {files.size === 1 ? "file" : "files"} · Enter renames, Esc cancels
             </div>
             {[...files].map((f) => (
-              <div key={f} className="rae-codev__palette-item">
-                <span className="rae-codev__palette-label">{baseName(f)}</span>
-                <span className="rae-codev__palette-detail">
+              <div key={f} className="pv-codev__palette-item">
+                <span className="pv-codev__palette-label">{baseName(f)}</span>
+                <span className="pv-codev__palette-detail">
                   {plan.edits.filter((e) => e.file === f).length} · {dirName(f)}
                 </span>
               </div>
@@ -653,16 +653,16 @@ function SearchBar({ results }: { results: CodeResults }) {
     timer.current = setTimeout(() => void runSearch(q, o), delay);
   };
   const toggle = (k: "caseSensitive" | "word" | "regex", label: string, text: string) => (
-    <button type="button" className="rae-codev__search-opt" aria-pressed={!!opts[k]} title={label} onClick={() => run(query, { ...opts, [k]: !opts[k] }, 0)}>
+    <button type="button" className="pv-codev__search-opt" aria-pressed={!!opts[k]} title={label} onClick={() => run(query, { ...opts, [k]: !opts[k] }, 0)}>
       {text}
     </button>
   );
   return (
-    <div className="rae-codev__search">
+    <div className="pv-codev__search">
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by ⇧⌘F: typing goes there
         autoFocus
-        className="rae-codev__search-input"
+        className="pv-codev__search-input"
         placeholder="Find in files"
         aria-label="Find in files"
         value={query}
@@ -676,7 +676,7 @@ function SearchBar({ results }: { results: CodeResults }) {
       {toggle("word", "Match whole word", "ab")}
       {toggle("regex", "Use regular expression", ".*")}
       <input
-        className="rae-codev__search-input rae-codev__search-include"
+        className="pv-codev__search-input pv-codev__search-include"
         placeholder="in paths containing…"
         aria-label="Only paths containing"
         value={include}
@@ -749,15 +749,15 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
   const onlyFile = useProblems((s) => s.onlyFile);
   const what = { usages: "Usages", types: "Type definitions", implementations: "Implementations", declarations: "Declarations", search: "Find in files", problems: "Problems" }[results.kind];
   return (
-    <section className="rae-codev__results" aria-label={`${what} of ${results.name}`}>
-      <header className="rae-codev__results-bar">
+    <section className="pv-codev__results" aria-label={`${what} of ${results.name}`}>
+      <header className="pv-codev__results-bar">
         <b>
           {what}
           {results.kind === "search" || problems ? "" : " of "}
           {results.kind !== "search" && !problems && <code>{results.name}</code>}
         </b>
         {results.locations && count > 0 && (
-          <span className="rae-codev__results-count">
+          <span className="pv-codev__results-count">
             {count} in {groups.length} {groups.length === 1 ? "file" : "files"}
             {results.truncated ? " (more not listed)" : ""}
             {results.approximate ? " · from the project's relations (approximate)" : ""}
@@ -776,36 +776,36 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
         {tools}
       </header>
       {results.kind === "search" && <SearchBar key={results.asked} results={results} />}
-      <div className="rae-codev__results-list">
-        {results.error && <p className="rae-codev__note">{results.kind === "search" ? results.error : `Couldn't ask TypeScript: ${results.error}`}</p>}
+      <div className="pv-codev__results-list">
+        {results.error && <p className="pv-codev__note">{results.kind === "search" ? results.error : `Couldn't ask TypeScript: ${results.error}`}</p>}
         {results.locations && !count && !results.error && results.name && (
-          <p className="rae-codev__note">{results.kind === "search" ? `No match for "${results.name}".` : problems ? (onlyFile ? "No problems in this file." : "No problems in the open files.") : results.kind === "usages" ? `Nothing uses ${results.name}.` : results.kind === "types" ? `No declared type for ${results.name} (a primitive, or inferred).` : `No declaration found for ${results.name} (a global, a keyword, or not in a TypeScript project).`}</p>
+          <p className="pv-codev__note">{results.kind === "search" ? `No match for "${results.name}".` : problems ? (onlyFile ? "No problems in this file." : "No problems in the open files.") : results.kind === "usages" ? `Nothing uses ${results.name}.` : results.kind === "types" ? `No declared type for ${results.name} (a primitive, or inferred).` : `No declaration found for ${results.name} (a global, a keyword, or not in a TypeScript project).`}</p>
         )}
         {groups.map(([file, locs]) => (
-          <div key={file} className="rae-codev__group">
+          <div key={file} className="pv-codev__group">
             <div
-              className="rae-codev__group-file"
+              className="pv-codev__group-file"
               title={file}
               data-menu=""
               tabIndex={-1}
               onClick={() => setCollapsed((c) => (c.has(file) ? new Set([...c].filter((f) => f !== file)) : new Set([...c, file])))}
               onContextMenu={(e) => (e.preventDefault(), setMenu({ at: { x: e.clientX, y: e.clientY }, file }))}
             >
-              <span>{baseName(file)}</span> <span className="rae-codev__tab-dir">{dirName(file)}</span> <span className="rae-codev__results-count">{locs.length}</span>
+              <span>{baseName(file)}</span> <span className="pv-codev__tab-dir">{dirName(file)}</span> <span className="pv-codev__results-count">{locs.length}</span>
             </div>
             {!collapsed.has(file) && locs.map((l, i) => (
               <button
                 onContextMenu={(e) => (e.preventDefault(), setMenu({ at: { x: e.clientX, y: e.clientY }, file, hit: l }))}
                 type="button"
                 key={`${l.line}:${l.col}:${i}`}
-                className="rae-codev__hit"
+                className="pv-codev__hit"
                 disabled={l.outside}
                 title={l.outside ? "In a library: its code isn't shown here" : `${file}:${l.line}\n${l.text.trim()}`}
                 onClick={() => reach(posOf(l), { preview: true, keepFocus: true })}
                 onDoubleClick={() => reach(posOf(l))}
               >
-                <span className="rae-codev__hit-no">{l.line}</span>
-                <span className="rae-codev__hit-text">
+                <span className="pv-codev__hit-no">{l.line}</span>
+                <span className="pv-codev__hit-text">
                   {l.endCol > l.col ? (
                     <>
                       {beforeMatch(l.text, l.col, narrow ? 14 : 48)}
@@ -816,8 +816,8 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
                     l.text
                   )}
                 </span>
-                {l.role && l.role !== "usage" && <span className="rae-codev__hit-role">{l.role}</span>}
-                {l.severity && <span className="rae-codev__hit-role" data-severity={l.severity}>{l.severity}</span>}
+                {l.role && l.role !== "usage" && <span className="pv-codev__hit-role">{l.role}</span>}
+                {l.severity && <span className="pv-codev__hit-role" data-severity={l.severity}>{l.severity}</span>}
               </button>
             ))}
           </div>
@@ -860,10 +860,10 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
     <>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          {i > 0 && <span className="rae-crumbs__sep">›</span>}
+          {i > 0 && <span className="pv-crumbs__sep">›</span>}
           <button
             type="button"
-            className="rae-crumbs__seg"
+            className="pv-crumbs__seg"
             data-last={(i === parts.length - 1 && !el) || undefined}
             title={i === parts.length - 1 ? "Its declarations, and the files beside it" : "The folders and files beside it"}
             onClick={(e) => openAt(e, [...(i === parts.length - 1 ? [...decls(), ...(decls().length ? [{ type: "separator" } as MenuEntry] : [])] : []), ...folderEntries(files, parts.slice(0, i).join("/"), 1)], parts.slice(0, i).join("/") || "Project")}
@@ -874,8 +874,8 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
       ))}
       {el && el.loc && Icon && (
         <>
-          <span className="rae-crumbs__sep">›</span>
-          <button type="button" className="rae-crumbs__seg" data-last="" title="Its file's declarations" onClick={(e) => openAt(e, decls(), file.split("/").pop()!)}>
+          <span className="pv-crumbs__sep">›</span>
+          <button type="button" className="pv-crumbs__seg" data-last="" title="Its file's declarations" onClick={(e) => openAt(e, decls(), file.split("/").pop()!)}>
             <Icon size={12} aria-hidden />
             {el.name}
           </button>

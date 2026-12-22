@@ -1,5 +1,5 @@
-import { BrandMark, Button, type MenuEntry } from "@rae/design-system";
-import { IconDownload, IconFolderOpen, IconHistory } from "@rae/design-system/icons";
+import { BrandMark, Button, type MenuEntry } from "@pervidere/design-system";
+import { IconDownload, IconFolderOpen, IconHistory } from "@pervidere/design-system/icons";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo } from "react";
 import { type SnapshotList } from "../../lib/api.ts";
@@ -45,16 +45,16 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
   };
 
   return (
-    <div className="rae-noproj" data-no-project="" onContextMenu={areaMenu}>
-      <div className="rae-noproj__col">
-        <div className="rae-noproj__head">
+    <div className="pv-noproj" data-no-project="" onContextMenu={areaMenu}>
+      <div className="pv-noproj__col">
+        <div className="pv-noproj__head">
           <BrandMark size={44} tile />
           <div>
-            <h2 className="rae-noproj__title">No project open</h2>
-            <p className="rae-noproj__sub">Pick one in Projects on the left, open a folder, or clone one of your repositories.</p>
+            <h2 className="pv-noproj__title">No project open</h2>
+            <p className="pv-noproj__sub">Pick one in Projects on the left, open a folder, or clone one of your repositories.</p>
           </div>
         </div>
-        <div className="rae-noproj__actions">
+        <div className="pv-noproj__actions">
           <Button colorPalette="accent" size="sm" onClick={onOpenFolder}>
             <IconFolderOpen size={15} /> Open folder…
           </Button>
@@ -64,7 +64,7 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
           {last && reopen && (
             <Button size="sm" variant="outline" onClick={reopen} data-menu="" title={last.dir} onContextMenu={(e) => openMenu(e, lastMenuEntries(last.dir, lastLabel, reopen), lastLabel)}>
               <IconHistory size={15} /> Reopen {lastLabel}
-              <span className="rae-noproj__path">{tilde(last.dir)}</span>
+              <span className="pv-noproj__path">{tilde(last.dir)}</span>
             </Button>
           )}
         </div>
@@ -85,16 +85,16 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
 
 function Section({ title, count, empty, children }: { title: string; count: number; empty: string; children: ReactNode }) {
   return (
-    <section className="rae-noproj__section" aria-label={title}>
-      <div className="rae-proj__section">
-        {title} {count > 0 && <span className="rae-proj__count">{count}</span>}
+    <section className="pv-noproj__section" aria-label={title}>
+      <div className="pv-proj__section">
+        {title} {count > 0 && <span className="pv-proj__count">{count}</span>}
       </div>
       {count ? (
-        <div role="tree" aria-label={title} className="rae-noproj__rows">
+        <div role="tree" aria-label={title} className="pv-noproj__rows">
           {children}
         </div>
       ) : (
-        <p className="rae-proj__note">{empty}</p>
+        <p className="pv-proj__note">{empty}</p>
       )}
     </section>
   );

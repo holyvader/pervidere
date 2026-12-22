@@ -1,5 +1,5 @@
-import { IconAgent, IconCheckpoint, IconEnd, IconParallel, IconScripts } from "@rae/design-system/icons";
-import type { LoopNode } from "@rae/schema";
+import { IconAgent, IconCheckpoint, IconEnd, IconParallel, IconScripts } from "@pervidere/design-system/icons";
+import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import { secondLine } from "../../lib/loopGraph.ts";
@@ -16,30 +16,30 @@ function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : undefined;
   const line2 = step.kind === "agent" && missing ? `missing role: ${step.agent}` : step.kind === "script" && missing ? `missing script: ${step.script}` : secondLine(step, data.model);
   return (
-    <div className="rae-loop-step" data-kind={step.kind}>
+    <div className="pv-loop-step" data-kind={step.kind}>
       {!branch && <Handle type="target" position={lr ? Position.Left : Position.Top} />}
-      {start && <span className="rae-loop-step__stub" data-dir={layout} />}
-      <div className="rae-loop-step__head">
+      {start && <span className="pv-loop-step__stub" data-dir={layout} />}
+      <div className="pv-loop-step__head">
         <Icon size={14} />
-        <span className="rae-loop-step__name">{step.label}</span>
+        <span className="pv-loop-step__name">{step.label}</span>
         {branch && step.kind === "agent" ? (
-          <span className="rae-loop-step__flag" title={step.tree ? `Edits its own copy${step.writes ? `, writes ${step.writes}` : ""}` : step.writes}>
+          <span className="pv-loop-step__flag" title={step.tree ? `Edits its own copy${step.writes ? `, writes ${step.writes}` : ""}` : step.writes}>
             {step.tree ? "own copy" : step.writes ? "writes" : "read only"}
           </span>
         ) : start ? (
-          <span className="rae-loop-step__chip">Start</span>
+          <span className="pv-loop-step__chip">Start</span>
         ) : (
-          step.kind === "agent" && (step.readOnly || step.fresh) && <span className="rae-loop-step__flag">{step.readOnly ? "read only" : "fresh"}</span>
+          step.kind === "agent" && (step.readOnly || step.fresh) && <span className="pv-loop-step__flag">{step.readOnly ? "read only" : "fresh"}</span>
         )}
       </div>
       {step.kind !== "end" && (
         <>
-          <div className="rae-loop-step__line" {...(missing ? { "data-missing": "" } : {})}>{line2}</div>
-          <div className="rae-loop-step__excerpt" {...(excerpt ? {} : { "data-empty": "" })}>{excerpt ?? "No extra instructions"}</div>
+          <div className="pv-loop-step__line" {...(missing ? { "data-missing": "" } : {})}>{line2}</div>
+          <div className="pv-loop-step__excerpt" {...(excerpt ? {} : { "data-empty": "" })}>{excerpt ?? "No extra instructions"}</div>
           {!branch && <Handle type="source" position={lr ? Position.Right : Position.Bottom} />}
         </>
       )}
-      {problem && <span className="rae-loop-step__problem" title={problem} aria-hidden="true">!</span>}
+      {problem && <span className="pv-loop-step__problem" title={problem} aria-hidden="true">!</span>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import { SegmentedControl } from "@rae/design-system";
-import { IconChevronDown, IconChevronRight, IconFolder } from "@rae/design-system/icons";
-import type { GitCommitFile } from "@rae/schema";
+import { SegmentedControl } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight, IconFolder } from "@pervidere/design-system/icons";
+import type { GitCommitFile } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { allDirs, type FileRow, fileRows, filesTitle, historyFile, LETTER, nextFileRow, OUTSIDE_KEY } from "../../lib/gitCommitFiles.ts";
@@ -52,7 +52,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   const expandAll = () => setClosed(new Set());
   const collapseAll = () => setClosed(new Set([...allDirs(files), OUTSIDE_KEY]));
   const rowEl = (i: number) => document.getElementById(`${idBase}-${i}`);
-  const idBase = follow ? "rae-glfm" : "rae-glf";
+  const idBase = follow ? "pv-glfm" : "pv-glf";
 
   // the cursor row kept in view (the list is windowed: a row out of view isn't in the DOM)
   const moveTo = (i: number) => {
@@ -79,7 +79,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const stop = () => (e.preventDefault(), e.stopPropagation());
     // focus given back to a row (the dialog closed): the list takes it again, the cursor on that row
-    if (e.target !== list.current && (e.target as HTMLElement).closest(".rae-gitlog__frow")) list.current?.focus({ preventScroll: true });
+    if (e.target !== list.current && (e.target as HTMLElement).closest(".pv-gitlog__frow")) list.current?.focus({ preventScroll: true });
     if (follow && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       stop();
       const i = nextFileRow(rows, cursor, e.key === "ArrowDown" ? 1 : -1);
@@ -122,8 +122,8 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   };
 
   return (
-    <div className="rae-gitlog__fwrap" data-files-list={follow ? "dialog" : "pane"}>
-      <div className="rae-gitlog__fhead" onContextMenu={(e) => openMenu(e, filesListMenu({ flat, setFlat, expandAll, collapseAll }))}>
+    <div className="pv-gitlog__fwrap" data-files-list={follow ? "dialog" : "pane"}>
+      <div className="pv-gitlog__fhead" onContextMenu={(e) => openMenu(e, filesListMenu({ flat, setFlat, expandAll, collapseAll }))}>
         <span data-files-title="">{filesTitle(files.length, total)}</span>
         <span style={{ marginLeft: "auto" }}>
           <SegmentedControl compact label="Files as" value={flat ? "flat" : "tree"} options={[{ value: "tree", label: "Tree" }, { value: "flat", label: "Flat" }]} onValueChange={(v) => setFlat(v === "flat")} />
@@ -131,7 +131,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
       </div>
       <div
         ref={list}
-        className="rae-gitlog__flist"
+        className="pv-gitlog__flist"
         role={flat ? "list" : "tree"}
         aria-label="Changed files"
         tabIndex={0}
@@ -143,7 +143,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
       >
         <div data-empty="" style={{ minHeight: "100%" }}>
           {!files.length && (
-            <p className="rae-gitlog__empty" data-empty="">
+            <p className="pv-gitlog__empty" data-empty="">
               No files changed (an empty commit).
             </p>
           )}
@@ -156,7 +156,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
               "data-menu": "",
               "data-cursor": i === cursor || undefined,
               tabIndex: -1,
-              className: "rae-gitlog__frow",
+              className: "pv-gitlog__frow",
               // the list keeps the focus (aria-activedescendant), never the row
               onMouseDown: (e: MouseEvent) => (e.preventDefault(), list.current?.focus({ preventScroll: true })),
               onClick: () => activate(i),
@@ -174,7 +174,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
                 <div key={`d:${r.path}`} {...common} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.open} aria-selected={false} data-dir={r.path} style={{ paddingLeft: pad }}>
                   {r.open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
                   <IconFolder size={12} />
-                  <span className="rae-gitlog__fname">{r.label}</span>
+                  <span className="pv-gitlog__fname">{r.label}</span>
                 </div>
               );
             const f = r.file;
@@ -191,11 +191,11 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
                 title={f.from ? `${f.from} → ${f.path}` : f.path}
                 onDoubleClick={() => onOpen(f.path, rowEl(i))}
               >
-                <span className="rae-gitlog__fletter" data-s={f.status}>
+                <span className="pv-gitlog__fletter" data-s={f.status}>
                   {LETTER[f.status]}
                 </span>
-                <span className="rae-gitlog__fname">{f.status === "renamed" && f.from ? `${flat ? f.from : f.from.slice(f.from.lastIndexOf("/") + 1)} → ${r.label}` : r.label}</span>
-                <span className="rae-gitlog__fnums">
+                <span className="pv-gitlog__fname">{f.status === "renamed" && f.from ? `${flat ? f.from : f.from.slice(f.from.lastIndexOf("/") + 1)} → ${r.label}` : r.label}</span>
+                <span className="pv-gitlog__fnums">
                   {f.additions > 0 && <span data-t="add">+{f.additions}</span>} {f.deletions > 0 && <span data-t="del">−{f.deletions}</span>}
                 </span>
               </div>

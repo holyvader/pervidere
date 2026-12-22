@@ -1,5 +1,5 @@
-import { IconParallel } from "@rae/design-system/icons";
-import type { LoopNode } from "@rae/schema";
+import { IconParallel } from "@pervidere/design-system/icons";
+import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 
@@ -9,17 +9,17 @@ export type GroupFlowNode = Node<{ step: Extract<LoopNode, { kind: "parallel" }>
 function GroupNodeView({ data }: NodeProps<GroupFlowNode>) {
   const lr = data.layout === "LR";
   return (
-    <div className="rae-loop-group" style={{ width: data.w, height: data.h }}>
+    <div className="pv-loop-group" style={{ width: data.w, height: data.h }}>
       <Handle type="target" position={lr ? Position.Left : Position.Top} />
-      <div className="rae-loop-group__head">
+      <div className="pv-loop-group__head">
         <IconParallel size={14} />
-        <span className="rae-loop-group__name">{data.step.label}</span>
+        <span className="pv-loop-group__name">{data.step.label}</span>
       </div>
-      <div className="rae-loop-group__chip" title={data.chip}>
+      <div className="pv-loop-group__chip" title={data.chip}>
         {data.chip}
       </div>
       <Handle type="source" position={lr ? Position.Right : Position.Bottom} />
-      {data.problem && <span className="rae-loop-step__problem" title={data.problem} aria-hidden="true">!</span>}
+      {data.problem && <span className="pv-loop-step__problem" title={data.problem} aria-hidden="true">!</span>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /* What an error boundary shows (ErrorScreen.tsx): the theme's variables, with fallbacks for the app-wide one. */
-.rae-error {
+.pv-error {
   --e-bg: var(--chakra-colors-canvas-bg, #0e1015);
   --e-panel: var(--chakra-colors-panel-bg, #15171d);
   --e-border: var(--chakra-colors-border, #2a2d36);
@@ -22,39 +22,39 @@
   background: var(--e-bg);
   color: var(--e-fg);
   font-family: var(--chakra-fonts-body, system-ui, sans-serif);
-  font-size: calc(13px * var(--rae-text-scale, 1));
+  font-size: calc(13px * var(--pv-text-scale, 1));
 }
-.rae-error[data-kind="app"] { position: fixed; padding-top: 14vh; }
-.rae-error[data-kind="panel"] { position: relative; inset: auto; height: 100%; padding: 12px; align-items: stretch; background: var(--e-panel); }
-.rae-error__card { width: min(620px, 100%); display: flex; flex-direction: column; gap: 12px; }
-.rae-error[data-kind="panel"] .rae-error__card { gap: 10px; }
-.rae-error__head { display: flex; gap: 12px; align-items: flex-start; }
-.rae-error__icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; color: var(--e-red); background: var(--e-red-bg); }
-.rae-error[data-kind="panel"] .rae-error__icon { width: 24px; height: 24px; border-radius: 6px; }
-.rae-error__titles { min-width: 0; }
-.rae-error__title { margin: 0; font-size: 1.15em; font-weight: 600; line-height: 32px; }
-.rae-error[data-kind="panel"] .rae-error__title { font-size: 1em; line-height: 24px; }
-.rae-error__lead { margin: 2px 0 0; color: var(--e-muted); line-height: 1.5; }
-.rae-error__message { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in oklab, var(--e-red) 30%, var(--e-border)); border-radius: 6px; background: var(--e-panel); font-family: var(--e-mono); font-size: 0.92em; white-space: pre-wrap; word-break: break-word; }
-.rae-error__name { color: var(--e-red); }
-.rae-error__hint { margin: 0; color: var(--e-muted); }
-.rae-error__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.rae-error__actions--quiet { gap: 14px; }
-.rae-error__btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--e-border); border-radius: 6px; background: transparent; color: var(--e-fg); font: inherit; cursor: pointer; transition: background var(--rae-dur-hover, 100ms); }
-.rae-error__btn:hover:not(:disabled) { background: color-mix(in oklab, var(--e-fg) 8%, transparent); }
-.rae-error__btn:disabled { opacity: 0.6; cursor: default; }
-.rae-error__btn[data-variant="primary"] { background: var(--e-accent); border-color: var(--e-accent); color: var(--e-accent-fg); }
-.rae-error__btn[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in oklab, var(--e-accent) 88%, white); }
-.rae-error__btn[data-variant="danger"] { background: var(--e-red-bg); border-color: color-mix(in oklab, var(--e-red) 45%, transparent); color: var(--e-red); }
-.rae-error__btn:focus-visible, .rae-error__link:focus-visible, .rae-error__toggle:focus-visible { outline: 2px solid var(--e-accent); outline-offset: 2px; }
-.rae-error__link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--e-muted); font: inherit; cursor: pointer; }
-.rae-error__link:hover { color: var(--e-fg); text-decoration: underline; }
-.rae-error__link[data-variant="danger"]:hover { color: var(--e-red); }
-.rae-error__confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid color-mix(in oklab, var(--e-red) 35%, transparent); border-radius: 6px; background: var(--e-red-bg); }
-.rae-error__confirm p { margin: 0; line-height: 1.5; }
-.rae-error__details { border-top: 1px solid var(--e-border); padding-top: 8px; }
-.rae-error__toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--e-subtle); font: inherit; font-size: 0.92em; cursor: pointer; }
-.rae-error__chevron { transition: transform var(--rae-dur-hover, 100ms); }
-.rae-error__details[data-open] .rae-error__chevron { transform: rotate(90deg); }
-.rae-error__stack { margin: 8px 0 0; max-height: 280px; overflow: auto; padding: 10px 12px; border-radius: 6px; background: var(--e-panel); border: 1px solid var(--e-border); color: var(--e-muted); font-family: var(--e-mono); font-size: 0.85em; line-height: 1.5; white-space: pre; }
-.rae-error[data-kind="panel"] .rae-error__stack { white-space: pre-wrap; word-break: break-word; max-height: 200px; }
+.pv-error[data-kind="app"] { position: fixed; padding-top: 14vh; }
+.pv-error[data-kind="panel"] { position: relative; inset: auto; height: 100%; padding: 12px; align-items: stretch; background: var(--e-panel); }
+.pv-error__card { width: min(620px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.pv-error[data-kind="panel"] .pv-error__card { gap: 10px; }
+.pv-error__head { display: flex; gap: 12px; align-items: flex-start; }
+.pv-error__icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; color: var(--e-red); background: var(--e-red-bg); }
+.pv-error[data-kind="panel"] .pv-error__icon { width: 24px; height: 24px; border-radius: 6px; }
+.pv-error__titles { min-width: 0; }
+.pv-error__title { margin: 0; font-size: 1.15em; font-weight: 600; line-height: 32px; }
+.pv-error[data-kind="panel"] .pv-error__title { font-size: 1em; line-height: 24px; }
+.pv-error__lead { margin: 2px 0 0; color: var(--e-muted); line-height: 1.5; }
+.pv-error__message { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in oklab, var(--e-red) 30%, var(--e-border)); border-radius: 6px; background: var(--e-panel); font-family: var(--e-mono); font-size: 0.92em; white-space: pre-wrap; word-break: break-word; }
+.pv-error__name { color: var(--e-red); }
+.pv-error__hint { margin: 0; color: var(--e-muted); }
+.pv-error__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pv-error__actions--quiet { gap: 14px; }
+.pv-error__btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--e-border); border-radius: 6px; background: transparent; color: var(--e-fg); font: inherit; cursor: pointer; transition: background var(--pv-dur-hover, 100ms); }
+.pv-error__btn:hover:not(:disabled) { background: color-mix(in oklab, var(--e-fg) 8%, transparent); }
+.pv-error__btn:disabled { opacity: 0.6; cursor: default; }
+.pv-error__btn[data-variant="primary"] { background: var(--e-accent); border-color: var(--e-accent); color: var(--e-accent-fg); }
+.pv-error__btn[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in oklab, var(--e-accent) 88%, white); }
+.pv-error__btn[data-variant="danger"] { background: var(--e-red-bg); border-color: color-mix(in oklab, var(--e-red) 45%, transparent); color: var(--e-red); }
+.pv-error__btn:focus-visible, .pv-error__link:focus-visible, .pv-error__toggle:focus-visible { outline: 2px solid var(--e-accent); outline-offset: 2px; }
+.pv-error__link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--e-muted); font: inherit; cursor: pointer; }
+.pv-error__link:hover { color: var(--e-fg); text-decoration: underline; }
+.pv-error__link[data-variant="danger"]:hover { color: var(--e-red); }
+.pv-error__confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid color-mix(in oklab, var(--e-red) 35%, transparent); border-radius: 6px; background: var(--e-red-bg); }
+.pv-error__confirm p { margin: 0; line-height: 1.5; }
+.pv-error__details { border-top: 1px solid var(--e-border); padding-top: 8px; }
+.pv-error__toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--e-subtle); font: inherit; font-size: 0.92em; cursor: pointer; }
+.pv-error__chevron { transition: transform var(--pv-dur-hover, 100ms); }
+.pv-error__details[data-open] .pv-error__chevron { transform: rotate(90deg); }
+.pv-error__stack { margin: 8px 0 0; max-height: 280px; overflow: auto; padding: 10px 12px; border-radius: 6px; background: var(--e-panel); border: 1px solid var(--e-border); color: var(--e-muted); font-family: var(--e-mono); font-size: 0.85em; line-height: 1.5; white-space: pre; }
+.pv-error[data-kind="panel"] .pv-error__stack { white-space: pre-wrap; word-break: break-word; max-height: 200px; }

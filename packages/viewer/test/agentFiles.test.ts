@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "@rae/design-system";
+import type { MenuEntry } from "@pervidere/design-system";
 import { attachmentMenu, fileTitle } from "../src/components/agent/attachmentMenu.tsx";
 import { conversationText } from "../src/components/agent/conversationMenu.tsx";
 import { threadHooks, useAgent } from "../src/lib/agent.ts";

@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { codeRequest } from "../src/codeNav.ts";
 
 const fixtures = join(import.meta.dir, "../../fixtures/plugins");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-plugins-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-plugins-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
 /** A fresh plugins folder with copies of some fixtures. */
@@ -23,7 +23,7 @@ const base = { id: "x", name: "X", version: "1.0.0", apiVersion: 1 };
 const errorsOf = (m: object, folderName = "x") => validateManifest({ ...base, ...m }, folderName).errors.join(" | ");
 
 describe("the plugins folder (F0, F1)", () => {
-  test("RAE_PLUGINS_DIR wins; else `plugins` beside the snapshots", () => {
+  test("PERVIDERE_PLUGINS_DIR wins; else `plugins` beside the snapshots", () => {
     expect(pluginsDirFor("/data", "/elsewhere")).toBe("/elsewhere");
     expect(pluginsDirFor("/data", undefined)).toBe("/data/plugins");
   });
@@ -303,7 +303,7 @@ describe("built-in plugins (the repo's plugins/: Linear, Jira)", () => {
   const post = (dir: string, sub: "/install" | "/remove", body: unknown, builtinDir = builtin) => pluginsRequest(sub, "POST", q(""), { dir, builtinDir }, "application/json", body);
   const list = (dir: string, builtinDir = builtin) => readPlugins(dir, builtinDir);
 
-  test("the folder: the flag, else RAE_BUILTIN_PLUGINS_DIR (empty: none), else the fallback when it exists", () => {
+  test("the folder: the flag, else PERVIDERE_BUILTIN_PLUGINS_DIR (empty: none), else the fallback when it exists", () => {
     expect(builtinPluginsDirFor("/flag", "/repo/plugins", "/env")).toBe("/flag");
     expect(builtinPluginsDirFor(undefined, builtin, "/env")).toBe("/env");
     expect(builtinPluginsDirFor(undefined, builtin, "")).toBeUndefined();

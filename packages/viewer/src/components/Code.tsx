@@ -8,11 +8,11 @@ export type TokenRenderer = (tok: Tok, key: string) => ReactNode;
 /** Coloured lines of code (see lib/syntax.ts), joined by line breaks. */
 export function CodeLines({ lines, render, block, className }: { lines: TokLine[]; render?: TokenRenderer; block?: boolean; className?: string }) {
   return (
-    <span className={`rae-code${className ? ` ${className}` : ""}`} data-block={block || undefined}>
+    <span className={`pv-code${className ? ` ${className}` : ""}`} data-block={block || undefined}>
       {lines.map((line, n) => (
         <span key={n}>
           {n > 0 && "\n"}
-          {line.map((t, i) => (render ? render(t, `${n}.${i}`) : <span key={i} className={`rae-tok--${t.k}`}>{t.t}</span>))}
+          {line.map((t, i) => (render ? render(t, `${n}.${i}`) : <span key={i} className={`pv-tok--${t.k}`}>{t.t}</span>))}
         </span>
       ))}
     </span>

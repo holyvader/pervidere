@@ -26,7 +26,7 @@ Static analysis + interactive diagram for React / Next.js codebases.
 ```bash
 bun install
 bun run scan /path/to/app            # or an entry file: /path/to/app/src/main.tsx
-RAE_SNAPSHOTS=/path/to/app/.explorer/snapshots bun run dev
+PERVIDERE_SNAPSHOTS=/path/to/app/.explorer/snapshots bun run dev
 ```
 
 Scanner options: `--no-types` (oxc-only, fastest), `--no-cache`, `--out <dir>`, `--tsconfig <path>`, `--include/--exclude <glob>`, `--stats`.
@@ -42,7 +42,7 @@ Linear and Jira come with the app (built-in plugins): they list your issues in a
 2. Turn one on and allow what it asks for (network, a saved key, branches, Claude threads).
 3. Click **Set…** next to its key (Linear API key / Jira API token), or connect from the plugin's view.
 
-Built-in plugins can be turned off but not removed. Their files are the repo's `plugins/` folder: `bun run dev` and the server run from source read them there, and the desktop app ships a copy in its resources (`builtin-plugins/`, passed to the sidecar as `--builtin-plugins <dir>`; `RAE_BUILTIN_PLUGINS_DIR` overrides, set but empty turns them off). A folder with the same id in your own plugins folder (`<data>/plugins`; `RAE_PLUGINS_DIR` overrides) is used instead, for developing a plugin: its row says "Overrides the built-in plugin", and Remove deletes only that folder (the built-in one comes back, with your saved keys). If you copied `linear` or `jira` into the plugins folder by hand before, it keeps working as such an override with its keys and consent; remove it to use the built-in one. A new app version that changes a built-in plugin's files asks you to review it again.
+Built-in plugins can be turned off but not removed. Their files are the repo's `plugins/` folder: `bun run dev` and the server run from source read them there, and the desktop app ships a copy in its resources (`builtin-plugins/`, passed to the sidecar as `--builtin-plugins <dir>`; `PERVIDERE_BUILTIN_PLUGINS_DIR` overrides, set but empty turns them off). A folder with the same id in your own plugins folder (`<data>/plugins`; `PERVIDERE_PLUGINS_DIR` overrides) is used instead, for developing a plugin: its row says "Overrides the built-in plugin", and Remove deletes only that folder (the built-in one comes back, with your saved keys). If you copied `linear` or `jira` into the plugins folder by hand before, it keeps working as such an override with its keys and consent; remove it to use the built-in one. A new app version that changes a built-in plugin's files asks you to review it again.
 
 - **Linear**: a personal API key (Linear › Settings › Security & access).
 - **Jira Cloud**: your site (`your-team.atlassian.net`), your Atlassian email and an API token from id.atlassian.com › Security › API tokens. Create the token **without scopes** (scoped tokens only work through api.atlassian.com, which isn't supported yet). Tokens expire within a year. Jira Server / Data Center aren't supported.

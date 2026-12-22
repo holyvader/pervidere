@@ -2,7 +2,7 @@
 /**
  * Builds the desktop app's sidecar into packages/desktop/binaries/ (packages/desktop/package.ts puts
  * them into the app's resources):
- *   rae-server-<target triple>  one executable: the local server + scanner + the built viewer
+ *   pervidere-server-<target triple>  one executable: the local server + scanner + the built viewer
  *   tsgo/                     TypeScript 7's native binary + lib.*.d.ts (it can't run from inside a Bun executable)
  *   builtin-plugins/          the repo's plugins/ (Linear, Jira): the app's built-in plugins, passed to the
  *                             sidecar as --builtin-plugins (plain folders: the plugin reader lstat's and hashes them)
@@ -109,13 +109,13 @@ const embedNative: Bun.BunPlugin = {
 //    Entry points are laid out relative to their common folder (packages/), so the worker lands at
 //    /$bunfs/root/scanner/src/workers/extract.worker.js — not next to the server, where the scanner
 //    would look for it. Tell it.
-const serverOut = join(outDir, `rae-server-${triple}${exe}`);
+const serverOut = join(outDir, `pervidere-server-${triple}${exe}`);
 const workerEntry = join(scanner, "src/workers/extract.worker.ts");
 const workerPath = `/$bunfs/root/${relative(join(repo, "packages"), workerEntry).replaceAll("\\", "/").replace(/\.ts$/, ".js")}`;
 const out = await Bun.build({
   entrypoints: [join(here, "src/server.ts"), workerEntry],
   compile: { target: target as Bun.Build.CompileTarget, outfile: serverOut },
-  define: { "process.env.RAE_EXTRACT_WORKER": JSON.stringify(workerPath) },
+  define: { "process.env.PERVIDERE_EXTRACT_WORKER": JSON.stringify(workerPath) },
   minify: true,
   plugins: [embedNative],
 });
@@ -146,7 +146,7 @@ mkdirSync(tsgoDir, { recursive: true });
 const libFiles = readdirSync(join(tsPkg, "lib")).filter((f) => f.startsWith("lib.") && f.endsWith(".d.ts"));
 for (const f of [`tsc${exe}`, ...libFiles]) copyFileSync(join(tsPkg, "lib", f), join(tsgoDir, f));
 chmodSync(join(tsgoDir, `tsc${exe}`), 0o755);
-rmSync(join(outDir, `rae-tsgo-${triple}${exe}`), { force: true }); // the old layout
+rmSync(join(outDir, `pv-tsgo-${triple}${exe}`), { force: true }); // the old layout
 
 // 6. The built-in plugins: the repo's plugins/ folders, copied as they are (dot entries skipped;
 //    their integrity is what the user's consent records, so a new app version that changes them asks again)

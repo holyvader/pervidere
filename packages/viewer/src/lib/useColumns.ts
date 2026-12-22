@@ -1,4 +1,4 @@
-import { useTextSize } from "@rae/design-system";
+import { useTextSize } from "@pervidere/design-system";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 const charWidths = new Map<string, number>();

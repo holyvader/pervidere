@@ -1,5 +1,5 @@
-import { Box, Button, Flex, ProgressBar, Spinner, Text } from "@rae/design-system";
-import { IconClose, IconDone, IconWarning } from "@rae/design-system/icons";
+import { Box, Button, Flex, ProgressBar, Spinner, Text } from "@pervidere/design-system";
+import { IconClose, IconDone, IconWarning } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import { cancelScan, dismissScan, isScanning } from "../lib/scanJob.ts";
 import { type ScanState, useExplorer } from "../store.ts";

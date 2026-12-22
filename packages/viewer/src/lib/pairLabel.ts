@@ -1,4 +1,4 @@
-import type { Edge as GraphEdge } from "@rae/schema";
+import type { Edge as GraphEdge } from "@pervidere/schema";
 import { formatCondition, summarize } from "./conditions.ts";
 import { relationWord } from "./relationWords.ts";
 

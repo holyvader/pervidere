@@ -1,6 +1,6 @@
-import { ActionIconButton, Button, EmptyState, SegmentedControl } from "@rae/design-system";
-import { IconAgent, IconBranch, IconComment, IconDiff, IconNewTab, IconPullRequest, IconRescan } from "@rae/design-system/icons";
-import type { HostCiState, HostRequestDetail, HostRequestRow } from "@rae/schema";
+import { ActionIconButton, Button, EmptyState, SegmentedControl } from "@pervidere/design-system";
+import { IconAgent, IconBranch, IconComment, IconDiff, IconNewTab, IconPullRequest, IconRescan } from "@pervidere/design-system/icons";
+import type { HostCiState, HostRequestDetail, HostRequestRow } from "@pervidere/schema";
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef } from "react";
 import { useGitLog } from "../../lib/gitLog.ts";
 import { ago, AUTO_MS, checkoutTarget, CI_WORD, filterCounts, filterRows, loadMergeRequests, MR_FILTERS, type MrFilter, mrMark, mrNoun, pickRequest, setMrFilter, useMergeRequests } from "../../lib/mergeRequests.ts";
@@ -70,9 +70,9 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
   };
 
   return (
-    <div className="rae-mrs" data-testid="merge-requests">
-      <div className="rae-mrs__side" style={{ width }}>
-        <div className="rae-mrs__bar" tabIndex={-1} data-menu="" onContextMenu={(e) => openMenu(e, mrListMenu())}>
+    <div className="pv-mrs" data-testid="merge-requests">
+      <div className="pv-mrs__side" style={{ width }}>
+        <div className="pv-mrs__bar" tabIndex={-1} data-menu="" onContextMenu={(e) => openMenu(e, mrListMenu())}>
           <SegmentedControl
             label="Which requests"
             value={filter}
@@ -80,20 +80,20 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
             options={MR_FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${counts[f.value]}`, ...(f.value !== "all" && !list?.me && list && !list.unavailable ? { tooltip: "Who you are on the host is unknown: only All lists requests" } : {}) }))}
             onSegmentContextMenu={(_, e) => openMenu(e, mrListMenu())}
           />
-          <span className="rae-gitlog__spacer" />
-          <span className="rae-mrs__when" role="status" aria-live="polite">
+          <span className="pv-gitlog__spacer" />
+          <span className="pv-mrs__when" role="status" aria-live="polite">
             {loading ? "Reading…" : at ? `Updated ${ago(new Date(at).toISOString())}` : ""}
           </span>
           <ActionIconButton label="Refresh the list" icon={<IconRescan />} size="2xs" color="fg.subtle" disabled={loading} onClick={refreshMrs} />
         </div>
         {list?.fake && (
-          <div className="rae-mrs__note" title={TEST_DATA_TEXT}>
+          <div className="pv-mrs__note" title={TEST_DATA_TEXT}>
             Test data (fake {list.source ?? "CLI"})
           </div>
         )}
         <div
           ref={listRef}
-          className="rae-mrs__list"
+          className="pv-mrs__list"
           role="listbox"
           aria-label={`Open ${mrNoun(list?.provider)}s`}
           tabIndex={0}
@@ -117,7 +117,7 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
         </div>
       </div>
       <div
-        className="rae-mrs__sash"
+        className="pv-mrs__sash"
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize the list (double-click to reset)"
@@ -127,14 +127,14 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
         onDoubleClick={() => setWidth(LIST_W)}
         onContextMenu={(e) => openMenu(e, [{ type: "item", value: "reset", label: "Reset width", onSelect: () => setWidth(LIST_W) }])}
       />
-      <div className="rae-mrs__main">{pickedRow ? <Preview r={pickedRow} /> : <NoPick provider={list?.provider} />}</div>
+      <div className="pv-mrs__main">{pickedRow ? <Preview r={pickedRow} /> : <NoPick provider={list?.provider} />}</div>
     </div>
   );
 }
 
 function ListState({ text, action }: { text: string; action?: string }) {
   return (
-    <div className="rae-mrs__state">
+    <div className="pv-mrs__state">
       <span>{text}</span>
       {action && (
         <Button size="2xs" variant="outline" onClick={refreshMrs}>
@@ -147,7 +147,7 @@ function ListState({ text, action }: { text: string; action?: string }) {
 
 function NoPick({ provider }: { provider?: "github" | "gitlab" }) {
   return (
-    <div className="rae-mrs__state rae-mrs__state--main" onContextMenu={(e) => openMenu(e, mrListMenu())}>
+    <div className="pv-mrs__state pv-mrs__state--main" onContextMenu={(e) => openMenu(e, mrListMenu())}>
       <EmptyState icon={<IconPullRequest />} title={`Pick a ${mrNoun(provider)}`} description="Its description, CI, changed files and comments show here." />
     </div>
   );
@@ -155,14 +155,14 @@ function NoPick({ provider }: { provider?: "github" | "gitlab" }) {
 
 function CiDot({ ci }: { ci?: HostCiState }) {
   if (!ci) return null;
-  return <span className="rae-mrs__ci" data-ci={ci} title={CI_WORD[ci]} aria-label={CI_WORD[ci]} />;
+  return <span className="pv-mrs__ci" data-ci={ci} title={CI_WORD[ci]} aria-label={CI_WORD[ci]} />;
 }
 
 function Row({ r, picked }: { r: HostRequestRow; picked: boolean }) {
   return (
     <div
       id={`mr-row-${r.number}`}
-      className="rae-mrs__row"
+      className="pv-mrs__row"
       role="option"
       aria-selected={picked}
       data-mr={r.number}
@@ -174,25 +174,25 @@ function Row({ r, picked }: { r: HostRequestRow; picked: boolean }) {
         openMenu(e, mrMenu(r, { picked }));
       }}
     >
-      <div className="rae-mrs__line">
-        <span className="rae-mrs__num">{mrMark(r)}</span>
-        <span className="rae-mrs__title" title={r.title}>
+      <div className="pv-mrs__line">
+        <span className="pv-mrs__num">{mrMark(r)}</span>
+        <span className="pv-mrs__title" title={r.title}>
           {r.title ?? r.headBranch ?? r.ref}
         </span>
-        {r.draft && <span className="rae-mrs__draft">Draft</span>}
+        {r.draft && <span className="pv-mrs__draft">Draft</span>}
         <CiDot ci={r.ci} />
       </div>
-      <div className="rae-mrs__line rae-mrs__meta">
-        <span className="rae-mrs__author">{r.author ?? "?"}</span>
-        <span className="rae-mrs__branches" title={`${r.headBranch ?? "?"} → ${r.baseBranch ?? "?"}`}>
+      <div className="pv-mrs__line pv-mrs__meta">
+        <span className="pv-mrs__author">{r.author ?? "?"}</span>
+        <span className="pv-mrs__branches" title={`${r.headBranch ?? "?"} → ${r.baseBranch ?? "?"}`}>
           {r.headBranch ?? "?"} → {r.baseBranch ?? "?"}
         </span>
         {r.comments !== undefined && r.comments > 0 && (
-          <span className="rae-mrs__comments" title={`${r.comments} ${r.comments === 1 ? "comment" : "comments"}`}>
+          <span className="pv-mrs__comments" title={`${r.comments} ${r.comments === 1 ? "comment" : "comments"}`}>
             <IconComment size={11} /> {r.comments}
           </span>
         )}
-        <span className="rae-mrs__updated" title={r.updatedAt}>
+        <span className="pv-mrs__updated" title={r.updatedAt}>
           {ago(r.updatedAt)}
         </span>
       </div>
@@ -212,18 +212,18 @@ function Preview({ r }: { r: HostRequestRow }) {
   const state = full.state === "merged" ? "Merged" : full.state === "closed" ? "Closed" : full.draft ? "Draft" : "Open";
   return (
     <div
-      className="rae-mrs__preview"
+      className="pv-mrs__preview"
       data-preview={r.number}
       tabIndex={-1}
       data-menu=""
       onContextMenu={(e) => openMenu(e, mrMenu(r, { picked: true, selection: selectedTextAt(e.target) }))}
     >
-      <header className="rae-mrs__phead">
-        <h2 className="rae-mrs__ptitle">
-          <span className="rae-mrs__num">{mrMark(r)}</span> {full.title}
+      <header className="pv-mrs__phead">
+        <h2 className="pv-mrs__ptitle">
+          <span className="pv-mrs__num">{mrMark(r)}</span> {full.title}
         </h2>
-        <div className="rae-mrs__pmeta">
-          <span className="rae-mrs__state-chip" data-state={state.toLowerCase()}>
+        <div className="pv-mrs__pmeta">
+          <span className="pv-mrs__state-chip" data-state={state.toLowerCase()}>
             {state}
           </span>
           <span>
@@ -231,12 +231,12 @@ function Preview({ r }: { r: HostRequestRow }) {
           </span>
           {full.updatedAt && <span title={full.updatedAt}>· updated {ago(full.updatedAt)}</span>}
           {d?.request?.additions !== undefined && (
-            <span className="rae-mrs__delta">
+            <span className="pv-mrs__delta">
               <span data-d="add">+{d.request.additions}</span> <span data-d="del">−{d.request.deletions ?? 0}</span>
             </span>
           )}
         </div>
-        <div className="rae-mrs__actions">
+        <div className="pv-mrs__actions">
           <Button size="xs" colorPalette="accent" onClick={() => openMr(r)}>
             <IconDiff size={14} /> Open in Compare
           </Button>
@@ -250,58 +250,58 @@ function Preview({ r }: { r: HostRequestRow }) {
         </div>
       </header>
       {detail === "loading" || !detail ? (
-        <div className="rae-mrs__state" aria-busy="true">
+        <div className="pv-mrs__state" aria-busy="true">
           Reading {mrMark(r)}…
         </div>
       ) : d?.error ? (
-        <div className="rae-mrs__state">
+        <div className="pv-mrs__state">
           Couldn't read {mrMark(r)}: {d.error}
         </div>
       ) : (
-        <div className="rae-mrs__body">
-          <section className="rae-mrs__sec" aria-label="Description">
-            {full && "body" in full && (full as { body?: string }).body?.trim() ? <Markdown text={(full as { body: string }).body} /> : <p className="rae-mrs__muted">No description.</p>}
+        <div className="pv-mrs__body">
+          <section className="pv-mrs__sec" aria-label="Description">
+            {full && "body" in full && (full as { body?: string }).body?.trim() ? <Markdown text={(full as { body: string }).body} /> : <p className="pv-mrs__muted">No description.</p>}
           </section>
-          <section className="rae-mrs__sec" aria-label="CI">
+          <section className="pv-mrs__sec" aria-label="CI">
             <h3>
-              CI <CiDot ci={full.ci} /> <span className="rae-mrs__muted">{full.ci ? CI_WORD[full.ci] : d!.checks.length ? "" : "no checks"}</span>
+              CI <CiDot ci={full.ci} /> <span className="pv-mrs__muted">{full.ci ? CI_WORD[full.ci] : d!.checks.length ? "" : "no checks"}</span>
             </h3>
             {d!.checks.map((c, i) => (
-              <div key={i} className="rae-mrs__check" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrCheckMenu(c)))}>
+              <div key={i} className="pv-mrs__check" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrCheckMenu(c)))}>
                 <CiDot ci={c.state} />
                 <span>{c.name}</span>
-                <span className="rae-mrs__muted">{CI_WORD[c.state].replace("CI ", "")}</span>
+                <span className="pv-mrs__muted">{CI_WORD[c.state].replace("CI ", "")}</span>
               </div>
             ))}
           </section>
-          <section className="rae-mrs__sec" aria-label="Changed files">
+          <section className="pv-mrs__sec" aria-label="Changed files">
             <h3>
-              Changed files <span className="rae-mrs__muted">{d!.files.length}{d!.filesMore ? "+" : ""}</span>
+              Changed files <span className="pv-mrs__muted">{d!.files.length}{d!.filesMore ? "+" : ""}</span>
             </h3>
             {d!.files.map((f) => (
-              <div key={f.path} className="rae-mrs__file" data-file={f.path} data-menu="" tabIndex={-1} title={f.from ? `${f.from} → ${f.path}` : f.path} onDoubleClick={() => openMrFile(r, f.path)} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrFileMenu(r, f)))}>
-                <span className="rae-mrs__fst" data-st={f.status}>
+              <div key={f.path} className="pv-mrs__file" data-file={f.path} data-menu="" tabIndex={-1} title={f.from ? `${f.from} → ${f.path}` : f.path} onDoubleClick={() => openMrFile(r, f.path)} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrFileMenu(r, f)))}>
+                <span className="pv-mrs__fst" data-st={f.status}>
                   {FILE_LETTER[f.status]}
                 </span>
-                <span className="rae-mrs__fname">{f.path.split("/").pop()}</span>
-                <span className="rae-mrs__fdir">{f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : ""}</span>
+                <span className="pv-mrs__fname">{f.path.split("/").pop()}</span>
+                <span className="pv-mrs__fdir">{f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : ""}</span>
                 {f.additions !== undefined && (
-                  <span className="rae-mrs__delta">
+                  <span className="pv-mrs__delta">
                     <span data-d="add">+{f.additions}</span> <span data-d="del">−{f.deletions ?? 0}</span>
                   </span>
                 )}
               </div>
             ))}
           </section>
-          <section className="rae-mrs__sec" aria-label="Comments">
+          <section className="pv-mrs__sec" aria-label="Comments">
             <h3>
-              Comments <span className="rae-mrs__muted">{d!.comments.length}</span>
+              Comments <span className="pv-mrs__muted">{d!.comments.length}</span>
             </h3>
-            {!d!.comments.length && <p className="rae-mrs__muted">No comments.</p>}
+            {!d!.comments.length && <p className="pv-mrs__muted">No comments.</p>}
             {d!.comments.map((c, i) => (
-              <div key={i} className="rae-mrs__comment" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrCommentMenu(r, c, selectedTextAt(e.target))))}>
-                <div className="rae-mrs__cmeta">
-                  <b>{c.author ?? "?"}</b> <span className="rae-mrs__muted">{ago(c.createdAt)}</span>
+              <div key={i} className="pv-mrs__comment" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, mrCommentMenu(r, c, selectedTextAt(e.target))))}>
+                <div className="pv-mrs__cmeta">
+                  <b>{c.author ?? "?"}</b> <span className="pv-mrs__muted">{ago(c.createdAt)}</span>
                 </div>
                 <Markdown text={c.body} />
               </div>

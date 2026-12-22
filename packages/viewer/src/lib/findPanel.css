@@ -1,22 +1,22 @@
 /* The editor's find bar (lib/findPanel.ts): one row to find, one to replace. */
-.cm-editor .rae-edfind { display: flex; flex-direction: column; gap: 4px; padding: 5px 8px; font: calc(12px * var(--rae-text-scale, 1))/1.4 var(--chakra-fonts-body); }
-.rae-edfind__row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.rae-edfind__row[hidden], .rae-edfind__chevron[hidden] { display: none; }
-.rae-edfind__field { display: flex; align-items: center; gap: 2px; flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--rae-text-scale, 1)); padding-right: 3px; border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
-.rae-edfind__field:focus-within { border-color: var(--chakra-colors-selection-solid); }
-.rae-edfind__input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; padding: 0 7px; font-family: var(--rae-code-font, var(--chakra-fonts-mono)); color: var(--chakra-colors-fg); cursor: text; }
-.rae-edfind__input::placeholder { color: var(--chakra-colors-fg-subtle); }
-.rae-edfind__row > .rae-edfind__input { flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--rae-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
-.rae-edfind__row > .rae-edfind__input:focus { border-color: var(--chakra-colors-selection-solid); }
-.rae-edfind__btn, .rae-edfind__opt { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
-.rae-edfind__opt { font: 500 calc(11px * var(--rae-text-scale, 1))/1 var(--chakra-fonts-mono); }
-.rae-edfind__btn:hover, .rae-edfind__opt:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
-.rae-edfind__opt[aria-pressed="true"] { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
-.rae-edfind__btn:disabled { opacity: 0.4; pointer-events: none; }
-.rae-edfind__btn:focus-visible, .rae-edfind__opt:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-edfind__text { padding: 0 7px; border: 1px solid var(--chakra-colors-border); }
-.rae-edfind__chevron { font-size: 14px; }
-.rae-edfind__chevron[aria-expanded="true"] { transform: rotate(90deg); }
-.rae-edfind__gap { width: 20px; flex-shrink: 0; }
-.rae-edfind__count { min-width: 76px; padding: 0 4px; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rae-edfind__count[data-none="true"] { color: var(--chakra-colors-diff-removed-fg); }
+.cm-editor .pv-edfind { display: flex; flex-direction: column; gap: 4px; padding: 5px 8px; font: calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-body); }
+.pv-edfind__row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pv-edfind__row[hidden], .pv-edfind__chevron[hidden] { display: none; }
+.pv-edfind__field { display: flex; align-items: center; gap: 2px; flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--pv-text-scale, 1)); padding-right: 3px; border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
+.pv-edfind__field:focus-within { border-color: var(--chakra-colors-selection-solid); }
+.pv-edfind__input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; padding: 0 7px; font-family: var(--pv-code-font, var(--chakra-fonts-mono)); color: var(--chakra-colors-fg); cursor: text; }
+.pv-edfind__input::placeholder { color: var(--chakra-colors-fg-subtle); }
+.pv-edfind__row > .pv-edfind__input { flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--pv-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
+.pv-edfind__row > .pv-edfind__input:focus { border-color: var(--chakra-colors-selection-solid); }
+.pv-edfind__btn, .pv-edfind__opt { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
+.pv-edfind__opt { font: 500 calc(11px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); }
+.pv-edfind__btn:hover, .pv-edfind__opt:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-edfind__opt[aria-pressed="true"] { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
+.pv-edfind__btn:disabled { opacity: 0.4; pointer-events: none; }
+.pv-edfind__btn:focus-visible, .pv-edfind__opt:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-edfind__text { padding: 0 7px; border: 1px solid var(--chakra-colors-border); }
+.pv-edfind__chevron { font-size: 14px; }
+.pv-edfind__chevron[aria-expanded="true"] { transform: rotate(90deg); }
+.pv-edfind__gap { width: 20px; flex-shrink: 0; }
+.pv-edfind__count { min-width: 76px; padding: 0 4px; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv-edfind__count[data-none="true"] { color: var(--chakra-colors-diff-removed-fg); }

@@ -1,9 +1,9 @@
 /* Watermark.tsx: an empty editor's mark and keys (VS Code's). */
-.rae-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; user-select: none; }
-.rae-watermark > svg { opacity: 0.14; filter: grayscale(1); }
-.rae-watermark__rows { display: grid; gap: 8px; margin: 0; }
-.rae-watermark__row { display: grid; grid-template-columns: minmax(180px, auto) auto; gap: 14px; align-items: center; color: var(--chakra-colors-fg-subtle); font-size: calc(13px * var(--rae-text-scale, 1)); }
-.rae-watermark__row dt { text-align: right; }
-.rae-watermark__row dd { display: flex; gap: 4px; margin: 0; }
-.rae-watermark__row kbd { min-width: 20px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 calc(11.5px * var(--rae-text-scale, 1))/18px var(--chakra-fonts-mono); text-align: center; }
-.rae-watermark > :not(svg, dl) { pointer-events: all; }
+.pv-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; user-select: none; }
+.pv-watermark > svg { opacity: 0.14; filter: grayscale(1); }
+.pv-watermark__rows { display: grid; gap: 8px; margin: 0; }
+.pv-watermark__row { display: grid; grid-template-columns: minmax(180px, auto) auto; gap: 14px; align-items: center; color: var(--chakra-colors-fg-subtle); font-size: calc(13px * var(--pv-text-scale, 1)); }
+.pv-watermark__row dt { text-align: right; }
+.pv-watermark__row dd { display: flex; gap: 4px; margin: 0; }
+.pv-watermark__row kbd { min-width: 20px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 calc(11.5px * var(--pv-text-scale, 1))/18px var(--chakra-fonts-mono); text-align: center; }
+.pv-watermark > :not(svg, dl) { pointer-events: all; }

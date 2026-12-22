@@ -1,7 +1,7 @@
 import { fileStarts } from "../../lib/fileViews.ts";
-import { ContextMenu, type MenuEntry, SegmentedControl } from "@rae/design-system";
-import { IconCollapseAll, IconExpandAll, IconFocus } from "@rae/design-system/icons";
-import type { GraphNode, Snapshot } from "@rae/schema";
+import { ContextMenu, type MenuEntry, SegmentedControl } from "@pervidere/design-system";
+import { IconCollapseAll, IconExpandAll, IconFocus } from "@pervidere/design-system/icons";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { Fragment, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type CallRow, callersOf, callTree, signatureOf } from "../../graph/callTree.ts";
@@ -36,13 +36,13 @@ const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
 
 function KindIcon({ n }: { n: GraphNode }) {
   const Icon = KIND_META[n.kind].icon;
-  return <Icon size={14} className="rae-calls__icon" data-kind={n.kind} aria-label={KIND_META[n.kind].label} />;
+  return <Icon size={14} className="pv-calls__icon" data-kind={n.kind} aria-label={KIND_META[n.kind].label} />;
 }
 
 function Mark({ n, badge }: { n: GraphNode | undefined; badge: { text: string; tone: string } }) {
   if (n && PLAIN.has(badge.text)) return <KindIcon n={n} />;
   return (
-    <span className="rae-calls__badge" data-tone={badge.tone}>
+    <span className="pv-calls__badge" data-tone={badge.tone}>
       {badge.text}
     </span>
   );
@@ -283,9 +283,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
     return (
-      <div className="rae-view rae-calls">
+      <div className="pv-view pv-calls">
         {tabs}
-        <div className="rae-view__empty">
+        <div className="pv-view__empty">
         <p>Select a component, hook or function — in the file tree, with Find (⌘F), or in another view — to see what it calls, down to its API calls.</p>
         </div>
       </div>
@@ -295,9 +295,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const isFile = rootNode.kind === "module";
   if (!isFile && !STARTS.has(rootNode.kind))
     return (
-      <div className="rae-view rae-calls">
+      <div className="pv-view pv-calls">
         {tabs}
-        <div className="rae-view__empty">
+        <div className="pv-view__empty">
         <p>
           <b>{displayName(rootNode)}</b> is {rootNode.kind === "external" ? "a library" : `a ${KIND_META[rootNode.kind].label.toLowerCase()}`}: it calls nothing, so there's no call tree to show. Select a component, hook, function or file.
         </p>
@@ -346,11 +346,11 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     const change = diffOverlay ? changeOf(snapshot, id) : undefined;
     return (
       <>
-        <span className="rae-calls__name" data-change={change}>
+        <span className="pv-calls__name" data-change={change}>
           {member && n ? `${displayName(n)}.${member}` : n && signatureOf(n) ? displayName(n) : label(n, id)}
         </span>
         {change && (
-          <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+          <span className="pv-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
             {CHANGE_LETTER[change]}
           </span>
         )}
@@ -376,7 +376,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     return (
       <button
         type="button"
-        className="rae-calls__line"
+        className="pv-calls__line"
         title={`${n.filePath}:${line} — open the code here`}
         aria-label={`Open ${n.filePath} at line ${line}`}
         onClick={(e) => {
@@ -393,11 +393,11 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   // the gutter: the call's line (in the caller's file); a click opens the code there
   const lineNo = (from: string | undefined, line: number | undefined, cov?: CallCov) => {
     const n = from ? snapshot.nodes[from] : undefined;
-    if (!n || !line) return <span className="rae-calls__ln" />;
+    if (!n || !line) return <span className="pv-calls__ln" />;
     return (
       <button
         type="button"
-        className="rae-calls__ln"
+        className="pv-calls__ln"
         data-cov={cov?.state}
         title={`${cov ? `${cov.sentence}\n` : ""}${n.filePath}:${line} — open the code here`}
         aria-label={`Open ${n.filePath} at line ${line}`}
@@ -408,7 +408,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         onDoubleClick={(e) => e.stopPropagation()}
       >
         {/* the lens: the strip in front of the number, as in Code (no extra column: F14 AC 6) */}
-        {cov && cov.state !== "none" && <span className="rae-cov-strip" data-cov={cov.state} aria-hidden />}
+        {cov && cov.state !== "none" && <span className="pv-cov-strip" data-cov={cov.state} aria-hidden />}
         {line}
       </button>
     );
@@ -452,40 +452,40 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     </>
   );
   return (
-    <div className="rae-view rae-calls" aria-label="Call tree">
+    <div className="pv-view pv-calls" aria-label="Call tree">
       {!file && <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" tools={callTools} />}
       {/* the breadcrumb row: what the tree starts from */}
-      <div className="rae-crumbs">
-        <span className="rae-calls__title">
+      <div className="pv-crumbs">
+        <span className="pv-calls__title">
           <KindIcon n={rootNode} />
           {nameEl(rootNode.id)}
-          <span className="rae-calls__what">{isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
+          <span className="pv-calls__what">{isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
         </span>
           <BaseLetter id={rootNode.id} where="calls" />
         {file && (
-          <span className="rae-fileview__tools" role="toolbar" aria-label="Call tree tools">
+          <span className="pv-fileview__tools" role="toolbar" aria-label="Call tree tools">
             {callTools}
           </span>
         )}
       </div>
 
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
-      <div className="rae-view__scroll">
+      <div className="pv-view__scroll">
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
         {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         {dir === "callees" && (
-        <div ref={treeBox} className="rae-rtree__list rae-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-rae-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
+        <div ref={treeBox} className="pv-rtree__list pv-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-pv-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (
-            <p className="rae-view__note rae-rtree__empty">
+            <p className="pv-view__note pv-rtree__empty">
               {isFile ? "Nothing in this file calls anything" : "It calls nothing"} of the project's or a library's.
             </p>
           )}
           {/* a callable: written as its function, `function Page() {` … `}`; a file: its declarations each one */}
           {rows.length > 0 && !isFile && (
-            <div className="rae-calls__row rae-calls__brace" role="presentation">
-              <span className="rae-calls__ln" />
-              <span className="rae-calls__fold" />
-              <span className="rae-calls__src">
+            <div className="pv-calls__row pv-calls__brace" role="presentation">
+              <span className="pv-calls__ln" />
+              <span className="pv-calls__fold" />
+              <span className="pv-calls__src">
                 <Tok k="kw">function </Tok>
                 <Tok k="fn">{displayName(rootNode)}</Tok>
                 <Tok k="punct">{"() {"}</Tok>
@@ -502,7 +502,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             const isOpen = openKeys.has(f.key);
             const fold = (
               <span
-                className="rae-calls__fold"
+                className="pv-calls__fold"
                 aria-hidden
                 data-open={f.branch ? isOpen : undefined}
                 onClick={(e) => {
@@ -522,7 +522,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 {" "}
                 <button
                   type="button"
-                  className="rae-calls__folded"
+                  className="pv-calls__folded"
                   title="Show what it calls"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -535,7 +535,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               </>
             );
             const src = (code: ReactNode, note?: string) => (
-              <span className="rae-calls__src">
+              <span className="pv-calls__src">
                 <IndentGuides depth={indent} />
                 {code}
                 {end}
@@ -544,7 +544,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             );
             if (row.kind === "api")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="rae-rtree__row rae-calls__row" title="A call to an API — another service, maybe another repo or language: the call tree stops here">
+                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" title="A call to an API — another service, maybe another repo or language: the call tree stops here">
                   {lineNo(row.owner, row.call.line)}
                   {fold}
                   {src(
@@ -557,7 +557,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               );
             if (row.kind === "context")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="rae-rtree__row rae-calls__row" title={`Reads the React context ${row.name}`}>
+                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" title={`Reads the React context ${row.name}`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(
@@ -577,7 +577,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               return (
                 <Fragment key={f.key}>
                 {libBase?.sign === "~" && libBase.was && <WasLine row={{ ...libBase, text: libBase.was }} indent={indent} />}
-                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="rae-rtree__row rae-calls__row" data-base={libBase?.sign} title={`A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
+                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" data-base={libBase?.sign} title={`A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(
@@ -593,7 +593,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             }
             if (row.kind === "invalidates")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} aria-expanded={f.branch ? isOpen : undefined} tabIndex={-1} className="rae-rtree__row rae-calls__row" onDoubleClick={() => f.branch && toggle(f.key)}>
+                <div key={f.key} role="treeitem" aria-level={f.depth + 1} aria-expanded={f.branch ? isOpen : undefined} tabIndex={-1} className="pv-rtree__row pv-calls__row" onDoubleClick={() => f.branch && toggle(f.key)}>
                   {lineNo(undefined, undefined)}
                   {fold}
                   {src(
@@ -609,7 +609,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               );
             if (row.kind === "query")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={0} aria-current={row.id === selectedId || undefined} className="rae-rtree__row rae-calls__row" onClick={() => showDetails(row.id)} onContextMenu={(e) => rowMenu(e, row.id)}>
+                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={0} aria-current={row.id === selectedId || undefined} className="pv-rtree__row pv-calls__row" onClick={() => showDetails(row.id)} onContextMenu={(e) => rowMenu(e, row.id)}>
                   {lineNo(row.id, row.line)}
                   {fold}
                   {src(
@@ -648,7 +648,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 aria-expanded={f.branch ? isOpen : undefined}
                 aria-current={row.id === selectedId || undefined}
                 tabIndex={0}
-                className="rae-rtree__row rae-calls__row"
+                className="pv-rtree__row pv-calls__row"
                 data-change={change}
                 data-base={baseRow?.sign}
                 data-cov={cc?.state}
@@ -675,10 +675,10 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                     {row.id === rootNode.id ? (
                       <Tok k="cmt">// top-level code</Tok>
                     ) : (
-                      <span className="rae-calls__callee" data-change={change}>
+                      <span className="pv-calls__callee" data-change={change}>
                         {cc && <span title={entered === "none" ? "not measured" : cc.entered === 0 ? "never entered" : `entered ${cc.entered}×`}><CovGlyph state={entered} /></span>}
                         {cc?.risk && (
-                          <span className="rae-cov-risk" title="Changed and not fully run">
+                          <span className="pv-cov-risk" title="Changed and not fully run">
                             ⚠
                           </span>
                         )}
@@ -687,7 +687,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                       </span>
                     )}
                     {change && (
-                      <span className="rae-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+                      <span className="pv-stack__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
                         {CHANGE_LETTER[change]}
                       </span>
                     )}
@@ -698,7 +698,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                       </span>
                     ))}
                     {cc?.own && (
-                      <span className="rae-cov-pct rae-cov-pill" data-cov={cc.own.state} title={cc.own.chip === "0×" ? "never entered" : `${cc.own.totals.statements.covered} of ${cc.own.totals.statements.total} statements`}>
+                      <span className="pv-cov-pct pv-cov-pill" data-cov={cc.own.state} title={cc.own.chip === "0×" ? "never entered" : `${cc.own.totals.statements.covered} of ${cc.own.totals.statements.total} statements`}>
                         <CovGlyph state={cc.own.state} size={11} />
                         {cc.own.chip}
                       </span>
@@ -715,21 +715,21 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         )}
         {/* the other way: who calls it — what a change to it reaches (a file: its declarations each have theirs) */}
         {dir === "callers" && (
-        <div className="rae-calls__callers" aria-label={byRender ? "Rendered by" : "Called by"}>
-          <div className="rae-calls__callers-head">
+        <div className="pv-calls__callers" aria-label={byRender ? "Rendered by" : "Called by"}>
+          <div className="pv-calls__callers-head">
             {byRender ? "Rendered by" : "Called by"} <b>{label(rootNode, rootNode.id)}</b>
-            <span className="rae-calls__dim">{callers.length ? `${callers.length}` : "nothing of the project's"}</span>
+            <span className="pv-calls__dim">{callers.length ? `${callers.length}` : "nothing of the project's"}</span>
           </div>
           {callers.map((c) => {
             const e0 = (index.in.get(rootNode.id) ?? []).find((e) => e.from === c && e.line);
             const site = e0 ? { from: c, line: e0.line!, ...(e0.col ? { col: e0.col } : {}) } : undefined;
             const cc = byRender ? undefined : ccov?.get(callKey({ id: rootNode.id, ...(site ? { site } : {}) }));
             return (
-            <div key={c} className="rae-calls__caller" data-cov={cc?.state} data-cov-row={cc && cc.state !== "none" ? cc.state : undefined} title={cc ? callLine(snapshot.nodes[c]?.name ?? c, site, cc, snapshot.nodes[c]?.filePath) : undefined} onContextMenu={(e) => rowMenu(e, c, site, rootNode.id)}>
-              <button type="button" className="rae-calls__caller-open" onClick={() => setRoot(c)} title="Start the call tree here">
+            <div key={c} className="pv-calls__caller" data-cov={cc?.state} data-cov-row={cc && cc.state !== "none" ? cc.state : undefined} title={cc ? callLine(snapshot.nodes[c]?.name ?? c, site, cc, snapshot.nodes[c]?.filePath) : undefined} onContextMenu={(e) => rowMenu(e, c, site, rootNode.id)}>
+              <button type="button" className="pv-calls__caller-open" onClick={() => setRoot(c)} title="Start the call tree here">
                 <Mark n={snapshot.nodes[c]} badge={badgeOf(snapshot.nodes[c])} />
                 {nameEl(c)}
-                <span className="rae-calls__dim">{snapshot.nodes[c]?.filePath.split("/").pop()}</span>
+                <span className="pv-calls__dim">{snapshot.nodes[c]?.filePath.split("/").pop()}</span>
               </button>
               {siteLink(c, (index.in.get(rootNode.id) ?? []).find((e) => e.from === c && e.line)?.line ?? (byRender ? rendersAt(c) : undefined))}
               {cc && cc.state !== "none" && <CovGlyph state={cc.state} />}
@@ -761,7 +761,7 @@ function CallSignature({ owner, member }: { owner: GraphNode; member?: string })
   const fn = signatureOf(owner, member);
   if (!fn) return <Tok k="punct">()</Tok>;
   return (
-    <span className="rae-calls__sig">
+    <span className="pv-calls__sig">
       <Tok k="punct">(</Tok>
       {fn.params.map((p, i) => (
         <span key={p.name + i}>
@@ -777,9 +777,9 @@ function CallSignature({ owner, member }: { owner: GraphNode; member?: string })
   );
 }
 
-/** A piece of code in the editor's colours for the language (`--rae-ed-*`, else the app's syntax tokens). */
+/** A piece of code in the editor's colours for the language (`--pv-ed-*`, else the app's syntax tokens). */
 function Tok({ k, children }: { k: "kw" | "fn" | "type" | "var" | "prop" | "str" | "punct" | "cmt"; children: ReactNode }) {
-  return <span className={`rae-calls__tok rae-calls__tok--${k}`}>{children}</span>;
+  return <span className={`pv-calls__tok pv-calls__tok--${k}`}>{children}</span>;
 }
 
 /** `Foo.bar` as code: the class (or object) as a type, the call as a function. */
@@ -814,9 +814,9 @@ function KeyText({ k }: { k: string[] }) {
 /** The editor's indent guides: one per level, 2 characters apart. */
 function IndentGuides({ depth }: { depth: number }) {
   return (
-    <span className="rae-calls__indent" style={{ width: `${depth * 2}ch` }} aria-hidden>
+    <span className="pv-calls__indent" style={{ width: `${depth * 2}ch` }} aria-hidden>
       {Array.from({ length: depth }, (_, i) => (
-        <span key={i} className="rae-calls__guide" style={{ left: `${i * 2}ch` }} />
+        <span key={i} className="pv-calls__guide" style={{ left: `${i * 2}ch` }} />
       ))}
     </span>
   );
@@ -825,10 +825,10 @@ function IndentGuides({ depth }: { depth: number }) {
 /** A block's closing `}`: not a call, so not a row of the tree (nothing to select). */
 function CloseBrace({ indent }: { indent: number }) {
   return (
-    <div className="rae-calls__row rae-calls__brace" role="presentation" aria-hidden>
-      <span className="rae-calls__ln" />
-      <span className="rae-calls__fold" />
-      <span className="rae-calls__src">
+    <div className="pv-calls__row pv-calls__brace" role="presentation" aria-hidden>
+      <span className="pv-calls__ln" />
+      <span className="pv-calls__fold" />
+      <span className="pv-calls__src">
         <IndentGuides depth={indent} />
         <Tok k="punct">{"}"}</Tok>
       </span>
@@ -857,12 +857,12 @@ function callsDelta(rows: DeltaRow[] | undefined): { byName: Map<string, DeltaRo
 /** A line the base had: struck through, in the removed colour (a call gone, or a call as it was). */
 function WasLine({ row, indent }: { row: DeltaRow; indent: number }) {
   return (
-    <div className="rae-calls__row rae-base-was" role="presentation" title={`On the base branch: ${row.text}`}>
-      <span className="rae-calls__ln" />
-      <span className="rae-calls__fold" />
-      <span className="rae-calls__src">
+    <div className="pv-calls__row pv-base-was" role="presentation" title={`On the base branch: ${row.text}`}>
+      <span className="pv-calls__ln" />
+      <span className="pv-calls__fold" />
+      <span className="pv-calls__src">
         <IndentGuides depth={indent} />
-        <span className="rae-base-was__sign" aria-label="removed">
+        <span className="pv-base-was__sign" aria-label="removed">
           −
         </span>
         <Tok k="fn">{row.text}</Tok>

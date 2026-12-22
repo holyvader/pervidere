@@ -37,7 +37,7 @@
     </div>
     <script>
       // Called by the Rust shell when the sidecar exits before (or after) the viewer loaded.
-      window.raeServerFailed = (reason, details) => {
+      window.pvServerFailed = (reason, details) => {
         document.body.classList.add("failed");
         document.getElementById("reason").textContent = reason;
         const d = document.getElementById("details");

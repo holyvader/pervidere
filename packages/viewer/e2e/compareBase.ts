@@ -22,7 +22,7 @@ const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
 
 // ── Setup: the fixture on a branch, its scan, the server ─────────────────────────────────────────
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-base-e2e-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-base-e2e-")));
 const app = join(tmp, "next-app");
 const snapshots = join(tmp, "snapshots");
 cpSync(join(repo, "packages/fixtures/next-app"), app, { recursive: true, filter: (src) => !src.includes(".explorer") });
@@ -46,7 +46,7 @@ const header = join(app, "components/Header.tsx");
 writeFileSync(header, readFileSync(header, "utf8") + "\nexport const HeaderNote = () => null;\n");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, RAE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
 const stop = () => {
   if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, folder ${tmp})`);
   try {
@@ -85,7 +85,7 @@ const until = async (fn: () => Promise<boolean>, ms: number) => {
   return false;
 };
 const ID = "components/TodoItem.tsx#TodoItem";
-const act = (code: string) => page.evaluate((c) => new Function("s", "id", c)((window as any).__rae.getState(), "components/TodoItem.tsx#TodoItem"), code);
+const act = (code: string) => page.evaluate((c) => new Function("s", "id", c)((window as any).__pv.getState(), "components/TodoItem.tsx#TodoItem"), code);
 const menu = page.locator("[role=menu]").last();
 /** Right-clicks `target` and checks the menu that opens holds `items`. */
 async function expectMenu(what: string, target: Locator, items: string[], opts: { position?: { x: number; y: number } } = {}) {
@@ -107,16 +107,16 @@ async function expectMenu(what: string, target: Locator, items: string[], opts: 
 try {
   await page.addInitScript(() => localStorage.setItem("rae.scanMerge", "false"));
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__rae?.getState().snapshot, null, { timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   // the base is read from git (status against master, then the files then and now)
-  check(await until(async () => !!(await page.evaluate(() => (window as any).__raeBase?.state.getState().changes.size)), 15000), "the branch's changed elements are known (vs master)");
+  check(await until(async () => !!(await page.evaluate(() => (window as any).__pvBase?.state.getState().changes.size)), 15000), "the branch's changed elements are known (vs master)");
 
   // ── Diagram: the letter, the popover, its menu, the element's menu ──
   await act("s.setViewMode('diagram'); s.addNodes([id], { select: id, focus: id, fit: true })");
-  const letter = page.locator(`.react-flow__node[data-id="${ID}"] .rae-base-letter`);
+  const letter = page.locator(`.react-flow__node[data-id="${ID}"] .pv-base-letter`);
   check(await until(async () => (await letter.count()) > 0, 10000), "diagram: TodoItem wears M");
   await letter.first().click();
-  const pop = page.locator(".rae-base-pop");
+  const pop = page.locator(".pv-base-pop");
   check(await until(() => pop.isVisible(), 3000), "diagram: a click on M opens the popover");
   const popText = await pop.innerText();
   check(popText.includes("compact?: boolean") && popText.includes("vs master"), "diagram: the popover lists the new prop, vs master");
@@ -129,10 +129,10 @@ try {
 
   // ── Render tree: the strip under the row ──
   await act("s.setViewMode('tree'); if (s.selectedId !== id) s.select(id)");
-  const treeLetter = page.locator(".rae-rtree__row .rae-base-letter");
+  const treeLetter = page.locator(".pv-rtree__row .pv-base-letter");
   check(await until(async () => (await treeLetter.count()) > 0, 5000), "render tree: TodoItem wears M");
   await treeLetter.first().click();
-  const strip = page.locator(".rae-base-strip");
+  const strip = page.locator(".pv-base-strip");
   check(await until(() => strip.isVisible(), 3000), "render tree: the strip opens under the row");
   await shot("tree");
   await expectMenu("render tree strip", strip, ["Diff in Code", "Copy what changed", "Close"]);
@@ -141,40 +141,40 @@ try {
   await act("s.setViewMode('calls'); if (s.selectedId !== id) s.select(id)");
   await page.waitForTimeout(600);
   await page.keyboard.press("Alt+Shift+KeyD");
-  const calls = page.locator(".rae-base-callstrip");
+  const calls = page.locator(".pv-base-callstrip");
   check(await until(() => calls.isVisible(), 3000), "call tree: ⌥⇧D opens the comparison");
-  check((await page.locator(".rae-base-was").count()) >= 1 && (await page.locator(".rae-calls__row[data-base]").count()) >= 1, "call tree: master's call struck, the branch's tinted");
+  check((await page.locator(".pv-base-was").count()) >= 1 && (await page.locator(".pv-calls__row[data-base]").count()) >= 1, "call tree: master's call struck, the branch's tinted");
   await shot("calls");
   await expectMenu("call tree strip", calls, ["Diff in Code", "Copy what changed"]);
 
   // ── Code: the peek under the change ──
   await calls.getByText("Diff in Code").click();
-  const peek = page.locator(".rae-base-peek");
+  const peek = page.locator(".pv-base-peek");
   check(await until(() => peek.isVisible(), 8000), "code: Diff in Code opens the peek under the change");
-  check((await peek.locator('.rae-base-peek__line[data-sign="-"]').count()) >= 1 && (await peek.locator('.rae-base-peek__line[data-sign="+"]').count()) >= 1, "code: master's lines and the branch's, in the peek");
+  check((await peek.locator('.pv-base-peek__line[data-sign="-"]').count()) >= 1 && (await peek.locator('.pv-base-peek__line[data-sign="+"]').count()) >= 1, "code: master's lines and the branch's, in the peek");
   await shot("code");
   await expectMenu("code peek", peek, ["Revert these lines to master", "File diff with master", "Close"]);
   await page.keyboard.press("Escape");
 
   // ── Details: the section and the header chip ──
   await act("s.setViewMode('diagram'); s.setDetailsOpen(true); s.select(undefined); s.select(id)");
-  const section = page.locator(".rae-base-section");
+  const section = page.locator(".pv-base-section");
   check(await until(() => section.isVisible(), 5000), "details: Changed since master section");
-  check((await page.locator(".rae-base-hchip").count()) === 1, "details: the header's M vs master chip");
+  check((await page.locator(".pv-base-hchip").count()) === 1, "details: the header's M vs master chip");
   await shot("details");
   await expectMenu("details section", section, ["Diff in Code", "All changes since master"]);
-  await expectMenu("details header chip", page.locator(".rae-base-hchip"), ["Diff in Code"]);
+  await expectMenu("details header chip", page.locator(".pv-base-hchip"), ["Diff in Code"]);
 
   // ── Live preview: master beside ──
   await act("s.setViewMode('preview')");
   await page.waitForTimeout(600);
   await page.keyboard.press("Alt+Shift+KeyD");
-  const side = page.locator(".rae-base-preview__pane--base");
+  const side = page.locator(".pv-base-preview__pane--base");
   check(await until(() => side.isVisible(), 3000), "live preview: ⌥⇧D puts master beside");
   await shot("preview");
   // (no strip of its own since L2: its address bar row, its empty space, and its close at the row's end)
-  await expectMenu("master beside", side.locator(".rae-preview__bar"), ["Run master", "Close master"], { position: { x: 4, y: 4 } });
-  check(await side.locator(".rae-preview__bar").getByRole("button", { name: /^Close master/ }).isVisible(), "master beside: its close is on its address bar row");
+  await expectMenu("master beside", side.locator(".pv-preview__bar"), ["Run master", "Close master"], { position: { x: 4, y: 4 } });
+  check(await side.locator(".pv-preview__bar").getByRole("button", { name: /^Close master/ }).isVisible(), "master beside: its close is on its address bar row");
 } catch (e) {
   fail(`stopped: ${(e as Error).stack ?? e}`);
   await shot("failure");

@@ -1,4 +1,4 @@
-/** Curated icon set. Apps import icons from `@rae/design-system/icons` only. */
+/** Curated icon set. Apps import icons from `@pervidere/design-system/icons` only. */
 export {
   ArrowDown as IconArrowDown,
   ArrowUp as IconArrowUp,
@@ -136,7 +136,7 @@ export {
   CircleDot as IconInProgress,
   Hand as IconCheckpoint,
   Flag as IconEnd,
-  // plugin icon names (the fixed list in @rae/schema/plugins PLUGIN_ICONS)
+  // plugin icon names (the fixed list in @pervidere/schema/plugins PLUGIN_ICONS)
   KeyRound as IconKey,
   CircleDot as IconIssues,
   List as IconList,

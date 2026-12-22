@@ -1,39 +1,39 @@
 /* Element tree (picker / quick add) — plain CSS: it can show hundreds of rows. */
-.rae-tree-search {
+.pv-tree-search {
   padding: 10px 12px;
   border-bottom: 1px solid var(--chakra-colors-border-muted);
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.rae-tree-search[hidden] { display: none; }
+.pv-tree-search[hidden] { display: none; }
 /* the filter's kind chips: a click shows only that kind, ⇧-click combines */
-.rae-tree-kinds { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); margin-top: -2px; }
-.rae-tree-kinds[hidden] { display: none; }
-.rae-tree-kind {
+.pv-tree-kinds { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); margin-top: -2px; }
+.pv-tree-kinds[hidden] { display: none; }
+.pv-tree-kind {
   all: unset;
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 0 7px; height: calc(20px * var(--rae-text-scale, 1));
+  padding: 0 7px; height: calc(20px * var(--pv-text-scale, 1));
   border-radius: 999px;
-  font-size: calc(11px * var(--rae-text-scale, 1));
+  font-size: calc(11px * var(--pv-text-scale, 1));
   color: var(--chakra-colors-fg-muted);
   box-shadow: inset 0 0 0 1px var(--chakra-colors-border);
   cursor: pointer;
 }
-.rae-tree-kind:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
-.rae-tree-kind:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.rae-tree-kind svg { color: var(--k, var(--chakra-colors-fg-subtle)); }
-.rae-tree-kind[aria-pressed="true"] { color: var(--chakra-colors-fg); background: var(--k-soft, var(--chakra-colors-bg-muted)); box-shadow: inset 0 0 0 1px var(--k, var(--chakra-colors-border-emphasized)); }
-.rae-tree-kind[data-kind="component"] { --k: var(--chakra-colors-kind-component-solid); --k-soft: var(--chakra-colors-kind-component-subtle); }
-.rae-tree-kind[data-kind="hook"] { --k: var(--chakra-colors-kind-hook-solid); --k-soft: var(--chakra-colors-kind-hook-subtle); }
-.rae-tree-kind[data-kind="function"] { --k: var(--chakra-colors-kind-function-solid); --k-soft: var(--chakra-colors-kind-function-subtle); }
-.rae-tree-kind[data-kind="serverAction"] { --k: var(--chakra-colors-kind-server-action-solid); --k-soft: var(--chakra-colors-kind-server-action-subtle); }
-.rae-tree-kind[data-kind="type"] { --k: var(--chakra-colors-kind-type-solid); --k-soft: var(--chakra-colors-kind-type-subtle); }
-.rae-tree-kind[data-kind="route"] { --k: var(--chakra-colors-kind-route-solid); --k-soft: var(--chakra-colors-kind-route-subtle); }
-.rae-tree-kind[data-kind="module"] { --k: var(--chakra-colors-kind-module-solid); --k-soft: var(--chakra-colors-kind-module-subtle); }
-.rae-tree-kind[data-kind="external"] { --k: var(--chakra-colors-kind-external-solid); --k-soft: var(--chakra-colors-kind-external-subtle); }
-.rae-tree-search { position: relative; }
-.rae-tree-search__clear {
+.pv-tree-kind:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-tree-kind:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-tree-kind svg { color: var(--k, var(--chakra-colors-fg-subtle)); }
+.pv-tree-kind[aria-pressed="true"] { color: var(--chakra-colors-fg); background: var(--k-soft, var(--chakra-colors-bg-muted)); box-shadow: inset 0 0 0 1px var(--k, var(--chakra-colors-border-emphasized)); }
+.pv-tree-kind[data-kind="component"] { --k: var(--chakra-colors-kind-component-solid); --k-soft: var(--chakra-colors-kind-component-subtle); }
+.pv-tree-kind[data-kind="hook"] { --k: var(--chakra-colors-kind-hook-solid); --k-soft: var(--chakra-colors-kind-hook-subtle); }
+.pv-tree-kind[data-kind="function"] { --k: var(--chakra-colors-kind-function-solid); --k-soft: var(--chakra-colors-kind-function-subtle); }
+.pv-tree-kind[data-kind="serverAction"] { --k: var(--chakra-colors-kind-server-action-solid); --k-soft: var(--chakra-colors-kind-server-action-subtle); }
+.pv-tree-kind[data-kind="type"] { --k: var(--chakra-colors-kind-type-solid); --k-soft: var(--chakra-colors-kind-type-subtle); }
+.pv-tree-kind[data-kind="route"] { --k: var(--chakra-colors-kind-route-solid); --k-soft: var(--chakra-colors-kind-route-subtle); }
+.pv-tree-kind[data-kind="module"] { --k: var(--chakra-colors-kind-module-solid); --k-soft: var(--chakra-colors-kind-module-subtle); }
+.pv-tree-kind[data-kind="external"] { --k: var(--chakra-colors-kind-external-solid); --k-soft: var(--chakra-colors-kind-external-subtle); }
+.pv-tree-search { position: relative; }
+.pv-tree-search__clear {
   all: unset;
   position: absolute;
   right: 18px;
@@ -48,22 +48,22 @@
   color: var(--chakra-colors-fg-subtle);
   cursor: pointer;
 }
-.rae-tree-search__clear:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
-.rae-tree-search__clear:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.rae-tree-search input {
+.pv-tree-search__clear:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-tree-search__clear:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-tree-search input {
   flex: 1;
   border: 1px solid var(--chakra-colors-card-border);
   border-radius: 7px;
   padding: 6px 28px 6px 10px;
-  font: calc(12.5px * var(--rae-text-scale, 1)) var(--chakra-fonts-body);
+  font: calc(12.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
   background: var(--chakra-colors-syntax-bg);
   color: var(--chakra-colors-fg);
   outline: none;
 }
-.rae-tree-search input::placeholder { color: var(--chakra-colors-fg-subtle); }
-.rae-tree-search input:focus { border-color: var(--chakra-colors-selection-solid); box-shadow: 0 0 0 3px var(--chakra-colors-selection-ring); }
-.rae-tree { flex: 1; overflow-y: auto; padding: 6px 0; font: calc(12.5px * var(--rae-text-scale, 1))/1.3 var(--chakra-fonts-body); color: var(--chakra-colors-kind-module-fg); }
-.rae-tree__row {
+.pv-tree-search input::placeholder { color: var(--chakra-colors-fg-subtle); }
+.pv-tree-search input:focus { border-color: var(--chakra-colors-selection-solid); box-shadow: 0 0 0 3px var(--chakra-colors-selection-ring); }
+.pv-tree { flex: 1; overflow-y: auto; padding: 6px 0; font: calc(12.5px * var(--pv-text-scale, 1))/1.3 var(--chakra-fonts-body); color: var(--chakra-colors-kind-module-fg); }
+.pv-tree__row {
   all: unset;
   box-sizing: border-box;
   display: flex;
@@ -71,101 +71,101 @@
   gap: 6px;
   width: calc(100% - 12px);
   margin: 0 6px;
-  height: calc(28px * var(--rae-text-scale, 1));
+  height: calc(28px * var(--pv-text-scale, 1));
   padding-right: 10px;
   border-radius: 6px;
   cursor: pointer;
 }
-.rae-tree__row:hover { background: var(--chakra-colors-bg-muted); }
-.rae-tree__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
-.rae-tree__row[data-inactive] { color: var(--chakra-colors-fg-subtle); cursor: default; }
-.rae-tree__chev { width: 11px; display: inline-flex; justify-content: center; color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
-.rae-tree__icon { display: inline-flex; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); }
-.rae-tree__icon svg { width: calc(13px * var(--rae-text-scale, 1)); height: calc(13px * var(--rae-text-scale, 1)); }
-.rae-tree__icon[data-kind="component"] { color: var(--chakra-colors-kind-component-solid); }
-.rae-tree__icon[data-kind="hook"] { color: var(--chakra-colors-kind-hook-solid); }
-.rae-tree__icon[data-kind="function"] { color: var(--chakra-colors-kind-function-solid); }
-.rae-tree__icon[data-kind="serverAction"] { color: var(--chakra-colors-kind-server-action-solid); }
-.rae-tree__icon[data-kind="type"] { color: var(--chakra-colors-kind-type-solid); }
-.rae-tree__icon[data-kind="route"] { color: var(--chakra-colors-kind-route-solid); }
-.rae-tree__icon[data-kind="external"] { color: var(--chakra-colors-kind-external-solid); }
+.pv-tree__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-tree__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-tree__row[data-inactive] { color: var(--chakra-colors-fg-subtle); cursor: default; }
+.pv-tree__chev { width: 11px; display: inline-flex; justify-content: center; color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
+.pv-tree__icon { display: inline-flex; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); }
+.pv-tree__icon svg { width: calc(13px * var(--pv-text-scale, 1)); height: calc(13px * var(--pv-text-scale, 1)); }
+.pv-tree__icon[data-kind="component"] { color: var(--chakra-colors-kind-component-solid); }
+.pv-tree__icon[data-kind="hook"] { color: var(--chakra-colors-kind-hook-solid); }
+.pv-tree__icon[data-kind="function"] { color: var(--chakra-colors-kind-function-solid); }
+.pv-tree__icon[data-kind="serverAction"] { color: var(--chakra-colors-kind-server-action-solid); }
+.pv-tree__icon[data-kind="type"] { color: var(--chakra-colors-kind-type-solid); }
+.pv-tree__icon[data-kind="route"] { color: var(--chakra-colors-kind-route-solid); }
+.pv-tree__icon[data-kind="external"] { color: var(--chakra-colors-kind-external-solid); }
 /* declarations (not files or folders) read in the full foreground */
-.rae-tree__row:has(.rae-tree__icon:is([data-kind="component"], [data-kind="hook"], [data-kind="function"], [data-kind="serverAction"], [data-kind="type"], [data-kind="route"])) { color: var(--chakra-colors-fg); }
-.rae-tree__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rae-tree__note { margin-left: auto; padding-left: 8px; font: calc(10px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.rae-tree__tick {
+.pv-tree__row:has(.pv-tree__icon:is([data-kind="component"], [data-kind="hook"], [data-kind="function"], [data-kind="serverAction"], [data-kind="type"], [data-kind="route"])) { color: var(--chakra-colors-fg); }
+.pv-tree__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-tree__note { margin-left: auto; padding-left: 8px; font: calc(10px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
+.pv-tree__tick {
   width: 14px; height: 14px; flex-shrink: 0;
   border: 1.5px solid var(--chakra-colors-border-emphasized);
   border-radius: 3px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: calc(10px * var(--rae-text-scale, 1)); line-height: 1; color: white;
+  font-size: calc(10px * var(--pv-text-scale, 1)); line-height: 1; color: white;
 }
-.rae-tree__tick[data-state="on"], .rae-tree__tick[data-state="all"] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
-.rae-tree__tick[data-state="file"], .rae-tree__tick[data-state="partial"] { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 45%, transparent); border-color: var(--chakra-colors-selection-solid); }
+.pv-tree__tick[data-state="on"], .pv-tree__tick[data-state="all"] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
+.pv-tree__tick[data-state="file"], .pv-tree__tick[data-state="partial"] { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 45%, transparent); border-color: var(--chakra-colors-selection-solid); }
 /* file tree panel (browse mode): elements on the diagram, the selected one, and the + to add */
-.rae-tree__row[data-drawn] .rae-tree__name { font-weight: 500; }
+.pv-tree__row[data-drawn] .pv-tree__name { font-weight: 500; }
 /* rows drag onto the canvas: `all: unset` above took the UA's `-webkit-user-drag` away */
-.rae-tree__row[draggable="true"] { -webkit-user-drag: element; }
+.pv-tree__row[draggable="true"] { -webkit-user-drag: element; }
 /* picked to add together (⌘ / ⇧-click in the file tree) */
-.rae-tree__row[data-picked] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, transparent); color: var(--chakra-colors-fg); }
-.rae-tree__row[data-picked]:hover { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 24%, transparent); }
-.rae-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 2px 9px; border-radius: 999px; font: 600 12px/20px var(--chakra-fonts-body); color: #fff; background: var(--chakra-colors-selection-solid); box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5); white-space: nowrap; }
-.rae-tree__row[data-selected] { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); color: var(--chakra-colors-fg); }
-.rae-tree__row[data-selected] .rae-tree__note { color: var(--chakra-colors-fg-muted); }
+.pv-tree__row[data-picked] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, transparent); color: var(--chakra-colors-fg); }
+.pv-tree__row[data-picked]:hover { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 24%, transparent); }
+.pv-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 2px 9px; border-radius: 999px; font: 600 12px/20px var(--chakra-fonts-body); color: #fff; background: var(--chakra-colors-selection-solid); box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5); white-space: nowrap; }
+.pv-tree__row[data-selected] { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); color: var(--chakra-colors-fg); }
+.pv-tree__row[data-selected] .pv-tree__note { color: var(--chakra-colors-fg-muted); }
 /* a file past the big-file limits (Settings → Code health): said quietly, it's advice, not an error */
-.rae-tree__big { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font: 500 calc(10px * var(--rae-text-scale, 1))/calc(15px * var(--rae-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
-.rae-tree__more { padding: 6px 12px; font-size: calc(12px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
-.rae-tree__empty { padding: 16px 12px; font-size: calc(13px * var(--rae-text-scale, 1)); color: var(--chakra-colors-fg-muted); text-align: center; }
+.pv-tree__big { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font: 500 calc(10px * var(--pv-text-scale, 1))/calc(15px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+.pv-tree__more { padding: 6px 12px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-tree__empty { padding: 16px 12px; font-size: calc(13px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); text-align: center; }
 /* how ticking works: one dimmed line across the picker, above its buttons */
-.rae-picker-hint {
+.pv-picker-hint {
   padding: 8px 12px 0;
   border-top: 1px solid var(--chakra-colors-border-muted);
   background: var(--chakra-colors-bg-subtle);
-  font: calc(10.5px * var(--rae-text-scale, 1)) var(--chakra-fonts-body);
+  font: calc(10.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
   color: var(--chakra-colors-fg-subtle);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.rae-picker-hint + .rae-picker-foot { border-top: 0; padding-top: 8px; }
-.rae-picker-foot {
+.pv-picker-hint + .pv-picker-foot { border-top: 0; padding-top: 8px; }
+.pv-picker-foot {
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--chakra-colors-border-muted);
   background: var(--chakra-colors-bg-subtle);
-  font: calc(12px * var(--rae-text-scale, 1)) var(--chakra-fonts-body);
+  font: calc(12px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
   color: var(--chakra-colors-fg-muted);
 }
 /* where the picker opens from (Space, ⌘K): the canvas's bottom centre, nothing drawn there */
-.rae-add-anchor { position: absolute; bottom: 24px; left: 50%; width: 1px; height: 1px; pointer-events: none; }
+.pv-add-anchor { position: absolute; bottom: 24px; left: 50%; width: 1px; height: 1px; pointer-events: none; }
 
 /* the file tree panel: flush 24px rows, folders by their chevron only, the filter box on demand */
-.rae-filetree .rae-tree-search { padding: 8px 10px; }
-.rae-filetree .rae-tree__row { height: calc(24px * var(--rae-text-scale, 1)); width: 100%; margin: 0; border-radius: 0; gap: 7px; }
-.rae-filetree .rae-tree__icon[data-kind="folder"] { display: none; }
+.pv-filetree .pv-tree-search { padding: 8px 10px; }
+.pv-filetree .pv-tree__row { height: calc(24px * var(--pv-text-scale, 1)); width: 100%; margin: 0; border-radius: 0; gap: 7px; }
+.pv-filetree .pv-tree__icon[data-kind="folder"] { display: none; }
 /* the call tree view: what has no call tree to show, greyed (a changed one keeps its diff colour) */
-.rae-filetree .rae-tree__row[data-inactive] { color: var(--chakra-colors-fg-subtle); }
-.rae-filetree .rae-tree__row[data-inactive] .rae-tree__name:not([data-change]) { color: var(--chakra-colors-fg-subtle); }
-.rae-filetree .rae-tree__row[data-inactive] .rae-tree__icon { opacity: .45; }
-.rae-filetree .rae-tree-search__clear { right: 16px; }
+.pv-filetree .pv-tree__row[data-inactive] { color: var(--chakra-colors-fg-subtle); }
+.pv-filetree .pv-tree__row[data-inactive] .pv-tree__name:not([data-change]) { color: var(--chakra-colors-fg-subtle); }
+.pv-filetree .pv-tree__row[data-inactive] .pv-tree__icon { opacity: .45; }
+.pv-filetree .pv-tree-search__clear { right: 16px; }
 
 /* diff snapshots: A / M / D after the name, a dot on folders holding changes */
-.rae-tree__change {
+.pv-tree__change {
   flex-shrink: 0;
-  font: 600 calc(10px * var(--rae-text-scale, 1))/1 var(--chakra-fonts-mono);
+  font: 600 calc(10px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono);
   color: var(--chakra-colors-diff-changed-fg);
 }
-.rae-tree__change[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-tree__change[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); }
-.rae-tree__change[data-change="dir"] { width: 6px; height: 6px; border-radius: 999px; background: var(--chakra-colors-diff-changed-solid); }
+.pv-tree__change[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-tree__change[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-tree__change[data-change="dir"] { width: 6px; height: 6px; border-radius: 999px; background: var(--chakra-colors-diff-changed-solid); }
 /* the name in its change's colour, as its letter: added green, modified yellow, removed red (struck through) */
-.rae-tree__name[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
-.rae-tree__name[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
-.rae-tree__name[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
+.pv-tree__name[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-tree__name[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-tree__name[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
 
 /* what .gitignore ignores (node_modules, build output, .env): listed, dimmed, as an IDE does */
-.rae-tree__row[data-ignored] .rae-tree__name,
-.rae-tree__row[data-ignored] .rae-tree__icon { opacity: 0.55; }
+.pv-tree__row[data-ignored] .pv-tree__name,
+.pv-tree__row[data-ignored] .pv-tree__icon { opacity: 0.55; }
 /* an ignored folder's contents being read */
-.rae-tree__row[data-placeholder] { cursor: default; }
-.rae-tree__row[data-placeholder] .rae-tree__icon { visibility: hidden; }
-.rae-tree__row[data-placeholder] .rae-tree__name { color: var(--chakra-colors-fg-muted); font-style: italic; }
-.rae-tree__req + .rae-tree__note { margin-left: 0; }
+.pv-tree__row[data-placeholder] { cursor: default; }
+.pv-tree__row[data-placeholder] .pv-tree__icon { visibility: hidden; }
+.pv-tree__row[data-placeholder] .pv-tree__name { color: var(--chakra-colors-fg-muted); font-style: italic; }
+.pv-tree__req + .pv-tree__note { margin-left: 0; }

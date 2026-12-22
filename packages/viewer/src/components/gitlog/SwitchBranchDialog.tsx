@@ -1,4 +1,4 @@
-import { Alert, Button, HStack, Modal, Text, VStack } from "@rae/design-system";
+import { Alert, Button, HStack, Modal, Text, VStack } from "@pervidere/design-system";
 import { changesToStash, closeGitWrite, confirmSwitch, listShown, switchRefusalNow, switchTargetLine, useGitWrite } from "../../lib/gitWrite.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
@@ -77,9 +77,9 @@ export function SwitchBranchDialog({ branch }: { branch: string }) {
         {stash && !shownRefusal && (
           <div data-switch-stash="" role="alert">
             <Alert status="warning" title={`You have uncommitted changes in ${plural(changes.length, "file")}:`}>
-              <ul className="rae-gitlog__refusal-files">
+              <ul className="pv-gitlog__refusal-files">
                 {shown.map((f) => (
-                  <li key={f} className="rae-gitlog__mono">
+                  <li key={f} className="pv-gitlog__mono">
                     {f}
                   </li>
                 ))}

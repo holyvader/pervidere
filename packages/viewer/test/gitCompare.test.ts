@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitRefs, GitRequest } from "@rae/schema";
+import type { GitRefs, GitRequest } from "@pervidere/schema";
 import { requestLabel } from "../src/lib/compareDialog.ts";
 import { baseBranchOf } from "../src/lib/branches.ts";
 import { branchBase, branchRequest, checkoutRequest, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestOf, unrelatedNote, worktreeRequest } from "../src/lib/gitCompare.ts";

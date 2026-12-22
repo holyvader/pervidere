@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconAgent, IconArrowDown, IconBranch, IconCopy, IconHistory, IconPreview, IconRescan } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconArrowDown, IconBranch, IconCopy, IconHistory, IconPreview, IconRescan } from "@pervidere/design-system/icons";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 

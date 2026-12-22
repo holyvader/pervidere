@@ -9,13 +9,13 @@ import { fakeQuery, settingsOf } from "../src/fakeAgent.ts";
 let tmp: string;
 let dir: string;
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-f0w-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-f0w-")));
   dir = join(tmp, "p");
   mkdirSync(dir);
-  process.env.RAE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_FAKE_AGENT = "1";
 });
 afterAll(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   rmSync(tmp, { recursive: true, force: true });
 });
 

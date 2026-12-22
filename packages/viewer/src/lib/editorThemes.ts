@@ -1,4 +1,4 @@
-import { type AppTheme, allThemes, codeColors, editorColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@rae/design-system";
+import { type AppTheme, allThemes, codeColors, editorColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@pervidere/design-system";
 import { useSyncExternalStore } from "react";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
@@ -7,15 +7,15 @@ import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginL
  * The Code view's colours, per language. Each language the editor knows (scripts, JSON, CSS,
  * SCSS / Sass, Less) follows the editor default, which follows the app theme, unless one is picked:
  * any app theme, built-in or custom, lends the editor its code colours. The editor's ground
- * (`.rae-codev__code`, which holds the editor, its sticky line and peeks) carries `data-rae-lang`;
- * a stylesheet of our own sets `--rae-ed-*` there, and the editor's theme and highlighting read
+ * (`.pv-codev__code`, which holds the editor, its sticky line and peeks) carries `data-pv-lang`;
+ * a stylesheet of our own sets `--pv-ed-*` there, and the editor's theme and highlighting read
  * those with the app's `syntax.*` tokens as fallback. So a change is a new stylesheet: no editor
  * is rebuilt.
  */
 
 /** A built-in language, or a plugin language's id (F5). */
 export type EditorLanguage = "script" | "json" | "css" | "scss" | "less" | (string & {});
-/** A plugin language id as a stored key or a `[data-rae-lang]` value (A13). */
+/** A plugin language id as a stored key or a `[data-pv-lang]` value (A13). */
 const LANG_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
 export const EDITOR_LANGUAGES: { id: EditorLanguage; label: string; files: string }[] = [
@@ -139,28 +139,28 @@ export function editorThemeFor(lang: EditorLanguage, c: EditorThemeChoice, theme
   return !theme || theme.id === app.id ? undefined : theme;
 }
 
-/** The `--rae-ed-*` variables of a theme's code colours. */
+/** The `--pv-ed-*` variables of a theme's code colours. */
 export function editorVariables(theme: AppTheme): Record<string, string> {
   const c = theme.colors;
   return {
-    "--rae-ed-bg": c.code,
-    "--rae-ed-fg": c.text,
-    "--rae-ed-gutter": mix(c.text, c.code, 0.5),
-    "--rae-ed-active": mix(c.code, c.text, theme.mode === "dark" ? 0.05 : 0.04),
-    "--rae-ed-bracket": mix(c.code, c.text, 0.35),
+    "--pv-ed-bg": c.code,
+    "--pv-ed-fg": c.text,
+    "--pv-ed-gutter": mix(c.text, c.code, 0.5),
+    "--pv-ed-active": mix(c.code, c.text, theme.mode === "dark" ? 0.05 : 0.04),
+    "--pv-ed-bracket": mix(c.code, c.text, 0.35),
     // the other occurrences of the word at the caret / the selection
-    "--rae-ed-match": mix(c.code, theme.mode === "dark" ? "#6f8cff" : "#3f5fe0", theme.mode === "dark" ? 0.22 : 0.14),
-    "--rae-ed-keyword": c.keyword,
-    "--rae-ed-type": c.type,
-    "--rae-ed-name": c.name,
-    "--rae-ed-literal": c.string,
-    "--rae-ed-punct": c.punctuation,
-    "--rae-ed-comment": c.comment,
+    "--pv-ed-match": mix(c.code, theme.mode === "dark" ? "#6f8cff" : "#3f5fe0", theme.mode === "dark" ? 0.22 : 0.14),
+    "--pv-ed-keyword": c.keyword,
+    "--pv-ed-type": c.type,
+    "--pv-ed-name": c.name,
+    "--pv-ed-literal": c.string,
+    "--pv-ed-punct": c.punctuation,
+    "--pv-ed-comment": c.comment,
     // the finer colours: the theme's own, else derived from it
-    ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`--rae-ed-${k}`, v])),
+    ...Object.fromEntries(Object.entries(codeColors(theme)).map(([k, v]) => [`--pv-ed-${k}`, v])),
     // the selection, focused and not: the theme's own, else derived from it (codeMirror.ts reads them)
-    "--rae-ed-selection": editorColors(theme).editorSelection,
-    "--rae-ed-selection-inactive": editorColors(theme).editorSelectionInactive,
+    "--pv-ed-selection": editorColors(theme).editorSelection,
+    "--pv-ed-selection-inactive": editorColors(theme).editorSelectionInactive,
     "color-scheme": theme.mode,
   };
 }
@@ -173,23 +173,23 @@ export function editorThemeCss(c: EditorThemeChoice, themes: readonly AppTheme[]
     const theme = editorThemeFor(id, c, themes, app);
     const vars = { ...(theme ? editorVariables(theme) : {}), ...tokenVariables(c.tokens?.[id]) };
     if (!Object.keys(vars).length) continue;
-    rules.push(`[data-rae-lang="${id}"] {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`);
+    rules.push(`[data-pv-lang="${id}"] {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`);
   }
   return rules.join("\n");
 }
 
-/** A language's own token looks as `--rae-ed-<token>[-weight|-style]`. */
+/** A language's own token looks as `--pv-ed-<token>[-weight|-style]`. */
 export function tokenVariables(tokens: Partial<Record<EditorToken, TokenStyle>> | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, st] of Object.entries(tokens ?? {})) {
-    if (st.color) out[`--rae-ed-${k}`] = st.color;
-    if (st.bold !== undefined) out[`--rae-ed-${k}-weight`] = st.bold ? "700" : "400";
-    if (st.italic !== undefined) out[`--rae-ed-${k}-style`] = st.italic ? "italic" : "normal";
+    if (st.color) out[`--pv-ed-${k}`] = st.color;
+    if (st.bold !== undefined) out[`--pv-ed-${k}-weight`] = st.bold ? "700" : "400";
+    if (st.italic !== undefined) out[`--pv-ed-${k}-style`] = st.italic ? "italic" : "normal";
   }
   return out;
 }
 
-const STYLE_ID = "rae-editor-themes";
+const STYLE_ID = "pv-editor-themes";
 
 function apply() {
   if (typeof document === "undefined") return;

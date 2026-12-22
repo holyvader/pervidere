@@ -34,16 +34,16 @@ const texts = (ev: AgentEvent[]) => ev.flatMap((e) => (e.type === "text" ? [e.te
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
 beforeAll(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-lanes-")));
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-lanes-")));
   ctx = { threadsRoot: join(tmp, "threads"), dataDir: join(tmp, "data"), running: threadRunning, workingIn: (d) => !!agentRunning(d) };
-  process.env.RAE_FAKE_AGENT = "1";
+  process.env.PERVIDERE_FAKE_AGENT = "1";
 });
 afterEach(async () => {
   stopAgent();
   await Promise.all(running.splice(0));
 });
 afterAll(() => {
-  delete process.env.RAE_FAKE_AGENT;
+  delete process.env.PERVIDERE_FAKE_AGENT;
   rmSync(tmp, { recursive: true, force: true });
 });
 

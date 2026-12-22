@@ -1,5 +1,5 @@
-import type { GraphNode, ParamDef } from "@rae/schema";
-import { Box, CodeToken, Flex, Text, dur } from "@rae/design-system";
+import type { GraphNode, ParamDef } from "@pervidere/schema";
+import { Box, CodeToken, Flex, Text, dur } from "@pervidere/design-system";
 import { type ReactNode } from "react";
 import { SourceCode } from "../Code.tsx";
 import { TypeText } from "../TypeText.tsx";

@@ -1,13 +1,13 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import type { TestsWatchEvent } from "@rae/schema/tests";
+import type { TestsWatchEvent } from "@pervidere/schema/tests";
 import type { Answer } from "./agentLibrary.ts";
 import { affectsTests, watchProject, type WatchOptions } from "./watch.ts";
 
 /*
  * Watch mode's change stream (spec test-watch F1): GET /api/tests/watch?path= on both servers, as
  * NDJSON `{type:"watching"}`, then `{type:"changed", files}` per batch of test / source saves (quiet
- * 400 ms, at most 3 s; RAE_TESTS_WATCH_QUIET_MS shortens the quiet time for the e2e), `{type:"ping"}`
+ * 400 ms, at most 3 s; PERVIDERE_TESTS_WATCH_QUIET_MS shortens the quiet time for the e2e), `{type:"ping"}`
  * every 25 s and `{type:"error"}`. The viewer's controller (viewer/src/lib/testsWatch.ts) decides what
  * runs, through POST /api/tests/run-changed: nothing here starts a process.
  */
@@ -19,9 +19,9 @@ export function followTests(root: string, onChange: (files: string[]) => void, o
   return watchProject(root, onChange, { ...opts, accept: affectsTests });
 }
 
-/** The quiet time a stream waits for (RAE_TESTS_WATCH_QUIET_MS, 10–5000 ms; default 400). */
+/** The quiet time a stream waits for (PERVIDERE_TESTS_WATCH_QUIET_MS, 10–5000 ms; default 400). */
 export function watchQuietMs(env: Record<string, string | undefined> = process.env): number {
-  const n = Number(env.RAE_TESTS_WATCH_QUIET_MS);
+  const n = Number(env.PERVIDERE_TESTS_WATCH_QUIET_MS);
   return Number.isFinite(n) && n >= 10 && n <= 5000 ? Math.round(n) : 400;
 }
 

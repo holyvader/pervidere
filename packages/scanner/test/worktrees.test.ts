@@ -3,14 +3,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorktreeList } from "@rae/schema";
+import type { WorktreeList } from "@pervidere/schema";
 import { gitBranchRequest } from "../src/gitBranch.ts";
 import type { ThreadsCtx } from "../src/threads.ts";
 import { gitCreateWorktree, gitRemoveWorktree, listWorktrees, parseStatusV2, parseWorktreeList, worktreeFolder } from "../src/worktrees.ts";
 
 /* The Projects panel's server side: worktrees listed by repository, Start work's new worktree, Remove. */
 
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "rae-wt-")));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-wt-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const g = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
 let n = 0;
@@ -25,7 +25,7 @@ function repo(pkg?: object) {
   return dir;
 }
 const ctx = (over: Partial<ThreadsCtx> = {}): ThreadsCtx => ({ threadsRoot: join(tmp, "threads"), worktreesRoot: join(tmp, "wts"), dataDir: tmp, knownRoot: () => true, ...over });
-const issue = { plugin: "jira", view: "issues", row: "RAE-142", kicker: "RAE-142", title: "Projects panel in the sidebar", url: "https://acme.atlassian.net/browse/RAE-142" };
+const issue = { plugin: "jira", view: "issues", row: "PV-142", kicker: "PV-142", title: "Projects panel in the sidebar", url: "https://acme.atlassian.net/browse/PV-142" };
 
 describe("parsers", () => {
   test("worktree list --porcelain", () => {
@@ -42,11 +42,11 @@ describe("parsers", () => {
   });
   test("worktree folder: per repository, by branch, never an existing folder", () => {
     const root = join(tmp, "f");
-    const a = worktreeFolder(root, "/x/shop-web", "RAE-142/Projects panel");
+    const a = worktreeFolder(root, "/x/shop-web", "PV-142/Projects panel");
     expect(a.startsWith(join(root, "shop-web-"))).toBe(true);
-    expect(a.endsWith("rae-142-projects-panel")).toBe(true);
+    expect(a.endsWith("pv-142-projects-panel")).toBe(true);
     mkdirSync(a, { recursive: true });
-    expect(worktreeFolder(root, "/x/shop-web", "RAE-142/Projects panel")).toBe(`${a}-2`);
+    expect(worktreeFolder(root, "/x/shop-web", "PV-142/Projects panel")).toBe(`${a}-2`);
   });
 });
 
@@ -54,10 +54,10 @@ describe("Start work → list → remove", () => {
   test("a ticket's worktree is made beside the checkout, listed with its ticket, then removed", async () => {
     const dir = repo({ name: "shop-web", version: "2.3.1" });
     const before = g(dir, "rev-parse", "--abbrev-ref", "HEAD");
-    const r = await gitCreateWorktree(ctx(), dir, "rae-142-projects-panel", undefined, issue);
+    const r = await gitCreateWorktree(ctx(), dir, "pv-142-projects-panel", undefined, issue);
     expect(r.status).toBe(200);
     const made = r.body as { tree: string; dir: string; branch: string; base: string; linked: boolean };
-    expect(made).toMatchObject({ branch: "rae-142-projects-panel", base: "HEAD", linked: true });
+    expect(made).toMatchObject({ branch: "pv-142-projects-panel", base: "HEAD", linked: true });
     expect(made.tree.startsWith(join(tmp, "wts"))).toBe(true);
     expect(existsSync(join(made.tree, "a.txt"))).toBe(true);
     // the open checkout didn't move
@@ -72,7 +72,7 @@ describe("Start work → list → remove", () => {
     expect(list.repos).toHaveLength(1);
     const [main, wt] = list.repos[0]!.worktrees;
     expect(main).toMatchObject({ kind: "main", branch: "main", tree: dir, changed: 0 });
-    expect(wt).toMatchObject({ kind: "worktree", app: true, branch: "rae-142-projects-panel", changed: 1, issue: { kicker: "RAE-142" } });
+    expect(wt).toMatchObject({ kind: "worktree", app: true, branch: "pv-142-projects-panel", changed: 1, issue: { kicker: "PV-142" } });
 
     // uncommitted changes: refused unless forced; the branch kept when it isn't merged… here it is merged (same commit)
     const refused = await gitRemoveWorktree(ctx(), dir, made.tree, true, false);
@@ -80,7 +80,7 @@ describe("Start work → list → remove", () => {
     const ok = await gitRemoveWorktree(ctx(), dir, made.tree, true, true);
     expect(ok.status).toBe(200);
     expect(existsSync(made.tree)).toBe(false);
-    expect(g(dir, "branch", "--list", "rae-142-projects-panel")).toBe("");
+    expect(g(dir, "branch", "--list", "pv-142-projects-panel")).toBe("");
   });
 
   test("refusals: main checkout, an existing branch, a rae/ branch, a bad base", async () => {

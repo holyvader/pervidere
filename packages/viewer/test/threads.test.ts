@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import type { Snapshot } from "@rae/schema";
+import type { Snapshot } from "@pervidere/schema";
 import { cleanAi, effectiveAi, readAi, writeAi } from "../src/lib/aiSettings.ts";
 import { type AgentItem, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { scannedFolders } from "../src/lib/folders.ts";

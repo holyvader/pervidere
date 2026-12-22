@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@rae/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@rae/design-system/icons";
+import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
@@ -106,7 +106,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
       </PanelBar>
       <Box px="2.5" pt="2" pb="1.5">
         <SearchInput size="xs" value={filter} onValueChange={(v) => useProjectsPanel.setState({ filter: v })} placeholder="Filter by name, branch, ticket or path" aria-label="Filter projects" data-menu="" />
-        <div className="rae-proj__chips" role="radiogroup" aria-label="Show">
+        <div className="pv-proj__chips" role="radiogroup" aria-label="Show">
           {(
             [
               ["all", "All", undefined],
@@ -115,21 +115,21 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
               ["tickets", "From tickets", counts.tickets],
             ] as const
           ).map(([c, label, n]) => (
-            <button key={c} type="button" role="radio" aria-checked={chip === c} className="rae-proj__chip" onClick={() => useProjectsPanel.setState({ chip: c })}>
+            <button key={c} type="button" role="radio" aria-checked={chip === c} className="pv-proj__chip" onClick={() => useProjectsPanel.setState({ chip: c })}>
               {label}
-              {n ? <span className="rae-proj__count">{n}</span> : null}
+              {n ? <span className="pv-proj__count">{n}</span> : null}
             </button>
           ))}
         </div>
       </Box>
-      <div className="rae-proj__list" ref={listRef} role="tree" aria-label="Projects and worktrees" onKeyDown={onKeyDown}>
-        {error && !list && <div className="rae-proj__note">Couldn't read the projects: {error}</div>}
+      <div className="pv-proj__list" ref={listRef} role="tree" aria-label="Projects and worktrees" onKeyDown={onKeyDown}>
+        {error && !list && <div className="pv-proj__note">Couldn't read the projects: {error}</div>}
         {empty && (
-          <div className="rae-proj__note">
-            No projects yet. <button type="button" className="rae-proj__link" onClick={onOpenFolder}>Open a folder</button> or <button type="button" className="rae-proj__link" onClick={() => openCloneDialog()}>clone a repository</button> to start.
+          <div className="pv-proj__note">
+            No projects yet. <button type="button" className="pv-proj__link" onClick={onOpenFolder}>Open a folder</button> or <button type="button" className="pv-proj__link" onClick={() => openCloneDialog()}>clone a repository</button> to start.
           </div>
         )}
-        {list && !empty && !shown.groups.length && !shown.folders.length && <div className="rae-proj__note">Nothing matches.</div>}
+        {list && !empty && !shown.groups.length && !shown.folders.length && <div className="pv-proj__note">Nothing matches.</div>}
         {shown.groups.map((g) => {
           const isCollapsed = !!collapsed[g.key] && !filter;
           return (
@@ -153,13 +153,13 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
                 }
               />
               {!isCollapsed && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={rowActions(g, r)} project={g.title} />)}
-              {!isCollapsed && g.more ? <div className="rae-proj__note">{g.more} more worktrees aren't listed</div> : null}
+              {!isCollapsed && g.more ? <div className="pv-proj__note">{g.more} more worktrees aren't listed</div> : null}
             </div>
           );
         })}
         {shown.folders.length > 0 && (
           <div role="group" aria-label="Folders without git">
-            <div className="rae-proj__section">Folders without git</div>
+            <div className="pv-proj__section">Folders without git</div>
             {shown.folders.map((r) => (
               <Row key={r.dir} row={r} actions={rowActions(undefined, r)} />
             ))}
@@ -167,11 +167,11 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         )}
         {shown.missing.length > 0 && (
           <div role="group" aria-label="Missing folders">
-            <div className="rae-proj__section">Missing</div>
+            <div className="pv-proj__section">Missing</div>
             {shown.missing.map((dir) => (
               <div
                 key={dir}
-                className="rae-proj__row"
+                className="pv-proj__row"
                 data-state="missing"
                 data-proj-item=""
                 data-menu=""
@@ -180,9 +180,9 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
                 onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir)}
               >
                 <IconFolder size={14} />
-                <div className="rae-proj__body">
-                  <div className="rae-proj__l1 rae-proj__gone">{dir.split("/").pop()}</div>
-                  <div className="rae-proj__l2 rae-proj__mono">{dir}</div>
+                <div className="pv-proj__body">
+                  <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
+                  <div className="pv-proj__l2 pv-proj__mono">{dir}</div>
                 </div>
               </div>
             ))}
@@ -197,7 +197,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
 function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
   return (
     <div
-      className="rae-proj__repo"
+      className="pv-proj__repo"
       role="treeitem"
       aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.remote ? `, ${g.remote}` : ""}`}
       data-group={g.path}
@@ -216,17 +216,17 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
       onContextMenu={onMenu}
     >
       {collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
-      <div className="rae-proj__body">
-        <div className="rae-proj__l1">
-          <span className="rae-proj__name">{g.title}</span>
-          {g.version && <span className="rae-proj__muted">{g.version}</span>}
-          <span className="rae-proj__right rae-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
+      <div className="pv-proj__body">
+        <div className="pv-proj__l1">
+          <span className="pv-proj__name">{g.title}</span>
+          {g.version && <span className="pv-proj__muted">{g.version}</span>}
+          <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
         </div>
-        <div className="rae-proj__l2">
+        <div className="pv-proj__l2">
           {g.provider && <span>{PROVIDER[g.provider]}</span>}
-          {g.remote && <span className="rae-proj__mono rae-proj__trunc">{g.remote}</span>}
-          {g.remote && <span className="rae-proj__sep">·</span>}
-          <span className="rae-proj__mono rae-proj__trunc">{tilde(g.path)}</span>
+          {g.remote && <span className="pv-proj__mono pv-proj__trunc">{g.remote}</span>}
+          {g.remote && <span className="pv-proj__sep">·</span>}
+          <span className="pv-proj__mono pv-proj__trunc">{tilde(g.path)}</span>
         </div>
       </div>
     </div>
@@ -237,23 +237,23 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
 export function Row({ row, nested, actions, project }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string }) {
   const word = activityWord(row);
   const tip = rowTip(row, project);
-  const sep = <span className="rae-proj__sep">·</span>;
+  const sep = <span className="pv-proj__sep">·</span>;
   const parts: ReactNode[] = [];
-  if (row.issue && row.kind === "main") parts.push(<span key="m" className="rae-proj__muted">Main checkout</span>);
-  if (row.operation) parts.push(<span key="op" className="rae-proj__warn">{cap(row.operation)} in progress</span>);
-  if (row.branch && !row.titleIsBranch) parts.push(<span key="b" className="rae-proj__mono rae-proj__trunc">{row.branch}</span>);
-  else if (!row.branch && row.head && row.kind !== "folder" && !row.titleIsBranch) parts.push(<span key="h" className="rae-proj__mono">detached {row.head}</span>);
-  if (row.ahead) parts.push(<span key="a" className="rae-proj__ahead">↑{row.ahead}</span>);
-  if (row.behind) parts.push(<span key="bh" className="rae-proj__behind">↓{row.behind}</span>);
+  if (row.issue && row.kind === "main") parts.push(<span key="m" className="pv-proj__muted">Main checkout</span>);
+  if (row.operation) parts.push(<span key="op" className="pv-proj__warn">{cap(row.operation)} in progress</span>);
+  if (row.branch && !row.titleIsBranch) parts.push(<span key="b" className="pv-proj__mono pv-proj__trunc">{row.branch}</span>);
+  else if (!row.branch && row.head && row.kind !== "folder" && !row.titleIsBranch) parts.push(<span key="h" className="pv-proj__mono">detached {row.head}</span>);
+  if (row.ahead) parts.push(<span key="a" className="pv-proj__ahead">↑{row.ahead}</span>);
+  if (row.behind) parts.push(<span key="bh" className="pv-proj__behind">↓{row.behind}</span>);
   if (row.changed !== undefined && row.kind !== "folder") parts.push(<span key="c">{row.changed ? `${row.changed} changed` : "clean"}</span>);
-  if (row.unsaved) parts.push(<span key="u" className="rae-proj__unsaved">● {row.unsaved} unsaved</span>);
-  if (row.kind === "folder") parts.push(<span key="p" className="rae-proj__mono rae-proj__trunc">{tilde(row.dir)}</span>);
-  if (row.state === "missing") parts.push(<span key="g" className="rae-proj__mono rae-proj__trunc rae-proj__gone">{tilde(row.tree)}</span>);
+  if (row.unsaved) parts.push(<span key="u" className="pv-proj__unsaved">● {row.unsaved} unsaved</span>);
+  if (row.kind === "folder") parts.push(<span key="p" className="pv-proj__mono pv-proj__trunc">{tilde(row.dir)}</span>);
+  if (row.state === "missing") parts.push(<span key="g" className="pv-proj__mono pv-proj__trunc pv-proj__gone">{tilde(row.tree)}</span>);
   const line2 = parts.flatMap((p, i) => (i ? [<span key={`s${i}`}>{sep}</span>, p] : [p]));
   return (
     <Tooltip content={<span style={{ whiteSpace: "pre-line" }}>{tip}</span>} placement="right">
       <div
-        className="rae-proj__row"
+        className="pv-proj__row"
         role="treeitem"
         aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
@@ -276,29 +276,29 @@ export function Row({ row, nested, actions, project }: { row: PanelRow; nested?:
         }}
         onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project), row.badge ? `${row.badge} · ${row.title}` : row.title)}
       >
-        <span className="rae-proj__icon" data-origin={row.origin}>
+        <span className="pv-proj__icon" data-origin={row.origin}>
           <OriginIcon row={row} />
         </span>
-        <div className="rae-proj__body">
-          <div className="rae-proj__l1">
+        <div className="pv-proj__body">
+          <div className="pv-proj__l1">
             {row.badge && (
               <span
-                className="rae-proj__badge"
+                className="pv-proj__badge"
                 data-origin={row.origin}
                 onContextMenu={row.issue ? (e) => openMenu(e, () => badgeMenuEntries(row, { ticket: actions.ticket, unlinked: actions.refresh }), row.badge) : undefined}
               >
                 {row.badge}
               </span>
             )}
-            <span className={`rae-proj__title rae-proj__trunc${row.titleIsBranch ? " rae-proj__mono" : ""}`}>{row.title}</span>
-            {row.version && <span className="rae-proj__muted">{row.version}</span>}
+            <span className={`pv-proj__title pv-proj__trunc${row.titleIsBranch ? " pv-proj__mono" : ""}`}>{row.title}</span>
+            {row.version && <span className="pv-proj__muted">{row.version}</span>}
           </div>
-          {line2.length > 0 && <div className="rae-proj__l2">{line2}</div>}
+          {line2.length > 0 && <div className="pv-proj__l2">{line2}</div>}
         </div>
         {word && (
-          <span className="rae-proj__activity" data-activity={row.activity ?? row.state}>
+          <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
             {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
-            {row.activity === "script" && <span className="rae-proj__dot" />}
+            {row.activity === "script" && <span className="pv-proj__dot" />}
             {word}
           </span>
         )}

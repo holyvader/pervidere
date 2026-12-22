@@ -1,5 +1,5 @@
-import type { MenuEntry } from "@rae/design-system";
-import { IconCopy, IconRoute } from "@rae/design-system/icons";
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconCopy, IconRoute } from "@pervidere/design-system/icons";
 import type { RequestSort, RouteRequestRow } from "../../graph/routeEndpoints.ts";
 import { I, copyText } from "../menus/elementMenu.tsx";
 

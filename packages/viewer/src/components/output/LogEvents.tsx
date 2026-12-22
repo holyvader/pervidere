@@ -16,7 +16,7 @@ export function LinkText({ text }: { text: string }) {
     <>
       {pieces.map((p, i) =>
         "file" in p ? (
-          <span key={i} className="rae-runlog__link" data-log-file={p.file} data-log-line={p.line} data-log-col={p.col}>
+          <span key={i} className="pv-runlog__link" data-log-file={p.file} data-log-line={p.line} data-log-col={p.col}>
             {p.text}
           </span>
         ) : (
@@ -28,9 +28,9 @@ export function LinkText({ text }: { text: string }) {
 }
 
 function FrameLink({ f, root }: { f: StackFrame; root?: string }) {
-  if (!f.file || f.internal) return <span className="rae-log__dim">{f.file ? `${f.file}:${f.line}` : ""}</span>;
+  if (!f.file || f.internal) return <span className="pv-log__dim">{f.file ? `${f.file}:${f.line}` : ""}</span>;
   return (
-    <span className="rae-runlog__link" data-log-file={f.file} data-log-line={f.line} data-log-col={f.col} title={`${f.file}:${f.line}${f.col ? `:${f.col}` : ""}`}>
+    <span className="pv-runlog__link" data-log-file={f.file} data-log-line={f.line} data-log-col={f.col} title={`${f.file}:${f.line}${f.col ? `:${f.col}` : ""}`}>
       {shortPath(f.file, root)}:{f.line}
       {f.col ? `:${f.col}` : ""}
     </span>
@@ -49,10 +49,10 @@ export function FrameList({ frames, root }: { frames: StackFrame[]; root?: strin
       const run = frames.slice(i, j);
       rows.push(
         <Fragment key={i}>
-          <button type="button" className="rae-log__fold" onClick={() => setUnfold(true)} title="Show Node and dependency frames">
+          <button type="button" className="pv-log__fold" onClick={() => setUnfold(true)} title="Show Node and dependency frames">
             {run.length} internal frame{run.length === 1 ? "" : "s"}
           </button>
-          <span className="rae-log__dim rae-log__ell">{run.map((x) => x.fn || x.file).join(" · ")}</span>
+          <span className="pv-log__dim pv-log__ell">{run.map((x) => x.fn || x.file).join(" · ")}</span>
         </Fragment>,
       );
       i = j - 1;
@@ -60,35 +60,35 @@ export function FrameList({ frames, root }: { frames: StackFrame[]; root?: strin
     }
     rows.push(
       <Fragment key={i}>
-        <span className={f.app ? "rae-log__fn rae-log__fn--app" : f.internal ? "rae-log__fn rae-log__dim" : "rae-log__fn"}>{f.fn || "<anonymous>"}</span>
+        <span className={f.app ? "pv-log__fn pv-log__fn--app" : f.internal ? "pv-log__fn pv-log__dim" : "pv-log__fn"}>{f.fn || "<anonymous>"}</span>
         <FrameLink f={f} root={root} />
       </Fragment>,
     );
   }
-  return <div className="rae-log__frames">{rows}</div>;
+  return <div className="pv-log__frames">{rows}</div>;
 }
 
 /** A code frame (Babel / Next / Vite) as a small read-only block, the failing line marked. */
 export function CodeFrameView({ frame, file }: { frame: CodeFrame; file?: StackFrame }) {
   return (
-    <div className="rae-log__code">
+    <div className="pv-log__code">
       {file?.file && (
-        <div className="rae-log__codefile">
-          <span className="rae-runlog__link" data-log-file={file.file} data-log-line={file.line} data-log-col={file.col}>
+        <div className="pv-log__codefile">
+          <span className="pv-runlog__link" data-log-file={file.file} data-log-line={file.line} data-log-col={file.col}>
             {file.file}
           </span>
         </div>
       )}
       {frame.lines.map((l) => (
         <Fragment key={l.n}>
-          <div className={l.mark ? "rae-log__codeline rae-log__codeline--mark" : "rae-log__codeline"}>
-            <span className="rae-log__ln">{l.n}</span>
-            <span className="rae-log__ct">{l.text}</span>
+          <div className={l.mark ? "pv-log__codeline pv-log__codeline--mark" : "pv-log__codeline"}>
+            <span className="pv-log__ln">{l.n}</span>
+            <span className="pv-log__ct">{l.text}</span>
           </div>
           {l.mark && frame.caret !== undefined && (
-            <div className="rae-log__codeline rae-log__caret" aria-hidden="true">
-              <span className="rae-log__ln" />
-              <span className="rae-log__ct">{`${" ".repeat(frame.caret)}^`}</span>
+            <div className="pv-log__codeline pv-log__caret" aria-hidden="true">
+              <span className="pv-log__ln" />
+              <span className="pv-log__ct">{`${" ".repeat(frame.caret)}^`}</span>
             </div>
           )}
         </Fragment>
@@ -97,8 +97,8 @@ export function CodeFrameView({ frame, file }: { frame: CodeFrame; file?: StackF
   );
 }
 
-const statusClass = (s: number) => (s >= 500 ? "rae-log__st--5" : s >= 400 ? "rae-log__st--4" : s >= 300 ? "rae-log__st--3" : "rae-log__st--2");
-const BAR_TONES = ["rae-log__bar--a", "rae-log__bar--b", "rae-log__bar--c", "rae-log__bar--d"];
+const statusClass = (s: number) => (s >= 500 ? "pv-log__st--5" : s >= 400 ? "pv-log__st--4" : s >= 300 ? "pv-log__st--3" : "pv-log__st--2");
+const BAR_TONES = ["pv-log__bar--a", "pv-log__bar--b", "pv-log__bar--c", "pv-log__bar--d"];
 const ms = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)} s` : `${Math.round(n)} ms`);
 const LEVEL_WORD = { error: "ERROR", warn: "WARN", info: "INFO", debug: "DEBUG" } as const;
 
@@ -117,7 +117,7 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
   switch (e.kind) {
     case "text":
       return (
-        <span className={`rae-log__text rae-log__text--${e.level}`}>
+        <span className={`pv-log__text pv-log__text--${e.level}`}>
           <LinkText text={e.raw} />
         </span>
       );
@@ -125,15 +125,15 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
       const chips = rowFields(e);
       return (
         <>
-          {e.time && <span className="rae-log__time">{e.time}</span>}
-          <span className={`rae-log__lvl rae-log__lvl--${e.level}`}>{LEVEL_WORD[e.level]}</span>
-          <span className="rae-log__msg">
+          {e.time && <span className="pv-log__time">{e.time}</span>}
+          <span className={`pv-log__lvl pv-log__lvl--${e.level}`}>{LEVEL_WORD[e.level]}</span>
+          <span className="pv-log__msg">
             <LinkText text={e.message} />
           </span>
-          {e.errorType && <span className="rae-log__etype">{e.errorType}</span>}
-          {e.errorMessage && <span className="rae-log__emsg">{maskSecrets(e.errorMessage)}</span>}
+          {e.errorType && <span className="pv-log__etype">{e.errorType}</span>}
+          {e.errorMessage && <span className="pv-log__emsg">{maskSecrets(e.errorMessage)}</span>}
           {chips.map(([k, v]) => (
-            <span key={k} className="rae-log__rowfield" data-log-field={k} data-log-value={fieldText(v)}>
+            <span key={k} className="pv-log__rowfield" data-log-field={k} data-log-value={fieldText(v)}>
               {k.replace(/\.(id|name)$/, "")} {fieldText(v)}
             </span>
           ))}
@@ -144,23 +144,23 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
       const site = e.reportedAt;
       return (
         <>
-          {e.browser && <span className="rae-log__lvl rae-log__lvl--browser">BROWSER</span>}
-          {!e.browser && <span className={`rae-log__lvl rae-log__lvl--${e.level}`}>{LEVEL_WORD[e.level]}</span>}
-          {e.errorType && <span className="rae-log__etype">{e.errorType}</span>}
-          <span className="rae-log__msg">
+          {e.browser && <span className="pv-log__lvl pv-log__lvl--browser">BROWSER</span>}
+          {!e.browser && <span className={`pv-log__lvl pv-log__lvl--${e.level}`}>{LEVEL_WORD[e.level]}</span>}
+          {e.errorType && <span className="pv-log__etype">{e.errorType}</span>}
+          <span className="pv-log__msg">
             <LinkText text={e.message} />
           </span>
           {site && (
-            <span className="rae-log__site">
+            <span className="pv-log__site">
               reported by{" "}
-              <span className="rae-runlog__link" data-log-file={site.file} data-log-line={site.line} data-log-col={site.col}>
+              <span className="pv-runlog__link" data-log-file={site.file} data-log-line={site.line} data-log-col={site.col}>
                 {site.file.split("/").pop()}:{site.line}
                 {site.col ? `:${site.col}` : ""}
               </span>
             </span>
           )}
           {!site && !e.codeFrame && firstAppFrame(e.frames) && (
-            <span className="rae-log__site">
+            <span className="pv-log__site">
               at <FrameLink f={firstAppFrame(e.frames)!} root={root} />
             </span>
           )}
@@ -173,20 +173,20 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
       const worst = bad.reduce((m, c) => Math.max(m, c.status), 0);
       return (
         <>
-          <span className="rae-log__lvl rae-log__lvl--req">{e.method}</span>
-          <span className="rae-log__msg rae-log__path">{maskSecrets(e.path)}</span>
-          <span className={`rae-log__st ${statusClass(e.status)}`}>{e.status}</span>
-          <span className="rae-log__ms">{ms(e.ms)}</span>
+          <span className="pv-log__lvl pv-log__lvl--req">{e.method}</span>
+          <span className="pv-log__msg pv-log__path">{maskSecrets(e.path)}</span>
+          <span className={`pv-log__st ${statusClass(e.status)}`}>{e.status}</span>
+          <span className="pv-log__ms">{ms(e.ms)}</span>
           {e.timing.length > 0 && (
             <>
-              <span className="rae-log__bar" role="img" aria-label={e.timing.map((t) => `${t.label} ${ms(t.ms)}`).join(", ")}>
+              <span className="pv-log__bar" role="img" aria-label={e.timing.map((t) => `${t.label} ${ms(t.ms)}`).join(", ")}>
                 {e.timing.map((t, i) => (
                   <span key={t.label} className={BAR_TONES[i % BAR_TONES.length]} style={{ flexGrow: Math.max(t.ms, total / 100) }} />
                 ))}
               </span>
-              <span className="rae-log__timing">
+              <span className="pv-log__timing">
                 {e.timing.map((t, i) => (
-                  <span key={t.label} className={`rae-log__tl ${BAR_TONES[i % BAR_TONES.length]}`}>
+                  <span key={t.label} className={`pv-log__tl ${BAR_TONES[i % BAR_TONES.length]}`}>
                     {t.label.replace("application-code", "app")} {Math.round(t.ms)}
                   </span>
                 ))}
@@ -194,11 +194,11 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
             </>
           )}
           {bad.length > 0 && (
-            <span className={`rae-log__upstream ${statusClass(worst)}`}>
+            <span className={`pv-log__upstream ${statusClass(worst)}`}>
               {bad.length} upstream {worst >= 500 ? "5xx" : "4xx"}
             </span>
           )}
-          {bad.length === 0 && e.children.length > 0 && <span className="rae-log__dim">{e.children.length} fetches</span>}
+          {bad.length === 0 && e.children.length > 0 && <span className="pv-log__dim">{e.children.length} fetches</span>}
         </>
       );
     }
@@ -212,44 +212,44 @@ function Body({ e, root }: { e: LogEvent; root?: string }): ReactNode {
       return null;
     case "json":
       return (
-        <div className="rae-log__body">
-          <div className="rae-log__fields">
+        <div className="pv-log__body">
+          <div className="pv-log__fields">
             {e.fields.map(([k, v]) => (
-              <span key={k} className={v === null ? "rae-log__field rae-log__field--null" : "rae-log__field"} data-log-field={k} data-log-value={fieldText(v)}>
+              <span key={k} className={v === null ? "pv-log__field pv-log__field--null" : "pv-log__field"} data-log-field={k} data-log-value={fieldText(v)}>
                 {k} <b>{maskSecrets(fieldText(v))}</b>
               </span>
             ))}
-            <button type="button" className="rae-log__fold" onClick={() => setAsJson(!asJson)}>
+            <button type="button" className="pv-log__fold" onClick={() => setAsJson(!asJson)}>
               {asJson ? "Hide JSON" : "{ } Show as JSON"}
             </button>
           </div>
-          {asJson && <pre className="rae-log__json">{maskSecrets(JSON.stringify(e.json, null, 2))}</pre>}
+          {asJson && <pre className="pv-log__json">{maskSecrets(JSON.stringify(e.json, null, 2))}</pre>}
           {e.frames.length > 0 && <FrameList frames={e.frames} root={root} />}
         </div>
       );
     case "error":
       return (
-        <div className="rae-log__body rae-log__body--split">
+        <div className="pv-log__body pv-log__body--split">
           {e.frames.length > 0 && <FrameList frames={e.frames} root={root} />}
           {e.codeFrame && <CodeFrameView frame={e.codeFrame} file={firstAppFrame(e.frames)} />}
         </div>
       );
     case "request":
       return (
-        <div className="rae-log__body">
-          <div className="rae-log__fetches">
+        <div className="pv-log__body">
+          <div className="pv-log__fetches">
             {e.children.map((c, i) => {
               const u = shortUrl(c.url);
               return (
                 <Fragment key={i}>
-                  <span className="rae-log__dim">{c.method}</span>
-                  <span className={c.status >= 400 ? `rae-log__url ${statusClass(c.status)}` : "rae-log__url"} title={maskSecrets(c.url)}>
-                    <span className="rae-log__dim">{u.host}</span>
+                  <span className="pv-log__dim">{c.method}</span>
+                  <span className={c.status >= 400 ? `pv-log__url ${statusClass(c.status)}` : "pv-log__url"} title={maskSecrets(c.url)}>
+                    <span className="pv-log__dim">{u.host}</span>
                     {u.rest}
                   </span>
-                  <span className={`rae-log__st ${statusClass(c.status)}`}>{c.status}</span>
-                  <span className="rae-log__ms">{ms(c.ms)}</span>
-                  <span className="rae-log__dim">{[c.cache, c.reason].filter(Boolean).join(" · ")}</span>
+                  <span className={`pv-log__st ${statusClass(c.status)}`}>{c.status}</span>
+                  <span className="pv-log__ms">{ms(c.ms)}</span>
+                  <span className="pv-log__dim">{[c.cache, c.reason].filter(Boolean).join(" · ")}</span>
                 </Fragment>
               );
             })}
@@ -266,9 +266,9 @@ function Body({ e, root }: { e: LogEvent; root?: string }): ReactNode {
 export function LogEventRow({ e, ekey, open, onToggle, root, group = true }: { e: LogEvent; ekey: string; open: boolean; onToggle: () => void; root?: string; group?: boolean }) {
   const expandable = e.kind !== "text" && (e.kind !== "request" || e.children.length > 0) && (e.kind !== "json" || e.fields.length > 0 || e.frames.length > 0) && (e.kind !== "error" || e.frames.length > 0 || !!e.codeFrame);
   return (
-    <div className={`rae-log__ev rae-log__ev--${e.kind} rae-log__ev--${e.level}${open ? " rae-log__ev--open" : ""}`} data-log-event={ekey}>
+    <div className={`pv-log__ev pv-log__ev--${e.kind} pv-log__ev--${e.level}${open ? " pv-log__ev--open" : ""}`} data-log-event={ekey}>
       <div
-        className="rae-log__head"
+        className="pv-log__head"
         role={expandable ? "button" : undefined}
         tabIndex={expandable ? 0 : -1}
         data-menu=""
@@ -285,11 +285,11 @@ export function LogEventRow({ e, ekey, open, onToggle, root, group = true }: { e
           }
         }}
       >
-        <span className="rae-log__chev" aria-hidden="true">
+        <span className="pv-log__chev" aria-hidden="true">
           {expandable ? (open ? "▾" : "▸") : ""}
         </span>
         <Head e={e} root={root} />
-        {group && e.count > 1 && <span className="rae-log__count">×{e.count}</span>}
+        {group && e.count > 1 && <span className="pv-log__count">×{e.count}</span>}
       </div>
       {open && expandable && <Body e={e} root={root} />}
     </div>

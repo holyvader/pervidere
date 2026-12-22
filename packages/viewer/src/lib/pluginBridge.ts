@@ -1,6 +1,6 @@
-import type { GitOverview } from "@rae/schema";
+import type { GitOverview } from "@pervidere/schema";
 import { viewSources } from "./viewLayout.ts";
-import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@rae/schema/plugins";
+import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";

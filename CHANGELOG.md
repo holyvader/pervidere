@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.22
+## 0.8.23
 - New: A Welcome tab for new clones, worktrees and folders (#165)
   It says what the checkout needs before it runs: install the packages, copy .env.local from the main checkout, start the dev server, one by one or all at once.
   Then where to start: the branch's ticket, the README, the busiest route, the Render tree.

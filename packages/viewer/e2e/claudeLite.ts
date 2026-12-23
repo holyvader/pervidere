@@ -232,6 +232,37 @@ try {
   await bar().getByRole("button", { name: "Open the full conversation" }).click();
   check((await seen(panel())) && !(await lite().isVisible()), "L12 back to the panel");
   check(await panel().getByRole("log").getByText("All good.").isVisible(), "L12 …with the whole conversation");
+
+  // the panel: what is new fades in once, what was there stays still
+  const log = panel().getByRole("log");
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__faded = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: HTMLElement, ...a) {
+      if (this.closest('[role="log"]')) w.__faded.push(this.innerText.trim());
+      return animate.apply(this, a);
+    };
+  });
+  const faded = () => page.evaluate(() => (window as any).__faded.splice(0) as string[]);
+  const agent = (patch: object) => page.evaluate((p) => (window as any).__pvAgent.setState(p), patch).then(() => page.waitForTimeout(100));
+  const add = (...items: object[]) => page.evaluate((xs) => (window as any).__pvAgent.setState((s: any) => ({ draft: "", items: [...s.items, ...xs] })), items).then(() => page.waitForTimeout(100));
+  await add({ kind: "user", text: "fade me" });
+  check(JSON.stringify(await faded()) === '["fade me"]', "L14 a new message fades in, the ones before it don't");
+  await agent({ draft: "Writing" });
+  await agent({ draft: "Writing it" });
+  await add({ kind: "text", text: "Writing it down." });
+  const wrote = await faded();
+  check(wrote.length === 1 && (await log.getByText("Writing it down.").isVisible()), `L14 an answer fades in once, not again when it's finished (${JSON.stringify(wrote)})`);
+  await add({ kind: "permission", id: "fade-q", tool: "Bash", summary: "ls", input: "ls", state: "waiting" });
+  check((await faded()).length === 1, "L14 a question fades in");
+  await page.evaluate(() => (window as any).__pvAgent.setState((s: any) => ({ conversationId: "another", items: s.items.slice(0, 2) })));
+  await page.waitForTimeout(100);
+  check((await faded()).length === 0, "L14 another conversation opens without fading");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await add({ kind: "user", text: "no motion" });
+  check((await faded()).length === 0, "L14 with reduced motion nothing fades");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await panel().getByRole("button", { name: "Lite", exact: true }).click();
   await seen(lite());
   await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(true));

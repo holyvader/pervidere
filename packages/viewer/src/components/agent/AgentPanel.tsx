@@ -9,6 +9,7 @@ import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/age
 import { armedChip } from "../../lib/loopGraph.ts";
 import { ContractsCard, SentContractsLine } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
+import { fadeInNew } from "../../lib/chatEntrance.ts";
 import { followEnd } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
@@ -36,7 +37,7 @@ import { conversationMenu, conversationText } from "./conversationMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
-import { conversationEntries, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
+import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
 import { SlashSkills } from "./SlashSkills.tsx";
 import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
@@ -202,6 +203,7 @@ function Unavailable({ title, text, onRetry }: { title: string; text?: string; o
 
 /** The conversation going on. */
 function Conversation() {
+  const conversationId = useAgent((s) => s.conversationId);
   const items = useAgent((s) => s.items);
   const draft = useAgent((s) => s.draft);
   const running = useAgent((s) => s.running);
@@ -209,7 +211,8 @@ function Conversation() {
   const queue = useAgent((s) => s.queue);
   const checking = useAgent((s) => s.checking);
   const startedAt = useAgent((s) => s.startedAt);
-  return <ConversationView items={items} draft={draft} running={running} lanes={lanes} queue={queue} checking={checking} startedAt={startedAt} />;
+  // (keyed: another conversation opens as it is, only what comes later fades in)
+  return <ConversationView key={conversationId} items={items} draft={draft} running={running} lanes={lanes} queue={queue} checking={checking} startedAt={startedAt} />;
 }
 
 /** The project's past conversations: a list, then one of them, read-only (no links, no answers). */
@@ -301,6 +304,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
   const ai = useAiName();
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const live = useLinkOf();
   const linkOf = readOnly ? undefined : live;
@@ -314,12 +318,16 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
     const el = box.current;
     if (el) followEnd(el, atEnd.current);
   }, [items, draft, lanes, queue, cards, checking]);
+  // (a passive effect would miss what lands before it runs; what is here already doesn't fade)
+  useLayoutEffect(() => (readOnly || !list.current ? undefined : fadeInNew(list.current)), [readOnly]);
 
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const { asked } = questionsOf(items);
   // the turn's files show once it ended (while it works, "Claude changed N files" above the box says them)
   const entries = useMemo(() => conversationEntries(items).filter((e) => !(running && e.type === "files" && !e.end)), [items, running]);
   const lastEntry = entries.at(-1);
+  // the answer being written has the row (and key) its finished text will get, so it stays the same row then
+  const drawn: ConversationEntry[] = draft ? [...entries, { type: "item", index: items.length, item: { kind: "text", text: draft } }] : entries;
   // the steps at the end say what runs now on their own row (its spinner); under later words, a line of its own does
   const liveActivity = lastEntry?.type === "activity" && lastEntry.running && !draft;
   const step = items.findLast((it) => it.kind === "tool" && it.status === "running");
@@ -351,7 +359,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       }}
     >
       {/* a column in the middle of a wide panel, so lines stay readable */}
-      <Flex direction="column" maxW="760px" mx="auto">
+      <Flex ref={list} direction="column" maxW="760px" mx="auto">
         {!items.length && !readOnly && (
           <Flex direction="column" gap="2" color="fg.muted">
             <Text color="fg" fontWeight="medium">
@@ -365,9 +373,9 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             {when(startedAt)}
           </Text>
         )}
-        {entries.map((en, at) => {
+        {drawn.map((en, at) => {
           const side = entrySide(en);
-          const before = entries[at - 1];
+          const before = drawn[at - 1];
           const first = !before || entrySide(before) !== side;
           if (en.type === "activity")
             return (
@@ -404,11 +412,6 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             </ClaudeRow>
           );
         })}
-        {draft && (
-          <ClaudeRow first={!afterClaude}>
-            <Answer text={draft} linkOf={linkOf} />
-          </ClaudeRow>
-        )}
         {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
           <ClaudeRow first={!afterClaude}>
             <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status">

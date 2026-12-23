@@ -42,7 +42,7 @@ export function ClaudeRow({ first, index, children }: { first: boolean; index?: 
 /** A bordered card in the conversation (a request, changed files). */
 function Card({ children, ...rest }: { children: ReactNode; role?: string; "aria-label"?: string }) {
   return (
-    <Box w="full" borderWidth="1px" borderColor="border" className="pv-cut pv-cut--lg" bg="bg.panel" overflow="hidden" {...rest}>
+    <Box w="full" borderWidth="1px" borderColor="border" className="pv-cut pv-cut--lg" bg="bg.panel" overflow="hidden" data-fades-in="" {...rest}>
       {children}
     </Box>
   );
@@ -306,6 +306,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
         <Flex
           key={q.id}
           role="listitem"
+          data-fades-in=""
           tabIndex={0}
           data-menu=""
           direction="column"

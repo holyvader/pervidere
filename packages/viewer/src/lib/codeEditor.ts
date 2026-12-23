@@ -64,6 +64,8 @@ interface CodeEditorState {
   active?: string;
   /** The caret (the name clicked) in each open file. */
   caret: Record<string, CodePos>;
+  /** The lines selected in an open file (none: only a caret). They go with a message to Claude (lib/pointed.ts). */
+  picked: Record<string, [number, number]>;
   /** Bumped on each jump: the editor scrolls the caret's line into view. */
   reveal: number;
   eol?: "LF" | "CRLF";
@@ -208,7 +210,7 @@ const fetchCodeNav: typeof askCodeNav = async (...args) => {
 const tabsKey = (root: string) => `pervidere.codeTabs:${root}`;
 const HISTORY_MAX = 100;
 
-export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], caret: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
+export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], caret: {}, picked: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
 
 let tabsPersisted = true;
 /** Off while a read-only workspace (a comparison) is open: its tabs aren't the project's saved ones (lib/workspace.ts). */
@@ -243,7 +245,7 @@ function loadProject(root: string | undefined) {
   const drafts = root && ex.snapshot && checkerAnswers(ex.snapshot) ? strings(draftFiles(root)) : [];
   for (const file of drafts) if (!tabs.includes(file) && !otherTabs.includes(file)) tabs.push(file);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
-  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", caret: {}, picked: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
   if (root) for (const file of drafts) {
     keepTab(file);
     markBuffer(file, readDraft(root, file)!.text);
@@ -554,9 +556,13 @@ export function reopenClosedTab() {
 export const openPalette = (palette: CodeEditorState["palette"]) => useCodeEditor.setState({ palette });
 
 /** The caret moved inside the file shown (a click): no history step. */
-export function setCaret(pos: CodePos) {
+/** The caret in a file, and the lines selected there if any. */
+export function setCaret(pos: CodePos, lines?: [number, number]) {
   const s = useCodeEditor.getState();
-  useCodeEditor.setState({ caret: { ...s.caret, [pos.file]: pos } });
+  const was = s.picked[pos.file];
+  const same = was?.[0] === lines?.[0] && was?.[1] === lines?.[1];
+  const { [pos.file]: _, ...rest } = s.picked;
+  useCodeEditor.setState({ caret: { ...s.caret, [pos.file]: pos }, ...(same ? {} : { picked: lines ? { ...rest, [pos.file]: lines } : rest }) });
 }
 
 export const canCodeBack = () => useCodeEditor.getState().past.length > 0;

@@ -7,7 +7,9 @@ import { applyDiff, isComparison } from "./diff.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { sendableAgent, sendableSkillsOff } from "./agentLibrary.ts";
 import { type AgentFile, attachmentsPayload, FILES_ONLY_PROMPT, fitAttachments, forgetLocal, keptFile, readAttachment } from "./agentFiles.ts";
-import { type AgentRef, refsOf, SELECTION_MAX, selectionKey, selectionRefs, withRefs } from "./agentRefs.ts";
+import { type AgentRef, codeRef, refsOf, withRefs } from "./agentRefs.ts";
+import { useCodeEditor } from "./codeEditor.ts";
+import { pointedNow } from "./pointed.ts";
 import type { ContractsItem, SentContracts } from "./contractsTurn.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
@@ -366,6 +368,10 @@ export interface Conversation {
   queue?: QueuedMessage[];
   /** The turn going on that a reload can take back, and how many of its events are in here (`resumeTurns`). */
   turn?: { id: string; seen: number };
+  /** Claude has answered and the turn is still open (background work, the diagram's last read): it isn't working. */
+  answered?: boolean;
+  /** What Claude left running in the background, in words. */
+  background?: string[];
 }
 
 /** A message waiting for the turn going on to end. */
@@ -374,10 +380,12 @@ export interface QueuedMessage {
   text: string;
   /** Images and files that go with it. */
   files?: AgentFile[];
+  /** What was attached or pointed at when it was written (not when it's sent). */
+  refs?: AgentRef[];
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn" | "answered" | "background"]: undefined } & { activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -392,7 +400,8 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   queue: undefined,
   checking: undefined,
   turn: undefined,
-  reviewed: [],
+  answered: undefined,
+  background: undefined,
   activeFile: undefined,
 };
 
@@ -445,6 +454,18 @@ function compactedNote(e: Extract<AgentEvent, { type: "compacted" }>): string {
 }
 
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
+  const next = reduceItems(c, e);
+  if (e.type === "background") return { ...next, background: e.tasks.length ? e.tasks : undefined };
+  const answered = e.type === "result" ? true : e.type === "delta" || e.type === "text" || e.type === "tool" || e.type === "permission" ? undefined : next.answered;
+  return answered === next.answered ? next : { ...next, answered };
+}
+
+/** Claude has answered, and only what it left in the background keeps the turn open. */
+export const onlyBackground = (s: Pick<Conversation, "answered" | "background"> & { running: boolean }): boolean => s.running && !!s.answered && !!s.background?.length;
+/** Claude is at work (not: its background commands). */
+export const isWorking = (s: Pick<Conversation, "answered" | "background"> & { running: boolean }): boolean => s.running && !onlyBackground(s);
+
+function reduceItems(c: Conversation, e: AgentEvent): Conversation {
   const update = <K extends AgentItem["kind"]>(kind: K, id: string, patch: Partial<Extract<AgentItem, { kind: K }>>) => ({
     ...c,
     items: c.items.map((it) => (it.kind === kind && "id" in it && it.id === id ? { ...it, ...patch } : it)),
@@ -499,6 +520,8 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return { ...c, todos: e.items };
     case "limits":
       return c; // the plan's, not the conversation's (noteLimits)
+    case "background":
+      return c;
     case "done":
       return c.draft ? { ...c, draft: "", items: [...c.items, { kind: "text", text: c.draft }] } : c;
   }
@@ -525,7 +548,7 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
   const shown = threadHooks.key();
   const onScreen = shown?.root === key.root && shown.thread === key.thread;
-  void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), ...(next.files?.length ? { files: next.files } : {}) });
+  void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), files: next.files ?? [], refs: next.refs ?? [] });
 }
 
 /** ⌃⌘I and the toolbar's Claude: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
@@ -662,6 +685,8 @@ export interface SendOverrides {
   target?: { root: string; thread: string };
   /** Images and files for this message (a queued one's), instead of those attached in the composer. */
   files?: AgentFile[];
+  /** What the message points at (`takeRefs`), instead of what's attached in the composer. */
+  refs?: AgentRef[];
 }
 
 /** How a turn ended, for the loop. */
@@ -697,8 +722,10 @@ export interface AgentState extends Conversation {
   /** `always`: don't ask again (where the question offers it); `message`: the answers, or what to do instead. */
   answer: (id: string, allow: boolean, always?: boolean, message?: string) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
-  enqueue: (text: string, files?: AgentFile[]) => void;
-  /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files go back to the composer: Edit). */
+  enqueue: (text: string, files?: AgentFile[], refs?: AgentRef[]) => void;
+  /** What goes with the message being sent, as the box shows it: what's attached (then no more), and what's pointed at (lib/pointed.ts). */
+  takeRefs: () => AgentRef[];
+  /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files and elements go back to the composer: Edit). */
   unqueue: (id: string, restoreFiles?: boolean) => string | undefined;
   /** Sends a queued message now: the turn going on stops, and this one goes first. */
   sendQueuedNow: (id: string) => Promise<void>;
@@ -726,8 +753,8 @@ export interface AgentState extends Conversation {
   discard: () => Promise<string | undefined>;
   /** A discard is in progress. */
   discarding: boolean;
-  /** The selection the user left out of the next message (its key): a new selection comes back in. */
-  selectionOff?: string;
+  /** What's pointed at and left out of the messages (its key), until something else is pointed at. */
+  pointedOff?: string;
   /** This conversation's id and when it started (kept with the project). */
   conversationId: string;
   startedAt?: string;
@@ -747,8 +774,8 @@ export interface AgentState extends Conversation {
   showLibrary: (open: boolean, tab?: "agents" | "skills" | "loops") => void;
   /** Loads a thread's conversations: the one going on comes back, the ones before it go to History. */
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
-  /** Leaves the current selection out of the next message (or takes it back in). */
-  leaveSelection: () => void;
+  /** Leaves what's pointed at now out of the messages. */
+  leavePointed: () => void;
   /** Follow Claude: the views go where it edits (`pervidere.agentFollow`). */
   follow: boolean;
   setFollow: (on: boolean) => void;
@@ -758,9 +785,6 @@ export interface AgentState extends Conversation {
   fresh: string[];
   /** The last tick (views react to `tick.n`). */
   tick?: Tick;
-  /** Files marked reviewed in the changes list (client state only: nothing is re-baselined). */
-  reviewed: string[];
-  toggleReviewed: (path: string) => void;
   /** The composer's mode, agent ("" = default) and model ("" = default). */
   mode: AgentMode;
   setMode: (mode: AgentMode) => void;
@@ -807,7 +831,7 @@ function applyEvent(apply: (fn: (c: AgentState) => Partial<AgentState>) => void,
 /** A thread's turn is over. */
 function endTurn({ root, thread }: { root: string; thread: string }) {
   turns.delete(`${root}\n${thread}`);
-  threadHooks.update(root, thread, (s) => ({ running: false, activeFile: undefined, turn: undefined, ...(s.draft ? reduceAgent(s, { type: "done" }) : {}) }));
+  threadHooks.update(root, thread, (s) => ({ running: false, activeFile: undefined, turn: undefined, answered: undefined, background: undefined, ...(s.draft ? reduceAgent(s, { type: "done" }) : {}) }));
   threadHooks.ended(root, thread);
 }
 
@@ -848,7 +872,6 @@ export const useAgent = create<AgentState>((set, get) => ({
     writeSetting(FOLLOW_KEY, follow);
     set({ follow });
   },
-  toggleReviewed: (path) => set((s) => ({ reviewed: s.reviewed.includes(path) ? s.reviewed.filter((p) => p !== path) : [...s.reviewed, path] })),
   setMode: (mode) => {
     writeSetting(MODE_KEY, mode);
     set({ mode, ...(mode !== "plan" ? { revising: false } : {}) });
@@ -960,12 +983,10 @@ export const useAgent = create<AgentState>((set, get) => ({
     const report = engine === "claude" && isReport(text);
     turns.set(tk, turn);
     turnEngines.set(tk, engine);
-    // what's attached, then what's selected on the diagram (unless left out), each once (the panel's thread only)
     const shown = threadHooks.key();
     const onScreen = !over.target || (shown?.root === key.root && shown.thread === key.thread);
-    const selection = useExplorer.getState().selection;
-    const selected = !onScreen || get().selectionOff === selectionKey(selection) ? [] : selectionRefs(snapshot, selection, get().refs).slice(0, SELECTION_MAX);
-    const refs = onScreen && !report ? [...get().refs, ...selected] : [];
+    // (a flow's steps leave what's attached meanwhile for the next message)
+    const refs = report ? [] : (over.refs ?? (over.target ? [] : get().refs));
     const files = over.files ?? (onScreen && !report ? get().files : []);
     const mode = modeFor(over.mode ?? get().mode, engine);
     // agents, skills and effort are Claude Code's own
@@ -979,8 +1000,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     const ai = threadHooks.settings(key.root);
     const model = isClaude ? (over.model ?? (get().modelChoice || ai.model || undefined)) : useAssistants.getState().model[engine] || undefined;
     const skillsOff = isClaude ? sendableSkillsOff(get().skillsOff) : [];
-    if (onScreen && !report) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
-    apply((s) => ({ running: true, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
+    if (onScreen && !report) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
+    apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
@@ -1052,11 +1073,19 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   // the server stops the session; the stream then ends by itself (cancelled, done)
-  enqueue: (text, files) => {
+  takeRefs: () => {
+    const { refs, pointedOff } = get();
+    const have = new Set(refs.map((r) => r.id));
+    const p = pointedNow();
+    const pointed = p && p.key !== pointedOff ? p.refs.filter((r) => !have.has(r.id)) : [];
+    if (refs.length) set({ refs: [] });
+    return [...refs, ...pointed];
+  },
+  enqueue: (text, files, refs) => {
     const t = text.trim();
     const key = threadHooks.key();
     if ((!t && !files?.length) || !key) return;
-    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t, ...(files?.length ? { files } : {}) }] }));
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t, ...(files?.length ? { files } : {}), ...(refs?.length ? { refs } : {}) }] }));
   },
   unqueue: (id, restoreFiles) => {
     const key = threadHooks.key();
@@ -1064,6 +1093,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     const found = threadHooks.get(key.root, key.thread).queue?.find((q) => q.id === id);
     threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, id) }));
     if (restoreFiles && found?.files?.length) set((s) => ({ files: [...s.files, ...found.files!.filter((f) => !s.files.some((g) => g.id === f.id))] }));
+    // (the open file isn't something to attach: the one open when it's sent goes along)
+    if (restoreFiles && found?.refs) set((s) => ({ refs: [...s.refs, ...found.refs!.filter((r) => !r.open && !s.refs.some((x) => x.id === r.id))] }));
     return found?.text;
   },
   sendQueuedNow: async (id) => {
@@ -1116,10 +1147,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
 
   attachLines: (file, from, to) => {
-    const id = `code:${file}:${from}-${to}`;
-    const name = file.split("/").pop() ?? file;
-    const ref: AgentRef = { id, kind: "code", label: from === to ? `${name}:${from}` : `${name}:${from}-${to}`, path: file, lines: [from, to] };
-    set((s) => ({ refs: s.refs.some((r) => r.id === id) ? s.refs : [...s.refs, ref], focusToken: s.focusToken + 1 }));
+    const ref = codeRef(file, from, to);
+    set((s) => ({ refs: s.refs.some((r) => r.id === ref.id) ? s.refs : [...s.refs, ref], focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
   },
 
@@ -1150,11 +1179,11 @@ export const useAgent = create<AgentState>((set, get) => ({
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
   },
 
-  leaveSelection: () => set({ selectionOff: selectionKey(useExplorer.getState().selection) }),
+  leavePointed: () => set({ pointedOff: pointedNow()?.key }),
 
   keep: () => {
     const n = get().changed.length;
-    set((s) => ({ baseline: undefined, changed: [], reviewed: [], items: [...s.items, { kind: "note", text: `Kept ${aiName()}'s changes to ${n} ${n === 1 ? "file" : "files"}. The diagram compares with the project as it is now from the next message on.` }] }));
+    set((s) => ({ baseline: undefined, changed: [], items: [...s.items, { kind: "note", text: `Kept ${aiName()}'s changes to ${n} ${n === 1 ? "file" : "files"}. The diagram compares with the project as it is now from the next message on.` }] }));
     void clearChanges();
   },
 
@@ -1171,7 +1200,6 @@ export const useAgent = create<AgentState>((set, get) => ({
       const time = new Date(baseline.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       set((s) => ({
         changed: [],
-        reviewed: [],
         items: [...s.items, { kind: "note", text: n ? `Discarded ${aiName()}'s changes: ${n} ${n === 1 ? "file put back as it was" : "files put back as they were"} at ${time}.` : "Nothing to discard: the files are as they were." }],
       }));
       // the files changed on disk: the project read again, quietly, with none of Claude's changes left
@@ -1397,7 +1425,7 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
     ...(s.changed.length ? { changed: s.changed } : {}),
     ...(s.todos?.length ? { todos: s.todos } : {}),
     ...(s.lanes && Object.keys(s.lanes).length ? { lanes: keptLanes(s.lanes) } : {}),
-    ...(s.turn ? { turn: { ...s.turn, ...(s.draft ? { draft: true } : {}) } } : {}),
+    ...(s.turn ? { turn: { ...s.turn, ...(s.draft ? { draft: true } : {}), ...(s.answered ? { answered: true } : {}), ...(s.background ? { background: s.background } : {}) } } : {}),
   };
 }
 
@@ -1458,7 +1486,7 @@ export function fromRunningRecord(r: AgentConversationRecord & { turn: NonNullab
   const items = r.items as AgentItem[];
   const last = items.at(-1);
   const draft = r.turn.draft && last?.kind === "text" ? last.text : "";
-  return { ...fromRecord(r), items: draft ? items.slice(0, -1) : items, draft, turn: { id: r.turn.id, seen: r.turn.seen } };
+  return { ...fromRecord(r), items: draft ? items.slice(0, -1) : items, draft, turn: { id: r.turn.id, seen: r.turn.seen }, answered: r.turn.answered, background: r.turn.background };
 }
 
 /** Whether a conversation holds its thread's kept history (loaded, so it may be saved over it). */
@@ -1602,12 +1630,18 @@ function scheduleSave() {
 useAgent.subscribe((s, prev) => {
   // a swap of threads (lib/threads.ts) changes historyFor / historyThread with the items: not a change to save
   if (s.historyFor !== prev.historyFor || s.historyThread !== prev.historyThread) return;
-  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.lanes !== prev.lanes)) scheduleSave();
+  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.background !== prev.background || s.answered !== prev.answered || s.lanes !== prev.lanes)) scheduleSave();
 });
-// leaving the selection out lasts as long as that selection: selected again later, it's sent again
+// left out until something else is pointed at: pointed at again later, it goes along again
+const pointedMoved = () => {
+  const off = useAgent.getState().pointedOff;
+  if (off !== undefined && off !== pointedNow()?.key) useAgent.setState({ pointedOff: undefined });
+};
 useExplorer.subscribe((s, prev) => {
-  const off = useAgent.getState().selectionOff;
-  if (s.selection !== prev.selection && off !== undefined && off !== selectionKey(s.selection)) useAgent.setState({ selectionOff: undefined });
+  if (s.selection !== prev.selection || s.inspectedId !== prev.inspectedId || s.area !== prev.area || s.viewMode !== prev.viewMode) pointedMoved();
+});
+useCodeEditor.subscribe((s, prev) => {
+  if (s.active !== prev.active || s.picked !== prev.picked) pointedMoved();
 });
 // (a project opened: lib/threads.ts swaps its thread's conversation in, loading its history the first time)
 // the panel was left open last time: whether Claude Code is there is asked now (opening it asks otherwise)

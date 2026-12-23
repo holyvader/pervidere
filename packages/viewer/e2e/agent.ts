@@ -92,8 +92,6 @@ const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: t
 
 await page.addInitScript(() => {
   if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
-  // the changed-files list unfolded (folded by default since the compact panel; C1 folds it)
-  if (!localStorage.getItem("pervidere.agentChangesOpen")) localStorage.setItem("pervidere.agentChangesOpen", "true");
 });
 
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
@@ -454,7 +452,8 @@ try {
     await page.locator(".react-flow__pane").click({ button: "right", position: { x: 12, y: 12 } });
     await page.getByRole("menuitem", { name: "Hide diff in tooltips" }).click();
     check((await outline.inputValue()) === "changed", "F1.7 …and the empty diagram's menu turns it off");
-    check((await panel().getByRole("list", { name: "Files Claude changed" }).getByRole("listitem").count()) === 1, "F1.5 the panel lists 1 changed file");
+    check((await log().getByRole("group", { name: "1 file changed" }).count()) >= 1, "F1.5 the turn's card lists 1 changed file");
+    check((await panel().getByRole("button", { name: /^Claude changed/ }).count()) === 0, "F1.5 …and nothing about it stays over the message box (Bart, 2026-12-23)");
 
     // Code: the follow opens the file after its dwell and shows the change marks
     await setView("code");
@@ -595,32 +594,83 @@ try {
     await page.waitForTimeout(1500);
   }
 
-  // ── F2: review Claude's changes ────────────────────────────────────────────────────────────────
+  // ── F2: Claude's changes ───────────────────────────────────────────────────────────────────────
   {
     await newConversation();
     await setView("diagram");
     await send("[[write components/Header.tsx]] [[write components/Stats.tsx]] [[write components/Chart.tsx]]");
-    const list = panel().getByRole("list", { name: "Files Claude changed" });
-    await list.waitFor({ timeout: 5000 }).catch(() => {});
-    check((await list.getByRole("listitem").count()) === 3, "F2.1 three files listed");
-    check(/Claude changed 3 files/.test(await panel().innerText()), "F2.1 …under \"Claude changed 3 files\"");
-    await list.getByRole("button", { name: "components/Header.tsx" }).click();
-    check(await until(async () => (await activeTab()) === "Header.tsx", 3000), "F2.2 clicking a row opens it in Code");
-    // AI3 (Bart, 2026-12-21): no per-file undo, neither a button nor in the row's menu
-    check((await panel().getByRole("button", { name: /^Discard changes to/ }).count()) === 0, "AI3 no Discard button on the rows");
-    await list.getByRole("listitem").first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Mark reviewed" }).waitFor({ timeout: 3000 }).catch(() => {});
-    check((await page.getByRole("menuitem", { name: /^Discard/ }).count()) === 0, "AI3 …nor a Discard entry in the row's menu");
-    await page.keyboard.press("Escape");
+    const card = log().getByRole("group", { name: "3 files changed" });
+    check((await card.locator(".pv-ai-file").count()) === 3, "F2.1 three files in the turn's card");
     check(await store<boolean>('!!s.snapshot.diff?.session && s.snapshot.diff.files.some((f) => f.path === "components/Header.tsx")'), "F2.3 the session diff has Header.tsx");
-    check(/\+\d/.test(await list.getByRole("listitem").first().innerText()), `F2.3 …and its row keeps its +a −d (${await list.getByRole("listitem").first().innerText()})`);
-    const mark = panel().getByRole("button", { name: "Mark Header.tsx reviewed" });
-    await mark.click();
-    check((await mark.getAttribute("aria-pressed")) === "true", "F2.4 Mark reviewed is pressed");
-    await shot("f2-review");
-    check((await panel().getByRole("button", { name: /^Keep all|^Discard all|^Discard \d+ unreviewed/ }).count()) === 0, "F2.5 no Keep all / Discard all: Claude's edits stay in the working tree");
+    check((await panel().getByRole("button", { name: /^Keep all|^Discard all|^Claude changed/ }).count()) === 0, "F2.5 no Keep all / Discard all, no list over the box: Claude's edits stay in the working tree");
     await page.evaluate(() => (window as any).__pvAgent.getState().keep());
-    check(await until(async () => (await list.count()) === 0, 3000), "F2.5 …(the store's keep still clears the list)");
+  }
+
+  // ── B1: Claude has answered, a command it started still runs (2026-12-23): not "Working…" ─────────
+  {
+    await newConversation();
+    const bg = panel().locator("[data-background]");
+    await type("[[say ready to test]] [[background 60000 Start the dev server]]");
+    check(await until(async () => (await bg.count()) === 1, 8000), "B1 the panel says what still runs");
+    check(/has answered\. Still running in the background: Start the dev server/.test(await bg.innerText()) && !(await log().getByText("Working…").count()), `B1 …and not "Working…" (${await bg.innerText()})`);
+    await shot("b1-background");
+    await bg.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Stop it" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Copy what runs" }).isVisible().catch(() => false), "B1 right-click: Stop it, Copy what runs");
+    await page.keyboard.press("Escape");
+    await type("[[say next answer]]");
+    check(await until(async () => /next answer\n/.test(await log().innerText()) && !(await bg.count()), 10000), "B1 the next message goes at once (it ends the command)");
+    await idle();
+    check(!/Stopped/.test(await log().innerText()), "B1 …and the first answer isn't marked Stopped");
+    await type("[[say again]] [[background 60000 Watch the build]]");
+    await until(async () => (await bg.count()) === 1, 8000);
+    await bg.getByRole("button", { name: "Stop it" }).click();
+    check(await until(async () => !(await bg.count()) && !(await page.evaluate(() => (window as any).__pvAgent.getState().running)), 8000), "B1 Stop it ends the command and the turn");
+  }
+
+  // ── S1: what goes with a message (2026-12-23): the row over the box shows exactly what's sent ─────
+  {
+    await newConversation();
+    await setView("code");
+    const row = panel().getByRole("group", { name: "Goes with the message" });
+    const said = async () => (await row.count()) ? (await row.innerText()).replace(/\s+/g, " ").trim() : "";
+    const sentRefs = () => page.evaluate(() => (window as any).__pvAgent.getState().items.findLast((i: any) => i.kind === "user")?.refs?.map((r: any) => r.label).join() ?? "");
+    await page.evaluate(() => { const s = (window as any).__pv; s.setState({ selection: [], selectedId: undefined, inspectedId: undefined }); });
+    const file = await activeTab();
+    check((await said()) === `Open file: ${file}`, `S1.1 nothing picked: the open file (${await said()})`);
+    // not on the diagram: only the details have it (it used to be left out without a word)
+    await page.evaluate(() => {
+      const s = (window as any).__pv.getState();
+      s.inspect((Object.values(s.snapshot.nodes) as any[]).find((n) => n.kind === "hook" && !n.missing && !s.graph.elements.some((e: any) => e.id === n.id)).id);
+    });
+    const picked = await said();
+    check(/^Selected: \S+/.test(picked), `S1.2 picked, not on the diagram: it goes along (${picked})`);
+    await send("[[say ok]]");
+    check(`Selected: ${await sentRefs()}` === picked, `S1.2 …and is what was sent (${await sentRefs()})`);
+    // lines selected in the code win
+    await page.locator(".cm-content .cm-line").first().click();
+    await page.keyboard.press("Control+Home");
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
+    check((await said()) === `Selected lines: ${file}:1-2`, `S1.3 two lines selected (${await said()})`);
+    // a message queued keeps what it was written with
+    await type("[[sleep 2000]] first");
+    await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
+    await type("[[say later]]");
+    await page.locator(".cm-content .cm-line").first().click();
+    check((await said()).startsWith("Selected lines") === false, `S1.4 only a caret: no lines (${await said()})`);
+    await until(async () => /later/.test(await log().innerText()) && !(await page.evaluate(() => (window as any).__pvAgent.getState().queue?.length)), 10000);
+    await idle();
+    check((await sentRefs()) === `${file}:1-2`, `S1.4 the queued message was sent with the lines it was written with (${await sentRefs()})`);
+    // left out: stays out after sending, until something else is pointed at
+    await row.getByText(picked.replace("Selected: ", "")).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Leave this out of the message" }).click();
+    check((await row.count()) === 0, "S1.5 right-click › Leave this out puts the row away");
+    await send("[[say ok]]");
+    check((await row.count()) === 0 && (await sentRefs()) === "", "S1.5 …and it stays out for the messages after it");
+    await page.evaluate(() => (window as any).__pv.getState().inspect(undefined));
+    await setView("diagram");
   }
 
   // ── Fix round 2: the user's own edits while Claude's
@@ -629,9 +679,6 @@ try {
     await newConversation();
     await setView("diagram");
     await send("[[write components/Stats.tsx]] [[write components/Chart.tsx]]");
-    const list = panel().getByRole("list", { name: "Files Claude changed" });
-    await list.waitFor({ timeout: 5000 }).catch(() => {});
-    await panel().getByRole("button", { name: "Mark Stats.tsx reviewed" }).click();
 
     const header = join(proj, "components", "Header.tsx");
     const headerBefore = readFileSync(header, "utf8");
@@ -664,6 +711,7 @@ try {
     check(await page.getByRole("menuitem", { name: "Hide the steps" }).isVisible().catch(() => false), "C1.3 right-click on the activity row: Hide the steps");
     await page.keyboard.press("Escape");
     const files = log().getByRole("group", { name: "3 files changed" });
+    if (!(await files.count())) console.log("cards:", await log().getByRole("group", { name: /changed$/ }).allInnerTexts(), await page.evaluate(() => JSON.stringify((window as any).__pvAgent.getState().items.map((i: any) => [i.kind, i.summary ?? i.path]))));
     check((await files.locator(".pv-ai-file").count()) === 3, `C1.4 the changed files are listed in one card (${await files.locator(".pv-ai-file").count()})`);
     check(await files.getByRole("button", { name: "Review" }).isVisible().catch(() => false), "C1.4 …with Review");
     await files.getByRole("button", { name: "3 files changed" }).click({ button: "right" });
@@ -674,8 +722,6 @@ try {
     const added = log().getByRole("button", { name: "Added lib/c1-new.ts" });
     check(await added.isVisible().catch(() => false), "C1.4 …the new file's row says A");
     check((await added.getAttribute("title")) === "lib/c1-new.ts", "C1.4 …its tooltip is the path");
-    await panel().getByRole("button", { name: /^Claude changed/ }).click();
-    check(!(await panel().getByRole("list", { name: "Files Claude changed" }).isVisible().catch(() => false)) && (await panel().getByRole("button", { name: "Keep all" }).count()) === 0, "C1.4 the changes list folds to one line, no Keep all");
     await shot("c1-compact");
     await added.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Open file" }).waitFor({ timeout: 3000 }).catch(() => {});
@@ -723,7 +769,6 @@ try {
     await page.keyboard.press("Escape");
     await strip.click();
     check(await panel().getByRole("textbox", { name: "Message to Claude" }).isVisible().catch(() => false), "C1.10 …and the rail's icon opens it again");
-    await panel().getByRole("button", { name: /^Claude changed/ }).click();
   }
 
   // ── C2 (2026-12-18): Markdown tables, tokens on the Done line, the plan-limits ring ───────────────

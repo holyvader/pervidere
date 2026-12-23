@@ -1,7 +1,7 @@
 import { Box, chakra, Text, textPx } from "@pervidere/design-system";
 import { Fragment, memo, type ReactNode, useMemo } from "react";
-import { type ChatRemote, chatSegments, requestOfNumber, requestOfUrl } from "../../lib/chatLinks.ts";
-import { openChatLink, openChatRequest, useProjectRemote } from "../../lib/chatRemote.ts";
+import { type ChatRemote, chatSegments, requestOfUrl } from "../../lib/chatLinks.ts";
+import { openChatLink, useProjectRemote } from "../../lib/chatRemote.ts";
 import { answerBubbles } from "../../lib/conversationGroups.ts";
 import { type Block, parseBlocks } from "../../lib/markdown.ts";
 import { openMenu } from "../menus/menuHost.ts";
@@ -27,25 +27,16 @@ function ChatLink({ url, children, remote }: { url: string; children: ReactNode;
   );
 }
 
-/** Text with its bare web addresses (and a GitLab remote's `!N`) as links, the rest as prose. */
+/** Text with its bare web addresses as links, the rest as prose. */
 function linked(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[] {
-  if (!text.includes("http") && !(remote?.provider === "gitlab" && text.includes("!"))) return prose(text, linkOf);
-  return chatSegments(text, remote?.provider).map((s, i) => {
+  if (!text.includes("http")) return prose(text, linkOf);
+  return chatSegments(text).map((s, i) => {
     if ("url" in s)
       return (
         <ChatLink key={i} url={s.url} remote={remote}>
           {s.text}
         </ChatLink>
       );
-    if ("request" in s) {
-      const r = requestOfNumber(s.request, remote);
-      if (!r) return <Fragment key={i}>{s.text}</Fragment>;
-      return (
-        <chakra.a key={i} href={r.url} color="accent.fg" textDecoration="underline" title={`${r.url}\nOpens in Compare`} data-chat-link="request" data-menu="" onClick={(e) => (e.preventDefault(), void openChatRequest(r))} onContextMenu={(e) => openMenu(e, chatLinkMenu(r.url, r))}>
-          {s.text}
-        </chakra.a>
-      );
-    }
     return <Fragment key={i}>{prose(s.text, linkOf)}</Fragment>;
   });
 }

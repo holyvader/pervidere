@@ -19,6 +19,8 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[todos]]                      TodoWrite twice (all pending → the first completed)
  *   [[verdict done|changes [turn=N]]]  `VERDICT: DONE` / `VERDICT: CHANGES\n- fix it`
  *   [[sleep <ms>]]                 waits (a stop ends it)
+ *   [[background <ms> <desc>]]     answers with a command left running in the background; it ends after ms, and Claude says
+ *                                  `fake-background ended` in an answer of its own (a stop ends it)
  *   [[where]]                      `fake-where {cwd, worktree, branch, configRoot}` (no git process: `.git` read as a file)
  *   [[settings]]                   `fake-settings {model, permissionMode, effort, instructions}` (the user's settings as sent)
  *   [[say <text>]]                 Claude's text is <text> (the arguments joined by one space)
@@ -281,6 +283,7 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const step = promptStep(prompt);
   let last = "Done.";
   let failed = false;
+  let left: { ms: number; description: string } | undefined;
   const own = parseDirectives(prompt);
   const waiting = later.get(sessionId) ?? [];
   const kept = waiting.shift();
@@ -436,10 +439,15 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       yield text((last = await barrier(n, ms, signal)));
     } else if (d.name === "stamp") {
       yield text((last = `fake-stamp ${JSON.stringify({ start: t0, now: Date.now(), active })}`));
+    } else if (d.name === "background") {
+      left = { ms: Math.min(Number(d.args[0]) || 0, 60_000), description: d.args.slice(1).join(" ") };
     } else if (d.name === "sleep") {
       await sleep(Math.min(Number(d.args[0]) || 0, 60_000), signal);
     }
   }
+  const bg = left;
+  const tasks = (list: string[]) => msg({ type: "system", subtype: "background_tasks_changed", tasks: list.map((description) => ({ task_id: "fake", task_type: "local_bash", description })), uuid: crypto.randomUUID(), session_id: "fake" });
+  if (bg) yield tasks([bg.description]);
   if (failed) {
     yield msg({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["fake failure"], num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
     return;
@@ -447,6 +455,11 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   // a plan's rate-limit notice, as a subscription login gets them
   yield msg({ type: "rate_limit_event", rate_limit_info: { status: "allowed", rateLimitType: "five_hour", utilization: FAKE_LIMITS.session / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, uuid: crypto.randomUUID(), session_id: "fake" });
   yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
+  if (!bg) return;
+  await sleep(bg.ms, signal);
+  yield tasks([]);
+  yield text((last = "fake-background ended"));
+  yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST * 2, duration_ms: 1000, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
 }
 
 /** What a fake turn reports it used (its result's `usage`). */

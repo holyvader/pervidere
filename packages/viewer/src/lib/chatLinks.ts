@@ -1,8 +1,9 @@
 /*
  * Links in Claude's replies (AI5): bare web addresses as links (trailing punctuation left out), and
  * which of them are pull / merge requests of the project's own remote (they open in the app's Compare
- * dialog; any other link opens in the browser). GitLab's `!123` is a merge request when the remote is
- * GitLab. GitHub's `#123` isn't linked: issues share its numbers, so it may not be a pull request.
+ * dialog; any other link opens in the browser). A bare number (`!123`, `#123`) is
+ * never a link: it may belong to another repository (Bart, 2026-12-23). Claude is told to write the
+ * request's full URL (APPEND_PROMPT, scanner/src/agent.ts).
  * Pure; tested in test/chatLinks.test.ts.
  */
 
@@ -22,7 +23,7 @@ export interface ChatRequest {
   url: string;
 }
 
-export type ChatSegment = { text: string } | { text: string; url: string } | { text: string; request: number };
+export type ChatSegment = { text: string } | { text: string; url: string };
 
 const MAX = 1_000_000_000;
 const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX;
@@ -53,33 +54,21 @@ export function trimUrl(raw: string): string {
 }
 const count = (s: string, ch: string) => s.split(ch).length - 1;
 
-/**
- * Text as plain parts and links: web addresses (http/https, trimmed), and with a GitLab remote `!N`
- * at a word's start (`abc!12` and `!12abc` stay text).
- */
-export function chatSegments(text: string, provider?: Provider): ChatSegment[] {
+/** Text as plain parts and links: web addresses (http/https, trimmed). */
+export function chatSegments(text: string): ChatSegment[] {
   const out: ChatSegment[] = [];
-  const re = provider === "gitlab" ? new RegExp(`(${URL_RE.source})|(?<![\\w/#!&])!(\\d{1,10})(?![\\w])`, "g") : new RegExp(`(${URL_RE.source})`, "g");
   let last = 0;
   const plain = (to: number) => {
     if (to > last) out.push({ text: text.slice(last, to) });
   };
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(URL_RE)) {
     const at = m.index!;
     if (at < last) continue;
-    if (m[1]) {
-      const url = trimUrl(m[1]);
-      if (!/^https?:\/\/[^/?#\s]+/.test(url)) continue;
-      plain(at);
-      out.push({ text: url, url });
-      last = at + url.length;
-    } else if (m[2]) {
-      const n = Number(m[2]);
-      if (!valid(n)) continue;
-      plain(at);
-      out.push({ text: m[0], request: n });
-      last = at + m[0].length;
-    }
+    const url = trimUrl(m[0]);
+    if (!/^https?:\/\/[^/?#\s]+/.test(url)) continue;
+    plain(at);
+    out.push({ text: url, url });
+    last = at + url.length;
   }
   plain(text.length);
   return out;
@@ -126,13 +115,6 @@ export function requestOfUrl(url: string, remote: ChatRemote | undefined): ChatR
 }
 
 const requestPage = (own: { host: string; path: string }, provider: Provider, n: number) => (provider === "github" ? `https://${own.host}/${own.path}/pull/${n}` : `https://${own.host}/${own.path}/-/merge_requests/${n}`);
-
-/** `!N` of a GitLab remote as a request (undefined: no GitLab remote known). */
-export function requestOfNumber(n: number, remote: ChatRemote | undefined): ChatRequest | undefined {
-  const own = remoteParts(remote?.url);
-  if (!own || remote?.provider !== "gitlab" || !valid(n)) return undefined;
-  return { provider: "gitlab", number: n, url: requestPage(own, "gitlab", n) };
-}
 
 /** The git ref the Compare dialog fetches for a request. */
 export const requestRef = (r: Pick<ChatRequest, "provider" | "number">) => (r.provider === "github" ? `refs/pull/${r.number}/head` : `refs/merge-requests/${r.number}/head`);

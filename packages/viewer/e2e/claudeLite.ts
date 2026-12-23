@@ -141,11 +141,11 @@ try {
   await measure();
   // what's selected goes with the message; left out, its row goes away until something is selected again
   const pickOne = (on: boolean) => page.evaluate((on) => { const s = (window as any).__pv; const n = Object.values(s.getState().snapshot.nodes).find((x: any) => x.kind === "component") as any; s.setState({ selection: on ? [n.id] : [] }); }, on);
-  const chosen = lite().getByLabel("Selected on the diagram");
+  const chosen = lite().getByLabel("Goes with the message");
   await pickOne(true);
   await box().click();
-  check(await seen(chosen), "L2 the selection shows over the box");
-  await chosen.getByRole("button", { name: "Don't send the selection with the message" }).click();
+  check((await seen(chosen)) && /^Selected:/.test(await chosen.innerText()), "L2 the selection shows over the box");
+  await chosen.getByRole("button", { name: "Leave this out of the message" }).click();
   check((await gone(chosen)) && !(await lite().getByText("Not sending").count()), "L2 …left out, its row goes away");
   await pickOne(false);
   await pickOne(true);

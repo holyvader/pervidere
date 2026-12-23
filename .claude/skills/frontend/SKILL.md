@@ -45,10 +45,19 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question
                         and Claude's last message stay until closed. The panel and lite mode never show together (`useLite.panel`):
                         `openLite` / `openClassic`; `agentHooks.shown/hide/instead` send "show Claude" to whichever is on.
+                        **Answered, but the turn is open** (Bart, 2026-12-23): Claude Code ends with its background work, not with the
+                        answer. `background` events name that work; `onlyBackground` (answered + some left) shows `BackgroundLine`
+                        (what runs, Stop it), counts as not working (`isWorking`: dots, thread states), and a message sent then ends it.
+                        **MR / PR links**: only full URLs; a bare `!12` / `#12` is text (it may be another repository's), and APPEND_PROMPT asks for full URLs.
                         **Usage** (UsageButton.tsx, lib/planLimits.ts): a ring without a number; the plan's meters with
                         when each resets and the conversation's cost are in its dropdown (only the cost, behind a coin, without
                         plan limits). A meter whose window ended since the last turn (`windowOver`) reads "was 15%", empty.
-                        The selection's row over the box: × (`leaveSelection`) hides it until the selection changes.
+                        **What goes with a message** (Bart, 2026-12-23; lib/pointed.ts): the row over the box shows exactly what is
+                        sent, one thing: the lines selected in the code in front, else what the details show (picked in the tree,
+                        on the diagram, in a view; `inspectedId` counts like `selection`), else the open file (`open`: Claude is told
+                        it's only open). × (`leavePointed`) leaves it out until something else is pointed at. The box takes it
+                        with `takeRefs` when Enter is pressed: a queued message keeps it, a flow's every step gets it, and the
+                        app's own sends (a review, a plan's Implement) have none. An answer to a question goes alone.
                         "Ask Claude about this" (node menu, folders too; the whole selection when it's part of it)
                         attaches `AgentRef`s (lib/agentRefs.ts: kind, name, path, lines) as chips; `withRefs` puts
                         them under the message Claude gets. **Attachments** (lib/agentFiles.ts, Attachments.tsx, attachmentMenu.tsx): files dropped
@@ -64,8 +73,8 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         (undefined too): a zustand `set` merges, so a field left out would carry over.
                         Modes (Ask / Plan / Edit, ⌘. cycles; `pervidere.agentMode`), the Agent picker (Default + the
                         Library's agents), More (Model, Loop). Plan mode: a `plan` event → PlanCard (Revise /
-                        Implement → Edit, resuming the plan's session); `todos` → TasksStrip. ChangesReview: per-file
-                        open / Mark reviewed (no per-file Discard: Bart, 2026-12-21; the store's `discard()` takes no files). Library.tsx: agents and skills
+                        Implement → Edit, resuming the plan's session); `todos` → TasksStrip. No list of
+                        Claude's changes over the box (Bart, 2026-12-23: each turn's FilesCard and the Changes panel have them; the store's `discard()` takes no files). Library.tsx: agents and skills
                         (lib/agentLibrary.ts → /api/agent/library). Loops: lib/agentLoop.ts (`loopNext` pure; the
                         runner sends turns and runs the check script through useScripts; LoopDivider items).
                         Loop graphs: `.claude/loops/<name>.json` (LoopGraph in @pervidere/schema: agent / script / human

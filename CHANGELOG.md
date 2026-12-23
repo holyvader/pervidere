@@ -11,6 +11,18 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.9
+- Better: The row over the message box shows exactly what Claude gets with your message
+  Lines selected in the code, else what the details show, else the open file. A file picked in the project tree now goes along even when it isn't on the diagram.
+  Press × to leave it out: it stays out until you pick something else.
+- Fixed: A message sent while Claude works keeps the selection and files it was written with
+- Better: A clear status when Claude has answered but a command it started still runs
+  It names the command and has Stop it, instead of "Working…". Your next message goes at once and ends the command.
+- Fixed: A bare "!1210" in an answer no longer links to a merge request of the wrong repository
+  Claude is asked to write merge and pull requests with their full address, and those are links.
+- Better: "Claude changed N files" no longer sticks above the message box
+  Each answer still lists its files, and the Changes panel has them all.
+
 ## 0.8.8
 - Better: Opening a project no longer covers your work
   What is being read is a short line with a thin bar at the right end of the status bar. Click it for the steps and Cancel.

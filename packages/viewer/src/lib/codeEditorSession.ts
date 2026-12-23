@@ -547,10 +547,15 @@ export const editorHooks: CodeHooks = {
 };
 
 export function reportCaret(f: FileState) {
-  const head = f.state.selection.main.head;
+  const { head, from, to, empty } = f.state.selection.main;
+  const { doc } = f.state;
+  const first = doc.lineAt(from).number;
+  const last = doc.lineAt(to);
+  // (whole lines selected end at the start of the next one, which isn't part of them)
+  const lines: [number, number] | undefined = empty ? undefined : [first, last.from === to && last.number > first ? last.number - 1 : last.number];
   const { line, col } = lineCol(f.state.doc, head);
   const at = nameAt(f.state, head);
-  setCaret(at ? { file: f.file, line, col, symbolCol: lineCol(f.state.doc, at.from).col, endCol: lineCol(f.state.doc, at.to).col, name: at.name } : { file: f.file, line, col });
+  setCaret(at ? { file: f.file, line, col, symbolCol: lineCol(f.state.doc, at.from).col, endCol: lineCol(f.state.doc, at.to).col, name: at.name } : { file: f.file, line, col }, lines);
 }
 
 // The history field is immutable. Copy it after mapping the other view's own selection.

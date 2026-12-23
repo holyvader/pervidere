@@ -47,6 +47,7 @@ const APPEND_PROMPT = [
   "You are running inside Pervidere, a desktop app that draws the user's React / Next.js project as a diagram of folders, files, components, hooks and their relations.",
   "The user watches that diagram update while you edit the project's files, so keep edits focused, and finish with a short summary of what you changed.",
   "Your messages show as chat bubbles in a narrow side panel, so write like a colleague in a chat: lead with the outcome in a sentence or two, keep to short paragraphs and short lists, and leave out what the panel already shows (the steps you ran, the list of changed files, time and cost). Give more detail when the user asks for it.",
+  "Whenever you mention a merge request or pull request, write it as a Markdown link with its full URL in the repository it really belongs to, which may not be this project's: [!12](https://host/group/repo/-/merge_requests/12). Take the URL from the command that created or listed it, never guess it; without a known URL, name the repository in words instead.",
 ].join(" ");
 
 // Where `claude` usually lives. The desktop app starts with launchd's short PATH (no shell
@@ -672,6 +673,12 @@ export function todosOf(input: unknown): AgentTodo[] {
   });
 }
 
+/** What runs in the background now, in words (the whole set, each time it changes); undefined for another message. */
+export function backgroundOf(m: SDKMessage): string[] | undefined {
+  if (m.type !== "system" || m.subtype !== "background_tasks_changed") return undefined;
+  return m.tasks.filter((t) => !t.ambient).slice(0, 20).map((t) => clip(t.description || t.task_type, 200));
+}
+
 /** Turns one SDK message into the events the viewer gets (the main agent's only). */
 export function toEvents(dir: string, m: SDKMessage): AgentEvent[] {
   if (m.type === "system" && m.subtype === "init") return [{ type: "session", sessionId: m.session_id, model: m.model, cwd: m.cwd, permissionMode: m.permissionMode }];
@@ -1102,6 +1109,11 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   log(`agent: start in ${dir}${req.resume ? ` (resume ${req.resume})` : ""} with ${claude}`);
   const t0 = Date.now();
   let resulted = false;
+  // Claude Code ends when its background work has (a dev server Claude left running, an agent), not with the
+  // answer, and may go on by itself when some of it finishes: every answer ends with its own `result`
+  let background: string[] = [];
+  let answered = false;
+  let cost = 0;
   try {
     const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, { path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm }));
     // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
@@ -1114,6 +1126,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     }
     const q = query({ prompt, options });
     for await (const m of q) {
+      const tasks = backgroundOf(m);
+      if (tasks && tasks.join("\n") !== background.join("\n")) emit({ type: "background", tasks: (background = tasks) });
       // the plan's meters once the turn has its answer (an experimental control request: never holds the turn)
       if (m.type === "result") {
         const rows = await planLimits(q, log);
@@ -1123,25 +1137,34 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         if (e.type === "text") lastText = e.text;
         if (e.type === "tool_result") scheduleChanges();
         if (e.type === "result") {
-          if (resulted) continue;
+          if (resulted && (planned || answered)) continue;
           resulted = true;
+          answered = !session.abort.signal.aborted;
+          // (the session's total so far)
+          const total = e.costUsd;
+          e.costUsd = Math.max(0, total - cost);
+          cost = total;
           // after a plan, the interrupting deny may end the turn as an error: it's a plan ready, not a failure
           if (planned && !e.ok) {
             emit({ ...e, ok: true, text: "Plan ready" });
             continue;
           }
         }
+        if (e.type === "delta" || e.type === "text" || e.type === "tool") answered = false;
         if (e.type === "session" && req.agent) emit({ ...e, agent: req.agent });
         else emit(e);
       }
     }
     if (planned && !resulted) emit({ type: "result", ok: true, text: "Plan ready", sessionId: "", turns: 0, costUsd: 0, ms: Date.now() - t0 });
-    else if (session.abort.signal.aborted) emit({ type: "cancelled" });
+    else if (session.abort.signal.aborted && !answered) emit({ type: "cancelled" });
   } catch (e) {
     if (planned) {
       if (!resulted) emit({ type: "result", ok: true, text: "Plan ready", sessionId: "", turns: 0, costUsd: 0, ms: Date.now() - t0 });
       log(`agent: ended after the plan: ${(e as Error).message}`);
-    } else if (session.abort.signal.aborted) emit({ type: "cancelled" });
+    } else if (session.abort.signal.aborted) {
+      // only the background work was stopped: the answer stands
+      if (!answered) emit({ type: "cancelled" });
+    }
     // after an error result the SDK throws too: the result already said why
     else if (resulted) log(`agent: ended with an error result: ${(e as Error).message}`);
     else {
@@ -1149,6 +1172,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       emit({ type: "error", message: (e as Error).message || String(e) });
     }
   } finally {
+    if (background.length) emit({ type: "background", tasks: [] });
     for (const p of [...session.pending.values()]) p.settle(false, "The session ended");
     stopWatching?.();
     for (const [t, check] of [...late]) {

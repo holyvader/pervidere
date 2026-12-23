@@ -21,7 +21,7 @@ import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { ViewIcon } from "./containers/viewIcon.tsx";
 import { openMenu } from "./menus/menuHost.ts";
-import { useAgent } from "../lib/agent.ts";
+import { isWorking, useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 const SHIFT_MOD = isMac ? "⇧⌘" : "Ctrl+Shift+";
@@ -61,7 +61,7 @@ export function ActivityBar() {
   const needsYou = useClaudeTabStates((s) => new Set(Object.entries(s).filter(([, v]) => v === "needs-input").map(([k]) => k)).size);
   // view containers (R5): the movable views living here now (moved-out ones leave, moved-in ones join)
   useViewLayout((s) => s.layout);
-  const claudeRunning = useAgent((s) => s.running);
+  const claudeRunning = useAgent(isWorking);
   const leftViews = snapshot ? viewsInContainer("left") : [];
   const here = new Set(leftViews.map((v) => v.id));
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;

@@ -1,7 +1,7 @@
 import { StateDot } from "@pervidere/design-system";
 import { IconLocate } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
-import { loopHere, useAgent, useAiName } from "../../lib/agent.ts";
+import { loopHere, onlyBackground, useAgent, useAiName } from "../../lib/agent.ts";
 import { openFromSummary, screenKey, summarySegments, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { PILL_DWELL_MS } from "../../lib/followClaude.ts";
 import { StatusIcon } from "../StatusBar.tsx";
@@ -23,6 +23,7 @@ function useActivityText(): { text: string; waiting: boolean } {
     if (run?.step) return memo(run.phase === "wait" ? `${run.step} · waiting for you` : `${run.step} · round ${run.iteration}/${run.max}`);
     if (run) return loopText(run.iteration, run.max, run.phase === "check" ? "checking" : "working");
     if (s.running && s.checking) return CHECKING;
+    if (onlyBackground(s)) return memo(`in the background: ${s.background!.join(", ")}`);
     if (s.running) return s.activeFile ? editing(s.activeFile) : WORKING;
     return IDLE;
   });
@@ -63,6 +64,7 @@ function useDwell<T>(value: T, ms: number): T {
 function useSegments(): ReturnType<typeof summarySegments> | undefined {
   useThreads((s) => s.byProject);
   useAgent((s) => s.running);
+  useAgent(onlyBackground);
   useAgent((s) => s.items);
   const key = screenKey();
   if (!key) return undefined;

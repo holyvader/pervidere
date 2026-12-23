@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chatSegments, remoteParts, requestMark, requestOfNumber, requestOfUrl, requestRef, trimUrl } from "../src/lib/chatLinks.ts";
+import { chatSegments, remoteParts, requestMark, requestOfUrl, requestRef, trimUrl } from "../src/lib/chatLinks.ts";
 
 const GH = { url: "git@github.com:acme/shop.git", provider: "github" as const };
 const GL = { url: "https://gitlab.acme.dev/team/sub/shop.git", provider: "gitlab" as const };
@@ -23,12 +23,8 @@ describe("chat links (AI5)", () => {
   });
 
   test("a GitLab remote's !N is a request; not inside a word, not with GitHub", () => {
-    expect(chatSegments("See !42, and a!3 or !7x", "gitlab")).toEqual([{ text: "See " }, { text: "!42", request: 42 }, { text: ", and a!3 or !7x" }]);
-    expect(chatSegments("See !42", "github")).toEqual([{ text: "See !42" }]);
-    expect(chatSegments("See #42", "github")).toEqual([{ text: "See #42" }]);
-    expect(requestOfNumber(42, GL)).toEqual({ provider: "gitlab", number: 42, url: "https://gitlab.acme.dev/team/sub/shop/-/merge_requests/42" });
-    expect(requestOfNumber(42, GH)).toBeUndefined();
-    expect(requestOfNumber(0, GL)).toBeUndefined();
+    expect(chatSegments("See !42")).toEqual([{ text: "See !42" }]);
+    expect(chatSegments("See #42")).toEqual([{ text: "See #42" }]);
   });
 
   test("remote URLs in every git form", () => {

@@ -2,8 +2,9 @@ import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Sele
 import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type AgentRef, elementForPath, SELECTION_MAX, selectionKey, selectionRefs } from "../../lib/agentRefs.ts";
-import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
+import { type Pointed, usePointed } from "../../lib/pointed.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
@@ -19,7 +20,6 @@ import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
-import { ChangesReview } from "./ChangesReview.tsx";
 import { AgentPicker, Announcer, AssistantPicker, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Library } from "./Library.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
@@ -45,7 +45,7 @@ import { applySkill, slashQuery } from "../../lib/slashSkills.ts";
 import { commandOf, runsAtOnce, slashItems, type SlashItem } from "../../lib/slashCommands.ts";
 import { runAppCommand } from "../../lib/slashRun.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
-import { ActivityRow, ClaudeRow, QueueList, RequestCard, TurnEnd } from "./ConversationParts.tsx";
+import { ActivityRow, BackgroundLine, ClaudeRow, QueueList, RequestCard, TurnEnd } from "./ConversationParts.tsx";
 import { AttachButton, ComposerFiles, FileDropZone, FilePreviewHost, SentFiles } from "./Attachments.tsx";
 import { filesOf } from "../../lib/agentFiles.ts";
 
@@ -213,9 +213,11 @@ function Conversation() {
   const lanes = useAgent((s) => s.lanes);
   const queue = useAgent((s) => s.queue);
   const checking = useAgent((s) => s.checking);
+  const answered = useAgent((s) => s.answered);
+  const background = useAgent((s) => (onlyBackground(s) ? s.background : undefined));
   const startedAt = useAgent((s) => s.startedAt);
   // (keyed: another conversation opens as it is, only what comes later fades in)
-  return <ConversationView key={conversationId} items={items} draft={draft} running={running} lanes={lanes} queue={queue} checking={checking} startedAt={startedAt} />;
+  return <ConversationView key={conversationId} items={items} draft={draft} running={running} lanes={lanes} queue={queue} checking={checking} answered={answered} background={background} startedAt={startedAt} />;
 }
 
 /** The project's past conversations: a list, then one of them, read-only (no links, no answers). */
@@ -303,7 +305,7 @@ const when = (iso: string) => {
  * A conversation's entries, following its end unless scrolled up: your messages on the right, Claude's
  * on the left in groups with one avatar. `readOnly`: from the History (no links, nothing to answer).
  */
-function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, checking, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; checking?: string; startedAt?: string }) {
+function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, checking, answered, background, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; checking?: string; answered?: boolean; background?: string[]; startedAt?: string }) {
   const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
   const ai = useAiName();
   const box = useRef<HTMLDivElement>(null);
@@ -340,7 +342,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   useLayoutEffect(() => (readOnly || !list.current ? undefined : fadeInNew(list.current)), [readOnly]);
 
   const { asked } = questionsOf(items);
-  // the turn's files show once it ended (while it works, "Claude changed N files" above the box says them)
+  // the turn's files show once it ended (while it works, the Changes panel says them)
   const entries = useMemo(() => conversationEntries(items).filter((e) => !(running && e.type === "files" && !e.end)), [items, running]);
   const lastEntry = entries.at(-1);
   // the answer being written has the row (and key) its finished text will get, so it stays the same row then
@@ -432,15 +434,20 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             </ClaudeRow>
           );
         })}
-        {running && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
+        {running && !background && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
           <ClaudeRow first={!afterClaude}>
             <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status">
               {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
               <Spinner size="xs" />
               <Text as="span" truncate>
-                {checking ? checking : items.at(-1)?.kind === "end" ? "Updating the diagram…" : step ? stepText(step, true) : "Working…"}
+                {checking ? checking : answered ? "Finishing up…" : step ? stepText(step, true) : "Working…"}
               </Text>
             </Flex>
+          </ClaudeRow>
+        )}
+        {background && (
+          <ClaudeRow first={!afterClaude}>
+            <BackgroundLine tasks={background} />
           </ClaudeRow>
         )}
         {!!queue?.length && <QueueList queue={queue} />}
@@ -707,7 +714,7 @@ function DenyWith({ id }: { id: string }) {
 }
 
 /** An element of the diagram attached to a message: its name, and where (hover: file and lines). */
-function RefChip({ r, onRemove, linkable, dashed }: { r: AgentRef; onRemove?: () => void; linkable?: boolean; dashed?: boolean }) {
+function RefChip({ r, onRemove, onLeave, linkable, dashed }: { r: AgentRef; onRemove?: () => void; /** Its row is left out as a whole: in the menu only. */ onLeave?: () => void; linkable?: boolean; dashed?: boolean }) {
   const where = r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? `-${r.lines[1]}` : ""}` : r.path;
   // still on the diagram's snapshot (not deleted since): a click shows it
   const live = useExplorer((s) => !!s.snapshot && (r.id.startsWith("dir:") || !!s.snapshot.nodes[r.id]) && s.snapshot.diff?.nodes[r.id] !== "removed");
@@ -730,7 +737,7 @@ function RefChip({ r, onRemove, linkable, dashed }: { r: AgentRef; onRemove?: ()
       title={`${r.kind}: ${where}`}
       // before the mention inside (its element menu): the chip's own, with Don't attach
       onContextMenuCapture={(e) => {
-        const remove: MenuEntry[] = onRemove ? [{ type: "item", value: "detach", label: "Don't attach", onSelect: onRemove }] : [];
+        const remove: MenuEntry[] = onRemove ? [{ type: "item", value: "detach", label: "Don't attach", onSelect: onRemove }] : onLeave ? [{ type: "item", value: "leave", label: LEAVE_OUT, onSelect: onLeave }] : [];
         const node = live && !r.lines ? r.id : undefined;
         openMenu(
           e,
@@ -754,42 +761,38 @@ function RefChip({ r, onRemove, linkable, dashed }: { r: AgentRef; onRemove?: ()
   );
 }
 
+const POINTED_LABEL: Record<Pointed["how"], string> = { lines: "Selected lines", selection: "Selected", file: "Open file" };
+const POINTED_WHY = `Goes with your message: the lines selected in the code, else what the details show, else the open file.`;
+const LEAVE_OUT = "Leave this out of the message";
+
 /**
- * What's selected on the diagram, shown as the next message's context (dashed: it follows the
- * selection, unlike what was attached). × leaves this selection out and puts the row away (Bart,
- * 2026-12-22); the next thing selected comes in again.
+ * What goes with the next message without being attached (lib/pointed.ts), named for what it is and
+ * dashed: it follows what's pointed at. What this row shows is exactly what is sent. × leaves it out
+ * and puts the row away until something else is pointed at.
  */
-function SelectionChips() {
-  const snapshot = useExplorer((s) => s.snapshot);
-  const selection = useExplorer((s) => s.selection);
+function PointedRow() {
+  const pointed = usePointed();
   const attached = useAgent((s) => s.refs);
-  const off = useAgent((s) => s.selectionOff);
-  const refs = useMemo(() => (snapshot ? selectionRefs(snapshot, selection, attached) : []), [snapshot, selection, attached]);
-  if (!refs.length || off === selectionKey(selection)) return null;
+  const off = useAgent((s) => s.pointedOff);
+  const refs = useMemo(() => pointed?.refs.filter((r) => !attached.some((a) => a.id === r.id)) ?? [], [pointed, attached]);
+  if (!pointed || !refs.length || off === pointed.key) return null;
   const shown = refs.slice(0, 4);
-  const more = Math.min(refs.length, SELECTION_MAX) - shown.length;
+  const more = refs.length - shown.length;
+  const leave = () => useAgent.getState().leavePointed();
   return (
-    <Flex align="center" gap="1" wrap="wrap" mb="2" aria-label="Selected on the diagram">
-      <Text as="span" fontSize={textPx(11)} color="fg.subtle" mr="0.5">
-        With the selection:
+    <Flex align="center" gap="1" wrap="wrap" mb="2" role="group" aria-label="Goes with the message">
+      <Text as="span" fontSize={textPx(11)} color="fg.subtle" mr="0.5" title={POINTED_WHY}>
+        {POINTED_LABEL[pointed.how]}:
       </Text>
       {shown.map((r) => (
-        <RefChip key={r.id} r={r} linkable dashed />
+        <RefChip key={r.id} r={r} linkable dashed onLeave={leave} />
       ))}
       {more > 0 && (
-        <Text as="span" fontSize={textPx(11)} color="fg.subtle" title={refs.length > SELECTION_MAX ? `The first ${SELECTION_MAX} selected go with the message` : undefined}>
+        <Text as="span" fontSize={textPx(11)} color="fg.subtle" title={pointed.cut ? `The first ${SELECTION_MAX} selected go with the message` : undefined}>
           +{more} more
         </Text>
       )}
-      <ActionIconButton
-        label="Don't send the selection with the message"
-        icon={<IconClose />}
-        size="2xs"
-        minW="18px"
-        h="18px"
-        color="fg.subtle"
-        onClick={() => useAgent.getState().leaveSelection()}
-      />
+      <ActionIconButton label={LEAVE_OUT} icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" onClick={leave} />
     </Flex>
   );
 }
@@ -813,8 +816,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const followError = useAgent((s) => s.followError);
   const follows = useExplorer((s) => !!s.snapshot && !isComparison(s.snapshot) && !s.snapshot.commit);
   const refs = useAgent((s) => s.refs);
-  const selected = useExplorer((s) => s.selection.length);
-  const selectionOff = useAgent((s) => !!s.selectionOff);
+  const pointed = usePointed();
+  const pointedOff = useAgent((s) => s.pointedOff);
   const focusToken = useAgent((s) => s.focusToken);
   const allowBypass = useAgent((s) => s.allowBypass);
   const engine = useEngine() ?? "claude";
@@ -830,6 +833,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const reading = useAgent((s) => s.filesReading);
   // Claude asks something and waits: a message typed now answers it
   const question = useAgent((s) => (s.running ? replyable(s.items) : undefined));
+  const background = useAgent(onlyBackground) && !looping;
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
@@ -906,30 +910,35 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
         setText("");
         return;
       }
-      enqueue(message, report ? [] : files);
+      const behind = onlyBackground(useAgent.getState());
+      enqueue(message, report ? [] : files, report ? [] : useAgent.getState().takeRefs());
       if (files.length && !report) useAgent.setState({ files: [] });
       setText("");
+      // Claude has answered and only a background command holds the turn: it ends, and this goes now
+      const mine = useAgent.getState().queue?.at(-1);
+      if (behind && !looping && mine) void useAgent.getState().sendQueuedNow(mine.id);
       return;
     }
-    if (armedGraph && !report) void runGraph(armedGraph, message);
-    else if (armed && !report) void runLoop(armed, message, useAgent.getState().agentName || undefined);
-    else void send(message);
+    if (armedGraph && !report) void runGraph(armedGraph, withRefs(message, useAgent.getState().takeRefs()));
+    else if (armed && !report) void runLoop(armed, withRefs(message, useAgent.getState().takeRefs()), useAgent.getState().agentName || undefined);
+    else void send(message, report ? {} : { refs: useAgent.getState().takeRefs() });
     setText("");
   };
   const offered = modesOffered(allowBypass, mode, engine);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
   const placeholder = lite?.small ? `Ask ${ai}` : question
     ? "Answer in your own words…"
-    : busy
+    : busy && !background
     ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"
-      : refs.length || files.length || (selected && !selectionOff)
+      : refs.length || files.length || (pointed && pointed.how !== "file" && pointed.key !== pointedOff)
         ? `What should ${ai} do with these?`
         : sayAs(MODE_PLACEHOLDER[mode], engine);
   const context = (
     <>
-      <SelectionChips />
+      {/* (an answer to Claude's question goes alone) */}
+      {!question && <PointedRow />}
       {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
           {followError ? `The diagram couldn't follow the last edits: ${followError}` : `The diagram follows ${ai}'s edits in the working tree; open it to watch them land.`}
@@ -1068,9 +1077,9 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           // grows with what's written, up to maxH
           css={{ fieldSizing: "content" }}
         />
-        {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={() => submit()} />}
+        {busy && ready && <ActionIconButton label={background ? "Send (Enter)" : "Add to the queue (Enter)"} icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={() => submit()} />}
         {busy ? (
-          <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...MAIN} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
+          <ActionIconButton label={looping ? "Stop flow" : background ? "Stop the background command" : "Stop"} icon={<IconStop />} {...MAIN} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
         ) : lite?.small && !ready ? null : (
           <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...MAIN} variant="solid" colorPalette="accent" disabled={!ready} onClick={() => submit()} />
         )}
@@ -1090,7 +1099,6 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     <Box flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
       <Announcer />
       <TasksStrip />
-      <ChangesReview />
       {context}
       {message}
       {/* the assistant's picker takes room: a narrow panel puts the rest on a second line */}

@@ -11,6 +11,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.16
+- Better: Lite mode's last answer goes when you write again
+  An answer you left open fades like the other messages once you send the next one. You can still close it yourself.
+- Better: Everything in lite mode comes and goes smoothly
+  Messages, questions, queued messages and the line with the current step all fade in and out the same way, and the ones above glide instead of jumping.
+- Better: Lite mode's message box stays open while you're in an answer
+  Click into an answer or a question, or reach it with Tab, and the box keeps its full size. The answer stays too while you're in it.
+- Fixed: One "Open in browser" on a link's right-click menu
+  Web links in the chat had Open and Open in browser, which did the same.
+
 ## 0.8.15
 - New: Search tickets in Jira and Linear
   Type a ticket number, paste its link or use words from it. Every ticket is searched, done ones too, and Enter opens the first one found.

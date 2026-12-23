@@ -63,10 +63,10 @@ describe("chat links (AI5)", () => {
 });
 
 describe("a chat link's right-click menu", () => {
-  test("a web link: Open · Open in browser │ Copy link", async () => {
+  test("a web link: Open in browser │ Copy link", async () => {
     const { chatLinkMenu } = await import("../src/components/agent/chatLinkMenu.tsx");
     const labels = (es: ReturnType<typeof chatLinkMenu>) => es.map((e) => (e.type === "separator" ? "|" : e.type === "label" ? `#${String(e.label)}` : String(e.label)));
-    expect(labels(chatLinkMenu("https://example.com/a"))).toEqual(["Open", "Open in browser", "|", "Copy link"]);
+    expect(labels(chatLinkMenu("https://example.com/a"))).toEqual(["Open in browser", "|", "Copy link"]);
   });
   test("a request of the remote: Open in Compare · Open in browser │ Copy link · Copy number │ Ask Claude", async () => {
     const { chatLinkMenu } = await import("../src/components/agent/chatLinkMenu.tsx");

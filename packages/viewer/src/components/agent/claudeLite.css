@@ -1,8 +1,17 @@
 /* Claude's lite mode (ClaudeLite.tsx): the message box and its bubbles over the main area */
-.pv-lite { position: absolute; left: 0; right: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; pointer-events: none; }
-.pv-lite__log { width: 600px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
-.pv-lite__item { pointer-events: auto; animation: pv-lite-in 200ms var(--pv-ease); transition: opacity 350ms ease; }
-.pv-lite__item[data-leaving] { opacity: 0; pointer-events: none; }
+.pv-lite { position: absolute; left: 0; right: 0; z-index: 10; padding: 0 16px; pointer-events: none; }
+.pv-lite__all { display: flex; flex-direction: column; align-items: center; }
+.pv-lite__log { width: 600px; max-width: 100%; display: flex; flex-direction: column; }
+/* a row takes and gives back its place (its height and the 10px under it) while what it holds fades: the rows above glide.
+   What it holds keeps its size, standing on the row's bottom edge. The leave takes LITE_FADE_MS (lib/liteBubbles.ts). */
+.pv-lite__row { display: grid; grid-template-rows: 1fr; padding-bottom: 10px; animation: pv-lite-row-in 220ms var(--pv-ease); transition: grid-template-rows 350ms var(--pv-ease), padding-bottom 350ms var(--pv-ease), opacity 250ms ease; }
+.pv-lite__row > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.pv-lite__row[data-leaving] { grid-template-rows: 0fr; padding-bottom: 0; opacity: 0; }
+.pv-lite__item { flex-shrink: 0; pointer-events: auto; animation: pv-lite-in 220ms var(--pv-ease); }
+.pv-lite__step { display: block; min-width: 0; overflow: hidden; }
+.pv-lite__step > * { animation: pv-lite-step 220ms ease; }
+@keyframes pv-lite-row-in { from { grid-template-rows: 0fr; padding-bottom: 0; } }
+@keyframes pv-lite-step { from { opacity: 0; } }
 @keyframes pv-lite-in { from { opacity: 0; transform: translateY(8px); } }
 /* the box: 600px while it's used or Claude works, a small pill otherwise */
 .pv-lite__box { width: 600px; max-width: 100%; pointer-events: auto; transition: width 220ms var(--pv-ease); }
@@ -16,6 +25,6 @@
 /* the end of a file can be scrolled above the box */
 [data-lite-mode] .pv-workbench__editor .cm-content { padding-bottom: 96px; }
 @media (prefers-reduced-motion: reduce) {
-  .pv-lite__item { animation: none; transition: none; }
+  .pv-lite__row, .pv-lite__item, .pv-lite__step > * { animation: none; transition: none; }
   .pv-lite__box, .pv-lite__pill { transition: none; }
 }

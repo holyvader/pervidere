@@ -1,7 +1,7 @@
 import { nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
-import { ActionIconButton, Box, Button, chakra, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, chakra, EASE, Flex, motionMs, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconClose, IconDetailsOpen, IconPermission, IconQueued } from "@pervidere/design-system/icons";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentItem, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { useLoopHere } from "../../lib/agentLoop.ts";
 import { requestMark } from "../../lib/chatLinks.ts";
@@ -27,7 +27,7 @@ import "./claudeLite.css";
 /*
  * Claude's lite mode (Bart, 2026-12-22): only the message box, floating at the bottom of the main area,
  * always the same distance from its edge. What's said shows in bubbles above it that go by themselves;
- * a question and Claude's last message stay until closed. The whole conversation is in the panel.
+ * a question stays until it's answered, Claude's last message until you write again (or close them). The whole conversation is in the panel.
  */
 
 /** From the main area's bottom edge (the bottom panel's top while it's open). */
@@ -82,52 +82,67 @@ function Lite() {
   const missing = tool && !tool.path;
 
   return (
-    <>
+    <div
+      className="pv-lite__all"
+      // focus in a bubble or a question counts too: the box stays full size while you're in any of it (Bart)
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+      // Esc puts it to rest (the skills list takes its own first)
+      onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), (document.activeElement as HTMLElement | null)?.blur())}
+    >
       <Box className="pv-lite__log" role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
-        {next.bubbles.map((b) => (items[b.index] ? <Bubble key={b.key} b={b} items={items} leave={() => change(b.key, (x) => ({ ...x, leaving: true }))} gone={() => change(b.key, () => undefined)} /> : null))}
-        {asking && <Question key={question.item.id} q={question} close={() => setClosed(question.item.id)} />}
-        {background && !looping && !question && (
-          <Chip role="status" onContextMenu={menu}>
-            <Text as="span" truncate title={background.join("\n")}>
-              In the background: {background[0]}
-              {background.length > 1 && ` and ${background.length - 1} more`}
-            </Text>
-            <Button size="2xs" variant="ghost" color="accent.fg" onClick={() => void useAgent.getState().stop()}>
-              Stop it
-            </Button>
-          </Chip>
+        {next.bubbles.map((b) =>
+          items[b.index] ? (
+            <Row key={b.key} leaving={b.leaving}>
+              <Bubble b={b} items={items} leave={() => change(b.key, (x) => ({ ...x, leaving: true }))} gone={() => change(b.key, () => undefined)} />
+            </Row>
+          ) : null,
         )}
-        {busy && (!background || looping) && !question && (
-          <Chip role="status" onContextMenu={menu}>
-            <Spinner size="xs" />
-            <Text as="span" truncate>
-              {checking ?? (step ? stepText(step, true) : "Working…")}
-            </Text>
-          </Chip>
-        )}
-        {question && !asking && (
-          <chakra.button type="button" data-menu="" className="pv-lite__item" alignSelf="center" display="flex" alignItems="center" gap="2" px="4" h="36px" rounded="full" bg="diff.changed.subtle" color="diff.changed.fg" borderWidth="1px" borderColor="diff.changed.solid" fontSize={textPx(13)} fontWeight="medium" onClick={() => setClosed(undefined)} onContextMenu={menu}>
-            <IconPermission size={15} /> {ai} is waiting for your answer
-          </chakra.button>
-        )}
-        {!!queue?.length && <Queued queue={queue} />}
-        {missing && (
-          <Chip onContextMenu={menu}>
-            {TOOL_NAME[engine]} isn't installed
-            <Button size="2xs" variant="ghost" color="accent.fg" onClick={openClassic}>
-              Show
-            </Button>
-          </Chip>
-        )}
+        <Slot>{asking && <Question key={question.item.id} q={question} close={() => setClosed(question.item.id)} />}</Slot>
+        <Slot>
+          {background && !looping && !question && (
+            <Chip role="status" onContextMenu={menu}>
+              <Text as="span" truncate title={background.join("\n")}>
+                In the background: {background[0]}
+                {background.length > 1 && ` and ${background.length - 1} more`}
+              </Text>
+              <Button size="2xs" variant="ghost" color="accent.fg" onClick={() => void useAgent.getState().stop()}>
+                Stop it
+              </Button>
+            </Chip>
+          )}
+        </Slot>
+        <Slot>
+          {busy && (!background || looping) && !question && (
+            <Chip role="status" onContextMenu={menu}>
+              <Spinner size="xs" />
+              <Changing text={checking ?? (step ? stepText(step, true) : "Working…")} />
+            </Chip>
+          )}
+        </Slot>
+        <Slot>
+          {question && !asking && (
+            <chakra.button type="button" data-menu="" className="pv-lite__item" alignSelf="center" display="flex" alignItems="center" gap="2" px="4" h="36px" rounded="full" bg="diff.changed.subtle" color="diff.changed.fg" borderWidth="1px" borderColor="diff.changed.solid" fontSize={textPx(13)} fontWeight="medium" onClick={() => setClosed(undefined)} onContextMenu={menu}>
+              <IconPermission size={15} /> {ai} is waiting for your answer
+            </chakra.button>
+          )}
+        </Slot>
+        <Slot>{!!queue?.length && <Queued queue={queue} />}</Slot>
+        <Slot>
+          {missing && (
+            <Chip onContextMenu={menu}>
+              {TOOL_NAME[engine]} isn't installed
+              <Button size="2xs" variant="ghost" color="accent.fg" onClick={openClassic}>
+                Show
+              </Button>
+            </Chip>
+          )}
+        </Slot>
       </Box>
       <Box
         className="pv-lite__box"
         data-small={small || undefined}
         {...{ [LITE_ATTR]: "" }}
-        onFocus={() => setFocused(true)}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
-        // Esc puts it to rest (the skills list takes its own first)
-        onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), (document.activeElement as HTMLElement | null)?.blur())}
         // a right-click on the pill at rest opens its menu, not the box
         onMouseDownCapture={(e) => small && e.button === 2 && e.preventDefault()}
         onContextMenu={(e) => (small || !(e.target as HTMLElement).closest("textarea")) && menu(e)}
@@ -140,7 +155,60 @@ function Lite() {
         />
       </Box>
       <FilePreviewHost />
-    </>
+    </div>
+  );
+}
+
+/** One line of the log: it opens its place while it fades in and gives it away while it fades out, so the others glide. */
+function Row({ leaving, children }: { leaving?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // the focus doesn't go with it silently: the box must hear that it's no longer here
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (leaving && at instanceof HTMLElement && ref.current?.contains(at)) at.blur();
+  }, [leaving]);
+  return (
+    <div ref={ref} className="pv-lite__row" data-leaving={leaving || undefined} inert={leaving}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** A row for what comes and goes with the state (a step, a question, the queue): what it held last stays drawn while it fades. */
+function Slot({ children }: { children: ReactNode }) {
+  const [last, setLast] = useState<ReactNode>(children);
+  if (children && children !== last) setLast(children);
+  const leaving = !children && !!last;
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setLast(undefined), LITE_FADE_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  const shown = children || last;
+  return shown ? <Row leaving={leaving}>{shown}</Row> : null;
+}
+
+/** The step's words: new ones fade in while the chip glides to their width. */
+function Changing({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const glide = useRef<Animation>(undefined);
+  const width = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    // where a glide still under way has got to, else the width of the words before
+    const from = glide.current?.playState === "running" ? el.offsetWidth : width.current;
+    glide.current?.cancel();
+    const to = (width.current = el.offsetWidth);
+    const duration = motionMs("relayout");
+    if (from === undefined || from === to || !duration) return;
+    glide.current = el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration, easing: EASE });
+  }, [text]);
+  return (
+    <span ref={ref} className="pv-lite__step">
+      <Text as="span" key={text} display="block" truncate>
+        {text}
+      </Text>
+    </span>
   );
 }
 
@@ -154,10 +222,15 @@ function Chip({ children, ...rest }: { children: ReactNode; role?: string; onCon
 
 const SHADOW = "0 8px 28px -10px rgb(0 0 0 / 0.35)";
 
-/** A message over the main area: it fades by itself unless it's Claude's last one; pointing at it holds it. */
+/** A message over the main area: it fades by itself, Claude's last one once the conversation goes on; pointing at it or being in it holds it. */
 function Bubble({ b, items, leave, gone }: { b: LiteBubble; items: AgentItem[]; leave: () => void; gone: () => void }) {
   const it = items[b.index]!;
-  const [held, setHeld] = useState(false);
+  const [pointed, setPointed] = useState(false);
+  const [inside, setInside] = useState(false);
+  const held = pointed || inside;
+  // counted from when it came (or was last pointed at or focused): one that stayed longer than that goes as soon as it may
+  const [came] = useState(() => Date.now());
+  const since = useRef(came);
   const life = bubbleLife("text" in it ? (it.text?.length ?? 0) : 0);
   useEffect(() => {
     if (b.leaving) {
@@ -165,19 +238,27 @@ function Bubble({ b, items, leave, gone }: { b: LiteBubble; items: AgentItem[]; 
       return () => clearTimeout(t);
     }
     if (b.sticky || held) return;
-    const t = setTimeout(leave, life);
+    const t = setTimeout(leave, since.current + life - Date.now());
     return () => clearTimeout(t);
   }, [b.leaving, b.sticky, held, life]); // eslint-disable-line react-hooks/exhaustive-deps
   const you = b.side === "you";
   const props = {
     className: `pv-lite__item pv-cut pv-cut--lg${you ? " pv-cut--mirror" : ""}`,
     "data-lite-bubble": b.side,
-    "data-leaving": b.leaving || undefined,
     "data-sticky": b.sticky || undefined,
     tabIndex: 0,
     "data-menu": "",
-    onMouseEnter: () => setHeld(true),
-    onMouseLeave: () => setHeld(false),
+    onMouseEnter: () => setPointed(true),
+    onMouseLeave: () => {
+      since.current = Date.now();
+      setPointed(false);
+    },
+    onFocus: () => setInside(true),
+    onBlur: (e: React.FocusEvent) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      since.current = Date.now();
+      setInside(false);
+    },
     onContextMenu: (e: React.MouseEvent) => openMenu(e, () => liteBubbleMenu(it, leave), you ? "Your message" : aiName()),
   };
   if (it.kind === "plan")

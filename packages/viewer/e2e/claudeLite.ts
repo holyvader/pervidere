@@ -94,7 +94,7 @@ const panel = () => page.getByRole("complementary", { name: "Claude" });
 const lite = () => page.getByRole("region", { name: "Claude, lite mode" });
 const box = () => page.getByRole("textbox", { name: "Message to Claude" });
 const bar = () => lite().locator("[data-claude-lite]");
-const bubbles = () => lite().locator("[data-lite-bubble]:not([data-leaving])");
+const bubbles = () => lite().locator(".pv-lite__row:not([data-leaving]) [data-lite-bubble]");
 const item = (name: string | RegExp) => page.getByRole("menuitem", { name });
 const seen = (l: ReturnType<typeof item>, ms = 4000) => l.first().waitFor({ timeout: ms }).then(() => true, () => false);
 const gone = (l: ReturnType<typeof item>, ms = 4000) => l.first().waitFor({ state: "hidden", timeout: ms }).then(() => true, () => false);
@@ -165,8 +165,8 @@ try {
     w.__added = [];
     w.__most = 0;
     new MutationObserver((ms) => {
-      for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches("[data-lite-bubble]")) w.__added.push(n.innerText.slice(0, 20));
-      w.__most = Math.max(w.__most, document.querySelectorAll("[data-lite-bubble]:not([data-leaving])").length);
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement) for (const b of n.matches("[data-lite-bubble]") ? [n] : n.querySelectorAll<HTMLElement>("[data-lite-bubble]")) w.__added.push(b.innerText.slice(0, 20));
+      w.__most = Math.max(w.__most, document.querySelectorAll(".pv-lite__row:not([data-leaving]) [data-lite-bubble]").length);
     }).observe(document.querySelector(".pv-lite__log")!, { childList: true, subtree: true });
   });
   await type("[[say one]] [[say two]] [[say three]] [[say four]] [[sleep 1500]]");
@@ -199,7 +199,7 @@ try {
   await shot("question");
   await q.getByRole("button", { name: "Close" }).click();
   const reminder = lite().getByRole("button", { name: "Claude is waiting for your answer" });
-  check((await seen(reminder)) && !(await q.isVisible()), "L7 closed unanswered: a reminder stays");
+  check((await seen(reminder)) && (await gone(q)), "L7 closed unanswered: a reminder stays");
   await reminder.click();
   check(await seen(q), "L7 …which brings it back");
   await q.getByRole("button", { name: "Allow" }).click();
@@ -211,6 +211,44 @@ try {
   const more = lite().getByRole("button", { name: "Read the full answer" });
   check((await seen(more)) && !(await lite().getByText("Details").isVisible()), "L8 a long answer shows its start");
   await shot("long");
+
+  // it was left open: the next message sends it away like the others, and nothing above the box jumps
+  // the focus in an answer keeps the box at full size
+  check((await measure()).w === 324, "L17 nothing focused: the pill");
+  const answer = lite().locator("[data-lite-bubble][data-sticky]");
+  await answer.click({ position: { x: 20, y: 20 } });
+  check((await measure()).w === 600, "L17 a click into an answer keeps the box at full size");
+  await more.focus();
+  check((await measure()).w === 600, "L17 …and so does the focus on its button");
+  await page.keyboard.press("Escape");
+  check((await measure()).w === 324, "L17 …Esc puts it to rest");
+  // (its time counts from when it was last in use)
+  await page.mouse.move(700, 200);
+  await page.waitForTimeout(5500);
+  check(await more.isVisible(), "L15 the last message stays while nothing is sent");
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__tops = [];
+    const el = [...document.querySelectorAll<HTMLElement>("[data-lite-bubble][data-sticky]")].at(-1)!;
+    const tick = () => {
+      if (!el.isConnected) return;
+      w.__tops.push([el.getBoundingClientRect().bottom, Number(getComputedStyle(el.closest(".pv-lite__row")!).opacity)]);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await type("[[sleep 2500]]");
+  check(await gone(lite().locator(".pv-lite__row", { hasText: "All good." }), 1500), "L15 sending a message closes the one left open");
+  const tops = await page.evaluate(() => (window as any).__tops as [number, number][]);
+  const jump = Math.max(...tops.slice(1).map(([y], i) => Math.abs(y - tops[i]![0])));
+  const travel = Math.max(...tops.map(([y]) => y)) - Math.min(...tops.map(([y]) => y));
+  check(travel > 40 && jump < travel * 0.7, `L15 …it glides out of the way of the new ones (${Math.round(jump)} of ${Math.round(travel)} px in one frame)`);
+  check(tops.some(([, o]) => o > 0.05 && o < 0.95), "L15 …and fades");
+  const chip = lite().locator(".pv-lite__row", { has: page.locator(".pv-lite__step") });
+  check(await seen(chip), "L16 the step chip shows while Claude works");
+  await idle();
+  check((await chip.getAttribute("data-leaving")) !== null, "L16 …and fades out when it's done");
+  check(await gone(chip, 1500), "L16 …then it's gone");
 
   // the bottom panel: the box moves above it
   await page.evaluate(async () => (await import("/src/lib/panel.ts" as string)).showPanel("problems"));

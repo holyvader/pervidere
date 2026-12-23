@@ -593,6 +593,8 @@ export type AgentEvent =
   | { type: "session"; sessionId: string; model: string; cwd: string; permissionMode: string; agent?: string }
   | { type: "delta"; text: string }
   | { type: "text"; text: string }
+  /** Claude Code summarised the conversation to free up context: by itself (`auto`) or by /compact; tokens before and after, when it says. */
+  | { type: "compacted"; auto: boolean; before?: number; after?: number }
   /** A tool call: `summary` is a short, readable form of its input (a path, a command). */
   | { type: "tool"; id: string; name: string; summary: string }
   | { type: "tool_result"; id: string; error: boolean }

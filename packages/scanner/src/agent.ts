@@ -675,6 +675,12 @@ export function todosOf(input: unknown): AgentTodo[] {
 /** Turns one SDK message into the events the viewer gets (the main agent's only). */
 export function toEvents(dir: string, m: SDKMessage): AgentEvent[] {
   if (m.type === "system" && m.subtype === "init") return [{ type: "session", sessionId: m.session_id, model: m.model, cwd: m.cwd, permissionMode: m.permissionMode }];
+  // Claude Code's own commands (/compact, /usage…): what they say, and the conversation summarised
+  if (m.type === "system" && m.subtype === "local_command_output") return m.content.trim() ? [{ type: "text", text: m.content }] : [];
+  if (m.type === "system" && m.subtype === "compact_boundary") {
+    const { trigger, pre_tokens: before, post_tokens: after } = m.compact_metadata;
+    return [{ type: "compacted", auto: trigger === "auto", ...(before ? { before } : {}), ...(after ? { after } : {}) }];
+  }
   if (m.type === "stream_event") {
     if (m.parent_tool_use_id) return [];
     const e = m.event;

@@ -39,8 +39,10 @@ import { elementMenu, groups } from "../menus/elementMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
-import { SlashSkills } from "./SlashSkills.tsx";
-import { applySkill, matchSkills, slashQuery } from "../../lib/slashSkills.ts";
+import { SlashList } from "./SlashList.tsx";
+import { applySkill, slashQuery } from "../../lib/slashSkills.ts";
+import { commandOf, runsAtOnce, slashItems, type SlashItem } from "../../lib/slashCommands.ts";
+import { runAppCommand } from "../../lib/slashRun.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
 import { ActivityRow, ClaudeRow, QueueList, RequestCard, TurnEnd } from "./ConversationParts.tsx";
 import { AttachButton, ComposerFiles, FileDropZone, FilePreviewHost, SentFiles } from "./Attachments.tsx";
@@ -804,7 +806,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     unsent = text;
   }, [text]);
   const box = useRef<HTMLTextAreaElement>(null);
-  // "/" lists the skills (the `/word` at the caret), until Esc or a pick
+  // "/" lists Claude Code's commands and the skills (the `/word` at the caret), until Esc or a pick
   const [caret, setCaret] = useState(0);
   const [slashActive, setSlashActive] = useState(0);
   const [slashClosed, setSlashClosed] = useState<number>();
@@ -814,12 +816,18 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const skillsOff = useAgent((s) => s.skillsOff);
   const slash = isClaude ? slashQuery(text, caret) : undefined;
   const slashOpen = !!slash && slashClosed !== slash.start;
-  const slashList = slashOpen ? matchSkills(lib?.skills ?? [], slash!.query, skillsOff) : [];
+  const slashList = slashOpen ? slashItems(slash!, lib?.skills ?? [], skillsOff) : [];
   useEffect(() => {
     if (slashOpen && root) void useLibrary.getState().load(root);
   }, [slashOpen, root]);
-  const pickSkill = (name: string) => {
+  const pickSlash = (it: SlashItem, write = false) => {
     if (!slash) return;
+    const name = it.command?.name ?? it.skill!.name;
+    // a command with nothing to add runs at once (Tab only writes it)
+    if (it.command && !write && runsAtOnce(it.command) && !text.slice(caret).trim()) {
+      submit(`/${name}`);
+      return;
+    }
     const next = applySkill(text, slash.start, caret, name);
     setText(next.text);
     setCaret(next.caret);
@@ -835,20 +843,31 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusToken]);
   const ready = (!!text.trim() || files.length > 0) && !reading;
-  const submit = () => {
+  const submit = (message = text) => {
     if (!ready) return;
+    const built = isClaude ? commandOf(message) : undefined;
+    if (built?.command.kind === "app") {
+      // /help: the list itself, with everything in it
+      const next = built.command.name === "help" ? "/" : runAppCommand(built, busy).keep ? message : "";
+      setText(next);
+      setCaret(next.length);
+      setSlashActive(0);
+      setSlashClosed(undefined);
+      return;
+    }
+    const report = built?.command.kind === "report";
     // sent: the floating box gives the focus back, so it can shrink once Claude is done
     if (lite) box.current?.blur();
     // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)
     if (busy) {
-      enqueue(text, files);
-      if (files.length) useAgent.setState({ files: [] });
+      enqueue(message, report ? [] : files);
+      if (files.length && !report) useAgent.setState({ files: [] });
       setText("");
       return;
     }
-    if (armedGraph) void runGraph(armedGraph, text);
-    else if (armed) void runLoop(armed, text, useAgent.getState().agentName || undefined);
-    else void send(text);
+    if (armedGraph && !report) void runGraph(armedGraph, message);
+    else if (armed && !report) void runLoop(armed, message, useAgent.getState().agentName || undefined);
+    else void send(message);
     setText("");
   };
   const offered = modesOffered(allowBypass, mode, engine);
@@ -917,7 +936,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   );
   const message = (
     <Box position="relative">
-      {slashOpen && <SlashSkills skills={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={(sk) => pickSkill(sk.name)} onHover={setSlashActive} />}
+      {slashOpen && <SlashList items={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={pickSlash} onHover={setSlashActive} />}
       <Flex className={lite ? "pv-composer pv-cut pv-lite__pill" : "pv-composer pv-cut"} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" _focusWithin={{ borderColor: "accent.solid" }}
         // a press on the icon or the box's edge is a press on the box
         onMouseDown={(e) => {
@@ -952,7 +971,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           aria-controls={slashOpen ? "pv-slash-skills" : undefined}
           aria-activedescendant={slashOpen && slashList.length ? `pv-slash-${Math.min(slashActive, slashList.length - 1)}` : undefined}
           onKeyDown={(e) => {
-            // the skills list has the keys while it's open
+            // the list has the keys while it's open
             if (slashOpen) {
               const n = slashList.length;
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -962,7 +981,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
               }
               if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && n && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                pickSkill(slashList[Math.min(slashActive, n - 1)]!.name);
+                pickSlash(slashList[Math.min(slashActive, n - 1)]!, e.key === "Tab");
                 return;
               }
               if (e.key === "Escape") {
@@ -1001,11 +1020,11 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           // grows with what's written, up to maxH
           css={{ fieldSizing: "content" }}
         />
-        {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={submit} />}
+        {busy && ready && <ActionIconButton label="Add to the queue (Enter)" icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={() => submit()} />}
         {busy ? (
           <ActionIconButton label={looping ? "Stop flow" : "Stop"} icon={<IconStop />} {...MAIN} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
         ) : lite?.small && !ready ? null : (
-          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...MAIN} variant="solid" colorPalette="accent" disabled={!ready} onClick={submit} />
+          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...MAIN} variant="solid" colorPalette="accent" disabled={!ready} onClick={() => submit()} />
         )}
         {!lite?.small && lite?.tail}
       </Flex>

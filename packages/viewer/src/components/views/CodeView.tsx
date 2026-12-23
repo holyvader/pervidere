@@ -59,7 +59,7 @@ import { effectiveView, isFileView } from "../../lib/viewModel.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
 import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
-import { beforeMatch } from "../../lib/hitText.ts";
+import { FileIcon, HitCode, ProblemText } from "./HitCode.tsx";
 import { OpenTabsMenu } from "./OpenTabsMenu.tsx";
 import { showProblems, useProblems } from "../../lib/problems.ts";
 import { RenderTreeView } from "./RenderTreeView.tsx";
@@ -822,7 +822,10 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
               onClick={() => setCollapsed((c) => (c.has(file) ? new Set([...c].filter((f) => f !== file)) : new Set([...c, file])))}
               onContextMenu={(e) => (e.preventDefault(), setMenu({ at: { x: e.clientX, y: e.clientY }, file }))}
             >
-              <span>{baseName(file)}</span> <span className="pv-codev__tab-dir">{dirName(file)}</span> <span className="pv-codev__results-count">{locs.length}</span>
+              <FileIcon file={file} />
+              <span className="pv-codev__group-name">{baseName(file)}</span>
+              <span className="pv-codev__tab-dir">{dirName(file)}</span>
+              <span className="pv-codev__group-count">{locs.length}</span>
             </div>
             {!collapsed.has(file) && locs.map((l, i) => (
               <button
@@ -830,23 +833,14 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
                 type="button"
                 key={`${l.line}:${l.col}:${i}`}
                 className="pv-codev__hit"
+                data-severity={l.severity}
                 disabled={l.outside}
                 title={l.outside ? "In a library: its code isn't shown here" : `${file}:${l.line}\n${l.text.trim()}`}
                 onClick={() => reach(posOf(l), { preview: true, keepFocus: true })}
                 onDoubleClick={() => reach(posOf(l))}
               >
                 <span className="pv-codev__hit-no">{l.line}</span>
-                <span className="pv-codev__hit-text">
-                  {l.endCol > l.col ? (
-                    <>
-                      {beforeMatch(l.text, l.col, narrow ? 14 : 48)}
-                      <mark>{l.text.slice(l.col, l.endCol)}</mark>
-                      {l.text.slice(l.endCol)}
-                    </>
-                  ) : (
-                    l.text
-                  )}
-                </span>
+                <span className="pv-codev__hit-text">{l.severity ? <ProblemText text={l.text} /> : <HitCode file={file} text={l.text} col={l.col} endCol={l.endCol} lead={narrow ? 14 : 48} />}</span>
                 {l.role && l.role !== "usage" && <span className="pv-codev__hit-role">{l.role}</span>}
                 {l.severity && <span className="pv-codev__hit-role" data-severity={l.severity}>{l.severity}</span>}
               </button>

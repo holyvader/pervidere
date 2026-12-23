@@ -242,6 +242,8 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const editsAsk = mode === "default";
   const commandsAsk = mode !== "bypassPermissions" && mode !== "auto";
   yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
+  // Claude Code's /compact: the summary's boundary, no text
+  if (/^\/compact(\s|$)/.test(prompt)) yield msg({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } });
   yield text(echoOptions(o));
   if (inline) yield text(inline);
   const turn = promptTurn(prompt);

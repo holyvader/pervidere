@@ -54,6 +54,7 @@
   color: var(--chakra-colors-fg);
 }
 .pv-scripts__pick:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; border-radius: 6px; }
+.pv-scripts__row[data-on] .pv-scripts__name { color: var(--chakra-colors-accent-fg); }
 .pv-scripts__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-scripts__port { font-family: var(--chakra-fonts-mono); font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-diff-added-fg); }
 .pv-scripts__log {

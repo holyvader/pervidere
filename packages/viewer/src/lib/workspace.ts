@@ -48,8 +48,6 @@ const EXPLORER_KEYS = [
   "placed",
   "past",
   "future",
-  "impactOpen",
-  "impactFor",
 ] as const;
 // `root` too (A1): restored before the explorer's snapshot, so `loadProject` sees its own root and keeps the tabs and unsaved flags
 const CODE_KEYS = ["root", "tabs", "active", "other", "side", "pinned", "caret", "past", "future", "closed", "diff", "dirty", "problems", "conflict", "closing", "preview", "recent"] as const;

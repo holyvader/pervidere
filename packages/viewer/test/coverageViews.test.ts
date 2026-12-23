@@ -240,6 +240,16 @@ describe("menus (CLAUDE.md: every surface)", () => {
     const l = labels(paneMenuEntries({ fit: () => {}, minimap: false, setMinimap: () => {} }));
     expect(l.indexOf("Coverage lens")).toBe(l.indexOf("Show minimap") + 1);
   });
+  test("the empty diagram: the diff in tooltips, only with changes marked", () => {
+    const menu = () => labels(paneMenuEntries({ fit: () => {}, minimap: false, setMinimap: () => {} }));
+    const before = useExplorer.getState();
+    expect(menu().some((x) => /diff in tooltips/.test(x))).toBe(false);
+    useExplorer.setState({ snapshot: { ...before.snapshot!, diff: { nodes: {}, files: [] } as never }, diffCode: false });
+    expect(menu()).toContain("Show diff in tooltips");
+    useExplorer.setState({ diffCode: true });
+    expect(menu()).toContain("Hide diff in tooltips");
+    useExplorer.setState({ snapshot: before.snapshot, diffCode: before.diffCode });
+  });
   test("bar, table header and rows, run picker rows, pills, missing items, Details", () => {
     setCoverageMode("all");
     const bar = labels(coverageBarMenu());

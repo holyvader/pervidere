@@ -9,7 +9,7 @@ import { usePersistentState } from "../lib/settings.ts";
 import { plural } from "../lib/text.ts";
 
 /*
- * The diff view's "Overlay + code" mode: the node tooltip's left column, with the element's changed
+ * The diagram's Outline "Changed + diff": the node tooltip of a changed element, with the element's changed
  * lines only (removed − / added +, no unchanged context; runs apart), the same diff as the code diff
  * dialog (loaded once, shared), which its button opens. Plain HTML, like the rest of the tooltip.
  */

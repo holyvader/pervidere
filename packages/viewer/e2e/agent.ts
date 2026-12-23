@@ -434,7 +434,26 @@ try {
     await shot("f1-diagram");
     await idle();
     check((await page.locator('[data-ai="editing"]').count()) === 0, "F1.1 …and the mark goes when the turn ends");
-    check(await page.getByRole("region", { name: "Claude's changes" }).isVisible().catch(() => false), "F1.5 the DiffBar shows Claude's changes");
+    check((await page.getByRole("region", { name: "Claude's changes" }).count()) === 0, "F1.5 no bar over the app for Claude's changes");
+    check((await page.locator(".react-flow__node [data-change]").count()) > 0, "F1.5 …the diagram marks what changed");
+    // the diagram's Outline picker, and the same in the empty diagram's menu: the changed lines in the tooltip
+    const outline = page.locator('[data-panel="diagram"]').getByRole("combobox", { name: /^Outline/ });
+    const tip = async () => {
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(400);
+      await page.locator(".react-flow__node .pv-frame[data-change]").first().hover({ position: { x: 60, y: 20 } });
+      await page.locator(".pv-tip").waitFor({ timeout: 3000 }).catch(() => {});
+      return page.locator(".pv-tip__diff").count();
+    };
+    check((await outline.inputValue()) === "changed" && (await tip()) === 0, "F1.7 Outline: Changed → the usual tooltip");
+    await outline.selectOption("diff");
+    check((await outline.inputValue()) === "diff" && (await tip()) === 1, "F1.7 Outline: Changed + diff → the tooltip shows the changed lines");
+    await shot("f1-diff-tooltip");
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    await page.locator(".react-flow__pane").click({ button: "right", position: { x: 12, y: 12 } });
+    await page.getByRole("menuitem", { name: "Hide diff in tooltips" }).click();
+    check((await outline.inputValue()) === "changed", "F1.7 …and the empty diagram's menu turns it off");
     check((await panel().getByRole("list", { name: "Files Claude changed" }).getByRole("listitem").count()) === 1, "F1.5 the panel lists 1 changed file");
 
     // Code: the follow opens the file after its dwell and shows the change marks
@@ -744,7 +763,7 @@ try {
     await page.evaluate(() => (window as any).__pvAgent.getState().showLibrary(false));
     await box().click();
     await page.keyboard.type("/c3", { delay: 5 });
-    const list = panel().getByRole("listbox", { name: "Skills" });
+    const list = panel().getByRole("listbox", { name: "Commands and skills" });
     await list.waitFor({ timeout: 3000 }).catch(() => {});
     check(await list.getByRole("option", { name: /\/c3-deploy/ }).isVisible().catch(() => false), "C3.1 typing / lists the skills, filtered");
     await shot("c3-slash");
@@ -757,6 +776,46 @@ try {
     check((await box().inputValue()) === "/c3-deploy ", `C3.3 Enter picks the skill (${JSON.stringify(await box().inputValue())})`);
     check(!(await list.isVisible().catch(() => false)), "C3.3 …and the list closes");
     await box().fill("");
+  }
+
+  // ── C4 (2026-12-23): Claude Code's built-in commands ────────────────────────────────────────────
+  {
+    const list = panel().getByRole("listbox", { name: "Commands and skills" });
+    const option = (name: RegExp) => list.getByRole("option", { name });
+    const items = () => page.evaluate(() => (window as any).__pvAgent.getState().items.length as number);
+    await box().click();
+    await page.keyboard.type("/", { delay: 5 });
+    await option(/^\/clear/).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await option(/^\/clear/).isVisible().catch(() => false), "C4.1 / lists the built-in commands over the skills");
+    await shot("c4-commands");
+    await option(/^\/clear/).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Write in the message box" }).click();
+    check((await box().inputValue()) === "/clear ", `C4.2 right-click on a command: Write in the message box (${JSON.stringify(await box().inputValue())})`);
+    // a report goes alone: what's attached waits for the next message
+    await page.evaluate(() => (window as any).__pvAgent.setState({ refs: [{ id: "lib/format.ts#formatTitle", kind: "function", label: "formatTitle", path: "lib/format.ts" }] }));
+    await box().fill("/context [[echo]]");
+    await page.keyboard.press("Enter");
+    await log().getByText('fake-prompt "/context [ [echo]]"', { exact: false }).last().waitFor({ timeout: 10_000 }).catch(() => {});
+    check((await log().innerText()).includes('fake-prompt "/context [ [echo]]"'), "C4.3 /context reaches Claude Code as typed, with nothing added");
+    check((await page.evaluate(() => (window as any).__pvAgent.getState().refs.length)) === 1, "C4.3 …and what was attached waits for the next message");
+    await page.waitForFunction(() => !(window as any).__pvAgent.getState().running);
+    await box().fill("/compact");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await log().getByText("Conversation summarised from 120k to 8k tokens").waitFor({ timeout: 10_000 }).catch(() => {});
+    check(await log().getByText("Conversation summarised from 120k to 8k tokens").isVisible().catch(() => false), "C4.4 /compact says what it did");
+    await page.waitForFunction(() => !(window as any).__pvAgent.getState().running);
+    await box().fill("/model opus");
+    await page.keyboard.press("Enter");
+    check((await page.evaluate(() => (window as any).__pvAgent.getState().modelChoice)) === "opus", "C4.5 /model picks the model");
+    await box().fill("/model default");
+    await page.keyboard.press("Enter");
+    const before = await items();
+    await box().fill("");
+    await page.keyboard.type("/cle", { delay: 5 });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !(window as any).__pvAgent.getState().items.length, undefined, { timeout: 3000 }).catch(() => {});
+    check(before > 0 && (await items()) === 0 && (await box().inputValue()) === "", "C4.6 /clear starts a new conversation, and the box is empty");
   }
 
   // ── A1 (2026-12-18): images and files with a message (dropped, pasted, picked) ──────────────────

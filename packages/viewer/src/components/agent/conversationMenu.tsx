@@ -1,3 +1,4 @@
+import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@pervidere/design-system/icons";
 import type { AgentLimit, SkillDef } from "@pervidere/schema";
@@ -190,6 +191,15 @@ export function usageMenu(rows: readonly AgentLimit[], cost: number, show?: () =
       ...(rows.length ? [{ type: "item" as const, value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }] : []),
       ...(cost > 0 ? [{ type: "item" as const, value: "copy-cost", label: "Copy cost", icon: <IconCopy size={I} />, onSelect: () => copyText(`$${cost.toFixed(2)}`, "the cost") }] : []),
     ],
+  );
+}
+
+/** A built-in command in the "/" list: run it (or write it, to add to) · copy its name. */
+export function commandMenu(c: SlashCommand, use: () => void, write: () => void): MenuEntry[] {
+  return groups(
+    runsAtOnce(c) ? [{ type: "item", value: "run", label: "Run", onSelect: use }] : [],
+    [{ type: "item", value: "write", label: "Write in the message box", onSelect: write }],
+    [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${c.name}`, "the name") }],
   );
 }
 

@@ -23,6 +23,8 @@
 .pv-log__lvl { flex-shrink: 0; font-size: calc(10px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.02em; padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
 .pv-log__lvl--error { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
 .pv-log__lvl--warn { background: var(--chakra-colors-diff-changed-subtle); color: var(--chakra-colors-diff-changed-fg); }
+.pv-log__lvl--info { background: var(--chakra-colors-kind-function-subtle); color: var(--chakra-colors-kind-function-fg); }
+.pv-log__lvl--req { background: var(--chakra-colors-accent-subtle); color: var(--chakra-colors-accent-fg); }
 .pv-log__lvl--browser { background: var(--chakra-colors-boundary-client-subtle); color: var(--chakra-colors-boundary-client-fg); }
 .pv-log__msg { font-family: var(--chakra-fonts-body); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex: 0 1 auto; min-width: min(100%, 22ch); overflow-wrap: anywhere; }
 .pv-log__path { font-family: var(--chakra-fonts-mono); font-size: inherit; font-weight: 500; }
@@ -34,6 +36,7 @@
 .pv-log__rowfield + .pv-log__rowfield { margin-left: 0; }
 .pv-log__count { flex-shrink: 0; font-size: calc(10.5px * var(--pv-text-scale, 1)); padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
 .pv-log__text { white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.pv-log__text[data-command] { color: var(--chakra-colors-accent-fg); }
 .pv-log__text--error { color: var(--chakra-colors-diff-removed-fg); }
 .pv-log__text--warn { color: var(--chakra-colors-diff-changed-fg); }
 .pv-log__dim { color: var(--chakra-colors-fg-subtle); }

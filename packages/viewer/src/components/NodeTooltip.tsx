@@ -459,7 +459,7 @@ export interface NodeTooltipProps {
   tip: TipState | null;
   snapshot?: Snapshot;
   index?: GraphIndex;
-  /** The diff view shows code: a changed element's changed lines in a left column. */
+  /** The diagram's Outline "Changed + diff": a changed element shows its changed lines. */
   diffCode?: boolean;
   onOpenDiff: (node: GraphNode) => void;
   /** The pointer on the tooltip keeps it open (it's left on its own when the pointer goes). */

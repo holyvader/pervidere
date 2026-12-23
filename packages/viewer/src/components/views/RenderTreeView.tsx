@@ -145,7 +145,6 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const canForward = useExplorer((s) => s.stackFuture.length > 0);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const baseOpen = useBaseCompare((s) => (s.open?.where === "tree" ? s.open : undefined));
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const focus = useExplorer((s) => s.viewFocus);
   // Follow Claude: rows of its last edit's elements tinted for a moment (up to TREE_MAX, none in a
   // burst), and the view taken to the first component (Follow on, the user not busy here)
@@ -652,7 +651,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
             // a TanStack route by its id as written (`/_shell/wiki`), its URL beside when it differs
             const role = el?.role ?? (el?.kind === "serverAction" ? "server action" : el?.kind === "route" && el.route && el.route.url !== el.name ? el.route.url : undefined);
             const side = el && el.kind !== "external" ? boundaryOf(el) : undefined;
-            const change = diffOverlay ? changeOf(snapshot, r.node.id) : undefined;
+            const change = changeOf(snapshot, r.node.id);
             const badges = snapshot && index ? badgesOf(snapshot, index, r.node.id, filter) : [];
             const uses = (["function", "type", "hook"] as const).map((k) => ({ k, ids: badges.filter((x) => x.kind === k).map((x) => x.id) })).filter((u) => u.ids.length);
             const rc = cov?.get(r.node);
@@ -770,7 +769,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   </span>
                 )}
                 {/* a top-level one: what its tree's files went through, one badge per kind */}
-                {diffOverlay && (r.depth === 0 || /^r\.\d+$/.test(r.key)) && changes.get(r.node.id) && <FileChangeBadges by={changes.get(r.node.id)!} snapshot={snapshot} />}
+                {(r.depth === 0 || /^r\.\d+$/.test(r.key)) && changes.get(r.node.id) && <FileChangeBadges by={changes.get(r.node.id)!} snapshot={snapshot} />}
                 {!isOpen && r.branch && <span className="pv-rtree__count">{countBelow(r.node)} inside</span>}
                 {/* Debug in the live preview: how many times it rendered there (all its instances) */}
                 {liveRenders[r.node.id] !== undefined && !rendersShown.has(r.node.id) && !!rendersShown.add(r.node.id) && (

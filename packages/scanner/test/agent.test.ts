@@ -477,3 +477,11 @@ describe("plans", () => {
     expect(plansDirectoryFor(proj, home)).toBe(join(proj, "local"));
   });
 });
+
+test("Claude Code's own commands: what they print, and a summarised conversation", () => {
+  const sys = (m: object) => toEvents("/p", { type: "system", uuid: "u", session_id: "s", ...m } as never);
+  expect(sys({ subtype: "local_command_output", content: "Total cost: $0" })).toEqual([{ type: "text", text: "Total cost: $0" }]);
+  expect(sys({ subtype: "local_command_output", content: " " })).toEqual([]);
+  expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } })).toEqual([{ type: "compacted", auto: false, before: 120_000, after: 8_000 }]);
+  expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 9 } })).toEqual([{ type: "compacted", auto: true, before: 9 }]);
+});

@@ -20,7 +20,6 @@ function startLabel(el: GraphNode): string {
  * closes it). `allLabel` names the first tab; `tools` go on the right.
  */
 export function StartTabs({ snapshot, pins, active, allLabel = "All", tools }: { snapshot: Snapshot; pins: string[]; active?: string; allLabel?: string; tools?: ReactNode }) {
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: string }>();
   const unpin = (ids: string[]) => ids.forEach((x) => snapshot.rootDir && useExplorer.getState().unpinTreeStart(snapshot.rootDir, x));
   // the Code view's tab menu, for a start: closing, then Copy ▸ / Show in ▸
@@ -40,7 +39,7 @@ export function StartTabs({ snapshot, pins, active, allLabel = "All", tools }: {
         </button>
         {pins.map((id) => {
           const el = snapshot.nodes[id]!;
-          const change = diffOverlay ? changeOf(snapshot, id) : undefined;
+          const change = changeOf(snapshot, id);
           const label = startLabel(el);
           const close = () => snapshot.rootDir && useExplorer.getState().unpinTreeStart(snapshot.rootDir, id);
           return (

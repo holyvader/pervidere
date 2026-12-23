@@ -65,7 +65,7 @@ export interface RouteEndpoints {
 
 /** Ways kept per call site. */
 export const MAX_PATHS = 12;
-const DEFAULT_FILTER: LibraryFilter = { excluded: new Set(), hideAll: false, showAssets: false, hideRemoved: false } as LibraryFilter;
+const DEFAULT_FILTER: LibraryFilter = { excluded: new Set(), hideAll: false, showAssets: false } as LibraryFilter;
 
 /** A URL as a template: a computed part `[…]` → `{…}`, a route-style `:id` → `{id}`; no query. */
 export function templateOf(path: string): string {

@@ -413,6 +413,7 @@ await page.locator(".cm-editor .pv-codev__peek").waitFor({ timeout: 15000 }).cat
 await page.keyboard.press("Escape");
 await page.keyboard.press("ControlOrMeta+Shift+f");
 await page.locator(".pv-codev__results .pv-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⇧⌘F should find the caret's name in files"));
+await page.locator('.pv-codev__hit-text [class*="pv-hl-"]').first().waitFor({ timeout: 10000 }).catch(() => fail("the lines found should have the editor's colours"));
 await page.keyboard.press("Escape");
 // ⌘P: a file by name; ⌃G: a line
 await page.locator(".pv-codev .cm-content").focus();

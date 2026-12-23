@@ -6,6 +6,7 @@ import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { useEffect, useRef, useState } from "react";
 import { fetchSource } from "../lib/api.ts";
 import { checkerAnswers } from "../lib/codeEditor.ts";
+import { useDiskVersion } from "../lib/diskFiles.ts";
 import { declarationStep } from "../lib/dialogCodeNav.ts";
 import { editorHooks } from "../lib/codeEditorSession.ts";
 import { type CodeHooks, codeExtensions, lineCol, nameAt, offsetOf } from "../lib/codeMirror.ts";
@@ -47,6 +48,7 @@ export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode
   const file = node.filePath;
   const key = `${snapshot.rootDir}|${source.sha}|${file}`;
   const [state, setState] = useState<{ key: string; text?: string; truncated?: boolean; missing?: boolean; error?: string }>();
+  const disk = useDiskVersion(snapshot.rootDir, file, source.sha);
   useEffect(() => {
     let live = true;
     fetchSource(snapshot.rootDir, source.sha, file)
@@ -55,7 +57,7 @@ export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode
     return () => {
       live = false;
     };
-  }, [key, snapshot.rootDir, source.sha, file]);
+  }, [key, snapshot.rootDir, source.sha, file, disk]);
   const loaded = state?.key === key ? state : undefined;
   const text = loaded?.text;
 
@@ -73,9 +75,14 @@ export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode
   const whole = isWholeFile(node);
   const from = whole ? 0 : (node.loc?.line ?? 0);
   const to = whole ? 0 : (node.endLine ?? from);
+  // (the element and line it was last scrolled to: the same ones with another text, the file changed on disk, keep the place)
+  const placed = useRef<string>(undefined);
   useEffect(() => {
     const view = viewRef.current;
     if (!view || text === undefined) return;
+    const place = `${key}|${node.id}|${at ?? ""}`;
+    const kept = placed.current === place ? { scroll: view.scrollSnapshot(), head: view.state.selection.main.head } : undefined;
+    placed.current = place;
     const go = async (v: EditorView, pos: number) => {
       const name = nameAt(v.state, pos);
       if (!name) return false;
@@ -118,12 +125,12 @@ export function DialogCodeEditor({ node, snapshot, line: at }: { node: GraphNode
     view.setState(
       EditorState.create({
         doc,
-        selection: EditorSelection.cursor(offsetOf(doc, target, 0)),
+        selection: EditorSelection.cursor(kept ? Math.min(kept.head, doc.length) : offsetOf(doc, target, 0)),
         extensions: [codeExtensions(file, true, hooks), whole ? [] : shownLines(doc, from, to), dialogTheme],
       }),
     );
-    view.dispatch({ effects: EditorView.scrollIntoView(doc.line(target).from, { y: "start", yMargin: 48 }) });
-  }, [text, file, from, to, at, whole, snapshot]);
+    view.dispatch({ effects: kept?.scroll ?? EditorView.scrollIntoView(doc.line(target).from, { y: "start", yMargin: 48 }) });
+  }, [text, key, node.id, file, from, to, at, whole, snapshot]);
 
   // ⌘F: the editor's search (from anywhere in the dialog; the desktop menu's Edit › Find too);
   // Esc in it closes the search, not the dialog (which hears Esc first, on the document's capture)

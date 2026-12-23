@@ -43,6 +43,26 @@ describe("file watcher", () => {
     expect(files).toEqual(["src/A.tsx", "src/B.ts"]);
   });
 
+  test("onDisk names every file written (Markdown, tests, a folder called coverage), not dependencies", async () => {
+    mkdirSync(join(dir, "src", "coverage"), { recursive: true });
+    const scan: string[] = [];
+    const disk = new Set<string>();
+    const stop = watchProject(dir, (f) => scan.push(...f), { quietMs: 100, onDisk: (f) => f.forEach((x) => disk.add(x)) });
+    try {
+      await Bun.sleep(100);
+      writeFileSync(join(dir, "README.md"), "# hi\n");
+      writeFileSync(join(dir, "src", "A.test.tsx"), "test;\n");
+      writeFileSync(join(dir, "src", "coverage", "Bar.tsx"), "export const Bar = 1;\n");
+      writeFileSync(join(dir, "node_modules", "x", "index.js"), "module.exports = 2;\n");
+      await Bun.sleep(700);
+      for (const f of ["README.md", "src/A.test.tsx", "src/coverage/Bar.tsx"]) expect(disk.has(f)).toBe(true);
+      expect([...disk].some((f) => f.startsWith("node_modules"))).toBe(false);
+      expect(scan).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
   test("only ignored changes: nothing reported", async () => {
     const stop: { fn?: () => void } = {};
     const files = await nextBatch(stop, () => writeFileSync(join(dir, "node_modules", "x", "other.js"), "1;\n"), 1200);

@@ -26,6 +26,7 @@
     "e2e:clone": "bun e2e/clone.ts",
     "e2e:logins": "bun e2e/previewLogins.ts",
     "e2e:lite": "bun e2e/claudeLite.ts",
+    "e2e:disk": "bun e2e/diskChanges.ts",
     "e2e:questions": "bun e2e/questions.ts",
     "e2e:assistants": "bun e2e/assistants.ts",
     "e2e:contracts": "bun e2e/contracts.ts",

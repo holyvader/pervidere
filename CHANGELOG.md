@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.11
+- Better: Opening a pull or merge request just shows its changes
+  The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.
+  Click it when you want to comment. It opens by itself when you have pending comments.
+
 ## 0.8.10
 - Fixed: Live preview's page stays where you scrolled it
   It jumped back to the selected component whenever a file in the project changed, and to a component's first copy when you picked another one.

@@ -2,11 +2,11 @@ import { create } from "zustand";
 import { readSetting, writeSetting } from "./settings.ts";
 
 /*
- * What's new (the welcome dialog after the app updates): the entries of CHANGELOG.md (bundled with
+ * What's new (on the Welcome tab after the app updates, and on the page with no project): the entries of CHANGELOG.md (bundled with
  * the app, one entry per PR, written in the PR that bumps the version) for every version since the
  * one last seen, newest first, at most `limit` shown. A version the changelog doesn't cover falls
- * back to the commit that set it (its subject and message). Shown once per new version while
- * `pervidere.whatsNew` is on (default); the palette's "Help: What's new" and Settings › Updates open it any time.
+ * back to the commit that set it (its subject and message). Welcome opens for it once per new
+ * version while `pervidere.whatsNew` is on (default); Help: What's New opens it any time (lib/welcome.ts).
  */
 
 export const WHATS_NEW_KEY = "pervidere.whatsNew";
@@ -17,6 +17,10 @@ export const LAST_SEEN_KEY = "pervidere.lastSeenVersion";
 export const DEFAULT_LIMIT = 5;
 
 export type WhatsNewSource = "changelog" | "commits";
+export const WHATS_NEW_SOURCES: { value: WhatsNewSource; label: string }[] = [
+  { value: "changelog", label: "Changelog" },
+  { value: "commits", label: "Commits" },
+];
 export type EntryTag = "New" | "Better" | "Fixed";
 
 export interface ReleaseEntry {
@@ -41,7 +45,7 @@ export interface ReleaseCommit {
   body: string;
 }
 
-/** A row of the dialog. */
+/** A change listed. */
 export interface WhatsNewItem {
   key: string;
   version: string;
@@ -121,7 +125,7 @@ export function compareVersions(a: string, b: string): number {
   return sa === sb ? 0 : sa ? -1 : 1;
 }
 
-/** Whether What's new opens at start: on, and the app's version is newer than the one last seen (or none was). */
+/** Whether there is news at start: on, and the app's version is newer than the one last seen (or none was). */
 export function shouldShowWhatsNew(enabled: boolean, current: string | undefined, lastSeen: string | undefined): boolean {
   if (!enabled || !current) return false;
   return !lastSeen || compareVersions(current, lastSeen) > 0;
@@ -158,10 +162,15 @@ export function whatsNewItems(releases: Release[], commits: ReleaseCommit[], sin
 /** The text of a row, for Copy and Ask Claude. */
 export const itemText = (x: WhatsNewItem) => [`${x.version} · ${x.tag ? `${x.tag}: ` : ""}${x.title}${x.pr ? ` (${x.pr})` : ""}`, x.body].filter(Boolean).join("\n");
 
-// ── the dialog's state ─────────────────────────────────────────────────────────────────────────
+// ── its state ─────────────────────────────────────────────────────────────────────────
 
 export interface WhatsNewState {
-  open: boolean;
+  /** The app was updated and this hasn't been read yet (closing Welcome reads it). */
+  fresh: boolean;
+  /** It was put on screen once already: no other project opens Welcome for it. */
+  offered: boolean;
+  /** Asked for (Help › What's New): the project whose Welcome shows it, "" with no project open. */
+  asked?: string;
   /** The version last seen before this one (the range starts after it); undefined: every version. */
   since?: string;
   source: WhatsNewSource;
@@ -172,18 +181,15 @@ export interface WhatsNewState {
 }
 
 export const useWhatsNew = create<WhatsNewState>(() => ({
-  open: false,
+  fresh: false,
+  offered: false,
   source: readSetting<WhatsNewSource>(WHATS_NEW_SOURCE_KEY, "changelog"),
   all: false,
   expanded: {},
 }));
 
-/** Opens the dialog; `since` undefined lists every version (the first item unfolded). */
-export function openWhatsNew(since?: string, firstKey?: string) {
-  useWhatsNew.setState({ open: true, since, all: false, expanded: firstKey ? { [firstKey]: true } : {} });
-}
-
-export const closeWhatsNew = () => useWhatsNew.setState({ open: false });
+/** Read: gone from Welcome's top, one row under Look around. */
+export const readWhatsNew = () => useWhatsNew.setState({ fresh: false, offered: true, asked: undefined, all: false, expanded: {} });
 
 export function setWhatsNewSource(source: WhatsNewSource) {
   writeSetting(WHATS_NEW_SOURCE_KEY, source);
@@ -205,8 +211,8 @@ export function setAllExpanded(keys: string[], on: boolean) {
 export const showAllItems = (all = true) => useWhatsNew.setState({ all });
 
 /**
- * At start (App.tsx, once): opens What's new when the app is newer than the version last seen, and
- * remembers this version either way, so it shows once per update.
+ * At start (App.tsx, once, before a project opens): there is news when the app is newer than the
+ * version last seen; this version is remembered either way, so it shows once per update.
  */
 export function startWhatsNew(current: string | undefined, firstKeyOf: (since: string | undefined) => string | undefined) {
   if (!current) return;
@@ -215,5 +221,7 @@ export function startWhatsNew(current: string | undefined, firstKeyOf: (since: s
   if (lastSeen !== current) writeSetting(LAST_SEEN_KEY, current);
   // a browser driven by tests (Playwright) never gets it on its own: it would cover what they click
   if (typeof navigator !== "undefined" && navigator.webdriver) return;
-  if (shouldShowWhatsNew(enabled, current, lastSeen)) openWhatsNew(lastSeen, firstKeyOf(lastSeen));
+  if (!shouldShowWhatsNew(enabled, current, lastSeen)) return;
+  const first = firstKeyOf(lastSeen);
+  if (first) useWhatsNew.setState({ fresh: true, since: lastSeen, expanded: { [first]: true } });
 }

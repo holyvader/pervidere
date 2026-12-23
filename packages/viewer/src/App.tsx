@@ -46,7 +46,6 @@ import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "./lib/releaseNotes.ts";
 import { startAppUpdates } from "./lib/appUpdate.ts";
 import { AppUpdateDialog } from "./components/updates/AppUpdateDialog.tsx";
-import { WhatsNewDialog } from "./components/updates/WhatsNewDialog.tsx";
 import { WhatChangedDialog } from "./components/updates/WhatChangedDialog.tsx";
 import { startChangedLines } from "./lib/coverageChanged.ts";
 import { startBaseCompare, toggleBaseCompare } from "./lib/baseCompare.ts";
@@ -272,7 +271,7 @@ export function App() {
   useEffect(() => startSyncNews(), []);
   // the desktop app's own updates (the web version has none)
   useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m)), []);
-  // What's new once per new version, its first entry unfolded
+  // What's new once per new version (Welcome opens with it), its first entry unfolded
   useEffect(() => startWhatsNew(APP_VERSION, (since) => whatsNewItems(RELEASES, RELEASE_COMMITS, since, APP_VERSION!, "changelog")[0]?.key), []);
   // Changed lines (F17): the lens's changed lines kept current
   useEffect(() => startChangedLines(), []);
@@ -594,7 +593,6 @@ export function App() {
       </Flex>
       <MissingPopover />
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
-      <WhatsNewDialog />
       <AppUpdateDialog />
       <WhatChangedDialog />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />

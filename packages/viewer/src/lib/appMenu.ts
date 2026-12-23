@@ -27,8 +27,7 @@ import { MOD } from "./views.tsx";
 import { detailsShown, useExplorer } from "../store.ts";
 import { useAppUpdate } from "./appUpdate.ts";
 import { useAttention } from "./attention.ts";
-import { openWhatsNew } from "./whatsNew.ts";
-import { closeWelcome, useWelcome, welcomeInFront } from "./welcome.ts";
+import { canWhatsNew, closeWelcome, openWhatsNew, useWelcome, welcomeInFront } from "./welcome.ts";
 
 /*
  * The desktop app's menu bar, the page's side (spec F1–F6, owner feedback OF1 / OF2; the bar's
@@ -216,7 +215,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "git.blame": inRepo("git.blame", { label: (c) => (c.palette.get("git.blame")?.label === "Git: Close Annotations" ? "Close Annotations" : "Annotate with Git Blame") }),
   // Help
   "help.welcome": palette("help.welcome"),
-  "help.whatsNew": { run: () => openWhatsNew(), enabled: () => true },
+  "help.whatsNew": { run: () => openWhatsNew(), enabled: canWhatsNew },
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
   "help.log": { run: () => void openServerLog().catch((e: Error) => st().notify(e.message)), enabled: () => true },
 };

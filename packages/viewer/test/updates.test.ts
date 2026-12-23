@@ -92,13 +92,13 @@ describe("What's new", () => {
     expect(itemText(rows[0]!)).toBe("0.1.60 · New: Orders page with status pills (#123)\nLists past orders.\nSecond line.");
   });
 
-  test("menus: a row, the dialog's area", () => {
+  test("menus: a row, the section", () => {
     const [row] = whatsNewItems(releases, [], undefined, "0.1.60", "changelog");
     const noop = () => {};
-    expect(labels(whatsNewRowEntries(row!, false, { toggle: noop, settings: noop }))).toEqual(["Show details", "What's new settings…", "|", "Copy", "|", "Ask Claude about this change"]);
-    expect(sub(whatsNewRowEntries(row!, true, { toggle: noop, settings: noop }), "copy")).toEqual(["Title", "Title and details", "Version 0.1.60"]);
-    const area = whatsNewAreaEntries([row!], { allExpanded: false, setExpanded: noop, showAll: noop, source: "changelog", setSource: noop, settings: noop, turnOff: noop });
-    expect(labels(area)).toEqual(["Expand all", "Show all 1", "Show commits instead", "What's new settings…", "|", "Copy all entries", "|", "Ask Claude about these changes", "|", "Don't show after updates"]);
+    expect(labels(whatsNewRowEntries(row!, false, { toggle: noop }))).toEqual(["Show details", "|", "Copy", "|", "Ask Claude about this change"]);
+    expect(sub(whatsNewRowEntries(row!, true, { toggle: noop }), "copy")).toEqual(["Title", "Title and details", "Version 0.1.60"]);
+    const area = whatsNewAreaEntries([row!], { allExpanded: false, setExpanded: noop, showAll: noop, source: "changelog", setSource: noop, settings: noop, afterUpdates: true, setAfterUpdates: noop });
+    expect(labels(area)).toEqual(["Expand all", "Show all 1", "Show commits instead", "Welcome settings…", "|", "Copy all entries", "|", "Ask Claude about these changes", "|", "Don't open after updates"]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { openAddElements } from "../components/picker/addElementsMenu.tsx";
-import { canWelcome, closeWelcome, openWelcome, welcomeInFront } from "./welcome.ts";
+import { canWelcome, canWhatsNew, closeWelcome, openWhatsNew, showWelcome, welcomeInFront } from "./welcome.ts";
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
@@ -38,7 +38,6 @@ import { useThreads } from "./threads.ts";
 import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openAppUpdate, useAppUpdate } from "./appUpdate.ts";
-import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@pervidere/schema";
 import { openCloneDialog } from "./cloneRepo.ts";
@@ -340,8 +339,8 @@ export function listCommands(): Command[] {
     { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
-    ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => openWelcome() }] : []),
-    { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
+    ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => showWelcome() }] : []),
+    ...(canWhatsNew() ? [{ id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() }] : []),
     ...(useAppUpdate.getState().state.supported ? [{ id: "app.checkUpdates", label: "Help: Check for Updates…", run: () => openAppUpdate() }] : []),
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },

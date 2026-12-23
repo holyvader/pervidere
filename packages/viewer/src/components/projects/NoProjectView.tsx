@@ -1,15 +1,17 @@
 import { BrandMark, Button, type MenuEntry } from "@pervidere/design-system";
 import { IconDownload, IconFolderOpen, IconHistory } from "@pervidere/design-system/icons";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo } from "react";
 import { type SnapshotList } from "../../lib/api.ts";
 import { scannedFolders } from "../../lib/folders.ts";
 import { type PanelGroup, type PanelRow, panelModel, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { useLabels } from "../../lib/projectLabels.ts";
 import { read } from "../../lib/projects.ts";
+import { readWhatsNew, useWhatsNew } from "../../lib/whatsNew.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
+import { NewsSection } from "../welcome/NewsSection.tsx";
 import { rowActions, tilde, usePanelContext } from "./panelRows.ts";
 import { Row } from "./ProjectsPanel.tsx";
 import { noProjectMenuEntries } from "./projectsMenus.tsx";
@@ -21,7 +23,8 @@ function lastMenuEntries(dir: string, label: string, run: () => void): MenuEntry
 }
 
 /**
- * The main area with no project open (design board 6): open a folder or the last one, then what is
+ * The main area with no project open (design board 6): open a folder or the last one, then What's new
+ * after an update (or Help › What's New), what is
  * waiting for you (Claude threads that asked something) and your ticket worktrees, each a row like
  * the Projects panel's (same click, keys and menu).
  */
@@ -29,6 +32,13 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
   const wt = useProjectsPanel((s) => s.list);
   const ctx = usePanelContext();
   const labelFor = useLabels();
+  const news = useWhatsNew((s) => s.fresh || s.asked === "");
+  // seen here: the first project opened doesn't bring it up again (this page also flashes by at a start that opens one)
+  useEffect(() => {
+    if (!news) return;
+    const t = setTimeout(() => useWhatsNew.setState({ offered: true }), 3000);
+    return () => clearTimeout(t);
+  }, [news]);
   const model = useMemo(() => panelModel(wt, ctx), [wt, ctx]);
   const withGroup = (pick: (r: PanelRow) => boolean): (readonly [PanelGroup | undefined, PanelRow])[] => model.groups.flatMap((g) => g.rows.filter(pick).map((r) => [g as PanelGroup | undefined, r] as const)).concat(model.folders.filter(pick).map((r) => [undefined, r] as const));
   const waiting = withGroup((r) => r.activity === "needs-input");
@@ -68,6 +78,7 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
             </Button>
           )}
         </div>
+        {news && <NewsSection title="What's new in Pervidere" onHide={readWhatsNew} />}
         <Section title="Waiting for you" count={waiting.length} empty="No Claude thread is waiting for an answer.">
           {waiting.map(([g, r]) => (
             <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} remote={g?.remoteUrl} />

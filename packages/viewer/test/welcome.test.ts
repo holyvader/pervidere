@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { RunSummary, SetupInfo, Snapshot } from "@pervidere/schema";
-import { fileRowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "../src/components/welcome/welcomeMenus.tsx";
+import { fileRowEntries, opensEntries, stepEntries, ticketEntries, welcomeTabEntries } from "../src/components/welcome/welcomeMenus.tsx";
 import { busiestRoute } from "../src/lib/fileViews.ts";
-import { opensWelcome, welcomeIn } from "../src/lib/welcome.ts";
+import { newsFirst, opensLabel, opensWelcome, welcomeIn, welcomeOpensOf } from "../src/lib/welcome.ts";
 import { doAllLabel, INSTALL, stepsOf } from "../src/lib/welcomeSteps.ts";
 
 /* The Welcome tab: when it opens, its steps, and its right-click menus. */
@@ -35,6 +35,20 @@ describe("when it opens", () => {
     expect(welcomeIn({ "/w": { shown: false } }, "/w", "a.ts")).toEqual({ open: true, shown: false });
     expect(welcomeIn({ "/w": { shown: false } }, "/w", undefined)).toEqual({ open: true, shown: true });
     expect(welcomeIn({ "/w": { shown: true } }, "/other", "a.ts").open).toBe(false);
+  });
+});
+
+describe("what's new", () => {
+  test("comes first after an update, or when asked for; a new checkout keeps its setup first", () => {
+    expect(newsFirst({ fresh: true }, "/w", false)).toBe(true);
+    expect(newsFirst({ fresh: true }, "/w", true)).toBe(false);
+    expect(newsFirst({ fresh: false, asked: "/w" }, "/w", true)).toBe(true);
+    expect(newsFirst({ fresh: false, asked: "/w" }, "/other", false)).toBe(false);
+    expect(newsFirst({ fresh: false }, "/w", false)).toBe(false);
+  });
+  test("the footer says what opens the tab", () => {
+    expect([opensLabel(welcomeOpensOf("new", true)), opensLabel(welcomeOpensOf("new", false)), opensLabel(welcomeOpensOf("never", true)), opensLabel(welcomeOpensOf("never", false)), opensLabel(welcomeOpensOf("every", true))]).toEqual(["For new checkouts, after updates", "For new checkouts", "After the app updates", "Only when you ask", "Every time, after updates"]);
+    expect(labels(opensEntries(welcomeOpensOf("new", true)))).toEqual(["For new checkouts", "After the app updates", "Every time a project opens", "|", "Welcome settings…"]);
   });
 });
 
@@ -81,7 +95,7 @@ test("the busiest route", () => {
 
 describe("right-click menus", () => {
   test("the tab and the page", () => {
-    expect(labels(welcomeTabEntries({ when: "new", files: 0, check: noop }))).toEqual(["Check again what is missing", "|", "Open this tab", "Settings…", "|", "Close", "Close others", "Close all"]);
+    expect(labels(welcomeTabEntries({ opens: { new: true, update: true, every: false }, files: 0, check: noop }))).toEqual(["Check again what is missing", "|", "Open this tab", "Welcome settings…", "|", "Close", "Close others", "Close all"]);
   });
   test("a step", () => {
     const o = { run: noop, output: noop, skip: noop };

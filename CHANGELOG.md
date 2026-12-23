@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.25
+- Better: What's new is on the Welcome tab (#167)
+  After an update Welcome opens once with the changes at the top; the separate dialog is gone. A new checkout keeps its setup first, and with no project open the changes are on that page.
+  Settings › Welcome is the one place for it: open for new checkouts, after updates or every time, changelog or commits, and how many entries.
+
 ## 0.8.24
 - New: Attach a Jira or Linear ticket to any branch (#166)
   Right-click a worktree in Projects, or use the ticket in the top bar or on the Welcome tab: search by number or title, or paste a link. Change or detach it the same way.

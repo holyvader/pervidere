@@ -327,16 +327,10 @@ await page.keyboard.press("Escape");
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 }
 
-// Settings › Updates, What's new (opened from its row), the What changed chip and dialog
+// Settings › Updates, the What changed chip and dialog
 await page.keyboard.press("Escape");
 await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
-await expectMenu("settings: Updates row", page.locator('[data-setting="whats-new"]'), ["Show What's new", "Reset to default", "Copy setting name"], { inDialog: true });
 await expectMenu("settings: Target branch row", page.locator('[data-setting="what-changed-target"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
-await page.locator('[data-setting="whats-new-open"]').getByRole("button", { name: "Show now" }).click();
-await page.locator("[data-whats-new-row]").first().waitFor({ timeout: 3000 }).catch(() => fail("What's new: didn't open from Settings"));
-await expectMenu("What's new: a row", page.locator("[data-whats-new-row] button"), ["Show details", "Copy", "Ask Claude about this change"], { inDialog: true });
-await expectMenu("What's new: the dialog", page.getByRole("dialog").getByText("What's new in Pervidere"), ["Expand all", "Show commits instead", "Copy all entries", "Don't show after updates"], { inDialog: true });
-await page.keyboard.press("Escape");
 {
   const sh = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: new URL("../../..", import.meta.url).pathname }).stdout.toString().trim();
   const branch = sh("rev-parse", "--abbrev-ref", "HEAD");

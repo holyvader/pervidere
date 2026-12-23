@@ -45,8 +45,8 @@ export const dataExtract: ExtractHooks = {
     visit(name, init, 0);
     return false;
   },
-  declBody(body, _fn, decl, { src }) {
-    const data = dataCallsIn(body, src, decl);
+  declBody(body, fn, decl, { src }) {
+    const data = dataCallsIn(body, src, decl, fn?.params);
     if (data.apiCalls.length) decl.apiCalls = data.apiCalls;
     if (data.queries.length) decl.queries = data.queries;
     if (data.invalidates.length) decl.invalidatesQueries = data.invalidates;
@@ -70,26 +70,87 @@ function nameOf(e: N): string | undefined {
   return `${obj}.${prop}`;
 }
 
+/** What a name in a URL stands for where it's read: a variable's value, a parameter (left as `{name}`), or nothing known. */
+type Lookup = (name: string) => N | "param" | undefined;
+
+/** Calls that hand on the URL they're made on or given: `url.toString()`, `path.trim()`; `String(url)`, `encodeURI(path)`. */
+const SAME_METHOD = /^(toString|toJSON|valueOf|trim|toLowerCase)$/;
+const SAME_FUNCTION = /^(String|Number|encodeURIComponent|encodeURI)$/;
+
 /**
  * Reads a URL as written: literal parts, `{name}` where a name stands (a constant, parameter, `ENDPOINTS.X`,
- * `ENDPOINTS.X(id)`), `[…]` for anything else computed; the query and hash left out. `locals`: variables of
- * the body, read through (`const url = \`${API}/x\`; fetch(url)`); a parameter shadows one.
+ * `ENDPOINTS.X(id)`), `[…]` for anything else computed; the query and hash left out. `lookup`: the
+ * variables around it, read through (`const url = \`${API}/x\`; fetch(url)`). A URL object is its address:
+ * `new URL(path, base)`, `url.toString()`, `url.href`, `new Request(url)`.
  */
-function urlReader(locals?: Map<string, N>, isParam?: (name: string) => boolean) {
+function urlReader(lookup: Lookup = () => undefined) {
+  const bare = (t: string) => t.replace(/[?#].*$/, "");
   const read = (e: N, depth: number): string => {
     const x = unwrap(e);
-    if (x?.type === "Literal" && typeof x.value === "string") return x.value;
-    if (x?.type === "TemplateLiteral") return x.quasis.map((q: N, i: number) => (q.value?.cooked ?? "") + (i < x.expressions.length ? read(x.expressions[i], depth + 1) : "")).join("");
-    if (x?.type === "BinaryExpression" && x.operator === "+") return read(x.left, depth + 1) + read(x.right, depth + 1);
-    if (x?.type === "Identifier" && locals?.has(x.name) && !isParam?.(x.name) && depth < 4) return read(locals.get(x.name), depth + 1);
-    // `String(id)`, `encodeURIComponent(slug)`: the value itself
-    if (x?.type === "CallExpression" && unwrap(x.callee)?.type === "Identifier" && /^(String|Number|encodeURIComponent|encodeURI)$/.test(unwrap(x.callee).name) && x.arguments?.length === 1) return read(x.arguments[0], depth + 1);
+    if (!x || depth > 12) return "[…]";
+    if (x.type === "Literal" && typeof x.value === "string") return x.value;
+    if (x.type === "TemplateLiteral") return x.quasis.map((q: N, i: number) => (q.value?.cooked ?? "") + (i < x.expressions.length ? read(x.expressions[i], depth + 1) : "")).join("");
+    if (x.type === "BinaryExpression" && x.operator === "+") return read(x.left, depth + 1) + read(x.right, depth + 1);
+    if (x.type === "AwaitExpression") return read(x.argument, depth + 1);
+    if (x.type === "Identifier") {
+      const v = lookup(x.name);
+      if (v && v !== "param") {
+        const t = read(v, depth + 1);
+        // a value that can't be read: its name says more
+        return t === "[…]" ? `{${x.name}}` : t;
+      }
+    }
+    if (x.type === "LogicalExpression" || x.type === "ConditionalExpression") {
+      // `path ?? "/x"`, `typeof input === "string" ? input : input.href`: the side that can be read, when they don't differ
+      const [l, r] = x.type === "LogicalExpression" ? [x.left, x.right] : [x.consequent, x.alternate];
+      const [a, b] = [read(l, depth + 1), read(r, depth + 1)];
+      if (a === b || b === "[…]" || b === "") return a;
+      if (a === "[…]" || a === "") return b;
+      return x.type === "LogicalExpression" ? a : "[…]";
+    }
+    if (x.type === "NewExpression") {
+      const cls = unwrap(x.callee)?.name;
+      if (cls === "Request" && x.arguments?.length) return read(x.arguments[0], depth + 1);
+      if (cls === "URL" && x.arguments?.length) return joinUrl(bare(read(x.arguments[0], depth + 1)), x.arguments[1] && bare(read(x.arguments[1], depth + 1)));
+      return "[…]";
+    }
+    if (x.type === "MemberExpression" && !x.computed && memberName(x.property) === "href" && unwrap(x.object)?.type !== "ThisExpression") return read(x.object, depth + 1);
+    if (x.type === "CallExpression") {
+      const callee = unwrap(x.callee);
+      // `String(id)`, `encodeURIComponent(slug)`: the value itself
+      if (callee?.type === "Identifier" && SAME_FUNCTION.test(callee.name) && x.arguments?.length === 1) return read(x.arguments[0], depth + 1);
+      if (callee?.type === "MemberExpression" && !callee.computed) {
+        const m = memberName(callee.property) ?? "";
+        if (SAME_METHOD.test(m)) return read(callee.object, depth + 1);
+        // `PATH.replace(":id", id)`
+        const from = unwrap(x.arguments?.[0]);
+        if (m === "replace" && x.arguments?.length === 2) {
+          const t = read(callee.object, depth + 1);
+          return from?.type === "Literal" && typeof from.value === "string" && !isFunction(unwrap(x.arguments[1])) ? t.split(from.value).join(read(x.arguments[1], depth + 1)) : t;
+        }
+      }
+    }
     // `ENDPOINTS.UPCOMING(page)`: a URL builder, by its name
-    const name = nameOf(x?.type === "CallExpression" ? x.callee : x);
-    if (name && name !== "this") return `{${name}}`;
+    const name = nameOf(x.type === "CallExpression" ? x.callee : x);
+    if (name && name !== "this") {
+      const v = name.startsWith("this.") ? lookup(name) : undefined;
+      const t = v && v !== "param" ? read(v, depth + 1) : undefined;
+      return t && t !== "[…]" ? t : `{${name}}`;
+    }
     return "[…]";
   };
-  return (e: N) => read(e, 0).replace(/[?#].*$/, "");
+  return (e: N) => bare(read(e, 0));
+}
+
+/** `new URL(path, base)` as text: an absolute path is it alone, `/x` goes on the base's origin, `x` in the base's folder. */
+function joinUrl(path: string, base: string | undefined): string {
+  if (!base || base === "[…]" || /^[a-z][a-z\d+.-]*:\/\//i.test(path)) return path;
+  const origin = /^[a-z][a-z\d+.-]*:\/\/[^/]*/i.exec(base)?.[0];
+  if (path.startsWith("/")) return (origin ?? base.replace(/\/+$/, "")) + path;
+  if (!path) return base;
+  // (`{path}`: whatever it holds, after the base)
+  if (path.startsWith("{") || path.startsWith("[…]")) return base.replace(/\/+$/, "") + (base.endsWith("/") ? "/" : "") + path;
+  return (origin && base === origin ? `${base}/` : origin || base.includes("/") ? base.replace(/[^/]*$/, "") : `${base}/`) + path.replace(/^\.\//, "");
 }
 
 const HTTP = /^(get|post|put|patch|delete|head|options)$/i;
@@ -101,24 +162,37 @@ const INVALIDATE = /^(invalidateQueries|refetchQueries|resetQueries|removeQuerie
 /** A parameter a URL comes through, by its name: a call handing it on is kept (`request(path)` in a wrapper). */
 const URL_PARAM = /url|uri|path|endpoint|route|href/i;
 
-function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
+function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N[] = []) {
   const apiCalls: ApiCall[] = [];
   const queries: QueryUse[] = [];
   const invalidates: string[][] = [];
   const lineOf = (n: N) => src.loc(n.start).line;
-  // the body's variables (read through by URLs) and every function's parameter names
-  const locals = new Map<string, N>();
-  const params = new Set<string>();
+  // each function's parameters and variables (URLs are read through them): a name is the nearest one's,
+  // so two methods' own `url` don't mix. A class's or object's fields are `this.<name>`, for all of it
+  const scopes = new Map<N, Map<string, N | "param">>();
+  const scopeOf = (fn: N) => scopes.get(fn) ?? scopes.set(fn, new Map()).get(fn)!;
   const paramNames = (p: N): string[] => {
     const b = p?.type === "TSParameterProperty" ? p.parameter : p;
     const id = b?.type === "AssignmentPattern" ? b.left : b;
     return id?.type === "Identifier" ? [id.name] : [];
   };
-  walk(root, (n) => {
-    if (n.type === "VariableDeclarator" && n.id?.type === "Identifier" && n.init && !locals.has(n.id.name)) locals.set(n.id.name, n.init);
-    else if (isFunction(n)) for (const p of n.params ?? []) for (const name of paramNames(p)) params.add(name);
+  for (const p of rootParams) for (const name of paramNames(p)) scopeOf(root).set(name, "param");
+  walk(root, (n, anc) => {
+    const own = () => scopeOf(anc.findLast(isFunction) ?? root);
+    if (n.type === "VariableDeclarator" && n.id?.type === "Identifier" && n.init && !own().has(n.id.name)) own().set(n.id.name, n.init);
+    else if (n.type === "AssignmentExpression" && n.operator === "=" && n.left?.type === "Identifier" && !own().has(n.left.name)) own().set(n.left.name, n.right);
+    else if (n.type === "PropertyDefinition" && !n.computed && n.value && anc.at(-1) === root) scopeOf(root).set(`this.${memberName(n.key)}`, n.value);
+    else if (isFunction(n)) for (const p of n.params ?? []) for (const name of paramNames(p)) scopeOf(n).set(name, "param");
   });
-  const urlOf = urlReader(locals, (name) => params.has(name));
+  let at: N[] = [];
+  const lookup: Lookup = (name) => {
+    for (let i = at.length - 1; i >= 0; i--) {
+      const v = isFunction(at[i]) ? scopes.get(at[i])?.get(name) : undefined;
+      if (v) return v;
+    }
+    return scopes.get(root)?.get(name);
+  };
+  const urlOf = urlReader(lookup);
   const looksLikePath = (p: string) => p.startsWith("/") || /^https?:\/\//.test(p) || p.startsWith("[…]/") || p.startsWith("{");
   // the member chain under a call's callee: root identifier (`this` too) and the segments after it
   const chainOf = (e: N): { root?: string; segs: string[] } => {
@@ -152,16 +226,15 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
   for (const c of decl?.calls ?? []) if (c.line && c.col) callsAt.set(`${c.line}:${c.col}`, c);
   const argText = (a: N): string | undefined => {
     const x = unwrap(a);
-    if (!x || !(isText(x) || x.type === "Identifier" || x.type === "MemberExpression" || x.type === "CallExpression")) return undefined;
+    if (!x || !(isText(x) || x.type === "Identifier" || x.type === "MemberExpression" || x.type === "CallExpression" || x.type === "NewExpression")) return undefined;
     const t = urlOf(x);
     // a path, a constant (`ENDPOINTS.X`, `API_URL`) or a URL parameter handed on (`request(path)`)
-    if (t.includes("/") || /\{[A-Z_$][A-Z0-9_$]*[.}]/.test(t) || (x.type === "Identifier" && params.has(x.name) && URL_PARAM.test(x.name))) return t;
+    if (t.includes("/") || /\{[A-Z_$][A-Z0-9_$]*[.}]/.test(t) || (/^\{\w+\}$/.test(t) && lookup(t.slice(1, -1)) === "param" && URL_PARAM.test(t))) return t;
     return undefined;
   };
 
   // components and hooks: an API call made in an event handler (ApiCall.event)
   const timed = decl?.kind === "component" || decl?.kind === "hook";
-  let at: N[] = [];
   const addCall = (c: ApiCall) => apiCalls.push(timed && runsOnEvent(at, root) ? { ...c, event: true } : c);
   walk(root, (n, anc) => {
     if (n.type !== "CallExpression") return;
@@ -180,7 +253,9 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract) {
     const chain = callee?.type === "MemberExpression" ? chainOf(callee.object) : undefined;
     // fetch(url, { method }), window.fetch(…)
     if (name === "fetch" && (callee?.type === "Identifier" || (chain && !chain.segs.length && /^(window|globalThis|self)$/.test(chain.root ?? "")))) {
-      addCall({ via: "fetch", method: methodOf(n.arguments?.[1]), path: urlOf(arg), line: lineOf(n) });
+      // (`fetch(new Request(url, { method }))`)
+      const req = unwrap(arg)?.type === "NewExpression" ? unwrap(arg).arguments?.[1] : undefined;
+      addCall({ via: "fetch", method: methodOf(n.arguments?.[1] ?? req), path: urlOf(arg), line: lineOf(n) });
       return;
     }
     // axios({ url, method }), ky(url, { method }), request(url)

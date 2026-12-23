@@ -237,6 +237,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   Keychain, so the packaged app re-saves each item it reads as its own (`<data>/keychain-owner.json`), and when quitting for an
   update main.cjs writes `hand-over` to the sidecar, which pipes the values to the staged build's `--import-secrets`.
   Checked on a real keychain by e2e/update.ts in CI.
+  Anything new kept in the keychain must be a `HandOverSource` passed to `handOver` in server.ts, or macOS asks again after each update.
+- **Live preview logins** (`scanner/src/previewLogins.ts`, `POST /api/preview-logins {op: list | save | delete | ticket}`, both servers):
+  the password is the keychain item `@preview/<id>` (same service as the plugin secrets), the user name, dev address and project are in
+  `<data>/preview-logins.json` (0600). A ticket is given only for a proxy of the address the login was saved for, works once, for 10 s.
 - **Updates** (Settings › Updates; Bart 2026-12-23: no paid Apple account, so not Electron's autoUpdater, which needs a
   Developer ID): the sidecar gets `--app <bundle> --app-version <v>` from a packaged macOS app only and runs
   `scanner/src/appUpdate.ts` (`/api/app-update`, + `/check|download|cancel|install`; the Vite plugin answers `supported: false`):

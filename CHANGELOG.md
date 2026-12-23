@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.10
+- New: Save a login in Live preview and fill it in with one click
+  The key beside the address keeps logins per dev address in your system keychain. Several logins: pick one from its menu.
+  Password managers such as Bitwarden can't fill in pages inside the app. A login is filled in only when you click.
+
 ## 0.8.9
 - Better: The row over the message box shows exactly what Claude gets with your message
   Lines selected in the code, else what the details show, else the open file. A file picked in the project tree now goes along even when it isn't on the diagram.

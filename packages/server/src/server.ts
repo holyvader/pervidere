@@ -29,6 +29,7 @@ import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
 import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
+import { PreviewLogins, previewLoginsApi } from "@pervidere/scanner/preview-logins";
 import { handOver, importSecrets, KeychainOwner } from "@pervidere/scanner/keychain-handover";
 import { AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
@@ -124,6 +125,7 @@ const builtinPluginsDir = builtinDir && resolve(builtinDir);
 // the packaged app keeps each item its own build's, so macOS doesn't ask again (scanner/src/keychainHandover.ts)
 const keychainOwner = values.app ? new KeychainOwner(dirname(snapshotsDir)) : undefined;
 const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir, keychainOwner);
+const previewLogins = new PreviewLogins(pluginsCtx.secrets.store, dirname(snapshotsDir));
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
@@ -656,6 +658,14 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (body.check === true) return json(await checkTarget(body.target, connect));
     const r = await startPreview(body.target, resolve(body.path), req.headers.get("origin") ?? url.origin, connect);
     return json(r, "error" in r ? 400 : 200);
+  }
+
+  // saved logins for the live preview's pages (scanner/src/previewLogins.ts). Same as the Vite plugin.
+  if (path === "/api/preview-logins") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    const r = await previewLoginsApi(previewLogins, await req.json().catch(() => undefined));
+    return json(r.body, r.status);
   }
 
   // the Terminal tab's shells (scanner/src/terminal.ts). Same as the Vite plugin.
@@ -1304,7 +1314,7 @@ process.stdin.on("data", (d) => {
   // quitting for an update: the sign-ins go to the new build first (main.cjs waits for the answer, then quits)
   if (String(d).includes("hand-over") && keychainOwner && values.app) {
     const dataDir = dirname(snapshotsDir);
-    void handOver(pluginsCtx.secrets, keychainOwner, join(dataDir, "update", "staged", "Pervidere.app", "Contents", "Resources", "pervidere-server"), dataDir)
+    void handOver([pluginsCtx.secrets, previewLogins], keychainOwner, join(dataDir, "update", "staged", "Pervidere.app", "Contents", "Resources", "pervidere-server"), dataDir)
       .then((n) => log(`update: ${n} sign-in(s) handed to the new version`))
       .catch((e) => log(`update: sign-ins not handed over: ${(e as Error).message}`))
       .finally(() => console.log("PERVIDERE_HANDED_OVER"));

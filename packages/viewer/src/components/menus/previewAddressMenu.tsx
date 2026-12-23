@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
-import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
+import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconKey, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
 import { type FrameSize, frameViewport, phoneById, phonesByBrand, type PreviewAddress } from "../../lib/previewAddress.ts";
 import { groups } from "./elementMenu.tsx";
 
@@ -45,6 +45,8 @@ export interface AddressMenuContext extends FrameMenuContext {
   editAddress: (a?: PreviewAddress) => void;
   duplicate: (a: PreviewAddress) => void;
   remove: (a: PreviewAddress) => void;
+  /** The saved logins' menu (previewLoginMenu.tsx). */
+  logins: MenuEntry[];
 }
 
 const SIZE_ICON: Record<FrameSize, ReactNode> = { fit: <IconMonitor size={14} />, phone: <IconPhone size={14} />, responsive: <IconResponsive size={14} /> };
@@ -144,6 +146,8 @@ function switchGroup(c: AddressMenuContext, current?: PreviewAddress): MenuEntry
   return [{ type: "submenu", value: "switch", label: "Switch to", icon: <IconTag size={14} />, entries: others.map((a) => ({ type: "item", value: `switch-${a.id}`, label: a.name, hint: a.url.replace(/^https?:\/\//, ""), onSelect: () => c.pick(a) })) }];
 }
 
+const loginsEntry = (c: AddressMenuContext): MenuEntry => ({ type: "submenu", value: "logins", label: "Logins", icon: <IconKey size={14} />, entries: c.logins });
+
 /** The address field (and the bar around it). */
 export function addressFieldMenu(c: AddressMenuContext): MenuEntry[] {
   return groups(
@@ -158,6 +162,7 @@ export function addressFieldMenu(c: AddressMenuContext): MenuEntry[] {
         ? { type: "item", value: "edit-address", label: `Edit “${c.address.name}”…`, icon: <IconTag size={14} />, onSelect: () => c.editAddress(c.address) }
         : { type: "item", value: "save-address", label: "Save as a named address…", icon: <IconPlus size={14} />, onSelect: () => c.editAddress() },
       { type: "submenu", value: "size", label: "Size", icon: SIZE_ICON[c.size], entries: sizeEntries(c) },
+      loginsEntry(c),
     ],
     copyGroup(c),
     [{ type: "item", value: "clear", label: "Clear cookies and storage", icon: <IconCookie size={14} />, disabled: !c.connected, onSelect: c.clear }],
@@ -212,6 +217,7 @@ export function moreMenu(c: AddressMenuContext): MenuEntry[] {
       c.address
         ? { type: "item", value: "edit-address", label: `Edit “${c.address.name}”…`, icon: <IconTag size={14} />, onSelect: () => c.editAddress(c.address) }
         : { type: "item", value: "save-address", label: "Save as a named address…", icon: <IconPlus size={14} />, onSelect: () => c.editAddress() },
+      loginsEntry(c),
     ],
     [{ type: "item", value: "copy-url", label: "Copy address", icon: <IconCopy size={14} />, onSelect: () => c.copy(c.url, "the address") }],
   );

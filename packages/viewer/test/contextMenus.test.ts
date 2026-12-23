@@ -12,6 +12,8 @@ import type { AgentItem } from "../src/lib/agent.ts";
 import { currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { newLoop } from "../src/lib/loopGraph.ts";
 import { useExplorer } from "../src/store.ts";
+import { loginMenu } from "../src/components/menus/previewLoginMenu.tsx";
+import { filledNotice, onlyLogin } from "../src/lib/previewLogins.ts";
 import { type AddressMenuContext, addressChipMenu, addressFieldMenu, moreMenu, phonePickerMenu, responsiveMenu, sizeEntries, suggestionMenu } from "../src/components/menus/previewAddressMenu.tsx";
 
 /* CLAUDE.md's standing rule: every UI surface has a right-click menu. These check what each new one holds. */
@@ -264,13 +266,35 @@ describe("Live preview address bar menus", () => {
     duplicate: (a) => calls.push(`dup:${a.id}`),
     remove: (a) => calls.push(`remove:${a.id}`),
     copy: (t) => calls.push(`copy:${t}`),
+    logins: [],
     ...over,
+  });
+
+  test("the key's menu: fill · save, edit · delete last; a click fills only this project's one login", () => {
+    calls.length = 0;
+    const own = { id: "1", username: "ada" };
+    const other = { id: "2", username: "bob", project: "shop" };
+    const c = (logins: (typeof own)[], connected = true) => loginMenu({ logins, connected, fill: (l) => calls.push(`fill:${l.id}`), edit: (l) => calls.push(`edit:${l?.id ?? "new"}`), remove: (l) => calls.push(`remove:${l.id}`) });
+    expect(labels(c([]))).toEqual(["Save a login…"]);
+    const es = c([own, other]);
+    expect(labels(es)).toEqual(["Fill in ada", "Fill in bob", "|", "Save a login…", "Edit", "|", "Delete"]);
+    expect(item(es, "fill-2")?.hint).toBe("shop");
+    item(es, "fill-1")!.onSelect();
+    item(es, "login-new")!.onSelect();
+    item(sub(es, "login-edit"), "edit-2")!.onSelect();
+    item(sub(es, "login-delete"), "delete-1")!.onSelect();
+    expect(calls).toEqual(["fill:1", "edit:new", "edit:2", "remove:1"]);
+    expect(item(c([own], false), "fill-1")?.disabled).toBe(true);
+    expect([onlyLogin([own])?.id, onlyLogin([other]), onlyLogin([own, other]), onlyLogin([])]).toEqual(["1", undefined, undefined, undefined]);
+    expect(filledNotice({ username: true, password: true })).toBeUndefined();
+    expect(filledNotice({ username: false, password: false })).toBe("There's no sign-in form on this page.");
+    expect(filledNotice(undefined)).toStartWith("The page didn't answer.");
   });
 
   test("the field: reload · switch · edit, the address, size · copy · clear last", () => {
     calls.length = 0;
     const es = addressFieldMenu(ctx());
-    expect(labels(es)).toEqual(["Reload", "Hard reload", "|", "Switch to", "|", "Edit address", "Edit “PL”…", "Size", "|", "Copy", "|", "Clear cookies and storage"]);
+    expect(labels(es)).toEqual(["Reload", "Hard reload", "|", "Switch to", "|", "Edit address", "Edit “PL”…", "Size", "Logins", "|", "Copy", "|", "Clear cookies and storage"]);
     expect(labels(sub(es, "switch"))).toEqual(["CZ"]);
     expect(labels(sub(es, "copy"))).toEqual(["Address", "Path", "Dev server"]);
     item(sub(es, "copy"), "copy-origin")!.onSelect();
@@ -311,7 +335,7 @@ describe("Live preview address bar menus", () => {
     // fit: nothing to turn; landscape: the hints turn too
     expect(item(sizeEntries(ctx()), "rotate")?.disabled).toBe(true);
     expect(item(sub(sizeEntries(ctx({ size: "phone", landscape: true })), "size-phone"), "phone-iphone-16")?.hint).toBe("852 × 393");
-    expect(labels(moreMenu(ctx()))).toEqual(["Hard reload", "Clear cookies and storage", "|", "Fit the pane", "Phone", "Responsive (768 × 1024)", "Turn to landscape", "|", "Edit “PL”…", "|", "Copy address"]);
+    expect(labels(moreMenu(ctx()))).toEqual(["Hard reload", "Clear cookies and storage", "|", "Fit the pane", "Phone", "Responsive (768 × 1024)", "Turn to landscape", "|", "Edit “PL”…", "Logins", "|", "Copy address"]);
   });
 
   test("the phone picker: phones · turn · copy the size", () => {

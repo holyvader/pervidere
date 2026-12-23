@@ -1,4 +1,11 @@
 /* The Code view (CodeView.tsx): tabs (the render tree's tab bar), the path, the code, usages under it. */
+/* what this file's rules (and the canvas's) name: the results also show in the bottom panel and the side panel, outside a view */
+:root {
+  --sel: var(--chakra-colors-selection-solid);
+  --fg: var(--chakra-colors-fg);
+  --fg-muted: var(--chakra-colors-fg-muted);
+  --fg-subtle: var(--chakra-colors-fg-subtle);
+}
 .pv-codev { --pv-codev-text: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); }
 .pv-codev__tab-name { font-weight: 500; }
 /* the preview tab (VS Code's): the next click in a list takes its place */
@@ -46,17 +53,32 @@
 /* usages / declarations: a panel under the code */
 .pv-codev__results { display: flex; flex-direction: column; height: 38%; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; }
 .pv-codev__results-bar { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
-.pv-codev__results-bar code { font-family: var(--chakra-fonts-mono); }
+.pv-codev__results-bar code { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-accent-fg); }
 .pv-codev__results-count { color: var(--fg-subtle); font-size: calc(12px * var(--pv-text-scale, 1)); }
 .pv-codev__results-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; }
-.pv-codev__group-file { padding: 6px 14px 2px; font: 600 calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-codev__group-file { display: flex; align-items: center; gap: 6px; padding: 6px 14px 2px; cursor: pointer; font: 600 calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-codev__group-file:hover { background: var(--chakra-colors-bg-muted); }
+.pv-codev__group-name { color: var(--chakra-colors-accent-fg); flex-shrink: 0; }
+.pv-codev__group-file .pv-codev__tab-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-codev__group-count { flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); font: 500 calc(10.5px * var(--pv-text-scale, 1))/1.5 var(--chakra-fonts-mono); }
+/* a file's icon, coloured by its type (the syntax and element colours a theme sets) */
+.pv-ficon { display: inline-flex; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); }
+.pv-ficon[data-type="script"] { color: var(--chakra-colors-kind-function-fg); }
+.pv-ficon[data-type="jsx"] { color: var(--chakra-colors-kind-component-fg); }
+.pv-ficon[data-type="style"] { color: var(--chakra-colors-kind-hook-fg); }
+.pv-ficon[data-type="json"] { color: var(--chakra-colors-syntax-literal); }
+.pv-ficon[data-type="test"] { color: var(--chakra-colors-tests-passed-fg); }
 .pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 1px 14px 1px 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); }
 .pv-codev__hit:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__hit:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1.5px; }
 .pv-codev__hit:disabled { cursor: default; opacity: 0.7; }
 .pv-codev__hit-no { color: var(--fg-subtle); min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .pv-codev__hit-text { flex: 1; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.pv-codev__hit-text mark { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); color: inherit; border-radius: 2px; font-weight: 600; }
+.pv-codev__hit-text mark { background: var(--chakra-colors-selection-row-bg); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px var(--chakra-colors-selection-related); font-weight: 600; }
+/* a problem: its line number says how bad it is, the types and names it quotes stand out */
+.pv-codev__hit[data-severity="error"] .pv-codev__hit-no { color: var(--chakra-colors-diff-removed-fg); }
+.pv-codev__hit[data-severity="warning"] .pv-codev__hit-no { color: var(--chakra-colors-diff-changed-fg); }
+.pv-codev__hit-quote { color: var(--chakra-colors-syntax-type); }
 .pv-codev__hit-role { font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-body); color: var(--fg-subtle); padding: 2px 6px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 
 /* a name's hover: type and docs */

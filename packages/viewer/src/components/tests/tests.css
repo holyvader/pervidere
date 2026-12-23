@@ -48,6 +48,9 @@
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
 }
+.pv-tests__chip[data-st="failed"][data-some] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-tests__chip[data-st="passed"][data-some] { color: var(--chakra-colors-tests-passed-fg); }
+.pv-tests__chip[data-st="skipped"][data-some] { color: var(--chakra-colors-tests-skipped-fg); }
 .pv-tests__chip[aria-pressed="true"][data-st="failed"] { outline: 1px solid var(--chakra-colors-tests-failed-fg); color: var(--chakra-colors-fg); }
 .pv-tests__chip[aria-pressed="true"][data-st="passed"] { outline: 1px solid var(--chakra-colors-tests-passed-fg); color: var(--chakra-colors-fg); }
 .pv-tests__chip[aria-pressed="true"] { outline: 1px solid var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg); }

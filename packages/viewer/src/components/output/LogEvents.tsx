@@ -117,7 +117,7 @@ function Head({ e, root }: { e: LogEvent; root?: string }): ReactNode {
   switch (e.kind) {
     case "text":
       return (
-        <span className={`pv-log__text pv-log__text--${e.level}`}>
+        <span className={`pv-log__text pv-log__text--${e.level}`} data-command={e.raw.startsWith("$ ") || undefined}>
           <LinkText text={e.raw} />
         </span>
       );

@@ -13,9 +13,9 @@ export function Watermark({ rows, children }: { rows: [label: ReactNode, keys?: 
       <BrandMark size={96} />
       <dl className="pv-watermark__rows">
         {rows.map(([label, keys], i) => (
-          <div key={i} className="pv-watermark__row">
+          <div key={i} className="pv-watermark__row" data-alone={!keys || undefined}>
             <dt>{label}</dt>
-            <dd>{keys && keys.split(" ").map((k) => <kbd key={k}>{k}</kbd>)}</dd>
+            {keys && <dd>{keys.split(" ").map((k) => <kbd key={k}>{k}</kbd>)}</dd>}
           </div>
         ))}
       </dl>

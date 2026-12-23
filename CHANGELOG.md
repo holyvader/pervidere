@@ -12,6 +12,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.4
+- New: Claude's built-in commands work in the chat
+  Type / to see them above your skills: /clear, /compact, /context, /usage, /model, /resume and more.
+  /clear starts a new conversation at once and keeps the old one in History.
+- Better: Search, Usages and Problems have colours
+  The lines found are coloured like in the editor, and file names, icons, folders and counts stand apart.
+  Scripts and Tests got some colour too.
+- Fixed: The shortcuts on an empty editor, diagram and preview are centred under the logo
 - Better: The bar with Claude's changes is gone, and changes are always marked
   The diagram, the trees and Details always show what was added, changed or removed, so there is no Off any more.
   The diagram has an Outline picker like Live preview's: "Changed + diff" shows the changed lines on hover.

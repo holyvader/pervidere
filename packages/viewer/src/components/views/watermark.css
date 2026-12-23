@@ -1,9 +1,12 @@
 /* Watermark.tsx: an empty editor's mark and keys (VS Code's). */
 .pv-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; user-select: none; }
 .pv-watermark > svg { opacity: 0.35; }
-.pv-watermark__rows { display: grid; gap: 8px; margin: 0; }
-.pv-watermark__row { display: grid; grid-template-columns: minmax(180px, auto) auto; gap: 14px; align-items: center; color: var(--chakra-colors-fg-subtle); font-size: calc(13px * var(--pv-text-scale, 1)); }
-.pv-watermark__row dt { text-align: right; }
-.pv-watermark__row dd { display: flex; gap: 4px; margin: 0; }
+/* one block, centred under the mark: the labels start at its left edge, the keys end at its right one */
+.pv-watermark__rows { display: grid; grid-template-columns: auto auto; gap: 8px 32px; margin: 0; max-width: calc(100% - 24px); }
+.pv-watermark__row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; color: var(--chakra-colors-fg-subtle); font-size: calc(13px * var(--pv-text-scale, 1)); }
+.pv-watermark__row dt { text-align: left; }
+/* a row without keys: a line in the middle */
+.pv-watermark__row[data-alone] dt { grid-column: 1 / -1; text-align: center; }
+.pv-watermark__row dd { display: flex; justify-content: flex-end; gap: 4px; margin: 0; }
 .pv-watermark__row kbd { min-width: 20px; padding: 1px 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 calc(11.5px * var(--pv-text-scale, 1))/18px var(--chakra-fonts-mono); text-align: center; }
 .pv-watermark > :not(svg, dl) { pointer-events: all; }

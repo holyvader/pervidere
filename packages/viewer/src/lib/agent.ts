@@ -11,6 +11,7 @@ import { type AgentRef, refsOf, SELECTION_MAX, selectionKey, selectionRefs, with
 import type { ContractsItem, SentContracts } from "./contractsTurn.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
+import { isReport } from "./slashCommands.ts";
 import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TICK_MS, userBusy } from "./followClaude.ts";
 
 /**
@@ -422,6 +423,13 @@ const timed = (before: Conversation, after: Conversation, at = Date.now()): Conv
 };
 
 /** A conversation after one event (pure: the store and the tests use it). */
+/** Says that the conversation was summarised. */
+function compactedNote(e: Extract<AgentEvent, { type: "compacted" }>): string {
+  const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+  const size = e.before && e.after ? ` from ${k(e.before)} to ${k(e.after)} tokens` : e.before ? ` (it had ${k(e.before)} tokens)` : "";
+  return `${e.auto ? "The conversation got long, so Claude summarised it" : "Conversation summarised"}${size}. Claude goes on from the summary.`;
+}
+
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
   const update = <K extends AgentItem["kind"]>(kind: K, id: string, patch: Partial<Extract<AgentItem, { kind: K }>>) => ({
     ...c,
@@ -434,6 +442,8 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return { ...c, draft: c.draft + e.text };
     case "text":
       return { ...c, draft: "", items: [...c.items, { kind: "text", text: e.text }] };
+    case "compacted":
+      return { ...c, items: [...c.items, { kind: "note", text: compactedNote(e) }] };
     case "tool":
       return { ...c, items: [...c.items, { kind: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" }] };
     case "tool_result":
@@ -912,6 +922,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     const follow = main && !isComparison(snapshot) && !snapshot.commit;
     const turn = new AbortController();
     const engine = over.engine ?? engineOf(cur())!;
+    // one of Claude Code's own reports (/context, /compact…) goes alone: what's attached waits for the next message
+    const report = engine === "claude" && isReport(text);
     turns.set(tk, turn);
     turnEngines.set(tk, engine);
     // what's attached, then what's selected on the diagram (unless left out), each once (the panel's thread only)
@@ -919,8 +931,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     const onScreen = !over.target || (shown?.root === key.root && shown.thread === key.thread);
     const selection = useExplorer.getState().selection;
     const selected = !onScreen || get().selectionOff === selectionKey(selection) ? [] : selectionRefs(snapshot, selection, get().refs).slice(0, SELECTION_MAX);
-    const refs = onScreen ? [...get().refs, ...selected] : [];
-    const files = over.files ?? (onScreen ? get().files : []);
+    const refs = onScreen && !report ? [...get().refs, ...selected] : [];
+    const files = over.files ?? (onScreen && !report ? get().files : []);
     const mode = modeFor(over.mode ?? get().mode, engine);
     // agents, skills and effort are Claude Code's own
     const isClaude = engine === "claude";
@@ -933,7 +945,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const ai = threadHooks.settings(key.root);
     const model = isClaude ? (over.model ?? (get().modelChoice || ai.model || undefined)) : useAssistants.getState().model[engine] || undefined;
     const skillsOff = isClaude ? sendableSkillsOff(get().skillsOff) : [];
-    if (onScreen) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
+    if (onScreen && !report) set({ refs: [], selectionOff: undefined, revising: false, ...(over.files ? {} : { files: [] }) });
     apply((s) => ({ running: true, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
@@ -969,7 +981,7 @@ export const useAgent = create<AgentState>((set, get) => ({
         turn.signal,
       );
     try {
-      const guard = await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
+      const guard = report ? undefined : await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
       if (guard?.sent) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
       await turnOnce(`${withRefs(text || FILES_ONLY_PROMPT, refs)}${guard?.add ? `\n\n${guard.add}` : ""}`, resume, files);
       guard?.delivered(cur().sessionId);

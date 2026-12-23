@@ -82,6 +82,15 @@ const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 /** …and the CSS that styles them (codePreview.ts adds it to the page once). */
 export const highlightClassesCss = `${GROUPS.map((g) => `.pv-hl-${g.name} { ${Object.entries(g.style).map(([k, v]) => `${kebab(k)}: ${v};`).join(" ")} }`).join("\n")}\n${structureCss}`;
 
+/** Adds that CSS to the page, once. */
+export function addHighlightCss() {
+  if (document.getElementById("pv-hl-classes")) return;
+  const style = document.createElement("style");
+  style.id = "pv-hl-classes";
+  style.textContent = highlightClassesCss;
+  document.head.appendChild(style);
+}
+
 /** The language of a file by its extension: TypeScript / JavaScript (JSX where it can be), JSON, CSS, SCSS / Sass, LESS, else a plugin's. */
 export function language(file: string): LanguageSupport | Extension {
   const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();

@@ -241,6 +241,12 @@ describe("the conversation kept with the project", () => {
   });
 });
 
+test("a summarised conversation says so, with its size when Claude Code tells it", () => {
+  const note = (e: Partial<Extract<AgentEvent, { type: "compacted" }>>) => play([{ type: "compacted", auto: false, ...e }]).items;
+  expect(note({ before: 120_000, after: 8_000 })).toEqual([{ kind: "note", text: "Conversation summarised from 120k to 8k tokens. Claude goes on from the summary." }]);
+  expect(note({ auto: true })).toEqual([{ kind: "note", text: "The conversation got long, so Claude summarised it. Claude goes on from the summary." }]);
+});
+
 describe("reduceAgent: plans and tasks (F7, F8)", () => {
   const user = { kind: "user" as const, text: "plan it" };
   const result = { type: "result" as const, ok: false, text: "denied", sessionId: "s", turns: 1, costUsd: 0.01, ms: 10 };

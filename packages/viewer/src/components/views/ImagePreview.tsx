@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
+import { useDiskVersion } from "../../lib/diskFiles.ts";
 import { rawFileUrl } from "../../lib/markdownPreview.ts";
 import { useLiveText } from "../../lib/liveText.ts";
 import "./imagePreview.css";
@@ -55,10 +56,11 @@ function Picture({ url, file, size, error }: { url?: string; file: string; size?
 
 /**
  * An image file (png, jpg, gif, webp…) opened in the Code view: the picture, not its bytes. Read
- * again after files are written here, and with each snapshot (the file may have changed).
+ * again after files are written here, when it changes on disk, and with each snapshot.
  */
 export function ImagePreview({ root, file, sha, version }: { root: string; file: string; sha: string; version?: unknown }) {
   const written = useCodeEditor((s) => s.written);
+  const disk = useDiskVersion(root, file, sha);
   const [got, setGot] = useState<{ key: string; url?: string; size?: number; error?: string }>();
   const key = `${root}|${file}|${sha}`;
   useEffect(() => {
@@ -77,7 +79,7 @@ export function ImagePreview({ root, file, sha, version }: { root: string; file:
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [root, file, sha, key, written, version]);
+  }, [root, file, sha, key, written, version, disk]);
   const now = got?.key === key ? got : undefined;
   return <Picture url={now?.url} file={file} size={now?.size} error={now?.error} />;
 }

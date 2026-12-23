@@ -121,10 +121,14 @@ export const turnRunning = (root: string, thread: string) => {
   return false;
 };
 const within = (a: string, b: string) => a === b || b.startsWith(a.endsWith("/") ? a : `${a}/`);
-/** Whether any turn runs in `dir` (or a folder inside it, or one it's inside): any thread, on screen or not (S5). */
-export function turnWorkingIn(dir: string): boolean {
+/**
+ * Whether a turn of Main runs in `dir` (or a folder inside it, or one it's inside), its conversation on
+ * screen or not (S5). Only Main's turns send `refresh` events: another thread's never read the project again.
+ */
+export function mainWorkingIn(dir: string): boolean {
   for (const k of turns.keys()) {
     const [root, thread] = k.split("\n") as [string, string];
+    if (thread !== "main") continue;
     const cwd = threadHooks.cwdOf(root, thread);
     if (within(cwd, dir) || within(dir, cwd)) return true;
   }
@@ -1350,26 +1354,29 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
   return { ...outcome, lastText };
 }
 
+/** The conversation on screen is Main's, and works (a flow between two turns too). */
+const mainShownWorking = () => useAgent.getState().running && (threadHooks.key()?.thread ?? "main") === "main";
+
 /**
  * The user's own edits while Claude's changes are on screen and no turn runs (lib/watch.ts): the
  * server reads the open snapshot again, with Claude's changes since the conversation's baseline still
  * on it. "plain": there is nothing to compare with (no baseline, or the server lost it), so the caller
- * reads the project plainly; "done": shown, or nothing to do now (a turn or a scan covers it).
+ * reads the project plainly; "busy": a turn or a scan is on, ask again after it; "done": shown, or
+ * nothing to do now.
  */
-export async function refreshClaudeChanges(): Promise<"done" | "plain"> {
-  const { baseline, running, discarding } = useAgent.getState();
+export async function refreshClaudeChanges(): Promise<"done" | "plain" | "busy"> {
+  const { baseline, discarding } = useAgent.getState();
   const { snapshot, snapshotName } = useExplorer.getState();
-  if (running || discarding) return "done";
+  if (mainShownWorking() || discarding) return "busy";
   if (!baseline || !snapshot?.diff?.session || !snapshot.rootDir || !snapshotName) return "plain";
   try {
     const res = await fetch("/api/agent/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: snapshot.rootDir, baseline: baseline.id, snapshot: snapshotName }) });
-    // a turn or a project being opened: their own reads bring the edits
-    if (res.status === 409) return "done";
+    if (res.status === 409) return "busy";
     const data = (await res.json().catch(() => ({}))) as { file?: string; diff?: NonNullable<Extract<AgentEvent, { type: "refresh" }>["diff"]> };
     if (!res.ok || !data.file || !data.diff) return "plain";
     // a turn or another conversation started meanwhile: its refreshes are newer
     const now = useAgent.getState();
-    if (now.running || now.baseline?.id !== baseline.id) return "done";
+    if (mainShownWorking() || now.baseline?.id !== baseline.id) return "done";
     await followRefresh({ type: "refresh", file: data.file, files: [], typed: true, ms: 0, nodeCount: 0, diff: data.diff });
     return "done";
   } catch {

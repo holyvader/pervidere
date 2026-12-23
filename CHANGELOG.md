@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.21
+- Fixed: Open files follow the disk
+  A file changed by Claude, a script, git or another editor shows its new text at once: code, Markdown, styles, tests, images and diffs, while Claude is still working too.
+  The render and call trees also follow Claude's work in threads. Your unsaved changes are never replaced.
+
 ## 0.8.20
 - New: Resize the Routes and Libraries sections
   Drag the top edge of a section in the Explorer to give it more or less room. Double-click the edge to reset. The heights are remembered, and the sections in Changes work the same way.

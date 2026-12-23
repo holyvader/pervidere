@@ -7,6 +7,7 @@ import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import type { DraftComment, LineComment } from "../../lib/review.ts";
 import type { ChangesScope } from "../../lib/allChanges.ts";
 import { fetchSource } from "../../lib/api.ts";
+import { useDiskVersion } from "../../lib/diskFiles.ts";
 import { type DiffLine, diffLines, foldUnchanged } from "../../lib/lineDiff.ts";
 import { type NodeDiff, useColoured } from "../../lib/nodeDiff.ts";
 import { plural } from "../../lib/text.ts";
@@ -156,22 +157,25 @@ export function ChangesCode({
 function PlainFile({ rootDir, head, path, focused, element, onPick }: { rootDir: string; head: string; path: string; focused: boolean; element?: GraphNode; onPick: () => void }) {
   const [opened, setOpened] = useState(false);
   const open = opened || focused;
-  const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
+  const disk = useDiskVersion(rootDir, path, head);
+  // (`disk`: the version read, so a change on disk reads it again)
+  const [state, setState] = useState<{ diff?: NodeDiff; error?: string; disk: number }>();
+  const read = state?.disk === disk;
   useEffect(() => {
-    if (!open || state) return;
+    if (!open || read) return;
     let live = true;
     fetchSource(rootDir, head, path)
       .then((r) => {
         if (!live) return;
-        if (r.missing || r.binary) return setState({ error: r.binary ? "Not a text file." : "Not in this commit." });
+        if (r.missing || r.binary) return setState({ disk, error: r.binary ? "Not a text file." : "Not in this commit." });
         const lines = diffLines(split(r.text), split(r.text));
-        setState({ diff: { lines, before: r.text, after: r.text, added: 0, removed: 0 } });
+        setState({ disk, diff: { lines, before: r.text, after: r.text, added: 0, removed: 0 } });
       })
-      .catch((e: Error) => live && setState({ error: e.message }));
+      .catch((e: Error) => live && setState({ disk, error: e.message }));
     return () => {
       live = false;
     };
-  }, [open, state, rootDir, head, path]);
+  }, [open, read, disk, rootDir, head, path]);
   const coloured = useColoured(state?.diff);
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const from = element?.loc?.line;
@@ -229,6 +233,7 @@ function markedRows(lines: DiffLine[], element?: GraphNode, goneLine?: number): 
 function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; onPick: () => void }) {
   const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
   const [showAll, setShowAll] = useState(false);
+  const disk = useDiskVersion(rootDir, f.path, head);
   useEffect(() => {
     let live = true;
     loadFileDiff(rootDir, sha, f, head)
@@ -237,7 +242,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
     return () => {
       live = false;
     };
-  }, [rootDir, sha, head, f]);
+  }, [rootDir, sha, head, f, disk]);
   const coloured = useColoured(state?.diff);
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const marked = useMemo(() => markedRows(lines, element, goneLine), [lines, element, goneLine]);

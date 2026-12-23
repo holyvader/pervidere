@@ -736,7 +736,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     return json(r, "error" in r ? 400 : 200);
   }
   // A project's changes a scan would read differently (scanner/src/watch.ts), as NDJSON: the viewer
-  // re-reads it quietly. Same route as the Vite plugin.
+  // re-reads it quietly; and every file written (`disk`), for what's open. Same route as the Vite plugin.
   if (path === "/api/watch") {
     const q = url.searchParams.get("path");
     if (!q || !existsSync(resolve(q))) return json({ error: `Path not found: ${q ?? "(empty)"}` }, 400);
@@ -759,7 +759,7 @@ async function api(req: Request, url: URL): Promise<Response> {
           }
         };
         try {
-          stop = followProject(root, (files) => send({ type: "changed", files }), { onError: (e) => log(`watch: ${e.message}`) });
+          stop = followProject(root, (files) => send({ type: "changed", files }), { onDisk: (files) => send({ type: "disk", files }), onError: (e) => log(`watch: ${e.message}`) });
         } catch (e) {
           send({ type: "error", message: (e as Error).message });
           controller.close();
@@ -1136,7 +1136,8 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (typeof body.path !== "string" || typeof body.baseline !== "string") return json({ error: "path and baseline are required" }, 400);
     const snapshot = parseDiscardSnapshot(body.snapshot);
     if (!snapshot || typeof snapshot === "object") return json(snapshot ?? { error: "snapshot is required" }, 400);
-    if (agentRunning(body.path)) return json({ error: "Claude is working: its own refreshes follow the project" }, 409);
+    // (only Main's turns send refreshes: another thread's don't stand in the way)
+    if (threadRunning(body.path, "main")) return json({ error: "Claude is working: its own refreshes follow the project" }, 409);
     if (scanning) return json({ error: "A project is opening: try again when it's open" }, 409);
     const baseline = getBaseline(body.baseline, resolve(body.path));
     if (!baseline) return json({ error: "That conversation's starting point is gone (the app restarted)" }, 404);

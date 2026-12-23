@@ -149,7 +149,7 @@ describe("conversations are saved in every path (B1)", () => {
     expect(useAgent.getState().items.filter((it) => it.kind === "loop").length).toBeGreaterThan(1);
   });
 
-  test("the file watcher holds back while any thread works in the folder, not only the one shown (S5)", async () => {
+  test("the file watcher holds back while Main works in the folder, not only when it's the one shown (S5)", async () => {
     turnDelay = 300;
     selectThread("abcd1234");
     await wait(50);
@@ -161,6 +161,14 @@ describe("conversations are saved in every path (B1)", () => {
     expect(claudeWorking("/elsewhere")).toBe(false);
     await main;
     expect(claudeWorking("/p")).toBe(false);
+  });
+
+  test("another thread's turn doesn't hold the watcher back: it has no refresh events, so nothing else would show its edits", async () => {
+    turnDelay = 200;
+    const turn = useAgent.getState().send("thread works", { target: { root: "/p", thread: "abcd1234" } });
+    await wait(80);
+    expect(claudeWorking("/p")).toBe(false);
+    await turn;
   });
 
   test("the watcher also holds back while a turn's last refresh is still being read, after its stream ended", async () => {

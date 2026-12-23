@@ -3,6 +3,11 @@ import { join } from "node:path";
 
 /** Folders a scan never reads (scanner/src/project.ts DEFAULT_EXCLUDE), and git's: changes there aren't the project's code. */
 const SKIP_DIR = /(^|[\\/])(node_modules|\.git|\.next|dist|build|out|coverage|\.explorer|\.turbo|\.cache)([\\/]|$)/;
+/**
+ * Folders whose files nobody has open: dependencies, git's own, tools' caches. Narrower than SKIP_DIR: a
+ * project may keep sources in a folder named `coverage` or `build`, and an open file there must follow the disk.
+ */
+const NOT_OPENED = /(^|[\\/])(node_modules|\.git|\.next|\.explorer|\.turbo|\.cache)([\\/]|$)/;
 /** The files a scan reads (sources, not tests / stories / declarations), and those that change how it reads them. */
 const SOURCE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
 const SKIP_FILE = /\.d\.[mc]?ts$|\.(test|spec|stories)\.|(^|[\\/])__(tests|mocks)__[\\/]/;
@@ -36,7 +41,7 @@ const NODE_ON_LINUX = process.platform === "linux" && !("Bun" in globalThis);
  * Every change under `root` (`onName`: the path relative to it, "/"-separated; null when the OS gave
  * none), with one recursive watcher, or (`perFolder`, by default where the recursive one loses files)
  * one watcher per folder — a folder's watcher reports its files whatever file is there now — skipping
- * the folders a scan never reads, and adding the folders made later. Returns the function that stops it.
+ * dependencies, git's folder and caches, and adding the folders made later. Returns the function that stops it.
  */
 export function watchTree(root: string, onName: (rel: string | null) => void, opts: { perFolder?: boolean; onError?: (e: Error) => void } = {}): () => void {
   if (!(opts.perFolder ?? NODE_ON_LINUX)) {
@@ -53,7 +58,7 @@ export function watchTree(root: string, onName: (rel: string | null) => void, op
       }
   };
   const add = (rel: string) => {
-    if (watchers.has(rel) || (rel && SKIP_DIR.test(rel))) return;
+    if (watchers.has(rel) || (rel && NOT_OPENED.test(rel))) return;
     const abs = rel ? join(root, rel) : root;
     let w: FSWatcher;
     try {
@@ -103,6 +108,42 @@ export interface WatchOptions {
   perFolder?: boolean;
   /** Which changed paths count (default `affectsScan`; watch mode's `affectsTests`). */
   accept?: (rel: string) => boolean;
+  /**
+   * Every file written in the project, whatever it is (Markdown, JSON, styles, tests), sooner than
+   * `onChange`: what's open in the viewer is read again. `["*"]`: too many to name, or no name given.
+   */
+  onDisk?: (files: string[]) => void;
+}
+
+/** `onDisk` waits this long for quiet, at most this long while changes keep coming, and names this many files. */
+const DISK_QUIET_MS = 100;
+const DISK_MAX_WAIT_MS = 500;
+const DISK_MAX_FILES = 500;
+
+/** Collects changed paths; `report` gets them once it has been quiet for `quietMs`, or `maxWaitMs` after the first. */
+function batcher(quietMs: number, maxWaitMs: number, report: (files: string[]) => void) {
+  const pending = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let since = 0;
+  const flush = () => {
+    since = 0;
+    const files = [...pending];
+    pending.clear();
+    if (files.length) report(files);
+  };
+  return {
+    add(rel: string) {
+      pending.add(rel);
+      if (!since) since = Date.now();
+      clearTimeout(timer);
+      // a steady stream of changes (a long checkout): reported at least every `maxWaitMs`
+      timer = setTimeout(flush, Date.now() - since >= maxWaitMs ? 0 : quietMs);
+    },
+    stop() {
+      clearTimeout(timer);
+      pending.clear();
+    },
+  };
 }
 
 /**
@@ -113,35 +154,19 @@ export interface WatchOptions {
  * Returns a function that stops watching.
  */
 export function watchProject(root: string, onChange: (files: string[]) => void, opts: WatchOptions = {}): () => void {
-  const quietMs = opts.quietMs ?? 400;
-  const maxWaitMs = opts.maxWaitMs ?? 3000;
   const accept = opts.accept ?? affectsScan;
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Not a folder: ${root}`);
-  const pending = new Set<string>();
-  let quiet: ReturnType<typeof setTimeout> | undefined;
-  let since = 0;
-  let closed = false;
-  const flush = () => {
-    clearTimeout(quiet);
-    quiet = undefined;
-    since = 0;
-    if (closed || !pending.size) return;
-    const files = [...pending];
-    pending.clear();
-    onChange(files);
-  };
+  const scan = batcher(opts.quietMs ?? 400, opts.maxWaitMs ?? 3000, onChange);
+  const { onDisk } = opts;
+  const disk = onDisk && batcher(DISK_QUIET_MS, DISK_MAX_WAIT_MS, (files) => onDisk(files.length > DISK_MAX_FILES || files.includes("*") ? ["*"] : files));
   let stop: () => void;
   try {
     stop = watchTree(
       root,
       (name) => {
         const rel = name ?? "*";
-        if (rel !== "*" && !accept(rel)) return;
-        pending.add(rel);
-        if (!since) since = Date.now();
-        clearTimeout(quiet);
-        // a steady stream of changes (a long checkout): reported at least every `maxWaitMs`
-        quiet = setTimeout(flush, Date.now() - since >= maxWaitMs ? 0 : quietMs);
+        if (disk && !NOT_OPENED.test(rel)) disk.add(rel);
+        if (rel === "*" || accept(rel)) scan.add(rel);
       },
       { perFolder: opts.perFolder, onError: opts.onError },
     );
@@ -149,9 +174,9 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
     throw new Error(`Can't watch ${root}: ${(e as Error).message}`);
   }
   return () => {
-    closed = true;
-    clearTimeout(quiet);
     stop();
+    scan.stop();
+    disk?.stop();
   };
 }
 
@@ -159,20 +184,22 @@ export function watchProject(root: string, onChange: (files: string[]) => void, 
  * One watcher per project, shared by the viewers following it (a window and a reload, two tabs): the
  * servers' `/api/watch` streams. A project's watcher stops when its last follower goes.
  */
-const shared = new Map<string, { stop: () => void; followers: Set<(files: string[]) => void> }>();
+type Follower = { onChange: (files: string[]) => void; onDisk?: (files: string[]) => void };
+const shared = new Map<string, { stop: () => void; followers: Set<Follower> }>();
 
-export function followProject(root: string, onChange: (files: string[]) => void, opts: Omit<WatchOptions, "onError"> & { onError?: (e: Error) => void } = {}): () => void {
+export function followProject(root: string, onChange: (files: string[]) => void, opts: WatchOptions = {}): () => void {
   let entry = shared.get(root);
   if (!entry) {
-    const followers = new Set<(files: string[]) => void>();
-    const stop = watchProject(root, (files) => followers.forEach((f) => f(files)), opts);
+    const followers = new Set<Follower>();
+    const stop = watchProject(root, (files) => followers.forEach((f) => f.onChange(files)), { ...opts, onDisk: (files) => followers.forEach((f) => f.onDisk?.(files)) });
     entry = { stop, followers };
     shared.set(root, entry);
   }
-  entry.followers.add(onChange);
+  const me: Follower = { onChange, onDisk: opts.onDisk };
+  entry.followers.add(me);
   const mine = entry;
   return () => {
-    mine.followers.delete(onChange);
+    mine.followers.delete(me);
     if (!mine.followers.size && shared.get(root) === mine) {
       mine.stop();
       shared.delete(root);

@@ -465,7 +465,8 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
 
       // package.json scripts (scanner/src/scripts.ts): the same routes as the desktop app's server
       // GET /api/watch?path= → NDJSON: {type:"watching"}, then {type:"changed", files} per batch of
-      // changes a scan would read differently (scanner/src/watch.ts), {type:"ping"} to keep it open
+      // changes a scan would read differently (scanner/src/watch.ts), {type:"disk", files} per batch of any
+      // files written (what's open is read again), {type:"ping"} to keep it open
       server.middlewares.use("/api/watch", (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         const q = url.searchParams.get("path");
@@ -476,7 +477,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         res.setHeader("Cache-Control", "no-store");
         let stop: (() => void) | undefined;
         try {
-          stop = followProject(root, (files) => res.write(JSON.stringify({ type: "changed", files }) + "\n"));
+          stop = followProject(root, (files) => res.write(JSON.stringify({ type: "changed", files }) + "\n"), { onDisk: (files) => res.write(JSON.stringify({ type: "disk", files }) + "\n") });
         } catch (e) {
           return res.end(JSON.stringify({ type: "error", message: (e as Error).message }) + "\n");
         }
@@ -844,7 +845,8 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           if (typeof body.path !== "string" || typeof body.baseline !== "string") return json(res, 400, { error: "path and baseline are required" });
           const snapshot = parseDiscardSnapshot(body.snapshot);
           if (!snapshot || typeof snapshot === "object") return json(res, 400, snapshot ?? { error: "snapshot is required" });
-          if (agentRunning(body.path)) return json(res, 409, { error: "Claude is working: its own refreshes follow the project" });
+          // (only Main's turns send refreshes: another thread's don't stand in the way)
+          if (threadRunning(body.path, "main")) return json(res, 409, { error: "Claude is working: its own refreshes follow the project" });
           if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
           const baseline = getBaseline(body.baseline, resolve(body.path));
           if (!baseline) return json(res, 404, { error: "That conversation's starting point is gone (the server restarted)" });

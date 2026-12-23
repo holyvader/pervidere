@@ -47,6 +47,7 @@ import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtension
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
 import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
+import { useDiskVersion } from "../../lib/diskFiles.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
 import { DEFAULT_FORMATTER, formatterKnown, loadFormatter } from "../../lib/formatter.ts";
@@ -75,7 +76,8 @@ function remember(file: string, r: Omit<Source, "key">) {
 }
 
 /**
- * A file's text for the version on screen; read again when the project is (another snapshot). A file
+ * A file's text for the version on screen; read again when it changes on disk (lib/diskFiles.ts) and
+ * when the project is (another snapshot). A file
  * read before (a tab shown again, the next snapshot) comes from the cache at once and is read again
  * in the background: when the disk's text changed, the new one follows (the editor takes it).
  */
@@ -85,6 +87,8 @@ function useSource(snapshot: Snapshot, file: string | undefined, rev: string | u
   const written = useCodeEditor((s) => s.written);
   const key = `${snapshot.rootDir}|${sha}|${file}|${rev}|${written}`;
   const cacheKey = `${snapshot.rootDir}|${sha}|${file}`;
+  // (not in the key: the text on screen stays until the new one is read)
+  const disk = useDiskVersion(snapshot.rootDir, file, sha);
   const [state, setState] = useState<Source>();
   const cached = file ? readCache.get(cacheKey) : undefined;
   // (one object per key and cache entry: the editor's effects run on a change of it)
@@ -98,7 +102,19 @@ function useSource(snapshot: Snapshot, file: string | undefined, rev: string | u
   useEffect(() => {
     if (!file) return;
     let live = true;
-    fetchSource(snapshot.rootDir, sha, file)
+    const skey = keyOf(snapshot.rootDir, sha, file);
+    const read = async (): Promise<Awaited<ReturnType<typeof fetchSource>>> => {
+      const { base, saving } = session.bases.get(skey) ?? {};
+      const r = await fetchSource(snapshot.rootDir, sha, file);
+      // saved here meanwhile: what was read may be from before the save, and would undo it on screen
+      const now = session.bases.get(skey);
+      if (live && now && (now.saving || saving || (base !== undefined && now.base !== base))) {
+        await now.saving?.catch(() => false);
+        if (live) return read();
+      }
+      return r;
+    };
+    read()
       .then((r) => {
         const cur = shownRef.current;
         const same = !!cur && cur.key === key && !cur.error && cur.text === r.text && !!cur.truncated === !!r.truncated && !!cur.missing === !!r.missing && !!cur.binary === !!r.binary;
@@ -106,7 +122,7 @@ function useSource(snapshot: Snapshot, file: string | undefined, rev: string | u
         if (!live) return;
         // the text shown (from the cache) is the disk's, and the editor's too: kept as it is, nothing
         // redone; else the read one, which the editor takes as the disk's (saved here since, changed elsewhere)
-        const base = session.bases.get(keyOf(snapshot.rootDir, sha, file))?.base;
+        const base = session.bases.get(skey)?.base;
         setState(same && (base === undefined || base === r.text) ? cur : { key, ...r });
       })
       .catch((e: Error) => {
@@ -116,7 +132,7 @@ function useSource(snapshot: Snapshot, file: string | undefined, rev: string | u
     return () => {
       live = false;
     };
-  }, [key, cacheKey, snapshot.rootDir, sha, file]);
+  }, [key, cacheKey, snapshot.rootDir, sha, file, disk]);
   return shown;
 }
 

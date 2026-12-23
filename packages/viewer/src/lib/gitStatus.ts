@@ -2,6 +2,7 @@ import type { GitStatus } from "@pervidere/schema";
 import { create } from "zustand";
 import { isComparison } from "./diff.ts";
 import { fetchGitStatus } from "./api.ts";
+import { useDiskFiles } from "./diskFiles.ts";
 import { openCode, setTabDiff, useCodeEditor } from "./codeEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useExplorer, showCode } from "../store.ts";
@@ -88,6 +89,10 @@ export function startGitStatus(): () => void {
   const offWrites = useCodeEditor.subscribe((s, prev) => {
     if (s.written !== prev.written) void refreshGitStatus();
   });
+  // any file written on disk (a style sheet, a Markdown file: the project isn't read again for those)
+  const offDisk = useDiskFiles.subscribe((s, prev) => {
+    if (s.versions !== prev.versions) void refreshGitStatus();
+  });
   const onFocus = () => void refreshGitStatus();
   window.addEventListener("focus", onFocus);
   const timer = setInterval(() => {
@@ -96,6 +101,7 @@ export function startGitStatus(): () => void {
   return () => {
     offProject();
     offWrites();
+    offDisk();
     window.removeEventListener("focus", onFocus);
     clearInterval(timer);
   };

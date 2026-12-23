@@ -10,11 +10,11 @@ describe("old view settings read as the new model", () => {
     // the render stack (until 0.1.41) became the call tree
     expect(migrateViews({ viewMode: "stack" }).groupViews.left).toBe("calls");
   });
-  test("the diagram as the main view becomes its panel, the group shows Code", () => {
-    expect(migrateViews({ viewMode: "diagram" })).toEqual({ groupViews: { left: "code", right: "code" }, panels: { diagram: true, preview: false } });
+  test("the diagram as the main view: the group shows Code, the Diagram starts closed", () => {
+    expect(migrateViews({ viewMode: "diagram" })).toEqual({ groupViews: { left: "code", right: "code" }, panels: { diagram: false, preview: false } });
   });
-  test("nothing stored (the diagram was the default) opens the diagram panel", () => {
-    expect(migrateViews({}).panels).toEqual({ diagram: true, preview: false });
+  test("nothing stored opens no panel", () => {
+    expect(migrateViews({}).panels).toEqual({ diagram: false, preview: false });
   });
   test("the live preview, main or beside, becomes its panel", () => {
     expect(migrateViews({ viewMode: "preview" }).panels).toEqual({ diagram: false, preview: true });

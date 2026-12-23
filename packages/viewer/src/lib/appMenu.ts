@@ -28,6 +28,7 @@ import { detailsShown, useExplorer } from "../store.ts";
 import { useAppUpdate } from "./appUpdate.ts";
 import { useAttention } from "./attention.ts";
 import { openWhatsNew } from "./whatsNew.ts";
+import { closeWelcome, useWelcome, welcomeInFront } from "./welcome.ts";
 
 /*
  * The desktop app's menu bar, the page's side (spec F1–F6, owner feedback OF1 / OF2; the bar's
@@ -118,9 +119,9 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "file.save": { run: () => void saveCurrent(), enabled: (c) => c.code, keys: () => `${MOD}S` },
   "code.reopen": palette("code.reopen", { enabled: (c) => c.palette.has("code.reopen") && useCodeEditor.getState().closed.length > 0 }),
   // ⌘W: menu.cjs gives it the key and fires it from the menu (OF1); the same path as the tab's ✕
-  "file.closeTab": { run: () => activeTab() && closeTab(activeTab()!), enabled: (c) => c.code },
-  "file.closeOthers": { run: () => activeTab() && closeOtherTabs(activeTab()!), enabled: (c) => c.code && useCodeEditor.getState().tabs.length > 1 },
-  "file.closeAll": { run: closeAllTabs, enabled: (c) => c.code },
+  "file.closeTab": { run: () => (welcomeInFront() ? closeWelcome() : activeTab() && closeTab(activeTab()!)), enabled: (c) => c.code || welcomeInFront() },
+  "file.closeOthers": { run: () => activeTab() && closeOtherTabs(activeTab()!), enabled: (c) => c.code && !welcomeInFront() && useCodeEditor.getState().tabs.length > 1 },
+  "file.closeAll": { run: () => (closeWelcome(), closeAllTabs()), enabled: (c) => c.code || welcomeInFront() },
   "project.close": palette("project.close"),
   // Edit
   "edit.find": {
@@ -214,6 +215,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // Git blame (GT2): the Code view's file, its label following the toggle
   "git.blame": inRepo("git.blame", { label: (c) => (c.palette.get("git.blame")?.label === "Git: Close Annotations" ? "Close Annotations" : "Annotate with Git Blame") }),
   // Help
+  "help.welcome": palette("help.welcome"),
   "help.whatsNew": { run: () => openWhatsNew(), enabled: () => true },
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
   "help.log": { run: () => void openServerLog().catch((e: Error) => st().notify(e.message)), enabled: () => true },
@@ -274,7 +276,7 @@ function runListEntry(id: string): boolean {
 function ctxNow(): Ctx {
   const s = st();
   const project = !!s.snapshot;
-  const code = project && s.viewMode === "code" && !!useCodeEditor.getState().active;
+  const code = project && !welcomeInFront() && s.viewMode === "code" && !!useCodeEditor.getState().active;
   return { project, code, caret: code && !!session.current, palette: new Map(listCommands().map((c) => [c.id, c])) };
 }
 
@@ -382,7 +384,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate, useAttention] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate, useAttention, useWelcome] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

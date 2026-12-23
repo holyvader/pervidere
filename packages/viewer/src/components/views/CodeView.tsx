@@ -1,6 +1,6 @@
 import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
 import { TestBar } from "../tests/TestBar.tsx";
-import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
+import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
@@ -76,6 +76,11 @@ import "./codeView.css";
 import { ViewStrip } from "./ViewStrip.tsx";
 import { Watermark } from "./Watermark.tsx";
 import { showSideView } from "../../lib/sideViews.ts";
+import { checkSetup, closeWelcome, openWelcome, useWelcome, welcomeIn } from "../../lib/welcome.ts";
+import { isAway } from "../../lib/workspace.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { WelcomeView } from "../welcome/WelcomeView.tsx";
+import { welcomeTabEntries } from "../welcome/welcomeMenus.tsx";
 
 const LETTER = { added: "A", changed: "M", removed: "D" } as const;
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -144,6 +149,9 @@ export function CodeView() {
   const split = useCodeEditor((s) => !!s.other);
   const side = useCodeEditor((s) => s.side);
 
+  // the Welcome tab lives in the left group, with or without a file beside it (lib/welcome.ts)
+  const welcome = useWelcome((s) => !!snapshot && !isAway(snapshot) && !!s.tabs[snapshot.rootDir]);
+
   const root = useRef<HTMLDivElement>(null);
   // Temporary layout only. A manual toggle during the split supersedes it.
   useLayoutEffect(() => {
@@ -184,7 +192,7 @@ export function CodeView() {
   return (
     <div ref={root} className="pv-view pv-codev">
       <CodeStatus snapshot={snapshot} />
-      {active ? (
+      {active || welcome ? (
         <>
           <div className="pv-codev__main">
             <div className="pv-codev__groups" data-split={split || undefined}>
@@ -221,7 +229,11 @@ export function CodeView() {
 function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: GroupSide; focused: boolean; split: boolean }) {
   const rev = useExplorer((s) => s.snapshotName);
   const group = useCodeEditor(useShallow((s) => groupAt(s, side) ?? { tabs: [] as string[], active: undefined }));
-  const { tabs, active } = group;
+  const { tabs } = group;
+  const welcomeTabs = useWelcome((s) => s.tabs);
+  const welcome = side === "left" && !isAway(snapshot) ? welcomeIn(welcomeTabs, snapshot.rootDir, group.active) : { open: false, shown: false };
+  // the Welcome tab in front: no file shown in this group
+  const active = welcome.shown ? undefined : group.active;
   const previewTab = useCodeEditor((s) => s.preview[side]);
   const strip = useRef<HTMLDivElement>(null);
   const canBack = useCodeEditor((s) => s.past.length > 0);
@@ -316,6 +328,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
           </>
         }
       >
+          {welcome.open && <WelcomeTab root={snapshot.rootDir} shown={welcome.shown} files={tabs.length} here={here} />}
           {tabs.map((file) => {
             const id = fileIds.get(file);
             const change = id ? changeOf(snapshot, id) : undefined;
@@ -353,6 +366,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             );
           })}
       </ViewStrip>
+      {welcome.shown && <WelcomeView snapshot={snapshot} files={tabs.length} />}
       {active && (
         <>
           <div className="pv-codev__path pv-crumbs">
@@ -408,6 +422,29 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
       )}
       <ContextMenu at={tabMenu?.at ?? null} onClose={() => setTabMenu(undefined)} entries={tabMenu ? tabMenuEntries(snapshot, tabMenu.file, tabs, split) : []} />
     </section>
+  );
+}
+
+/** The Welcome tab, before the files' (lib/welcome.ts). */
+function WelcomeTab({ root, shown, files, here }: { root: string; shown: boolean; files: number; here: () => void }) {
+  const when = useWelcome((s) => s.when);
+  return (
+    <div
+      role="tab"
+      aria-selected={shown}
+      className="pv-rtree__tab"
+      data-welcome-tab=""
+      onAuxClick={(e) => e.button === 1 && (e.preventDefault(), closeWelcome(root))}
+      onContextMenu={(e) => (here(), openMenu(e, () => welcomeTabEntries({ when, files, check: () => void checkSetup(root) }), "Welcome"))}
+    >
+      <button type="button" className="pv-rtree__tab-open" title="Welcome: what this checkout needs and where to start" onClick={() => openWelcome(root)}>
+        <span aria-hidden style={{ display: "inline-flex" }}><BrandMark size={16} /></span>
+        <span className="pv-codev__tab-name">Welcome</span>
+      </button>
+      <button type="button" className="pv-rtree__tab-close pv-codev__tab-close" aria-label="Close Welcome" title="Close" onClick={() => closeWelcome(root)}>
+        <span className="pv-codev__tab-x">✕</span>
+      </button>
+    </div>
   );
 }
 
@@ -501,8 +538,10 @@ const LANGUAGES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript J
  */
 function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
   const [keymap] = useKeymap();
-  const active = useCodeEditor((s) => s.active);
   const side = useCodeEditor((s) => s.side);
+  const file = useCodeEditor((s) => s.active);
+  const behind = useWelcome((s) => side === "left" && !isAway(snapshot) && welcomeIn(s.tabs, snapshot.rootDir, file).shown);
+  const active = behind ? undefined : file;
   const view = useExplorer((s) => s.groupViews[side]);
   const line = useCodeEditor((s) => (s.active ? s.caret[s.active]?.line : undefined));
   const col = useCodeEditor((s) => (s.active ? s.caret[s.active]?.col : undefined));

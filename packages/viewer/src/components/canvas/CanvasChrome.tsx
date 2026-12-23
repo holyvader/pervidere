@@ -1,5 +1,4 @@
 import { keyHint } from "../../lib/keymap.ts";
-import { CANVAS_ADD } from "../../lib/features.ts";
 import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
@@ -100,6 +99,8 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
         </StatusText>
       </StatusSlot>
       <ToolsSlot>
+        <ToolIcon label="Add elements (Space)" icon={<IconPlus />} onClick={() => useExplorer.getState().setSearchOpen(true)} />
+        <Divider />
         <ToolIcon label={`Undo a diagram change (${keyHint("undo")})`} icon={<IconUndo />} onClick={undo} disabled={!canUndo} />
         <ToolIcon label={`Redo a diagram change (${keyHint("redo")})`} icon={<IconRedo />} onClick={redo} disabled={!canRedo} />
         <Divider />
@@ -120,7 +121,7 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
           area="diagram"
           title="Diagram keys"
           shortcuts={shortcuts}
-          note={CANVAS_ADD ? "Right-click empty space to add · Space to search." : "To add: drag files, folders or elements from the Project tree (a file or folder comes with everything inside)."}
+          note="To add: Space, drag from the Project tree (a file or folder comes with everything inside), or right-click an element anywhere and pick Add to diagram."
         />
       </StatusSlot>
     </>

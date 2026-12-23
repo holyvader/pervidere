@@ -1,3 +1,5 @@
+import { openAddElements } from "../components/picker/addElementsMenu.tsx";
+import { canWelcome, closeWelcome, openWelcome, welcomeInFront } from "./welcome.ts";
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
@@ -244,6 +246,7 @@ export function editorCommands(): Command[] {
   const s = useCodeEditor.getState();
   const st = useExplorer.getState();
   const file = s.active;
+  if (welcomeInFront()) return [{ id: "tab.close", label: "Tab: Close", run: () => closeWelcome() }];
   if (!file || !st.snapshot) return [];
   const code = st.viewMode === "code";
   const editable = checkerAnswers(st.snapshot);
@@ -324,12 +327,14 @@ export function listCommands(): Command[] {
     { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
+    ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => openWelcome() }] : []),
     { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
     ...(useAppUpdate.getState().state.supported ? [{ id: "app.checkUpdates", label: "Help: Check for Updates…", run: () => openAppUpdate() }] : []),
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
     { id: "panel.terminal", label: "View: Terminal", keys: keyHint("terminal"), run: showTerminal },
     { id: "terminal.new", label: "Terminal: New Terminal", keys: keyHint("newTerminal"), run: () => void newTerminal() },
+    ...(st.snapshot ? [{ id: "diagram.add", label: "Diagram: Add Elements…", run: openAddElements }] : []),
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
     ...aiCommands(),
     // the open projects (F1.3): the browser keeps ⌃Tab for itself, so the palette always switches

@@ -189,11 +189,11 @@ export interface UpdatesSettingActions {
 }
 
 /** A row of Settings › Updates: open what it's about · Reset to default · Copy ▸ name. */
-export function updatesSettingEntries(label: string, a: UpdatesSettingActions): MenuEntry[] {
+export function updatesSettingEntries(label: string, a: UpdatesSettingActions, section = "Updates"): MenuEntry[] {
   return [
     ...(a.open ? [{ type: "item" as const, value: "open", label: a.open.label, icon: <IconList size={I} />, onSelect: a.open.run }, sep] : []),
     { type: "item", value: "reset", label: "Reset to default", icon: <IconUndo size={I} />, disabled: !a.reset, onSelect: () => a.reset?.() },
     sep,
-    { type: "item", value: "copy-name", label: "Copy setting name", icon: <IconCopy size={I} />, onSelect: () => copyText(`Settings › Updates › ${label}`, "the setting name") },
+    { type: "item", value: "copy-name", label: "Copy setting name", icon: <IconCopy size={I} />, onSelect: () => copyText(`Settings › ${section} › ${label}`, "the setting name") },
   ];
 }

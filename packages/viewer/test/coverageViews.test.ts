@@ -236,12 +236,16 @@ describe("menus (CLAUDE.md: every surface)", () => {
     expect(elementCoverageGroup(P("src/main.tsx"))).toEqual([]);
     expect(elementCoverageGroup(P("src/lonely.ts"))).toEqual([]);
   });
-  test("the empty diagram: Coverage lens ▸ beside the minimap", () => {
-    const l = labels(paneMenuEntries({ fit: () => {}, minimap: false, setMinimap: () => {} }));
+  // something on the diagram (an empty one has a short menu of its own: addElements.test.ts)
+  const withCard = () => useExplorer.setState({ graph: { elements: [{ id: "x" }], edges: [] } as never });
+  test("the diagram's menu: Coverage lens ▸ beside the minimap", () => {
+    withCard();
+    const l = labels(paneMenuEntries({ add: () => {}, fit: () => {}, minimap: false, setMinimap: () => {} }));
     expect(l.indexOf("Coverage lens")).toBe(l.indexOf("Show minimap") + 1);
   });
-  test("the empty diagram: the diff in tooltips, only with changes marked", () => {
-    const menu = () => labels(paneMenuEntries({ fit: () => {}, minimap: false, setMinimap: () => {} }));
+  test("the diagram's menu: the diff in tooltips, only with changes marked", () => {
+    withCard();
+    const menu = () => labels(paneMenuEntries({ add: () => {}, fit: () => {}, minimap: false, setMinimap: () => {} }));
     const before = useExplorer.getState();
     expect(menu().some((x) => /diff in tooltips/.test(x))).toBe(false);
     useExplorer.setState({ snapshot: { ...before.snapshot!, diff: { nodes: {}, files: [] } as never }, diffCode: false });

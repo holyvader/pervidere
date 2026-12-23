@@ -213,7 +213,7 @@ const SKELETON = [
     key: "help",
     label: "Help",
     role: "help",
-    items: [c("help.whatsNew", "What's New"), SEP, c("help.keys", "Keyboard Shortcuts"), c("help.log", "Open Server Log"), SEP, { action: "report", label: "Report an Issue…" }, othersOnly(SEP), othersOnly(r("about"))],
+    items: [c("help.welcome", "Welcome"), c("help.whatsNew", "What's New"), SEP, c("help.keys", "Keyboard Shortcuts"), c("help.log", "Open Server Log"), SEP, { action: "report", label: "Report an Issue…" }, othersOnly(SEP), othersOnly(r("about"))],
   },
 ];
 

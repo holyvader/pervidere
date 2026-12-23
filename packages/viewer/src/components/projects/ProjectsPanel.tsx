@@ -9,7 +9,6 @@ import { openMenu } from "../menus/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
-import { ProjectDialogs } from "./ProjectDialogs.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { forget, newWorktree, rowActions, rowTip, tilde, usePanelContext } from "./panelRows.ts";
 import { RequestNumber } from "./RequestNumber.tsx";
@@ -195,7 +194,6 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           </div>
         )}
       </div>
-      <ProjectDialogs />
     </Box>
   );
 }

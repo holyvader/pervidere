@@ -1,7 +1,6 @@
-import { CANVAS_ADD } from "../../lib/features.ts";
 import { type RefObject, useEffect } from "react";
 import { isFolder } from "../../graph/drawn.ts";
-import { useExplorer } from "../../store.ts";
+import { diagramOpen, diagramShown, useExplorer } from "../../store.ts";
 
 /*
  * The diagram's keyboard: Space adds, ⌘A selects all, ⌘Z / ⇧⌘Z undo / redo, Delete removes, Esc
@@ -29,6 +28,9 @@ const noteModal = (e: KeyboardEvent) => {
 const notOurs = (e: KeyboardEvent) =>
   pressedInModal === e || !!document.querySelector(MODAL) || e.composedPath().some((n) => n instanceof Element && n.matches(OWN_KEYS));
 
+/** Space presses these: the key is theirs, not "Add elements". */
+const PRESSABLE = "button, a[href], summary, [role=button], [role=tab], [role=treeitem], [role=switch], [role=option], [role=separator]";
+
 export function useCanvasKeys(canvasRef: RefObject<HTMLElement | null>) {
   const setMenu = useExplorer.getState().openMenu;
   /*
@@ -51,15 +53,18 @@ export function useCanvasKeys(canvasRef: RefObject<HTMLElement | null>) {
       // Esc closes what's open (picker, quick add, menu) — even from inside it — else clears the selection.
       if (e.key === "Escape") {
         if (s.searchOpen || s.menu) {
-          if (s.searchOpen) s.setSearchOpen(false);
+          // (inside Add elements its own Escape decides: an open menu there closes first)
+          if (s.searchOpen && !e.composedPath().some((n) => n instanceof Element && n.matches(".pv-add"))) s.setSearchOpen(false);
           if (s.menu) setMenu(null);
         } else if (!notOurs(e)) s.select(undefined);
         return;
       }
-      if (notOurs(e)) return;
+      // closed, the diagram takes no keys (an Undo there would go unseen)
+      if (!diagramOpen(s) || notOurs(e)) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
-      if (CANVAS_ADD && e.key === " " && !mod && !e.repeat && s.snapshot) {
+      if (e.key === " " && !mod && !e.altKey && !e.repeat && s.snapshot) {
+        if (!diagramShown(s) || e.composedPath().some((n) => n instanceof Element && n.matches(PRESSABLE))) return;
         e.preventDefault();
         s.setSearchOpen(true);
       } else if (mod && key === "a" && !e.altKey) {

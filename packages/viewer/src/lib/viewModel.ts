@@ -62,15 +62,14 @@ export interface LegacyViews {
 
 /**
  * The old settings (`pervidere.viewMode`, `pervidere.beside`) read as the new model, once: a file view stays the
- * left group's view; the Diagram or the Live preview as the main view becomes its panel (the group
- * shows Code); the Live preview beside becomes its panel too (Code beside is the group itself).
+ * left group's view; the Live preview as the main view becomes its panel (the group shows Code; the
+ * Diagram always starts closed); the Live preview beside becomes its panel too (Code beside is the group itself).
  */
 export function migrateViews(old: LegacyViews): { groupViews: GroupViews; panels: Panels } {
   const mode = old.viewMode === "stack" ? "calls" : old.viewMode;
   const left: FileView = isFileView(mode) ? mode : "code";
   const panels: Panels = {
-    // (nothing stored, or a view no longer offered, read as the diagram: it was the default)
-    diagram: !isFileView(mode) && mode !== "preview",
+    diagram: false,
     preview: mode === "preview" || old.beside === "preview",
   };
   return { groupViews: { left, right: left }, panels };

@@ -24,6 +24,7 @@
     "e2e:blame": "bun e2e/blame.ts",
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:clone": "bun e2e/clone.ts",
+    "e2e:welcome": "bun e2e/welcome.ts",
     "e2e:logins": "bun e2e/previewLogins.ts",
     "e2e:lite": "bun e2e/claudeLite.ts",
     "e2e:disk": "bun e2e/diskChanges.ts",

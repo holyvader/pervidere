@@ -211,6 +211,39 @@ export interface TreeRow {
 /** Most rows rendered at once; refine the filter for more. */
 export const MAX_ROWS = 400;
 
+/** What a filter (text and kinds) says of a row. */
+export interface Matcher {
+  /** The row itself matches. */
+  hits: (n: TreeNode) => boolean;
+  /** A row hit stands for everything in it (a filter by text alone; by kind, only for itself). */
+  whole: boolean;
+}
+
+/** The filter's matcher, as `visibleRows` reads it; undefined without a filter. */
+export function matcherOf(query: string, accept?: (n: TreeNode) => boolean): Matcher | undefined {
+  const text = query.trim().toLowerCase();
+  if (!text && !accept) return undefined;
+  const textHit = (n: TreeNode) => !text || n.name.toLowerCase().includes(text) || ((n.kind !== "decl" || !!n.file) && n.path.toLowerCase().includes(text));
+  return { hits: (n) => textHit(n) && (!accept || accept(n)), whole: !accept };
+}
+
+/**
+ * The elements a row stands for when it's ticked: itself and everything it holds; under a filter only
+ * what matches (a folder of twelve files with "price" typed: the ones shown). A route is only itself:
+ * the routes under it are ticked on their own.
+ */
+export function idsUnder(n: TreeNode, m?: Matcher): string[] {
+  if (n.kind === "route") return n.id && (!m || m.hits(n)) ? [n.id] : [];
+  const hit = !m || m.hits(n);
+  if (hit && (!m || m.whole)) return [...(n.id ? [n.id] : []), ...n.children.flatMap((c) => idsUnder(c))];
+  return [...(hit && n.id ? [n.id] : []), ...n.children.flatMap((c) => idsUnder(c, m))];
+}
+
+/** How many elements (not folders or groups) a filter found. */
+export function countMatches(roots: readonly TreeNode[], m: Matcher): number {
+  return roots.reduce((sum, n) => sum + (n.id && m.hits(n) ? 1 : 0) + countMatches(n.children, m), 0);
+}
+
 /**
  * Rows to show: without a query, what the open folders reveal; with one, every match with the
  * line of folders down to it (opened). `keep` hides nodes (e.g. already drawn in quick add).

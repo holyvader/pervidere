@@ -11,7 +11,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File [Ctrl+Shift+R]","Debug Tests for This File [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+Shift+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "diagram": [
     "Pervidere ▸ ["about","Check for Updates… (off)","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
@@ -22,7 +22,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File [Ctrl+Shift+R]","Debug Tests for This File [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "keymap": "vscode",
   "none": [
@@ -34,7 +34,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 1`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File (off) [Ctrl+Shift+R]","Debug Tests for This File (off) [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log (off) [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
 }
 `;
@@ -50,7 +50,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File [Ctrl+Shift+R]","Debug Tests for This File [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+Shift+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "diagram": [
     "Pervidere ▸ ["about","Check for Updates… (off)","---","Settings… [Command+,]","Manage Plugins… (off)","---","services","---","hide","hideOthers","unhide","---","quit"]",
@@ -61,7 +61,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File [Ctrl+Shift+R]","Debug Tests for This File [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
   "keymap": "jetbrains",
   "none": [
@@ -73,7 +73,7 @@ exports[`a snapshot of the darwin bar per moment both keymaps 2`] = `
     "Run ▸ ["Run Script (off)","Stop Script (off)","Show Scripts (off)","---","Run All Tests (off)","Run All Tests with Coverage (off)","Run Failed Tests (off)","Stop Tests (off)","---","Run Tests for This File (off) [Ctrl+Shift+R]","Debug Tests for This File (off) [Ctrl+Shift+D]","Run Tests for My Changes (off)","---","Watch Tests (off)","Refresh Tests (off)"]",
     "Git ▸ ["No Repository (off)","---","Initialize Git Repository (off)","---","Commit… (off)","Commit and Push… (off)","---","Fetch (off)","Update Project (off)","---","Switch Branch… (off)","New Branch… (off)","---","Show Git Log (off) [Command+9]","Show Merge Requests (off)","Show Changes (off)","Show All Changes (off)","Compare with Branch or Pull Request… (off)","Go to Commit… (off)","---","Annotate with Git Blame (off)"]",
     "Window ▸ ["minimize","zoom","close [Command+W]","---","front"]",
-    "Help ▸ ["What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
+    "Help ▸ ["Welcome (off)","What's New (off)","---","Keyboard Shortcuts (off)","Open Server Log (off)","---","Report an Issue…"]",
   ],
 }
 `;

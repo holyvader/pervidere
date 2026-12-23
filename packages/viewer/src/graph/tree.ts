@@ -1,6 +1,7 @@
 import type { Snapshot } from "@pervidere/schema";
 import { isFiltered, type LibraryFilter, packageOf } from "./packages.ts";
 import { insideProject, opensInCode } from "../lib/codeFiles.ts";
+import { routeLabel } from "../lib/preview.ts";
 
 /*
  * The scanned model as a tree, for the picker: folders → files → their declarations, then the
@@ -122,10 +123,11 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles)
     return cur;
   };
   const top = compress(root).children;
-  // Next.js routes first, nested like the route tree (a route is an element of its own)
+  // routes first, nested like the route tree (a route is an element of its own); under its parent a route is
+  // named by its own part (`reservations`, `[id]`, `(list)`), never the whole URL again: that's in its `path`
   const routeNodes = Object.values(s.nodes).filter((n) => n.kind === "route");
   if (routeNodes.length) {
-    const rows = new Map(routeNodes.map((n) => [n.id, { key: n.id, kind: "route" as const, name: n.name, path: n.route?.url ?? n.name, id: n.id, children: [] as TreeNode[] }]));
+    const rows = new Map(routeNodes.map((n) => [n.id, { key: n.id, kind: "route" as const, name: n.route?.parent && s.nodes[n.route.parent] ? routeLabel(s, n) : n.name, path: n.route?.url ?? n.name, id: n.id, children: [] as TreeNode[] }]));
     const roots: TreeNode[] = [];
     for (const n of routeNodes) {
       const parent = n.route?.parent ? rows.get(n.route.parent) : undefined;

@@ -22,6 +22,26 @@ describe("libraries in the tree", () => {
   });
 });
 
+describe("routes in the tree", () => {
+  test("a route under its parent shows only its own part; its path stays the whole URL", () => {
+    const route = (dir: string, url: string, name: string, segmentKind: string, parent?: string): GraphNode =>
+      ({ id: `route:/${dir}`, kind: "route", name, filePath: dir ? `src/app/${dir}` : "src/app", route: { url, segment: dir.split("/").pop()!, segmentKind, params: [], kind: "page", files: {}, parent: parent === undefined ? undefined : `route:/${parent}` } }) as unknown as GraphNode;
+    const l = "[base]/[locale]";
+    const nodes = [
+      route("", "/", "/", "root"),
+      route(l, `/${l}`, `/${l}`, "dynamic", ""),
+      route(`${l}/(auth)`, `/${l}`, `/${l} (auth)`, "group", l),
+      route(`${l}/(auth)/reservations`, `/${l}/reservations`, `/${l}/reservations`, "static", `${l}/(auth)`),
+      route(`${l}/(auth)/reservations/[id]`, `/${l}/reservations/[id]`, `/${l}/reservations/[id]`, "dynamic", `${l}/(auth)/reservations`),
+    ];
+    const routes = (list: GraphNode[]) => buildTree(snap(list), filter).find((n) => n.kind === "routes")!.children;
+    expect(names(routes(nodes))).toEqual([{ "/": [{ [l]: [{ "(auth)": [{ reservations: ["[id]"] }] }] }] }]);
+    expect(routes(nodes)[0]!.children[0]!.children[0]!.children[0]!.path).toBe(`/${l}/reservations`);
+    // no parent to read the rest from: the whole URL
+    expect(names(routes([route(l, `/${l}`, `/${l}`, "dynamic")]))).toEqual([`/${l}`]);
+  });
+});
+
 describe("every project file in the tree", () => {
   test("files the scan didn't model are plain rows by their path, dotfiles too; a scanned file once", () => {
     const s = snap([mod("src/a.ts")]);

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.17
+- New: Resize the Routes and Libraries sections
+  Drag the top edge of a section in the Explorer to give it more or less room. Double-click the edge to reset. The heights are remembered, and the sections in Changes work the same way.
+- Better: Shorter names in the route tree
+  A route under another one shows only its own part, such as reservations or [id]. The whole URL is in its tooltip.
+
 ## 0.8.16
 - Better: Lite mode's last answer goes when you write again
   An answer you left open fades like the other messages once you send the next one. You can still close it yourself.

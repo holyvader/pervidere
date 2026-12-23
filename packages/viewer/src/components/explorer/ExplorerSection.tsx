@@ -3,20 +3,24 @@ import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { groups } from "../menus/elementMenu.tsx";
 import { menuOn } from "../menus/menuHost.ts";
+import { sectionGrow, useSectionSizes } from "../../lib/sectionSizes.ts";
 import { usePersistentState } from "../../lib/settings.ts";
+import { SectionSash } from "./SectionSash.tsx";
 import "./explorer.css";
 
 /**
  * One collapsible section of the Explorer side view (VS Code's view sections): a 22px header
  * (chevron, title in capitals, its actions on hover), then its content. Open sections share the
- * height by `grow`; a closed one is only its header. Whether it's open is kept (`pervidere.explorer.<id>`).
+ * height by `grow`, or as dragged with the sash on a section's top edge (SectionSash); a closed one is only its header. Whether it's open is kept (`pervidere.explorer.<id>`).
  */
 export function ExplorerSection({ id, title, grow = 1, defaultOpen = true, actions, menu, children }: { id: string; title: ReactNode; grow?: number; defaultOpen?: boolean; actions?: ReactNode; menu?: () => MenuEntry[]; children: ReactNode }) {
   const [open, setOpen] = usePersistentState(`pervidere.explorer.${id}`, defaultOpen);
+  const size = useSectionSizes((s) => s.sizes[id]);
   // the header's right-click: fold, then the section's own actions
   const headMenu = menuOn(() => groups([{ type: "item", value: "fold", label: open ? "Collapse section" : "Expand section", onSelect: () => setOpen(!open) }], menu?.()), typeof title === "string" ? title : undefined);
   return (
-    <section className="pv-xsection" data-xsection={id} data-open={open || undefined} style={open ? { flexGrow: grow } : undefined} aria-label={typeof title === "string" ? title : undefined}>
+    <section className="pv-xsection" data-xsection={id} data-open={open || undefined} data-grow={grow} style={open ? { flexGrow: sectionGrow(size ?? grow) } : undefined} aria-label={typeof title === "string" ? title : undefined}>
+      <SectionSash title={typeof title === "string" ? title : id} />
       <div className="pv-xsection__head" onContextMenu={headMenu}>
         <button type="button" className="pv-xsection__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <IconChevronDown size={14} aria-hidden /> : <IconChevronRight size={14} aria-hidden />}

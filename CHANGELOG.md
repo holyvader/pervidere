@@ -11,6 +11,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.3
+- New: The loading icon is the Pervidere logo drawing itself
+  Small ones write the P as one line. Big ones, as on the start screen, build the whole logo piece by piece.
+  With reduced motion on in your system's settings, it stands still.
+- Better: New messages, steps and cards fade in as they land in the Claude chat
+  What was already there stays still when you open the chat or switch threads.
+- Fixed: Claude opens at start when it shares the right sidebar with Details
+  It showed only a loading icon until you switched to lite mode and back.
+  The Claude button and Close also put it away there, and a check that gets no answer now offers Look again.
+
 ## 0.8.2
 - Better: Updating the app no longer asks for your keychain password
   Your saved Jira and Linear sign-ins are handed to the new version during the update.

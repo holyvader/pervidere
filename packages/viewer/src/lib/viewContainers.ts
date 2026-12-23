@@ -196,11 +196,14 @@ export const VIEW_DRAG_TYPE = "application/x-pv-view";
 
 // ── Wiring ──────────────────────────────────────────────────────────────────────────────────────────
 
-// Claude closed while split: the split ends, the other view stays.
+/** Claude closed while split: the split ends, the other view stays. */
+function endClaudeSplit() {
+  if (whereIs("claude") !== "right" || !layout().split) return;
+  const pair = splitPair(layout(), rightViews());
+  if (pair?.includes("claude")) save({ ...layout(), split: false, right: pair.find((id) => id !== "claude") });
+}
 useAgent.subscribe((s, prev) => {
-  if (s.open === prev.open) return;
-  const where = whereIs("claude");
-  if (!s.open && where === "right" && layout().split && splitPair(layout(), rightViews())?.includes("claude")) save({ ...layout(), split: false, right: splitPair(layout(), rightViews())?.find((id) => id !== "claude") });
+  if (prev.open && !s.open) endClaudeSplit();
 });
 
 // ⌃⌘I toggles by what's on screen, wherever Claude lives; opening it (⌃⌘I, a thread, Ask Claude) shows it there
@@ -208,6 +211,8 @@ agentHooks.shown = () => isViewShown("claude");
 agentHooks.hide = () => {
   const where = whereIs("claude");
   if (where !== "right" && where) foldContainer(where);
+  // a half of the split shows Claude without `open`: closing it changes nothing there, so the split ends here
+  else if (!useAgent.getState().open) endClaudeSplit();
   useAgent.getState().setOpen(false);
 };
 agentHooks.unfold = () => {

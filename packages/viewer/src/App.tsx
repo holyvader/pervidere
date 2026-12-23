@@ -466,7 +466,7 @@ export function App() {
             {!pluginSpace && <Notice />}
             {loading ? (
               <Flex h="full" align="center" justify="center" data-loading-screen="">
-                <Spinner />
+                <Spinner size="lg" label="Loading the project" />
               </Flex>
             ) : !snapshot && serverDown ? (
               <ServerDown full />

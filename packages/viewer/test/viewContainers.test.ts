@@ -213,6 +213,15 @@ describe("the actions (lib/viewContainers.ts)", () => {
     expect(isSplit()).toBe(false);
     expect(rightContent()).toEqual({ view: "details" });
   });
+  test("Claude in the split without having been opened (a start with the split kept): ⌃⌘I puts it away", () => {
+    setSplit(true);
+    useAgent.setState({ open: false });
+    useViewLayout.setState({ layout: { ...EMPTY_LAYOUT, split: true } });
+    expect(isViewShown("claude")).toBe(true);
+    toggleClaude();
+    expect(isSplit()).toBe(false);
+    expect(rightContent()).toEqual({ view: "details" });
+  });
 });
 
 describe("R2: Back to the previous file shows its details again", () => {

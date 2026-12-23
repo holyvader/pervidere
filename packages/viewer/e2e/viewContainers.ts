@@ -84,6 +84,9 @@ await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null
 await page.locator("[data-split]").waitFor({ timeout: 5000 }).catch(() => {});
 check(await page.locator("[data-split]").isVisible(), "R1 the split is remembered after a reload");
 check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with its heights");
+// Claude's half was never "opened": it still asks whether Claude Code is there, instead of a spinner for good
+const claudeAsked = await page.waitForFunction(() => { const s = (window as any).__pvAgent.getState(); return !!(s.status || s.statusError); }, null, { timeout: 20000 }).then(() => true, () => false);
+check(claudeAsked, "R1 …and Claude opens in its half");
 await page.getByRole("button", { name: "Unsplit the sidebar" }).click();
 check(!(await page.locator("[data-split]").isVisible()), "R1 Unsplit: tabs again");
 

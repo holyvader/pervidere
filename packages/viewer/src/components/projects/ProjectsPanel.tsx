@@ -97,7 +97,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
   return (
     <Box display="flex" flexDirection="column" h="full" minH="0" data-projects-panel="" onContextMenu={areaMenu}>
       <PanelBar label="Projects">
-        {loading && <Spinner size="xs" color="fg.subtle" mr="1" />}
+        {loading && <Box as="span" display="inline-flex" mr="1"><Spinner size="xs" /></Box>}
         <ActionIconButton label="Open folder…" icon={<IconPlus />} size="xs" onClick={onOpenFolder} />
         <ActionIconButton label="Clone repository…" icon={<IconDownload />} size="xs" onClick={() => openCloneDialog()} />
         {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}

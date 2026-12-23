@@ -47,6 +47,7 @@
     "./plugins": "./src/plugins.ts",
     "./review-write": "./src/reviewWrite.ts",
     "./clone": "./src/clone.ts",
+    "./preview-logins": "./src/previewLogins.ts",
     "./keychain-handover": "./src/keychainHandover.ts",
     "./app-update": "./src/appUpdate.ts"
   }

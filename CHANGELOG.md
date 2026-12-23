@@ -16,6 +16,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.
   Click it when you want to comment. It opens by itself when you have pending comments.
 
+## 0.8.13
+- New: Save a login in Live preview and fill it in with one click
+  The key beside the address keeps logins per dev address in your system keychain. Several logins: pick one from its menu.
+  Password managers such as Bitwarden can't fill in pages inside the app. A login is filled in only when you click.
+
 ## 0.8.12
 - Better: Thin scrollbars in the theme's colours, everywhere in the app
   No track and no arrows: a faint rounded line in the theme's text colour, stronger under the pointer and while you drag it.

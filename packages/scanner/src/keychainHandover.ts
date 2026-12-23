@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type BunSecretsApi, KEYCHAIN_SERVICE, type PluginSecrets } from "./keychain.ts";
+import { type BunSecretsApi, KEYCHAIN_SERVICE, type SecretStore } from "./keychain.ts";
 
 /*
  * Keeping the macOS Keychain quiet across app updates. The app is signed ad hoc, so to macOS every
@@ -66,13 +66,25 @@ export async function importSecrets(text: string, api: BunSecretsApi, owner: Key
   return saved;
 }
 
+/** Saved values an update hands over: the plugins' secrets, the live preview's logins. */
+export interface HandOverSource {
+  readonly store: SecretStore;
+  readable(own: (name: string) => boolean): Promise<Record<string, string>>;
+}
+
 /**
  * The old build's side, once the app is quitting for an update: what it can read without asking goes
  * to `exe`. A name the new build doesn't confirm is saved again here, so a sign-in is never lost.
  * Returns how many were handed over.
  */
-export async function handOver(secrets: PluginSecrets, owner: KeychainOwner, exe: string, dataDir: string, timeoutMs = 6000): Promise<number> {
-  const values = await secrets.readable((name) => owner.has(name));
+export async function handOver(sources: HandOverSource[], owner: KeychainOwner, exe: string, dataDir: string, timeoutMs = 6000): Promise<number> {
+  const from = new Map<string, SecretStore>();
+  const values: Record<string, string> = {};
+  for (const s of sources)
+    for (const [name, v] of Object.entries(await s.readable((n) => owner.has(n)))) {
+      values[name] = v;
+      from.set(name, s.store);
+    }
   const names = Object.keys(values);
   if (!names.length) return 0;
   const saved = await new Promise<string[]>((ok) => {
@@ -95,6 +107,6 @@ export async function handOver(secrets: PluginSecrets, owner: KeychainOwner, exe
     child.on("close", done);
     child.stdin.end(JSON.stringify(values));
   });
-  for (const n of names) if (!saved.includes(n)) await secrets.store.set(n, values[n]!).catch(() => {});
+  for (const n of names) if (!saved.includes(n)) await from.get(n)!.set(n, values[n]!).catch(() => {});
   return names.filter((n) => saved.includes(n)).length;
 }

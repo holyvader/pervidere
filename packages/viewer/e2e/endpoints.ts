@@ -110,15 +110,24 @@ try {
   const rows = section.locator(".pv-endpoints__row");
   check((await rows.count()) === 6, "six endpoint rows", await rows.count());
   const firstRow = await rows.nth(0).innerText();
-  check(/GET\s+\/api\/session\s+×1\s+client\s+on load/.test(firstRow.replace(/\n/g, " ")), "a row: method, URL, count, client, on load", firstRow);
+  check(/GET\s+\/api\/session\s+from NavBar\s+client\s+on load/.test(firstRow.replace(/\n/g, " ")), "a row: method, URL, where it starts, client, on load", firstRow);
   await shot("endpoints-call-tree");
-  // 3. unfold a row: the call paths, each step a button
+  // 3. unfold a row: a line per call under the component that starts it; a line unfolds into its steps
   const byId = section.locator('.pv-endpoints__row[data-key="GET /trips/{}"]');
   await byId.click();
-  const paths = section.locator(".pv-endpoints__path");
-  check((await paths.count()) === 2, "GET /trips/{id} unfolds into its two call paths", await paths.count());
-  const steps = await paths.nth(1).locator(".pv-endpoints__step").allInnerTexts();
-  check(steps.join(" → ") === "/trips/[id] → <TripPage />:10 → <BookingPanel />:10 → TripService.get():10", "a path's steps with their lines", steps);
+  const groups = section.locator(".pv-endpoints__group");
+  check((await groups.count()) === 2, "GET /trips/{id} starts in two components", await groups.count());
+  const booking = groups.nth(1);
+  const flat = async (l: Locator) => (await l.innerText()).replace(/\s+/g, " ").trim();
+  check((await flat(booking)) === "Starts in <BookingPanel /> inside 1 component TripService.get() sends it at line 10 client on action", "one line per call, the start component once", await flat(booking));
+  await booking.locator("button.pv-endpoints__chip").click();
+  check((await flat(booking.locator(".pv-endpoints__around"))) === "<TripPage />", "the chip lists the components around it", await flat(booking));
+  await booking.locator("button.pv-endpoints__chip").click();
+  const way = booking.locator(".pv-endpoints__way");
+  await way.focus();
+  await page.keyboard.press("Enter");
+  const steps = await booking.locator(".pv-endpoints__trace .pv-endpoints__step").allInnerTexts();
+  check(steps.map((t) => t.replace(/\s+/g, " ")).join(" → ") === "<BookingPanel /> BookingPanel.tsx:10 → TripService.get() api.ts:10", "a line's steps with their files and lines", steps);
   await shot("endpoints-paths");
   // 4. right-clicks: headline, row (mouse, ⇧F10), step
   const headMenu = await menuOf(head);
@@ -133,7 +142,13 @@ try {
   await page.keyboard.press("Escape");
   const keyMenu = await menuOf(byId, "keyboard");
   check(has(keyMenu, ["Show call sites (2)"]), "⇧F10 on a row opens its menu", keyMenu);
-  const step = paths.nth(1).locator(".pv-endpoints__step").nth(2);
+  const wayMenu = await menuOf(way);
+  check(has(wayMenu, ["Hide the steps", "Open the call", "Copy call path", "Ask Claude about this call"]), "a call line's menu", wayMenu);
+  const wayKeyMenu = await menuOf(way, "keyboard");
+  check(has(wayKeyMenu, ["Hide the steps"]), "⇧F10 on a call line opens its menu", wayKeyMenu);
+  const chipMenu = await menuOf(booking.locator("button.pv-endpoints__chip"));
+  check(has(chipMenu, ["Show details", "Copy path"]), "the start component's line has its menu", chipMenu);
+  const step = booking.locator(".pv-endpoints__trace .pv-endpoints__step").first();
   const stepMenu = await menuOf(step);
   check(has(stepMenu, ["Show details", "Open at this call", "Copy path", "Ask Claude"]), "a path step's menu: the element menu with Open at this call", stepMenu);
   await page.keyboard.press("Escape");
@@ -149,6 +164,18 @@ try {
   const code = await page.evaluate(() => (window as any).__pv.getState().codeView?.stack?.[0]);
   check(code?.id === "components/BookingPanel.tsx#BookingPanel" && code?.line === 10, "a step opens its file at the line", code);
   await page.keyboard.press("Escape");
+  // 6b. quick open: a path with its line opens the file there
+  await page.keyboard.press("Control+p");
+  const quick = page.locator(".pv-quickopen input");
+  await quick.fill("components/BookingPanel.tsx:7");
+  const hit = page.locator(".pv-quickopen [role=option]").first();
+  check(/BookingPanel\.tsx[\s\S]*line 7/.test(await hit.innerText()), "quick open says the line it goes to", await hit.innerText());
+  await shot("quick-open-line");
+  await quick.press("Enter");
+  await page.waitForTimeout(600);
+  const gutter = page.locator(".pv-codev .cm-lineNumbers .cm-activeLineGutter");
+  check((await gutter.first().innerText().catch(() => "")) === "7", "components/BookingPanel.tsx:7 opens at line 7", await gutter.allInnerTexts());
+  await page.evaluate(() => (window as any).__pv.getState().inspect?.("route:/trips/[id]"));
   // 7. Requests per route: sort, filter, right-click
   await routes.locator(".pv-xsection__head").hover();
   await routes.getByRole("button", { name: "Requests per route" }).click();
@@ -169,15 +196,21 @@ try {
   await page.keyboard.press("Escape");
   await routes.getByLabel("Filter routes").fill("");
   await routes.getByRole("button", { name: "Show the route tree" }).click();
+  await menuOf(tripRow);
+  await menu.getByRole("menuitem", { name: /Show endpoints/ }).click();
+  await section.waitFor({ timeout: 8000 });
   // 8. the Render tree of the page file has the section too
   await page.evaluate(() => {
     const st = (window as any).__pv.getState();
+    st.setPanel("diagram", false);
     st.setFileView("tree");
     st.setViewMode("tree");
   });
   const treeSection = page.locator(".pv-rtree .pv-endpoints, [aria-label='Render tree'] ~ .pv-endpoints, .pv-view .pv-endpoints").first();
   await treeSection.waitFor({ timeout: 8000 });
   check((await treeSection.locator(".pv-endpoints__summary").innerText()).startsWith("6 backend requests"), "the Render tree of the route's page shows its endpoints");
+  await treeSection.locator('.pv-endpoints__row[data-key="DELETE {}/trips/{}"], .pv-endpoints__row[data-key="GET /trips/{}"]').first().click();
+  for (const w of await treeSection.locator(".pv-endpoints__way").all()) await w.click();
   await shot("endpoints-render-tree");
   // 9. the details' Backend requests line
   await page.evaluate(() => (window as any).__pv.getState().inspect?.("route:/trips/[id]"));

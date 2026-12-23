@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.19
+- Better: Endpoints show one short line per call
+  An open request names the component it starts in once, then has one line per call instead of the whole path through your layouts and providers.
+  Click a line for its steps, each with its file and line.
+- New: Go to a file at a line from the file search
+  Type or paste services/client.ts:398 and it opens there. A column works too, as in client.ts:398:12.
+
 ## 0.8.18
 - Fixed: Calls to services no longer go missing from the call tree
   A service's method shows however the service is written: wrapped by another call, made by a function, a singleton, or an object of functions from elsewhere. One that can't be followed still gets a row.

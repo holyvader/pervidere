@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCollapseAll, IconCopy, IconExpandAll, IconFile, IconList, IconRoute, IconSearch } from "@pervidere/design-system/icons";
 import type { Snapshot } from "@pervidere/schema";
-import { type Endpoint, type PathStep, type RouteEndpoints, curlTemplate, pathText, sideWord, stepLabel, summaryMarkdown, summaryText, whenWord } from "../../graph/routeEndpoints.ts";
+import { type Endpoint, type EndpointWay, type PathStep, type RouteEndpoints, curlTemplate, pathText, sideWord, stepLabel, stepPlace, summaryMarkdown, summaryText, whenWord } from "../../graph/routeEndpoints.ts";
 import { I, copyText } from "../menus/elementMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
@@ -56,6 +56,19 @@ export function endpointEntries(s: Snapshot, r: RouteEndpoints, ep: Endpoint, ac
       icon: <IconAgent size={I} />,
       onSelect: () => askClaudeAbout(`${routeTitle(s, r)} calls ${ep.method} ${ep.url} (${sideWord(ep.side)}, ${whenWord(ep.when)}, ${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}):\n${endpointPaths(s, ep)}`),
     },
+  ];
+}
+
+/** A call's line under an endpoint: Show / Hide its steps · Open the request · Copy call path · Ask Claude. */
+export function wayEntries(s: Snapshot, way: EndpointWay, ep: Endpoint, act: { open: boolean; toggle: () => void; openRequest: () => void }): MenuEntry[] {
+  const text = () => pathText(s, way.path, ep);
+  return [
+    { type: "item", value: "steps", label: act.open ? "Hide the steps" : "Show the steps", icon: <IconList size={I} />, onSelect: act.toggle },
+    { type: "item", value: "open", label: "Open the call", icon: <IconFile size={I} />, hint: stepPlace(s, way.steps.at(-1)!) || undefined, onSelect: act.openRequest },
+    { type: "separator" },
+    { type: "item", value: "copy-call-path", label: "Copy call path", icon: <IconCopy size={I} />, onSelect: () => copyText(text(), "the call path") },
+    { type: "separator" },
+    { type: "item", value: "ask", label: "Ask Claude about this call", icon: <IconAgent size={I} />, onSelect: () => askClaudeAbout(`${text()}  (${way.site.side}, ${whenWord(way.site.when)})`) },
   ];
 }
 

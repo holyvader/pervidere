@@ -1,11 +1,11 @@
 import { Fragment, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type Endpoint, type EndpointSite, methodTone, type PathStep, routeEndpoints, routesCalling, sideWord, stepLabel, summaryLine, whenWord } from "../../graph/routeEndpoints.ts";
+import { aroundLabel, type Endpoint, type EndpointGroup, endpointGroups, type EndpointWay, fromLabel, methodTone, type PathStep, routeEndpoints, routesCalling, sideWord, stepLabel, stepPlace, summaryLine, whenWord } from "../../graph/routeEndpoints.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { showEndpoints, useEndpointsFocus } from "../../lib/showEndpoints.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { openMenu } from "../menus/menuHost.ts";
-import { endpointEntries, headlineEntries, stepOwnEntries } from "./endpointsMenu.tsx";
+import { endpointEntries, headlineEntries, stepOwnEntries, wayEntries } from "./endpointsMenu.tsx";
 import { showDetails } from "./showDetails.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
 import "./endpoints.css";
@@ -17,11 +17,24 @@ function openStep(step: PathStep) {
   else showDetails(step.id);
 }
 
+/** Where and when it runs, in columns that line up from row to row. */
+const marks = (side: Endpoint["side"], when: Endpoint["when"]) => (
+  <>
+    <span className="pv-endpoints__side">
+      <span className="pv-endpoints__badge" data-side={side}>
+        {sideWord(side)}
+      </span>
+    </span>
+    <span className="pv-endpoints__when">{whenWord(when)}</span>
+  </>
+);
+
 /**
  * The Endpoints section at the top of a route's Call tree and Render tree (CT1): the headline ("6
  * backend requests (4 on load, 2 on actions) · 3 server, 4 client") and a row per endpoint (method,
- * URL template, call sites, where and when it runs); a row unfolds into the call paths, each step
- * opening its file at the line. Right-click on the headline, a row or a step (⇧F10 too).
+ * URL template, the component it starts from, where and when it runs). A row unfolds into one line per
+ * call, under the component that starts it; a line unfolds into its steps, each opening its file at the
+ * line. Right-click on the headline, a row, a line or a step (⇧F10 too).
  */
 export function EndpointsSection({ routeId }: { routeId: string }) {
   const snapshot = useExplorer((s) => s.snapshot);
@@ -60,42 +73,116 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   });
   const headMenu = (e: MouseEvent) =>
     openMenu(e, headlineEntries(snapshot, data, { expandAll: () => setKeys(new Set(data.endpoints.map((x) => x.key))), collapseAll: () => setKeys(new Set()), showRoute: () => showDetails(routeId) }), "Endpoints");
-  const rowKey = (e: KeyboardEvent, ep: Endpoint) => {
+  const rowKey = (e: KeyboardEvent, key: string) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      toggle(ep.key);
-    } else if (e.key === "ArrowRight" && !keys.has(ep.key)) toggle(ep.key);
-    else if (e.key === "ArrowLeft" && keys.has(ep.key)) toggle(ep.key);
+      toggle(key);
+    } else if (e.key === "ArrowRight" && !keys.has(key)) toggle(key);
+    else if (e.key === "ArrowLeft" && keys.has(key)) toggle(key);
   };
   const stepMenu = (e: MouseEvent, step: PathStep, path: PathStep[], ep: Endpoint) => openMenu(e, viewMenuEntries(step.id, stepOwnEntries(snapshot, step, path, ep, () => openStep(step))), <ElementMenuTitle id={step.id} />);
-  const site = (ep: Endpoint, x: EndpointSite, i: number) =>
-    x.paths.map((path, j) => (
-      <div key={`${i}.${j}`} className="pv-endpoints__path" role="group" aria-label={`Call path ${j + 1}`}>
-        <span className="pv-endpoints__badge" data-side={x.side}>
-          {x.side}
-        </span>
-        <span className="pv-endpoints__when" data-when={x.when}>
-          {whenWord(x.when)}
-        </span>
-        {path.map((step, k) => (
-          <Fragment key={k}>
-            {k > 0 && <span className="pv-endpoints__arrow" aria-hidden>→</span>}
-            <button
-              type="button"
-              className="pv-endpoints__step"
-              data-via={step.via}
-              data-menu=""
-              title={step.line && step.via !== "route" ? `${snapshot.nodes[step.id]?.filePath}:${step.line} — open the code here` : "Show its details"}
-              onClick={() => openStep(step)}
-              onContextMenu={(e) => stepMenu(e, step, path, ep)}
-            >
-              {stepLabel(snapshot, step)}
-              {step.line && step.via !== "route" ? <span className="pv-endpoints__line">:{step.line}</span> : null}
+  const stepButton = (step: PathStep, path: PathStep[], ep: Endpoint, place = false) => (
+    <button
+      type="button"
+      className="pv-endpoints__step"
+      data-via={step.via}
+      data-menu=""
+      title={step.line && step.via !== "route" ? `${snapshot.nodes[step.id]?.filePath}:${step.line} — open the code here` : "Show its details"}
+      onClick={() => openStep(step)}
+      onContextMenu={(e) => stepMenu(e, step, path, ep)}
+    >
+      {stepLabel(snapshot, step)}
+      {place && <span className="pv-endpoints__line">{stepPlace(snapshot, step)}</span>}
+    </button>
+  );
+  const wayLine = (ep: Endpoint, group: EndpointGroup, way: EndpointWay) => {
+    const key = `${ep.key}|${group.start.id}|${way.key}`;
+    const isOpen = keys.has(key);
+    const calls = way.steps.length > 1 ? way.steps.slice(1) : way.steps;
+    const first = calls[0]!;
+    const last = calls.at(-1)!;
+    const between = calls.length - 2;
+    return (
+      <Fragment key={key}>
+        <div
+          className="pv-endpoints__way"
+          role="treeitem"
+          aria-level={2}
+          aria-expanded={isOpen}
+          tabIndex={0}
+          data-menu=""
+          onClick={() => toggle(key)}
+          onKeyDown={(e) => rowKey(e, key)}
+          onContextMenu={(e) => openMenu(e, wayEntries(snapshot, way, ep, { open: isOpen, toggle: () => toggle(key), openRequest: () => openStep(last) }), `${ep.method} ${ep.url}`)}
+          title={isOpen ? "Hide the steps" : "Show each step with its file and line"}
+        >
+          <span className="pv-endpoints__fold" data-open={isOpen} aria-hidden />
+          <span className="pv-endpoints__calls">
+            <span className="pv-endpoints__name">{stepLabel(snapshot, first)}</span>
+            {first === last ? (
+              last.line ? <span className="pv-endpoints__note">sends it at line {last.line}</span> : null
+            ) : (
+              <>
+                <span className="pv-endpoints__arrow" aria-hidden>→</span>
+                {between > 0 && (
+                  <>
+                    <span className="pv-endpoints__chip">{between === 1 ? "1 call" : `${between} calls`}</span>
+                    <span className="pv-endpoints__arrow" aria-hidden>→</span>
+                  </>
+                )}
+                <span className="pv-endpoints__name">
+                  {stepLabel(snapshot, last)}
+                  {last.line ? <span className="pv-endpoints__line">:{last.line}</span> : null}
+                </span>
+              </>
+            )}
+          </span>
+          {marks(way.site.side, way.site.when)}
+        </div>
+        {isOpen && (
+          <div className="pv-endpoints__trace" role="group" aria-label="Steps" data-tone={methodTone(ep.method)}>
+            {way.steps.map((step, i) => (
+              <div key={i} className="pv-endpoints__hop">
+                {stepButton(step, way.path, ep, true)}
+              </div>
+            ))}
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+  const groupOf = (ep: Endpoint, group: EndpointGroup) => {
+    const key = `${ep.key}|around|${group.start.id}`;
+    const isOpen = keys.has(key);
+    const label = aroundLabel(group);
+    const path = group.ways[0]!.path;
+    return (
+      <div key={key} className="pv-endpoints__group" role="group" aria-label={`Starts in ${stepLabel(snapshot, group.start)}`}>
+        <div className="pv-endpoints__start" onContextMenu={(e) => stepMenu(e, group.start, path, ep)}>
+          <span className="pv-endpoints__note">Starts in</span>
+          {stepButton(group.start, path, ep)}
+          {label && (
+            <button type="button" className="pv-endpoints__chip" data-menu="" aria-expanded={isOpen} onClick={() => toggle(key)} title={isOpen ? "Hide them" : "Show them"}>
+              {label}
             </button>
-          </Fragment>
-        ))}
+          )}
+        </div>
+        {isOpen &&
+          group.around.map((around, i) => (
+            <div key={i} className="pv-endpoints__around">
+              {around.length === 0 && <span className="pv-endpoints__note">at the top of the route</span>}
+              {around.map((step, k) => (
+                <Fragment key={k}>
+                  {k > 0 && <span className="pv-endpoints__arrow" aria-hidden>›</span>}
+                  {stepButton(step, path, ep)}
+                </Fragment>
+              ))}
+            </div>
+          ))}
+        {group.ways.map((way) => wayLine(ep, group, way))}
       </div>
-    ));
+    );
+  };
 
   return (
     <section ref={box} className="pv-endpoints" aria-label="Endpoints">
@@ -108,38 +195,35 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
         <div className="pv-endpoints__list" role="tree" aria-label="Endpoints of this route">
           {data.endpoints.map((ep) => {
             const isOpen = keys.has(ep.key);
+            const groups = endpointGroups(ep);
             const routes = usageKey === ep.key && index ? routesCalling(snapshot, index, ep.key, filter) : undefined;
             return (
               <Fragment key={ep.key}>
                 <div
                   className="pv-endpoints__row"
                   role="treeitem"
+                  aria-level={1}
                   aria-expanded={isOpen}
                   aria-label={`${ep.method} ${ep.url}`}
                   tabIndex={0}
                   data-menu=""
                   data-key={ep.key}
                   onClick={() => toggle(ep.key)}
-                  onKeyDown={(e) => rowKey(e, ep)}
+                  onKeyDown={(e) => rowKey(e, ep.key)}
                   onContextMenu={(e) => openMenu(e, endpointEntries(snapshot, data, ep, actionsFor(ep)), `${ep.method} ${ep.url}`)}
-                  title={`${ep.method} ${ep.url}${ep.client ? ` · ${ep.client}` : ""} — ${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}; click for the call paths`}
+                  title={`${ep.method} ${ep.url}${ep.client ? ` · ${ep.client}` : ""} — ${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}; click for the calls`}
                 >
                   <span className="pv-endpoints__fold" data-open={isOpen} aria-hidden />
                   <span className="pv-endpoints__method" data-tone={methodTone(ep.method)}>
                     {ep.method}
                   </span>
                   <span className="pv-endpoints__url">{ep.url}</span>
-                  <span className="pv-endpoints__count" title={`${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}`}>
-                    ×{ep.sites.length}
+                  <span className="pv-endpoints__from" title={groups.map((g) => stepLabel(snapshot, g.start)).join(", ")}>
+                    {fromLabel(snapshot, groups)}
                   </span>
-                  <span className="pv-endpoints__badge" data-side={ep.side}>
-                    {sideWord(ep.side)}
-                  </span>
-                  <span className="pv-endpoints__when" data-when={ep.when}>
-                    {whenWord(ep.when)}
-                  </span>
+                  {marks(ep.side, ep.when)}
                 </div>
-                {isOpen && <div className="pv-endpoints__sites">{ep.sites.map((x, i) => site(ep, x, i))}</div>}
+                {isOpen && <div className="pv-endpoints__sites">{groups.map((g) => groupOf(ep, g))}</div>}
                 {routes && (
                   <div className="pv-endpoints__usages" role="group" aria-label="Routes calling it">
                     <span className="pv-endpoints__usages-title">Called by {routes.length === 1 ? "1 route" : `${routes.length} routes`}:</span>

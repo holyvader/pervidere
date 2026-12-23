@@ -7,7 +7,7 @@ import { listCommands } from "../../lib/commands.ts";
 import { recentCommands, usedCommand } from "../../lib/recentCommands.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
+import { fileQuery, insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
 import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../menus/menuHost.ts";
@@ -30,6 +30,13 @@ function reach(id: string | undefined, pos: CodePos) {
   } else openLinked(id);
 }
 
+/** A line asked for (`client.ts:398`, `:42`) is code: the file's Code view there, also from its Render or Call tree. */
+function reachLine(pos: CodePos) {
+  showEditor();
+  useExplorer.getState().setFileView("code");
+  openCode(pos);
+}
+
 interface Item {
   key: string;
   label: string;
@@ -50,7 +57,7 @@ interface Item {
 /**
  * Quick open, in every view (VS Code's): under the title bar's middle, opened by the title bar's
  * command center or the keys (QuickOpen.tsx): ⌘P a file (by name, its path too; the open tabs first
- * while empty; `#` a symbol in the project, `@` in the file shown, `:` a line), ⌘T a symbol in
+ * while empty; `client.ts:398` or a whole path with its line opens it there; `#` a symbol in the project, `@` in the file shown, `:` a line), ⌘T a symbol in
  * the project, ⌃G a line (`42` or `42:7`), ⇧⌘O a symbol of the file shown (in source order).
  * ↑ ↓ Enter, Esc closes. What's picked is shown in the view you're in (`reach`): the Code view opens
  * it at its line; the others show the element there (`openLinked`). A line is code: it opens Code.
@@ -115,10 +122,26 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
   const items = useMemo((): Item[] => {
     const close = () => openPalette(undefined);
     if (palette === "files" || palette === "recent") {
-      const row = (f: string, note?: string): Item => ({ key: f, label: baseName(f), kind: "module" as const, detail: f.slice(0, -baseName(f).length - 1), note, marks: quickOpenMarks(f, query), run: () => (close(), reach(fileIds.get(f), { file: f, line: 1 })), menu: (e) => { const id = fileIds.get(f); if (id) openElementMenu(e, id); else openMenu(e, paletteRowEntries({ kind: "file", path: f, open: () => (close(), reach(undefined, { file: f, line: 1 })) })); } });
+      // `client.ts:398`: the file at that line (a line is code: it opens Code)
+      const { query: name, line, col } = fileQuery(query);
+      const place = line === undefined ? undefined : `line ${line}${col === undefined ? "" : `, column ${col + 1}`}`;
+      const row = (f: string, about?: string): Item => {
+        const id = fileIds.get(f);
+        const open = (el?: string) => (close(), line === undefined ? reach(el, { file: f, line: 1 }) : reachLine({ file: f, line, col }));
+        return {
+          key: f,
+          label: baseName(f),
+          kind: "module" as const,
+          detail: f.slice(0, -baseName(f).length - 1),
+          note: [place, about].filter(Boolean).join(" · ") || undefined,
+          marks: quickOpenMarks(f, name),
+          run: () => open(id),
+          menu: (e) => (id ? openElementMenu(e, id) : openMenu(e, paletteRowEntries({ kind: "file", path: f, open: () => open() }))),
+        };
+      };
       // ⌘E: the files shown lately, the last first; the one on screen isn't somewhere to go
       if (palette === "recent") {
-        const q = query.trim();
+        const q = name;
         const there = recent.filter((f) => f !== shown && (!project || project.includes(f) || fileIds.has(f)));
         const found = q ? there.map((f) => ({ f, s: Math.max(fuzzyScore(baseName(f), q) * 2, fuzzyScore(f, q)) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.f) : there;
         return found.slice(0, LIMIT).map((f) => row(f, tabs.includes(f) ? "open" : undefined));
@@ -128,7 +151,7 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         tabs,
         // the last plugin language went off while the palette is open: none of them any more
         pluginLanguages().length ? extra : [],
-        query,
+        name,
         project,
       )
         .slice(0, LIMIT)
@@ -197,14 +220,14 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
       const line = Number(m[1]);
       const col = m[2] ? Number(m[2]) - 1 : undefined;
       const label = `Go to line ${line}${col !== undefined ? `, column ${col + 1}` : ""}`;
-      const run = () => (close(), reach(undefined, { file, line, col }));
+      const run = () => (close(), reachLine({ file, line, col }));
       return [{ key: "line", label, run, menu: (e) => openMenu(e, paletteRowEntries({ kind: "line", label, run })) }];
     }
     return [];
   }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra, project, recent, shown]);
 
   const pick = Math.min(at, Math.max(items.length - 1, 0));
-  const placeholder = opened === "files" ? "Go to file…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
+  const placeholder = opened === "files" ? "Go to file or file:line…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
   return (
     <div className="pv-codev__palette pv-quickopen" role="dialog" aria-label={placeholder}>
       <input

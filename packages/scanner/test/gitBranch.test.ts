@@ -113,6 +113,26 @@ describe("the ticket link (F5.7)", () => {
     expect(out["__proto__"]?.row).toBe("ENG-2");
     expect(out["toString"]).toBeUndefined();
   });
+  test("attached to a branch that exists, changed, detached: the branch and its files stay", async () => {
+    const dir = repo();
+    g(dir, "branch", "hotfix");
+    const before = { head: g(dir, "rev-parse", "HEAD"), refs: g(dir, "for-each-ref"), status: g(dir, "status", "--porcelain") };
+    const post = (body: object) => gitBranchRequest("/branch-issue", "POST", "application/json", { path: dir, branch: "hotfix", ...body }, ctx());
+    expect(await post({ issue })).toEqual({ status: 200, body: { ok: true, linked: true } });
+    expect(await readBranchIssues(dir)).toEqual({ hotfix: issue });
+    const other = { ...issue, row: "ENG-107", kicker: "ENG-107", title: "Cache the session list" };
+    expect((await post({ issue: other })).status).toBe(200);
+    expect(await readBranchIssues(dir)).toEqual({ hotfix: other });
+    // refused: nothing it could link to, or no ticket the app can keep (the link stays)
+    expect(await post({ branch: "nope", issue })).toMatchObject({ status: 404, body: { error: "There's no branch named nope." } });
+    expect((await post({ issue: { ...issue, url: "http://linear.app/x" } })).status).toBe(400);
+    expect((await post({ issue: null })).status).toBe(400);
+    expect((await post({ branch: "-x", issue })).status).toBe(400);
+    expect(await readBranchIssues(dir)).toEqual({ hotfix: other });
+    expect((await post({})).status).toBe(200);
+    expect(await readBranchIssues(dir)).toEqual({});
+    expect({ head: g(dir, "rev-parse", "HEAD"), refs: g(dir, "for-each-ref"), status: g(dir, "status", "--porcelain") }).toEqual(before);
+  });
   test("unlink; validation", async () => {
     const dir = repo();
     await gitCreateBranch(ctx(), dir, "eng-1", issue);

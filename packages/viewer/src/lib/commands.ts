@@ -44,7 +44,8 @@ import type { GitRepo } from "@pervidere/schema";
 import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
-import { usePluginUi } from "./pluginBridge.ts";
+import { branchIssue, usePluginUi } from "./pluginBridge.ts";
+import { askAttach } from "./ticketPick.ts";
 import { openCommitDialog } from "./commitDialog.ts";
 import { openAllChanges } from "./compareDialog.ts";
 import { openGitLog } from "./gitLog.ts";
@@ -172,6 +173,8 @@ export function gitCommands(): Command[] {
   const files = status?.files.length ?? 0;
   const canCommit = !!status?.repo && (st.against === "base" || files > 0);
   const chip = menuHooks.gitChip;
+  const git = usePluginUi.getState().git;
+  const ticket = git?.dir === root ? branchIssue(git.overview, repo.branch) : undefined;
   const short = repo.branch ?? repo.head.slice(0, 7);
   return [
     ...(canCommit
@@ -184,6 +187,16 @@ export function gitCommands(): Command[] {
     ...(chip && repo.remote && repo.branch && !repo.dirty ? [{ id: "git.pull", label: "Git: Update Project", run: chip.pull }] : []),
     ...(chip ? [{ id: "git.switch", label: "Git: Switch Branch…", run: chip.openBranches }] : []),
     ...(repo.remote ? [{ id: "git.requests", label: repo.remote.provider === "gitlab" ? "Git: Show Merge Requests" : "Git: Show Pull Requests", detail: "the open ones of origin", run: () => (showGitSpace(), setGitTab("requests")) }] : []),
+    ...(repo.branch
+      ? [
+          {
+            id: "git.attachTicket",
+            label: ticket ? "Git: Change Ticket…" : "Git: Attach a Ticket…",
+            detail: `to ${repo.branch}`,
+            run: () => askAttach({ via: root, branch: repo.branch!, issue: ticket }),
+          },
+        ]
+      : []),
     ...(repo.head
       ? [
           {

@@ -174,7 +174,7 @@ try {
   const tm = await menuText(t);
   check(tm.includes("Open ticket ACME-7") && tm.includes("Copy") && tm.includes("Ask Claude about this worktree") && tm.includes("Remove worktree…") && tm.includes("Remove worktree and branch…"), `ticket row menu (${tm.slice(0, 200)})`);
   const bm = await menuText(t.locator(".pv-proj__badge"));
-  check(bm.includes("Open ticket") && bm.includes("Copy key") && bm.includes("Unlink ticket"), `ticket badge menu (${bm})`);
+  check(bm.includes("Open ticket") && bm.includes("Copy key") && bm.includes("Change ticket…") && bm.includes("Detach ticket"), `ticket badge menu (${bm})`);
   const gm = await menuText(header);
   check(gm.includes("Open main checkout") && gm.includes("New worktree…") && gm.includes("Prune missing worktrees") && gm.includes("Remove from list"), `repository header menu (${gm.slice(0, 200)})`);
   const listBox = await panel.locator("[role=tree]").boundingBox();

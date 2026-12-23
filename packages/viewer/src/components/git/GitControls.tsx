@@ -1,7 +1,7 @@
 import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
 import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconIssues, IconRescan, IconSearch } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
-import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, unlinkBranch, usePluginUi } from "../../lib/pluginBridge.ts";
+import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem, usePluginUi } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@pervidere/schema";
@@ -26,6 +26,8 @@ import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { compareBranchMenu } from "./compareMenus.tsx";
 import { localTwin, pickerAreaMenu, pickerChipMenu, pickerRowMenu } from "./branchPickerMenus.tsx";
+import { askAttach, detachTicket } from "../../lib/ticketPick.ts";
+import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { askCheckout } from "../../lib/gitWrite.ts";
 import { showRefHistory } from "../../lib/gitLog.ts";
 
@@ -81,7 +83,7 @@ export function GitControls() {
   }, [statusRepo?.branch, statusRepo?.head, statusRepo === null]);
 
   // the open project's repo, asked again with each snapshot (the branch may have changed), after
-  // the app changed the branch (a plugin's Create branch, an unlinked ticket) and after git status
+  // the app changed the branch (a plugin's Create branch, an attached ticket) and after git status
   // showed another checkout
   useEffect(() => {
     if (!dir) return;
@@ -121,8 +123,8 @@ function RequestChip({ dir, branch, head, remote }: { dir: string; branch: strin
 }
 
 /**
- * The ticket the checked-out branch was created from (design §17): click opens it in the plugin
- * workspace, ⌥-click in the browser; its menu also copies the link or unlinks it.
+ * The ticket of the checked-out branch (design §17): click opens it in the plugin
+ * workspace, ⌥-click in the browser; its menu also copies the link, changes or detaches it.
  */
 function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue: BranchIssue }) {
   const [menu, setMenu] = useState<{ x: number; y: number }>();
@@ -138,6 +140,7 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
   const url = issueUrl(issue);
   const host = url ? new URL(url).hostname : undefined;
   const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(url ? { url } : {}) }) : url && openInBrowser(url));
+  const at = { via: dir, branch, issue };
   const entries: MenuEntry[] = [
     ...(on ? [{ type: "item" as const, value: "open", label: "Open ticket", onSelect: open }] : []),
     ...(url
@@ -147,7 +150,7 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
         ]
       : []),
     { type: "separator" },
-    { type: "item", value: "unlink", label: "Unlink from this branch", onSelect: () => void unlinkBranch(dir, branch) },
+    ...attachEntries(issue, { attach: () => askAttach(at), detach: () => void detachTicket(at) }),
   ];
   return (
     <>
@@ -157,7 +160,7 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
         color={on ? "fg" : "fg.subtle"}
         data-ticket-chip=""
         aria-label={`Ticket for this branch: ${issue.kicker} ${issue.title} (${name})`}
-        title={`${issue.kicker} ${issue.title} · ${name}\nThis branch was created from it. Click to open${url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
+        title={`${issue.kicker} ${issue.title} · ${name}\nThe ticket of this branch. Click to open${url ? `; ⌥-click opens ${host}` : ""}.${on ? "" : ` ${name} is off.`}`}
         onClick={(e) => (e.altKey && url ? openInBrowser(url) : open())}
         onContextMenu={(e) => {
           e.preventDefault();

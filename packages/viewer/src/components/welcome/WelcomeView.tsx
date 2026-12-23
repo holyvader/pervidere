@@ -3,7 +3,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCheck, IconCommit, IconFile, IconFolder, IconFolderTree, IconPlay, IconRoute, IconRouteChain, IconTicket, IconViewDiagram, IconWorktree } from "@pervidere/design-system/icons";
 import type { GraphNode, SetupInfo, Snapshot } from "@pervidere/schema";
 import type { BranchIssue } from "@pervidere/schema/plugins";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { useAgent, useAiName } from "../../lib/agent.ts";
 import { useAssistants } from "../../lib/assistants.ts";
 import { openPlainFile } from "../../lib/codeEditor.ts";
@@ -15,12 +15,14 @@ import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { useProjectLabel } from "../../lib/projectLabels.ts";
 import { useScripts } from "../../lib/scripts.ts";
+import { askAttach, detachTicket, issueId, readTicketText, useTicketText } from "../../lib/ticketPick.ts";
 import { MOD } from "../../lib/views.tsx";
 import { checkSetup, doAll, doStep, setWelcomeWhen, skipStep, useWelcome, WELCOME_OPTIONS, type WelcomeWhen } from "../../lib/welcome.ts";
 import { doAllLabel, type Step, stepsOf } from "../../lib/welcomeSteps.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { newWorktree, tilde } from "../projects/panelRows.ts";
+import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { fileRowEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
 import "./welcome.css";
 
@@ -69,7 +71,7 @@ export function WelcomeView({ snapshot, files }: { snapshot: Snapshot; files: nu
       <div className="pv-welcome__cols">
         <Setup root={root} setup={read} />
         <div className="pv-welcome__col">
-          {issue && <Ticket issue={issue} ai={ai} />}
+          {issue ? <Ticket root={root} branch={git!.repo!.branch!} issue={issue} ai={ai} /> : worktree && git?.repo?.branch && <NoTicket root={root} branch={git.repo.branch} />}
           {setup && !worktree && <ReadFirst snapshot={snapshot} readme={setup.readme} ai={ai} />}
           <LookAround snapshot={snapshot} setup={setup} ai={ai} />
         </div>
@@ -189,7 +191,7 @@ const ask = (text: string) => {
   st.insertText(text);
 };
 
-function Ticket({ issue, ai }: { issue: BranchIssue; ai: boolean }) {
+function Ticket({ root, branch, issue, ai }: { root: string; branch: string; issue: BranchIssue; ai: boolean }) {
   const name = useAiName();
   // the plugin's state decides whether it opens in the app, and its site whether the link is its own
   usePlugins((s) => s.runtime);
@@ -203,11 +205,28 @@ function Ticket({ issue, ai }: { issue: BranchIssue; ai: boolean }) {
   const browser = () => url && openInBrowser(url);
   const open = () => (on ? openTicket(key, { row: issue.row, kicker: issue.kicker, title: issue.title, ...(url ? { url } : {}) }) : browser());
   const plan = ai ? () => ask(`Make a plan for ${issue.kicker}: ${issue.title}${url ? ` (${url})` : ""}. Read the code it touches first, then list the steps before changing anything.\n`) : undefined;
-  const menu = () => ticketEntries(issue, { url, open, browser, plan });
+  const at = { via: root, branch, issue };
+  const menu = () => ticketEntries(issue, { url, open, browser, plan, attach: () => askAttach(at), detach: () => void detachTicket(at) });
+  const text = useTicketText((s) => s[issueId(issue)]);
+  const running = !!view?.running;
+  useEffect(() => {
+    if (running) void readTicketText(issue);
+  }, [issue, running]);
   return (
     <Section title="Start on the ticket">
+      {text && <p className="pv-welcome__text" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, menu, issue.kicker)}>{text}</p>}
       {plan && <Row icon={<IconAgent size={16} />} title={`Ask ${name} for a plan`} sub={`Writes a message about ${issue.kicker} for you to send`} onOpen={plan} menu={menu} />}
       {(on || url) && <Row icon={<IconTicket size={16} />} title="Open the ticket" sub={on ? `In ${tracker}, inside the app` : "In your browser"} onOpen={open} menu={menu} />}
+    </Section>
+  );
+}
+
+/** A worktree whose branch has no ticket yet. */
+function NoTicket({ root, branch }: { root: string; branch: string }) {
+  const attach = () => askAttach({ via: root, branch });
+  return (
+    <Section title="Start on a ticket">
+      <Row icon={<IconTicket size={16} />} title="Attach a ticket…" sub="From Jira or Linear" onOpen={attach} menu={() => attachEntries(undefined, { attach, detach: attach })} />
     </Section>
   );
 }

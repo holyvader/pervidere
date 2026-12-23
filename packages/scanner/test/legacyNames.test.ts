@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isAppBranch, isAppBranchName, isStepBranch, renameSettings } from "@pervidere/schema/legacy";
 import { repoOf } from "../src/git.ts";
-import { gitSetProvider, gitUnlinkIssue, readBranchIssues } from "../src/gitBranch.ts";
+import { gitSetProvider, gitBranchIssue, readBranchIssues } from "../src/gitBranch.ts";
 import { type BunSecretsApi, osStore } from "../src/keychain.ts";
 import { finishThread, isOwnMarker, readMarker, resolveThread, type ThreadsCtx, withRecords } from "../src/threads.ts";
 
@@ -69,7 +69,7 @@ describe("what was saved under the old name", () => {
     git(repo, "config", "branch.main.pervidereissue", JSON.stringify({ ...issue, title: "New" }));
     expect((await readBranchIssues(repo)).main?.title).toBe("New");
     const ctx = { dataDir: tmp, threadsRoot: join(tmp, "threads") } as ThreadsCtx;
-    expect((await gitUnlinkIssue(ctx, repo, "main")).status).toBe(200);
+    expect((await gitBranchIssue(ctx, repo, "main")).status).toBe(200);
     expect(await readBranchIssues(repo)).toEqual({});
   });
 

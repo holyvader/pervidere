@@ -242,10 +242,12 @@ export async function createWorktreeNow(ask: BranchAsk): Promise<{ error?: strin
   return {};
 }
 
-/** Removes the ticket link of a branch (the toolbar chip's menu). */
-export async function unlinkBranch(dir: string, branch: string) {
-  await postJson("/api/git/branch-issue", { path: dir, branch });
+/** Attaches a ticket to a branch that exists, or removes its link (`issue` left out); why not, when git refused. */
+export async function linkBranch(dir: string, branch: string, issue?: BranchIssue): Promise<{ error?: string }> {
+  const r = await postJson("/api/git/branch-issue", { path: dir, branch, ...(issue ? { issue } : {}) });
+  if (r.status !== 200) return { error: typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}` };
   usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1 }));
+  return {};
 }
 
 /** The link a new branch gets (design §17): filled from data the app already checked, never the plugin's free text. */
@@ -280,7 +282,7 @@ export function issueUrl(issue: BranchIssue): string | undefined {
 const applied = new Map<string, number>();
 const viewTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Open requests waiting for their document: `n` is random, and only the plugin asked may answer (code review B1). */
-const pending = new Map<number, { plugin: string; key: string; row: string; timer: ReturnType<typeof setTimeout> }>();
+const pending = new Map<number, { plugin: string; key: string; row: string; timer: ReturnType<typeof setTimeout>; peek?: (doc: Detail | null) => void }>();
 function requestId(): number {
   const a = new Uint32Array(2);
   for (;;) {
@@ -451,7 +453,8 @@ export function forgetRuntime(id: string) {
     if (!p.key.startsWith(`${id}/`)) continue;
     clearTimeout(p.timer);
     pending.delete(n);
-    failDoc(p.key, p.row);
+    if (p.peek) p.peek(null);
+    else failDoc(p.key, p.row);
   }
   for (const k of awaiting) if (k.startsWith(`${id}/`)) awaiting.delete(k);
   for (const [k, t] of searchTimers) {
@@ -574,6 +577,7 @@ function dropPluginTabs(id: string) {
     if (p.plugin !== id) continue;
     clearTimeout(p.timer);
     pending.delete(n);
+    p.peek?.(null);
   }
   const { tabs, docs } = usePluginViews.getState();
   const keys = Object.keys(tabs).filter((k) => splitKey(k).plugin === id);
@@ -650,6 +654,16 @@ export function fetchDoc(key: string, row: string) {
   pending.set(n, { plugin, key, row, timer: setTimeout(() => (pending.delete(n), failDoc(key, row)), LIMITS.detailMs) });
 }
 
+/** A ticket's document for a place without a tab (the Welcome tab's text): kept by nobody here, null when it doesn't come. */
+export function peekDoc(key: string, row: string): Promise<Detail | null> {
+  const open = usePluginViews.getState().docs[docKey(key, row)]?.doc;
+  if (open && !open.message) return Promise.resolve(open);
+  const { plugin, view } = splitKey(key);
+  const n = requestId();
+  if (!running(plugin) || !bridgeIo.sendOpen(plugin, view, row, n)) return Promise.resolve(null);
+  return new Promise((resolve) => pending.set(n, { plugin, key, row, peek: resolve, timer: setTimeout(() => (pending.delete(n), resolve(null)), LIMITS.detailMs) }));
+}
+
 const pluginNameOf = (key: string) => infoOf(splitKey(key).plugin)?.manifest?.name ?? splitKey(key).plugin;
 const noAnswer = (key: string): ViewMessage => ({ title: `${pluginNameOf(key)} didn't answer`, description: "Try Refresh. If it keeps happening, check Settings › Plugins." });
 
@@ -667,6 +681,7 @@ function answerDoc(from: string, n: number, doc: Detail | null) {
   if (!p || p.plugin !== from) return;
   clearTimeout(p.timer);
   pending.delete(n);
+  if (p.peek) return p.peek(doc && !doc.message ? doc : null);
   const { key, row } = p;
   const tab = usePluginViews.getState().tabs[key]?.tabs.find((t) => t.row === row);
   // an answer for a closed tab is dropped

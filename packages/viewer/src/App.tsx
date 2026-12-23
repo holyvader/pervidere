@@ -1,3 +1,4 @@
+import { TicketPicker } from "./components/tickets/TicketPicker.tsx";
 import { ProjectDialogs } from "./components/projects/ProjectDialogs.tsx";
 import { seedKnown, startWelcome } from "./lib/welcome.ts";
 import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
@@ -609,6 +610,7 @@ export function App() {
       <BlameHost />
       <CloneDialog />
       <ProjectDialogs />
+      <TicketPicker />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's command center */}

@@ -6,6 +6,7 @@ import { useProjectLabels } from "../../lib/projectLabels.ts";
 import { removeProjects } from "../../lib/projects.ts";
 import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
 import { useRunningScripts } from "../../lib/runningScripts.ts";
+import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts";
 import { threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
@@ -20,6 +21,8 @@ export async function forget(dirs: string[]) {
   await fetchSnapshotList().catch(() => undefined);
   refreshNow();
 }
+/** A row's branch, for its ticket: written through its own folder while that's open, else its repository's main checkout. */
+const branchAt = (g: PanelGroup | undefined, r: PanelRow): BranchAt => ({ via: g && r.state === "closed" ? viaOf(g) : r.dir, branch: r.branch!, tree: r.tree, issue: r.issue });
 /** What a row's click, keys and menu do (its group, when it has one, is the project it goes through). */
 export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActions => ({
   open: () => void openRow(r),
@@ -28,6 +31,8 @@ export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActio
   thread: () => void showThread(r),
   newWorktree: () => newWorktree(g ? g.path : r.dir),
   remove: (withBranch: boolean) => useProjectDialogs.setState({ remove: { row: r, withBranch, via: g ? viaOf(g) : r.dir } }),
+  attach: () => askAttach(branchAt(g, r)),
+  detach: () => r.issue && void detachTicket({ ...branchAt(g, r), issue: r.issue }),
   prune: () => void doPrune(g ? viaOf(g) : r.dir),
   forget: () => void forget([r.dir]),
   refresh: readAgain,

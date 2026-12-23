@@ -1,5 +1,5 @@
 import type { GitSwitchCheck } from "@pervidere/schema";
-import { branchNameProblem } from "@pervidere/schema/plugins";
+import { type BranchIssue, branchNameProblem } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useCodeEditor } from "./codeEditor.ts";
@@ -241,7 +241,7 @@ export function switchedText(to: string, body: Record<string, unknown>): string 
 }
 
 /** Create (and maybe switch to) the branch: POST /api/git/branch-at. */
-export async function confirmNewBranch(name: string, doSwitch: boolean): Promise<boolean> {
+export async function confirmNewBranch(name: string, doSwitch: boolean, issue?: BranchIssue): Promise<boolean> {
   const s = useGitWrite.getState();
   if (s.ask?.kind !== "new" || s.busy || nameProblem(name) || !name) return false;
   if (doSwitch) {
@@ -249,12 +249,13 @@ export async function confirmNewBranch(name: string, doSwitch: boolean): Promise
     if (no) return void useGitWrite.setState({ refusal: no }), false;
   }
   useGitWrite.setState({ busy: true, refusal: undefined });
-  const r = await post("branch-at", { path: s.ask.dir, name, sha: s.ask.sha, switch: doSwitch });
+  const r = await post("branch-at", { path: s.ask.dir, name, sha: s.ask.sha, switch: doSwitch, ...(issue ? { issue } : {}) });
   const same = useGitWrite.getState().ask === s.ask;
   if (r.status !== 200) {
     if (r.body.created) requestRefresh("write");
     return void (same && useGitWrite.setState({ busy: false, refusal: failed(r) })), false;
   }
+  if (issue) usePluginUi.setState((u) => ({ gitTick: u.gitTick + 1 }));
   after(doSwitch ? `Switched to a new branch ${name}` : `Created ${name}`);
   if (same) closeGitWrite();
   return true;

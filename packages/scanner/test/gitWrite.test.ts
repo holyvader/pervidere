@@ -47,6 +47,15 @@ describe("POST /branch-at", () => {
     expect({ where: where(), status: g("status", "--porcelain=v2"), index: indexBytes(), mtimes: mtimes() }).toEqual(before);
   }, 20000);
 
+  test("a new branch with its ticket; one the app can't keep makes no branch", async () => {
+    const issue = { plugin: "jira", view: "issues", row: "ACME-12", kicker: "ACME-12", title: "Hide sold out seats" };
+    expect((await gitBranchAt(ctx(), root, "try/ticket", S.D, false, { ...issue, plugin: "../x" })).status).toBe(400);
+    expect(() => g("rev-parse", "--verify", "refs/heads/try/ticket")).toThrow();
+    expect((await gitBranchAt(ctx(), root, "try/ticket", S.D, false, issue)).body).toMatchObject({ branch: "try/ticket", linked: true });
+    expect(JSON.parse(g("config", "--get", "branch.try/ticket.pervidereissue"))).toEqual(issue);
+    g("branch", "-D", "try/ticket");
+  }, 20000);
+
   test("F11.2 bad and taken names are refused (400 / 409), with the dialog's reason", async () => {
     const s0 = refs();
     const cases: [string, number, string][] = [

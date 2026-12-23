@@ -9,6 +9,7 @@ import type { Step } from "../../lib/welcomeSteps.ts";
 import { useExplorer } from "../../store.ts";
 import { copySubmenu, copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { askClaudePath } from "../menus/fileTreeMenu.tsx";
 
 /* The Welcome tab's right-click menus, in the house order: navigate · own actions · copy · Ask Claude · closing last. */
@@ -80,12 +81,13 @@ export function fileRowEntries(file: string, id: string | undefined, open: () =>
 }
 
 /** The branch's ticket. */
-export function ticketEntries(issue: BranchIssue, o: { url?: string; open: () => void; browser: () => void; plan?: () => void }): MenuEntry[] {
+export function ticketEntries(issue: BranchIssue, o: { url?: string; open: () => void; browser: () => void; plan?: () => void; attach: () => void; detach: () => void }): MenuEntry[] {
   return groups(
     [
       item("ticket", "Open the ticket", o.open, { icon: <IconTicket size={I} /> }),
       ...(o.url ? [item("browser", "Open in the browser", o.browser, { icon: <IconExternal size={I} /> })] : []),
     ],
+    attachEntries(issue, o),
     [
       ...(o.url ? [item("copy-link", "Copy the link", () => copyText(o.url!, "the link"), { icon: <IconCopy size={I} /> })] : []),
       item("copy-key", `Copy ${issue.kicker}`, () => copyText(issue.kicker, issue.kicker), { icon: <IconCopy size={I} /> }),

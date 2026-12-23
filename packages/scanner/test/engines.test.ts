@@ -59,6 +59,10 @@ async function handle(m, reply) {
     ] });
     if (result.answers.one?.answers[0] !== "TS" || result.answers.two?.answers[0] !== "private") throw new Error("Missing user input");
   }
+  if (text === "form") {
+    const result = await ask("mcpServer/elicitation/request", { threadId, turnId, serverName: "tracker", mode: "form", message: "Details?", requestedSchema: { type: "object", properties: { points: { type: "integer" } }, required: ["points"] } });
+    writeFileSync("form.json", JSON.stringify(result));
+  }
   if (text === "revision") {
     const changes = [{ path: "old.txt", kind: { type: "delete" }, diff: "hello" }];
     const item = { type: "fileChange", id: "rev", changes, status: "inProgress" };
@@ -150,6 +154,7 @@ async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: stri
   await runAgent(req, (e) => {
     events.push(e);
     if (e.type === "permission" && prompt === "questions") queueMicrotask(() => answerPermission(e.id, true, JSON.stringify(["TS", "private"])));
+    if (e.type === "permission" && prompt === "form") queueMicrotask(() => answerPermission(e.id, true, JSON.stringify(["5"])));
     if (e.type === "permission" && prompt === "revision") {
       if (events.filter((it) => it.type === "permission").length === 1) writeFileSync(join(dir, "reviewing"), "yes");
       else queueMicrotask(() => {
@@ -161,7 +166,7 @@ async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: stri
   }, { watch: false });
   const of = <T extends AgentEvent["type"]>(t: T) => events.filter((e): e is Extract<AgentEvent, { type: T }> => e.type === t);
   const sent = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { method?: string; params?: Record<string, unknown>; args?: string[] });
-  return { events, of, made: existsSync(join(dir, "made.txt")), outside: existsSync(join(tmp, "outside.txt")), sent };
+  return { events, of, form: existsSync(join(dir, "form.json")) ? JSON.parse(readFileSync(join(dir, "form.json"), "utf8")) : undefined, made: existsSync(join(dir, "made.txt")), outside: existsSync(join(tmp, "outside.txt")), sent };
 }
 
 for (const engine of ["codex", "gemini"] as const)
@@ -302,6 +307,15 @@ test("Codex gets answers by question id and the chat retains no answers", async 
   expect(t.of("permission")[0]?.questions?.[1]?.isSecret).toBe(true);
   expect(t.of("result")[0]?.ok).toBe(true);
   expect(JSON.stringify(t.events)).not.toContain("private");
+});
+
+test("Codex passes an MCP server's form on, except in a mode that only reads", async () => {
+  const t = await turn("codex", "form");
+  expect(t.of("permission")[0]).toMatchObject({ form: { server: "tracker", message: "Details?" }, questions: [{ id: "points", input: "integer" }] });
+  expect(t.form).toEqual({ action: "accept", content: { points: 5 }, _meta: null });
+  const read = await turn("codex", "form", { mode: "ask" });
+  expect(read.of("permission")).toHaveLength(0);
+  expect(read.form).toMatchObject({ action: "decline" });
 });
 
 test("Codex can interrupt a turn without a local stop", async () => {

@@ -21,6 +21,10 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         the conversation lives in `useAgent` (lib/agent.ts; `reduceAgent` turns AgentEvents into
                         items, tested in test/agent.test.ts). A question's card shows while it waits, then the
                         tool call's line says the answer. A new project starts a new conversation.
+                        **What waits for the user** is one item kind, `permission` (drawn by `PermissionCard`): a tool call
+                        (Allow · `always` · Deny · what to do instead), or with `questions` a `QuestionCard` (Claude's AskUserQuestion,
+                        Codex's questions, an MCP server's `form` / page). lib/questions.ts is its pure part. `freeReply`: a message
+                        typed in the box answers it (`replyable`) and isn't queued. Only Claude's own answers are kept (`answers`).
                         Claude's changes arrive as `snapshot.diff` with `session` (in memory, on the working tree):
                         the usual marks / Changes / code diffs ("Before Claude" → "Now").
                         Use `isComparison(snapshot)` (lib/diff.ts), not `!!snapshot.diff`, wherever "is this a
@@ -131,6 +135,7 @@ e2e/previewDebug.ts     Debug in the live preview end to end (its own React app 
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with PERVIDERE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
 e2e/claudeLite.ts       Claude's lite mode against the fake agent (own server on 5401; `bun run e2e:lite`)
+e2e/questions.ts        answering what Claude asks, always allow, MCP forms (own server on 5423; `bun run e2e:questions`)
 e2e/assistants.ts       the assistants as plugins: on / off, switching, all off (own server on 5402; `bun run e2e:assistants`)
 e2e/chatLinks.ts        AI1 + AI5 against the fake agent (own server on 5399): a Bash command's file in the changed list
                         (server `changes` event = git since the baseline, `sessionFiles`; merged by `mergeChanged`;

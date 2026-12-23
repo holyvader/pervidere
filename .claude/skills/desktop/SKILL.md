@@ -178,6 +178,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Turns take `mode` (ask → default + no edit/Bash tools, plan → plan, edit → acceptEdits), `agent`,
   `skillsOff` (→ `settings.skillOverrides`). In plan mode `ExitPlanMode` becomes a `plan` event and the turn is
   interrupted (it ends as "Plan ready"); TodoWrite becomes `todos` events.
+- **What the user is asked** (`scanner/src/questions.ts`): `AskUserQuestion` (allowed in every mode; Claude is told to use it,
+  `ASK_RULE`), MCP elicitation (`onElicitation`; Codex's `mcpServer/elicitation/request` through `askForm`) and tool approvals all become
+  `permission` events, answered by POST /api/agent/permission {id, allow, message?, always?}: `message` is the answers as JSON or a
+  refusal's words, `always` adds the rules Claude Code offered (`alwaysOf`: never a mode change; not in worktree threads or lanes).
+  Fake agent: `[[ask]]`, `[[always cmd]]`, `[[form]]`, `[[form url]]`.
 - **Fake agent** (`scanner/src/fakeAgent.ts`): `PERVIDERE_FAKE_AGENT=1` (exactly "1") replaces the SDK's `query` —
   no login, no network. Every turn echoes its options (`fake-options {…}`) and acts on directives in the prompt:
   `[[write path]]`, `[[bash cmd]]`, `[[plan]]`, `[[todos]]`, `[[verdict done|changes]]`, `[[sleep ms]]`, each with

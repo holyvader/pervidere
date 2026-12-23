@@ -11,6 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.5
+- New: Claude asks with choices you can press
+  Pick one or several, see an option's preview, add your own answer, or just type in the message box. Works in lite mode too.
+  Your answers stay in the conversation. Skip lets Claude go on with its best guess.
+- New: "Always in this project" and "say what to do instead" when Claude asks to run something
+  The card shows the exact rule it adds, and a refusal can tell Claude what you want.
+- New: Connected tools (MCP servers) can ask you for details or to open a page
+  Before, those requests were refused without a word.
+
 ## 0.8.4
 - New: Claude's built-in commands work in the chat
   Type / to see them above your skills: /clear, /compact, /context, /usage, /model, /resume and more.

@@ -6,6 +6,7 @@ import type { HookCallback, Options, SDKMessage } from "@anthropic-ai/claude-age
 import type { AgentEngine, AgentMode, AgentQuestion, EngineStatus } from "@pervidere/schema";
 import { fakeAgentOn } from "./fakeAgent.ts";
 import { userPath } from "./scripts.ts";
+import type { FormAnswer, FormRequest } from "./questions.ts";
 
 /*
  * The assistants besides Claude Code: Codex (codexQuery.ts, `codex app-server`) and Gemini CLI
@@ -73,6 +74,8 @@ export interface EngineTurn {
   mode: AgentMode;
   log: (line: string) => void;
   askQuestions?: (questions: AgentQuestion[], signal: AbortSignal) => Promise<string | undefined>;
+  /** An MCP server's form, page or yes/no (questions.ts). */
+  askForm?: (request: FormRequest, signal: AbortSignal) => Promise<FormAnswer>;
 }
 
 /** How each mode is put to an assistant that isn't Claude Code (its tools have other names, and commands run where it reads files with them). */

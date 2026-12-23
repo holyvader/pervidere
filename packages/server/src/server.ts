@@ -1115,10 +1115,10 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/permission" || path === "/api/agent/stop") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; path?: unknown; thread?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
-    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
+    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
   }
 
   // Clone a repository from the user's GitHub / GitLab logins (G2, scanner/src/clone.ts; same routes in the Vite plugin)

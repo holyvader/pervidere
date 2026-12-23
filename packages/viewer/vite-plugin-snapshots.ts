@@ -833,7 +833,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         if (url.pathname === "/permission") {
           if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json(res, 400, { error: "id and allow are required" });
-          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
         }
         if (!top) return json(res, 404, { error: "not found" });
         const parsed = parseAgentRequest(body);

@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
 import { detailsShown, useExplorer } from "../store.ts";
@@ -157,8 +157,8 @@ const post = async (path: string, body: unknown) => {
   return data;
 };
 
-/** Answers a `permission` event. */
-export const answerPermission = (id: string, allow: boolean, message?: string) => post("/api/agent/permission", { id, allow, message }).then(() => undefined);
+/** Answers a `permission` event (`message`: the answers, or why not; `always`: with the rules it offered). */
+export const answerPermission = (id: string, allow: boolean, message?: string, always?: boolean) => post("/api/agent/permission", { id, allow, message, always }).then(() => undefined);
 
 /** Stops a thread's session (its stream then ends with `cancelled`, `done`). */
 export const stopAgent = (path?: string, thread?: string) => post("/api/agent/stop", path ? { path, thread } : {}).then((d) => (d as { stopped?: boolean }).stopped === true);
@@ -268,7 +268,7 @@ export type AgentItem =
   | { kind: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "failed" }
   /** A file changed outside Claude's edit tools (Bash: a codegen, sed…), seen by the server's watcher. */
   | { kind: "file"; path: string }
-  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; /** Asked by Pervidere, not the assistant (`localAsks`). */ local?: true; state: "waiting" | "allowed" | "denied" }
+  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; freeReply?: boolean; form?: AgentForm; always?: AgentAlways; /** What was answered, a line a question (Claude's own questions only). */ answers?: string[]; /** Asked by Pervidere, not the assistant (`localAsks`). */ local?: true; state: "waiting" | "allowed" | "denied" }
   /** The contracts checked after a turn (lib/contractsGuard.ts). */
   | ContractsItem
   /** A turn ended: finished (`ok`), failed (`text` says why) or stopped. */
@@ -460,9 +460,9 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return { ...c, changed: mergeChanged(c.changed, e.files), items: [...c.items, ...added.map((path) => ({ kind: "file" as const, path }))] };
     }
     case "permission":
-      return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.questions ? { questions: e.questions } : {}), ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };
+      return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.questions ? { questions: e.questions } : {}), ...(e.freeReply ? { freeReply: true } : {}), ...(e.form ? { form: e.form } : {}), ...(e.always ? { always: e.always } : {}), ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };
     case "permission_done":
-      return update("permission", e.id, { state: e.allowed ? "allowed" : "denied" });
+      return update("permission", e.id, { state: e.allowed ? "allowed" : "denied", ...(e.answers ? { answers: e.answers } : {}) });
     case "refresh":
       return c.followError ? { ...c, followError: undefined } : c;
     case "refresh_error":
@@ -680,8 +680,8 @@ export interface AgentState extends Conversation {
   send: (prompt: string, over?: SendOverrides) => Promise<TurnOutcome>;
   /** Stops the turn of the thread on screen, or of `target` (the agent loop's). */
   stop: (target?: { root: string; thread: string }) => Promise<void>;
-  /** `always`: only for the app's own questions. */
-  answer: (id: string, allow: boolean, always?: boolean) => Promise<void>;
+  /** `always`: don't ask again (where the question offers it); `message`: the answers, or what to do instead. */
+  answer: (id: string, allow: boolean, always?: boolean, message?: string) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
   enqueue: (text: string, files?: AgentFile[]) => void;
   /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files go back to the composer: Edit). */
@@ -1056,11 +1056,11 @@ export const useAgent = create<AgentState>((set, get) => ({
     for (const [t, c] of turns) if (t.startsWith(`${k}\n`)) c.abort();
   },
 
-  answer: async (id, allow, always) => {
+  answer: async (id, allow, always, message) => {
     const own = localAsks.get(id);
     if (own) return own(allow ? (always ? "always" : "yes") : "no");
     try {
-      await answerPermission(id, allow);
+      await answerPermission(id, allow, message, always);
     } catch (e) {
       set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
     }

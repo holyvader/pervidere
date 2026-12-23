@@ -100,8 +100,8 @@
   display: inline-flex; align-items: center; justify-content: center;
   font-size: calc(10px * var(--pv-text-scale, 1)); line-height: 1; color: white;
 }
-.pv-tree__tick[data-state="on"], .pv-tree__tick[data-state="all"] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
-.pv-tree__tick[data-state="file"], .pv-tree__tick[data-state="partial"] { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 45%, transparent); border-color: var(--chakra-colors-selection-solid); }
+.pv-tree__tick[data-state="on"] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
+.pv-tree__tick[data-state="partial"] { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 45%, transparent); border-color: var(--chakra-colors-selection-solid); }
 /* file tree panel (browse mode): elements on the diagram, the selected one, and the + to add */
 .pv-tree__row[data-drawn] .pv-tree__name { font-weight: 500; }
 /* rows drag onto the canvas: `all: unset` above took the UA's `-webkit-user-drag` away */
@@ -116,16 +116,7 @@
 .pv-tree__big { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font: 500 calc(10px * var(--pv-text-scale, 1))/calc(15px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 .pv-tree__more { padding: 6px 12px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
 .pv-tree__empty { padding: 16px 12px; font-size: calc(13px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); text-align: center; }
-/* how ticking works: one dimmed line across the picker, above its buttons */
-.pv-picker-hint {
-  padding: 8px 12px 0;
-  border-top: 1px solid var(--chakra-colors-border-muted);
-  background: var(--chakra-colors-bg-subtle);
-  font: calc(10.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
-  color: var(--chakra-colors-fg-subtle);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pv-picker-hint + .pv-picker-foot { border-top: 0; padding-top: 8px; }
+.pv-picker-foot { border-top: 0; padding-top: 8px; }
 .pv-picker-foot {
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px;
@@ -134,7 +125,14 @@
   font: calc(12px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
   color: var(--chakra-colors-fg-muted);
 }
-/* where the picker opens from (Space, ⌘K): the canvas's bottom centre, nothing drawn there */
+/* Add elements (AddElements.tsx): the popover's column; its menus render in it */
+.pv-add { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pv-add .pv-tree-search { border-bottom: 0; }
+.pv-add .pv-tree-search input { padding-right: 96px; }
+.pv-tree-search__found { position: absolute; right: 42px; font: calc(11px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); pointer-events: none; }
+.pv-tree__hit { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 28%, transparent); color: inherit; border-radius: 2px; }
+
+/* where Add elements opens from (Space, the empty diagram's button): the canvas's bottom centre, nothing drawn there */
 .pv-add-anchor { position: absolute; bottom: 24px; left: 50%; width: 1px; height: 1px; pointer-events: none; }
 
 /* the file tree panel: flush 24px rows, folders by their chevron only, the filter box on demand */

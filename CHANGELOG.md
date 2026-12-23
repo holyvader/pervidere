@@ -11,6 +11,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.23
+- New: A Welcome tab for new clones, worktrees and folders (#165)
+  It says what the checkout needs before it runs: install the packages, copy .env.local from the main checkout, start the dev server, one by one or all at once.
+  Then where to start: the branch's ticket, the README, the busiest route, the Render tree.
+  Settings › Project decides when it opens; Help › Welcome opens it any time.
+- Better: The Diagram stays closed at the start and opens empty (#165)
+  Bring back last diagram (right-click) or Undo returns the one you had.
+- New: Add elements: search the project as a tree, tick what you want and add it to the diagram in one go (#165)
+  Press Space on the Diagram, use its + button, or right-click it.
+
 ## 0.8.22
 - Better: Call tree is off for a file that calls nothing
   Its button is disabled and says why, as Render tree is for a file without components. The view comes back on the next file that has one.

@@ -102,6 +102,24 @@ export function pinsToTabs(s: Snapshot, pins: readonly string[], tabs: readonly 
   return out;
 }
 
+/** The page that renders the most components (its layouts aside), for reading an unknown project first. */
+export function busiestRoute(s: Snapshot): { id: string; url: string; file: string } | undefined {
+  const renders = new Map<string, string[]>();
+  for (const e of s.edges) if (e.kind === "renders") renders.set(e.from, [...(renders.get(e.from) ?? []), e.to]);
+  const inFile = new Map<string, string[]>();
+  for (const n of Object.values(s.nodes)) if (n.kind === "component" && n.moduleId) inFile.set(n.moduleId, [...(inFile.get(n.moduleId) ?? []), n.id]);
+  let best: { id: string; url: string; file: string; count: number } | undefined;
+  for (const n of Object.values(s.nodes)) {
+    const page = n.route?.kind === "page" ? n.route.files.page : undefined;
+    const file = page && s.nodes[page]?.filePath;
+    if (!file) continue;
+    const seen = new Set(inFile.get(page));
+    for (const id of seen) for (const to of renders.get(id) ?? []) if (s.nodes[to]?.kind === "component") seen.add(to);
+    if (!best || seen.size > best.count) best = { id: n.id, url: n.route!.url, file, count: seen.size };
+  }
+  return best && { id: best.id, url: best.url, file: best.file };
+}
+
 /**
  * The file the whole app's render tree starts from (the old All tab): an entry module's file, or for
  * routes the root layout (a component with the layout role in the routes' top folder), else the

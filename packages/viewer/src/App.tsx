@@ -1,11 +1,12 @@
+import { ProjectDialogs } from "./components/projects/ProjectDialogs.tsx";
+import { seedKnown, startWelcome } from "./lib/welcome.ts";
 import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
 import { DiagramHeader } from "./components/canvas/DiagramHeader.tsx";
 import { setMenuSnapshotList } from "./lib/appMenu.ts";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
 import { LoopEditorDialog } from "./components/loops/LoopEditorDialog.tsx";
-import { CANVAS_ADD } from "./lib/features.ts";
-import { Box, Button, EmptyState, Flex, Spinner, Text } from "@pervidere/design-system";
-import { IconPlus, IconSelect } from "@pervidere/design-system/icons";
+import { Box, Button, Flex, Spinner } from "@pervidere/design-system";
+import { IconPlus } from "@pervidere/design-system/icons";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RightSidebar } from "./components/containers/RightSidebar.tsx";
@@ -202,6 +203,9 @@ export function App() {
     (loadFile?: string, quiet = false) =>
       fetchSnapshotList()
         .then((l) => {
+          // before the first project opens: the ones read before this version aren't new checkouts (lib/welcome.ts)
+          seedKnown(l.snapshots.map((x) => x.rootDir));
+          startWelcome();
           setList(l);
           rememberServerLog(l.logFile);
           // The project opened last time (what was last read of it, and its diagram), else the newest.
@@ -428,14 +432,10 @@ export function App() {
         toggleClaude();
         return;
       }
-      if (CANVAS_ADD && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && useExplorer.getState().snapshot) {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setSearchOpen]);
+  }, []);
 
   return (
     <ReactFlowProvider>
@@ -494,49 +494,28 @@ export function App() {
                           <ViewFind scope="diagram" />
                           {/* the empty diagram: a watermark, as an empty editor's (adding is from the tree) */}
                           {diagramOpen && visible.length === 0 && (
-                            <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-
-                    {!CANVAS_ADD && visible.length === 0 && (
-                      <Watermark
-                        rows={[
-                          ["Drag from the Project tree"],
-                          ["Find an element", `${MOD}P`],
-                          ["Run a command", isMac ? "⇧⌘P" : "Ctrl+Shift+P"],
-                          ["Switch views", `${MOD}1…5`],
-                          ["Show the panel", keyHint("panel")],
-                          ...(aiOn ? [[`Ask ${ai}`, keyHint("claude")] as [string, string]] : []),
-                        ]}
-                      />
-                    )}
-                    {CANVAS_ADD && visible.length === 0 && (
-                      <Flex position="absolute" inset="0" align="center" justify="center" pointerEvents="none">
-                        <Box pointerEvents="all">
-                          <EmptyState
-                            icon={<IconPlus />}
-                            title="Empty diagram"
-                            description={
-                              CANVAS_ADD
-                                ? `${Object.keys(snapshot.nodes).length} elements. Add one to start exploring.`
-                                : `${Object.keys(snapshot.nodes).length} elements. Drag files, folders or elements from the Project tree onto it: a file or folder comes with everything inside.`
-                            }
-                          >
-                            {CANVAS_ADD && (<>
-                            <Button colorPalette="accent" size="sm" onClick={() => setSearchOpen(true)}>
-                              <IconPlus size={15} /> Start exploration
-                            </Button>
-                            <Text fontSize="xs" color="fg.muted">
-                              or press Space
-                            </Text>
-                            <Flex align="center" gap="1.5" mt="2" fontSize="sm" color="fg.muted">
-                              <IconSelect size={15} />
-                              Right-click anywhere on the diagram to add an element there
-                            </Flex>
-                            </>)}
-                          </EmptyState>
-                        </Box>
-                      </Flex>
-                    )}
-                                              </div>
+                            <Watermark
+                              lead={
+                                <>
+                                  <span>
+                                    Drag from the Project tree
+                                    <br />
+                                    or right-click an element anywhere and pick <b>Add to diagram</b>
+                                  </span>
+                                  <Button colorPalette="accent" size="sm" onClick={() => setSearchOpen(true)}>
+                                    <IconPlus size={15} /> Add elements…
+                                  </Button>
+                                </>
+                              }
+                              rows={[
+                                ["Add elements", "Space"],
+                                ["Find an element", `${MOD}P`],
+                                ["Run a command", isMac ? "⇧⌘P" : "Ctrl+Shift+P"],
+                                ["Switch views", `${MOD}1…5`],
+                                ["Show the panel", keyHint("panel")],
+                                ...(aiOn ? [[`Ask ${ai}`, keyHint("claude")] as [string, string]] : []),
+                              ]}
+                            />
                           )}
                         </div>
                       </>
@@ -629,6 +608,7 @@ export function App() {
       <DropZones />
       <BlameHost />
       <CloneDialog />
+      <ProjectDialogs />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
       {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's command center */}

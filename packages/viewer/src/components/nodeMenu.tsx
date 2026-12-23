@@ -14,6 +14,8 @@ import {
   IconRedo,
   IconSelect,
   IconUndo,
+  IconPlus,
+  IconClose,
   IconArrowUp,
   IconChevronsDown,
   IconChevronsUp,
@@ -43,7 +45,8 @@ import { nodeIcon } from "../lib/kinds.tsx";
 import { displayName } from "../lib/displayName.ts";
 import { relationFilterOf, useExplorer } from "../store.ts";
 import { keyHint } from "../lib/keymap.ts";
-import { askClaude, copySubmenu, elementMenu, groups } from "./menus/elementMenu.tsx";
+import { askClaude, copySubmenu, elementMenu, groups, later } from "./menus/elementMenu.tsx";
+import { keyOf } from "../lib/fileViewMenus.ts";
 
 /** Each relation, read both ways: what the node points at, and what points at it. */
 const RELATIONS: { kinds: EdgeKind[]; out: string; in: string }[] = [
@@ -336,11 +339,21 @@ function countedItem(value: string, label: string, icon: ReactNode, ids: string[
  * A right-click on the empty diagram (every IDE gives the container a menu): fit, re-layout, select
  * all, the routes, undo / redo, the minimap, and clearing it last.
  */
-export function paneMenuEntries(opts: { fit: () => void; minimap: boolean; setMinimap: (on: boolean) => void }): MenuEntry[] {
+export function paneMenuEntries(opts: { add: () => void; fit: () => void; minimap: boolean; setMinimap: (on: boolean) => void }): MenuEntry[] {
   const st = useExplorer.getState();
   const has = st.graph.elements.length > 0;
   const routes = routesEntry(false);
+  const add: MenuEntry = { type: "item", value: "add-elements", label: "Add elements…", icon: <IconPlus size={I} />, hint: "Space", onSelect: later(opts.add) };
+  // nothing on it: what fills it, first the diagram it had last time
+  if (!has)
+    return groups(
+      st.lastDiagram && [{ type: "item", value: "bring-back", label: "Bring back last diagram", icon: <IconUndo size={I} />, hint: keyHint("undo"), onSelect: () => st.bringBackDiagram() }],
+      [add, ...(routes ? [routes] : [])],
+      [{ type: "item", value: "redo", label: "Redo a diagram change", icon: <IconRedo size={I} />, hint: keyHint("redo"), disabled: !st.future.length, onSelect: () => st.redo() }],
+      [{ type: "item", value: "close", label: "Close the Diagram", icon: <IconClose size={I} />, hint: keyOf("diagram"), onSelect: () => st.setPanel("diagram", false) }],
+    );
   return groups(
+    [add],
     [
       { type: "item", value: "fit", label: "Fit everything", icon: <IconFit size={I} />, disabled: !has, onSelect: opts.fit },
       { type: "item", value: "relayout", label: "Re-layout everything", icon: <IconLayout size={I} />, disabled: !has, onSelect: () => st.relayout() },

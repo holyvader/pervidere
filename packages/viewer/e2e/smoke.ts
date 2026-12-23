@@ -57,7 +57,7 @@ await page
 // the Diagram is a right panel beside the editor: open (whatever an earlier run left)
 await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
 await page.getByText("Drag from the Project tree").waitFor();
-// Adding goes through the Project tree (the canvas's own picker is off: CANVAS_ADD in lib/features.ts).
+// Adding goes through the Project tree, or the diagram's own Add elements (Space; e2e/welcome.ts adds with it).
 // The left activity bar: Explorer, Search, Changes, Scripts, Settings.
 await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.getByRole("tab", { name: /^Changes/ }).waitFor();
@@ -68,10 +68,11 @@ const addFromTree = async (filter: string, id: string) => {
   await page.locator(`[role=treeitem][data-id="${id}"]`).dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
 };
 if ((await page.locator(".pv-tree__add").count()) !== 0) fail("tree rows must have no +");
-if ((await page.getByLabel("Filter elements").count()) !== 0) fail("the canvas picker must be off");
+await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
 await page.keyboard.press(" ");
-await page.waitForTimeout(200);
-if ((await page.getByLabel("Filter elements").count()) !== 0) fail("Space must not open the picker");
+await page.locator(".pv-add").waitFor({ timeout: 3000 }).catch(() => fail("Space must open Add elements"));
+await page.keyboard.press("Escape");
+await page.locator(".pv-add").waitFor({ state: "hidden", timeout: 3000 }).catch(() => fail("Escape must close Add elements"));
 await addFromTree("HomePage", "app/page.tsx#HomePage");
 // One element dropped is selected: the details panel opens.
 await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();
@@ -232,14 +233,20 @@ if ((await count()) >= withCard) fail("redo should remove it again");
 await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
 await page.waitForTimeout(400);
 
-// The diagram is stored: a reload brings back the same elements (compared in the store, since
-// only elements in the viewport are rendered).
+// A reload starts with an empty diagram; the last one is stored and comes back with "Bring back last
+// diagram" (compared in the store, since only elements in the viewport are rendered).
 const drawnIds = () => page.evaluate(() => (window as unknown as { __pv: { getState: () => { visible: string[] } } }).__pv.getState().visible.slice().sort().join(","));
 const stored = await drawnIds();
 await page.reload();
+await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+await page.waitForTimeout(500);
+if ((await drawnIds()) !== "") fail("the diagram must start empty");
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
+await page.locator(".react-flow__pane").click({ button: "right", position: { x: 40, y: 40 } });
+await page.getByRole("menuitem", { name: "Bring back last diagram" }).click();
 await page.locator(".react-flow__node").first().waitFor();
 await page.waitForTimeout(500);
-if ((await drawnIds()) !== stored) fail("diagram not restored after reload");
+if ((await drawnIds()) !== stored) fail("Bring back last diagram didn't restore it");
 
 // Libraries filter: showing react brings it back into relation lists.
 await page.getByRole("tab", { name: /^Settings/ }).click();

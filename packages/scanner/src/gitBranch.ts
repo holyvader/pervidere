@@ -182,7 +182,7 @@ export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unk
 }
 
 /** The routes of `gitBranchRequest` (both servers send these here). */
-export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider", "/worktrees", "/worktree", "/worktree-remove", "/worktree-prune"]);
+export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider", "/worktrees", "/worktree", "/worktree-remove", "/worktree-prune", "/setup", "/setup-env"]);
 
 /** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch} and /api/git/provider {path, remote, provider}: what both servers answer. */
 export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
@@ -199,6 +199,10 @@ export async function gitBranchRequest(sub: string, method: string | undefined, 
   if (sub === "/worktree") return wt.gitCreateWorktree(ctx, b.path, b.branch, b.base, b.issue);
   if (sub === "/worktree-remove") return wt.gitRemoveWorktree(ctx, b.path, b.tree, b.branch, b.force);
   if (sub === "/worktree-prune") return wt.gitPruneWorktrees(b.path);
+  // the Welcome tab (setup.ts)
+  const setup = await import("./setup.ts");
+  if (sub === "/setup") return setup.setupInfo(ctx, b.path);
+  if (sub === "/setup-env") return setup.copyEnv(ctx, b.path);
   return err(404, "invalid", "Not found");
 }
 /** Every route's body stays small, but the Projects panel's list (64 folders of up to 4 KB each). */

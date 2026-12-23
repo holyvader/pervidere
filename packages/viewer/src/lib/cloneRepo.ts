@@ -4,6 +4,7 @@ import { readNdjson } from "./api.ts";
 import { read } from "./projects.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useExplorer } from "../store.ts";
+import { markCloned } from "./welcome.ts";
 
 /*
  * Clone repository… (G2, Bart: "get a project from a repo without a folder"): the dialog's state, the
@@ -182,6 +183,7 @@ export async function startCloneNow(): Promise<void> {
     writeCloneParent(s.parent);
     useClone.setState({ job: undefined, open: false, selected: undefined, url: "", folderName: "", nameTouched: false });
     useExplorer.getState().notify(`Cloned ${s.folderName.trim()}: opening it`);
+    markCloned(done);
     await read(done, {});
     return;
   }

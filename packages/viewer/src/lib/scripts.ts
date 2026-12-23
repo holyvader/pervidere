@@ -315,14 +315,6 @@ export function scriptPort(command: string | undefined, view?: RunView): number 
   return flag ? ok(Number(flag[1])) : undefined;
 }
 
-/** The package.json scripts whose name (or command) holds `term`, names first. */
-export function matchingScripts(term: string, scripts: Record<string, string>): string[] {
-  const t = term.toLowerCase();
-  const names = Object.keys(scripts);
-  return [...names.filter((n) => n.toLowerCase().includes(t)), ...names.filter((n) => !n.toLowerCase().includes(t) && scripts[n]!.toLowerCase().includes(t))];
-}
-
-
 /**
  * A `path:line` link in a script's output, as a project file for Code (or undefined: outside the
  * project). A script runs in its package's folder (`dir`), so a relative path is from there (Next's

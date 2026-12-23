@@ -1,8 +1,8 @@
 import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@pervidere/design-system/icons";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { buildTree, changesTree, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
+import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
 import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
@@ -17,20 +17,21 @@ import { coverageLine } from "../../lib/coverageLens.ts";
 import { allRouteEndpoints, countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
 import "./picker.css";
 
-export type TickState = "off" | "on" | "file" | "all" | "partial";
+export type TickState = "off" | "on" | "partial";
 
 /** How a row was activated: shown by a click (or Space), or opened (Enter, a double-click). */
 export type Activation = "peek" | "open";
 
 export interface ElementTreeProps {
   /**
-   * "toggle": rows tick elements in/out (picker). "pick": a click picks one, drawn ones left out
+   * "toggle": rows tick elements in/out (Add elements); a folder or file stands for what it holds, as far
+   * as the filter shows it (`ids`). "pick": a click picks one, drawn ones left out
    * (quick add). "browse": the file tree panel — a click opens / goes to the element, + adds it.
    */
   mode: "toggle" | "pick" | "browse";
-  onActivate: (node: TreeNode, how?: Activation) => void;
-  /** Tick state of a row (toggle mode). */
-  tickOf?: (node: TreeNode) => TickState | null;
+  onActivate: (node: TreeNode, how?: Activation, ids?: readonly string[]) => void;
+  /** Tick state of a row (toggle mode), from the elements it stands for. */
+  tickOf?: (node: TreeNode, ids: readonly string[]) => TickState | null;
   /** Hidden rows (pick mode: what's drawn already). */
   keep?: (node: TreeNode) => boolean;
   /** Greyed rows that only open (pick mode: drawn files with undrawn contents). */
@@ -60,30 +61,26 @@ export interface ElementTreeProps {
   onPick?: (keys: string[], how: "toggle" | "range" | "clear") => void;
   /** Browse mode: rows can be dragged onto the canvas (the diagram is the main view); default yes. */
   canAdd?: boolean;
-  /** Browse mode: a row right-clicked (the file tree's menu), at that point. */
-  onRowMenu?: (node: TreeNode, at: { x: number; y: number }) => void;
+  /** A row right-clicked (the file tree's menu; Add elements'), at that point. `ids`: what it stands for (toggle mode). */
+  onRowMenu?: (node: TreeNode, at: { x: number; y: number }, ids?: readonly string[]) => void;
   /** Browse mode: a key on a row before the tree's own (the file tree's ⌘C / ⌘V / F2…); true when it was handled. */
   onRowKey?: (node: TreeNode, e: KeyboardEvent) => boolean;
   /** Shown when there are no rows at all (without a filter). */
   emptyText?: string;
-  /**
-   * Commands instead of elements when the filter starts with `prefix` (⌘K's `>`: package.json
-   * scripts): `render` draws them for the text after it, Enter in the box does `run`.
-   */
-  commands?: { prefix: string; render: (term: string) => ReactNode; run: (term: string) => boolean };
 }
 
-const TICK: Record<TickState, string> = { off: "", on: "✓", all: "✓", file: "–", partial: "–" };
+const TICK: Record<TickState, string> = { off: "", on: "✓", partial: "–" };
 
 /** What the filter's chips pick: an element kind, or `style` (CSS-like files, apart from the script files). */
 type FilterKind = NodeKind | "style";
 
-/** The filter's kind chips, in this order (only kinds the project has are offered). Routes have their own section. */
-const KIND_FILTERS: { kind: FilterKind; label: string }[] = [
+/** The filter's kind chips, in this order (only kinds the project has are offered). Routes have their own section in the Explorer, so only Add elements offers them. */
+const KIND_FILTERS: { kind: FilterKind; label: string; toggleOnly?: boolean }[] = [
   { kind: "component", label: "Components" },
   { kind: "hook", label: "Hooks" },
   { kind: "function", label: "Functions" },
   { kind: "serverAction", label: "Server actions" },
+  { kind: "route", label: "Routes", toggleOnly: true },
   { kind: "type", label: "Types" },
   { kind: "module", label: "Files" },
   { kind: "style", label: "Styles" },
@@ -110,7 +107,7 @@ function savedOpen(key: string | undefined): Set<string> {
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
  */
-export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, commands, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
+export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const filter = useRelationFilter({ allGroups: true });
   const index = useExplorer((s) => s.index);
@@ -126,8 +123,6 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     return dirs;
   }, [snapshot, diffShown]);
   const [query, setQuery] = useState("");
-  // the text after the commands' prefix, when the filter starts with it
-  const command = commands && query.startsWith(commands.prefix) ? query.slice(commands.prefix.length).trim() : null;
   // the filter's kinds: none chosen = every kind
   const [kinds, setKinds] = useState<ReadonlySet<FilterKind>>(new Set());
   // the filter box hidden: its text and kinds no longer filter
@@ -179,6 +174,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const closedNow = closed.filter === filterKey ? closed.keys : undefined;
   const shownRoots = useMemo(() => (filesOnly ? withoutFileChildren(roots) : roots), [roots, filesOnly]);
   const { rows, truncated } = useMemo(() => visibleRows(shownRoots, open, query, keep, accept, closedNow), [shownRoots, open, query, keep, accept, closedNow]);
+  // toggle mode: what each row stands for (itself and what it holds, narrowed by the filter), and how many the filter found
+  const matcher = useMemo(() => (mode === "toggle" ? matcherOf(query, accept) : undefined), [mode, query, accept]);
+  const under = useMemo(() => new Map(mode === "toggle" ? rows.map((r) => [r.node.key, idsUnder(r.node, matcher)]) : []), [mode, rows, matcher]);
+  const standsFor = (n: TreeNode): readonly string[] => under.get(n.key) ?? [];
+  const found = useMemo(() => (matcher ? countMatches(shownRoots, matcher) : undefined), [shownRoots, matcher]);
   // the coverage lens (F15): the Explorer's rows only (browse mode)
   const covs = useExplorerCoverage(mode === "browse" ? snapshot : undefined, rows);
 
@@ -241,7 +241,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     const note = inactive?.(n);
     // Folders are addable too (the chevron / → opens them); the Libraries group only opens.
     if (n.kind === "libraries" || n.kind === "package" || n.kind === "routes" || note) return toggleOpen(n.key);
-    onActivate(n);
+    onActivate(n, how, standsFor(n));
   };
 
   const typedAt = useRef({ text: "", at: 0 });
@@ -297,13 +297,6 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
           aria-label={mode === "browse" ? (section && section !== "files" ? `Filter ${section}` : "Filter files") : "Filter elements"}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (command !== null) {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                list.current?.querySelector<HTMLElement>("button")?.focus();
-              } else if (e.key === "Enter" && commands!.run(command)) e.preventDefault();
-              return;
-            }
             if (e.key === "ArrowDown") {
               e.preventDefault();
               focusRow(0);
@@ -318,6 +311,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
             }
           }}
         />
+        {found !== undefined && <output className="pv-tree-search__found">{found} found</output>}
         {query && (
           <button
             type="button"
@@ -333,48 +327,41 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
           </button>
         )}
       </div>
-      {command === null && (
-        <div className="pv-tree-kinds" hidden={hideFilter} role="group" aria-label="Filter by kind">
-          {KIND_FILTERS.filter((k) => presentKinds.has(k.kind)).map((k) => {
-            const Icon = k.kind === "style" ? IconStyleFile : KIND_META[k.kind].icon;
-            const on = kinds.has(k.kind);
-            return (
-              <button
-                key={k.kind}
-                type="button"
-                className="pv-tree-kind"
-                data-kind={k.kind}
-                aria-pressed={on}
-                title={on ? `Showing ${k.label.toLowerCase()} · click to stop` : `Only ${k.label.toLowerCase()} (⇧-click to add to the others chosen)`}
-                onClick={(e) => {
-                  // a click picks only this kind (again: all kinds); ⇧-click adds or removes it
-                  const next = new Set(e.shiftKey ? kinds : []);
-                  if (e.shiftKey) {
-                    if (on) next.delete(k.kind);
-                    else next.add(k.kind);
-                  } else if (!(on && kinds.size === 1)) next.add(k.kind);
-                  setKinds(next);
-                }}
-              >
-                <Icon size={12} />
-                {k.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {command !== null ? (
-        <div className="pv-tree" ref={list}>
-          {commands!.render(command)}
-        </div>
-      ) : (
+      <div className="pv-tree-kinds" hidden={hideFilter} role="group" aria-label="Filter by kind">
+        {KIND_FILTERS.filter((k) => presentKinds.has(k.kind) && (mode === "toggle" || !k.toggleOnly)).map((k) => {
+          const Icon = k.kind === "style" ? IconStyleFile : KIND_META[k.kind].icon;
+          const on = kinds.has(k.kind);
+          return (
+            <button
+              key={k.kind}
+              type="button"
+              className="pv-tree-kind"
+              data-kind={k.kind}
+              aria-pressed={on}
+              title={on ? `Showing ${k.label.toLowerCase()} · click to stop` : `Only ${k.label.toLowerCase()} (⇧-click to add to the others chosen)`}
+              onClick={(e) => {
+                // a click picks only this kind (again: all kinds); ⇧-click adds or removes it
+                const next = new Set(e.shiftKey ? kinds : []);
+                if (e.shiftKey) {
+                  if (on) next.delete(k.kind);
+                  else next.add(k.kind);
+                } else if (!(on && kinds.size === 1)) next.add(k.kind);
+                setKinds(next);
+              }}
+            >
+              <Icon size={12} />
+              {k.label}
+            </button>
+          );
+        })}
+      </div>
       <div className="pv-tree" role="tree" aria-label={mode === "browse" ? (section && section !== "files" ? (section === "routes" ? "Routes" : "Libraries") : "Files") : "Project elements"} ref={list}>
         {rows.length === 0 && <div className="pv-tree__empty">{!query && !kinds.size && emptyText ? emptyText : "Nothing matches."}</div>}
         {rows.map((r, i) => {
           const n = r.node;
           const node = n.id ? snapshot?.nodes[n.id] : undefined;
           const Icon = n.kind === "folder" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : n.plain ? plainFileIcon(n.path) : nodeIcon(node);
-          const tick = mode === "toggle" ? tickOf?.(n) : null;
+          const tick = mode === "toggle" ? tickOf?.(n, standsFor(n)) : null;
           const note = inactive?.(n);
           const change = diffShown && n.id ? changeOf(snapshot, n.id) : undefined;
           // a folder holding changes, or (changes view) a file git didn't change whose elements did
@@ -391,7 +378,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               role="treeitem"
               aria-level={r.depth + 1}
               aria-expanded={n.children.length ? r.open : undefined}
-              aria-checked={tick ? tick !== "off" : undefined}
+              aria-checked={tick ? (tick === "partial" ? "mixed" : tick === "on") : undefined}
               className="pv-tree__row"
               data-inactive={note ? "" : undefined}
               data-id={n.id ?? n.key}
@@ -429,7 +416,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 onRowMenu &&
                 ((e) => {
                   e.preventDefault();
-                  onRowMenu(n, { x: e.clientX, y: e.clientY });
+                  if (mode === "toggle") e.stopPropagation();
+                  onRowMenu(n, { x: e.clientX, y: e.clientY }, mode === "toggle" ? standsFor(n) : undefined);
                 })
               }
               onKeyDown={(e) => onRowKey(e, i)}
@@ -459,7 +447,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 <Icon size={14} />
               </span>
               <span className="pv-tree__name" data-change={change}>
-                {n.name}
+                {mode === "toggle" ? <Marked text={n.name} term={query.trim()} /> : n.name}
               </span>
               {change && (
                 <span className="pv-tree__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
@@ -501,7 +489,19 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
         })}
         {truncated && <div className="pv-tree__more">More elements: refine the filter.</div>}
       </div>
-      )}
+    </>
+  );
+}
+
+/** A name with the filter's text marked in it. */
+function Marked({ text, term }: { text: string; term: string }) {
+  const at = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="pv-tree__hit">{text.slice(at, at + term.length)}</mark>
+      {text.slice(at + term.length)}
     </>
   );
 }

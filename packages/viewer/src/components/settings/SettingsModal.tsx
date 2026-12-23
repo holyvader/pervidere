@@ -52,6 +52,7 @@ import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings
 import { openAppUpdate, useAppUpdate } from "../../lib/appUpdate.ts";
 import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
+import { canWelcome, openWelcome, setWelcomeWhen, useWelcome, WELCOME_OPTIONS, type WelcomeWhen } from "../../lib/welcome.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
@@ -241,6 +242,11 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const bigFile = useExplorer((s) => s.bigFile);
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
+  const welcomeWhen = useWelcome((s) => s.when);
+  const showWelcomeNow = () => {
+    useExplorer.getState().setSettingsOpen(false);
+    openWelcome();
+  };
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const [ticketLinks, setTicketLinks] = useState(() => readSetting(TICKET_LINKS_KEY, ""));
   const changeTicketLinks = (v: string) => (saveTicketLinks(v), setTicketLinks(v));
@@ -420,6 +426,24 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       hint: DIAGRAM_PALETTES.find((p) => p.value === palette)?.hint,
       keywords: "palette colors kinds canvas follow theme",
       control: <Select value={palette} onValueChange={(v) => setDiagramPalette(v as DiagramPaletteId)} options={DIAGRAM_PALETTES} width="130px" size="xs" label="Diagram colours" />,
+    },
+    {
+      id: "welcome",
+      section: "Project",
+      label: "Open the Welcome tab",
+      hint: "When a project opens. A new checkout is a clone, a worktree or a folder you open here for the first time",
+      keywords: "welcome start tab new checkout worktree clone open startup",
+      control: <Select size="xs" width="210px" label="Open the Welcome tab" value={welcomeWhen} onValueChange={(v) => setWelcomeWhen(v as WelcomeWhen)} options={WELCOME_OPTIONS} />,
+      menu: () => updatesSettingEntries("Open the Welcome tab", { reset: welcomeWhen === "new" ? undefined : () => setWelcomeWhen("new"), open: canWelcome() ? { label: "Open Welcome now", run: showWelcomeNow } : undefined }, "Project"),
+    },
+    {
+      id: "welcome-now",
+      section: "Project",
+      label: "Open Welcome now",
+      hint: "For the project on screen (also Help › Welcome)",
+      keywords: "welcome start setup",
+      control: <Button size="xs" variant="outline" disabled={!canWelcome()} onClick={showWelcomeNow}>Show now</Button>,
+      menu: () => [{ type: "item", value: "show", label: "Show now", disabled: !canWelcome(), onSelect: showWelcomeNow }],
     },
     {
       id: "watch",

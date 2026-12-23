@@ -23,6 +23,7 @@ const place = () => {
 };
 
 beforeEach(() => {
+  useExplorer.getState().unloadSnapshot();
   useExplorer.getState().setSnapshot(snap(["src/App.tsx", "src/Old.tsx"]), "s.json");
   useExplorer.getState().addNodes(["src/App.tsx", "src/Old.tsx"], { select: "src/Old.tsx" });
   place();
@@ -30,6 +31,7 @@ beforeEach(() => {
 
 describe("followSnapshot (the diagram while Claude edits)", () => {
   test("new elements in the changed files are drawn beside the diagram; kept ones stay put", () => {
+    const steps = useExplorer.getState().past.length;
     const appBefore = useExplorer.getState().placed.find((p) => p.element.id === "src/App.tsx")!;
     useExplorer.getState().followSnapshot(snap(["src/App.tsx", "src/Old.tsx", "src/Hello.tsx", "src/Other.tsx"], [["src/App.tsx", "src/Hello.tsx"]]), "s.json", ["src/Hello.tsx", "src/App.tsx"]);
     const s = useExplorer.getState();
@@ -38,7 +40,7 @@ describe("followSnapshot (the diagram while Claude edits)", () => {
     const app = s.placed.find((p) => p.element.id === "src/App.tsx")!;
     expect([app.x, app.y]).toEqual([appBefore.x, appBefore.y]);
     expect(s.placed.some((p) => p.element.id === "src/Hello.tsx")).toBe(true);
-    expect(s.past.length).toBe(1); // only the addNodes step: following isn't an undo step
+    expect(s.past.length).toBe(steps); // only the addNodes step: following isn't an undo step
     // the view goes to what the edit touched: the new element and the changed file on the diagram
     expect(s.fitIds).toEqual(["src/App.tsx", "src/Hello.tsx"]);
     // what the edit brought onto the diagram fades in; what was already there doesn't
@@ -118,6 +120,7 @@ describe("D9: what the diagram left out is said once per turn, at its end", () =
 
 describe("Claude's changes (a session diff on the working tree)", () => {
   test("changed elements in the touched files come onto the diagram too; it isn't a comparison view", () => {
+    useExplorer.getState().unloadSnapshot();
     useExplorer.getState().setSnapshot(snap(["src/App.tsx", "src/Old.tsx", "src/Card.tsx"]), "s.json");
     useExplorer.getState().addNodes(["src/App.tsx"]);
     place();

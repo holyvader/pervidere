@@ -975,6 +975,36 @@ export interface WorktreeInfo {
   app?: boolean;
 }
 
+/** The environment files a checkout lacks (or has), and where they come from: the main checkout, or the project's example file. */
+export interface SetupEnv {
+  from: "main" | "example" | "here";
+  files: string[];
+  /** `from: "example"`: the file copied. */
+  example?: string;
+  done: boolean;
+}
+
+/** What a folder needs before it runs (POST /api/git/setup, the Welcome tab). A step missing here doesn't apply. */
+export interface SetupInfo {
+  dir: string;
+  /** main: a repository's own checkout; worktree: another checkout of it; thread: Claude's copy; folder: not in git. */
+  kind: "main" | "worktree" | "thread" | "folder";
+  /** A worktree's folder in the main checkout. */
+  mainDir?: string;
+  branch?: string;
+  /** The default branch, and how many of its commits HEAD doesn't have. */
+  base?: string;
+  behind?: number;
+  /** `github.com/acme/web-app`. */
+  remote?: string;
+  /** "Next.js 15", "React 19". */
+  stack: string[];
+  install?: { command: string; done: boolean };
+  env?: SetupEnv;
+  dev?: { script: string; command: string };
+  readme?: string;
+}
+
 export interface GitRepo {
   /** The repo's top folder (real path). */
   root: string;

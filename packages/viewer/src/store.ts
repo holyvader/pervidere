@@ -225,6 +225,7 @@ interface ExplorerState {
   setRoom: (room: number) => void;
   /** Draw folders as frames around file modules. */
   folders: boolean;
+  /** Add elements (the diagram's picker) is open. */
   searchOpen: boolean;
   /** Where nodes picked in search go (right-click on the canvas); viewport centre otherwise. */
   searchAnchor?: CanvasPoint;
@@ -345,11 +346,14 @@ interface ExplorerState {
   applyLayout: (graph: DrawnGraph, placed: PlacedElement[]) => void;
   dropAt: (id: string, to: CanvasPoint) => void;
   arrange: (id: string) => Promise<void>;
-  /** The picker (Space, ⌘K, a right-click on empty space): `anchor` where picked elements go, `at` where it opens. */
+  /** Add elements (Space, the header's +, the empty diagram's button and menu): `anchor` where added elements go, `at` where it opens. */
   setSearchOpen: (open: boolean, anchor?: CanvasPoint, at?: { x: number; y: number }) => void;
   openMenu: (menu: ExplorerState["menu"]) => void;
   /** Adds many elements (folders too); above `confirmAbove` it asks first. */
   requestAdd: (ids: string[], label: string, anchor?: Anchor) => void;
+  /** The diagram this project had when it was last open (its start is empty): "Bring back last diagram", or Undo. */
+  lastDiagram?: DiagramState;
+  bringBackDiagram: () => void;
   consumeFocus: () => void;
 }
 
@@ -467,7 +471,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     // the editor area's model: stored, or read once from the old main view / view beside
     ...((legacy) => ({
       groupViews: readGroupViews(readSetting<unknown>(KEYS.groupViews, null), legacy.groupViews),
-      panels: readPanels(readSetting<unknown>(KEYS.panels, null), legacy.panels),
+      // the Diagram never opens by itself: closed at every start, whatever was open last
+      panels: { ...readPanels(readSetting<unknown>(KEYS.panels, null), legacy.panels), diagram: false },
     }))(migrateViews({ viewMode: readSetting<unknown>(KEYS.viewMode, null) ?? undefined, beside: readSetting<unknown>(KEYS.beside, null) ?? undefined })),
     panelWidth: clampPanelWidth(readSetting(KEYS.panelWidth, PANEL_WIDTH)),
     focusedSide: "left",
@@ -551,6 +556,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     layoutMode: readSetting<LayoutMode>(KEYS.layoutMode, "tree"),
 
     setSnapshot: (snapshot, name) => {
+      const before = get();
+      // the same project (or comparison) read again: its diagram and undo history stay
+      const again = !!before.snapshot && diagramKey(before.snapshot) === diagramKey(snapshot);
       // another project: the render stack starts at its biggest entry point, with nothing to go back to
       if (get().snapshot?.rootDir !== snapshot.rootDir) set({ stackPlace: { path: [] }, stackPast: [], stackFuture: [] });
       // a comparison opens on its changes; back on a plain project, its files
@@ -571,12 +579,32 @@ export const useExplorer = create<ExplorerState>((set, get) => {
         placed: [],
         past: [],
         future: [],
+        lastDiagram: undefined,
       });
-      // The diagram last drawn for this project comes back.
-      // A diff (not opened before) opens with its changes on the canvas.
+      if (again && (before.visible.length || before.past.length)) {
+        restore({ visible: before.visible, placed: before.placed, selectedId: before.selectedId }, { past: before.past, future: before.future, lastDiagram: before.lastDiagram });
+        return;
+      }
       const saved = loadDiagram(diagramKey(snapshot));
-      if (saved) restore(saved);
-      else if (snapshot.diff) get().showChanges();
+      if (comparing) {
+        // a comparison comes back as it was left; not opened before, with its changes on the canvas
+        if (saved) restore(saved);
+        else get().showChanges();
+        return;
+      }
+      // a project's diagram starts empty; the last one is one Undo (or "Bring back last diagram") away
+      if (saved) set({ lastDiagram: saved, past: [saved] });
+      // another project opens with the Diagram closed, as a start does
+      if (before.snapshot && before.snapshot.rootDir !== snapshot.rootDir && before.panels.diagram) get().setPanel("diagram", false);
+    },
+
+    bringBackDiagram: () => {
+      const { lastDiagram, visible } = get();
+      if (!lastDiagram || visible.length) return;
+      record();
+      restore(lastDiagram);
+      const ids = get().visible;
+      set({ fitIds: ids });
     },
 
     showChanges: (everything) => {
@@ -740,6 +768,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (!entry) return;
       const current: DiagramState = { visible: s.visible, placed: s.placed, selectedId: s.selectedId };
       restore(entry, { past: s.past.slice(0, -1), future: [current, ...s.future] });
+      // back from an empty diagram (a project's start): all of it in view
+      if (!s.visible.length && get().visible.length) set({ fitIds: get().visible });
     },
 
     redo: () => {
@@ -1092,8 +1122,10 @@ useExplorer.subscribe((s, prev) => {
   clearTimeout(saveTimer);
   pendingSave = () => {
     pendingSave = undefined;
-    // an empty diagram isn't kept; a full storage just doesn't keep it
-    writeSetting(diagramKey(s.snapshot!), s.visible.length ? ({ visible: s.visible, placed: s.placed, selectedId: s.selectedId } satisfies DiagramState) : undefined);
+    // an empty diagram isn't kept, and a project's (it starts empty) leaves the last one stored; a
+    // comparison emptied starts over with its changes. A full storage just doesn't keep it
+    if (s.visible.length) writeSetting(diagramKey(s.snapshot!), { visible: s.visible, placed: s.placed, selectedId: s.selectedId } satisfies DiagramState);
+    else if (isComparison(s.snapshot)) writeSetting(diagramKey(s.snapshot!), undefined);
   };
   saveTimer = setTimeout(pendingSave, 300);
 });

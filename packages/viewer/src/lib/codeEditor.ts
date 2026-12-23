@@ -383,7 +383,11 @@ export function setTabDiff(file: string, on: boolean) {
 }
 
 /** Shows a tab already open, where its caret was (not a history step). */
+/** Told of each tab picked, the one already shown too (the Welcome tab gives way: lib/welcome.ts). */
+export const tabShown = new Set<() => void>();
+
 export function showTab(file: string) {
+  for (const f of tabShown) f();
   const s = useCodeEditor.getState();
   if (s.active === file) return;
   const from = stepFrom();

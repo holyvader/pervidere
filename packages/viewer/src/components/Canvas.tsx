@@ -1,4 +1,3 @@
-import { CANVAS_ADD } from "../lib/features.ts";
 import { useReview } from "../lib/review.ts";
 import { TREE_DRAG_TYPE } from "../lib/treeDrag.ts";
 import { ReviewPopover } from "./review/ReviewThreads.tsx";
@@ -43,7 +42,7 @@ import { NodeCodeDialog } from "./NodeCodeDialog.tsx";
 import { collapseLevelOf, type Lod, LodContext, lodOf, nextLod } from "./lod.ts";
 import { edgeMenuEntries, nodeMenuEntries, paneMenuEntries } from "./nodeMenu.tsx";
 import { ElementMenuTitle } from "./menus/ElementMenuTitle.tsx";
-import { ExplorationPicker } from "./picker/ExplorationPicker.tsx";
+import { AddElements } from "./picker/AddElements.tsx";
 import { NodeTooltip } from "./NodeTooltip.tsx";
 import { CardNode } from "./nodes/CardNode.tsx";
 import { FrameNode } from "./nodes/FrameNode.tsx";
@@ -61,13 +60,7 @@ const nodeTypes = { card: CardNode, frame: FrameNode };
 const edgeTypes = { condition: ConditionEdge };
 
 const SHORTCUTS: Shortcut[] = [
-  ...(CANVAS_ADD
-    ? [
-        { keys: ["Space"], does: "Add to the diagram" },
-        { keys: ["⌘ K", "Ctrl K"], does: "Search and add" },
-        { keys: ["Right-click"], does: "On the empty canvas, add an element there" },
-      ]
-    : []),
+  { keys: ["Space"], does: "Add elements" },
   { keys: ["Right-click"], does: "On an element, all its actions and relations" },
   { keys: ["⌘ F", "Ctrl F"], does: "Find an element in the view (in the code dialog: in the code)" },
   { keys: ["Double-click"], does: "Zoom in (also inside a frame)" },
@@ -355,7 +348,7 @@ export function Canvas() {
   const [minimap, setMinimap] = useMinimap();
   const menuEntries = useMemo(() => {
     if (!menu) return [];
-    if (menu.mode === "pane") return paneMenuEntries({ fit: () => void flow.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 300 }), minimap, setMinimap });
+    if (menu.mode === "pane") return paneMenuEntries({ add: () => useExplorer.getState().setSearchOpen(true, flow.screenToFlowPosition({ x: menu.x, y: menu.y }), { x: menu.x, y: menu.y }), fit: () => void flow.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 300 }), minimap, setMinimap });
     if (menu.mode === "edge") {
       const e = flow.getEdge(menu.id) as ConditionFlowEdge | undefined;
       return e?.data?.edge ? edgeMenuEntries(e.data.edge) : [];
@@ -448,10 +441,8 @@ export function Canvas() {
             onPaneContextMenu={(e) => {
               e.preventDefault();
               const s = useExplorer.getState();
-              // Quick add: a small picker right there; what's picked lands at that point.
-              if (CANVAS_ADD && s.snapshot) s.setSearchOpen(true, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }), { x: e.clientX, y: e.clientY });
-              // else the diagram's own menu (fit, re-layout, select all, routes, undo…)
-              else if (s.snapshot) setMenu({ x: e.clientX, y: e.clientY, id: "", mode: "pane" });
+              // the diagram's own menu (add elements, fit, re-layout, select all, routes, undo…)
+              if (s.snapshot) setMenu({ x: e.clientX, y: e.clientY, id: "", mode: "pane" });
             }}
             onEdgeContextMenu={(e, edge) => {
               e.preventDefault();
@@ -483,7 +474,7 @@ export function Canvas() {
         )}
         {codeNode && codeEntry && snapshot && <NodeCodeDialog node={codeNode} snapshot={snapshot} diff={codeEntry.diff} line={codeEntry.line} />}
         {marquee.box && <div className="pv-marquee" style={marquee.box} />}
-        {CANVAS_ADD && <ExplorationPicker />}
+        <AddElements />
         <ReviewPopover snapshot={snapshot} />
         <ContextMenu
           at={menu && { x: menu.x, y: menu.y }}

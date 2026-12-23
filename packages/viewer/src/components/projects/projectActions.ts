@@ -1,4 +1,5 @@
 import type { BranchIssue } from "@pervidere/schema/plugins";
+import { forgetCheckout } from "../../lib/welcome.ts";
 import { create } from "zustand";
 import { closeProject, switchTo, useOpenProjects } from "../../lib/openProjects.ts";
 import { issueUrl, openTicket, sideViewItem } from "../../lib/pluginBridge.ts";
@@ -106,6 +107,7 @@ export async function doRemove(ask: RemoveAsk, force: boolean): Promise<{ error?
   const r = await removeWorktree(ask.via, ask.row.tree, { branch: ask.withBranch, force });
   if (r.code === "dirty") return { dirty: true, error: r.error };
   if (r.error) return { error: r.error };
+  forgetCheckout(ask.row.dir);
   // its snapshots go too: a removed folder isn't listed as missing
   await removeProjects([ask.row.dir]).catch(() => undefined);
   await fetchSnapshotList().catch(() => undefined);

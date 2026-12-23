@@ -1526,6 +1526,13 @@ export interface PreviewMark {
   change?: "added" | "changed";
 }
 
+/** A login saved for a dev address, as listed (never its password). `project`: saved in another project on the same address. */
+export interface PreviewLogin {
+  id: string;
+  username: string;
+  project?: string;
+}
+
 export type PreviewFromPage =
   | { pv: "preview"; type: "ready"; href: string }
   /**
@@ -1551,7 +1558,9 @@ export type PreviewFromPage =
   /** The answer to an `expand` (`value` none: the instance or the path is gone). */
   | { pv: "preview"; type: "expanded"; req: number; value?: LiveValue }
   /** The answer to a `setProps` / `setState`: `error` when React refused (production build, gone, not editable). */
-  | { pv: "preview"; type: "applied"; req: number; error?: string };
+  | { pv: "preview"; type: "applied"; req: number; error?: string }
+  /** The answer to a `fill`: which fields were filled in (neither: the page shows no sign-in form). */
+  | { pv: "preview"; type: "filled"; req: number; username: boolean; password: boolean; error?: string };
 
 /*
  * Debug values (the live preview with Debug on). The page turns a value into this tree with caps
@@ -1760,6 +1769,8 @@ export type PreviewToPage =
   | { pv: "preview"; type: "history"; go: -1 | 1 }
   /** The ⋯ menu's "Clear cookies and storage": the page's cookies (HttpOnly too, through the proxy), localStorage and sessionStorage, then a reload. */
   | { pv: "preview"; type: "clear" }
+  /** Fills a saved login into the page's sign-in form: the page gets it from the proxy for this one-time ticket. Answered by `filled`. */
+  | { pv: "preview"; type: "fill"; req: number; ticket: string }
   /** Flashes instances: `tone: "change"` in the diff colour (Claude's edits), `scroll: false` leaves the page where it is. */
   | { pv: "preview"; type: "highlight"; ids: number[]; tone?: "change"; scroll?: boolean }
   /** The element shown in the details: its instances outlined until another (none: `[]`). */

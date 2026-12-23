@@ -755,6 +755,52 @@ export function pvPreviewHook(viewers: string[]): void {
   };
 
   // ── the viewer's answers ─────────────────────────────────────────────────────────────────────────
+  // ── saved logins ─────────────────────────────────────────────────────────────────────────────────
+  /** The page's sign-in fields on screen (open shadow roots too): the password, and the user name before it. */
+  const signInFields = (): { user?: HTMLInputElement; pass?: HTMLInputElement } => {
+    const all: HTMLInputElement[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (!(el instanceof HTMLInputElement) || el.disabled || el.readOnly || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden") continue;
+        if (["text", "email", "tel", "password"].includes(el.type)) all.push(el);
+      }
+    };
+    walk(document);
+    const auto = (el: HTMLInputElement, what: string) => (el.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/).includes(what);
+    const passwords = all.filter((el) => el.type === "password");
+    // a sign-up or change-password form's new password isn't one to fill in
+    const pass = passwords.find((el) => auto(el, "current-password")) ?? passwords.find((el) => !auto(el, "new-password"));
+    const names = all.filter((el) => el.type !== "password" && !auto(el, "one-time-code"));
+    const named = (el: HTMLInputElement) => auto(el, "username") || auto(el, "email") || el.type === "email" || /user|e-?mail|login/i.test(`${el.name} ${el.id}`);
+    if (!pass) return passwords.length ? {} : { user: names.find(named) }; // the first step of a two-step sign-in
+    const before = names.filter((el) => el.form === pass.form && el.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return { pass, user: before.findLast(named) ?? before.at(-1) };
+  };
+  /** Sets a field as typing would: React and others listen to the native setter's input event. */
+  const typeInto = (el: HTMLInputElement, value: string) => {
+    el.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const fillLogin = async (ticket: string): Promise<{ username: boolean; password: boolean; error?: string }> => {
+    const none = { username: false, password: false };
+    // no form, no password fetched
+    const found = signInFields();
+    if (!found.user && !found.pass) return none;
+    try {
+      const res = await fetch("/__pv_preview/login", { method: "POST", body: ticket });
+      if (!res.ok) return { ...none, error: "The login couldn't be read: try again" };
+      const login = (await res.json()) as { username: string; password: string };
+      if (found.user) typeInto(found.user, login.username);
+      if (found.pass) typeInto(found.pass, login.password);
+      return { username: !!found.user, password: !!found.pass };
+    } catch (e) {
+      return { ...none, error: e instanceof Error ? e.message : String(e) };
+    }
+  };
+
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !viewers.includes(e.origin)) return;
     const m = e.data;
@@ -831,6 +877,9 @@ export function pvPreviewHook(viewers: string[]): void {
         }
       }
       post({ type: "applied", req: m.req, ...(error ? { error } : {}) });
+    } else if (m.type === "fill" && typeof m.req === "number") {
+      const req = m.req;
+      void fillLogin(String(m.ticket)).then((answer) => post({ type: "filled", req, ...answer }));
     } else if (m.type === "history") {
       history.go(m.go === -1 ? -1 : 1);
     } else if (m.type === "clear") {

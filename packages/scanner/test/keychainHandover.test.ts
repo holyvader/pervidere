@@ -81,12 +81,12 @@ test("the values go over the pipe; a build that doesn't confirm leaves the sign-
   const owner = new KeychainOwner(dir, "a");
   const s = new PluginSecrets(osStore(k.as("a"), owner), dir);
   await s.set("p", decl, "v");
-  expect(await handOver(s, owner, exe(dir, `cat > "$2/got"; echo "$1" >> "$2/got"; echo 'PERVIDERE_IMPORTED=["p/key"]'`), dir)).toBe(1);
+  expect(await handOver([s], owner, exe(dir, `cat > "$2/got"; echo "$1" >> "$2/got"; echo 'PERVIDERE_IMPORTED=["p/key"]'`), dir)).toBe(1);
   expect(readFileSync(join(dir, "got"), "utf8")).toBe('{"p/key":"v"}--import-secrets\n');
   for (const bad of ["exit 1", "echo PERVIDERE_IMPORTED={", "exec sleep 30"]) {
     k.items.clear(); // it deleted the old items, then failed
-    expect(await handOver(s, owner, exe(dir, bad), dir, 500)).toBe(0);
+    expect(await handOver([s], owner, exe(dir, bad), dir, 500)).toBe(0);
     expect([...k.items.values()]).toEqual([{ value: "v", by: "a" }]);
   }
-  expect(await handOver(s, owner, join(dir, "missing"), dir)).toBe(0);
+  expect(await handOver([s], owner, join(dir, "missing"), dir)).toBe(0);
 });

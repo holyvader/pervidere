@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer, request as httpRequest, type IncomingMessage, type RequestOptions, type Server, type ServerResponse } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -20,6 +21,8 @@ const HOOK_PATH = "/__pv_preview/hook.js";
 const RESOLVE_PATH = "/__pv_preview/resolve";
 /** POST from the preview's own page: expires every cookie the page sent (HttpOnly ones too), for "Clear cookies and storage". */
 const CLEAR_PATH = "/__pv_preview/clear";
+/** POST from the preview's own page: a saved login, for the one-time ticket the viewer was given (previewLogins.ts). */
+const LOGIN_PATH = "/__pv_preview/login";
 const TAG = `<script src="${HOOK_PATH}"></script>`;
 
 /** A dev server's origin: http(s), a host name or address, a port; nothing else. */
@@ -149,6 +152,16 @@ interface Running {
 // on globalThis too: a host loading this module again (Vite restarting) keeps one registry
 type PreviewEntry = { self: string; upstream: string; root: string; resolver: Resolver };
 export const previews: Map<string, PreviewEntry> = ((globalThis as { __pvPreviews?: Map<string, PreviewEntry> }).__pvPreviews ??= new Map());
+
+type LoginTicket = { self: string; value: { username: string; password: string } };
+const tickets: Map<string, LoginTicket> = ((globalThis as { __pvLoginTickets?: Map<string, LoginTicket> }).__pvLoginTickets ??= new Map());
+/** A ticket for a login, good once, for 10 seconds, at the proxy `self` only. */
+export function loginTicket(self: string, value: LoginTicket["value"]): string {
+  const id = randomUUID();
+  tickets.set(id, { self, value });
+  setTimeout(() => tickets.delete(id), 10_000).unref();
+  return id;
+}
 
 const PROXIES = "__pvPreviewProxies";
 const g = globalThis as { [PROXIES]?: Map<string, Promise<Running>> };
@@ -300,6 +313,21 @@ function listen(upstream: string, root: string, viewers: Set<string>, pinned: { 
         const sites = await resolver.resolve(frames);
         res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
         res.end(JSON.stringify(sites));
+      });
+      return;
+    }
+    if (path === LOGIN_PATH && req.method === "POST") {
+      if (req.headers["sec-fetch-site"] !== "same-origin") {
+        res.writeHead(403, { "content-type": "text/plain" });
+        res.end("Only the preview's own pages");
+        return;
+      }
+      void readBody(req, 1000).then((id) => {
+        const t = tickets.get(id);
+        const ok = t?.self === self;
+        if (ok) tickets.delete(id);
+        res.writeHead(ok ? 200 : 404, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(JSON.stringify(ok ? t!.value : {}));
       });
       return;
     }

@@ -109,7 +109,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - The tsgo async client never rejects pending requests when its process dies, which used to hang
   the scan (the UI showed "scanning" forever). `applyTypes` watches the child and races its exit, so a
   crash becomes a "type pass skipped" warning and the scan finishes without types.
-- Test packaged scans on a folder with **no `.explorer/cache`**: cached files skip parsing and the
+- Test packaged scans with an **empty `PERVIDERE_CACHE_DIR`**: cached files skip parsing and the
   type pass, which hid the missing lib files (the original bug).
 - **oxc-parser's loader is ESM with `createRequire(import.meta.url)`**: the bundler can't follow
   that `require`, so the `.node` path stayed a runtime string pointing into the *build machine's*

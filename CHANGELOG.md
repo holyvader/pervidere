@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.5
+## 0.8.7
 - New: Claude asks with choices you can press
   Pick one or several, see an option's preview, add your own answer, or just type in the message box. Works in lite mode too.
   Your answers stay in the conversation. Skip lets Claude go on with its best guess.
@@ -23,6 +23,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Press it to open that conversation. The Dock icon bounces too. Turn it off in Settings › Assistants.
 - Better: Reloading the window no longer stops Claude
   A question that waits is still there, and a turn that works goes on.
+
+## 0.8.6
+- Better: Pervidere no longer puts an .explorer folder in your projects
+  What it remembers about a project to open it faster now lives in your system's cache folder.
+  The old folder goes the next time you open the project; if it holds anything besides that cache, those files stay.
 
 ## 0.8.4
 - New: Claude's built-in commands work in the chat

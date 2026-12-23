@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.13
+## 0.8.14
 - Better: Opening a pull or merge request just shows its changes
   The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.
   Click it when you want to comment. It opens by itself when you have pending comments.

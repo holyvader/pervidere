@@ -1,7 +1,7 @@
 import type { AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { hasUnsavedDocuments, busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
@@ -134,7 +134,7 @@ export function syncShown() {
   useThreads.setState({ shown: want });
   if (!want) return;
   const kept = useThreads.getState().byProject[want.root]?.conv[want.thread];
-  if (kept) useAgent.setState({ ...kept, historyOpen: false, libraryOpen: false, viewing: undefined } as never);
+  if (kept) useAgent.setState({ ...kept, skillsOff: skillsOffFor(want.root), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
   else {
     useAgent.setState({ ...blank(want.root, want.thread), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
     void useAgent.getState().loadHistory(want.root, want.thread);

@@ -19,6 +19,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   The card shows the exact rule it adds, and a refusal can tell Claude what you want.
 - New: Connected tools (MCP servers) can ask you for details or to open a page
   Before, those requests were refused without a word.
+- New: A notification when Claude waits for you and Pervidere is in the background
+  Press it to open that conversation. The Dock icon bounces too. Turn it off in Settings › Assistants.
+- Better: Reloading the window no longer stops Claude
+  A question that waits is still there, and a turn that works goes on.
 
 ## 0.8.4
 - New: Claude's built-in commands work in the chat

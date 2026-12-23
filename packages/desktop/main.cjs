@@ -55,9 +55,10 @@ const isLoopback = (url) => {
 };
 /**
  * What a page may be granted (Electron grants every permission asked otherwise: camera, microphone,
- * location, notifications, USB…). The viewer copies text and may go full screen; the terminal's Paste reads the clipboard
- * (asked for below, the app's own top frame only); nothing else is used.
+ * location, USB…). The viewer copies text and may go full screen; its own top frame only (never a previewed app) also
+ * reads the clipboard (the terminal's Paste) and shows notifications (Claude is waiting); nothing else is used.
  */
+const TOP_FRAME_ONLY = new Set(["clipboard-read", "notifications"]);
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
 /** @type {import("node:child_process").ChildProcess | null} */
@@ -205,7 +206,7 @@ function createWindow() {
     const message = unsaved && assistantRunning ? "Unsaved files and a running assistant" : unsaved ? "There are unsaved files" : assistantRunning ? "An assistant is still working" : "Leave Pervidere?";
     const detail = [
       unsaved || !assistantRunning ? "Stay to save your edits to disk." : "",
-      assistantRunning || !unsaved ? "Leaving stops running assistant turns. Conversations are kept." : "",
+      assistantRunning || !unsaved ? "Closing the app stops running assistant turns. Conversations are kept." : "",
     ].filter(Boolean).join(" ");
     const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message, detail });
     if (choice === 0) e.preventDefault();
@@ -338,6 +339,11 @@ async function pumpMenu(win) {
       ask: (version) => win.webContents.executeJavaScript(`window.__pvMenu?window.__pvMenu.next(${version}):null`),
       alive: () => gen === menuBarState.gen && menuTalks(win),
       apply: (state) => {
+        // an assistant began to wait with the app behind: the Dock icon bounces once (the notification is the page's own)
+        if ((state?.calls ?? 0) > (menuBarState.state?.calls ?? 0) && !win.isFocused()) {
+          if (app.dock) app.dock.bounce("informational");
+          else win.flashFrame(true);
+        }
         menuBarState.state = state;
         applyMenu();
       },
@@ -379,12 +385,12 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     // a screenshot of the live preview: the viewer's own top frame only (setDisplayMediaRequestHandler below picks the source)
     if (permission === "display-capture") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
-    if (permission === "clipboard-read") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
+    if (TOP_FRAME_ONLY.has(permission)) return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
     callback(ALLOWED_PERMISSIONS.has(permission) && isLoopback(details.requestingUrl ?? ""));
   });
-  // reading the clipboard is the terminal's Paste: the app's own top frame only (a previewed app in its frame, never)
+  // the app's own top frame only (a previewed app in its frame, never)
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
-    if (permission === "clipboard-read") return !!details.isMainFrame && isOwnPage(details.requestingUrl ?? requestingOrigin);
+    if (TOP_FRAME_ONLY.has(permission)) return !!details.isMainFrame && isOwnPage(details.requestingUrl ?? requestingOrigin);
     return ALLOWED_PERMISSIONS.has(permission) && isLoopback(requestingOrigin);
   });
   // Live preview screenshots (viewer lib/previewShot.ts): the viewer itself — the window's top frame on

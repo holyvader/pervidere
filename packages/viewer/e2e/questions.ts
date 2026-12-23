@@ -5,7 +5,7 @@
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/questions.ts [screenshots dir]
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -87,6 +87,32 @@ const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 
+/** Reloads as a user does: the page asks first (a turn runs). */
+page.on("dialog", (d) => void d.accept().catch(() => {}));
+const reload = async () => {
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent, null, { timeout: 30000 });
+};
+await page.addInitScript(() => {
+  // the system's notifications, kept to look at; the app in front unless a step says it's behind
+  const w = window as any;
+  w.__notes = [];
+  w.Notification = class {
+    static permission = "granted";
+    title: string;
+    body: string;
+    closed = false;
+    constructor(title: string, o: { body: string }) {
+      this.title = title;
+      this.body = o.body;
+      w.__notes.push(this);
+    }
+    close() {
+      this.closed = true;
+    }
+  };
+  document.hasFocus = () => !w.__behind;
+});
 await page.addInitScript(() => {
   if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
@@ -196,6 +222,48 @@ try {
   await panel().getByRole("button", { name: /^Stop/ }).first().click();
   await idle();
   check(!(await card().isVisible()), "Q11 Stop ends a waiting question");
+
+  // the window reloads while it waits: the same question, and the turn goes on with the answer
+  await send("[[ask]]");
+  await card().waitFor();
+  await reload();
+  await card().waitFor({ timeout: 20000 });
+  check(await page.evaluate(() => (window as any).__pvAgent.getState().running), "Q12 after a reload the question still waits, and the turn still runs");
+  check((await panel().getByRole("form", { name: "Questions from Claude" }).count()) === 1, "Q12 …once");
+  await card().getByRole("button", { name: "Skip" }).click();
+  await idle();
+  check((await said()).startsWith("fake-answers"), `Q12 …and Claude gets the answer (${await said()})`);
+  // …and while it works
+  await send("[[sleep 6000]] [[write app/after-reload.txt]]");
+  await page.waitForTimeout(1200);
+  const messages = () => page.evaluate(() => (window as any).__pvAgent.getState().items.map((i: any) => i.kind));
+  await reload();
+  await page.waitForFunction(() => (window as any).__pvAgent?.getState().running, null, { timeout: 20000 });
+  await idle();
+  const kinds = await messages();
+  check(existsSync(join(proj, "app/after-reload.txt")) && kinds.at(-1) === "end", `Q13 a turn that works goes on through a reload, to its end (${kinds.slice(-6).join(", ")})`);
+
+  // the app in the background: a system notification, whose click brings the question forward
+  await page.evaluate(() => ((window as any).__behind = true));
+  await page.evaluate(() => void (window as any).__pvAgent.getState().send("[[always rm x]]"));
+  await ask.waitFor();
+  await page.waitForFunction(() => (window as any).__notes.length > 0, null, { timeout: 5000 });
+  const notes = await page.evaluate(() => (window as any).__notes.map((n: any) => `${n.title} | ${n.body}`));
+  check(notes.length === 1 && notes[0] === "Claude is waiting for you | fixture-next-app\nWants to use Bash", `Q14 one notification, without the command (${JSON.stringify(notes)})`);
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(false));
+  await page.evaluate(() => (window as any).__notes[0].onclick());
+  await ask.waitFor();
+  ok("Q14 …and pressing it opens the conversation");
+  await ask.getByRole("button", { name: "Deny", exact: true }).click();
+  await idle();
+  await page.waitForFunction(() => (window as any).__notes[0].closed);
+  await page.evaluate(() => ((window as any).__behind = false));
+  await page.evaluate(() => void (window as any).__pvAgent.getState().send("[[always rm x]]"));
+  await ask.waitFor();
+  await page.waitForTimeout(600);
+  check((await page.evaluate(() => (window as any).__notes.length)) === 1, "Q15 none while the app is in front");
+  await ask.getByRole("button", { name: "Deny", exact: true }).click();
+  await idle();
   check(errors.length === 0, `no errors in the console (${errors.join("; ")}${bad.length ? ` · ${bad.join("; ")}` : ""})`);
 } catch (e) {
   fail((e as Error).message);

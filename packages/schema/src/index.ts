@@ -811,6 +811,8 @@ export interface AgentConversationRecord {
   todos?: AgentTodo[];
   /** Parallel steps' own transcripts (the viewer's lanes), opaque here. */
   lanes?: Record<string, unknown>;
+  /** Saved while a turn ran: which one, how many of its events are in it, and whether its last item is text still being written. */
+  turn?: { id: string; seen: number; draft?: boolean };
 }
 
 /** A project's conversations: the one going on, and the ones before it (newest first). */
@@ -870,6 +872,16 @@ export interface EngineStatus {
   error?: string;
 }
 
+/** A turn a reloaded page can take back (POST /api/agent/attach). */
+export interface HeldTurn {
+  id: string;
+  /** The project and thread, as the page sent them. */
+  root: string;
+  thread: string;
+  /** A page has it. */
+  attached?: boolean;
+}
+
 /** GET /api/agent: whether Claude Code can be started here. */
 export interface AgentStatus {
   /** The `claude` executable used, or null when none was found (see `error`). */
@@ -879,6 +891,8 @@ export interface AgentStatus {
   engines?: Partial<Record<AgentEngine, EngineStatus>>;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
   running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
+  /** The turns whose events are kept for a page that reloads. */
+  turns?: HeldTurn[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (PERVIDERE_FAKE_AGENT=1, for tests): no Claude Code is started. */

@@ -6,6 +6,7 @@ import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, ty
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
+import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
@@ -334,7 +335,7 @@ const keyOf = (root: string, thread: string, lane = "") => `${root}\n${thread}\n
 const ofThread = (root: string, thread: string) => [...sessions.values()].filter((s) => s.root === root && s.thread === thread);
 
 export function agentStatus(): AgentStatus {
-  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}), ...(s.fork ? { fork: s.fork } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
+  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}), ...(s.fork ? { fork: s.fork } : {}) })), turns: heldTurns(), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
 }
 
 /** GET /api/agent: the status with the other assistants asked about (`?engines=codex,gemini`; `?refresh=1` looks for every tool again). */

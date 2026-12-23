@@ -1,13 +1,15 @@
 import { Alert, Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
 import type { MenuEntry } from "@pervidere/design-system";
-import { pluginBranchError } from "@pervidere/schema/plugins";
+import { type BranchIssue, pluginBranchError } from "@pervidere/schema/plugins";
 import { useRef, useState } from "react";
 import { createWorktree } from "../../lib/projectsPanel.ts";
 import { useAgent, useAiName } from "../../lib/agent.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
+import { TicketField } from "../tickets/TicketField.tsx";
 import { CloseProjectConfirm } from "./CloseProjectConfirm.tsx";
+import { tilde } from "./panelRows.ts";
 import { branchFromTicket, doRemove, type NewWorktreeAsk, openRow, refreshNow, type RemoveAsk, useProjectDialogs } from "./projectActions.ts";
 
 /** The Projects panel's dialogs: New worktree (also Start work from a ticket) and Remove worktree. */
@@ -25,7 +27,14 @@ export function ProjectDialogs() {
 
 
 function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
+  const [issue, setIssue] = useState(ask.issue);
   const [name, setName] = useState(() => ask.name || (ask.issue ? branchFromTicket(ask.issue.kicker, ask.issue.title) : ""));
+  /** Named from the ticket until something is typed. */
+  const [typed, setTyped] = useState(!!ask.name && !ask.issue);
+  const pick = (i: BranchIssue | undefined) => {
+    setIssue(i);
+    if (!typed) setName(i ? branchFromTicket(i.kicker, i.title) : "");
+  };
   const [base, setBase] = useState("");
   const ai = useAiName();
   const [claude, setClaude] = useState(false);
@@ -41,7 +50,7 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
     if (!name || problem || busy) return;
     setBusy(true);
     setError(undefined);
-    const r = await createWorktree(ask.dir, name, { base: base.trim() || undefined, issue: ask.issue });
+    const r = await createWorktree(ask.dir, name, { base: base.trim() || undefined, issue });
     setBusy(false);
     if (r.error || !r.dir) return setError(r.error ?? "Couldn't create the worktree");
     useExplorer.getState().notify(`Made a worktree on ${name}`);
@@ -51,7 +60,7 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
     if (claude) {
       const a = useAgent.getState();
       if (!a.open) a.setOpen(true);
-      if (ask.issue) a.insertText(`Work on ${ask.issue.kicker}: ${ask.issue.title}${ask.issue.url ? `\n${ask.issue.url}` : ""}\n\n`);
+      if (issue) a.insertText(`Work on ${issue.kicker}: ${issue.title}${issue.url ? `\n${issue.url}` : ""}\n\n`);
     }
   };
   const menu = (): MenuEntry[] =>
@@ -64,8 +73,8 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
     <Modal
       open
       onOpenChange={(o) => !o && close(false)}
-      title={ask.issue ? `New worktree for ${ask.issue.kicker}` : "New worktree"}
-      description={ask.issue ? `${ask.issue.title}${ask.from ? ` · from ${ask.from}` : ""}` : `From ${ask.dir}`}
+      title={ask.issue && issue ? `New worktree for ${issue.kicker}` : "New worktree"}
+      description={ask.issue && issue ? `${issue.title}${ask.from ? ` · from ${ask.from}` : ""}` : `From ${tilde(ask.dir)}`}
       size="sm"
       initialFocusEl={input}
       footer={
@@ -80,7 +89,8 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
       }
     >
       <VStack align="stretch" gap="3" data-worktree-dialog="" data-menu="" onContextMenu={(e) => onDialogMenu(e, menu)}>
-        <FormField label="Branch" hint="A new branch, in its own folder. The checkout you have open isn't touched." error={problem}>
+        <TicketField issue={issue} onChange={pick} />
+        <FormField label="Branch" hint={issue && !typed ? "Named from the ticket. Type to change it." : "A new branch, in its own folder. The checkout you have open isn't touched."} error={problem}>
           <Input
             ref={input}
             size="sm"
@@ -88,7 +98,7 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
             data-worktree-branch=""
             value={name}
             placeholder="feature/my-change"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => (setName(e.target.value), setTyped(!!e.target.value))}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void submit())}
           />
         </FormField>
@@ -97,7 +107,7 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
         </FormField>
         {ai && (
           <Checkbox checked={claude} onCheckedChange={setClaude}>
-            Open {ai} there{ask.issue ? " with the ticket" : ""}
+            Open {ai} there{issue ? " with the ticket" : ""}
           </Checkbox>
         )}
         {error && <Alert status="error" title={error} />}

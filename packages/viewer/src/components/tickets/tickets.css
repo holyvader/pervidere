@@ -1,0 +1,29 @@
+/* Attaching a ticket: the picker dialog, the Ticket field, the key's badge. */
+.pv-ticket { display: flex; flex-direction: column; gap: 10px; font-size: calc(13.5px * var(--pv-text-scale, 1)); line-height: 1.4; }
+.pv-ticket__bar { display: flex; align-items: center; gap: 10px; }
+.pv-ticket__bar > :first-child { flex: 1; min-width: 0; }
+.pv-ticket__code { font: 0.94em var(--chakra-fonts-mono); }
+.pv-ticket__list { height: min(420px, calc(100dvh - 330px)); min-height: 120px; overflow: auto; outline: none; }
+.pv-ticket__list:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
+.pv-ticket__section { display: flex; align-items: center; gap: 8px; padding: 12px 12px 5px; font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-ticket__row, .pv-ticket__message { display: flex; align-items: center; gap: 12px; min-height: 46px; box-sizing: border-box; padding: 7px 12px; }
+.pv-ticket__row { border-radius: 4px; cursor: pointer; }
+.pv-ticket__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ticket__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); }
+.pv-ticket__key { flex: none; min-width: calc(84px * var(--pv-text-scale, 1)); }
+.pv-ticket__what { flex: 1; min-width: 0; }
+.pv-ticket__name { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.pv-ticket__sub { font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-ticket__what .pv-ticket__sub { display: block; }
+.pv-ticket__row > .pv-ticket__sub { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ticket__note { padding: 14px 12px; }
+.pv-ticket__badge { display: inline-block; flex: none; padding: 1px 7px; border-radius: 4px; font-weight: 600; white-space: nowrap; font-size: calc(12px * var(--pv-text-scale, 1)); background: var(--chakra-colors-project-jira-subtle); color: var(--chakra-colors-project-jira-fg); }
+.pv-ticket__badge[data-origin="linear"] { background: var(--chakra-colors-project-linear-subtle); color: var(--chakra-colors-project-linear-fg); }
+
+.pv-ticket__optional { font-weight: 400; color: var(--chakra-colors-fg-subtle); }
+.pv-ticket__field { display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; box-sizing: border-box; padding-right: 6px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-canvas); }
+.pv-ticket__field:hover { border-color: var(--chakra-colors-border-emphasized); }
+.pv-ticket__field > button[data-ticket-field] { all: unset; flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 100%; padding-left: 10px; cursor: pointer; font-size: calc(13px * var(--pv-text-scale, 1)); }
+.pv-ticket__field > button[data-ticket-field]:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-ticket__field > button[data-ticket-field] > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ticket__field > button[data-ticket-field] > svg { flex: none; color: var(--chakra-colors-fg-subtle); }

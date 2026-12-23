@@ -1,9 +1,9 @@
 import { lstatSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { GitSwitchCheck } from "@pervidere/schema";
-import { branchNameProblem } from "@pervidere/schema/plugins";
+import { type BranchIssue, branchNameProblem } from "@pervidere/schema/plugins";
 import { git, isBranchName, readOnlyGit, repoOf } from "./git.ts";
-import { type Answer, err, isAnswer, operationIn, repoFor } from "./gitBranch.ts";
+import { type Answer, branchIssueOf, err, isAnswer, linkIssue, operationIn, repoFor } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { finishingIn, isThreadBranch, NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
 
@@ -188,20 +188,22 @@ export async function writable(ctx: GitWriteCtx, path: unknown): Promise<{ root:
 
 const current = async (repo: string) => (await git(repo, ["symbolic-ref", "--short", "-q", "HEAD"]).catch(() => "")).trim() || null;
 
-/** POST /api/git/branch-at {path, name, sha, switch?}: a new branch at the commit; switched to only when asked (and every switch guard passes first). */
-export async function gitBranchAt(ctx: GitWriteCtx, path: unknown, name: unknown, sha: unknown, doSwitch: unknown): Promise<Answer> {
+/** POST /api/git/branch-at {path, name, sha, switch?, issue?}: a new branch at the commit, with its ticket; switched to only when asked (and every switch guard passes first). */
+export async function gitBranchAt(ctx: GitWriteCtx, path: unknown, name: unknown, sha: unknown, doSwitch: unknown, issue?: unknown): Promise<Answer> {
   if (typeof name !== "string") return err(400, "invalid", "name is required");
   const bad = branchNameProblem(name);
   if (bad || !isBranchName(name)) return err(400, "invalid", bad ?? "Not a valid branch name");
   if (typeof sha !== "string" || !SHA.test(sha)) return err(400, "invalid", "sha must be a full commit hash");
   if (doSwitch !== undefined && typeof doSwitch !== "boolean") return err(400, "invalid", "switch must be true or false");
+  const link = issue === undefined ? undefined : branchIssueOf(issue);
+  if (issue !== undefined && !link) return err(400, "invalid", "That isn't a ticket the app can keep");
   const where = await repoFor(ctx, path);
   if (isAnswer(where)) return where;
   // the guards and the write as one step against every other write to this checkout (code review S7)
-  return withRepoLock(where.repo, () => branchAt(ctx, path, name, sha, doSwitch));
+  return withRepoLock(where.repo, () => branchAt(ctx, path, name, sha, doSwitch, link));
 }
 
-async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: string, doSwitch: boolean | undefined): Promise<Answer> {
+async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: string, doSwitch: boolean | undefined, link: BranchIssue | undefined): Promise<Answer> {
   const r = await writable(ctx, path);
   if (isAnswer(r)) return r;
   const commit = (await git(r.repo, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]).catch(() => "")).trim();
@@ -218,14 +220,15 @@ async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: stri
     const m = String((e as Error).message ?? e);
     return /already exists/.test(m) ? err(409, "exists", "That name is taken") : err(400, "invalid", `Couldn't create the branch: ${m.slice(0, 200)}`);
   }
-  if (!doSwitch) return { status: 200, body: { branch: name, sha, switched: false } };
+  const linked = link ? { linked: await linkIssue(r.repo, name, link) } : {};
+  if (!doSwitch) return { status: 200, body: { branch: name, sha, switched: false, ...linked } };
   const from = await current(r.repo);
   const failed = await runSwitch(r.repo, name);
   if (failed) {
     const b = failed.body as { error: string; code: string };
     return { status: failed.status, body: { ...b, error: `${name} was created, but switching failed: ${b.error}`, created: true } };
   }
-  return { status: 200, body: { branch: name, sha, switched: true, from } };
+  return { status: 200, body: { branch: name, sha, switched: true, from, ...linked } };
 }
 
 /** POST /api/git/switch {path, branch, stash?}: to a local branch, or a remote one's local twin (made when missing), with nothing ignored in the way; uncommitted changes stashed first only when asked. */
@@ -338,5 +341,5 @@ export async function gitWriteRequest(sub: string, method: string | undefined, c
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
   if (sub === "/init") return gitInit(ctx, b.path);
-  return sub === "/branch-at" ? gitBranchAt(ctx, b.path, b.name, b.sha, b.switch) : gitSwitch(ctx, b.path, b.branch, b.stash);
+  return sub === "/branch-at" ? gitBranchAt(ctx, b.path, b.name, b.sha, b.switch, b.issue) : gitSwitch(ctx, b.path, b.branch, b.stash);
 }

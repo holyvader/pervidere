@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { ISSUE_KEYS, PROVIDER_KEYS } from "@pervidere/schema/legacy";
-import { type BranchIssue, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@pervidere/schema/plugins";
+import { type BranchIssue, branchNameProblem, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@pervidere/schema/plugins";
 import { git } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
@@ -138,13 +138,24 @@ async function createBranch(ctx: ThreadsCtx, r: { root: string; repo: string }, 
   return { status: 200, body: { branch, from, head: head.slice(0, 7), linked } };
 }
 
-/** Removes a branch's ticket link. */
-export async function gitUnlinkIssue(ctx: ThreadsCtx, path: unknown, branch: unknown): Promise<Answer> {
-  if (typeof branch !== "string" || pluginBranchError(branch)) return err(400, "invalid", "A valid branch name is required");
+/**
+ * Attaches a ticket to a local branch that exists (its link replaced), or removes its link when
+ * `issue` is left out. Only the link changes: the branch keeps its name and its files.
+ */
+export async function gitBranchIssue(ctx: ThreadsCtx, path: unknown, branch: unknown, issue?: unknown): Promise<Answer> {
+  if (typeof branch !== "string" || branchNameProblem(branch)) return err(400, "invalid", "A valid branch name is required");
+  const link = issue === undefined ? undefined : branchIssueOf(issue);
+  if (issue !== undefined && !link) return err(400, "invalid", "That isn't a ticket the app can keep");
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
-  await unsetIssue(r.repo, branch);
-  return { status: 200, body: { ok: true } };
+  if (!link) {
+    await unsetIssue(r.repo, branch);
+    return { status: 200, body: { ok: true } };
+  }
+  const exists = await git(r.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).then(() => true, () => false);
+  if (!exists) return err(404, "no_branch", `There's no branch named ${branch}.`);
+  if (!(await linkIssue(r.repo, branch, link))) return err(500, "failed", "Git couldn't save the ticket on the branch");
+  return { status: 200, body: { ok: true, linked: true } };
 }
 
 /** A remote's name as the Provider setting accepts it: what `git remote add` makes of ordinary names, nothing that reads as an option or a path. */
@@ -184,14 +195,14 @@ export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unk
 /** The routes of `gitBranchRequest` (both servers send these here). */
 export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider", "/worktrees", "/worktree", "/worktree-remove", "/worktree-prune", "/setup", "/setup-env"]);
 
-/** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch} and /api/git/provider {path, remote, provider}: what both servers answer. */
+/** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch, issue?} and /api/git/provider {path, remote, provider}: what both servers answer. */
 export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
   if (method !== "POST") return err(405, "invalid", "POST only");
   if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object") return err(400, "invalid", "Invalid JSON body");
   if (sub === "/branch") return gitCreateBranch(ctx, b.path, b.name, b.issue);
-  if (sub === "/branch-issue") return gitUnlinkIssue(ctx, b.path, b.branch);
+  if (sub === "/branch-issue") return gitBranchIssue(ctx, b.path, b.branch, b.issue);
   if (sub === "/provider") return gitSetProvider(ctx, b.path, b.remote, b.provider);
   // the Projects panel (worktrees.ts)
   const wt = await import("./worktrees.ts");

@@ -1,11 +1,12 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
 import type { HostRequestRow } from "@pervidere/schema";
-import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
+import { issueUrl } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
+import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { openRequestEntries } from "./requestMenu.tsx";
 
 /*
@@ -21,6 +22,9 @@ export interface RowMenuActions {
   thread: () => void;
   newWorktree: () => void;
   remove: (withBranch: boolean) => void;
+  /** Attach a ticket… / Change ticket…, and Detach ticket. */
+  attach: () => void;
+  detach: () => void;
   prune: () => void;
   forget: () => void;
   refresh: () => void;
@@ -71,6 +75,8 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string,
     [
       ...(open ? [item("close", "Close", a.close)] : []),
       ...(r.kind === "main" ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
+      // a Claude thread's copy has a branch of its own; a detached checkout has none to attach to
+      ...(!missing && r.branch && (r.kind === "main" || r.kind === "worktree") ? attachEntries(r.issue, a) : []),
       ...(missing ? [item("prune", "Prune missing worktrees", a.prune)] : []),
       item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> }),
     ],
@@ -113,13 +119,13 @@ export function groupMenuEntries(g: PanelGroup, collapsed: boolean, a: GroupMenu
 }
 
 /** The origin badge (a ticket key). */
-export function badgeMenuEntries(r: PanelRow, a: Pick<RowMenuActions, "ticket"> & { unlinked: () => void }): MenuEntry[] {
+export function badgeMenuEntries(r: PanelRow, a: Pick<RowMenuActions, "ticket" | "attach" | "detach">): MenuEntry[] {
   if (!r.issue) return [];
   const url = issueUrl(r.issue);
   return groups(
     [item("ticket", "Open ticket", () => a.ticket(false), { icon: <IconTicket size={I} /> }), ...(url ? [item("ticket-browser", "Open in the browser", () => a.ticket(true), { icon: <IconExternal size={I} /> })] : [])],
     [item("copy:key", "Copy key", () => copyText(r.issue!.kicker, "ticket key")), ...(url ? [item("copy:link", "Copy link", () => copyText(url, "ticket link"))] : [])],
-    r.branch ? [item("unlink", "Unlink ticket", () => void unlinkBranch(r.dir, r.branch!).then(a.unlinked))] : [],
+    r.branch && r.kind !== "thread" && r.kind !== "parallel" ? attachEntries(r.issue, a) : [],
   );
 }
 

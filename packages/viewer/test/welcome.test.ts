@@ -96,7 +96,7 @@ describe("right-click menus", () => {
   });
   test("the ticket; its link only when it's the tracker's own", () => {
     const issue = { plugin: "jira", view: "issues", row: "7", kicker: "ACME-7", title: "Fix login" };
-    expect(labels(ticketEntries(issue, { url: "https://acme.test/ACME-7", open: noop, browser: noop, plan: noop }))).toEqual(["Open the ticket", "Open in the browser", "|", "Copy the link", "Copy ACME-7", "|", "Ask Claude for a plan"]);
-    expect(labels(ticketEntries(issue, { open: noop, browser: noop }))).toEqual(["Open the ticket", "|", "Copy ACME-7"]);
+    expect(labels(ticketEntries(issue, { url: "https://acme.test/ACME-7", open: noop, browser: noop, plan: noop, attach: noop, detach: noop }))).toEqual(["Open the ticket", "Open in the browser", "|", "Change ticket…", "Detach ticket", "|", "Copy the link", "Copy ACME-7", "|", "Ask Claude for a plan"]);
+    expect(labels(ticketEntries(issue, { open: noop, browser: noop, attach: noop, detach: noop }))).toEqual(["Open the ticket", "|", "Change ticket…", "Detach ticket", "|", "Copy ACME-7"]);
   });
 });

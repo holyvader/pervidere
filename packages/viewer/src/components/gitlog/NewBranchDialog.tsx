@@ -1,18 +1,24 @@
 import { Button, Checkbox, FormField, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
+import type { BranchIssue } from "@pervidere/schema/plugins";
 import { useEffect, useRef, useState } from "react";
 import { checkRefusal, clientRefusal, closeGitWrite, confirmNewBranch, loadSwitchCheck, nameProblem, useGitWrite } from "../../lib/gitWrite.ts";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
+import { TicketField } from "../tickets/TicketField.tsx";
+import { branchFromTicket } from "../projects/projectActions.ts";
 import { newBranchDialogMenu, onDialogMenu } from "./gitLogMenus.tsx";
 import { RefusalAlert } from "./RefusalAlert.tsx";
 
 export const NAME_HINT = "Letters, digits, / - _ . — no spaces, no “..”, not ending in “/” or “.lock”.";
 
 /**
- * "New branch" (spec F11, design §3): from a commit, a name checked live with git's rules, and
+ * "New branch" (spec F11, design §3): from a commit, a ticket (optional), a name checked live with git's rules, and
  * "Switch to it" (off). Without it only the ref is made; with it every Switch guard applies first.
  */
 export function NewBranchDialog({ sha, label }: { sha: string; label: string }) {
   const [name, setName] = useState("");
+  /** Named from the ticket until something is typed. */
+  const [typed, setTyped] = useState(false);
+  const [issue, setIssue] = useState<BranchIssue>();
   const [doSwitch, setSwitch] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const busy = useGitWrite((s) => !!s.busy);
@@ -27,7 +33,7 @@ export function NewBranchDialog({ sha, label }: { sha: string; label: string }) 
   const refusal = serverRefusal ?? switchRefusal;
   const disabled = !name || !!problem || !!switchRefusal || (doSwitch && (check === "loading" || !check));
   const submit = () => {
-    if (!disabled && !busy) void confirmNewBranch(name, doSwitch);
+    if (!disabled && !busy) void confirmNewBranch(name, doSwitch, issue);
   };
   const space = label.indexOf(" ");
   return (
@@ -55,7 +61,14 @@ export function NewBranchDialog({ sha, label }: { sha: string; label: string }) 
       }
     >
       <VStack align="stretch" gap="3" data-git-write="new" data-menu="" onContextMenu={(e) => onDialogMenu(e, (t) => newBranchDialogMenu({ sha, name, doSwitch, disabled: disabled || busy, files: refusal?.files, confirm: submit, cancel: closeGitWrite }, t))}>
-        <FormField label="Name" hint={NAME_HINT} error={problem}>
+        <TicketField
+          issue={issue}
+          onChange={(i) => {
+            setIssue(i);
+            if (!typed) setName(i ? branchFromTicket(i.kicker, i.title) : "");
+          }}
+        />
+        <FormField label="Name" hint={issue && !typed ? "Named from the ticket. Type to change it." : NAME_HINT} error={problem}>
           <Input
             ref={input}
             size="sm"
@@ -65,6 +78,7 @@ export function NewBranchDialog({ sha, label }: { sha: string; label: string }) 
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              setTyped(!!e.target.value);
               if (useGitWrite.getState().refusal) useGitWrite.setState({ refusal: undefined });
             }}
             onKeyDown={(e) => {

@@ -47,7 +47,7 @@ const ctx = (over: Partial<PanelContext> = {}): PanelContext => ({
   ...over,
 });
 
-const actions = (): RowMenuActions => ({ open: noop, close: noop, ticket: noop, thread: noop, newWorktree: noop, remove: noop, prune: noop, forget: noop, refresh: noop });
+const actions = (): RowMenuActions => ({ open: noop, close: noop, ticket: noop, thread: noop, newWorktree: noop, remove: noop, prune: noop, forget: noop, refresh: noop, attach: noop, detach: noop });
 
 describe("projects panel model", () => {
   test("one group per repository: main first, then the ticket, the thread, the parallel copy, the user's worktree", () => {
@@ -132,6 +132,18 @@ describe("projects panel menus", () => {
     expect(rowSummary(row("ACME-142"), "web")).toContain("Ticket ACME-142: Projects panel in the sidebar");
   });
 
+  test("attach a ticket: any branch of the user's; change and detach where there is one", () => {
+    const own = (badge: string) => labels(rowMenuEntries(row(badge), actions(), "web")).filter((l) => /ticket/i.test(l) && !l.startsWith("Open"));
+    expect(own("Worktree")).toEqual([]); // the missing one
+    expect(labels(rowMenuEntries(g.rows.find((r) => r.branch === "hotfix")!, actions()))).toContain("Attach a ticket…");
+    expect(own("Main checkout")).toEqual(["Attach a ticket…"]);
+    expect(own("ACME-142")).toEqual(["Change ticket…", "Detach ticket"]);
+    expect(own("Claude thread")).toEqual([]);
+    expect(own("Parallel step")).toEqual([]);
+    const main = row("Main checkout");
+    expect(labels(rowMenuEntries({ ...main, branch: undefined, detached: true }, actions()))).not.toContain("Attach a ticket…");
+  });
+
   test("a thread copy shows its thread and can't be removed here", () => {
     const es = rowMenuEntries(row("Claude thread"), actions(), "web");
     expect(labels(es)).toContain("Show Claude thread");
@@ -149,9 +161,9 @@ describe("projects panel menus", () => {
     expect(labels(ge).slice(0, 2)).toEqual(["Open main checkout", "Collapse"]);
     expect(labels(sub(ge, "copy"))).toEqual(["Name", "Path", "Remote URL"]);
     expect(labels(ge).at(-1)).toBe("Remove from list");
-    const be = badgeMenuEntries(row("ACME-142"), { ticket: noop, unlinked: noop });
-    expect(labels(be)).toEqual(["Open ticket", "|", "Copy key", "|", "Unlink ticket"]);
-    expect(badgeMenuEntries(row("Worktree"), { ticket: noop, unlinked: noop })).toEqual([]);
+    const be = badgeMenuEntries(row("ACME-142"), actions());
+    expect(labels(be)).toEqual(["Open ticket", "|", "Copy key", "|", "Change ticket…", "Detach ticket"]);
+    expect(badgeMenuEntries(row("Worktree"), actions())).toEqual([]);
     const ae = areaMenuEntries({ openFolder: noop, newWorktree: noop, refresh: noop, collapseAll: noop, expandAll: noop, askProgress: noop }, "needs");
     expect(labels(ae)[0]).toBe("Open folder…");
     expect(labels(sub(ae, "show"))).toEqual(["All", "Open", "Needs you", "From tickets"]);

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.24
+- New: Attach a Jira or Linear ticket to any branch
+  Right-click a worktree in Projects, or use the ticket in the top bar or on the Welcome tab: search by number or title, or paste a link. Change or detach it the same way.
+  New worktree and New branch have a Ticket field that names the branch for you.
+- Better: The Welcome tab shows the start of the ticket's text
+
 ## 0.8.23
 - New: A Welcome tab for new clones, worktrees and folders (#165)
   It says what the checkout needs before it runs: install the packages, copy .env.local from the main checkout, start the dev server, one by one or all at once.

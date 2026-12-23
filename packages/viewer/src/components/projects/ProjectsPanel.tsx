@@ -291,7 +291,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
               <span
                 className="pv-proj__badge"
                 data-origin={row.origin}
-                onContextMenu={row.issue ? (e) => openMenu(e, () => badgeMenuEntries(row, { ticket: actions.ticket, unlinked: actions.refresh }), row.badge) : undefined}
+                onContextMenu={row.issue ? (e) => openMenu(e, () => badgeMenuEntries(row, actions), row.badge) : undefined}
               >
                 {row.badge}
               </span>

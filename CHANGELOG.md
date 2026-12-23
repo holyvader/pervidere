@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.18
+- Fixed: Calls to services no longer go missing from the call tree
+  A service's method shows however the service is written: wrapped by another call, made by a function, a singleton, or an object of functions from elsewhere. One that can't be followed still gets a row.
+  Calls appear in the order they're written, and a method of an object shows only its own requests.
+- Fixed: Endpoints show the address instead of {url.toString}
+  Addresses built with new URL(…) are read with their base, and a shared fetch helper shows the address each caller gives it.
+
 ## 0.8.16
 - Better: Lite mode's last answer goes when you write again
   An answer you left open fades like the other messages once you send the next one. You can still close it yourself.

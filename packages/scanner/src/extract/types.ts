@@ -191,6 +191,10 @@ export interface FileExtract {
   consts?: Record<string, string>;
   /** local alias → decl local (e.g. `const Memo = memo(Stats)`, an instance `const api = new Api()`). */
   aliases: Record<string, string>;
+  /** An object constant's members that are names (`export const Api = { getStatus, cancel: cancelIt }`; `default`: the default export's): member → local. */
+  members?: Record<string, Record<string, string>>;
+  /** What a call that makes a constant is about (`withLog(new Api())`, `withLog(Api)`, `Api.getInstance()`): names that may be its class or object. */
+  wraps?: Record<string, string[]>;
   /** Module-level constants a call makes, by the function called (`route` ← `getRouteApi`, `Route` ← `createFileRoute`): a hook on them (`route.useParams()`) is that function's library's. */
   madeBy?: Record<string, string>;
   errors: string[];

@@ -1253,6 +1253,25 @@
    "signature": {
     "params": []
    },
+   "functions": [
+    {
+     "name": "insert",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "title",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 14,
+      "col": 21
+     },
+     "endLine": 14
+    }
+   ],
    "moduleType": "server"
   },
   "lib/data.ts#getTodos": {
@@ -1540,7 +1559,14 @@
    "to": "lib/data.ts#db",
    "kind": "invokes",
    "line": 7,
-   "col": 9
+   "col": 9,
+   "calls": [
+    {
+     "member": "insert",
+     "line": 7,
+     "col": 9
+    }
+   ]
   },
   {
    "from": "app/dashboard/page.tsx",

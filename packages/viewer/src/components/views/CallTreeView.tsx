@@ -576,7 +576,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               return (
                 <Fragment key={f.key}>
                 {libBase?.sign === "~" && libBase.was && <WasLine row={{ ...libBase, text: libBase.was }} indent={indent} />}
-                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" data-base={libBase?.sign} title={`A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
+                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" data-base={libBase?.sign} onContextMenu={pkg && pkg.kind !== "external" ? (e) => rowMenu(e, pkg.id) : undefined} title={pkg && pkg.kind !== "external" ? "Its code can't be told from the source: not followed" : `A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(

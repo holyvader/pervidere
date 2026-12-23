@@ -448,14 +448,14 @@ Restart the server (a new port) with a fresh browser context to check that state
 ## Run
 - The packaged desktop app serves this viewer from a Bun sidecar with the same `/api/*` endpoints as the Vite plugin; keep both in sync (see the `desktop` skill).
 ```bash
-bun run scan <path-to-app>                                 # writes <app>/.explorer/snapshots
-PERVIDERE_SNAPSHOTS=<app>/.explorer/snapshots bun run dev        # http://localhost:5173
+bun run scan <path-to-app>                                 # writes this repo's .explorer/snapshots, never the app
+bun run dev                                                # reads the same folder; http://localhost:5173
 bun run build && tsc -p packages/viewer --noEmit && bun run lint
 ```
 
 ## Test headlessly
 ```bash
-bun run scan packages/fixtures/next-app
+bun run scan packages/fixtures/next-app --out packages/fixtures/next-app/.explorer/snapshots
 # Dedicated port + PID: the user may have their own `bun run dev` running.
 # PERVIDERE_SNAPSHOTS is relative to the repo root (vite-plugin-snapshots.ts), not to where vite runs
 (cd packages/viewer && PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots node_modules/.bin/vite --port 5199 --strictPort > /tmp/pv-test.log 2>&1 & echo $! > /tmp/pv-test.pid)

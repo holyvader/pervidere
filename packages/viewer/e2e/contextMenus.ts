@@ -1,7 +1,7 @@
 /**
  * Right-click menus everywhere (CLAUDE.md's standing rule): each place opens its own menu, never
  * nothing or the browser's, and inside a dialog the menu renders in the dialog.
- * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge` and a dev server:
+ * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` and a dev server:
  *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
  * Run: bun packages/viewer/e2e/contextMenus.ts
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
@@ -24,7 +24,7 @@ const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
+if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 await page.addInitScript((file) => {
   localStorage.setItem("pervidere.scanMerge", "false");
   if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));

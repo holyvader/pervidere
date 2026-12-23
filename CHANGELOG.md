@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.6
+- Better: Pervidere no longer puts an .explorer folder in your projects
+  What it remembers about a project to open it faster now lives in your system's cache folder.
+  The old folder goes the next time you open the project; if it holds anything besides that cache, those files stay.
+
 ## 0.8.4
 - New: Claude's built-in commands work in the chat
   Type / to see them above your skills: /clear, /compact, /context, /usage, /model, /resume and more.

@@ -33,11 +33,11 @@ Static analysis + interactive diagram for React / Next.js codebases.
 ```bash
 bun install
 bun run scan /path/to/app            # or an entry file: /path/to/app/src/main.tsx
-PERVIDERE_SNAPSHOTS=/path/to/app/.explorer/snapshots bun run dev
+bun run dev                           # shows what you scanned
 ```
 
 Scanner options: `--no-types` (oxc-only, fastest), `--no-cache`, `--out <dir>`, `--tsconfig <path>`, `--include/--exclude <glob>`, `--stats`.
-Snapshots live in `<root>/.explorer/snapshots/<timestamp>.json`, and `index.json` keeps the history. The incremental cache lives in `<root>/.explorer/cache`.
+Nothing is written into the scanned app. Snapshots live in this repo's `.explorer/snapshots/<timestamp>.json` (`PERVIDERE_SNAPSHOTS` or `--out` for another folder), and `index.json` keeps the history. The incremental cache lives in the system's cache folder (`~/Library/Caches/dev.pervidere.app` on macOS, `~/.cache/dev.pervidere.app` on Linux; `PERVIDERE_CACHE_DIR` overrides).
 
 Performance (shadcn/ui `apps/v4`, 3.6k files, M-series Mac): about 0.6s without types, about 1.7s with types, a few ms for a warm rescan.
 

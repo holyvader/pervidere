@@ -6,9 +6,9 @@ import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { endpointEntries, endpointPaths, headlineEntries, routeRequestsEntries, stepOwnEntries } from "../src/components/views/endpointsMenu.tsx";
+import { endpointEntries, endpointPaths, headlineEntries, routeRequestsEntries, stepOwnEntries, wayEntries } from "../src/components/views/endpointsMenu.tsx";
 import { requestsAreaEntries, requestsMarkdown } from "../src/components/explorer/routesRequestsMenu.tsx";
-import { allRouteEndpoints, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
+import { allRouteEndpoints, aroundLabel, type Endpoint, endpointGroups, fromLabel, type PathStep, stepLabel, stepPlace, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
 
 /**
  * Endpoints per route (CT1): packages/fixtures/endpoints-app's /trips/[id] reaches six endpoints through
@@ -83,6 +83,43 @@ describe("paths, other routes, helpers", () => {
   });
 });
 
+describe("endpointGroups: one line per call, what the paths share said once", () => {
+  test("by the component that starts the calls; what's around it apart", () => {
+    const r = routeEndpoints(s, buildIndex(s), "route:/trips/[id]");
+    const ep = r.endpoints.find((e) => e.key === "GET /trips/{}")!;
+    const groups = endpointGroups(ep);
+    expect(groups.map((g) => [stepLabel(s, g.start), aroundLabel(g), g.ways.map((w) => w.steps.map((x) => stepLabel(s, x)))])).toEqual([
+      ["<TripPage />", "", [["<TripPage />", "TripService.get()"]]],
+      ["<BookingPanel />", "inside 1 component", [["<BookingPanel />", "TripService.get()"]]],
+    ]);
+    expect(fromLabel(s, groups)).toBe("from TripPage and 1 more");
+  });
+
+  const step = (id: string, via: PathStep["via"], line?: number): PathStep => ({ id, via, ...(line ? { line } : {}) });
+  const route = step("route:/", "route");
+  const end = [step("A", "renders", 5), step("load", "call", 9)];
+  const ep = (paths: PathStep[][]) => ({ sites: [{ owner: "load", line: 9, side: "client", when: "load", paths }] }) as unknown as Endpoint;
+
+  test("the same calls from a component rendered in two places are one line", () => {
+    const [g, ...rest] = endpointGroups(ep([[route, step("X", "renders", 1), ...end], [route, step("Y", "renders", 2), ...end]]));
+    expect(rest).toEqual([]);
+    expect(g!.ways).toHaveLength(1);
+    expect(aroundLabel(g!)).toBe("rendered in 2 places");
+  });
+
+  test("two calls of the same function from different lines stay two lines; a component that sends it itself", () => {
+    const [g] = endpointGroups(ep([[route, ...end], [route, step("A", "renders", 7), step("load", "call", 9)], [route, step("A", "renders", 11)]]));
+    expect(g!.ways.map((w) => w.steps.map((x) => x.line))).toEqual([[5, 9], [7, 9], [11]]);
+    expect(aroundLabel(g!)).toBe("");
+  });
+
+  test("an index file is named with its folder", () => {
+    const at = { nodes: { a: { filePath: "src/AutoAuth/index.ts" }, b: { filePath: "src/client.ts" } } } as unknown as Snapshot;
+    expect(stepPlace(at, step("a", "call", 28))).toBe("AutoAuth/index.ts:28");
+    expect(stepPlace(at, step("b", "call", 3))).toBe("client.ts:3");
+  });
+});
+
 const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
 const sub = (es: MenuEntry[], value: string) => {
   const e = es.find((x) => "value" in x && x.value === value);
@@ -102,6 +139,17 @@ describe("the menus", () => {
     expect(calls).toEqual(["sites", "open", "usages"]);
     expect(endpointPaths(s, ep).split("\n")).toHaveLength(2);
     void noop;
+  });
+
+  test("a call's line: steps · open · Copy · Ask Claude", () => {
+    const ep = routeEndpoints(s, buildIndex(s), "route:/trips/[id]").endpoints.find((e) => e.key === "GET /trips/{}")!;
+    const way = endpointGroups(ep)[1]!.ways[0]!;
+    const calls: string[] = [];
+    const es = wayEntries(s, way, ep, { open: false, toggle: () => calls.push("toggle"), openRequest: () => calls.push("open") });
+    expect(labels(es)).toEqual(["Show the steps", "Open the call", "|", "Copy call path", "|", "Ask Claude about this call"]);
+    for (const e of es) if (e.type === "item" && ["steps", "open"].includes(e.value)) e.onSelect?.();
+    expect(calls).toEqual(["toggle", "open"]);
+    expect(labels(wayEntries(s, way, ep, { open: true, toggle: () => {}, openRequest: () => {} }))[0]).toBe("Hide the steps");
   });
 
   test("a path step, the headline, the details' line, Requests per route", () => {

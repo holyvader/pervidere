@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.19
+- Better: Endpoints show one short line per call
+  An open request names the component it starts in once, then has one line per call instead of the whole path through your layouts and providers.
+  Click a line for its steps, each with its file and line.
+- New: Go to a file at a line from the file search
+  Type or paste services/client.ts:398 and it opens there. A column works too, as in client.ts:398:12.
+
 ## 0.8.16
 - Better: Lite mode's last answer goes when you write again
   An answer you left open fades like the other messages once you send the next one. You can still close it yourself.

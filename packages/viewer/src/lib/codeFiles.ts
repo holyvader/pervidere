@@ -72,6 +72,29 @@ export function quickOpenMarks(file: string, query: string): { name: number[]; d
 }
 
 /**
+ * What's typed (or pasted) in quick open, apart: the file and where in it. `services/client.ts:398`,
+ * `client.ts:398:12`, `client.ts(398,12)` (TypeScript's); quotes around it and a `./` before it go.
+ * `line` is 1-based, `col` 0-based (as the editor's positions).
+ */
+export function fileQuery(typed: string): { query: string; line?: number; col?: number } {
+  const text = typed.trim().replace(/^(['"`])(.*?)\1?$/, "$2").replace(/^\.\//, "");
+  const m = /^(.+?)(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s*(\d+))?\)):?$/.exec(text);
+  // (a `:` just typed, its line still to come, isn't part of the name)
+  if (!m) return { query: text.replace(/:$/, "") };
+  const line = Math.max(1, Number(m[2] ?? m[4]));
+  const col = m[3] ?? m[5];
+  return { query: m[1]!, line, ...(col ? { col: Math.max(0, Number(col) - 1) } : {}) };
+}
+
+/** A path typed as it is (whole, or its end from a folder on) beats letters spread over other paths. */
+function pathBonus(file: string, q: string): number {
+  if (!q.includes("/")) return 0;
+  const f = `/${file.toLowerCase()}`;
+  const path = q.toLowerCase().replace(/^\/?/, "/");
+  return f === path ? 2000 : f.endsWith(path) ? 1000 : 0;
+}
+
+/**
  * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
  * files, A-Z; with one, best match first. `others` are the project's files the scan didn't model
  * (package.json, a README, a config): found like the rest, just after a modelled file that matches
@@ -88,7 +111,7 @@ export function quickOpenFiles(modelled: string[], tabs: string[], extra: string
         .map((f) => {
           // a match in the name beats one spread over the path
           const inName = fuzzyScore(baseName(f), q);
-          return { f, s: (inName >= 0 ? inName + 5 : fuzzyScore(f, q)) - (scanned.has(f) ? 0 : 0.5) };
+          return { f, s: (inName >= 0 ? inName + 5 : fuzzyScore(f, q)) + pathBonus(f, q) - (scanned.has(f) ? 0 : 0.5) };
         })
         .filter((x) => x.s >= (scanned.has(x.f) ? 0 : -0.5))
         .sort((a, b) => b.s - a.s)

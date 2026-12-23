@@ -21,7 +21,7 @@
 .pv-view__note { margin: 0; font-size: calc(12.5px * var(--pv-text-scale, 1)); padding: 6px 10px; border-radius: 6px; background: var(--chakra-colors-bg-subtle); }
 
 /* entry points: one scrolling line; the breadcrumb under it once zoomed into a block */
-.pv-stack__roots { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.pv-stack__roots { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .pv-stack__roots .pv-view__chip { flex-shrink: 0; }
 .pv-stack__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font: calc(12.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--fg-muted); }
 .pv-stack__crumbs b { color: var(--fg); font-weight: 600; }

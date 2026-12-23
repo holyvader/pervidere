@@ -30,6 +30,27 @@ export function isFunction(n: N): boolean {
   );
 }
 
+/**
+ * The function a member holds: itself, or inside the call around it (`cache(async (id) => …)`,
+ * `withTrace("x", async () => …)`); not a list's callback (`ITEMS.map(…)`).
+ */
+export function heldFunction(e: N, depth = 0): N | undefined {
+  const x = unwrap(e);
+  if (isFunction(x)) return x;
+  if (x?.type !== "CallExpression" || depth > 3) return undefined;
+  const callee = unwrap(x.callee);
+  if (callee?.type === "MemberExpression" ? unwrap(callee.object)?.type !== "Identifier" || BUILT_IN_METHOD.test(memberName(callee.property) ?? "") : callee?.type !== "Identifier") return undefined;
+  for (const a of x.arguments ?? []) {
+    const fn = heldFunction(a, depth + 1);
+    if (fn) return fn;
+  }
+  return undefined;
+}
+
+/** Methods of arrays, strings and the like: a call of one on a constant says nothing about the project's code. */
+export const BUILT_IN_METHOD =
+  /^(at|concat|entries|every|fill|filter|find|findIndex|findLast|findLastIndex|flat|flatMap|forEach|includes|indexOf|join|keys|lastIndexOf|map|pop|push|reduce|reduceRight|reverse|shift|slice|some|sort|splice|toReversed|toSorted|unshift|values|with|charAt|endsWith|match|matchAll|padEnd|padStart|repeat|replace|replaceAll|split|startsWith|substring|toLowerCase|toUpperCase|trim|trimEnd|trimStart|toString|toFixed|valueOf|hasOwnProperty|test|exec)$/;
+
 /** Strip TS wrappers and parentheses. */
 export function unwrap(n: N): N {
   while (

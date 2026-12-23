@@ -287,6 +287,72 @@ export function stepLabel(s: Snapshot, step: PathStep): string {
   return name;
 }
 
+/** One line under an endpoint: the calls from the component that starts them to the request. */
+export interface EndpointWay {
+  key: string;
+  site: EndpointSite;
+  /** The whole way, route first (the first one, when several places render the start component). */
+  path: PathStep[];
+  /** The start component, then each call; the last one sends the request. */
+  steps: PathStep[];
+}
+
+/** An endpoint's ways that start in the same component (or loader, API handler). */
+export interface EndpointGroup {
+  start: PathStep;
+  /** What's around the start component, outermost first: one list per place that renders it. */
+  around: PathStep[][];
+  ways: EndpointWay[];
+}
+
+const stepSig = (p: PathStep) => `${p.id}.${p.member ?? ""}:${p.line ?? ""}`;
+
+/**
+ * An endpoint's call paths without what they share (Bart, 2026-12-23: the paths in full were "a blob of
+ * components"): grouped by the component that starts them, the components around it apart, and the same
+ * calls from a component rendered in several places once.
+ */
+export function endpointGroups(ep: Endpoint): EndpointGroup[] {
+  const groups = new Map<string, EndpointGroup>();
+  for (const site of ep.sites)
+    for (const path of site.paths) {
+      let at = 0;
+      while (at + 1 < path.length && (path[at + 1]!.via === "renders" || path[at + 1]!.via === "handler")) at++;
+      const start = path[at]!;
+      const around = path.slice(0, at).filter((p) => p.via !== "route");
+      let group = groups.get(start.id);
+      if (!group) groups.set(start.id, (group = { start, around: [], ways: [] }));
+      const places = around.map((p) => p.id).join(">");
+      if (!group.around.some((a) => a.map((p) => p.id).join(">") === places)) group.around.push(around);
+      const steps = path.slice(at);
+      const key = `${site.side}|${site.when}|${steps.map(stepSig).join(">")}`;
+      if (!group.ways.some((w) => w.key === key)) group.ways.push({ key, site, path, steps });
+    }
+  return [...groups.values()];
+}
+
+/** Where an endpoint's calls start, for its row: "from AuthProvider", "from AuthProvider and 2 more". */
+export function fromLabel(s: Snapshot, groups: EndpointGroup[]): string {
+  const names = groups.map((g) => stepName(s, g.start));
+  return names.length ? `from ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ""}` : "";
+}
+
+const stepName = (s: Snapshot, step: PathStep) => (s.nodes[step.id] ? displayName(s.nodes[step.id]!) : step.id);
+
+/** What the start component is in: "inside 5 components", "rendered in 3 places"; nothing at the top. */
+export function aroundLabel(g: EndpointGroup): string {
+  if (g.around.length > 1) return `rendered in ${g.around.length} places`;
+  const n = g.around[0]?.length ?? 0;
+  return n ? `inside ${plural(n, "component")}` : "";
+}
+
+/** A step's file and line, short: `AutoAuth.tsx:28`; an index file with its folder: `AutoAuth/index.ts:28`. */
+export function stepPlace(s: Snapshot, step: PathStep): string {
+  const parts = (s.nodes[step.id]?.filePath ?? "").split("/");
+  const file = parts.slice(/^index\./.test(parts.at(-1)!) ? -2 : -1).join("/");
+  return file && step.line ? `${file}:${step.line}` : file;
+}
+
 /** A path as text: "/trips/[id] → <TripPage /> → TripService.get() → GET /trips/{id}". */
 export function pathText(s: Snapshot, path: PathStep[], ep: Endpoint): string {
   return [...path.map((p) => stepLabel(s, p)), `${ep.method} ${ep.url}`].join(" → ");

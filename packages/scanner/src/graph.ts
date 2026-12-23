@@ -2,7 +2,11 @@ import { basename, dirname, relative } from "node:path";
 import type { ApiCall, Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage, ImportType, JsxNode, NodeId } from "@pervidere/schema";
 import type { FileExtract, RawJsxNode, Resolved } from "./extract/types.ts";
 import { activeAdapters, roleOf, runGraphPasses, type GraphContext } from "./frameworks/index.ts";
+import { BUILT_IN_METHOD } from "./extract/util.ts";
 import type { ProjectInfo } from "./project.ts";
+
+/** A store's or a set's own methods (`useStore.getState()`): no row of their own in the call tree when the source doesn't show them. */
+const STORE_METHOD = /^(getState|setState|getInitialState|subscribe|has)$/;
 
 /**
  * Turns per-file extracts into the snapshot graph: module/decl/external nodes, and
@@ -274,6 +278,54 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     return undefined;
   };
 
+  /** Where a name is written: its file and local name there, through imports and re-exports (`ns`: a whole file, `import * as X` / `export * as X`). */
+  function originOf(f: FileExtract, local: string, depth = 0): { f: FileExtract; local: string; ns?: true } | undefined {
+    if (depth > 20) return undefined;
+    const imp = indexOf(f).imports.get(local);
+    if (!imp) return { f, local };
+    return imp.resolved.kind === "local" ? exportOrigin(imp.resolved.path, imp.imported, depth + 1) : undefined;
+  }
+  function exportOrigin(path: string, name: string, depth: number): ReturnType<typeof originOf> {
+    const g = files.get(path);
+    if (!g || depth > 20) return undefined;
+    if (name === "*") return { f: g, local: "*", ns: true };
+    const e = indexOf(g).exports.get(name);
+    if (e?.local) return originOf(g, e.local, depth + 1);
+    const from = e?.from !== undefined ? g.imports[e.from]?.resolved : undefined;
+    if (from) return from.kind === "local" ? exportOrigin(from.path, e!.imported ?? name, depth + 1) : undefined;
+    for (const x of g.exports) {
+      const r = x.exported === "*" && x.from !== undefined ? g.imports[x.from]?.resolved : undefined;
+      if (r?.kind === "local" && exportsName(r.path, name)) return exportOrigin(r.path, name, depth + 1);
+    }
+    return undefined;
+  }
+  /**
+   * `PaymentService.getStatus()` where the service isn't a class or object of functions as such: its
+   * member is another function (`{ getStatus }`), a file's (`export * as PaymentService`), or its class
+   * is inside the call that makes it (`withLog(new Impl())`, `Impl.getInstance()`, `createService()`).
+   */
+  function throughMember(f: FileExtract, local: string, member: string, depth = 0): { id: NodeId; member?: string } | undefined {
+    const o = depth < 5 ? originOf(f, local) : undefined;
+    if (!o) return undefined;
+    if (o.ns) {
+      const id = resolveExport(o.f.absPath, member);
+      return id && id !== moduleId(o.f.absPath) ? { id } : undefined;
+    }
+    const own = <T,>(r: Record<string, T> | undefined, key: string): T | undefined => (r && Object.hasOwn(r, key) ? r[key] : undefined);
+    const name = own(own(o.f.members, o.local), member);
+    const direct = name ? resolveLocal(o.f, name) : undefined;
+    if (direct && nodes[direct.id]) return { id: direct.id };
+    const maker = own(o.f.madeBy, o.local);
+    for (const w of [...(own(o.f.wraps, o.local) ?? []), ...(maker ? [maker] : [])]) {
+      const t = resolveLocal(o.f, w);
+      const owner = t && nodes[t.id]?.kind === "function" ? ownerOf(t.id, member) : undefined;
+      if (owner) return { id: owner.id, member };
+      const inner = w !== o.local ? throughMember(o.f, w, member, depth + 1) : undefined;
+      if (inner) return inner;
+    }
+    return undefined;
+  }
+
   const addEdge = (e: Edge, mergeKey = `${e.kind}\0${e.from}\0${e.to}\0${e.importType ?? ""}`) => {
     if (e.from === e.to) return;
     const existing = edgeIndex.get(mergeKey);
@@ -287,7 +339,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     if (existing.event && !e.event) delete existing.event;
     if (e.calls) {
       const calls = (existing.calls ??= []);
-      for (const c of e.calls) if (!calls.some((x) => x.member === c.member && x.in === c.in)) calls.push(c);
+      for (const c of e.calls) if (!calls.some((x) => x.member === c.member && x.in === c.in && x.args?.join() === c.args?.join())) calls.push(c);
     }
     if (e.kind === "renders") {
       existing.variants ??= [existing.conditions ?? []];
@@ -376,14 +428,23 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       }
       const selfCalls: EdgeCall[] = [];
       for (const c of d.calls) {
-        const t = resolveRef(f, c.local, c.member);
+        let t = resolveRef(f, c.local, c.member);
         let target = t && nodes[t.id];
+        let called = c.member;
         const args = c.args?.map((a) => resolveText(f, a));
         // a method a class inherits (`this.get(…)`, `ReservationService.get(…)` defined on BaseService): its base class's
         if (c.member && target?.kind === "function" && target.functions && !target.functions.some((fn) => fn.name === c.member)) target = ownerOf(target.id, c.member) ?? target;
+        if (c.member && !c.via && c.col && (!target || (target.kind === "module" && !target.asset && !target.missing) || (target.kind === "function" && !target.functions?.some((fn) => fn.name === c.member)))) {
+          const through = throughMember(f, c.local, c.member);
+          if (through) {
+            target = nodes[through.id];
+            t = { id: through.id };
+            called = through.member;
+          }
+        }
         if (target?.id === did) {
           // its own method calling another of its methods (`this.load()`): kept on the node, the call tree follows it
-          if (c.member && c.line && target.functions?.some((fn) => fn.name === c.member)) selfCalls.push({ member: c.member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
+          if (called && c.line && target.functions?.some((fn) => fn.name === called)) selfCalls.push({ member: called, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
           continue;
         }
         // through an instance (`repo.find()`): only a class's method counts (an interface's isn't code)
@@ -394,13 +455,18 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
           if (!libraryCalls.some((l) => l.name === name && l.lib === target.id)) libraryCalls.push({ name, lib: target.id, line: c.line });
           continue;
         }
+        // a constant's method the source doesn't show (made elsewhere, a file that isn't there): still a call, one that can't be followed
+        if (t && target?.kind === "module" && c.col && target.id !== mid && !target.asset && !BUILT_IN_METHOD.test(c.member ?? "") && !STORE_METHOD.test(c.member ?? "")) {
+          const name = c.member ? `${c.local}.${c.member}` : c.local;
+          if (!libraryCalls.some((l) => l.name === name && l.lib === target!.id)) libraryCalls.push({ name, lib: target.id, line: c.line });
+        }
         if (!t || !target || (target.kind === "module" && !usesExportOf(t, target, mid))) continue;
         // a component called (a helper returning JSX: `{markIconOf(x)}`) or passed as a value renders it
         const kind: EdgeKind = target.kind === "component" ? "renders" : target.kind === "serverAction" ? "invokesAction" : "invokes";
         // which method: the target's (when it has one by that name) and the caller's (in a class)
-        const member = c.member && target.functions?.some((fn) => fn.name === c.member) ? c.member : undefined;
+        const member = called && target.functions?.some((fn) => fn.name === called) ? called : undefined;
         const event = c.event && kind !== "renders" ? { event: true as const } : {};
-        const calls = kind === "invokes" && c.line && (member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
+        const calls = kind === "invokes" && c.line && (c.member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
         addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls, ...event });
       }
 

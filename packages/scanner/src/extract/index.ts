@@ -12,7 +12,7 @@ import type {
   RawRef,
   Resolved,
 } from "./types.ts";
-import { codeHash, isFunction, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
+import { codeHash, heldFunction, isFunction, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
 
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
 
@@ -23,6 +23,9 @@ function langOf(path: string): "ts" | "tsx" | "jsx" {
 }
 
 type Candidate = DeclCandidate;
+
+/** A constant named like a service or a namespace (`PaymentService`, `bookingApi`): what a call makes for it is read as its code. */
+const SERVICE_NAME = /^[A-Z][A-Z0-9]*[a-z]\w*$|(Service|Api|API|Client|Repository|Repo|Gateway)$/;
 
 interface TypeMember {
   name: string;
@@ -224,6 +227,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         } else if (inner?.type === "NewExpression" && unwrap(inner.callee)?.type === "Identifier") {
           // `export default new ReservationService()`: the class's methods
           out.exports.push({ exported: "default", local: unwrap(inner.callee).name });
+        } else if (frozen(inner)?.type === "ObjectExpression") {
+          // `export default { getStatus, async cancel() { … } }`
+          out.exports.push({ exported: "default", local: "default" });
+          collectObject("default", frozen(inner));
         } else if (inner?.type === "CallExpression") {
           const wrapped = ui.unwrapWrapper(inner);
           if (wrapped?.type === "Identifier") {
@@ -232,6 +239,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             const local = wrapped.id?.name ?? "default";
             out.exports.push({ exported: "default", local });
             candidates.push({ local, fn: wrapped, wrapped: true });
+          } else {
+            out.exports.push({ exported: "default", local: "default" });
+            collectWraps("default", inner);
           }
         }
         break;
@@ -262,7 +272,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           }
           // an adapter's (TanStack Router's file `Route`): not a declaration of its own
           if (EXTRACT_HOOKS.some((h) => h.moduleVar?.(d.id.name, d.init, out, tools))) continue;
-          const init = unwrap(d.init);
+          const init = frozen(d.init);
           if (isFunction(init)) {
             candidates.push({ local: d.id.name, fn: init, nameNode: d.id, wrapped: false });
           } else if (init?.type === "ClassExpression") {
@@ -275,12 +285,19 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             if (wrapped?.type === "Identifier") out.aliases[d.id.name] = wrapped.name;
             else if (isFunction(wrapped)) candidates.push({ local: d.id.name, fn: wrapped, nameNode: d.id, wrapped: true });
             else if (ui.isFactory(d.id.name, init)) candidates.push({ local: d.id.name, factory: init, nameNode: d.id, wrapped: false });
+            else {
+              collectWraps(d.id.name, init);
+              if (SERVICE_NAME.test(d.id.name)) {
+                // `const Payments = (() => { …; return { getStatus } })()`, `const Payments = withLog({ async getStatus() { … } })`
+                const obj = (init.arguments ?? []).map(unwrap).find((a: N) => a?.type === "ObjectExpression" && a.properties.some((p: N) => p.type === "Property" && isFunction(unwrap(p.value))));
+                if (isFunction(unwrap(init.callee))) candidates.push({ local: d.id.name, fn: unwrap(init.callee), nameNode: d.id, wrapped: false });
+                else if (obj) collectObject(d.id.name, obj, d.id);
+              }
+            }
           } else if (init?.type === "TaggedTemplateExpression" && ui.isFactory(d.id.name, init)) {
             // const Title = styled.h1`…`
             candidates.push({ local: d.id.name, factory: init, nameNode: d.id, wrapped: false });
-          } else if (init?.type === "ObjectExpression" && init.properties.some((p: N) => p.type === "Property" && (p.method || isFunction(unwrap(p.value))))) {
-            candidates.push({ local: d.id.name, obj: init, nameNode: d.id, wrapped: false });
-          }
+          } else if (init?.type === "ObjectExpression") collectObject(d.id.name, init, d.id);
         }
         break;
       case "TSInterfaceDeclaration":
@@ -297,6 +314,60 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       default:
         break;
     }
+  }
+
+  /** An object constant: a declaration when it holds functions; its members that are only names (`{ getStatus }`) are kept (`FileExtract.members`). */
+  function collectObject(name: string, obj: N, nameNode?: N) {
+    const refs: Record<string, string> = {};
+    for (const p of obj.properties) {
+      const key = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
+      const v = key ? unwrap(p.value) : undefined;
+      if (v?.type === "Identifier") refs[key!] = v.name;
+    }
+    if (Object.keys(refs).length) (out.members ??= {})[name] = refs;
+    if (objectFns(obj).length) candidates.push({ local: name, obj, nameNode, wrapped: false });
+  }
+
+  /** What a constant's call is about: the names handed to it, instances made for it, the class whose static method it is (`FileExtract.wraps`). */
+  function collectWraps(name: string, call: N) {
+    const found: string[] = [];
+    const visit = (c: N, depth: number) => {
+      const callee = unwrap(c.callee);
+      const owner = callee?.type === "MemberExpression" ? unwrap(callee.object) : undefined;
+      if (owner?.type === "Identifier" && owner.name !== "Object") found.push(owner.name);
+      for (const raw of c.arguments ?? []) {
+        const a = unwrap(raw);
+        if (a?.type === "Identifier") found.push(a.name);
+        else if (a?.type === "NewExpression" && unwrap(a.callee)?.type === "Identifier") found.push(unwrap(a.callee).name);
+        else if (a?.type === "CallExpression" && depth < 3) visit(a, depth + 1);
+      }
+      if (callee?.type === "CallExpression" && depth < 3) visit(callee, depth + 1);
+    };
+    visit(call, 0);
+    if (found.length) (out.wraps ??= {})[name] = found;
+  }
+
+  /** `Object.freeze(x)` / `Object.seal(x)`: x. */
+  function frozen(e: N): N {
+    const x = unwrap(e);
+    const callee = x?.type === "CallExpression" ? unwrap(x.callee) : undefined;
+    return callee?.type === "MemberExpression" && unwrap(callee.object)?.name === "Object" && /^(freeze|seal)$/.test(memberName(callee.property) ?? "") ? unwrap(x.arguments?.[0]) : x;
+  }
+
+  /** An object's methods: functions, and ones a call wraps (`{ getStatus: cache(async (id) => …) }`). */
+  function objectFns(obj: N): RawFn[] {
+    return obj.properties.flatMap((p: N) => {
+      const fn = p.type === "Property" && !p.computed ? heldFunction(p.value) : undefined;
+      const name = fn ? memberName(p.key) : undefined;
+      return name ? [{ ...innerFn(name, fn, p.key), endLine: src.loc(p.end).line }] : [];
+    });
+  }
+
+  /** The object a function hands back (`() => ({ getStatus() { … } })`, a body that returns one), or undefined. */
+  function returnedObject(fn: N): N | undefined {
+    const ret = fn.body?.type === "BlockStatement" ? fn.body.body.find((s: N) => s.type === "ReturnStatement")?.argument : fn.body;
+    const x = frozen(ret);
+    return x?.type === "ObjectExpression" ? x : undefined;
   }
 
   /** A type declaration becomes a declaration of kind "type": its text is the preview, its refs link to other types. */
@@ -422,11 +493,16 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
 
     const body = c.fn ? c.fn.body : (c.cls?.body ?? c.obj ?? c.factory);
     if (c.fn) decl.returnHash = returnHashOf(c.fn);
-    collectBody(body, decl, c.fn?.params);
+    const made = c.fn && kind === "function" ? returnedObject(c.fn) : undefined;
+    const madeFns = made ? objectFns(made) : [];
+    // (the functions in its body it hands back by name too: `return { getStatus }`)
+    collectBody(body, decl, c.fn?.params, made);
     const navs = navigationsIn(body);
     if (navs.length) decl.navigations = navs;
     for (const h of EXTRACT_HOOKS) h.declBody?.(body, c.fn, decl, tools);
     if (c.cls) decl.functions = classMethods(c.cls);
+    if (c.obj) decl.functions = objectFns(c.obj);
+    for (const fn of madeFns) if (!decl.functions.some((x) => x.name === fn.name)) decl.functions.push(fn);
     return decl;
   }
 
@@ -500,7 +576,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   function classMethods(cls: N): RawFn[] {
     const fns: RawFn[] = [];
     for (const m of cls.body?.body ?? []) {
-      const fn = m.type === "MethodDefinition" ? m.value : m.type === "PropertyDefinition" && isFunction(m.value) ? m.value : undefined;
+      const fn = m.type === "MethodDefinition" ? m.value : m.type === "PropertyDefinition" ? heldFunction(m.value) : undefined;
       if (!fn) continue;
       const name = memberName(m.key) ?? "?";
       if (name === "render") continue;
@@ -517,7 +593,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     return fns;
   }
 
-  function collectBody(body: N, decl: DeclExtract, params?: N[]) {
+  /** `made`: the object a function hands back (a service's factory): its methods are told apart like a class's. */
+  function collectBody(body: N, decl: DeclExtract, params?: N[], made?: N) {
     if (!body) return;
     const seenCalls = new Set<string>();
     // components and hooks: whether each call runs on an event (a handler, useCallback…) rather than
@@ -536,15 +613,17 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       byKey.set(key, ref);
       decl.calls.push(ref);
     };
+    // (a method of what's handed back: where it ends, so its calls are told apart)
+    const ranged = (fn: RawFn, n: N): RawFn => (made ? { ...fn, endLine: src.loc(n.end).line } : fn);
     // Inner functions: top-level statements of the body.
     if (body.type === "BlockStatement") {
       for (const s of body.body) {
-        if (s.type === "FunctionDeclaration" && s.id) decl.functions.push(innerFn(s.id.name, s, s.id));
+        if (s.type === "FunctionDeclaration" && s.id) decl.functions.push(ranged(innerFn(s.id.name, s, s.id), s));
         else if (s.type === "VariableDeclaration") {
           for (const d of s.declarations) {
             if (d.id?.type !== "Identifier" || !d.init) continue;
             const init = unwrap(d.init);
-            if (isFunction(init)) decl.functions.push(innerFn(d.id.name, init, d.id));
+            if (isFunction(init)) decl.functions.push(ranged(innerFn(d.id.name, init, d.id), d));
             else {
               // a function a hook holds (`useCallback(fn)`)
               const fn = ui.innerFunction(init);
@@ -559,12 +638,21 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     // Foo()` field or `constructor(private foo: Foo)`): a call through one (`x.m()`, `this.foo.m()`) is Foo's m
     const instances = instancesIn(body, params);
     // in a class: the method (or field) each call is made from
-    const inClass = body.type === "ClassBody";
+    // (an object's member too)
+    const inClass = body.type === "ClassBody" || body.type === "ObjectExpression";
     const methodOf = (anc: N[]): string | undefined => {
+      if (made) {
+        for (let i = anc.length - 1; i > 0; i--) {
+          const a = anc[i];
+          if (a.type === "Property" && anc[i - 1] === made) return memberName(a.key);
+          if (a.type === "FunctionDeclaration" && anc[i - 1] === body) return a.id?.name;
+          if (a.type === "VariableDeclarator" && anc[i - 2] === body && isFunction(unwrap(a.init))) return memberName(a.id);
+        }
+      }
       if (!inClass) return undefined;
       for (let i = anc.length - 1; i >= 0; i--) {
         const a = anc[i];
-        if ((a.type === "MethodDefinition" || a.type === "PropertyDefinition") && anc[i - 1] === body) return memberName(a.key);
+        if ((a.type === "MethodDefinition" || a.type === "PropertyDefinition" || a.type === "Property") && anc[i - 1] === body) return memberName(a.key);
       }
       return undefined;
     };
@@ -605,7 +693,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           decl.hooks.push(hookUsage(n, local, member, anc));
         } else {
           const at = methodOf(anc);
-          const key = `${local}.${member ?? ""}@${at ?? ""}`;
+          // a helper called with different URLs is as many calls (`request("/a")`, `request(ENDPOINTS.B)`)
+          const url = (n.arguments ?? []).find(isUrlArg);
+          const key = `${local}.${member ?? ""}@${at ?? ""}${url ? `(${src.slice(url)})` : ""}`;
           const l = src.loc(n.start);
           record(key, { local, member, line: l.line, col: l.col, in: at, via }, anc);
         }
@@ -662,6 +752,16 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     });
     return out;
+  }
+
+  /** An argument written as a URL: `"/trips"`, `` `${API}/trips` ``, `ENDPOINTS.TRIPS`, `new URL(…)`. */
+  function isUrlArg(e: N): boolean {
+    const x = unwrap(e);
+    if (x?.type === "Literal") return typeof x.value === "string" && /^(\/|https?:\/\/)/.test(x.value);
+    if (x?.type === "TemplateLiteral") return /^(\/|https?:\/\/)/.test(x.quasis[0]?.value?.cooked || x.quasis[1]?.value?.cooked || "");
+    if (x?.type === "NewExpression") return unwrap(x.callee)?.name === "URL";
+    const o = x?.type === "CallExpression" ? unwrap(x.callee) : x;
+    return o?.type === "MemberExpression" && /^[A-Z][A-Z0-9_]+$/.test(unwrap(o.object)?.name ?? "");
   }
 
   /** Calls / `new` made by module-level code (not inside functions, which are declarations or callbacks). */

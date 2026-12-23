@@ -11,11 +11,25 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.17
+## 0.8.20
 - New: Resize the Routes and Libraries sections
   Drag the top edge of a section in the Explorer to give it more or less room. Double-click the edge to reset. The heights are remembered, and the sections in Changes work the same way.
 - Better: Shorter names in the route tree
   A route under another one shows only its own part, such as reservations or [id]. The whole URL is in its tooltip.
+
+## 0.8.19
+- Better: Endpoints show one short line per call
+  An open request names the component it starts in once, then has one line per call instead of the whole path through your layouts and providers.
+  Click a line for its steps, each with its file and line.
+- New: Go to a file at a line from the file search
+  Type or paste services/client.ts:398 and it opens there. A column works too, as in client.ts:398:12.
+
+## 0.8.18
+- Fixed: Calls to services no longer go missing from the call tree
+  A service's method shows however the service is written: wrapped by another call, made by a function, a singleton, or an object of functions from elsewhere. One that can't be followed still gets a row.
+  Calls appear in the order they're written, and a method of an object shows only its own requests.
+- Fixed: Endpoints show the address instead of {url.toString}
+  Addresses built with new URL(…) are read with their base, and a shared fetch helper shows the address each caller gives it.
 
 ## 0.8.16
 - Better: Lite mode's last answer goes when you write again

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { insideProject, projectFile, quickOpenFiles, quickOpenMarks } from "../src/lib/codeFiles.ts";
+import { fileQuery, insideProject, projectFile, quickOpenFiles, quickOpenMarks } from "../src/lib/codeFiles.ts";
 
 describe("projectFile: the Code view's tabs are files inside the project, relative", () => {
   const root = "/work/app";
@@ -65,5 +65,24 @@ describe("quickOpenMarks: the letters ⌘P bolds in a file's name or its dimmed 
   });
   test("no query, no marks", () => {
     expect(quickOpenMarks("src/app/page.tsx", "  ")).toEqual({ name: [], dir: [] });
+  });
+});
+
+describe("fileQuery: a file with its line", () => {
+  test("path:line, path:line:column, TypeScript's (line,column)", () => {
+    expect(fileQuery("services/CustomerAccountApiService/client.ts:398")).toEqual({ query: "services/CustomerAccountApiService/client.ts", line: 398 });
+    expect(fileQuery("client.ts:398:12")).toEqual({ query: "client.ts", line: 398, col: 11 });
+    expect(fileQuery("client.ts(398,12)")).toEqual({ query: "client.ts", line: 398, col: 11 });
+    expect(fileQuery("client.ts:0")).toEqual({ query: "client.ts", line: 1 });
+  });
+  test("quotes, ./ and a line still being typed", () => {
+    expect(fileQuery("'./services/client.ts:398'")).toEqual({ query: "services/client.ts", line: 398 });
+    expect(fileQuery("client.ts:")).toEqual({ query: "client.ts" });
+    expect(fileQuery("app/(shop)/page.tsx")).toEqual({ query: "app/(shop)/page.tsx" });
+    expect(fileQuery(" ")).toEqual({ query: "" });
+  });
+  test("a path typed as it is comes first", () => {
+    const files = ["src/services/CustomerAccountApiService/client.tsx.ts", "a/services/x/CustomerAccountApiService/client.ts", "src/services/CustomerAccountApiService/client.ts"];
+    expect(quickOpenFiles(files, [], [], "services/CustomerAccountApiService/client.ts")[0]?.file).toBe("src/services/CustomerAccountApiService/client.ts");
   });
 });

@@ -32,7 +32,7 @@ import { Fragment, type ReactNode, useRef, useState } from "react";
 import type { LayoutMode } from "../../graph/squareLayout.ts";
 import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
 import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
-import { usePersistentState } from "../../lib/settings.ts";
+import { readSetting, usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
 import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
@@ -52,6 +52,7 @@ import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
 import { copyText } from "../menus/elementMenu.tsx";
+import { parseTicketLinks, saveTicketLinks, TICKET_LINKS_KEY } from "../../lib/ticketLinks.ts";
 
 const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
@@ -131,6 +132,28 @@ function CloneParentSetting({ value, onChange }: { value: string; onChange: (v: 
   }
   const commit = () => onChange(draft.trim());
   return <Input size="xs" width="220px" fontFamily="mono" placeholder="~/Projects" aria-label="Clone into" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+}
+
+/** Settings › Project › Ticket links: taken on blur or Enter; what isn't a ticket's link is named under the field. */
+function TicketLinksSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [last, setLast] = useState(value);
+  if (value !== last) {
+    setLast(value);
+    setDraft(value);
+  }
+  const { bad } = parseTicketLinks(value);
+  const commit = () => onChange(draft.trim());
+  return (
+    <Box>
+      <Input size="xs" width="280px" fontFamily="mono" placeholder="https://acme.atlassian.net/browse/ACME-1" aria-label="Ticket links" aria-invalid={bad.length > 0 || undefined} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+      {bad.length > 0 && (
+        <Text role="alert" mt="1" maxW="280px" fontSize="xs" color="fg.error" css={{ overflowWrap: "anywhere" }}>
+          Not a ticket's link: {bad[0]}
+        </Text>
+      )}
+    </Box>
+  );
 }
 
 function TargetSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -215,6 +238,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
+  const [ticketLinks, setTicketLinks] = useState(() => readSetting(TICKET_LINKS_KEY, ""));
+  const changeTicketLinks = (v: string) => (saveTicketLinks(v), setTicketLinks(v));
   const allowBypass = useAgent((s) => s.allowBypass);
   // Claude's settings, for me or for the project on screen (a thread's workspace: its project's)
   useAiVersion((v) => v.n);
@@ -326,6 +351,15 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         { type: "item", value: "clone", label: "Clone repository…", onSelect: () => openCloneDialog() },
         ...(cloneParent ? [{ type: "separator" as const }, { type: "item" as const, value: "copy", label: "Copy path", onSelect: () => copyText(cloneParent, "the path") }, { type: "item" as const, value: "reset", label: "Reset to ~/Projects", onSelect: () => setCloneParent("") }] : []),
       ],
+    },
+    {
+      id: "ticket-links",
+      section: "Project",
+      label: "Ticket links",
+      hint: "Paste one ticket link per project, with spaces between them. Numbers like ACME-101 in the chat then open in your browser. Not needed for Jira and Linear once their plugin has connected",
+      keywords: "jira linear issue ticket number key chat browser tracker youtrack",
+      control: <TicketLinksSetting value={ticketLinks} onChange={changeTicketLinks} />,
+      menu: () => (ticketLinks ? [{ type: "item" as const, value: "copy", label: "Copy links", onSelect: () => copyText(ticketLinks, "the links") }, { type: "item" as const, value: "reset", label: "Clear", onSelect: () => changeTicketLinks("") }] : [{ type: "item" as const, value: "plugins", label: "Open plugins", onSelect: () => setSection("Plugins") }]),
     },
     ...(aiRoot
       ? [

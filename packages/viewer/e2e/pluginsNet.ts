@@ -198,7 +198,7 @@ await page.getByRole("button", { name: "Set API Key" }).click();
 const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
 await keyDialog.waitFor({ timeout: 5000 });
 const keyText = await keyDialog.innerText();
-check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+check(keyText.includes("Asked by Linear 0.2.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
 check((await keyDialog.locator("input").count()) === 1 && (await keyDialog.getByText("API key", { exact: true }).count()) === 1 && !keyText.includes("Email") && !keyText.includes("site you enter"), "AC 21 / J20 Linear's dialog keeps one field, API key (no site, no email)");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");

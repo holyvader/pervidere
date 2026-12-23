@@ -98,6 +98,11 @@ function matches(i: FakeIssue, f: Record<string, unknown> | undefined): boolean 
     return true;
   };
   const st = (f.state as { type?: Cmp } | undefined)?.type;
+  // a search by number (`ENG-101`, or `101` in any team)
+  const n = (f.number as { eq?: number } | undefined)?.eq;
+  const team = (f.team as { key?: { eq?: string } } | undefined)?.key?.eq;
+  if (n !== undefined && i.identifier.split("-")[1] !== String(n)) return false;
+  if (team !== undefined && i.identifier.split("-")[0] !== team) return false;
   return person(i.assignee, f.assignee) && person(i.creator, f.creator) && cmp(i.state.type, st);
 }
 const node = (i: FakeIssue) => ({ id: `id-${i.identifier}`, identifier: i.identifier, title: i.title, url: `https://linear.app/acme/issue/${i.identifier}/${i.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, branchName: i.branchName, priority: i.priority, description: i.description, state: i.state, team: { key: "ENG" }, updatedAt: i.updatedAt });
@@ -149,10 +154,15 @@ function linear(body: string | undefined): { entry: Pick<FakeLogEntry, "query" |
   const text = q.query ?? "";
   const vars = q.variables ?? {};
   if (/\bissue\s*\(/.test(text)) return { entry: { query: "issue", variables: vars }, answer: detail(String(vars.id ?? "")) };
+  if (/\bsearchIssues\s*\(/.test(text)) {
+    const words = String(vars.term ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const nodes = FAKE_ISSUES.filter((i) => words.every((w) => `${i.title} ${i.description}`.toLowerCase().includes(w))).map(node);
+    return { entry: { query: "search", variables: vars }, answer: { data: { searchIssues: { nodes, pageInfo: { hasNextPage: false } } } } };
+  }
   const filter = vars.filter as Record<string, unknown> | undefined;
   const nodes = FAKE_ISSUES.filter((i) => matches(i, filter)).map(node);
   const data: Record<string, unknown> = { viewer: { id: VIEWER.id, name: VIEWER.name }, issues: { nodes, pageInfo: { hasNextPage: false } } };
-  if (vars.people === true) data.users = { nodes: USERS };
+  if (vars.people === true) Object.assign(data, { users: { nodes: USERS }, organization: { urlKey: "acme" }, teams: { nodes: [{ key: "ENG" }] } });
   return { entry: { query: "issues", variables: vars }, answer: { data } };
 }
 

@@ -275,6 +275,9 @@ function clause(c: string): Clause | undefined {
   if (one) return (i) => i.status.id === one[1];
   const some = /^status in \(([0-9]{1,18}(?:, [0-9]{1,18})*)\)$/.exec(c);
   if (some) return (i) => some[1]!.split(", ").includes(i.status.id);
+  // Jira's text search, about: every word is in the summary or the description, the last one may go on
+  const text = /^text ~ "([\p{L}\p{N} ]+)\*"$/u.exec(c);
+  if (text) return (i) => text[1]!.split(" ").every((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "iu").test(`${i.summary} ${JSON.stringify(i.description)}`));
   if (c === "updated >= -365d") return () => true;
   // every listed issue is in Acme Web (10000); Mobile (10100) has only MOB-7, which no list shows
   const proj = /^project = ([0-9]{1,18})$/.exec(c);
@@ -291,7 +294,9 @@ export function fakeJql(jql: string): { issues: FakeIssue[] } | { error: string 
   if (bad) return { error: `Error in the JQL Query: '${bad[0].slice(0, 60)}' isn't understood.` };
   // the projects search (`assignee was …`) also sees the issues kept out of the lists
   const was = clauses.some(([c]) => c === "assignee was currentUser()");
-  const sel = FAKE_JIRA_ISSUES.filter((i) => (was ? !i.unlisted || i.wasMine : !i.unlisted && (!i.parent || i.parent === "ACME-90"))).filter((i) => clauses.every(([, f]) => f!(i)));
+  // a text search sees every issue, sub-tasks and epics too
+  const all = clauses.some(([c]) => c.startsWith("text ~ "));
+  const sel = FAKE_JIRA_ISSUES.filter((i) => (all ? true : was ? !i.unlisted || i.wasMine : !i.unlisted && (!i.parent || i.parent === "ACME-90"))).filter((i) => clauses.every(([, f]) => f!(i)));
   return { issues: sel.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)) };
 }
 

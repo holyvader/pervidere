@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { activityMenu, fileBadgeMenu, queuedMenu } from "../src/components/agent/conversationMenu.tsx";
@@ -7,6 +7,10 @@ import { activitySummary, conversationEntries, turnFiles } from "../src/lib/conv
 import { useExplorer } from "../src/store.ts";
 
 /* The compact Claude panel (2026-12-18): folded steps, file badges, the queue, and their menus. */
+
+// one bun process runs every file: the hooks go back to the threads' own
+const realHooks = { ...threadHooks };
+afterAll(() => void Object.assign(threadHooks, realHooks));
 
 const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
 const tool = (id: string, name: string, summary: string, status: "running" | "done" | "failed" = "done"): AgentItem => ({ kind: "tool", id, name, summary, status });

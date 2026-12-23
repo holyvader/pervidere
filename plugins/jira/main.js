@@ -1,9 +1,9 @@
-// Jira Cloud for Pervidere (host API v2). Lists issues in a side view with filters, opens one
+// Jira Cloud for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one
 // in a ticket tab, and creates a branch or starts a Claude thread from it. The site, the email and the
 // API token are typed in the app's own dialog; this code never sees the email or the token: requests
 // name the secret ("api-token") and the app's server adds the Basic header, only for the saved site.
 // Read only: every request is a GET. Calm: one round per user action (start, Refresh, a filter pick,
-// opening a ticket); no polling, no retry.
+// a search, opening a ticket); no polling, no retry.
 
 const VIEW = "issues";
 const SECRET = "api-token";
@@ -66,7 +66,13 @@ const STATUS_TTL = 10 * 60_000;
 /** site → your projects (MINE_JQL) and its people (users/search) and when, reused the same way. */
 const projectCache = new Map();
 const peopleCache = new Map();
+/** site → the keys of every project you can see (project/search) and when: whose numbers the chat links. */
+const keysCache = new Map();
 let last = { rows: [] };
+/** What the search box holds; "" shows the list. */
+let query = "";
+/** The list as last shown: clearing the search brings it back without a request. */
+let listState = null;
 
 /** The saved site, as the app says now. Another site (Replace…, Forget) drops what the old one taught us: its people, me, issues. */
 async function readSite() {
@@ -81,6 +87,7 @@ async function readSite() {
     me = null;
     known.clear();
     last = { rows: [] };
+    listState = null;
   }
   site = next;
   return site;
@@ -341,10 +348,31 @@ function messageOf(r, where) {
   return null;
 }
 
-async function show(state) {
+/** The site's ticket numbers, so the app can open one named elsewhere (the Claude chat). */
+function tickets() {
+  const keys = new Set([...((keysCache.get(site) || {}).list || []), ...projects.map((p) => p.key).filter(Boolean)]);
+  return site && keys.size ? { tickets: { url: browse(""), keys: [...keys].slice(0, 500) } } : {};
+}
+async function show(next) {
+  const state = { ...next, search: next.busy ? last.search : query, ...tickets() };
   last = state;
   await pervidere.views.set(VIEW, state);
 }
+/** The list, kept for when a search is cleared; not drawn over a search typed while it loaded. */
+async function showList(state) {
+  listState = state;
+  if (!query) await show(state);
+}
+
+/** One issue on two lines: key and status, then the summary. */
+function issueRow(i) {
+  const l = look(i.fields.status);
+  return { id: i.key, kicker: i.key, label: i.fields.summary || i.key, description: (i.fields.status && i.fields.status.name) || l.name, icon: l.icon, tone: l.tone, url: browse(i.key), actions: ["branch", "thread"] };
+}
+const usable = (i) => isObj(i) && typeof i.key === "string" && KEY_RE.test(i.key) && isObj(i.fields);
+const remember = (issues) => {
+  for (const i of issues) known.set(i.key, { ...(known.get(i.key) || {}), key: i.key, summary: i.fields.summary || "", url: browse(i.key) });
+};
 
 /**
  * The list (design B, Bart 2026-12-15): section headers, each issue on two lines (key and status, then
@@ -352,10 +380,6 @@ async function show(state) {
  * a project chosen: a section per status category.
  */
 function rowsOf(issues, more, bounded) {
-  const issueRow = (i) => {
-    const l = look(i.fields.status);
-    return { id: i.key, kicker: i.key, label: i.fields.summary || i.key, description: (i.fields.status && i.fields.status.name) || l.name, icon: l.icon, tone: l.tone, url: browse(i.key), actions: ["branch", "thread"] };
-  };
   const byCat = (list) => ORDER.flatMap((c) => list.filter((i) => catOf(i.fields.status) === c));
   const rows = [];
   if (projectOf(values.project)) {
@@ -379,6 +403,73 @@ function rowsOf(issues, more, bounded) {
   return rows;
 }
 
+// ── Search (Bart 2026-12-23) ─────────────────────────────────────────────────────────────────────
+
+/** A bare number is looked up in this many of your projects (one request each; the app allows 60 a minute). */
+const NUMBER_PROJECTS = 6;
+/** The issue key typed: `ACME-101`, `acme-101`, `acme 101`, or a ticket's link on this site; else null. */
+function keyOf(q) {
+  const link = q.toLowerCase().startsWith(browse("").toLowerCase()) ? q.slice(browse("").length).split(/[/?#]/)[0] : q;
+  const m = /^([A-Za-z][A-Za-z0-9_]+)[\s-]+([1-9][0-9]{0,8})$/.exec(link);
+  return m ? `${m[1].toUpperCase()}-${m[2]}` : null;
+}
+/** Words as JQL: letters and digits only (nothing of Jira's text syntax gets through), the last word may go on. */
+function textJql(q) {
+  const words = q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 100).trim();
+  return words.length < 2 ? null : `text ~ "${words}*" ORDER BY updated DESC`;
+}
+const issuePath = (key) => `/rest/api/3/issue/${key}?fields=${LIST_FIELDS}`;
+
+/**
+ * The search's answer. A key is fetched by itself: JQL refuses the whole query (400) for a key that doesn't
+ * exist. A bare number: that issue in each of your projects. Nothing by number, or words: Jira's text search.
+ */
+async function search(q) {
+  await show({ ...last, busy: true });
+  const from = site;
+  const late = () => query !== q || site !== from;
+  const key = keyOf(q);
+  const number = /^#?([1-9][0-9]{0,8})$/.exec(q);
+  const keys = key ? [key] : number ? projects.filter((p) => p.key).slice(0, NUMBER_PROJECTS).map((p) => `${p.key}-${number[1]}`).filter((k) => KEY_RE.test(k)) : [];
+  const answers = await Promise.all(keys.map(async (k) => ({ k, r: await get(issuePath(k)) })));
+  if (late()) return;
+  let issues = answers.filter(({ r }) => ok2xx(r) && usable(r.body)).map(({ r }) => r.body);
+  let more = false;
+  if (!issues.length) {
+    // anything but "not found" (the token, the connection, a limit) is the answer
+    const failed = answers.find(({ r }) => r.fail || r.res.status !== 404);
+    const m = failed && messageOf(failed.r, failed.k);
+    if (m) return void (await show({ message: m }));
+    // a number of a project on this site that doesn't exist: said so, not searched as words
+    if (key && ((keysCache.get(site) || {}).list || []).includes(key.slice(0, key.lastIndexOf("-")))) return void (await show({ message: { title: `${key} wasn't found`, description: "It may have been deleted, or you can't see it." } }));
+    const jql = textJql(q);
+    if (!jql) return void (await show({ message: { title: "Type at least 2 characters", description: "Or a ticket number, like ACME-101." } }));
+    const r = await get(searchPath(jql));
+    if (late()) return;
+    const f = messageOf(r, "search");
+    // no filters are shown with a search, so nothing to reset
+    if (f) return void (await show({ message: f.action === "@resetFilters" ? { title: f.title, description: f.description } : f }));
+    issues = (Array.isArray(r.body.issues) ? r.body.issues : []).filter(usable);
+    more = typeof r.body.nextPageToken === "string" && !!r.body.nextPageToken;
+  }
+  remember(issues);
+  if (!issues.length) return void (await show({ message: { title: `No tickets match "${cut(q, 60)}"`, description: "Search looks at numbers, titles, descriptions and comments." } }));
+  await show({ rows: [...issues.map(issueRow), ...(more ? [{ id: "more", label: "Showing the 50 most recently updated", icon: "list", tone: "muted" }] : [])] });
+}
+
+/** The keys of the projects you can see, at most 300 (the latest updated first); refused: your own projects stand in. */
+async function projectKeys() {
+  const keys = [];
+  for (let page = 0; page < 3; page++) {
+    const r = await get(`/rest/api/3/project/search?maxResults=100&startAt=${keys.length}&orderBy=-lastIssueUpdatedTime`);
+    if (!ok2xx(r) || !Array.isArray(r.body.values)) return page ? keys : null;
+    const got = r.body.values.map((p) => (isObj(p) && typeof p.key === "string" ? p.key : ""));
+    keys.push(...got);
+    if (r.body.isLast !== false || !got.length) break;
+  }
+  return keys.filter(Boolean);
+}
+
 /**
  * The list: on start, Refresh (myself + people + search, A10: myself decides first; then the statuses) and
  * filter picks (the search only). `again`: the Refresh command, which asks for the statuses even if cached.
@@ -392,6 +483,7 @@ async function refresh(full, again = false) {
   try {
     await readSite();
     if (!site || !(await pervidere.secrets.has(SECRET))) return void (await show({ message: connect() }));
+    if (query) return void (await search(query));
     const asked = JSON.stringify(values);
     const all = full || !me;
     await show({ ...last, busy: true });
@@ -421,7 +513,7 @@ async function refresh(full, again = false) {
     const pr = fresh ? await get(minePath()) : null;
     if (site !== from) return void (queued = { full: true, again });
     if (asked !== JSON.stringify(values) && queued) return void (queued = { full: true, again });
-    const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter((i) => i && typeof i.key === "string" && KEY_RE.test(i.key) && i.fields && typeof i.fields === "object");
+    const issues = (Array.isArray(found.body.issues) ? found.body.issues : []).filter(usable);
     // users/search may be refused (no "Browse users and groups"): people then come from the issues, silently
     const ok = listed && !listed.fail && listed.res.status === 200 && Array.isArray(listed.body);
     if (ok) peopleCache.set(from, { at: Date.now(), list: listed.body.slice(0, 200) });
@@ -448,11 +540,19 @@ async function refresh(full, again = false) {
     if (all) statusesKnown = true;
     const before = JSON.stringify(values);
     values = clean(values);
-    for (const i of issues) known.set(i.key, { ...(known.get(i.key) || {}), key: i.key, summary: i.fields.summary || "", url: browse(i.key) });
+    remember(issues);
     // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
     if (before !== JSON.stringify(values)) return void (queued = { full: false });
-    if (!issues.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is to do or in progress." } : { title: "No issues match these filters", description: "Try another project, person or status.", action: "@resetFilters" } });
-    else await show({ filters: filters(), rows: rowsOf(issues, typeof found.body.nextPageToken === "string" && !!found.body.nextPageToken, bounded) });
+    if (!issues.length) await showList({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is to do or in progress." } : { title: "No issues match these filters", description: "Try another project, person or status.", action: "@resetFilters" } });
+    else await showList({ filters: filters(), rows: rowsOf(issues, typeof found.body.nextPageToken === "string" && !!found.body.nextPageToken, bounded) });
+    // last, after the list is on screen: every project's key, for the ticket numbers named in the chat
+    const kc = keysCache.get(from);
+    if (all && (again || !kc || Date.now() - kc.at > STATUS_TTL)) {
+      const list = await projectKeys();
+      if (site !== from) return void (queued = { full: true, again });
+      keysCache.set(from, { at: Date.now(), list: list || (kc && kc.list) || [] });
+      if (listState) await showList(listState);
+    }
   } catch (e) {
     // never leave the view busy with Refresh off
     const message = { title: "Couldn't show your issues", description: cut(String((e && e.message) || e), 120), action: "refresh" };
@@ -823,7 +923,12 @@ const pick = () => pervidere.ui.notify("Pick an issue in the Jira view first.");
 pervidere.commands.register("refresh", () => refresh(true, true));
 // the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
 pervidere.commands.register("connect", () => pervidere.secrets.request(SECRET));
-pervidere.secrets.onDidChange(() => refresh(true));
+pervidere.secrets.onDidChange(() => {
+  listState = null;
+  // maybe another account
+  me = null;
+  return refresh(true);
+});
 pervidere.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
@@ -866,6 +971,14 @@ function picked(v) {
 
 pervidere.views.onFilter(VIEW, (v) => {
   values = clean(picked(v));
+  void refresh(false);
+});
+pervidere.views.onSearch(VIEW, (q) => {
+  const next = q.trim();
+  if (next === query) return;
+  query = next;
+  // cleared: the list as it was, unless a request is on the way (then it is asked for after it)
+  if (!query && listState && !running) return void show(listState);
   void refresh(false);
 });
 pervidere.views.onOpen(VIEW, (row) => open(row));

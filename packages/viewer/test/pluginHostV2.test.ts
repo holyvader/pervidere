@@ -203,9 +203,9 @@ describe("git and threads (F5.5, F5.8, F6)", () => {
 });
 
 describe("prelude v2", () => {
-  test("apiVersion 3 (v2 plugins run unchanged); invoke passes its arg; filter and open events reach their handlers", () => {
+  test("apiVersion 4 (v2 plugins run unchanged); invoke passes its arg; filter and open events reach their handlers", () => {
     const p = prelude({ id: "linear", version: "0.1.0" });
-    expect(p).toContain("apiVersion: 3");
+    expect(p).toContain("apiVersion: 4");
     expect(p).toContain("h && h(m.arg)");
     expect(p).toContain('m.t === "filter"');
     expect(p).toContain('call("views.detail", [m.n');

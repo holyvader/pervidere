@@ -5,10 +5,11 @@ import { create } from "zustand";
 import { isPluginTreeView, useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
-import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSecrets } from "./pluginHost.ts";
+import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSearch, sendSecrets } from "./pluginHost.ts";
 import { load, stateOf, usePlugins } from "./plugins.ts";
 import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { rememberTickets } from "./ticketLinks.ts";
 import { cancelDraft, draftDone, useThreads } from "./threads.ts";
 
 /*
@@ -30,7 +31,7 @@ export const splitKey = (key: string) => {
 };
 const root = () => useExplorer.getState().snapshot?.rootDir;
 /** What the bridge sends to a plugin's worker (tests swap these; there is no sandbox under bun). */
-export const bridgeIo = { sendOpen, sendFilter, sendSecrets };
+export const bridgeIo = { sendOpen, sendFilter, sendSearch, sendSecrets };
 const infoOf = (id: string) => usePlugins.getState().list?.plugins.find((p) => p.id === id);
 const running = (id: string) => {
   const info = infoOf(id);
@@ -296,6 +297,7 @@ function sendFilterNow(key: string, values: Record<string, string>) {
 }
 
 function applyView(key: string, state: ViewState) {
+  if (state.tickets) rememberTickets(key, { name: infoOf(splitKey(key).plugin)?.manifest?.name ?? splitKey(key).plugin, ...state.tickets });
   clearTimeout(viewTimers.get(key));
   const go = () => {
     applied.set(key, Date.now());
@@ -449,7 +451,14 @@ export function forgetRuntime(id: string) {
     failDoc(p.key, p.row);
   }
   for (const k of awaiting) if (k.startsWith(`${id}/`)) awaiting.delete(k);
-  usePluginViews.setState((s) => ({ states: Object.fromEntries(Object.entries(s.states).filter(([k]) => !k.startsWith(`${id}/`))) }));
+  for (const [k, t] of searchTimers) {
+    if (!k.startsWith(`${id}/`)) continue;
+    clearTimeout(t);
+    searchTimers.delete(k);
+  }
+  const others = <T,>(rec: Record<string, T>) => Object.fromEntries(Object.entries(rec).filter(([k]) => !k.startsWith(`${id}/`)));
+  // a restarted plugin starts on its list, so its search box starts empty too
+  usePluginViews.setState((s) => ({ states: others(s.states), search: others(s.search) }));
 }
 
 // ── Filters (design §14) ─────────────────────────────────────────────────────────────────────────
@@ -481,6 +490,29 @@ export function pickFilter(key: string, filter: string, option: string) {
       sendFilterNow(key, values);
     }, LIMITS.filterMs),
   );
+}
+
+const searchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/**
+ * The view's search box: shown at once, sent when the typing pauses (`now`: Enter, or cleared).
+ * Not saved: a search is over when the app or the plugin restarts.
+ */
+export function setSearch(key: string, text: string, now = false) {
+  const value = text.slice(0, LIMITS.searchChars);
+  usePluginViews.setState((s) => {
+    const search = { ...s.search };
+    if (value) search[key] = value;
+    else delete search[key];
+    return { search };
+  });
+  clearTimeout(searchTimers.get(key));
+  const send = () => {
+    searchTimers.delete(key);
+    const { plugin, view } = splitKey(key);
+    bridgeIo.sendSearch(plugin, view, value.trim());
+  };
+  if (now || !value.trim()) send();
+  else searchTimers.set(key, setTimeout(send, LIMITS.searchMs));
 }
 
 /** "Reset filters": every filter to its default, the saved entry deleted, one event. */

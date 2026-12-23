@@ -50,6 +50,7 @@ function run(opts: Opts = {}) {
   const threads: { title: string; prompt: string }[] = [];
   const handlers = new Map<string, (arg?: unknown) => unknown>();
   let onFilter: ((v: Record<string, string>) => void) | undefined;
+  let onSearch: ((q: string) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const key = { jira_tok_test: "test", nope: "nope", jira_tok_limited: "limited", jira_tok_captcha: "captcha", jira_tok_anon: "anon", jira_tok_nobrowse: "nobrowse" }[opts.token ?? "jira_tok_test"] ?? "other";
   const net = { inFlight: 0, peak: 0, busy: 0 };
@@ -99,6 +100,7 @@ function run(opts: Opts = {}) {
       },
       filters: async () => ({ ...(opts.saved ?? {}) }),
       onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
+      onSearch: (_v: string, f: (q: string) => void) => void (onSearch = f),
       onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
     },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
@@ -113,7 +115,7 @@ function run(opts: Opts = {}) {
     if (!r.ok) throw new Error(`refused: ${r.error}`);
     return { raw: d as Record<string, any>, doc: r.value };
   };
-  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), open, last: () => states.at(-1)! };
+  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open, last: () => states.at(-1)! };
 }
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const MINE = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
@@ -133,9 +135,9 @@ describe("Jira: the list (F3, AC 22–29)", () => {
   });
   test("AC 23–24 the default list: myself, users and one search; groups In Progress · 2 / To Do · 2", async () => {
     const p = run();
-    await settle();
+    await settle(150);
     expect(p.refused).toEqual([]);
-    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses", "/rest/api/3/search/jql", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
+    expect(p.calls.map((u) => u.pathname).sort()).toEqual(["/rest/api/3/myself", "/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses", "/rest/api/3/project/search", "/rest/api/3/search/jql", "/rest/api/3/search/jql", "/rest/api/3/users/search"]);
     // your projects: one search for the issues assigned to you now or before, the project field only
     expect(mineCalls(p.calls).map((u) => [u.searchParams.get("maxResults"), u.searchParams.get("fields")])).toEqual([["100", "project"]]);
     const search = p.calls.find((u) => u.pathname === "/rest/api/3/search/jql")!;
@@ -440,7 +442,7 @@ describe("Jira: the ticket (F4, AC 30–37, design §6)", () => {
     expect(doc.sections.find((x: { title: string }) => x.title === "Comments")?.comments?.length).toBe(30);
     expect(p.last().message).toBeUndefined();
     expect(labels(p.last().rows)).toEqual(["ACME · Acme Web · 4"]);
-    expect(p.calls.length).toBe(9);
+    expect(p.calls.length).toBe(10);
   });
   test("S1, N6 busy from the app: the list says Jira is busy, a ticket names itself", async () => {
     const busy = { throw: { code: "busy", message: "Too many requests: wait a moment" } };
@@ -747,10 +749,12 @@ describe("Jira: projects and their statuses (owner feedback)", () => {
   });
   test("Bart: only your projects (assigned now or before), never every project on the site", async () => {
     const p = run();
-    await settle();
+    await settle(150);
     // Acme Web (your open issues) and Mobile (MOB-7 was yours); Operations… (never yours) is left out
     expect(projectFilter(p.last()).options.map((o: { label: string }) => o.label)).toEqual(["Any project", "Acme Web", "Mobile"]);
-    expect(p.calls.some((u) => u.pathname === "/rest/api/3/project/search")).toBe(false);
+    // every project is listed only for its key (ticket numbers named in the chat), after the list
+    expect(p.calls.at(-1)!.pathname).toBe("/rest/api/3/project/search");
+    expect(p.last().tickets).toEqual({ url: "https://acme.atlassian.net/browse/", keys: ["ACME", "MOB", "OPS"] });
     expect(p.calls.some((u) => u.pathname === "/rest/api/3/project/10200/statuses")).toBe(false);
   });
   test("refused (403) projects and statuses: both come from the loaded issues, no message", async () => {
@@ -817,5 +821,92 @@ describe("Jira: @mentions are highlighted (Bart 2026-12-16)", () => {
     await p.handlers.get("thread")!({ view: "issues", row: "ACME-101" });
     expect(p.threads[0]!.prompt).toContain("Ask @Dana Kim");
     expect(p.threads[0]!.prompt).not.toContain("mention:");
+  });
+});
+
+describe("Jira: search (Bart 2026-12-23)", () => {
+  const found = (p: ReturnType<typeof run>) => (p.last().rows ?? []).map((r: { id: string }) => r.id);
+  const started = async (opts: Opts = {}) => {
+    const p = run(opts);
+    await settle();
+    return p;
+  };
+  const go = async (p: ReturnType<typeof run>, q: string) => {
+    const n = p.calls.length;
+    p.search(q);
+    await settle();
+    return p.calls.slice(n);
+  };
+  test.each(["ACME-120", "acme-120", " acme 120 ", "https://acme.atlassian.net/browse/ACME-120?focusedCommentId=1"])("%p finds the exact ticket (done, so not in the list) with one request", async (q) => {
+    const p = await started();
+    expect(childLabels(p.last()).join()).not.toContain("ACME-120");
+    const calls = await go(p, q);
+    expect(calls.map((u) => u.pathname)).toEqual(["/rest/api/3/issue/ACME-120"]);
+    expect(found(p)).toEqual(["ACME-120"]);
+    expect(p.last().search).toBe(q.trim());
+    expect(p.refused).toEqual([]);
+  });
+  test("a bare number: that ticket in each of your projects", async () => {
+    const p = await started();
+    const calls = await go(p, "7");
+    expect(calls.map((u) => u.pathname)).toEqual(["/rest/api/3/issue/ACME-7", "/rest/api/3/issue/MOB-7"]);
+    expect(found(p)).toEqual(["MOB-7"]);
+  });
+  test("words: Jira's text search, with nothing of its syntax let through", async () => {
+    const p = await started();
+    const calls = await go(p, 'Login" OR (red*');
+    expect(jqls(calls)).toEqual(['text ~ "login or red*" ORDER BY updated DESC']);
+    await go(p, "login");
+    expect(found(p)).toEqual(["ACME-101", "ACME-120"]);
+  });
+  test("a number of a known project that doesn't exist says so; one that only looks like a number is searched as words", async () => {
+    const p = await started();
+    const calls = await go(p, "ACME-999");
+    expect(calls.length).toBe(1);
+    expect(p.last().message.title).toBe("ACME-999 wasn't found");
+    expect(jqls(await go(p, "UTF-8"))).toEqual(['text ~ "utf 8*" ORDER BY updated DESC']);
+    expect(p.last().message.title).toBe('No tickets match "UTF-8"');
+    await go(p, "x");
+    expect(p.last().message.title).toBe("Type at least 2 characters");
+    expect(p.refused).toEqual([]);
+  });
+  test("cleared: the list is back without a request, with its filters", async () => {
+    const p = await started();
+    const before = childLabels(p.last());
+    await go(p, "ACME-120");
+    expect(p.last().filters).toBeUndefined();
+    expect(await go(p, "")).toEqual([]);
+    expect(childLabels(p.last())).toEqual(before);
+    expect(p.last().search).toBe("");
+    expect(p.last().filters.length).toBe(4);
+  });
+  test("typed over: only the last search is shown; cleared while one runs: the list comes back", async () => {
+    const p = await started({ delay: 10 });
+    await settle(150);
+    p.search("ACME-120");
+    await settle(2);
+    p.search("ACME-101");
+    await settle(100);
+    expect(found(p)).toEqual(["ACME-101"]);
+    expect(p.states.some((s) => s.search === "ACME-120" && !s.busy)).toBe(false);
+    p.search("ACME-107");
+    await settle(2);
+    p.search("");
+    await settle(200);
+    expect(childLabels(p.last()).length).toBe(4);
+    expect(p.last().busy).toBeFalsy();
+  });
+  test("a refused or failed search is a message, and typing on recovers", async () => {
+    let bad = false;
+    const p = await started({ override: (u) => (bad ? (u.pathname.includes("/search/jql") ? res(400, { errorMessages: ["no"] }) : { throw: { code: "network", message: "x" } }) : undefined) });
+    bad = true;
+    await go(p, "login");
+    expect(p.last().message).toEqual({ title: "Jira refused the search", description: "no" });
+    await go(p, "ACME-120");
+    expect(p.last().message.title).toBe("Couldn't reach Jira");
+    bad = false;
+    await go(p, "ACME-101");
+    expect(found(p)).toEqual(["ACME-101"]);
+    expect(p.refused).toEqual([]);
   });
 });

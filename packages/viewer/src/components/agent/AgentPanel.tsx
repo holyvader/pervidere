@@ -19,6 +19,7 @@ import { ChangesReview } from "./ChangesReview.tsx";
 import { AgentPicker, Announcer, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Library } from "./Library.tsx";
 import { type LinkOf, Markdown } from "./Markdown.tsx";
+import { TicketText } from "./TicketLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
 import { PlanCard } from "./PlanCard.tsx";
@@ -395,7 +396,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
               </TagChip>
             </Flex>
           )}
-          {item.text}
+          <TicketText text={item.text} />
           {item.files && <SentFiles files={item.files} />}
           {item.refs && (
             <Flex gap="1" wrap="wrap" mt="1.5">

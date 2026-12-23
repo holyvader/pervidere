@@ -1,12 +1,13 @@
 import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, PanelBar, Popover, ProgressBar } from "@pervidere/design-system";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
-import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch } from "@pervidere/design-system/icons";
+import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch, IconClose } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openPluginsPage } from "../../lib/plugins.ts";
-import { openTicket, pickFilter, runViewAction, type SideViewItem } from "../../lib/pluginBridge.ts";
+import { openTicket, pickFilter, runViewAction, setSearch, type SideViewItem } from "../../lib/pluginBridge.ts";
 import { focusTicketTitle, openInBrowser } from "../../lib/pluginLinks.ts";
-import { cut, filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow } from "../../lib/pluginViews.ts";
+import { cut, filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow, type ViewState, walkRows } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
 import { ListSkeleton } from "./PluginSkeleton.tsx";
@@ -27,6 +28,8 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const m = plugin.manifest!;
   const state = usePluginViews((s) => s.states[key]);
   const chosen = usePluginViews((s) => s.chosen[key]);
+  const search = usePluginViews((s) => s.search[key]) ?? "";
+  const body = useRef<HTMLDivElement>(null);
   const shown = usePluginViews((s) => s.tabs[key]?.shown);
   const inSpace = useExplorer((s) => s.pluginSpace?.view === `plugin:${key}`);
   const commands = m.contributes?.commands ?? [];
@@ -43,9 +46,12 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
         <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={foldView} />
       </PanelBar>
       <div className="pv-pview" aria-busy={busy || undefined}>
-        {item.running && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}
+        {/* not before the view has a list to search (Connect …): the search box comes with the filters */}
+        {item.running && decl.search && (search || state?.filters) && <SearchBox viewKey={key} title={decl.title} placeholder={decl.search} value={search} state={state} onDown={() => body.current?.querySelector<HTMLElement>("[role=tree]")?.focus()} />}
+        {item.running && search.trim() && <div className="pv-pview__hint">Searching every ticket. Filters are off.</div>}
+        {item.running && !search.trim() && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}
         {busy && !firstLoad && <ProgressBar value={null} size="xs" label={`Loading ${decl.title}`} />}
-        <div className="pv-pview__body">
+        <div ref={body} className="pv-pview__body">
           {!item.running ? (
             <div className="pv-pview__message" role="status">
               <EmptyState icon={<PluginIcon name={decl.icon} size={22} />} title={`${m.name} isn't running`} description={item.reason}>
@@ -73,6 +79,76 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
       </div>
     </>
   );
+}
+
+// ── Search ───────────────────────────────────────────────────────────────────────────────────────
+
+/** The first row a search found that opens a ticket. */
+const firstTicket = (rows: readonly ViewRow[]) => [...walkRows(rows)].filter((r) => !r.children?.length && (r.url || r.command || r.actions.length > 0));
+
+/**
+ * The search box (Bart 2026-12-23): a ticket number, its link or words. Enter opens the first ticket
+ * found (pressed before the answer: the only one found, so a pasted number + Enter opens it),
+ * ↓ goes to the results, Escape clears. Right-click is the field's own menu, as in every text field.
+ */
+function SearchBox({ viewKey, title, placeholder, value, state, onDown }: { viewKey: string; title: string; placeholder: string; value: string; state?: ViewState; onDown: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  /** Enter pressed for this text while its answer was on the way. */
+  const waiting = useRef<string>(undefined);
+  const query = value.trim();
+  const answered = !!state && !state.busy && state.search === query;
+  const open = (r: ViewRow) => (openRow(viewKey, r), focusTicketTitle());
+  useEffect(() => {
+    if (!answered || waiting.current !== query) return;
+    waiting.current = undefined;
+    const found = firstTicket(state!.rows);
+    if (found.length === 1) open(found[0]!);
+  });
+  const clear = () => {
+    waiting.current = undefined;
+    setSearch(viewKey, "");
+    input.current?.focus();
+  };
+  return (
+    <div className="pv-pview__search" role="search">
+      <IconSearch size={13} />
+      <input
+        ref={input}
+        value={value}
+        placeholder={placeholder}
+        aria-label={`Search ${title} tickets`}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => {
+          waiting.current = undefined;
+          setSearch(viewKey, e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Enter" && query) {
+            const first = answered ? firstTicket(state!.rows)[0] : undefined;
+            if (first) open(first);
+            else if (!answered) {
+              waiting.current = query;
+              setSearch(viewKey, value, true);
+            }
+          } else if (e.key === "ArrowDown") onDown();
+          else if (e.key === "Escape" && value) {
+            clear();
+            e.stopPropagation();
+          } else return;
+          e.preventDefault();
+        }}
+      />
+      {value && <ActionIconButton label="Clear the search" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={clear} />}
+    </div>
+  );
+}
+
+/** Opens a row's ticket in the workspace; a two-line row's tab names it as the list did: key and title. */
+function openRow(viewKey: string, r: ViewRow) {
+  const label = r.kicker ? `${r.kicker} ${r.label}` : r.label;
+  openTicket(viewKey, { row: r.id, title: label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}), ...(r.url ? { url: r.url } : {}) });
 }
 
 // ── Filters ──────────────────────────────────────────────────────────────────────────────────────
@@ -264,9 +340,7 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
     if (r.children?.length) return setOpen((o) => ({ ...o, [r.id]: !isOpen(r) }));
     if (tabs) {
       if (!opens(r)) return;
-      // a two-line row's tab names it as the list did: key and title
-      const label = r.kicker ? `${r.kicker} ${r.label}` : r.label;
-      openTicket(viewKey, { row: r.id, title: label, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}), ...(r.url ? { url: r.url } : {}) });
+      openRow(viewKey, r);
       if (how === "enter") focusTicketTitle();
       return;
     }
@@ -274,11 +348,18 @@ function RowTree({ viewKey, label, rows, tabs, title, icons, shown }: { viewKey:
     else if (r.url) openInBrowser(r.url);
   };
   const entries = (r: ViewRow): MenuEntry[] => {
-    const out: MenuEntry[] = r.actions.map((a) => ({ type: "item", value: a, label: title(a), icon: <CommandIcon name={icons[a]} />, onSelect: () => runViewAction(viewKey, a, r.id) }));
-    if (r.url) {
-      if (out.length) out.push({ type: "separator" });
-      out.push({ type: "item", value: "@open", label: "Open in browser", icon: <IconOpen size={13} />, onSelect: () => openInBrowser(r.url!) });
-    }
+    const ticket = tabs && opens(r);
+    const out = groups(
+      [
+        ...(ticket ? [{ type: "item" as const, value: "@ticket", label: "Open", onSelect: () => activate(r, "enter") }] : []),
+        ...(r.url ? [{ type: "item" as const, value: "@open", label: "Open in browser", icon: <IconOpen size={13} />, onSelect: () => openInBrowser(r.url!) }] : []),
+      ],
+      r.actions.map((a) => ({ type: "item" as const, value: a, label: title(a), icon: <CommandIcon name={icons[a]} />, onSelect: () => runViewAction(viewKey, a, r.id) })),
+      [
+        ...(ticket ? [{ type: "item" as const, value: "@copy-key", label: "Copy key", onSelect: () => copyText(r.id, "the key") }] : []),
+        ...(r.url ? [{ type: "item" as const, value: "@copy-link", label: "Copy link", onSelect: () => copyText(r.url!, "the link") }] : []),
+      ],
+    );
     return out.length ? out : [{ type: "item", value: "none", label: "No actions", disabled: true, onSelect: () => {} }];
   };
   const onKey = (e: KeyboardEvent) => {

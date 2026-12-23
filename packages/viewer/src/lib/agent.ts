@@ -19,11 +19,16 @@ import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TIC
  * `refresh` events, which `followRefresh` puts under the diagram.
  */
 
+/** How long to wait for what's installed (a slow login shell takes 5 s there): then the panel offers to look again, never an endless spinner. */
+const STATUS_TIMEOUT_MS = 15_000;
+
 export async function fetchAgentStatus(refresh = false): Promise<AgentStatus> {
   // the other assistants' tools are looked for only while they're on
   const others = useAssistants.getState().on.filter((e) => e !== "claude");
   const q = [...(refresh ? ["refresh=1"] : []), ...(others.length ? [`engines=${others.join(",")}`] : [])].join("&");
-  const res = await fetch(`/api/agent${q ? `?${q}` : ""}`);
+  const res = await fetch(`/api/agent${q ? `?${q}` : ""}`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) }).catch((e: Error) => {
+    throw e.name === "TimeoutError" ? new Error("It took too long to answer.") : e;
+  });
   if (!res.ok) throw new Error(`Couldn't ask what's installed (${res.status})`);
   return (await res.json()) as AgentStatus;
 }

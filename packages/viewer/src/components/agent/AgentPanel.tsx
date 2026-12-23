@@ -111,6 +111,10 @@ function AgentBody() {
   const fold = useFold();
   const tool = toolStatus(status, engine);
   const ai = nameOf(engine);
+  // on screen without having been opened (a half of the split sidebar, another container): `setOpen` never asked
+  useEffect(() => {
+    if (!useAgent.getState().status) void useAgent.getState().checkStatus();
+  }, []);
   // an assistant turned on after the tools were looked for
   useEffect(() => {
     if (status && !tool) void checkStatus();

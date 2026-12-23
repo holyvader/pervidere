@@ -57,6 +57,16 @@ export async function engineEnv(path: string): Promise<NodeJS.ProcessEnv> {
   return { ...process.env, PATH: [dirname(path), process.env.PATH, await userPath()].filter(Boolean).join(delimiter) };
 }
 
+/**
+ * Claude Code's environment. The desktop app starts with launchd's short PATH, which Claude's commands, hooks
+ * and MCP servers would inherit. The login shell's PATH goes first, in the user's order: their node and git
+ * win over the system's, and over whatever sits beside `claude` (Homebrew's folder), which comes last.
+ */
+export async function claudeEnv(path: string): Promise<NodeJS.ProcessEnv> {
+  const dirs = [await userPath(), process.env.PATH ?? "", dirname(path)].flatMap((p) => p.split(delimiter)).filter(Boolean);
+  return { ...process.env, PATH: [...new Set(dirs)].join(delimiter) };
+}
+
 /** What a turn of another assistant is run with (what agent.ts knows and the SDK's `Options` have no word for). */
 export interface EngineTurn {
   path: string;

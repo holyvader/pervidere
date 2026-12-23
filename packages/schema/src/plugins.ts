@@ -2,13 +2,14 @@
  * Plugins (user-level folders with a `plugin.json`): the manifest, what the servers list, and the
  * shared id rules. Read by @pervidere/scanner/plugins (both servers) and the viewer (lib/plugins*.ts).
  * Host API v2 adds network, secrets, side views, git and Claude threads (each behind a permission
- * or a declaration); v3 lets a view name its container (`views[].container`). The host-pattern and branch-name rules here are the one implementation the
+ * or a declaration); v3 lets a view name its container (`views[].container`); v4 gives a
+ * view a search box (`views[].search`). The host-pattern and branch-name rules here are the one implementation the
  * validator, the page and the server share.
  */
 import type { AgentEngine } from "./index.ts";
 import { isAppBranchName } from "./legacy.ts";
 
-export const PLUGIN_API_VERSION = 3;
+export const PLUGIN_API_VERSION = 4;
 /** Where a plugin view lives (v3): the left sidebar (default), the right sidebar or the bottom panel; the user can move it. */
 export type PluginViewContainer = "left" | "right" | "bottom";
 export const PLUGIN_VIEW_CONTAINERS: readonly PluginViewContainer[] = ["left", "right", "bottom"];
@@ -90,6 +91,8 @@ export interface PluginViewDecl {
   tabs?: boolean;
   /** API v3: the container it starts in (default "left"); not with `tabs` (a workspace stays in the activity bar). */
   container?: PluginViewContainer;
+  /** API v4: the view gets a search box with this placeholder; what is typed goes to `views.onSearch`. */
+  search?: string;
 }
 
 export interface PluginManifest {

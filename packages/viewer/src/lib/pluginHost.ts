@@ -40,7 +40,7 @@ export const frameAttributes = (id: string): Record<string, string> => ({ sandbo
 export function prelude(plugin: { id: string; version: string }): string {
   return `(function () {
 "use strict";
-var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), listeners = [], secretListeners = [], queue = [];
+var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), searches = new Map(), listeners = [], secretListeners = [], queue = [];
 function send(m) { if (port) port.postMessage(m); else queue.push(m); }
 function call(method, args) { return new Promise(function (ok, no) { var id = ++n; pending.set(id, { ok: ok, no: no }); send({ t: "call", n: id, method: method, args: args }); }); }
 self.onmessage = function (e) {
@@ -53,12 +53,13 @@ self.onmessage = function (e) {
     else if (m.t === "event" && m.name === "editor") listeners.forEach(function (l) { try { l(m.data); } catch (_) {} });
     else if (m.t === "event" && m.name === "secrets") secretListeners.forEach(function (l) { Promise.resolve().then(function () { return l(m.data); }).catch(function () {}); });
     else if (m.t === "filter") { var f = filters.get(m.view); if (f) Promise.resolve().then(function () { return f(m.values); }).catch(function () {}); }
+    else if (m.t === "search") { var q = searches.get(m.view); if (q) Promise.resolve().then(function () { return q(m.query); }).catch(function () {}); }
     else if (m.t === "open") { var o = opens.get(m.view); Promise.resolve().then(function () { return o ? o(m.row) : null; }).then(function (d) { return call("views.detail", [m.n, d === undefined ? null : d]); }, function () { return call("views.detail", [m.n, null]); }).catch(function () {}); }
   };
   queue.forEach(function (m) { port.postMessage(m); }); queue = [];
 };
 var pervidere = Object.freeze({
-  apiVersion: 3,
+  apiVersion: 4,
   plugin: Object.freeze(${JSON.stringify({ id: plugin.id, version: plugin.version })}),
   commands: Object.freeze({ register: function (id, handler) { handlers.set(String(id), handler); return call("commands.register", [id]); } }),
   statusBar: Object.freeze({ set: function (id, text) { return call("statusBar.set", [id, text]); } }),
@@ -76,6 +77,7 @@ var pervidere = Object.freeze({
     set: function (id, state) { return call("views.set", [id, state]); },
     filters: function (id) { return call("views.filters", [id]); },
     onFilter: function (id, h) { filters.set(String(id), h); return call("views.onFilter", [id]); },
+    onSearch: function (id, h) { searches.set(String(id), h); return call("views.onSearch", [id]); },
     onOpen: function (id, h) { opens.set(String(id), h); return call("views.onOpen", [id]); }
   }),
   git: Object.freeze({ current: function () { return call("git.current", []); }, createBranch: function (name, opts) { return call("git.createBranch", [name, opts === undefined ? {} : opts]); } }),
@@ -116,6 +118,9 @@ export const LIMITS = {
   branchChars: 100,
   barViews: 3,
   filterMs: 300,
+  /** What is typed in a view's search box is sent once the typing pauses this long (Enter: at once). */
+  searchMs: 400,
+  searchChars: 200,
   detailMs: 20_000,
 } as const;
 
@@ -322,7 +327,7 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
   }
 }
 
-const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "secrets.onDidChange", "views.set", "views.filters", "views.onFilter", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
+const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "secrets.onDidChange", "views.set", "views.filters", "views.onFilter", "views.onSearch", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
 /** Any call from a worker: v1 methods answer at once, v2 ones may answer later (network, dialogs). */
 export function hostCall(ctx: HostCtx, method: unknown, args: unknown): CallResult | Promise<CallResult> {
   if (typeof method === "string" && V2.has(method) && Array.isArray(args)) return handleV2(ctx, method, args, (p) => ctx.plugin.permissions.includes(p));
@@ -430,6 +435,10 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       const v = view(args[0]);
       if (!v || !ctx.views) return no("invalid", "That view isn't declared in plugin.json");
       ctx.views.watchFilter(v.id);
+      return ok();
+    }
+    case "views.onSearch": {
+      if (!view(args[0])?.search || !ctx.views) return no("invalid", "onSearch needs a view declared with \"search\"");
       return ok();
     }
     case "views.onOpen": {
@@ -609,6 +618,11 @@ export function invokeCommand(id: string, command: string, fromUser: boolean, ar
 /** Sends a view's filter values (not a user action). */
 export function sendFilter(id: string, view: string, values: Record<string, string>) {
   sandboxes.get(id)?.port?.postMessage({ t: "filter", view, values });
+}
+
+/** Sends what the view's search box holds now (`""`: cleared); not a user action. */
+export function sendSearch(id: string, view: string, query: string) {
+  sandboxes.get(id)?.port?.postMessage({ t: "search", view, query });
 }
 
 /** Asks the worker's open handler for a row's document; the answer comes back as `views.detail(n, doc)`. */

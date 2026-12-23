@@ -175,6 +175,14 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
             delete v.container;
           }
         }
+        // API v4: a search box above the filters
+        if (v.search !== undefined) {
+          if (!str(v.search, 60)) errors.push(`View ${String(v.id)}: search must be the box's placeholder (one line, up to 60 characters)`);
+          else if (typeof o.apiVersion === "number" && o.apiVersion < 4) {
+            warnings.push(`View ${String(v.id)}: search needs apiVersion 4, so it has no search box`);
+            delete v.search;
+          }
+        }
         if (v.tabs === true) {
           if (tabsView) {
             warnings.push(`View ${String(v.id)}: only one view per plugin can use tabs (${tabsView} does), so tabs is ignored`);

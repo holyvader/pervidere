@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.15
+- New: Search tickets in Jira and Linear
+  Type a ticket number, paste its link or use words from it. Every ticket is searched, done ones too, and Enter opens the first one found.
+  Jira and Linear changed, so allow them again in Settings › Plugins after this update.
+- New: Ticket numbers in the chat are links
+  They open in the app while the Jira or Linear plugin is on, else in your browser. Right-click has Open in browser either way.
+  If the plugin never connected, paste one link per project in Settings › Project › Ticket links.
+
 ## 0.8.14
 - Better: Opening a pull or merge request just shows its changes
   The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.

@@ -198,7 +198,7 @@ await page.getByRole("button", { name: "Set API Key" }).click();
 const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
 await keyDialog.waitFor({ timeout: 5000 });
 const keyText = await keyDialog.innerText();
-check(keyText.includes("Asked by Linear 0.1.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+check(keyText.includes("Asked by Linear 0.2.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
 check((await keyDialog.locator("input").count()) === 1 && (await keyDialog.getByText("API key", { exact: true }).count()) === 1 && !keyText.includes("Email") && !keyText.includes("site you enter"), "AC 21 / J20 Linear's dialog keeps one field, API key (no site, no email)");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");
@@ -566,7 +566,7 @@ async function jiraSection() {
   const names = await kd.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).name));
   check(names.join(",") === "pv-plugin-site,pv-plugin-username,pv-plugin-secret", `AC 16 / A14 fields in order: site, email, token (${names.join(",")})`);
   const kdText = await kd.innerText();
-  check(["Asked by Jira 0.1.0", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
+  check(["Asked by Jira 0.2.0", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
   check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "pv-plugin-site")), "A14 focus starts on the site");
   await kd.getByRole("button", { name: "Save" }).click();
   const kdErr = await kd.innerText();
@@ -605,7 +605,7 @@ async function jiraSection() {
   await jchip("Status").click();
   // each project's statuses, under the project's name (owner feedback): GET /rest/api/3/project/{id}/statuses came with the start
   const started = (await jiraLog()).map((e) => e.path);
-  check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && (await jiraLog()).some((e) => e.jql === "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC") && !started.some((x) => x.startsWith("/rest/api/3/project/search")) && !started.includes("/rest/api/3/project/10200/statuses"), "statuses: your projects (issues assigned to you now or before) and each one's statuses on start");
+  check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && (await jiraLog()).some((e) => e.jql === "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC") && !started.includes("/rest/api/3/project/10200/statuses"), "statuses: your projects (issues assigned to you now or before) and each one's statuses on start");
   const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
   // a long name never wraps onto the next option (Bart's screenshot): every option is one 24px line
   const heights = await page.getByRole("listbox", { name: "Status" }).getByRole("option").evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetHeight));

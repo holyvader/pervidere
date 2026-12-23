@@ -7,6 +7,8 @@ import { type Block, parseBlocks } from "../../lib/markdown.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { Mention } from "./Mention.tsx";
+import { TicketCode, TicketLink, TicketText } from "./TicketLink.tsx";
+import { ticketOfUrl, useTicketSites } from "../../lib/ticketLinks.ts";
 
 /** Which diagram element a file mention stands for (undefined: not a link). */
 export type LinkOf = (mention: string) => string | undefined;
@@ -16,10 +18,13 @@ const PATH = /((?:\.{0,2}\/)?(?:[\w@()[\].-]+\/)+[\w@()[\].-]+\.[a-z]{1,5}(?::\d
 
 /**
  * A web link in a reply (AI5): a pull / merge request of the project's own remote opens in the Compare
- * dialog, any other link in the browser; right-click: Open, Open in browser, Copy link.
+ * dialog, a ticket's page in its plugin while that is on (TicketLink.tsx), any other link in the browser; right-click: Open, Open in browser, Copy link.
  */
 function ChatLink({ url, children, remote }: { url: string; children: ReactNode; remote?: ChatRemote }) {
   const request = requestOfUrl(url, remote);
+  const sites = useTicketSites((s) => s.sites);
+  const ticket = request ? undefined : ticketOfUrl(url, sites);
+  if (ticket) return <TicketLink ticket={ticket} page={url}>{children}</TicketLink>;
   return (
     <chakra.a href={url} target="_blank" rel="noopener noreferrer" color="accent.fg" textDecoration="underline" title={request ? `${url}\nOpens in Compare` : url} data-chat-link={request ? "request" : "web"} data-menu="" onClick={(e) => (e.preventDefault(), openChatLink(url))} onContextMenu={(e) => openMenu(e, chatLinkMenu(url, request))}>
       {children}
@@ -41,9 +46,9 @@ function linked(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
   });
 }
 
-/** Plain text with the file paths it names as links. */
+/** Plain text with the file paths and the ticket numbers it names as links. */
 function prose(text: string, linkOf?: LinkOf): ReactNode[] {
-  if (!linkOf) return [text];
+  if (!linkOf) return [<TicketText key="0" text={text} />];
   return text.split(PATH).map((part, i) => {
     const id = i % 2 ? linkOf(part) : undefined;
     return id ? (
@@ -51,7 +56,7 @@ function prose(text: string, linkOf?: LinkOf): ReactNode[] {
         {part}
       </Mention>
     ) : (
-      <Fragment key={i}>{part}</Fragment>
+      <TicketText key={i} text={part} />
     );
   });
 }
@@ -79,7 +84,9 @@ function inline(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
           {code}
         </Mention>
       ) : (
-        code
+        <TicketCode key={i} text={part.slice(1, -1)}>
+          {code}
+        </TicketCode>
       );
     }
     // emphasis can hold code (`**Created `a.tsx`**`): its inside is read the same way

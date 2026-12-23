@@ -7,9 +7,22 @@ import { validateManifest } from "../src/plugins.ts";
 const view = { id: "issues", title: "Issues", icon: "issues" };
 const m = (apiVersion: number, v: object) => validateManifest({ id: "x", name: "X", version: "1.0.0", apiVersion, main: "main.js", contributes: { views: [{ ...view, ...v }] } }, "x");
 
+describe("validateManifest v4: views[].search", () => {
+  test("the placeholder is kept on apiVersion 4, dropped with a warning before it", () => {
+    expect(m(4, { search: "Search by number or text" }).manifest?.contributes?.views?.[0]?.search).toBe("Search by number or text");
+    const r = m(3, { search: "Search" });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join(" ")).toContain("needs apiVersion 4");
+    expect(r.manifest?.contributes?.views?.[0]?.search).toBeUndefined();
+  });
+  test.each([true, "", "a\nb", "x".repeat(61)])("%p isn't a placeholder", (search) => {
+    expect(m(4, { search }).errors.join(" ")).toContain("search must be");
+  });
+});
+
 describe("validateManifest v3: views[].container", () => {
-  test("the API is v3; a v2 plugin with views is still compatible", () => {
-    expect(PLUGIN_API_VERSION).toBe(3);
+  test("a v2 plugin with views is still compatible", () => {
+    expect(PLUGIN_API_VERSION).toBe(4);
     const r = m(2, {});
     expect(r.errors).toEqual([]);
     expect(r.incompatible).toBeUndefined();

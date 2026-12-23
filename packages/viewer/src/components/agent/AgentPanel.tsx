@@ -25,6 +25,7 @@ import { Library } from "./Library.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
 import { openLite, useLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
+import { TicketText } from "./TicketLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
 import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
@@ -494,7 +495,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
               To {item.agent}
             </Text>
           )}
-          {item.text}
+          <TicketText text={item.text} plain />
           {item.files && <SentFiles files={item.files} />}
           {item.refs && (
             <Flex gap="1" wrap="wrap" mt="1.5">

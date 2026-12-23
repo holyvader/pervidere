@@ -1,7 +1,7 @@
-// Linear for Pervidere (host API v2). Lists issues in a side view with filters, opens one in
+// Linear for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one in
 // a ticket tab, and creates a branch or starts a Claude thread from it. The API key never reaches this
 // code: requests name the secret ("api-key") and the app's server adds the header.
-// Calm: one request per user action (start, Refresh, a filter pick, opening a ticket); no polling, no retry.
+// Calm: one request per user action (start, Refresh, a filter pick, a search, opening a ticket); no polling, no retry.
 
 const API = "https://api.linear.app/graphql";
 const VIEW = "issues";
@@ -25,13 +25,25 @@ const STATUS = [
   ["any", "Any status"],
 ];
 
+/** What a list row needs of an issue. */
+const NODE = "id identifier title url branchName priority description state { name type } team { key }";
 const ISSUES = `query Issues($filter: IssueFilter!, $people: Boolean!) {
   viewer { id name }
   issues(first: 50, orderBy: updatedAt, filter: $filter) {
-    nodes { id identifier title url branchName priority description state { name type } team { key } }
+    nodes { ${NODE} }
     pageInfo { hasNextPage }
   }
   users(first: 50, filter: { active: { eq: true } }) @include(if: $people) { nodes { id name displayName } }
+  organization @include(if: $people) { urlKey }
+  teams(first: 100) @include(if: $people) { nodes { key } }
+}`;
+/** An issue by its number: exact, whatever its state, team or assignee, archived ones too. */
+const FIND = `query Find($filter: IssueFilter!) {
+  issues(first: 50, orderBy: updatedAt, includeArchived: true, filter: $filter) { nodes { ${NODE} } pageInfo { hasNextPage } }
+}`;
+/** Linear's own search: title, description and comments. */
+const SEARCH = `query Search($term: String!) {
+  searchIssues(first: 50, term: $term, includeArchived: true, includeComments: true) { nodes { ${NODE} } pageInfo { hasNextPage } }
 }`;
 const ISSUE = `query Issue($id: String!) {
   viewer { id name displayName url }
@@ -55,6 +67,14 @@ const known = new Map();
 let running = false;
 let queued = null;
 let last = { rows: [] };
+/** What the search box holds; "" shows the list. */
+let query = "";
+/** The list as last shown: clearing the search brings it back without a request. */
+let listState = null;
+/** The key changed while a search was shown: the next list asks for the people and teams again. */
+let stale = false;
+/** The workspace's address and its teams' keys: how ticket numbers in the chat become links. */
+let tickets = null;
 
 const look = (type) => LOOK[type === "duplicate" ? "canceled" : type] || LOOK.backlog;
 const typeOf = (type) => (type === "duplicate" ? "canceled" : type);
@@ -94,9 +114,16 @@ function clean(v) {
   return out;
 }
 
-async function show(state) {
+async function show(next) {
+  const state = { ...next, search: next.busy ? last.search : query, ...(tickets ? { tickets } : {}) };
   last = state;
   await pervidere.views.set(VIEW, state);
+}
+
+/** The list, kept for when a search is cleared; not drawn over a search typed while it loaded. */
+async function showList(state) {
+  listState = state;
+  if (!query) await show(state);
 }
 
 /** One request; errors become view messages (design §1, A14). */
@@ -146,11 +173,53 @@ function rowsOf(nodes, more) {
       icon: l.icon,
       tone: l.tone,
       expanded: true,
-      children: list.map((n) => ({ id: n.identifier, label: `${n.identifier} ${n.title}`, description: n.team.key, icon: l.icon, tone: l.tone, url: n.url, actions: ["branch", "thread"] })),
+      children: list.map(issueRow),
     });
   }
   if (more) rows.push({ id: "more", label: "Showing the 50 most recently updated", icon: "list", tone: "muted" });
   return rows;
+}
+
+const issueRow = (n) => {
+  const l = look(n.state.type);
+  return { id: n.identifier, label: `${n.identifier} ${n.title}`, description: n.team.key, icon: l.icon, tone: l.tone, url: n.url, actions: ["branch", "thread"] };
+};
+const remember = (nodes) => {
+  for (const n of nodes) known.set(n.identifier, { ...(known.get(n.identifier) || {}), identifier: n.identifier, title: n.title, url: n.url, branchName: n.branchName, description: n.description || "" });
+};
+
+// ── Search (Bart 2026-12-23) ─────────────────────────────────────────────────────────────────────
+
+/** The IssueFilter of a typed number: `ENG-101`, `eng 101`, a ticket's link, or `101` / `#101` in any team; null for words. */
+function numberFilter(q) {
+  const link = /^https?:\/\/linear\.app\/[^/\s]+\/issue\/([A-Za-z][A-Za-z0-9_]*)-([0-9]{1,9})(?=$|[/?#])/.exec(q);
+  const m = link || /^([A-Za-z][A-Za-z0-9_]*)[\s-]+([0-9]{1,9})$/.exec(q);
+  if (m) return { team: { key: { eq: m[1].toUpperCase() } }, number: { eq: Number(m[2]) } };
+  const n = /^#?([0-9]{1,9})$/.exec(q);
+  return n ? { number: { eq: Number(n[1]) } } : null;
+}
+
+/** The search's answer: the issue with that number, else what Linear's search finds. */
+async function search(q) {
+  await show({ ...last, busy: true });
+  const byNumber = numberFilter(q);
+  let page = null;
+  if (byNumber) {
+    const r = await ask(FIND, { filter: byNumber });
+    if (query !== q) return;
+    if (r.message) return void (await show({ message: r.message }));
+    page = r.data.issues;
+  }
+  if (!page || !page.nodes.length) {
+    const r = await ask(SEARCH, { term: q });
+    if (query !== q) return;
+    if (r.message) return void (await show({ message: r.message }));
+    page = r.data.searchIssues;
+  }
+  remember(page.nodes);
+  if (!page.nodes.length) return void (await show({ message: { title: `No tickets match "${cut(q, 60)}"`, description: "Search looks at numbers, titles, descriptions and comments." } }));
+  const more = page.pageInfo && page.pageInfo.hasNextPage;
+  await show({ rows: [...page.nodes.map(issueRow), ...(more ? [{ id: "more", label: "Showing the first 50", icon: "list", tone: "muted" }] : [])] });
 }
 
 /** The list: on start, Refresh and filter picks; one in flight, at most one queued (the latest). */
@@ -162,24 +231,30 @@ async function refresh(withPeople) {
   running = true;
   try {
     if (!(await pervidere.secrets.has("api-key"))) return void (await show({ message: connect() }));
+    if (query) return void (await search(query));
     const asked = JSON.stringify(values);
     await show({ ...last, busy: true });
-    const r = await ask(ISSUES, { filter: filterOf(values), people: !!withPeople || !people.length });
+    const r = await ask(ISSUES, { filter: filterOf(values), people: !!withPeople || stale || !people.length });
     if (asked !== JSON.stringify(values) && queued) return;
     if (r.message) return void (await show({ ...(people.length ? { filters: filters() } : {}), message: r.message }));
+    stale = false;
     viewerId = r.data.viewer && r.data.viewer.id;
     if (r.data.users) {
       people = r.data.users.nodes.slice().sort((a, b) => a.name.localeCompare(b.name));
       peopleKnown = true;
     }
+    const org = r.data.organization;
+    const keys = ((r.data.teams && r.data.teams.nodes) || []).map((t) => t.key);
+    if (org && typeof org.urlKey === "string" && keys.length) tickets = { url: `https://linear.app/${org.urlKey}/issue/`, keys };
     const before = JSON.stringify(values);
     values = clean(values);
     const nodes = r.data.issues.nodes;
-    for (const n of nodes) known.set(n.identifier, { ...(known.get(n.identifier) || {}), identifier: n.identifier, title: n.title, url: n.url, branchName: n.branchName, description: n.description || "" });
+    remember(nodes);
     // a choice fell back: these rows were fetched with the old one, so fetch again before showing any
     if (before !== JSON.stringify(values)) return void (queued = { people: false });
-    if (!nodes.length) await show({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is in progress, to do or in the backlog." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
-    else await show({ filters: filters(), rows: rowsOf(nodes, r.data.issues.pageInfo && r.data.issues.pageInfo.hasNextPage) });
+    // typed meanwhile: the search is next, the list is kept for when it is cleared
+    if (!nodes.length) await showList({ filters: filters(), message: atDefaults() ? { title: "No open issues", description: "Nothing assigned to you is in progress, to do or in the backlog." } : { title: "No issues match these filters", description: "Try another person or status.", action: "@resetFilters" } });
+    else await showList({ filters: filters(), rows: rowsOf(nodes, r.data.issues.pageInfo && r.data.issues.pageInfo.hasNextPage) });
   } catch (e) {
     // the app refused a state (or anything else broke): never leave the view busy with Refresh off
     const message = { title: "Couldn't show your issues", description: cut(String((e && e.message) || e), 120), action: "refresh" };
@@ -236,7 +311,12 @@ const pick = () => pervidere.ui.notify("Pick an issue in the Linear view first."
 pervidere.commands.register("refresh", () => refresh(true));
 // the app sends secrets.onDidChange after every save or forget, from this dialog or Settings › Plugins: one refresh path
 pervidere.commands.register("connect", () => pervidere.secrets.request("api-key"));
-pervidere.secrets.onDidChange(() => refresh(true));
+pervidere.secrets.onDidChange(() => {
+  listState = null;
+  tickets = null;
+  stale = true;
+  return refresh(true);
+});
 pervidere.commands.register("branch", async (arg) => {
   const i = issueOf(arg);
   if (!i) return pick();
@@ -266,6 +346,14 @@ pervidere.commands.register("thread", async (arg) => {
 
 pervidere.views.onFilter(VIEW, (v) => {
   values = clean(v);
+  void refresh(false);
+});
+pervidere.views.onSearch(VIEW, (q) => {
+  const next = q.trim();
+  if (next === query) return;
+  query = next;
+  // cleared: the list as it was, unless a request is on the way (then it is asked for after it)
+  if (!query && listState && !running) return void show(listState);
   void refresh(false);
 });
 pervidere.views.onOpen(VIEW, (row) => open(row));

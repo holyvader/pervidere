@@ -23,17 +23,28 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
   const refused: string[] = [];
   const handlers = new Map<string, (arg?: unknown) => unknown>();
   let onFilter: ((v: Record<string, string>) => void) | undefined;
+  let onSearch: ((q: string) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
   const requests: { filter: unknown }[] = [];
+  const terms: string[] = [];
+  const finds: unknown[] = [];
   let keySet = true;
   let onSecrets: (() => void) | undefined;
   const pervidere = {
     net: {
       fetch: async (_url: string, init: { body: string }) => {
-        const { variables } = JSON.parse(init.body);
+        const { variables, query } = JSON.parse(init.body);
+        if (variables.term !== undefined) {
+          terms.push(variables.term);
+          return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { searchIssues: { nodes: variables.term === "one" ? [ISSUE] : [], pageInfo: { hasNextPage: false } } } }) };
+        }
+        if (String(query).includes("query Find")) {
+          finds.push(variables.filter);
+          return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { issues: { nodes: variables.filter.number.eq === 1 ? [ISSUE] : [], pageInfo: { hasNextPage: false } } } }) };
+        }
         requests.push({ filter: variables.filter });
         const data: Record<string, unknown> = { viewer: { id: "me", name: "Bart" }, issues: { nodes: [ISSUE], pageInfo: { hasNextPage: false } } };
-        if (variables.people) data.users = { nodes: USERS };
+        if (variables.people) Object.assign(data, { users: { nodes: USERS }, organization: { urlKey: "acme" }, teams: { nodes: [{ key: "ENG" }, { key: "OPS" }] } });
         if (variables.id) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { viewer: { id: "me", name: "Bart", displayName: "bart", url: "https://linear.app/acme/profiles/bart" }, issue: { ...ISSUE, ...opts.issue, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" } } }) };
         return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data }) };
       },
@@ -50,6 +61,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
       },
       filters: async () => ({ ...(opts.saved ?? {}) }),
       onFilter: (_v: string, f: (v: Record<string, string>) => void) => void (onFilter = f),
+      onSearch: (_v: string, f: (q: string) => void) => void (onSearch = f),
       onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
     },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
@@ -58,7 +70,7 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
     ui: { notify: (m: string) => void notices.push(m) },
   };
   new Function("pervidere", src)(pervidere);
-  return { states, refused, handlers, requests, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), open: (row: string) => onOpen!(row) };
+  return { states, refused, handlers, requests, terms, finds, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open: (row: string) => onOpen!(row) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
@@ -196,5 +208,56 @@ describe("Linear: @mentions are highlighted (Bart 2026-12-16)", () => {
       "```",
     ]);
     expect(d.sections.find((s) => s.title === "Comments")!.comments![0]!.body).toBe("[@bart](mention:you) look");
+  });
+});
+
+describe("Linear: search (Bart 2026-12-23)", () => {
+  const rows = (p: ReturnType<typeof run>) => ((p.states.at(-1)!.rows ?? []) as { id: string }[]).map((r) => r.id);
+  test("the workspace's address and every team's key come with the list", async () => {
+    const p = run({});
+    await settle();
+    expect(p.states.at(-1)!.tickets).toEqual({ url: "https://linear.app/acme/issue/", keys: ["ENG", "OPS"] });
+  });
+  test.each([
+    ["eng-1", { team: { key: { eq: "ENG" } }, number: { eq: 1 } }],
+    ["https://linear.app/acme/issue/ENG-1/one", { team: { key: { eq: "ENG" } }, number: { eq: 1 } }],
+    ["#1", { number: { eq: 1 } }],
+  ])("%p is looked up by its number", async (q, filter) => {
+    const p = run({});
+    await settle();
+    p.search(q);
+    await settle();
+    expect(p.finds).toEqual([filter]);
+    expect(p.terms).toEqual([]);
+    expect(rows(p)).toEqual(["ENG-1"]);
+    expect(p.refused).toEqual([]);
+  });
+  test("words, or a number nobody has, go to Linear's search; cleared: the list without a request", async () => {
+    const p = run({});
+    await settle();
+    const n = p.requests.length;
+    p.search("one");
+    await settle();
+    expect(rows(p)).toEqual(["ENG-1"]);
+    p.search("404");
+    await settle();
+    expect(p.terms).toEqual(["one", "404"]);
+    expect((p.states.at(-1)!.message as { title: string }).title).toBe('No tickets match "404"');
+    p.search("");
+    await settle();
+    expect(rows(p)).toEqual(["g:unstarted"]);
+    expect(p.requests.length).toBe(n);
+  });
+  test("another key while searching: the next list asks for the people and teams again", async () => {
+    const p = run({});
+    await settle();
+    p.search("one");
+    await settle();
+    p.setKey(true);
+    await settle();
+    p.search("");
+    await settle();
+    expect(p.states.at(-1)!.tickets).toBeDefined();
+    expect(rows(p)).toEqual(["g:unstarted"]);
   });
 });

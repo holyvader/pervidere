@@ -1,8 +1,8 @@
 {
   "id": "linear",
   "name": "Linear",
-  "version": "0.1.0",
-  "apiVersion": 2,
+  "version": "0.2.0",
+  "apiVersion": 4,
   "description": "Your Linear issues: read one, create a branch or start a Claude thread from it.",
   "main": "main.js",
   "permissions": ["network", "secrets", "git:branch", "threads:create"],
@@ -26,6 +26,6 @@
       { "id": "branch", "title": "Create Branch", "icon": "branch" },
       { "id": "thread", "title": "Start Claude Thread", "icon": "agent" }
     ],
-    "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true }]
+    "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }]
   }
 }

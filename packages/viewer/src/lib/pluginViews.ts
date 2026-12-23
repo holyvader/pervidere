@@ -37,6 +37,8 @@ export const VIEW_LIMITS = {
   detailTabs: 8,
   savedFilterViews: 50,
   savedTabProjects: 50,
+  search: 200,
+  ticketKeys: 500,
 } as const;
 
 export type Tone = PluginTone;
@@ -79,8 +81,16 @@ export interface ViewMessage {
   /** A declared command id, or "@resetFilters". */
   action?: string;
 }
+/** The tickets a view opens: a ticket's page is `url` + its number (`ACME-101`), for the projects / teams in `keys`. */
+export interface ViewTickets {
+  url: string;
+  keys: string[];
+}
 export interface ViewState {
   rows: ViewRow[];
+  /** The search the rows answer (as typed in the view's search box); absent: the view's own list. */
+  search?: string;
+  tickets?: ViewTickets;
   filters?: ViewFilter[];
   message?: ViewMessage;
   busy: boolean;
@@ -239,9 +249,23 @@ export function normalizeView(v: unknown, ctx: NormalizeCtx): Normalized<ViewSta
       out.message = m;
       out.rows = [];
     }
+    if (typeof v.search === "string" && v.search.trim()) out.search = v.search.trim().slice(0, VIEW_LIMITS.search);
+    const t = tickets(v.tickets, ctx);
+    if (t) out.tickets = t;
     if (typeof v.badge === "number" && Number.isFinite(v.badge) && v.badge > 0) out.badge = Math.floor(v.badge);
     return out;
   });
+}
+
+/** A project's or team's key, the part of a ticket number before the dash. */
+export const TICKET_PREFIX_RE = /^[A-Z][A-Z0-9_]{0,19}$/;
+/** What the view says about its ticket numbers; anything unusable is left out (chat links are an extra, not the view). */
+function tickets(v: unknown, ctx: NormalizeCtx): ViewTickets | undefined {
+  if (!isObj(v) || !Array.isArray(v.keys)) return undefined;
+  const url = allowedUrl(v.url, ctx.links);
+  if (!url?.endsWith("/")) return undefined;
+  const keys = [...new Set(v.keys.filter((k): k is string => typeof k === "string" && TICKET_PREFIX_RE.test(k)))].slice(0, VIEW_LIMITS.ticketKeys);
+  return keys.length ? { url, keys } : undefined;
 }
 
 function filters(v: unknown): ViewFilter[] {
@@ -502,10 +526,12 @@ interface PluginViewsState {
   states: Record<string, ViewState>;
   /** `<plugin>/<view>` → the filter values the user picked (shown at once, before the plugin answers). */
   chosen: Record<string, Record<string, string>>;
+  /** `<plugin>/<view>` → what its search box holds (absent: nothing). */
+  search: Record<string, string>;
   /** `<plugin>/<view>` → its ticket tabs for the project on screen. */
   tabs: Record<string, ViewTabs>;
   /** `<plugin>/<view>|<row>` → its document. */
   docs: Record<string, DocState>;
 }
-export const usePluginViews = create<PluginViewsState>(() => ({ states: {}, chosen: {}, tabs: {}, docs: {} }));
+export const usePluginViews = create<PluginViewsState>(() => ({ states: {}, chosen: {}, search: {}, tabs: {}, docs: {} }));
 export const docKey = (view: string, row: string) => `${view}|${row}`;

@@ -435,3 +435,30 @@ describe("Jira: the saved site on the page (A2, A3, A4, A6, A7)", () => {
     expect(consentHosts(wider as never)).not.toContain("slot:site:.atlassian.net");
   });
 });
+
+describe("the search box (Bart 2026-12-23)", () => {
+  test("typing is sent once it pauses, Enter and clearing at once; a stopped plugin's search is forgotten", async () => {
+    const { setSearch, forgetRuntime } = usePluginUiMod;
+    const sent: string[] = [];
+    const real = bridgeIo.sendSearch;
+    bridgeIo.sendSearch = (id, view, q) => void sent.push(`${id}/${view}:${q}`);
+    try {
+      setSearch(key, "ENG");
+      setSearch(key, "ENG-1 ");
+      expect(usePluginViews.getState().search[key]).toBe("ENG-1 ");
+      expect(sent).toEqual([]);
+      await new Promise((r) => setTimeout(r, LIMITS.searchMs + 50));
+      expect(sent).toEqual(["a/issues:ENG-1"]);
+      setSearch(key, "ENG-2", true);
+      setSearch(key, "");
+      expect(sent.slice(1)).toEqual(["a/issues:ENG-2", "a/issues:"]);
+      setSearch(key, "gone");
+      forgetRuntime("a");
+      await new Promise((r) => setTimeout(r, LIMITS.searchMs + 50));
+      expect(sent.length).toBe(3);
+      expect(usePluginViews.getState().search[key]).toBeUndefined();
+    } finally {
+      bridgeIo.sendSearch = real;
+    }
+  });
+});

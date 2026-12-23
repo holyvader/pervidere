@@ -35,6 +35,7 @@ import { sharedHistory, reportCaret, docWatchers, editorHooks, FROM_DISK, keyOf,
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
+import { fileCan } from "../../lib/fileViews.ts";
 import { COPY_REFERENCE, copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { annotateEntry } from "../blame/blameMenus.tsx";
@@ -527,7 +528,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
         { type: "item", value: "impl", label: "Go to implementation", hint: keyHint("implementation"), disabled: !pos.name, onSelect: () => void goToImplementation(pos, pos.name!) },
         { type: "item", value: "type", label: "Go to type definition", icon: <IconType size={14} />, hint: keyHint("typeDefinition"), disabled: !pos.name, onSelect: () => void goToTypeDefinition(pos, pos.name!) },
         { type: "item", value: "uses", label: "Find usages", icon: <IconSearch size={14} />, hint: keyHint("usages"), disabled: !pos.name, onSelect: () => void findUsages(pos, pos.name!) },
-        { type: "item", value: "calls", label: "Show call hierarchy", icon: <IconCallHierarchy size={14} />, hint: keyHint("callHierarchy"), disabled: !el || el.kind === "type", onSelect: () => void showCallHierarchy(pos.file, pos.line) },
+        { type: "item", value: "calls", label: "Show call hierarchy", icon: <IconCallHierarchy size={14} />, hint: keyHint("callHierarchy"), disabled: !el || el.kind === "type" || !fileCan(snapshot, useExplorer.getState().index, file).calls, onSelect: () => void showCallHierarchy(pos.file, pos.line) },
         ...historyEntries(file),
         // git blame (GT2): also here, so the keyboard (⇧F10) reaches it
         ...(writable && blameApplies() ? [{ type: "item" as const, value: "blame-line", label: `Show commit for line ${pos.line}`, onSelect: ((at) => () => void setTimeout(() => void showCommitForLine(file, pos.line, at), 0))(menu?.at ?? { x: 200, y: 200 }) }, annotateEntry(file)] : []),

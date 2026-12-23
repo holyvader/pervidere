@@ -256,12 +256,13 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const mdMode = active && (isMarkdownFile(active) || isSvgFile(active)) ? markdownModeOf(mdByFile, active) : undefined;
   const picture = !!active && isRasterImage(active);
   // the group's view of its file (design: per-file views): the one remembered, else Code for a file without it
+  const index = useExplorer((s) => s.index);
   const remembered = useExplorer((s) => s.groupViews[side]);
-  const view = active ? effectiveView(remembered, fileCan(snapshot, active)) : "code";
+  const view = active ? effectiveView(remembered, fileCan(snapshot, index, active)) : "code";
   const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
   const [compact, setCompact] = useState<{ x: number; y: number }>();
   const compactMenu = (): MenuEntry[] => menuGroups(
-    fileViewMenuEntries({ file: active, shown: view, can: fileCan(snapshot, active), panels: useExplorer.getState().panels,
+    fileViewMenuEntries({ file: active, shown: view, can: fileCan(snapshot, index, active), panels: useExplorer.getState().panels,
       onView: (v) => useExplorer.getState().setFileView(v, side), onPanel: (p) => useExplorer.getState().setPanel(p) }),
     [
       { type: "item", label: "Back", value: "back", hint: keyHint("back"), onSelect: codeBack, disabled: !canBack },
@@ -500,6 +501,7 @@ const LANGUAGES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript J
  * the caret's line and column, the language and the unsaved files on the right.
  */
 function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
+  const index = useExplorer((s) => s.index);
   const [keymap] = useKeymap();
   const active = useCodeEditor((s) => s.active);
   const side = useCodeEditor((s) => s.side);
@@ -533,7 +535,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
         )}
       </StatusSlot>
       <StatusSlot side="right">
-        {(active ? effectiveView(view, fileCan(snapshot, active)) : "code") === "code" && <StatusKeys area="editor" title="Code keys" shortcuts={codeKeys(keymap)} />}
+        {(active ? effectiveView(view, fileCan(snapshot, index, active)) : "code") === "code" && <StatusKeys area="editor" title="Code keys" shortcuts={codeKeys(keymap)} />}
       </StatusSlot>
       {active && (
         <StatusSlot side="right">

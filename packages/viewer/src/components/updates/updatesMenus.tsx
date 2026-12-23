@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
-import type { GitSyncedCommit } from "@pervidere/schema";
+import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconDownload, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
+import type { AppUpdateState, GitSyncedCommit } from "@pervidere/schema";
 import { itemText, type WhatsNewItem, type WhatsNewSource } from "../../lib/whatsNew.ts";
 import { chipLabel, commitText, type SyncRecord } from "../../lib/syncNews.ts";
 import { I, copyText } from "../menus/elementMenu.tsx";
@@ -137,6 +137,45 @@ export function syncAreaEntries(record: SyncRecord, commits: GitSyncedCommit[], 
     { type: "item", value: "ask", label: "Ask Claude about these changes", icon: <IconAgent size={I} />, disabled: !commits.length, onSelect: () => askClaudeAbout(all) },
     sep,
     { type: "item", value: "dismiss", label: `Dismiss ${chipLabel(record)}`, icon: <IconClose size={I} />, onSelect: a.dismiss },
+  ];
+}
+
+// ── the desktop app's update ─────────────────────────────────────────────────────────────────
+
+export interface AppUpdateActions {
+  /** The chip only: opens the dialog. */
+  show?: () => void;
+  check: () => void;
+  page: (url: string) => void;
+  settings: () => void;
+  skip: () => void;
+}
+
+/** The update chip and dialog: Show · Check again · Release page · Settings · Copy ▸ · Ask Claude · Skip this version. */
+export function appUpdateEntries(s: AppUpdateState, items: WhatsNewItem[], a: AppUpdateActions): MenuEntry[] {
+  const r = s.release;
+  const all = items.map(itemText).join("\n\n");
+  const busy = s.phase === "checking" || s.phase === "downloading" || s.phase === "verifying" || s.phase === "ready";
+  return [
+    ...(a.show ? [{ type: "item" as const, value: "show", label: "Show the update", icon: <IconDownload size={I} />, onSelect: a.show }] : []),
+    { type: "item", value: "check", label: "Check again", disabled: busy, onSelect: a.check },
+    ...(r ? [{ type: "item" as const, value: "page", label: "Open release page", onSelect: () => a.page(r.page) }] : []),
+    { type: "item", value: "settings", label: "Update settings…", icon: <IconSettings size={I} />, onSelect: a.settings },
+    sep,
+    {
+      type: "submenu",
+      value: "copy",
+      label: "Copy",
+      icon: <IconCopy size={I} />,
+      entries: [
+        { type: "item", value: "copy-version", label: `Version ${r?.version ?? s.version ?? ""}`, onSelect: () => copyText(r?.version ?? s.version ?? "", "the version") },
+        { type: "item", value: "copy-all", label: "All changes", disabled: !items.length, onSelect: () => copyText(all, `${items.length} entries`) },
+        ...(s.error ? [{ type: "item" as const, value: "copy-error", label: "Error", onSelect: () => copyText(s.error!, "the error") }] : []),
+      ],
+    },
+    sep,
+    { type: "item", value: "ask", label: "Ask Claude about these changes", icon: <IconAgent size={I} />, disabled: !items.length, onSelect: () => askClaudeAbout(all) },
+    ...(r && !busy ? [sep, { type: "item" as const, value: "skip", label: "Skip this version", icon: <IconClose size={I} />, onSelect: a.skip }] : []),
   ];
 }
 

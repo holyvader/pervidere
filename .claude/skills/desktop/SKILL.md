@@ -218,8 +218,17 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - `bun run desktop:build` → `packages/desktop/out/Pervidere-darwin-<arch>/Pervidere.app` and
   `out/Pervidere_<version>_<arch>.dmg`. `bun run desktop:dev` builds the sidecar and opens a dev window
   (`electron .`, reading `binaries/`); `bun --filter @pervidere/desktop start` skips the sidecar build.
-- Releases: bump `version` in `packages/desktop/package.json`, build, publish the `.dmg` as a GitHub
-  pre-release tagged `desktop-v<version>`.
+- Releases: `.github/workflows/release.yml` builds the macOS app (Apple silicon) for every new `version` on main and
+  publishes `desktop-v<version>` with the `.dmg` (first installs) and the `.zip` (updates). Never by hand: the app
+  needs the zip's exact name (`archiveName`).
+- **Updates** (Settings › Updates; Bart 2026-12-23: no paid Apple account, so not Electron's autoUpdater, which needs a
+  Developer ID): the sidecar gets `--app <bundle> --app-version <v>` from a packaged macOS app only and runs
+  `scanner/src/appUpdate.ts` (`/api/app-update`, + `/check|download|cancel|install`; the Vite plugin answers `supported: false`):
+  GitHub's public release list, size + SHA-256 (the asset's `digest`), then bundle id, version, `codesign --verify`. Install
+  prints `PERVIDERE_INSTALL_UPDATE=` on stdout; main.cjs closes the window (the unsaved files prompt; Stay forgets it) and on
+  `will-quit` starts `update.cjs`'s script, which waits for the app to end, swaps by renames in the app's folder, puts the old
+  one back on failure (`<data>/update/last.json`, shown next launch) and opens the app. Test the whole path on a Mac with
+  `bun packages/desktop/e2e/update.ts` after a build (`PERVIDERE_UPDATE_FEED`: loopback http only); CI runs it before publishing.
 - Check a packaged build: run `…/Pervidere.app/Contents/MacOS/Pervidere` from a shell
   (it logs `[pervidere] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
   must be gone afterwards.

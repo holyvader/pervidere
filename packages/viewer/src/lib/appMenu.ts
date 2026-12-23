@@ -25,6 +25,7 @@ import { scriptLabel, useScripts } from "./scripts.ts";
 import { useTests } from "./tests.ts";
 import { MOD } from "./views.tsx";
 import { detailsShown, useExplorer } from "../store.ts";
+import { useAppUpdate } from "./appUpdate.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 
 /*
@@ -104,6 +105,7 @@ const activeTab = () => useCodeEditor.getState().active;
 export const MENU_ACTIONS: Record<string, MenuAction> = {
   // App (File off the Mac)
   "app.settings": { run: () => st().setSettingsOpen(!st().settingsOpen), enabled: () => true, keys: () => `${MOD},` },
+  "app.checkUpdates": palette("app.checkUpdates"),
   "app.plugins": palette("plugins.manage"),
   // File
   "file.openFolder": { run: () => openFolderDialog.open(), enabled: () => true },
@@ -377,7 +379,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

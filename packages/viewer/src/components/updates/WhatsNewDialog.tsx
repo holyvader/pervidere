@@ -102,7 +102,7 @@ export function WhatsNewDialog() {
         ) : (
           <Box as="ul" listStyleType="none" m="0" p="0" aria-label="Changes">
             {shown.map((x) => (
-              <Row key={x.key} item={x} expanded={!!expanded[x.key]} />
+              <ChangeRow key={x.key} item={x} expanded={!!expanded[x.key]} onToggle={() => toggleItem(x.key)} onSettings={openSettings} />
             ))}
           </Box>
         )}
@@ -116,8 +116,9 @@ export function WhatsNewDialog() {
   );
 }
 
-function Row({ item, expanded }: { item: WhatsNewItem; expanded: boolean }) {
-  const toggle = () => item.body && toggleItem(item.key);
+/** One change, its details folded (also the update dialog's). */
+export function ChangeRow({ item, expanded, onToggle, onSettings }: { item: WhatsNewItem; expanded: boolean; onToggle: () => void; onSettings: () => void }) {
+  const toggle = () => item.body && onToggle();
   return (
     <Box as="li" data-whats-new-row={item.key}>
       <chakra.button
@@ -135,7 +136,7 @@ function Row({ item, expanded }: { item: WhatsNewItem; expanded: boolean }) {
         _hover={{ bg: "bg.muted" }}
         aria-expanded={item.body ? expanded : undefined}
         onClick={toggle}
-        onContextMenu={(e: ReactMouseEvent) => openMenu(e, () => whatsNewRowEntries(item, expanded, { toggle, settings: openSettings }), item.title)}
+        onContextMenu={(e: ReactMouseEvent) => openMenu(e, () => whatsNewRowEntries(item, expanded, { toggle, settings: onSettings }), item.title)}
       >
         <Box as="span" pt="0.5" color="fg.subtle" visibility={item.body ? "visible" : "hidden"} transform={expanded ? "rotate(90deg)" : undefined} flexShrink={0}>
           <IconChevronRight size={12} aria-hidden />
@@ -167,7 +168,7 @@ function Row({ item, expanded }: { item: WhatsNewItem; expanded: boolean }) {
           fontSize={textPx(12.5)}
           whiteSpace="pre-line"
           fontFamily={item.sha ? "mono" : undefined}
-          onContextMenu={(e: ReactMouseEvent) => openMenu(e, () => whatsNewRowEntries(item, expanded, { toggle, settings: openSettings }), item.title)}
+          onContextMenu={(e: ReactMouseEvent) => openMenu(e, () => whatsNewRowEntries(item, expanded, { toggle, settings: onSettings }), item.title)}
         >
           {item.body}
         </Text>

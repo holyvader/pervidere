@@ -9,6 +9,7 @@ import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { archiveName } from "../scanner/src/appUpdate.ts";
 
 const here = import.meta.dir;
 const binaries = join(here, "binaries");
@@ -43,7 +44,7 @@ const [appDir] = await packager({
   asar: true,
   overwrite: true,
   prune: false,
-  // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data) and package.json go into the app
+  // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data), update.cjs (replacing the app) and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
@@ -53,6 +54,11 @@ const app = join(appDir!, `${name}.app`);
 const resources = join(app, "Contents/Resources");
 for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+
+// what the app downloads to update itself (scanner/src/appUpdate.ts, the same name): ditto keeps the
+// frameworks' links and the signatures
+const zip = join(out, archiveName(version, arch));
+execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip], { stdio: "inherit" });
 
 // the .dmg (appdmg): its window's artwork (dmg/background.html, rendered by
 // dmg/render.ts; the @2x image next to it makes it sharp on Retina), Finder's icons placed at the
@@ -104,4 +110,4 @@ try {
 }
 rmSync(spec, { force: true });
 rmSync(stage, { recursive: true, force: true });
-console.log(`\n${app}\n${dmg}`);
+console.log(`\n${app}\n${zip}\n${dmg}`);

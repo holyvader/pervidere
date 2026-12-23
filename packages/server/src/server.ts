@@ -4,7 +4,7 @@
  * the Vite dev plugin — snapshots, folder browsing, scanning (in-process). Only answers requests from
  * the app itself: loopback Host, same-origin Origin.
  *
- *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>]
+ *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>] [--app <bundle> --app-version <v>]
  * Prints `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -28,6 +28,7 @@ import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
 import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
+import { AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
 import { projectChanges, revertFile, revertFiles, revertProject } from "@pervidere/scanner/revert";
@@ -52,6 +53,9 @@ const { values } = parseArgs({
     static: { type: "string" },
     log: { type: "string" },
     "builtin-plugins": { type: "string" },
+    // the packaged macOS app: its bundle and version, so it can update itself
+    app: { type: "string" },
+    "app-version": { type: "string" },
   },
 });
 
@@ -238,6 +242,19 @@ function deleteSnapshots(files: string[]): string[] {
   }
   return removed;
 }
+
+const updater =
+  values.app && values["app-version"]
+    ? new AppUpdater({
+        app: values.app,
+        version: values["app-version"],
+        dir: join(dirname(snapshotsDir), "update"),
+        feed: feedFrom(process.env.PERVIDERE_UPDATE_FEED),
+        onLog: log,
+        // the shell reads this line (desktop/update.cjs): it quits, swaps the app and opens it again
+        onInstall: (u) => console.log(`PERVIDERE_INSTALL_UPDATE=${JSON.stringify(u)}`),
+      })
+    : undefined;
 
 async function api(req: Request, url: URL): Promise<Response> {
   if (!isTrusted(req)) return json({ error: "Forbidden: the API only serves the local app" }, 403);
@@ -548,6 +565,12 @@ async function api(req: Request, url: URL): Promise<Response> {
       return json(await gitTools(resolve(q)));
     }
     return json(await gitRequests(resolve(q), (url.searchParams.get("source") ?? "auto") as Parameters<typeof gitRequests>[1]));
+  }
+
+  // the desktop app's own updates (scanner/src/appUpdate.ts). Same as the Vite plugin, which has none.
+  if (path === "/api/app-update" || path.startsWith("/api/app-update/")) {
+    const r = await appUpdateRequest(updater, path.slice("/api/app-update/".length), req.method, req.headers.get("content-type") ?? "");
+    return json(r.body, r.status);
   }
 
   // what listens on a port, and ending it (the Scripts console's "free the port"). Same as the Vite plugin.

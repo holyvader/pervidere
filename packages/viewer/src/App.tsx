@@ -42,6 +42,8 @@ import { startGitStatus } from "./lib/gitStatus.ts";
 import { startSyncNews } from "./lib/syncNews.ts";
 import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "./lib/releaseNotes.ts";
+import { startAppUpdates } from "./lib/appUpdate.ts";
+import { AppUpdateDialog } from "./components/updates/AppUpdateDialog.tsx";
 import { WhatsNewDialog } from "./components/updates/WhatsNewDialog.tsx";
 import { WhatChangedDialog } from "./components/updates/WhatChangedDialog.tsx";
 import { startChangedLines } from "./lib/coverageChanged.ts";
@@ -265,6 +267,8 @@ export function App() {
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
   useEffect(() => startSyncNews(), []);
+  // the desktop app's own updates (the web version has none)
+  useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m)), []);
   // What's new once per new version, its first entry unfolded
   useEffect(() => startWhatsNew(APP_VERSION, (since) => whatsNewItems(RELEASES, RELEASE_COMMITS, since, APP_VERSION!, "changelog")[0]?.key), []);
   // Changed lines (F17): the lens's changed lines kept current
@@ -619,6 +623,7 @@ export function App() {
       <MissingPopover />
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
       <WhatsNewDialog />
+      <AppUpdateDialog />
       <WhatChangedDialog />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
       <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>

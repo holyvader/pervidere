@@ -298,6 +298,29 @@ if (!(await page.locator(".pv-warnings__detail").first().innerText().catch(() =>
 await expectMenu("status bar: warning row", page.locator(".pv-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
 await page.keyboard.press("Escape");
 
+// the desktop app's update (the web server has none: its answer is the page's own here): Settings, chip, dialog
+{
+  const release = { version: "99.0.0", page: "https://github.com/holyvader/pervidere/releases", size: 160_000_000, changelog: "## 99.0.0\n- New: A test release\n  With details.\n" };
+  await page.route(/\/api\/app-update/, (route) => route.fulfill({ json: { supported: true, phase: "available", version: "0.8.0", release, checkedAt: Date.now() } }));
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  const chip = page.locator('[data-testid="update-chip"]');
+  await chip.waitFor({ timeout: 10000 }).catch(() => fail("update: no status bar chip"));
+  await expectMenu("status bar: update chip", chip, ["Show the update", "Check again", "Open release page", "Update settings…", "Skip this version"]);
+  await page.keyboard.press("Escape");
+  await chip.click().catch(() => {});
+  await page.locator('[data-testid="app-update"]').waitFor({ timeout: 5000 }).catch(() => fail("update: the chip didn't open the dialog"));
+  await expectMenu("update: a change", page.locator("[data-whats-new-row] button"), ["Show details", "Copy", "Ask Claude about this change"], { inDialog: true });
+  await expectMenu("update: the dialog", page.getByRole("dialog").getByText("Pervidere 99.0.0 is available"), ["Check again", "Skip this version"], { inDialog: true });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
+  await expectMenu("settings: update row", page.locator('[data-setting="update-now"]'), ["Check for updates now", "Copy setting name"], { inDialog: true });
+  await page.unroute(/\/api\/app-update/);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+}
+
 // Settings › Updates, What's new (opened from its row), the What changed chip and dialog
 await page.keyboard.press("Escape");
 await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));

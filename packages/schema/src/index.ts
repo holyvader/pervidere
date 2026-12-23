@@ -1821,3 +1821,32 @@ export type CloneEvent =
   | { type: "done"; path: string }
   | { type: "error"; message: string }
   | { type: "cancelled" };
+
+/** A newer release of the desktop app (GitHub releases, scanner/src/appUpdate.ts). */
+export interface AppRelease {
+  version: string;
+  /** Its page on GitHub: the installer, when the app can't replace itself. */
+  page: string;
+  /** Bytes of the update's archive. */
+  size: number;
+  /** CHANGELOG.md as of that release; absent when it couldn't be read. */
+  changelog?: string;
+}
+
+/** GET /api/app-update and every POST /api/app-update/<check|download|cancel|install>. */
+export interface AppUpdateState {
+  /** False outside the packaged macOS app (the web version, from source): nothing to offer. */
+  supported: boolean;
+  phase: "idle" | "checking" | "available" | "downloading" | "verifying" | "ready";
+  /** The running version. */
+  version?: string;
+  release?: AppRelease;
+  /** Bytes downloaded so far (phase "downloading"). */
+  received?: number;
+  /** When GitHub last answered a check (ms). */
+  checkedAt?: number;
+  /** Why the app can't replace itself where it is (then the release's page is offered). */
+  blocked?: string;
+  /** What went wrong last: the check, the download, or the replacement on the previous quit. */
+  error?: string;
+}

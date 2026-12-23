@@ -14,6 +14,7 @@ import { testsWatchStream } from "../scanner/src/testsWatch.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
+import { appUpdateRequest } from "../scanner/src/appUpdate.ts";
 import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
 import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
@@ -475,6 +476,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           clearInterval(ping);
           stop?.();
         });
+      });
+      // the desktop app's updates (scanner/src/appUpdate.ts): the web version has none, and says so
+      server.middlewares.use("/api/app-update", async (req, res) => {
+        const op = new URL(req.url ?? "/", "http://localhost").pathname.replace(/^\//, "");
+        const r = await appUpdateRequest(undefined, op, req.method ?? "GET", req.headers["content-type"] ?? "");
+        return json(res, r.status, r.body);
       });
       // what listens on a port, and ending it (scanner/src/ports.ts); the same routes as the desktop app's server
       server.middlewares.use("/api/ports", async (req, res) => {

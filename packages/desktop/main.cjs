@@ -8,6 +8,7 @@ const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
 const legacy = require("./legacy.cjs");
+const update = require("./update.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -61,6 +62,13 @@ const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"])
 
 /** @type {import("node:child_process").ChildProcess | null} */
 let sidecar = null;
+
+// Updates (Settings › Updates, scanner/src/appUpdate.ts): the packaged macOS app only. The sidecar checks,
+// downloads and verifies; its stdout asks for the swap, which runs once the app has quit (update.cjs).
+const updateDir = path.join(dataDir, "update");
+const bundle = app.isPackaged && process.platform === "darwin" ? update.bundleOf(process.resourcesPath) : null;
+/** The update to swap in on quit; forgotten when the user stays in the "unsaved files" prompt. */
+let pendingUpdate = null;
 
 function showFailure(win, reason, details) {
   const call = `window.pvServerFailed && window.pvServerFailed(${JSON.stringify(reason)}, ${JSON.stringify(details)})`;
@@ -122,7 +130,7 @@ function start(win) {
   }
   mkdirSync(path.join(dataDir, "snapshots"), { recursive: true });
   mkdirSync(logDir, { recursive: true });
-  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
+  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins, ...(bundle ? ["--app", bundle, "--app-version", app.getVersion()] : [])], {
     // NODE_USE_SYSTEM_CA: Bun then trusts the OS certificate store (macOS keychain) for every HTTPS call, not only its bundled roots.
     env: { ...process.env, NODE_USE_SYSTEM_CA: "1", PERVIDERE_TSGO_PATH: tsgo, PERVIDERE_CDP_PIPE: "3,4" },
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
@@ -137,6 +145,13 @@ function start(win) {
     const lines = out.split("\n");
     out = lines.pop() ?? "";
     for (const line of lines) {
+      const install = bundle && update.parseInstall(line.trim(), updateDir);
+      if (install && !win.isDestroyed()) {
+        // closing the window first: it asks about unsaved files while the sidecar still runs
+        pendingUpdate = install;
+        win.close();
+        continue;
+      }
       const url = line.trim().startsWith(URL_PREFIX) ? line.trim().slice(URL_PREFIX.length) : null;
       if (url && !navigated) {
         navigated = true;
@@ -194,6 +209,7 @@ function createWindow() {
     ].filter(Boolean).join(" ");
     const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message, detail });
     if (choice === 0) e.preventDefault();
+    else pendingUpdate = null;
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows
   // scanned projects' content, and any other scheme would hand a URL to another app
@@ -384,6 +400,11 @@ app.whenReady().then(() => {
   createWindow();
 });
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => {
+  if (!pendingUpdate) return;
+  update.startSwap({ pid: process.pid, app: bundle, updateDir, ...pendingUpdate });
+  pendingUpdate = null;
+});
 app.on("before-quit", (e) => {
   if (!sidecar || sidecar.exitCode !== null || app.isQuitting) return;
   // first ask it to stop the package.json scripts it runs (their own process groups), then kill it

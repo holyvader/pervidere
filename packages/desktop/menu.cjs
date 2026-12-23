@@ -30,6 +30,7 @@ const darwinOnly = (item) => ({ ...item, only: "darwin" });
 const othersOnly = (item) => ({ ...item, only: "other" });
 
 const SETTINGS = c("app.settings", "Settings…");
+const UPDATES = c("app.checkUpdates", "Check for Updates…");
 const PLUGINS = c("app.plugins", "Manage Plugins…");
 
 /** Each menu: label, items. Develop is added by `buildTemplate` from source only. */
@@ -37,7 +38,7 @@ const SKELETON = [
   {
     key: "app",
     only: "darwin",
-    items: [r("about"), SEP, SETTINGS, PLUGINS, SEP, r("services"), SEP, r("hide"), r("hideOthers"), r("unhide"), SEP, r("quit")],
+    items: [r("about"), UPDATES, SEP, SETTINGS, PLUGINS, SEP, r("services"), SEP, r("hide"), r("hideOthers"), r("unhide"), SEP, r("quit")],
   },
   {
     key: "file",

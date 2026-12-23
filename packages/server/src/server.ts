@@ -20,7 +20,8 @@ import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
-import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "@pervidere/scanner/agent";
+import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "@pervidere/scanner/held-turns";
 import { sweepForks } from "@pervidere/scanner/forks";
 import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
 import { refreshSnapshot } from "@pervidere/scanner/refresh";
@@ -181,6 +182,42 @@ const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "ou
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+/** A turn's events as the response (NDJSON). `start` is given where they go and returns what to call when the page went away (none: there is no turn). */
+function turnResponse(req: Request, start: (sink: TurnSink) => (() => void) | undefined): Response | undefined {
+  const enc = new TextEncoder();
+  let to: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let gone: (() => void) | undefined;
+  const closed = () => {
+    to = undefined;
+    gone?.();
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      to = c;
+      gone = start({
+        write(line) {
+          try {
+            to?.enqueue(enc.encode(line));
+          } catch {
+            to = undefined;
+          }
+        },
+        end() {
+          try {
+            to?.close();
+          } catch {
+            /* already closed */
+          }
+        },
+      });
+    },
+    cancel: closed,
+  });
+  if (!gone) return undefined;
+  req.signal.addEventListener("abort", closed);
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+}
 
 function isTrusted(req: Request): boolean {
   const host = req.headers.get("host") ?? "";
@@ -916,46 +953,37 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const parsed = parseAgentRequest(await req.json().catch(() => null));
+    const sent: unknown = await req.json().catch(() => null);
+    const parsed = parseAgentRequest(sent);
     if ("error" in parsed) return json(parsed, 400);
     if (!existsSync(resolve(parsed.path))) return json({ error: `Path not found: ${parsed.path}` }, 400);
     const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
     if ("error" in turn) return json({ error: turn.error }, turn.status);
-    const abort = new AbortController();
-    // the page went away (or stopped reading): the session stops
-    req.signal.addEventListener("abort", () => abort.abort());
-    const enc = new TextEncoder();
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    const send = (e: AgentEvent) => {
-      if (e.type !== "delta") log(`agent: ${JSON.stringify(e).slice(0, 300)}`);
-      try {
-        controller?.enqueue(enc.encode(JSON.stringify(e) + "\n"));
-      } catch {
-        controller = undefined;
-      }
+    // the open snapshot follows the edits: read again in-process (never while a project is opening)
+    const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
+      if (scanning) throw new Error("A project is opening: the diagram catches up after it");
+      return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
     };
-    const stream = new ReadableStream<Uint8Array>({
-      start(c) {
-        controller = c;
-        // the open snapshot follows the edits: read again in-process (never while a project is opening)
-        const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
-          if (scanning) throw new Error("A project is opening: the diagram catches up after it");
-          return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
-        };
-        void runAgent({ ...parsed, path: resolve(parsed.path) }, send, { signal: abort.signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }).finally(() => {
-          try {
-            controller?.close();
-          } catch {
-            /* already closed */
-          }
-        });
-      },
-      cancel() {
-        controller = undefined;
-        abort.abort();
-      },
-    });
-    return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+    return turnResponse(req, (sink) =>
+      streamTurn({
+        id: turnIdOf(sent),
+        root: parsed.path,
+        thread: parsed.thread,
+        sink,
+        run: (emit, signal) =>
+          runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
+            if (e.type !== "delta") log(`agent: ${JSON.stringify(e).slice(0, 300)}`);
+            emit(e);
+          }, { signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }),
+      }),
+    )!;
+  }
+  // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
+  if (path === "/api/agent/attach") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    const b = (await req.json().catch(() => ({}))) as { turn?: unknown; after?: unknown } | null;
+    return turnResponse(req, (sink) => attachTurn(b?.turn, b?.after, sink)) ?? json({ error: "No such turn is running" }, 404);
   }
   // The Claude panel's conversations, kept with the project: read on open, saved as they change
   if (path === "/api/agent/history") {
@@ -1115,10 +1143,10 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/permission" || path === "/api/agent/stop") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; path?: unknown; thread?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
-    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
+    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
   }
 
   // Clone a repository from the user's GitHub / GitLab logins (G2, scanner/src/clone.ts; same routes in the Vite plugin)

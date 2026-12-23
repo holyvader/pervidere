@@ -10,9 +10,10 @@ import { armedChip } from "../../lib/loopGraph.ts";
 import { ContractsCard, SentContractsLine } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
 import { fadeInNew } from "../../lib/chatEntrance.ts";
-import { followEnd } from "../../lib/followClaude.ts";
+import { followEnd, INPUT_PAUSE_MS, panelBusy } from "../../lib/followClaude.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { isComparison } from "../../lib/diff.ts";
+import { alwaysLabel, replyable, replyMessage } from "../../lib/questions.ts";
 import { reveal } from "../../lib/reveal.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
@@ -26,7 +27,7 @@ import { openLite, useLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
-import { QuestionCard } from "./QuestionCard.tsx";
+import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
@@ -308,22 +309,36 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const lastTop = useRef(0);
+  const shownItems = useRef(items);
   const live = useLinkOf();
   const linkOf = readOnly ? undefined : live;
   // the running step's divider is the live marker (D15): the newest step divider while a loop runs
   const looping = useLoopHere();
   const lastLoop = items.findLastIndex((it) => it.kind === "loop");
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
+  const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const remote = useProjectRemote();
   const cards = useMemo(() => requestCards(items, remote), [items, remote]);
   useLayoutEffect(() => {
     const el = box.current;
-    if (el) followEnd(el, atEnd.current);
-  }, [items, draft, lanes, queue, cards, checking]);
+    if (!el) return;
+    // what you just sent shows, wherever you were reading
+    const sent = items.at(-1)?.kind === "user" && items !== shownItems.current;
+    shownItems.current = items;
+    if (sent) {
+      atEnd.current = true;
+      el.scrollTop = el.scrollHeight;
+    } else followEnd(el, atEnd.current);
+    // a press in the conversation (an answer, say) holds the scrolling: a question that came meanwhile, with
+    // nothing after it to catch up, shows once that's over
+    if (!waiting || !atEnd.current || !panelBusy()) return;
+    const t = setTimeout(() => followEnd(el, atEnd.current), INPUT_PAUSE_MS + 50);
+    return () => clearTimeout(t);
+  }, [items, draft, lanes, queue, cards, checking, waiting]);
   // (a passive effect would miss what lands before it runs; what is here already doesn't fade)
   useLayoutEffect(() => (readOnly || !list.current ? undefined : fadeInNew(list.current)), [readOnly]);
 
-  const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const { asked } = questionsOf(items);
   // the turn's files show once it ended (while it works, "Claude changed N files" above the box says them)
   const entries = useMemo(() => conversationEntries(items).filter((e) => !(running && e.type === "files" && !e.end)), [items, running]);
@@ -357,7 +372,10 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       }}
       onScroll={(e) => {
         const el = e.currentTarget;
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+        // only going up leaves the end: this event comes a frame late, when more may have landed below
+        const up = el.scrollTop < lastTop.current;
+        lastTop.current = el.scrollTop;
+        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32 || (atEnd.current && !up);
       }}
     >
       {/* a column in the middle of a wide panel, so lines stay readable */}
@@ -583,10 +601,7 @@ const formatMs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1
 export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
   const { answer } = useAgent.getState();
   const waiting = item.state === "waiting" && !readOnly;
-  if (item.questions?.length) {
-    return waiting ? <QuestionCard key={item.id} id={item.id} questions={item.questions} /> :
-      <Text color="fg.muted">{item.summary} · {item.state === "allowed" ? "Answered" : "Skipped"}</Text>;
-  }
+  if (item.questions) return waiting ? <QuestionCard key={item.id} item={item} who={who ?? aiName()} /> : <AnsweredCard item={item} />;
   // as it will run: invisible and reordering characters shown as markers
   const shown = reveal(item.input);
   return (
@@ -659,12 +674,35 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
               Always in this project
             </Button>
           )}
+          {item.always && (
+            <Button size="sm" px="5" variant="subtle" onClick={() => void answer(item.id, true, true)}>
+              {alwaysLabel(item.always)}
+            </Button>
+          )}
           <Button size="sm" px="5" variant="subtle" onClick={() => void answer(item.id, false)}>
             {item.local ? "Not now" : "Deny"}
           </Button>
         </Flex>
       )}
+      {waiting && item.always && (
+        <Text fontSize={textPx(11)} color="fg.subtle" mt="1.5" css={{ overflowWrap: "anywhere" }}>
+          {alwaysLabel(item.always)} allows <Text as="span" fontFamily="mono">{item.always.rules.join(", ")}</Text>
+        </Text>
+      )}
+      {waiting && item.freeReply && <DenyWith id={item.id} />}
     </Box>
+  );
+}
+
+/** No, and what to do instead: goes back with the refusal, so the turn goes on from it. */
+function DenyWith({ id }: { id: string }) {
+  const [text, setText] = useState("");
+  const said = text.trim();
+  return (
+    <chakra.form display="flex" gap="2" mt="2.5" onSubmit={(e) => { e.preventDefault(); if (said) void useAgent.getState().answer(id, false, false, `The user said no, and: ${said}`); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest("input")) e.stopPropagation(); }}>
+      <chakra.input aria-label="No, do this instead" placeholder="Or say what to do instead" autoComplete="off" flex="1" minW="0" px="2" py="1" fontSize={textPx(12.5)} borderWidth="1px" rounded="md" value={text} onChange={(e) => setText(e.currentTarget.value)} />
+      {said && <Button type="submit" size="sm" variant="subtle">Deny and send</Button>}
+    </chakra.form>
   );
 }
 
@@ -790,6 +828,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const armedGraph = useLoop((s) => s.armedGraph);
   const files = useAgent((s) => s.files);
   const reading = useAgent((s) => s.filesReading);
+  // Claude asks something and waits: a message typed now answers it
+  const question = useAgent((s) => (s.running ? replyable(s.items) : undefined));
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
   // put in from the Library page), or by its number while the box is there — then cleared
@@ -860,6 +900,12 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     if (lite) box.current?.blur();
     // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)
     if (busy) {
+      // …unless it's Claude that waits: then what's typed is the answer (files go in a message of their own)
+      if (question && !files.length && !built) {
+        void useAgent.getState().answer(question.id, true, false, replyMessage(message.trim()));
+        setText("");
+        return;
+      }
       enqueue(message, report ? [] : files);
       if (files.length && !report) useAgent.setState({ files: [] });
       setText("");
@@ -872,7 +918,9 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   };
   const offered = modesOffered(allowBypass, mode, engine);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
-  const placeholder = lite?.small ? `Ask ${ai}` : busy
+  const placeholder = lite?.small ? `Ask ${ai}` : question
+    ? "Answer in your own words…"
+    : busy
     ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"

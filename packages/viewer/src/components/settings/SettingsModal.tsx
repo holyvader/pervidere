@@ -37,6 +37,7 @@ import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEdit
 import { usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
+import { setNotifyWaiting, useAttention } from "../../lib/attention.ts";
 import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
 import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersion, writeAi } from "../../lib/aiSettings.ts";
 import { screenKey } from "../../lib/threads.ts";
@@ -218,6 +219,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
+  const notify = useAttention();
   const allowBypass = useAgent((s) => s.allowBypass);
   const aiOn = useAssistants((s) => s.on);
   const guardOn = useGuardSettings((s) => s.on);
@@ -307,6 +309,18 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           },
         ]
       : []),
+    ...(notify.permission === "unsupported"
+      ? []
+      : [
+          {
+            id: "notify-waiting",
+            section: "Assistants" as const,
+            label: "Notify me when an assistant waits",
+            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "A system notification for a question, an approval or a finished plan while Pervidere is in the background",
+            keywords: "claude codex gemini agent notification system alert background waiting question permission dock",
+            switch: { checked: notify.on && notify.permission === "granted", onChange: (on: boolean) => void setNotifyWaiting(on) },
+          },
+        ]),
     {
       id: "allow-bypass",
       section: "Assistants",

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { alwaysOf, SKIPPED } from "../src/questions.ts";
 import { agentRunning, answerPermission, appendPrompt, MODE_RULES, createFollower, findClaude, modeOptions, parseAgentRequest, PLAN_DENY, PLAN_FALLBACK, plansDirectoryFor, resolvePlanText, runAgent, stopAgent, summarize, toEvents, type AgentEvent } from "../src/agent.ts";
 import { userPath } from "../src/scripts.ts";
 import { AGENT_MODES } from "@pervidere/schema";
@@ -382,13 +383,13 @@ describe("following edits", () => {
 });
 
 describe("modes, agents, skills", () => {
-  test("mode → permission mode, with AskUserQuestion always disallowed", () => {
-    expect(modeOptions({ mode: "ask" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["AskUserQuestion", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"] });
-    expect(modeOptions({ mode: "plan" }, dir)).toMatchObject({ permissionMode: "plan", disallowedTools: ["AskUserQuestion"] });
-    expect(modeOptions({}, dir)).toMatchObject({ permissionMode: "acceptEdits", disallowedTools: ["AskUserQuestion"] });
+  test("mode → permission mode, questions allowed in every one", () => {
+    expect(modeOptions({ mode: "ask" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"] });
+    expect(modeOptions({ mode: "plan" }, dir)).toMatchObject({ permissionMode: "plan", disallowedTools: [] });
+    expect(modeOptions({}, dir)).toMatchObject({ permissionMode: "acceptEdits", disallowedTools: [] });
     expect(modeOptions({}, dir)).not.toHaveProperty("settings");
-    expect(modeOptions({ mode: "default" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["AskUserQuestion"] });
-    expect(modeOptions({ mode: "auto" }, dir)).toMatchObject({ permissionMode: "auto", disallowedTools: ["AskUserQuestion"] });
+    expect(modeOptions({ mode: "default" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: [] });
+    expect(modeOptions({ mode: "auto" }, dir)).toMatchObject({ permissionMode: "auto", disallowedTools: [] });
     expect(modeOptions({ mode: "edit" }, dir)).not.toHaveProperty("allowDangerouslySkipPermissions");
     expect(modeOptions({ mode: "bypass" }, dir)).toMatchObject({ permissionMode: "bypassPermissions", allowDangerouslySkipPermissions: true });
   });
@@ -430,6 +431,53 @@ describe("modes, agents, skills", () => {
   test("TodoWrite becomes a todos event (no tool line)", () => {
     const m = msg({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "TodoWrite", input: { todos: [{ content: "A", status: "in_progress" }, { content: "B", status: "weird" }, { nope: 1 }] } }] } });
     expect(toEvents(dir, m)).toEqual([{ type: "todos", items: [{ text: "A", status: "in_progress" }, { text: "B", status: "pending" }] }]);
+  });
+});
+
+describe("what Claude asks", () => {
+  const signal = new AbortController().signal;
+  const asking = async (tool: string, input: Record<string, unknown>, extra: object, answer: [boolean, string?, boolean?]) => {
+    let decision: unknown;
+    const events: AgentEvent[] = [];
+    await runAgent({ path: dir, prompt: "hi" }, (e) => {
+      events.push(e);
+      if (e.type === "permission") setTimeout(() => answerPermission(e.id, ...answer), 0);
+    }, {
+      watch: false,
+      query: (({ options }: { options: Options }) => (async function* () {
+        yield init;
+        decision = await options.canUseTool!(tool, input, { signal, toolUseID: "q1", ...extra } as never);
+        yield msg({ type: "result", subtype: "success", result: "", num_turns: 1, total_cost_usd: 0, duration_ms: 1 });
+      })()) as never,
+    });
+    return { decision, events };
+  };
+  const questions = [
+    { question: "Which?", header: "H", multiSelect: false, options: [{ label: "A", description: "a", preview: "[A]" }, { label: "B", description: "b" }] },
+    { question: "Any?", header: "M", multiSelect: true, options: [{ label: "X", description: "x" }, { label: "Y", description: "y" }] },
+  ];
+  test("AskUserQuestion: the questions as a card, the picks as its answers", async () => {
+    const { decision, events } = await asking("AskUserQuestion", { questions }, {}, [true, JSON.stringify(["A", ["X", "Y"]])]);
+    expect(decision).toEqual({ behavior: "allow", updatedInput: { questions, answers: { "Which?": "A", "Any?": "X, Y" } } });
+    expect(events.find((e) => e.type === "permission")).toMatchObject({ id: "q1", freeReply: true, questions: [{ isOther: true, options: [{ preview: "[A]" }, {}] }, { multiSelect: true }] });
+    expect(events.find((e) => e.type === "permission_done")).toEqual({ type: "permission_done", id: "q1", allowed: true, answers: ["A", "X, Y"] });
+  });
+  test("AskUserQuestion: a typed message, a skip, a broken answer", async () => {
+    expect((await asking("AskUserQuestion", { questions }, {}, [true, '{"reply":"use C"}'])).decision).toEqual({ behavior: "allow", updatedInput: { questions, answers: {}, response: "use C" } });
+    expect((await asking("AskUserQuestion", { questions }, {}, [false])).decision).toEqual({ behavior: "deny", message: SKIPPED });
+    expect((await asking("AskUserQuestion", { questions }, {}, [true, "[]"])).decision).toEqual({ behavior: "deny", message: SKIPPED });
+  });
+  test("always allow: only rules Claude Code offers, never a mode, and only when picked", async () => {
+    const rule = { type: "addRules", behavior: "allow", destination: "localSettings", rules: [{ toolName: "Bash", ruleContent: "ls:*" }] };
+    const suggestions = [{ type: "setMode", mode: "acceptEdits", destination: "session" }, rule];
+    const yes = await asking("Bash", { command: "ls" }, { suggestions }, [true, undefined, true]);
+    expect(yes.events.find((e) => e.type === "permission")).toMatchObject({ always: { scope: "project", rules: ["Bash(ls:*)"] } });
+    expect(yes.decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" }, updatedPermissions: [rule] });
+    expect((await asking("Bash", { command: "ls" }, { suggestions }, [true])).decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" } });
+    const never = await asking("Bash", { command: "ls" }, { suggestions, suppressAlwaysAllowRule: true }, [true, undefined, true]);
+    expect(never.events.find((e) => e.type === "permission")).not.toHaveProperty("always");
+    expect(never.decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" } });
+    expect(alwaysOf([suggestions[0]] as never)).toBeUndefined();
   });
 });
 

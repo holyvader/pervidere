@@ -213,6 +213,8 @@ try {
     await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
     await until("the project opens", async () => page.evaluate(() => !!document.querySelector(".pv-codev, .react-flow, .pv-rtree")), 20000);
     await page.evaluate(() => ((window as unknown as { __e2eAlive: number }).__e2eAlive = 1));
+    // "Claude is waiting" (viewer lib/attention.ts): the app itself may notify, a previewed app in its frame may not
+    check((await page.evaluate(() => Notification.permission)) === "granted", "the page may show notifications");
     const refused = await app.evaluate(({ BrowserWindow }) => new Promise<boolean>((done) => {
       const wc = BrowserWindow.getAllWindows()[0]!.webContents;
       const t = setTimeout(() => done(false), 5000);

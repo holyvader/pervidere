@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
 import { detailsShown, useExplorer } from "../store.ts";
@@ -61,6 +61,8 @@ export interface AgentTurn {
   attachments?: { id: string; name: string; type: string; data: string }[];
   /** A writer lane's fork: it runs in its own copy of the project (lib/forks.ts). */
   fork?: string;
+  /** A new id: the turn goes on through a window reload, and the page takes it back (`resumeTurns`). None: it ends with the page. */
+  turn?: string;
 }
 
 /**
@@ -150,6 +152,15 @@ export async function runAgentTurn(turn: AgentTurn, onEvent: (e: AgentEvent) => 
   await readNdjson<AgentEvent>(res.body, onEvent);
 }
 
+/** Takes a turn back after a reload: its events after the first `after`, then the live ones. False: it's gone, or another window has it. */
+async function attachTurn(turn: string, after: number, onOpen: () => void, onEvent: (e: AgentEvent) => void, signal: AbortSignal): Promise<boolean> {
+  const res = await fetch("/api/agent/attach", { signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turn, after }) });
+  if (!res.ok || !res.body) return false;
+  onOpen();
+  await readNdjson<AgentEvent>(res.body, onEvent);
+  return true;
+}
+
 const post = async (path: string, body: unknown) => {
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -157,8 +168,8 @@ const post = async (path: string, body: unknown) => {
   return data;
 };
 
-/** Answers a `permission` event. */
-export const answerPermission = (id: string, allow: boolean, message?: string) => post("/api/agent/permission", { id, allow, message }).then(() => undefined);
+/** Answers a `permission` event (`message`: the answers, or why not; `always`: with the rules it offered). */
+export const answerPermission = (id: string, allow: boolean, message?: string, always?: boolean) => post("/api/agent/permission", { id, allow, message, always }).then(() => undefined);
 
 /** Stops a thread's session (its stream then ends with `cancelled`, `done`). */
 export const stopAgent = (path?: string, thread?: string) => post("/api/agent/stop", path ? { path, thread } : {}).then((d) => (d as { stopped?: boolean }).stopped === true);
@@ -268,7 +279,7 @@ export type AgentItem =
   | { kind: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "failed" }
   /** A file changed outside Claude's edit tools (Bash: a codegen, sed…), seen by the server's watcher. */
   | { kind: "file"; path: string }
-  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; /** Asked by Pervidere, not the assistant (`localAsks`). */ local?: true; state: "waiting" | "allowed" | "denied" }
+  | { kind: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; freeReply?: boolean; form?: AgentForm; always?: AgentAlways; /** What was answered, a line a question (Claude's own questions only). */ answers?: string[]; /** Asked by Pervidere, not the assistant (`localAsks`). */ local?: true; state: "waiting" | "allowed" | "denied" }
   /** The contracts checked after a turn (lib/contractsGuard.ts). */
   | ContractsItem
   /** A turn ended: finished (`ok`), failed (`text` says why) or stopped. */
@@ -353,6 +364,8 @@ export interface Conversation {
   checking?: string;
   /** Messages written while Claude worked: sent one by one as turns end (or now, by Send now). */
   queue?: QueuedMessage[];
+  /** The turn going on that a reload can take back, and how many of its events are in here (`resumeTurns`). */
+  turn?: { id: string; seen: number };
 }
 
 /** A message waiting for the turn going on to end. */
@@ -364,7 +377,7 @@ export interface QueuedMessage {
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn"]: undefined } & { reviewed: string[]; activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -378,6 +391,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   lanes: undefined,
   queue: undefined,
   checking: undefined,
+  turn: undefined,
   reviewed: [],
   activeFile: undefined,
 };
@@ -460,9 +474,9 @@ export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
       return { ...c, changed: mergeChanged(c.changed, e.files), items: [...c.items, ...added.map((path) => ({ kind: "file" as const, path }))] };
     }
     case "permission":
-      return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.questions ? { questions: e.questions } : {}), ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };
+      return { ...c, items: [...c.items, { kind: "permission", id: e.id, tool: e.tool, summary: e.summary, input: e.input, ...(e.questions ? { questions: e.questions } : {}), ...(e.freeReply ? { freeReply: true } : {}), ...(e.form ? { form: e.form } : {}), ...(e.always ? { always: e.always } : {}), ...(e.truncated ? { truncated: e.truncated } : {}), ...(e.blockedPath ? { blockedPath: e.blockedPath } : {}), state: "waiting" }] };
     case "permission_done":
-      return update("permission", e.id, { state: e.allowed ? "allowed" : "denied" });
+      return update("permission", e.id, { state: e.allowed ? "allowed" : "denied", ...(e.answers ? { answers: e.answers } : {}) });
     case "refresh":
       return c.followError ? { ...c, followError: undefined } : c;
     case "refresh_error":
@@ -680,8 +694,8 @@ export interface AgentState extends Conversation {
   send: (prompt: string, over?: SendOverrides) => Promise<TurnOutcome>;
   /** Stops the turn of the thread on screen, or of `target` (the agent loop's). */
   stop: (target?: { root: string; thread: string }) => Promise<void>;
-  /** `always`: only for the app's own questions. */
-  answer: (id: string, allow: boolean, always?: boolean) => Promise<void>;
+  /** `always`: don't ask again (where the question offers it); `message`: the answers, or what to do instead. */
+  answer: (id: string, allow: boolean, always?: boolean, message?: string) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
   enqueue: (text: string, files?: AgentFile[]) => void;
   /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files go back to the composer: Edit). */
@@ -780,6 +794,23 @@ export const loopHere = (s: Pick<AgentState, "loopAt">, key = threadHooks.key())
 /** Texts put in the composer so far (each `insert` is told apart by its number). */
 let inserts = 0;
 
+/** What a turn came to so far. */
+const outcomeAfter = (o: TurnOutcome, e: AgentEvent): TurnOutcome =>
+  e.type === "result" ? { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) } : e.type === "cancelled" ? { ok: false, stopped: true } : o;
+
+/** One event of a turn, in its conversation (counted there: a reload asks for the ones after it). */
+function applyEvent(apply: (fn: (c: AgentState) => Partial<AgentState>) => void, e: AgentEvent) {
+  if (e.type === "limits") noteLimits(e.rows, e.complete);
+  apply((s) => ({ ...timed(s, reduceAgent(s, e)), activeFile: nextActiveFile(s.activeFile, e), ...(s.turn ? { turn: { ...s.turn, seen: s.turn.seen + 1 } } : {}) }));
+}
+
+/** A thread's turn is over. */
+function endTurn({ root, thread }: { root: string; thread: string }) {
+  turns.delete(`${root}\n${thread}`);
+  threadHooks.update(root, thread, (s) => ({ running: false, activeFile: undefined, turn: undefined, ...(s.draft ? reduceAgent(s, { type: "done" }) : {}) }));
+  threadHooks.ended(root, thread);
+}
+
 export const useAgent = create<AgentState>((set, get) => ({
   ...EMPTY_CONVERSATION,
   follow: readSetting(FOLLOW_KEY, true),
@@ -851,7 +882,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const h = await fetchHistory(rootDir, thread);
     if (!onScreen()) return;
     const s = get();
-    if (loadedFor(s, rootDir, thread)) return; // a send loaded it first
+    if (loadedFor(s, rootDir, thread)) return set({ skillsOff: skillsOffFor(rootDir) }); // a send, or a turn taken back, loaded it first
     // a conversation already going on (sent before the history arrived): it stays, the kept one goes to the past (B1)
     if (s.items.length || s.running) {
       set(mergeKept(s, h, rootDir, thread));
@@ -902,6 +933,9 @@ export const useAgent = create<AgentState>((set, get) => ({
       useExplorer.getState().notify(`${over.engine ? nameOf(over.engine) : "Every assistant"} is off: turn it on in Settings › Plugins`);
       return stopped;
     }
+    // a reloaded page takes its running turns back first: a message sent meanwhile would be refused
+    if (resuming) await resuming;
+    if (turnRunning(key.root, key.thread)) return stopped;
     const tk = `${key.root}\n${key.thread}`;
     const main = key.thread === "main" && key.root === first.rootDir;
     // the thread's conversation, on screen (useAgent) or kept in the background (lib/threads.ts)
@@ -950,8 +984,12 @@ export const useAgent = create<AgentState>((set, get) => ({
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     if (follow) followTurnStart();
-    const turnOnce = (prompt: string, session: string | undefined, sent?: AgentFile[]) =>
-      runAgentTurn(
+    // a flow runs in this page: its steps end with it
+    const keeps = !loopHere(get(), key);
+    const turnOnce = (prompt: string, session: string | undefined, sent?: AgentFile[]) => {
+      const id = keeps ? newId() : undefined;
+      apply(() => ({ turn: id ? { id, seen: 0 } : undefined }));
+      return runAgentTurn(
         {
           path: key.root,
           ...(isClaude ? {} : { engine }),
@@ -966,20 +1004,20 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(ai.instructions ? { instructions: ai.instructions } : {}),
           ...(skillsOff.length ? { skillsOff } : {}),
           ...(follow && snapshotName ? { snapshot: snapshotName, baseline: cur().baseline?.id } : {}),
+          ...(id ? { turn: id } : {}),
         },
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);
-          if (e.type === "limits") noteLimits(e.rows, e.complete);
           if (e.type === "text") lastText = e.text;
-          if (e.type === "result") outcome = { ok: e.ok, stopped: false, ...(e.sessionId ? { sessionId: e.sessionId } : {}) };
-          if (e.type === "cancelled") outcome = { ok: false, stopped: true };
-          apply((s) => ({ ...timed(s, reduceAgent(s, e)), activeFile: nextActiveFile(s.activeFile, e) }));
+          outcome = outcomeAfter(outcome, e);
+          applyEvent(apply, e);
           // Claude Code started in another mode than asked: said once, in the conversation
           const mismatch = e.type === "session" ? modeMismatch(mode, e.permissionMode) : undefined;
           if (mismatch) apply((s) => ({ items: [...s.items, { kind: "error", text: mismatch }] }));
         },
         turn.signal,
       );
+    };
     try {
       const guard = report ? undefined : await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
       if (guard?.sent) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
@@ -994,13 +1032,14 @@ export const useAgent = create<AgentState>((set, get) => ({
         await turnOnce(back, cur().sessionId);
       }
     } catch (e) {
+      if (!turn.signal.aborted && cur().turn) await untilGone();
+      // cut, not reloaded: nobody will take it back, so it doesn't run on
+      if (cur().turn && !(e instanceof TurnRefused)) void stopAgent(key.root, key.thread).catch(() => {});
       if (turn.signal.aborted && cur().items.at(-1)?.kind === "user") apply((s) => reduceAgent(s, { type: "cancelled" }));
       if (!turn.signal.aborted) apply((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
       outcome = { ok: false, stopped: turn.signal.aborted };
     } finally {
-      turns.delete(tk);
-      apply((s) => ({ running: false, activeFile: undefined, ...(s.draft ? reduceAgent(s, { type: "done" }) : {}) }));
-      threadHooks.ended(key.root, key.thread);
+      endTurn(key);
       if (follow) await followTurnEnd();
     }
     // a plan ends a turn well, whatever followed it
@@ -1056,11 +1095,11 @@ export const useAgent = create<AgentState>((set, get) => ({
     for (const [t, c] of turns) if (t.startsWith(`${k}\n`)) c.abort();
   },
 
-  answer: async (id, allow, always) => {
+  answer: async (id, allow, always, message) => {
     const own = localAsks.get(id);
     if (own) return own(allow ? (always ? "always" : "yes") : "no");
     try {
-      await answerPermission(id, allow);
+      await answerPermission(id, allow, message, always);
     } catch (e) {
       set((s) => reduceAgent(s, { type: "error", message: (e as Error).message }));
     }
@@ -1358,6 +1397,7 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
     ...(s.changed.length ? { changed: s.changed } : {}),
     ...(s.todos?.length ? { todos: s.todos } : {}),
     ...(s.lanes && Object.keys(s.lanes).length ? { lanes: keptLanes(s.lanes) } : {}),
+    ...(s.turn ? { turn: { ...s.turn, ...(s.draft ? { draft: true } : {}) } } : {}),
   };
 }
 
@@ -1413,6 +1453,14 @@ export function fromRecord(r: AgentConversationRecord) {
   return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, engine: r.engine, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
 }
 
+/** A conversation kept while its turn ran, back as it was then: the question still waits, the text is still being written. */
+export function fromRunningRecord(r: AgentConversationRecord & { turn: NonNullable<AgentConversationRecord["turn"]> }) {
+  const items = r.items as AgentItem[];
+  const last = items.at(-1);
+  const draft = r.turn.draft && last?.kind === "text" ? last.text : "";
+  return { ...fromRecord(r), items: draft ? items.slice(0, -1) : items, draft, turn: { id: r.turn.id, seen: r.turn.seen } };
+}
+
 /** Whether a conversation holds its thread's kept history (loaded, so it may be saved over it). */
 export const loadedFor = (c: { historyFor?: string; historyThread?: string }, root: string, thread: string) => c.historyFor === root && (c.historyThread ?? "main") === thread;
 
@@ -1443,6 +1491,74 @@ export async function ensureHistory(root: string, thread: string): Promise<void>
   });
 }
 
+/** Running turns are being taken back (`resumeTurns`): a message waits for it. */
+let resuming: Promise<unknown> | undefined;
+
+/**
+ * After a reload: every turn that ran in the page before goes on here, in whichever project and thread it is.
+ * The kept conversation says how many of the turn's events it holds, the server sends the rest. A question that
+ * waited waits again. A turn another window has stays there.
+ */
+export function resumeTurns(): Promise<void> {
+  let settled = () => {};
+  resuming = new Promise<void>((ok) => (settled = ok)).then(() => void (resuming = undefined));
+  return (async () => {
+    let mine: { id: string; root: string; thread: string }[] = [];
+    try {
+      // the page before may just be closing its streams: asked again for a moment
+      for (let i = 0; i < 5; i++) {
+        const { turns: held = [] } = (await (await fetch("/api/agent")).json()) as AgentStatus;
+        mine = held.filter((t) => !t.attached);
+        if (mine.length === held.length) break;
+        await new Promise((ok) => setTimeout(ok, 300));
+      }
+    } catch {
+      /* no server: nothing to take back */
+    }
+    await Promise.all(mine.map((t) => new Promise<void>((taken) => void resumeTurn(t, taken).catch(() => {}).finally(taken))));
+  })().finally(settled);
+}
+
+async function resumeTurn({ id, root, thread }: { id: string; root: string; thread: string }, taken: () => void): Promise<void> {
+  const record = (await fetchHistory(root, thread)).current;
+  if (record?.turn?.id !== id) return;
+  await ensureHistory(root, thread);
+  const key = { root, thread };
+  const cur = () => threadHooks.get(root, thread);
+  const apply = (fn: (c: AgentState) => Partial<AgentState>) => threadHooks.update(root, thread, fn);
+  if (cur().conversationId !== record.id || turnRunning(root, thread)) return;
+  const tk = `${root}\n${thread}`;
+  const control = new AbortController();
+  let outcome: TurnOutcome = { ok: false, stopped: false };
+  let follow = false;
+  try {
+    const open = () => {
+      turns.set(tk, control);
+      turnEngines.set(tk, record.engine ?? "claude");
+      apply(() => ({ ...fromRunningRecord({ ...record, turn: record.turn! }), running: true }));
+      follow = thread === "main";
+      if (follow) followTurnStart();
+      taken();
+    };
+    const got = await attachTurn(id, record.turn.seen, open, (e) => {
+      // the diagram follows while its project is the one on screen (a replayed refresh reads the newest)
+      if (e.type === "refresh" && follow && useExplorer.getState().snapshotName === e.file) void followRefresh(e);
+      outcome = outcomeAfter(outcome, e);
+      applyEvent(apply, e);
+    }, control.signal);
+    if (!got) return;
+  } catch (e) {
+    if (!turns.has(tk)) return;
+    if (!control.signal.aborted) await untilGone();
+    void stopAgent(root, thread).catch(() => {});
+    apply((s) => reduceAgent(s, control.signal.aborted ? { type: "cancelled" } : { type: "error", message: (e as Error).message }));
+    outcome = { ok: false, stopped: control.signal.aborted };
+  }
+  endTurn(key);
+  if (follow) await followTurnEnd();
+  setTimeout(() => drainQueue(key, outcome.stopped), 0);
+}
+
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** Saves the conversation on screen now (a switch of thread or project flushes what's waiting: S7). */
 export function saveNow(keepalive = false) {
@@ -1457,6 +1573,12 @@ export function saveNow(keepalive = false) {
 }
 /** The page is going away: streams that end now were cut, not failed. */
 let unloading = false;
+/**
+ * A turn's stream was cut while the page is going away (the browser cuts it before `pagehide`): it isn't a
+ * failure. This never comes back then, and what's saved is the turn still running, for the reloaded page.
+ * It does when the user chose to stay: the stream really broke.
+ */
+const untilGone = () => (unloading ? new Promise<void>((ok) => setTimeout(ok, 3000)) : Promise.resolve());
 /** Whether the page is going away (a parallel step's card then says it was reloaded). */
 export const pageUnloading = () => unloading;
 // a reload (or the window closing) right after a turn: what's waiting is saved on the way out

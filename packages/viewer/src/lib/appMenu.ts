@@ -26,6 +26,7 @@ import { useTests } from "./tests.ts";
 import { MOD } from "./views.tsx";
 import { detailsShown, useExplorer } from "../store.ts";
 import { useAppUpdate } from "./appUpdate.ts";
+import { useAttention } from "./attention.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 
 /*
@@ -55,6 +56,8 @@ export interface MenuState {
   v: 1;
   unsaved: boolean;
   assistantRunning: boolean;
+  /** How often an assistant began to wait while the app was behind (lib/attention.ts): the Dock icon bounces when it grows. */
+  calls: number;
   version: number;
   commands: Record<string, MenuCommandState>;
   lists: { recent: MenuListEntry[]; projects: MenuListEntry[]; scripts: MenuListEntry[]; running: MenuListEntry[] };
@@ -300,7 +303,7 @@ export function menuState(): Omit<MenuState, "version"> {
     const caretKeys = new Set(["go.declaration", "go.typeDefinition", "go.implementation", "go.usages", "go.callHierarchy", "edit.rename", "edit.format"].map((id) => commands[id]?.keys).filter(Boolean));
     for (const [id, s] of Object.entries(commands)) if (s.keys && caretKeys.has(s.keys) && !(id.startsWith("go.") || id.startsWith("edit."))) delete s.keys;
   }
-  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), commands, lists: menuLists() };
+  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), calls: useAttention.getState().calls, commands, lists: menuLists() };
 }
 
 /** Runs a menu command or list entry; anything else does nothing (and never throws). */
@@ -379,7 +382,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate, useAttention] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

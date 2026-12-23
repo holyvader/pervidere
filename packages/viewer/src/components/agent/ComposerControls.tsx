@@ -250,6 +250,7 @@ export function Announcer() {
     if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The flow needs your decision.";
     const last = s.items.at(-1);
     if (s.running) {
+      if (s.items.some((it) => it.kind === "permission" && it.state === "waiting" && it.questions)) return `${aiName()} waits for your answer.`;
       if (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return `${aiName()} needs your permission.`;
       // a parallel group: its start once, its end by its closing divider (D18)
       return last?.kind === "parallel" ? `"${last.step}" started: ${last.lanes.length} steps in parallel.` : "";

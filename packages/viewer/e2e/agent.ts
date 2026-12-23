@@ -187,13 +187,13 @@ try {
   {
     const o = await lastOptions();
     const tools = (o.disallowedTools as string[]) ?? [];
-    check(o.permissionMode === "default" && ["Edit", "Bash", "AskUserQuestion"].every((t) => tools.includes(t)), `F6.1 Ask → default, Edit/Bash/AskUserQuestion disallowed (${JSON.stringify(o)})`);
+    check(o.permissionMode === "default" && ["Edit", "Bash"].every((t) => tools.includes(t)) && !tools.includes("AskUserQuestion"), `F6.1 Ask → default, Edit/Bash disallowed, questions allowed (${JSON.stringify(o)})`);
   }
   await pickMode("Edit");
   await send("hi in edit");
   {
     const o = await lastOptions();
-    check(o.permissionMode === "acceptEdits" && ((o.disallowedTools as string[]) ?? []).includes("AskUserQuestion"), "F6.2 Edit → acceptEdits, AskUserQuestion still disallowed");
+    check(o.permissionMode === "acceptEdits" && !((o.disallowedTools as string[]) ?? []).length, "F6.2 Edit → acceptEdits, nothing disallowed");
   }
   // Claude Code's modes: Ask before edits asks for each edit; Auto; Bypass only once allowed in Settings
   await pickMode("Ask before edits");

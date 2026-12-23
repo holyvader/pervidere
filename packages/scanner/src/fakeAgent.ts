@@ -11,6 +11,10 @@ import { promptParts } from "./agentAttachments.ts";
  *
  *   [[write <relpath> [turn=N]]]   an Edit: appends `// fake edit <n>` (creates the file), runs PostToolUse
  *   [[bash <cmd>]]                 asks canUseTool("Bash", {command})
+ *   [[always <cmd>]]               the same, offering a "don't ask again" rule: `fake-bash allowed always <n rules>` when taken
+ *   [[ask]]                        asks canUseTool("AskUserQuestion", FAKE_QUESTIONS): `fake-answers <JSON {answers, response}>`,
+ *                                  or `fake-answers denied: <message>`
+ *   [[form]] / [[form url]]        an MCP server's form, or its page (onElicitation): `fake-form <JSON of the answer>`
  *   [[plan]]                       asks canUseTool("ExitPlanMode", {plan}); an `interrupt` deny ends the turn
  *   [[todos]]                      TodoWrite twice (all pending → the first completed)
  *   [[verdict done|changes [turn=N]]]  `VERDICT: DONE` / `VERDICT: CHANGES\n- fix it`
@@ -45,6 +49,33 @@ import { promptParts } from "./agentAttachments.ts";
 
 export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
 export const FAKE_COST = 0.01;
+/** Two of Claude's questions: one with previews, one that takes several answers. */
+export const FAKE_QUESTIONS = [
+  {
+    question: "Where should the filters go?", header: "Layout", multiSelect: false,
+    options: [
+      { label: "Sidebar", description: "Always in view, takes 240 px of width", preview: "+------+-----------+\n| [x]A | results   |\n| [ ]B |           |\n+------+-----------+" },
+      { label: "Top bar", description: "More room for results, filters scroll away", preview: "+------------------+\n| [x]A [ ]B        |\n+------------------+\n| results          |\n+------------------+" },
+    ],
+  },
+  {
+    question: "Which filters do you want first?", header: "Filters", multiSelect: true,
+    options: [
+      { label: "Price", description: "A range slider" },
+      { label: "Brand", description: "A list with search" },
+      { label: "Rating", description: "Four stars and up" },
+    ],
+  },
+];
+export const FAKE_FORM = {
+  type: "object",
+  properties: {
+    team: { type: "string", title: "Team", enum: ["web", "api"], enumNames: ["Web", "API"] },
+    points: { type: "integer", title: "Points", minimum: 1, maximum: 8 },
+    note: { type: "string", title: "Note" },
+  },
+  required: ["team", "points"],
+};
 
 /** Whether the fake agent is on: the variable must be exactly "1". */
 export const fakeAgentOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_AGENT === "1";
@@ -232,8 +263,8 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const text = (t: string) => msg({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: t }] } });
   const toolUse = (id: string, name: string, input: unknown) => msg({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] } });
   const toolResult = (id: string, isError = false) => msg({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: isError ? "error" : "ok", is_error: isError }] } });
-  const ask = async (tool: string, input: Record<string, unknown>, id: string): Promise<{ behavior: string; interrupt?: boolean }> =>
-    (await o.canUseTool?.(tool, input, { signal: signal ?? new AbortController().signal, toolUseID: id } as never)) ?? { behavior: "deny" };
+  const ask = async (tool: string, input: Record<string, unknown>, id: string, extra: Record<string, unknown> = {}): Promise<{ behavior: string; interrupt?: boolean; message?: string; updatedInput?: Record<string, unknown>; updatedPermissions?: unknown[] }> =>
+    (await o.canUseTool?.(tool, input, { signal: signal ?? new AbortController().signal, toolUseID: id, ...extra } as never)) ?? { behavior: "deny" };
 
   // `[[ranas <mode>]]`: Claude Code reports another mode than asked (auto mode not available…)
   const ranAs = parseDirectives(prompt).find((d) => d.name === "ranas")?.args[0];
@@ -336,6 +367,24 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       const r = commandsAsk ? await ask("Bash", { command }, id) : { behavior: "allow" };
       yield toolResult(id, r.behavior !== "allow");
       yield text((last = `fake-bash ${r.behavior === "allow" ? "allowed" : "denied"}`));
+    } else if (d.name === "always") {
+      const command = d.args.join(" ");
+      const id = `fake-${randomUUID()}`;
+      yield toolUse(id, "Bash", { command });
+      const suggestions = [{ type: "addRules", behavior: "allow", destination: "localSettings", rules: [{ toolName: "Bash", ruleContent: `${d.args[0]}:*` }] }];
+      const r = await ask("Bash", { command }, id, { suggestions });
+      yield toolResult(id, r.behavior !== "allow");
+      yield text((last = r.behavior === "allow" ? `fake-bash allowed${r.updatedPermissions ? ` always ${r.updatedPermissions.length}` : ""}` : `fake-bash denied: ${r.message}`));
+    } else if (d.name === "ask") {
+      const id = `fake-${randomUUID()}`;
+      yield toolUse(id, "AskUserQuestion", { questions: FAKE_QUESTIONS });
+      const r = await ask("AskUserQuestion", { questions: FAKE_QUESTIONS }, id);
+      yield toolResult(id, r.behavior !== "allow");
+      yield text((last = r.behavior === "allow" ? `fake-answers ${JSON.stringify({ answers: r.updatedInput?.answers, response: r.updatedInput?.response })}` : `fake-answers denied: ${r.message}`));
+    } else if (d.name === "form") {
+      const request = d.args[0] === "url" ? { serverName: "tracker", message: "Sign in to Tracker to go on", mode: "url" as const, url: "https://example.com/sign-in" } : { serverName: "tracker", message: "A few details for the new ticket", mode: "form" as const, requestedSchema: FAKE_FORM };
+      const r = await o.onElicitation?.(request, { signal: signal ?? new AbortController().signal, requestId: randomUUID() });
+      yield text((last = `fake-form ${JSON.stringify(r)}`));
     } else if (d.name === "shput") {
       const rel = d.args[0] ?? "";
       const command = `printf '%s\\n' ${JSON.stringify(d.args.slice(1).join(" "))} > ${rel}`;

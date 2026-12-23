@@ -24,6 +24,7 @@
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:clone": "bun e2e/clone.ts",
     "e2e:lite": "bun e2e/claudeLite.ts",
+    "e2e:questions": "bun e2e/questions.ts",
     "e2e:assistants": "bun e2e/assistants.ts",
     "e2e:contracts": "bun e2e/contracts.ts",
     "e2e:contracts-chat": "bun e2e/contractsChat.ts"

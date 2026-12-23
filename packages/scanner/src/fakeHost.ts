@@ -32,6 +32,8 @@ interface FakeRequest {
   state: "open" | "merged" | "closed";
   mergedAt?: string;
   draft?: boolean;
+  /** From a fork (its branch isn't this repository's). */
+  fork?: boolean;
   /** The Merge requests pane's fields (GT3), all optional. */
   reviewers?: string[];
   body?: string;
@@ -184,6 +186,7 @@ const ghPr = (r: FakeRequest, host: string, repo: string) => ({
   headRefName: r.headBranch,
   baseRefName: r.baseBranch,
   isDraft: !!r.draft,
+  isCrossRepository: !!r.fork,
   state: r.state === "open" ? "OPEN" : r.state === "merged" ? "MERGED" : "CLOSED",
   mergedAt: r.state === "merged" ? (r.mergedAt ?? "2026-01-05T10:00:00Z") : null,
   url: `https://${host}/${repo}/pull/${r.number}`,
@@ -206,6 +209,8 @@ const glMrFull = (r: FakeRequest, host: string, repo: string) => ({
   source_branch: r.headBranch,
   target_branch: r.baseBranch,
   draft: !!r.draft,
+  source_project_id: r.fork ? 2 : 1,
+  target_project_id: 1,
   state: r.state === "open" ? "opened" : r.state,
   web_url: `https://${host}/${repo}/-/merge_requests/${r.number}`,
   updated_at: r.updatedAt ?? "2026-01-10T10:00:00Z",
@@ -253,10 +258,11 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
   if (mode === "garbage") return "not json";
   if (w?.delayMs) await new Promise((ok) => setTimeout(ok, Math.min(w.delayMs!, timeoutMs)));
   const requests = w?.requests ?? [];
-  // gh pr list -R host/owner/repo --state open --limit N --json …
+  // gh pr list -R host/owner/repo --state open|merged --limit N --json …
   if (tool === "gh" && args[0] === "pr" && args[1] === "list") {
     const repo = repoOfCall(tool, args) ?? "acme/demo";
-    return JSON.stringify(requests.filter((r) => r.state === "open").map((r) => ghPr(r, host, repo)));
+    const state = args[args.indexOf("--state") + 1];
+    return JSON.stringify(requests.filter((r) => r.state === state).map((r) => ghPr(r, host, repo)));
   }
   // gh pr view N -R host/owner/repo --json …
   if (tool === "gh" && args[0] === "pr" && args[1] === "view") {
@@ -264,10 +270,11 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
     if (!r) return fail(`GraphQL: Could not resolve to a PullRequest with the number of ${args[2]}. (repository.pullRequest)`);
     return JSON.stringify(ghPr(r, host, repoOfCall(tool, args) ?? "acme/demo"));
   }
-  // glab mr list -R https://host/path --per-page N --output json
+  // glab mr list -R https://host/path [--merged] --per-page N --output json
   if (tool === "glab" && args[0] === "mr" && args[1] === "list") {
     const repo = repoOfCall(tool, args) ?? "acme/demo";
-    return JSON.stringify(requests.filter((r) => r.state === "open").map((r) => glMrFull(r, host, repo)));
+    const state = args.includes("--merged") ? "merged" : "open";
+    return JSON.stringify(requests.filter((r) => r.state === state).map((r) => glMrFull(r, host, repo)));
   }
   // gh api --method GET --hostname H repos/<owner>/<repo>/commits/<sha>/pulls
   // glab api --method GET --hostname H projects/<encoded>/repository/commits/<sha>/merge_requests

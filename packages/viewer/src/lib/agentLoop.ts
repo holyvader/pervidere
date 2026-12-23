@@ -1,6 +1,8 @@
+import { asksText } from "./questions.ts";
 import type { LibraryScope, LoopGraph, LoopNode } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { type AgentItem, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { useAssistants } from "./assistants.ts";
+import { type AgentItem, claudeSession, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
@@ -18,7 +20,7 @@ import { create } from "zustand";
  */
 
 /**
- * What a fork's merge landed is the thread's change now (A9: ChangesReview lists exactly that), and on Main
+ * What a fork's merge landed is the thread's change now (A9: `changed` is exactly that), and on Main
  * the diagram catches up once (spec 3.8, D12). Both ways a merge happens call it: the loop runner after its
  * group, and the finish card's "Apply to my working tree" (code review S4).
  */
@@ -167,6 +169,12 @@ function refuseSecond(key: { root: string; thread: string }): boolean {
   threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: secondLoopNote(useAgent.getState().loopAt, key) }] }));
   return true;
 }
+/** Flows are Claude's: with it off, the thread says so instead of starting one. */
+function refuseOff(key: { root: string; thread: string }): boolean {
+  if (useAssistants.getState().on.includes("claude")) return false;
+  threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: "Flows run with Claude, and Claude is off: turn it on in Settings › Plugins." }] }));
+  return true;
+}
 /** The note for a loop refused because another one runs (pure: tested). */
 export function secondLoopNote(at: { root: string; thread: string } | undefined, here: { root: string; thread: string }): string {
   const where = !at ? "" : at.root !== here.root ? ` in ${at.root.split(/[\\/]/).filter(Boolean).at(-1)}` : at.thread === here.thread ? " in this thread" : " in another thread";
@@ -184,8 +192,8 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
   if (!key) return;
   // the loop's thread, on screen or not: every turn, item and session goes to it (S6)
   const a = () => threadHooks.get(key.root, key.thread);
-  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, target: key });
-  if (refuseSecond(key) || a().running) return;
+  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine: "claude", target: key });
+  if (refuseOff(key) || refuseSecond(key) || a().running) return;
   bound = key;
   const max = Math.min(MAX_ITERATIONS, Math.max(1, Math.round(config.max)));
   useLoop.setState({ running: true, stopRequested: false, armed: undefined });
@@ -220,7 +228,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
           if (!pass && !halted) show("failed", `\`${config.until.script}\` failed (exit ${res.code ?? "?"})`);
         } else {
           // a separate session (the reviewer's), then the worker's goes on where it was
-          const worker = a().sessionId;
+          const worker = claudeSession(a());
           const review = await send(reviewPrompt(state.iteration, prompt, a().changed), { resume: null, agent: config.until.agent, mode: "ask" });
           threadHooks.update(key.root, key.thread, () => ({ sessionId: worker }));
           halted = review.stopped || stopped() || !review.ok;
@@ -349,7 +357,7 @@ const LANE_WORDS: Record<LaneState, [string, string]> = {
 /** What a row says after its status word: the question's tool, the running tool, the latest text's first line, or why it failed. */
 export function laneActivity(l: Lane): string {
   const q = l.items.find((it): it is Extract<AgentItem, { kind: "permission" }> => it.kind === "permission" && it.state === "waiting");
-  if (q) return `wants to use ${q.tool}`;
+  if (q) return asksText(q);
   if (l.preparing && l.state === "queued") return "making its own copy";
   if (l.state === "failed") return l.error ?? "";
   if (l.state !== "working") return "";
@@ -372,7 +380,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
   if (!key) return;
   const a = () => threadHooks.get(key.root, key.thread);
   const add = (item: AgentItem) => threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, item] }));
-  if (refuseSecond(key) || a().running) return;
+  if (refuseOff(key) || refuseSecond(key) || a().running) return;
   // running from here (N4): a second Send, or a Stop, during the loads below finds the loop started
   useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
   useAgent.setState({ loopAt: key });
@@ -404,12 +412,12 @@ export async function runGraph(graph: LoopGraph, task: string) {
   const g: LoopGraph = structuredClone(graph);
   const models: Record<string, string> = {};
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
-  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, target: key });
+  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine: "claude", target: key });
   bound = key;
   const workMode = a().mode === "ask" || a().mode === "plan" ? "edit" : a().mode;
   const stopped = () => useLoop.getState().stopRequested;
   const sessions: Record<string, string> = {};
-  let home = a().sessionId;
+  let home = claudeSession(a());
   let homeSet = false;
   const notes: PromptCtx["notes"] = [];
   let written: PromptCtx["written"] = [];

@@ -11,15 +11,22 @@ import { promptParts } from "./agentAttachments.ts";
  *
  *   [[write <relpath> [turn=N]]]   an Edit: appends `// fake edit <n>` (creates the file), runs PostToolUse
  *   [[bash <cmd>]]                 asks canUseTool("Bash", {command})
+ *   [[always <cmd>]]               the same, offering a "don't ask again" rule: `fake-bash allowed always <n rules>` when taken
+ *   [[ask]]                        asks canUseTool("AskUserQuestion", FAKE_QUESTIONS): `fake-answers <JSON {answers, response}>`,
+ *                                  or `fake-answers denied: <message>`
+ *   [[form]] / [[form url]]        an MCP server's form, or its page (onElicitation): `fake-form <JSON of the answer>`
  *   [[plan]]                       asks canUseTool("ExitPlanMode", {plan}); an `interrupt` deny ends the turn
  *   [[todos]]                      TodoWrite twice (all pending → the first completed)
  *   [[verdict done|changes [turn=N]]]  `VERDICT: DONE` / `VERDICT: CHANGES\n- fix it`
  *   [[sleep <ms>]]                 waits (a stop ends it)
+ *   [[background <ms> <desc>]]     answers with a command left running in the background; it ends after ms, and Claude says
+ *                                  `fake-background ended` in an answer of its own (a stop ends it)
  *   [[where]]                      `fake-where {cwd, worktree, branch, configRoot}` (no git process: `.git` read as a file)
  *   [[settings]]                   `fake-settings {model, permissionMode, effort, instructions}` (the user's settings as sent)
  *   [[say <text>]]                 Claude's text is <text> (the arguments joined by one space)
  *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
  *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
+ *   [[next <directive>]]           obeyed on the session's next prompt instead (two of them: the next two, one each)
  *   [[fail]]                       the turn ends with an error result (`ok: false`)
  *   [[barrier <n> [ms]]]           waits until n fake turns of this process are at a barrier at once: `fake-barrier met <n>`;
  *                                  alone for ms (default 5000, at most 60000): `fake-barrier timeout <k>/<n>` (proves overlap)
@@ -44,6 +51,33 @@ import { promptParts } from "./agentAttachments.ts";
 
 export const FAKE_PLAN = "# Fake plan\n1. One\n2. Two";
 export const FAKE_COST = 0.01;
+/** Two of Claude's questions: one with previews, one that takes several answers. */
+export const FAKE_QUESTIONS = [
+  {
+    question: "Where should the filters go?", header: "Layout", multiSelect: false,
+    options: [
+      { label: "Sidebar", description: "Always in view, takes 240 px of width", preview: "+------+-----------+\n| [x]A | results   |\n| [ ]B |           |\n+------+-----------+" },
+      { label: "Top bar", description: "More room for results, filters scroll away", preview: "+------------------+\n| [x]A [ ]B        |\n+------------------+\n| results          |\n+------------------+" },
+    ],
+  },
+  {
+    question: "Which filters do you want first?", header: "Filters", multiSelect: true,
+    options: [
+      { label: "Price", description: "A range slider" },
+      { label: "Brand", description: "A list with search" },
+      { label: "Rating", description: "Four stars and up" },
+    ],
+  },
+];
+export const FAKE_FORM = {
+  type: "object",
+  properties: {
+    team: { type: "string", title: "Team", enum: ["web", "api"], enumNames: ["Web", "API"] },
+    points: { type: "integer", title: "Points", minimum: 1, maximum: 8 },
+    note: { type: "string", title: "Note" },
+  },
+  required: ["team", "points"],
+};
 
 /** Whether the fake agent is on: the variable must be exactly "1". */
 export const fakeAgentOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_AGENT === "1";
@@ -218,6 +252,9 @@ async function* run(input: string | AsyncIterable<unknown>, o: Options): AsyncGe
   }
 }
 
+/** `[[next …]]` directives waiting, by session. */
+const later = new Map<string, Directive[]>();
+
 async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenerator<SDKMessage> {
   const sessionId = o.resume ?? randomUUID();
   const cwd = o.cwd ?? process.cwd();
@@ -228,8 +265,8 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const text = (t: string) => msg({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: t }] } });
   const toolUse = (id: string, name: string, input: unknown) => msg({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] } });
   const toolResult = (id: string, isError = false) => msg({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: isError ? "error" : "ok", is_error: isError }] } });
-  const ask = async (tool: string, input: Record<string, unknown>, id: string): Promise<{ behavior: string; interrupt?: boolean }> =>
-    (await o.canUseTool?.(tool, input, { signal: signal ?? new AbortController().signal, toolUseID: id } as never)) ?? { behavior: "deny" };
+  const ask = async (tool: string, input: Record<string, unknown>, id: string, extra: Record<string, unknown> = {}): Promise<{ behavior: string; interrupt?: boolean; message?: string; updatedInput?: Record<string, unknown>; updatedPermissions?: unknown[] }> =>
+    (await o.canUseTool?.(tool, input, { signal: signal ?? new AbortController().signal, toolUseID: id, ...extra } as never)) ?? { behavior: "deny" };
 
   // `[[ranas <mode>]]`: Claude Code reports another mode than asked (auto mode not available…)
   const ranAs = parseDirectives(prompt).find((d) => d.name === "ranas")?.args[0];
@@ -238,13 +275,21 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const editsAsk = mode === "default";
   const commandsAsk = mode !== "bypassPermissions" && mode !== "auto";
   yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
+  // Claude Code's /compact: the summary's boundary, no text
+  if (/^\/compact(\s|$)/.test(prompt)) yield msg({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } });
   yield text(echoOptions(o));
   if (inline) yield text(inline);
   const turn = promptTurn(prompt);
   const step = promptStep(prompt);
   let last = "Done.";
   let failed = false;
-  for (const d of parseDirectives(prompt)) {
+  let left: { ms: number; description: string } | undefined;
+  const own = parseDirectives(prompt);
+  const waiting = later.get(sessionId) ?? [];
+  const kept = waiting.shift();
+  waiting.push(...own.filter((d) => d.name === "next" && d.args.length).map((d) => ({ name: d.args[0]!, args: d.args.slice(1) })));
+  later.set(sessionId, waiting);
+  for (const d of [...own, ...(kept ? [kept] : [])]) {
     if (signal?.aborted) throw new Error("Aborted");
     if (d.turn !== undefined && d.turn !== turn) continue;
     if (d.step !== undefined && d.step !== step) continue;
@@ -325,6 +370,24 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       const r = commandsAsk ? await ask("Bash", { command }, id) : { behavior: "allow" };
       yield toolResult(id, r.behavior !== "allow");
       yield text((last = `fake-bash ${r.behavior === "allow" ? "allowed" : "denied"}`));
+    } else if (d.name === "always") {
+      const command = d.args.join(" ");
+      const id = `fake-${randomUUID()}`;
+      yield toolUse(id, "Bash", { command });
+      const suggestions = [{ type: "addRules", behavior: "allow", destination: "localSettings", rules: [{ toolName: "Bash", ruleContent: `${d.args[0]}:*` }] }];
+      const r = await ask("Bash", { command }, id, { suggestions });
+      yield toolResult(id, r.behavior !== "allow");
+      yield text((last = r.behavior === "allow" ? `fake-bash allowed${r.updatedPermissions ? ` always ${r.updatedPermissions.length}` : ""}` : `fake-bash denied: ${r.message}`));
+    } else if (d.name === "ask") {
+      const id = `fake-${randomUUID()}`;
+      yield toolUse(id, "AskUserQuestion", { questions: FAKE_QUESTIONS });
+      const r = await ask("AskUserQuestion", { questions: FAKE_QUESTIONS }, id);
+      yield toolResult(id, r.behavior !== "allow");
+      yield text((last = r.behavior === "allow" ? `fake-answers ${JSON.stringify({ answers: r.updatedInput?.answers, response: r.updatedInput?.response })}` : `fake-answers denied: ${r.message}`));
+    } else if (d.name === "form") {
+      const request = d.args[0] === "url" ? { serverName: "tracker", message: "Sign in to Tracker to go on", mode: "url" as const, url: "https://example.com/sign-in" } : { serverName: "tracker", message: "A few details for the new ticket", mode: "form" as const, requestedSchema: FAKE_FORM };
+      const r = await o.onElicitation?.(request, { signal: signal ?? new AbortController().signal, requestId: randomUUID() });
+      yield text((last = `fake-form ${JSON.stringify(r)}`));
     } else if (d.name === "shput") {
       const rel = d.args[0] ?? "";
       const command = `printf '%s\\n' ${JSON.stringify(d.args.slice(1).join(" "))} > ${rel}`;
@@ -376,10 +439,15 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       yield text((last = await barrier(n, ms, signal)));
     } else if (d.name === "stamp") {
       yield text((last = `fake-stamp ${JSON.stringify({ start: t0, now: Date.now(), active })}`));
+    } else if (d.name === "background") {
+      left = { ms: Math.min(Number(d.args[0]) || 0, 60_000), description: d.args.slice(1).join(" ") };
     } else if (d.name === "sleep") {
       await sleep(Math.min(Number(d.args[0]) || 0, 60_000), signal);
     }
   }
+  const bg = left;
+  const tasks = (list: string[]) => msg({ type: "system", subtype: "background_tasks_changed", tasks: list.map((description) => ({ task_id: "fake", task_type: "local_bash", description })), uuid: crypto.randomUUID(), session_id: "fake" });
+  if (bg) yield tasks([bg.description]);
   if (failed) {
     yield msg({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["fake failure"], num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: {}, modelUsage: {}, permission_denials: [] });
     return;
@@ -387,6 +455,11 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   // a plan's rate-limit notice, as a subscription login gets them
   yield msg({ type: "rate_limit_event", rate_limit_info: { status: "allowed", rateLimitType: "five_hour", utilization: FAKE_LIMITS.session / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, uuid: crypto.randomUUID(), session_id: "fake" });
   yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
+  if (!bg) return;
+  await sleep(bg.ms, signal);
+  yield tasks([]);
+  yield text((last = "fake-background ended"));
+  yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST * 2, duration_ms: 1000, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
 }
 
 /** What a fake turn reports it used (its result's `usage`). */

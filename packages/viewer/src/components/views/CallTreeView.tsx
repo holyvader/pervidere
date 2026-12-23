@@ -83,7 +83,6 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const [picked, setRoot] = useState<string>();
   // a file's view (design: per-file views): the tree starts at the file (each declaration that calls),
   // or at its one declaration when the file has nothing else that calls (so Callers works there too);
@@ -343,7 +342,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   };
   const nameEl = (id: string, member?: string) => {
     const n = snapshot.nodes[id];
-    const change = diffOverlay ? changeOf(snapshot, id) : undefined;
+    const change = changeOf(snapshot, id);
     return (
       <>
         <span className="pv-calls__name" data-change={change}>
@@ -625,7 +624,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             const n = snapshot.nodes[row.id];
             const query = n?.queries?.find((q) => q.kind === "query" && q.key);
             const mutation = n?.queries?.some((q) => q.kind === "mutation");
-            const change = diffOverlay ? changeOf(snapshot, row.id) : undefined;
+            const change = changeOf(snapshot, row.id);
             const file = n?.filePath.split("/").pop();
             // a file's declaration (the tree's first level): written as it is declared
             const decl = isFile && f.depth === 0 && row.id !== rootNode.id;

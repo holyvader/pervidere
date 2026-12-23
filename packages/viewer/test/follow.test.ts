@@ -121,7 +121,6 @@ describe("Claude's changes (a session diff on the working tree)", () => {
     useExplorer.getState().setSnapshot(snap(["src/App.tsx", "src/Old.tsx", "src/Card.tsx"]), "s.json");
     useExplorer.getState().addNodes(["src/App.tsx"]);
     place();
-    useExplorer.setState({ diffOverlay: true });
     const next = snap(["src/App.tsx", "src/Old.tsx", "src/Card.tsx"]);
     next.diff = { session: { at: "t" }, nodes: { "src/Card.tsx": "changed" } } as unknown as Snapshot["diff"];
     useExplorer.getState().followSnapshot(next, "s.json", ["src/Card.tsx"]);

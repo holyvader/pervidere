@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Snapshot } from "@pervidere/schema";
+import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
+import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
+import { areaMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { contractsCommands } from "../src/lib/commands.ts";
+import { contractViews, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
+import { askText, countLine, evidence, explain, folderViews, headline, totals } from "../src/lib/contractsView.ts";
+import { useTests } from "../src/lib/tests.ts";
+import { isSpaceView, useExplorer } from "../src/store.ts";
+
+/* The Contracts view's pure parts, what Check all runs, and every menu's entries (CLAUDE.md). */
+
+const T = "src/pay/pay.test.ts";
+const linked = (title: string, file = T): LinkedTest => ({ id: testId(file, [title]), file, titles: [title], line: 5 });
+const line = (id: string, over: Partial<CheckedLine> = {}): CheckedLine => ({ id, section: "requires", text: `${id} text`, line: 3, endLine: 3, tests: [], ...over });
+const folder = (dir: string, lines: CheckedLine[], over: Partial<ContractFolder> = {}): ContractFolder => ({ dir, files: [{ file: `${dir ? `${dir}/` : ""}.contracts/c.md`, title: "C", lines }], concepts: [], skills: [], exempt: [], ...over });
+const breaks = { from: "src/ui/a.ts", line: 2, to: "src/pay/ledger.ts" };
+const info: ContractsInfo = {
+  root: "/p",
+  scanned: 3,
+  problems: [],
+  changedAt: { [T]: 1000 },
+  folders: [
+    folder("", [line("APP-R1", { section: "rules", checks: [{ kind: "never", targets: ["react"] }], imports: { seen: 4, violations: [] } })]),
+    folder("src/pay", [
+      line("PAY-1", { tests: [linked("PAY-1 a")] }),
+      line("PAY-2", { tests: [linked("PAY-2 b")], steps: ["When twice", "Then once"], section: "scenario" }),
+      line("PAY-3"),
+      line("PAY-A1", { section: "assumes", because: "they say so" }),
+      line("PAY-R1", { section: "rules", checks: [{ kind: "outside", files: ["s.ts"] }], imports: { seen: 2, violations: [breaks] } }),
+    ]),
+    folder("src/rep", [], { exempt: [{ id: "APP-R1", reason: "old", file: "x", line: 1 }] }),
+  ],
+};
+const res = (title: string, status: TestResult["status"], at = 2000): TestResult => ({ id: testId(T, [title]), file: T, titles: [title], status, run: "r", at, ...(status === "failed" ? { errors: [{ message: "2 charges", frames: [] }] } : {}) });
+const results = (...r: TestResult[]) => ({ results: Object.fromEntries(r.map((x) => [x.id, x])), fileResults: {} });
+const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String((e as { label: unknown }).label)));
+const pkg = { dir: "", runner: "bun" as const, evidence: [], state: "ready" as const, can: { run: true, debug: false, coverage: true, branches: false, live: false }, manager: "bun" as const };
+
+let was: ReturnType<typeof useExplorer.getState>;
+beforeEach(() => {
+  was = useExplorer.getState();
+  useExplorer.setState({ snapshot: { rootDir: "/p", nodes: {}, edges: [] } as unknown as Snapshot });
+  useContracts.setState({ root: "/p", info, folder: undefined, picked: undefined, checking: undefined });
+  useTests.setState({ ...results(res("PAY-1 a", "passed"), res("PAY-2 b", "failed")), run: undefined, done: {}, info: { root: "/p", packages: [pkg], files: [{ file: T, package: "", tests: 2, nodes: [], sources: [] }], links: {} } as TestsInfo });
+});
+afterEach(() => {
+  useExplorer.getState().leavePluginSpace(false);
+  useExplorer.setState({ snapshot: was.snapshot });
+  useContracts.setState({ root: undefined, info: undefined });
+  useTests.setState({ results: {}, fileResults: {}, info: undefined, run: undefined });
+});
+
+describe("the view", () => {
+  test("a folder's lines, counts and headline; never a score", () => {
+    const [root, pay, rep] = folderViews(info, results(res("PAY-1 a", "passed"), res("PAY-2 b", "failed")));
+    expect(pay!.files[0]!.lines.map((l) => l.state)).toEqual(["tested", "broken", "noproof", "assumed", "broken"]);
+    expect(countLine(pay!.counts)).toBe("2 broken · 1 no proof · 1 assumed · 1 tested");
+    expect(headline(pay!.counts)).toEqual({ state: "broken", text: "2 broken" });
+    expect(headline(root!.counts)).toEqual({ state: "tested", text: "1 OK" });
+    expect(headline(rep!.counts)).toBeUndefined();
+    // what comes down from above shows, and isn't counted twice
+    expect(pay!.inherited.map((l) => [l.line.id, l.from, l.state])).toEqual([["APP-R1", "", "checked"]]);
+    expect(rep!.inherited.map((l) => [l.state, l.exempt])).toEqual([["exempt", "old"]]);
+    expect(countLine(totals([root!, pay!, rep!]))).toBe("2 broken · 1 no proof · 1 assumed · 1 tested · 1 checked");
+  });
+
+  test("a pass older than the code is out of date, a failure stays broken", () => {
+    const states = (at: number) => folderViews(info, results(res("PAY-1 a", "passed", at), res("PAY-2 b", "failed", at)))[1]!.files[0]!.lines.slice(0, 2).map((l) => l.state);
+    expect(states(900)).toEqual(["outdated", "broken"]);
+    const old = folderViews(info, results(res("PAY-2 b", "failed", 900)))[1]!.files[0]!.lines[1]!;
+    expect(evidence(old)).toBe("1 test failed before the last change");
+    expect(explain(old)).toContain("run it again");
+  });
+
+  test("the words beside a line", () => {
+    const [one, two, three, trust, rule] = contractViews()[1]!.files[0]!.lines;
+    expect([one, two, three, trust, rule].map((l) => evidence(l!))).toEqual(["1 test", "1 test failed", "No test yet", "Because they say so", "1 import breaks it"]);
+    expect(explain(three!)).toContain("its name starts with PAY-3");
+    expect(askText(two!)).toBe(["This is broken. Please fix the code, not the contract or its test.", "PAY-2 PAY-2 text", "When twice", "Then once", `Test ${T} fails: 2 charges`, "Contract: src/pay/.contracts/c.md, line 3"].join("\n"));
+    expect(askText(three!)).toStartWith("Please write a test for this. Start the test's name with PAY-3.");
+    expect(askText(rule!)).toContain("src/ui/a.ts:2 imports src/pay/ledger.ts");
+  });
+});
+
+test("what is run: a line's tests by id, everything by file, end-to-end only from its own line", () => {
+  const E = "e2e/pay.spec.ts";
+  useTests.setState((s) => ({ info: { ...s.info!, packages: [pkg, { ...pkg, runner: "playwright" as const }], files: [...s.info!.files, { file: E, package: "", tests: 1, nodes: [], sources: [], e2e: true as const }] } }));
+  const lines = [{ line: line("PAY-1", { tests: [linked("PAY-1 a"), linked("PAY-1 e", E)] }) }];
+  expect(scopesFor(lines, true)).toEqual([{ package: "", files: [T] }]);
+  expect(scopesFor(lines, false)).toEqual([
+    { package: "", tests: [testId(T, ["PAY-1 a"])] },
+    { package: "", e2e: true, tests: [testId(E, ["PAY-1 e"])] },
+  ]);
+});
+
+test("the status bar's item opens the first broken line", () => {
+  showBroken();
+  expect(isSpaceView("contracts")).toBe(true);
+  expect(useExplorer.getState().pluginSpace?.view).toBe("contracts");
+  expect(useContracts.getState()).toMatchObject({ folder: "src/pay", picked: "src/pay/.contracts/c.md#PAY-2" });
+});
+
+describe("menus", () => {
+  const view = (i: number) => contractViews()[1]!.files[0]!.lines[i]!;
+  test("a line: open, run, record, copy, ask", () => {
+    expect(labels(lineMenu(view(0)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy"]);
+    expect(labels(lineMenu(view(1)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to fix"]);
+    expect(labels(lineMenu(view(2)))).toEqual(["Open in the contract", "|", "Copy", "|", "Ask Claude to write the test"]);
+    expect(labels(lineMenu(view(4)))).toContain("Record as known");
+    // a rule from above also leads to its own folder
+    expect(labels(lineMenu(contractViews()[1]!.inherited[0]!))).toContain("Show in Whole project");
+  });
+  test("a folder, the empty space, a test, an import, a note, a problem", () => {
+    expect(labels(folderMenu(contractViews()[1]!))).toEqual(["Show contract", "Open c.md", "|", "Run its tests", "|", "Copy"]);
+    expect(labels(areaMenu())).toEqual(["Show Contracts", "|", "Check all", "Read the contracts again"]);
+    useExplorer.getState().enterPluginSpace("contracts");
+    expect(labels(areaMenu())).toEqual(["Check all", "Read the contracts again"]);
+    expect(labels(testMenu(view(1).proof.tests[0]!))).toEqual(["Open test", "Show in Tests", "|", "Copy", "Copy the message"]);
+    expect(labels(violationMenu(breaks))).toEqual(["Open the import", "|", "Copy"]);
+    expect(labels(noteMenu({ name: "n", file: "a.md" }))).toEqual(["Open", "|", "Copy"]);
+    expect(labels(problemMenu({ file: "a.md", line: 1, message: "m" }))).toEqual(["Open in the contract", "|", "Copy the message", "Copy"]);
+  });
+  test("the Files tree: a folder's contract, or a first one; not inside .contracts", () => {
+    expect(labels(folderContractEntry("src/pay"))).toEqual(["Show contract"]);
+    expect(labels(folderContractEntry("src/ui"))).toEqual(["New contract"]);
+    expect(folderContractEntry("src/pay/.contracts")).toEqual([]);
+  });
+  test("the palette", () => {
+    expect(contractsCommands().map((c) => c.id)).toEqual(["contracts.show", "contracts.checkAll"]);
+  });
+});

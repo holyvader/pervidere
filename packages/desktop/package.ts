@@ -7,8 +7,9 @@
  */
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { archiveName } from "../scanner/src/appUpdate.ts";
 
 const here = import.meta.dir;
 const binaries = join(here, "binaries");
@@ -43,7 +44,7 @@ const [appDir] = await packager({
   asar: true,
   overwrite: true,
   prune: false,
-  // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data) and package.json go into the app
+  // only main.cjs, menu.cjs (the menu bar), legacy.cjs (the old app's data), update.cjs (replacing the app) and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/menu\.d\.cts$/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading")],
 });
@@ -54,16 +55,23 @@ const resources = join(app, "Contents/Resources");
 for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
 
+// what the app downloads to update itself (scanner/src/appUpdate.ts, the same name): ditto keeps the
+// frameworks' links and the signatures
+const zip = join(out, archiveName(version, arch));
+execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip], { stdio: "inherit" });
+
 // the .dmg (appdmg): its window's artwork (dmg/background.html, rendered by
 // dmg/render.ts; the @2x image next to it makes it sharp on Retina), Finder's icons placed at the
 // ends of its arrow, the app's icon as the volume's
 // (its CLI under Node: its macos-alias addon finds CoreFoundation in Node's process, not in Bun's)
 const dmg = join(out, `Pervidere_${version}_${arch}.dmg`);
 const spec = join(out, "dmg.json");
+// Keep the artwork path stable. Give Finder a distinct volume for each release
+// so an older mounted installer doesn't share the new release's volume name.
 writeFileSync(
   spec,
   JSON.stringify({
-    title: name,
+    title: `${name} ${version}`,
     icon: join(here, "icons/icon.icns"),
     background: join(here, "dmg/background.png"),
     "icon-size": 128,
@@ -76,6 +84,30 @@ writeFileSync(
   }),
 );
 execFileSync("node", [join(here, "node_modules/appdmg/bin/appdmg.js"), spec, dmg], { stdio: "inherit" });
+
+// Inspect the converted image, not just the input PNGs. appdmg combines the
+// Retina pair into a TIFF and ds-store writes a Finder alias in the icvp record.
+const mount = join(stage, "verify-dmg");
+mkdirSync(mount);
+execFileSync("hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, dmg]);
+try {
+  const background = join(mount, ".background", "background.tiff");
+  const metadata = readFileSync(join(mount, ".DS_Store"));
+  const hasField = (value: string) =>
+    metadata.includes(value) || metadata.includes(Buffer.from(value, "utf16le").swap16());
+  if (!hasField("backgroundImageAlias") || !hasField("background.tiff")) {
+    throw new Error("Installer is missing Finder's background.tiff alias");
+  }
+  execFileSync("sips", ["-s", "format", "png", background, "--out", join(stage, "decoded.png")]);
+  const decoded = readFileSync(join(stage, "decoded.png"));
+  const width = decoded.readUInt32BE(16);
+  const height = decoded.readUInt32BE(20);
+  if (!((width === 660 && height === 400) || (width === 1320 && height === 800))) {
+    throw new Error(`Unexpected installer background size: ${width} × ${height}`);
+  }
+} finally {
+  execFileSync("hdiutil", ["detach", mount]);
+}
 rmSync(spec, { force: true });
 rmSync(stage, { recursive: true, force: true });
-console.log(`\n${app}\n${dmg}`);
+console.log(`\n${app}\n${zip}\n${dmg}`);

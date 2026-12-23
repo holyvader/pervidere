@@ -11,6 +11,165 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.11
+- New: Search tickets in Jira and Linear
+  Type a ticket number, paste its link or use words from it. Every ticket is searched, done ones too, and Enter opens the first one found.
+  Jira and Linear changed, so allow them again in Settings › Plugins after this update.
+- New: Ticket numbers in the chat are links
+  They open in the app while the Jira or Linear plugin is on, else in your browser. Right-click has Open in browser either way.
+  If the plugin never connected, paste one link per project in Settings › Project › Ticket links.
+
+## 0.8.10
+- Fixed: Live preview's page stays where you scrolled it
+  It jumped back to the selected component whenever a file in the project changed, and to a component's first copy when you picked another one.
+  A click in the page also keeps the keyboard there while a file is still opening in the editor, so Space, Page Down and the arrows scroll the page.
+
+## 0.8.9
+- Better: The row over the message box shows exactly what Claude gets with your message
+  Lines selected in the code, else what the details show, else the open file. A file picked in the project tree now goes along even when it isn't on the diagram.
+  Press × to leave it out: it stays out until you pick something else.
+- Fixed: A message sent while Claude works keeps the selection and files it was written with
+- Better: A clear status when Claude has answered but a command it started still runs
+  It names the command and has Stop it, instead of "Working…". Your next message goes at once and ends the command.
+- Fixed: A bare "!1210" in an answer no longer links to a merge request of the wrong repository
+  Claude is asked to write merge and pull requests with their full address, and those are links.
+- Better: "Claude changed N files" no longer sticks above the message box
+  Each answer still lists its files, and the Changes panel has them all.
+
+## 0.8.8
+- Better: Opening a project no longer covers your work
+  What is being read is a short line with a thin bar at the right end of the status bar. Click it for the steps and Cancel.
+- New: A branch's pull or merge request number, with its page behind it
+  Beside the branch in the top bar, and at the right edge of every worktree in Projects. Right-click for more.
+  The numbers come from your gh or glab login.
+
+## 0.8.7
+- New: Claude asks with choices you can press
+  Pick one or several, see an option's preview, add your own answer, or just type in the message box. Works in lite mode too.
+  Your answers stay in the conversation. Skip lets Claude go on with its best guess.
+- New: "Always in this project" and "say what to do instead" when Claude asks to run something
+  The card shows the exact rule it adds, and a refusal can tell Claude what you want.
+- New: Connected tools (MCP servers) can ask you for details or to open a page
+  Before, those requests were refused without a word.
+- New: A notification when Claude waits for you and Pervidere is in the background
+  Press it to open that conversation. The Dock icon bounces too. Turn it off in Settings › Assistants.
+- Better: Reloading the window no longer stops Claude
+  A question that waits is still there, and a turn that works goes on.
+
+## 0.8.6
+- Better: Pervidere no longer puts an .explorer folder in your projects
+  What it remembers about a project to open it faster now lives in your system's cache folder.
+  The old folder goes the next time you open the project; if it holds anything besides that cache, those files stay.
+
+## 0.8.4
+- New: Claude's built-in commands work in the chat
+  Type / to see them above your skills: /clear, /compact, /context, /usage, /model, /resume and more.
+  /clear starts a new conversation at once and keeps the old one in History.
+- Better: Search, Usages and Problems have colours
+  The lines found are coloured like in the editor, and file names, icons, folders and counts stand apart.
+  Scripts and Tests got some colour too.
+- Fixed: The shortcuts on an empty editor, diagram and preview are centred under the logo
+- Better: The bar with Claude's changes is gone, and changes are always marked
+  The diagram, the trees and Details always show what was added, changed or removed, so there is no Off any more.
+  The diagram has an Outline picker like Live preview's: "Changed + diff" shows the changed lines on hover.
+  "What it affects" is gone too.
+
+## 0.8.3
+- New: The loading icon is the Pervidere logo drawing itself
+  Small ones write the P as one line. Big ones, as on the start screen, build the whole logo piece by piece.
+  With reduced motion on in your system's settings, it stands still.
+- Better: New messages, steps and cards fade in as they land in the Claude chat
+  What was already there stays still when you open the chat or switch threads.
+- Fixed: Claude opens at start when it shares the right sidebar with Details
+  It showed only a loading icon until you switched to lite mode and back.
+  The Claude button and Close also put it away there, and a check that gets no answer now offers Look again.
+
+## 0.8.2
+- Better: Updating the app no longer asks for your keychain password
+  Your saved Jira and Linear sign-ins are handed to the new version during the update.
+  macOS still asks once after you install a version by hand, and after updating from 0.8.1 or older.
+
+## 0.8.1
+- Fixed: Claude finds your command line tools in the desktop app
+  Its commands, hooks and MCP servers get the same PATH as your terminal (Homebrew, nvm, Volta, Bun).
+  The same goes for commit messages written by Claude.
+
+## 0.8.0
+- New: The desktop app updates itself
+  It checks for a new version at start and once a day, and shows it in the status bar with what changed.
+  Install and restart downloads it, checks it and opens the new version. Unsaved files are asked about first.
+  Settings, Updates turns the check off. Pervidere, Check for Updates… checks right away.
+
+## 0.7.1
+- Fixed: Codex follows the selected mode when you continue a conversation
+  Review the latest file changes and the working directory of commands before approving them.
+  Answer Codex questions in the conversation. PDF attachments are identified by their saved path.
+  The model picker loads all pages, interrupted turns show as stopped and unresponsive sessions time out.
+
+## 0.7.0
+- New: Tabs, buttons and messages take the shape of the Pervidere logo, in every theme
+  The selected tab has one corner cut at the logo's angle. Switches, dialogs, message bubbles and the Claude box match it.
+  The view you're in, Send and Claude's avatar are hexagons. The diagram's cards keep their shapes.
+- Better: The Pervidere themes use the new logo's greens
+  In dark, the toolbar, panels and code are easier to tell apart.
+  Settings, Appearance has three new colours for your own themes: the selected tab's two edges and the fill.
+
+## 0.6.5
+- Better: Plan usage is a bold ring, with the cost and exact reset times in its dropdown
+  The ring has no number and fills with the theme's accent. A limit that has reset since Claude's last turn says when.
+- Fixed: The selected tab stands out in every theme
+  Details, Claude and the bottom panel's tabs get the accent's tint; every tab strip has a thicker line on top.
+- Fixed: The Ask Claude box: a centred placeholder, and a click on its icon starts typing
+  "Not sending the selection" is gone: a selection you leave out simply disappears from the message box.
+
+## 0.6.4
+- Fixed: The macOS installer could open without the logo, arrow or instructions
+  Each release mounts under a distinct volume name and uses a stable background path.
+
+## 0.6.3
+- Better: The macOS installer uses the same logo as the app and a clearer drag arrow
+  Each release uses a distinct background filename for the Finder window.
+
+## 0.6.2
+- Better: Pervidere has a new green P icon
+  Look for the same mark in the IDE, browser tab, Dock and macOS installer.
+
+## 0.6.1
+- Fixed: Saving and switching files keeps your edits with the right document
+  Review disk changes before overwriting, recover local drafts and choose what to save when closing.
+  Moving tabs keeps undo history, selections and scroll positions. Saves preserve CRLF line endings.
+  Move Statement keeps commas in place. Narrow editor groups, terminal focus and shortcuts are easier to use.
+
+## 0.6.0
+- New: Claude, Codex and Gemini work to your contracts
+  Your message takes along the contract of the folder it's about, and only that one. After a turn that changed files, the app checks the import rules and runs the linked tests. What the turn broke goes back to the assistant, up to three times.
+  Before it runs tests, the app asks you, once or for the whole project. Settings, Assistants has both switches.
+  When an assistant edits a contract, the old version counts until you accept the new one. You can also put it back.
+
+## 0.5.0
+- New: Contracts, what each folder must do in business words, with proof beside every line
+  Write “a payment can be processed only if…” in a folder's .contracts folder. A test proves a line when its name starts with the line's ID, and rules about imports are checked for you.
+  The Contracts view in the left bar shows what is broken, tested, assumed or has no proof yet. Rules from the folders above hold too.
+  Right-click a folder in the Explorer and choose New contract to start.
+
+## 0.4.0
+- New: Claude is a plugin you can turn off, and Codex and Gemini join it
+  Settings › Plugins has all three. Claude starts on; Codex and Gemini use the codex and gemini tools on your computer. With more than one on, pick who answers under the message box.
+  Turn them all off and the panel, the Ask menus, the commands and the status bar entry go away. Your conversations are kept.
+  Flows, agents and skills stay with Claude. Gemini needs an API key or a company licence: Google ended personal accounts in its tool.
+
+## 0.3.1
+- New: Lite mode for Claude, with only a message box floating over your work
+  Press Lite in the Claude panel. What's said shows in bubbles that fade, three at most; a question and the last answer stay until you close them.
+  The box shrinks to a small pill when you're not using it, and stays full size while Claude works or waits for you.
+  Open the full conversation, in the box, goes back to the panel.
+
+## 0.3.0
+- Better: The Claude panel looks like a conversation, with chat bubbles and more room
+  Everything Claude ran for a message folds into one line, and the changed files are one card grouped by folder, with Review.
+  A pull or merge request Claude opened gets its own card. Messages you write while it works wait as dashed bubbles.
+  Claude is also asked to write shorter answers.
+
 ## 0.2.1
 - Fixed: Changing the Claude panel's width no longer lags in a long conversation
   The edge follows the pointer smoothly, and the same goes for Details and any other view in the right sidebar.

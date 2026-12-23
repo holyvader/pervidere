@@ -152,6 +152,7 @@ export function TestsSidePanel() {
               type="button"
               className="pv-tests__chip"
               data-st={st}
+              data-some={(st === "skipped" ? counts.skipped + counts.todo : counts[st]) > 0 || undefined}
               data-menu=""
               aria-pressed={filter.status === st}
               onClick={() => setTestsFilter({ ...filter, ...(filter.status === st ? { status: undefined } : { status: st }) })}

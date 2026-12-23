@@ -1,3 +1,4 @@
+import { keyHint } from "../../lib/keymap.ts";
 import { CANVAS_ADD } from "../../lib/features.ts";
 import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
@@ -99,8 +100,8 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
         </StatusText>
       </StatusSlot>
       <ToolsSlot>
-        <ToolIcon label="Undo a diagram change (⌘Z)" icon={<IconUndo />} onClick={undo} disabled={!canUndo} />
-        <ToolIcon label="Redo (⇧⌘Z)" icon={<IconRedo />} onClick={redo} disabled={!canRedo} />
+        <ToolIcon label={`Undo a diagram change (${keyHint("undo")})`} icon={<IconUndo />} onClick={undo} disabled={!canUndo} />
+        <ToolIcon label={`Redo a diagram change (${keyHint("redo")})`} icon={<IconRedo />} onClick={redo} disabled={!canRedo} />
         <Divider />
         <ToolIcon label="Zoom out" icon={<IconMinus />} onClick={() => void flow.zoomOut({ duration: glide() })} />
         <ZoomPercent />
@@ -113,8 +114,8 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
         <RelationFilters />
       </ToolsSlot>
       <StatusSlot side="right">
-        <StatusIcon label="Back: the previously selected element (⌘ [)" icon={<IconBack />} onClick={goBack} disabled={!canBack} />
-        <StatusIcon label="Forward: the next selected element (⌘ ])" icon={<IconForward />} onClick={goForward} disabled={!canForward} />
+        <StatusIcon label={`Back to the previous element (${keyHint("back")})`} icon={<IconBack />} onClick={goBack} disabled={!canBack} />
+        <StatusIcon label={`Forward to the next element (${keyHint("forward")})`} icon={<IconForward />} onClick={goForward} disabled={!canForward} />
         <StatusKeys
           area="diagram"
           title="Diagram keys"

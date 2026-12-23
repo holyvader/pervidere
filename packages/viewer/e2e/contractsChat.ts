@@ -1,0 +1,237 @@
+/**
+ * Headless end-to-end test of contracts in the AI chat (lib/contractsGuard.ts), with the fake agent and
+ * the sample shop's real tests (packages/fixtures/contracts-app): what goes with a message, the check
+ * after a turn, failures sent back, the limit of rounds, a contract the AI edits, Stop, Codex, lite mode.
+ * Self-contained: a copy of the fixture in a temp folder and its own dev server on PORT (default 5255).
+ * It has two parts that don't need each other: PART=1 or PART=2 runs one, so both can run at once on two PORTs.
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/contractsChat.ts [outDir]
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5255);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+const part = process.env.PART;
+const t0 = Date.now();
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-contracts-chat-")));
+const proj = join(tmp, "sample-shop");
+cpSync(join(repo, "packages/fixtures/contracts-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+writeFileSync(join(proj, ".gitignore"), ".explorer/\nnode_modules/\n");
+const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+git("init", "-q");
+git("add", "-A");
+git("commit", "-qm", "init");
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: "ignore" });
+process.on("exit", () => {
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+for (let i = 0; i < 150; i++) {
+  if (await fetch(`${url}api/snapshots`).then((r) => r.ok, () => false)) break;
+  await Bun.sleep(200);
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.setDefaultTimeout(10_000);
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && !/^Failed to load resource/.test(m.text()) && errors.push(m.text()));
+const bad: string[] = [];
+page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+let failures = 0;
+const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${((Date.now() - t0) / 1000).toFixed(0)}s ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+
+
+const menu = page.locator("[role=menu]").last();
+async function labels(): Promise<string[]> {
+  await menu.waitFor({ timeout: 4000 }).catch(() => {});
+  const all = await menu.locator("[role=menuitem]").allInnerTexts();
+  await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"), null, { timeout: 1000 }).catch(() => {});
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  return all.map((l) => l.split("\n")[0]!.trim());
+}
+const has = (l: string[], ...want: string[]) => want.every((w) => l.some((x) => x.startsWith(w)));
+
+const prompts: string[] = [];
+page.on("request", (r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/agent" && prompts.push(r.postDataJSON().prompt));
+const agent = <T>(fn: string) => page.evaluate(`(${fn})(window.__pvAgent)`) as Promise<T>;
+const idle = () => page.waitForFunction(() => !(window as any).__pvAgent.getState().running, null, { timeout: 40_000 });
+const checks = () => agent<{ round: number; broken: { id: string; why: string[] }[]; sent?: boolean; edits?: { file: string; state: string }[]; unrun?: { why: string }; tests: number; testFiles?: unknown[] }[]>("(a) => { const i = a.getState().items; return i.slice(i.findLastIndex((x) => x.kind === 'user')).filter((x) => x.kind === 'contracts'); }");
+/** Sends a message and waits for everything it starts to end (`wait: false`: only sends it). */
+async function send(text: string, wait = true) {
+  prompts.length = 0;
+  await page.locator("[data-ai-panel] textarea, [data-claude-lite] textarea").first().fill(text);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => (window as any).__pvAgent.getState().running, null, { timeout: 5000 });
+  if (wait) await idle();
+}
+const fresh = async () => {
+  git("checkout", "-q", ".");
+  git("clean", "-fdq");
+  await agent("(a) => a.getState().reset()");
+};
+const SERVICE = "src/payments/payment-service.ts";
+const guardLine = readFileSync(join(proj, SERVICE), "utf8").split("\n").findIndex((l) => l.includes("if (running) return running")) + 1;
+const breakIt = `[[setline ${SERVICE} ${guardLine} if (false) return running!;]]`;
+const fixIt = `[[next setline ${SERVICE} ${guardLine} if (running) return running;]]`;
+let c: Awaited<ReturnType<typeof checks>>;
+const card = page.locator("[data-contracts]");
+
+try {
+  if (part === "2") await page.addInitScript((root) => localStorage.setItem("pervidere.contractsRunTests", JSON.stringify({ [root]: true })), proj);
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent && (window as any).__pvContracts?.store.getState().info, null, { timeout: 30_000 });
+  await agent("(a) => { a.getState().setMode('edit'); a.getState().setOpen(true); }");
+  await page.locator("[data-ai-panel] textarea").waitFor();
+
+  if (part !== "2") {
+  // ── a message with nothing changed ──
+  await send("What do the payments do? [[say They charge]]");
+  check(prompts[0]!.includes("PAY-11") && prompts[0]!.includes("APP-R1") && !/\bORD-\d+ /.test(prompts[0]!.replace(/order ORD-7|for ORD-7/g, "")), "the message carries payments' contract and the project's rules, not orders'");
+  check(await page.locator("[data-contracts-sent]").getByText(/With the contract of src\/payments: \d+ lines/).isVisible(), "and the conversation says so");
+  check((await checks()).length === 0, "a turn that changed nothing isn't checked");
+  await page.locator("[data-contracts-sent]").click({ button: "right" });
+  check(has(await labels(), "Show the contract of src/payments", "Copy"), "right-click on what was sent");
+  await send("And the payments again?");
+  check(!prompts[0]!.includes("PAY-11"), "the same contract isn't sent twice in a session");
+
+  // ── broken, sent back, fixed ──
+  await send(`Retry slow payments ${breakIt} ${fixIt}`, false);
+  const ask = page.locator("[data-permission=waiting]");
+  await ask.waitFor({ timeout: 15_000 });
+  check(/Run \d+ tests to check the contracts\?/.test(await ask.innerText()) && (await ask.innerText()).includes("payment-service.test.ts"), "it asks before running tests, naming the files");
+  await shot("01-ask");
+  await ask.click({ button: "right" });
+  check(has(await labels(), "Run them", "Always allow in this project", "Not now"), "right-click on that question");
+  await ask.getByRole("button", { name: "Always in this project" }).click();
+  await idle();
+  c = await checks();
+  check(c.length === 2 && c[0]!.broken.map((b) => b.id).join() === "PAY-2,PAY-11" && !!c[0]!.sent, `the check finds PAY-2 and PAY-11 broken (${JSON.stringify(c.map((x) => x.broken.map((b) => b.id)))})`);
+  check(prompts.length === 2 && prompts[1]!.includes("PAY-11 The customer clicks Pay twice") && prompts[1]!.includes("Then the customer is charged 250 PLN once") && /payment-service\.test\.ts:\d+ fails/.test(prompts[1]!), "the scenario and the failing line go back");
+  check(c[1]!.broken.length === 0 && c[1]!.tests > 5, "round 2: nothing is broken any more");
+  await card.last().scrollIntoViewIfNeeded();
+  await shot("02-fixed");
+  await card.first().scrollIntoViewIfNeeded();
+  await shot("03-broken");
+  await card.first().locator("[data-finding=PAY-11]").click({ button: "right" });
+  check(has(await labels(), "Show in Contracts", "Open in the contract", "Copy", "Ask Claude to fix"), "right-click on a broken line");
+  await card.last().focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await labels(), "Show Contracts", "Copy the check"), "⇧F10 on a check");
+
+  // ── the limit ──
+  await fresh();
+  await send(`Faster payments ${breakIt} [[next write src/a.ts]] [[next write src/b.ts]] [[next write src/c.ts]]`);
+  c = await checks();
+  check(c.length === 4 && c.filter((x) => x.sent).length === 3 && prompts.length === 4, `it stops after three rounds (${c.length} checks, ${prompts.length} prompts)`);
+  check(await card.last().getByText(/Still broken after 3 rounds/).isVisible(), "and says it is still broken");
+  await shot("04-limit");
+  await fresh();
+  await send(`Faster payments ${breakIt}`);
+  c = await checks();
+  check(c.length === 2 && !c[1]!.sent, "an answer that changes nothing isn't sent back again");
+
+  }
+  if (part !== "1") {
+  // ── the AI edits the contract, and the test ──
+  await fresh();
+  const RULES = "src/payments/.contracts/rules.md";
+  const rules = readFileSync(join(proj, RULES), "utf8");
+  await send(`Show the payments ledger in the UI [[put ${RULES} # Free for all]] [[put src/ui/Peek.tsx export { Ledger } from "../payments/ledger.ts";]]`);
+  c = await checks();
+  check(c[0]!.broken.some((b) => b.id === "PAY-R1"), "a rule taken out of the contract is still checked");
+  const edit = page.locator("[data-contract-edit=waiting]");
+  check((await edit.count()) === 1 && (await edit.innerText()).includes(RULES), "the changed contract waits for you, once");
+  await edit.scrollIntoViewIfNeeded();
+  await shot("05-edit");
+  await edit.click({ button: "right", position: { x: 12, y: 14 } });
+  check(has(await labels(), "Show the change", "Accept", "Put it back"), "right-click on a changed contract");
+  await edit.getByRole("button", { name: "Put it back" }).click();
+  await page.locator("[data-contract-edit=undone]").waitFor();
+  check(readFileSync(join(proj, RULES), "utf8") === rules, "Put it back restores the file");
+  await fresh();
+  await send(`Tidy the payments tests [[rm src/payments/payment-service.test.ts]]`);
+  c = await checks();
+  check(c[0]!.broken.some((b) => b.id === "PAY-11" && /test is gone/.test(b.why[0]!)), "a deleted test counts as broken, not as passed");
+
+  // ── Stop ──
+  await fresh();
+  writeFileSync(join(proj, "src/payments/slow.test.ts"), 'import { test } from "bun:test";\nimport "./payment-service.ts";\ntest("PAY-13 slow", async () => { await Bun.sleep(20000); }, 30000);\n');
+  for (const wait of [0, 1500]) {
+    await agent("(a) => a.getState().reset()");
+    git("checkout", "-q", SERVICE);
+    // the first time in the moment between asking for a run and hearing that it began
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/tests/run", { timeout: 20_000 });
+    await send(`Slow payments ${breakIt}`, false);
+    await asked;
+    await page.waitForTimeout(wait);
+    if (wait) await shot("06-running");
+    const at = Date.now();
+    await agent("(a) => a.getState().stop()");
+    await idle();
+    check(Date.now() - at < 5000 && (await checks()).length === 0, `Stop ends the check (${wait ? "tests running" : "tests starting"})`);
+    let runs: string[] = [];
+    const over = () => !runs.includes("running") && runs.filter((r) => r === "stopped").length === (wait ? 2 : 1);
+    for (let i = 0; !over() && i < 40; i++) {
+      runs = (await (await fetch(`${url}api/tests/state?path=${encodeURIComponent(proj)}`)).json()).runs.map((r: { status: string }) => r.status);
+      if (!over()) await Bun.sleep(200);
+    }
+    check(over(), `and its test run (${runs.join(", ")})`);
+  }
+
+  // ── read only, off, Codex, lite ──
+  await fresh();
+  await agent("(a) => a.getState().setMode('ask')");
+  await send("Explain the payments");
+  check(prompts[0]!.includes("PAY-11") && (await checks()).length === 0, "Read only: the contract goes along, nothing is checked");
+  await agent("(a) => a.getState().setMode('edit')");
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
+  await page.getByRole("listitem", { name: "Codex", exact: true }).locator("label").last().click();
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Assistants"));
+  await page.getByText("Check contracts after each turn").waitFor();
+  check(await page.getByText("Run a contract's tests without asking").isVisible(), "both settings are under Assistants");
+  await shot("07-settings");
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(false));
+  await page.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Codex" });
+  await fresh();
+  await send(`Retry slow payments ${breakIt} ${fixIt}`);
+  c = await checks();
+  check(c.length === 2 && c[0]!.broken.length === 2 && !c[1]!.broken.length && (await card.first().innerText()).includes("Sent back to Codex"), "Codex gets the same check");
+
+  await fresh();
+  await page.getByRole("button", { name: "Lite", exact: true }).click();
+  await send(`Faster payments ${breakIt}`);
+  check(await page.locator(".pv-lite [data-contracts=broken]").isVisible(), "lite mode keeps what is still broken on screen");
+  await page.waitForTimeout(500);
+  await shot("08-lite");
+  await page.locator(".pv-lite [data-contracts=broken]").click({ button: "right", position: { x: 40, y: 20 } });
+  check(has(await labels(), "Show Contracts", "Copy the check"), "right-click on it there");
+
+  }
+  check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
+  check(bad.length === 0, `no 4xx${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);
+} catch (e) {
+  failures++;
+  process.exitCode = 1;
+  console.error(`✖ crashed: ${(e as Error).message.slice(0, 1500)}`);
+  await shot("crash");
+}
+console.log(failures ? `✖ ${failures} failed in ${((Date.now() - t0) / 1000).toFixed(1)} s` : `✓ all passed in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+await browser.close();
+process.exit();

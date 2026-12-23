@@ -1,8 +1,10 @@
+import { historyField, redo } from "@codemirror/commands";
+import { readDraft, serialize } from "./editorDrafts.ts";
 import { currentKeymap } from "./keymap.ts";
 import { debugHover } from "../components/debug/valueTreeDom.ts";
 import { completionStatus } from "@codemirror/autocomplete";
 import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
-import { type EditorState, type StateEffect, type Text, Transaction } from "@codemirror/state";
+import { Compartment, type EditorState, type StateEffect, type Text, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
 import { hasCodeLanguage, isStyleFile } from "./codeFiles.ts";
@@ -55,11 +57,13 @@ export interface FileState {
   key: string;
   side: GroupSide;
   state: EditorState;
+  scroll?: StateEffect<unknown>;
 }
 /** The disk's text a file was read with, shared by both groups' states of it. */
 export interface FileBase {
   base: string;
   baseDoc: Text;
+  saving?: Promise<boolean>;
 }
 export const keyOf = (root: string, sha: string, file: string) => `${root}|${sha}|${file}`;
 /** A group's state of a file (split editor: the same file can be open in both, its text kept in step). */
@@ -77,6 +81,15 @@ export const session: {
   current?: { view: EditorView; key: string };
 } = { files: new Map(), bases: new Map(), views: new Map() };
 const files = session.files;
+export const sharedHistory = new Compartment();
+const forKey = (key: string) => {
+  const focused = session.current && files.get(session.current.key);
+  return focused?.key === key ? focused : files.get(stateKey("left", key)) ?? files.get(stateKey("right", key));
+};
+const shownIn = (f: FileState) => [...session.views].find(([, v]) => v.skey === stateKey(f.side, f.key))?.[0];
+export const documentKey = (root: string, file: string) => keyOf(root, "worktree", file);
+export const fileState = (root: string, file: string) => forKey(documentKey(root, file));
+
 
 /** Projects kept in a slot (lib/openProjects.ts): their texts are never pruned here (A1). */
 export const liveRoots = { has: (_root: string) => false };
@@ -84,7 +97,23 @@ export const liveRoots = { has: (_root: string) => false };
 // a tab closed (or another project): its state goes; a text no group has open goes too
 useCodeEditor.subscribe((s, prev) => {
   if (s.tabs === prev.tabs && s.other === prev.other && s.root === prev.root && s.side === prev.side) return;
-  for (const [k, f] of files) if (f.root !== s.root ? !liveRoots.has(f.root) : !groupAt(s, f.side)?.tabs.includes(f.file)) files.delete(k);
+  // Move the entire state before pruning the old side. When the left group closes
+  // the surviving right view becomes the left one, including its own selection.
+  for (const [k, f] of [...files]) {
+    if (f.root !== s.root) {
+      if (!liveRoots.has(f.root)) files.delete(k);
+      continue;
+    }
+    const side = f.side === "left" ? "right" : "left";
+    const target = stateKey(side, f.key);
+    if (groupAt(s, f.side)?.tabs.includes(f.file)) continue;
+    if (groupAt(s, side)?.tabs.includes(f.file) && (!files.has(target) || (prev.other && !s.other && prev.side === "left"))) {
+      const view = shownIn(f);
+      if (view) f.scroll = view.scrollSnapshot();
+      files.set(target, { ...f, side });
+    }
+    files.delete(k);
+  }
   const keys = new Set([...files.values()].map((f) => f.key));
   for (const k of session.bases.keys()) if (!keys.has(k)) session.bases.delete(k);
 });
@@ -157,8 +186,13 @@ export function runInEditor(run: Command): boolean {
 
 /** Every file with unsaved changes written. */
 export async function saveAll(): Promise<void> {
+  const { root, dirty } = useCodeEditor.getState();
+  const current = session.current && files.get(session.current.key);
   await saveCurrent();
-  for (const f of Object.keys(useCodeEditor.getState().dirty)) await saveFile(f);
+  for (const file of Object.keys(dirty)) {
+    if (useCodeEditor.getState().root !== root) return;
+    if (file !== current?.file) await saveFile(file);
+  }
 }
 
 /** Runs a caret move as its key would (nothing at the caret: nothing happens); false with no editor. */
@@ -174,82 +208,139 @@ export function runAtCaret(action: CaretAction): boolean {
   return onName(moves[action], action === "declaration")(view);
 }
 
-/**
- * ⌥⌘L / ⌥⇧F: the file reformatted as the project does it: its linter's safe fixes, then its
- * formatter (one undo step). `onSave`: no formatter configured isn't worth saying. The text typed
- * on meanwhile: left alone.
- */
+/** Change the document, even if neither group currently displays it. */
+function replaceText(f: FileState, text: string) {
+  const change = minimalChange(f.state.doc.toString(), text.replace(/\r\n/g, "\n"));
+  if (change.from === change.to && !change.insert) return;
+  const spec = { changes: change, userEvent: "input.format" };
+  const view = shownIn(f);
+  if (view) view.dispatch(spec);
+  else {
+    const tr = f.state.update(spec);
+    f.state = tr.state;
+    mirror(f, tr.changes);
+    track(f);
+  }
+}
+
+function track(f: FileState) {
+  const b = session.bases.get(f.key);
+  if (!b || f.root !== useCodeEditor.getState().root || f.state.readOnly) return;
+  markBuffer(f.file, f.state.doc.eq(b.baseDoc) ? null : f.state.doc.toString(), b.base);
+}
+
+/** Apply a formatter result only to the same open document and revision. */
+async function format(f: FileState, b: FileBase, onSave: boolean) {
+  const doc = f.state.doc;
+  const base = b.base;
+  const result = await formatWithProject(f.root, f.file, serialize(doc.toString(), base));
+  const now = forKey(f.key);
+  if (!now || session.bases.get(f.key) !== b || b.base !== base || f.root !== useCodeEditor.getState().root) return;
+  formatWarnings(f.root, f.file, result, onSave);
+  if (result.text === undefined) return;
+  if (f.state.doc === doc && now.state.doc.eq(doc)) replaceText(now, result.text);
+  else if (!onSave) return;
+  return result.text;
+}
+
 export async function reformatCurrent(onSave = false): Promise<boolean> {
   const c = session.current;
   const f = c && files.get(c.key);
-  if (!c || !f || c.view.state.readOnly) return false;
-  const doc = c.view.state.doc;
-  const text = doc.toString();
-  const r = await formatWithProject(f.root, f.file, text);
-  if (!onSave) c.view.focus();
-  formatWarnings(f.root, f.file, r, onSave);
-  if (r.text === undefined) return false;
-  if (r.text === text || session.current?.view !== c.view || !c.view.state.doc.eq(doc)) return r.text === text;
-  c.view.dispatch({ changes: minimalChange(text, r.text), annotations: [Transaction.userEvent.of("input.format")] });
-  return true;
+  const b = f && session.bases.get(f.key);
+  if (!f || !b || f.state.readOnly) return false;
+  const result = await format(f, b, onSave);
+  if (!onSave && session.current?.key === c.key && session.current.view === c.view) c.view.focus();
+  return result !== undefined;
 }
 
-/** ⌘S: the file's text written (the disk changed since → said, and ⌘S again overwrites); formatted first (Settings → Editor). */
 export async function saveCurrent(): Promise<void> {
-  const c = session.current;
-  const f = c && files.get(c.key);
-  const b = f && session.bases.get(f.key);
-  if (!c || !f || !b) return;
-  const { dirty, conflict } = useCodeEditor.getState();
-  if (!dirty[f.file] && conflict !== f.file) return;
-  // (a plain-text file, `.gitignore` or YAML, is saved as typed: no formatter runs on it)
-  if (formatOnSave() && hasCodeLanguage(f.file)) await reformatCurrent(true);
-  if (session.current?.view !== c.view) return;
-  const doc = c.view.state.doc;
-  const text = doc.toString();
-  if (!(await saveBuffer(f.file, text, b.base))) return;
-  b.base = text;
-  b.baseDoc = doc;
-  // typed on while saving: still unsaved
-  const now = files.get(c.key)?.state.doc ?? doc;
-  markBuffer(f.file, now.eq(doc) ? null : now.toString());
+  const f = session.current && files.get(session.current.key);
+  if (f && !f.state.readOnly && f.root === useCodeEditor.getState().root) await saveFile(f.file, true);
 }
 
-/*
- * Auto save (Settings → Editor): a pause in typing, or the editor losing the focus, writes the file;
- * leaving its tab does in both. As ⌘S, except a file that changed on disk is never overwritten, and
- * only leaving the editor formats (reformatting under a moving caret would fight the typing).
- */
-const AUTO_SAVE_MS = 1000;
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-function autoSaveSoon(file: string) {
-  clearTimeout(saveTimers.get(file));
+function autoSaveSoon(f: FileState) {
+  clearTimeout(saveTimers.get(f.key));
   if (editorPrefs().autoSave !== "delay") return;
-  saveTimers.set(
-    file,
-    setTimeout(() => {
-      saveTimers.delete(file);
-      void saveFile(file);
-    }, AUTO_SAVE_MS),
-  );
+  const b = session.bases.get(f.key);
+  saveTimers.set(f.key, setTimeout(() => {
+    saveTimers.delete(f.key);
+    if (session.bases.get(f.key) === b && editorPrefs().autoSave === "delay") void saveFile(f.file);
+  }, 1000));
 }
 
-/** Writes an open file's unsaved text whichever group has it; true when nothing is left to save. */
-export async function saveFile(file: string): Promise<boolean> {
-  const { dirty, conflict, root } = useCodeEditor.getState();
-  if (!dirty[file]) return true;
-  if (conflict === file) return false;
-  const f = [...files.values()].find((x) => x.file === file && x.root === root);
-  const b = f && session.bases.get(f.key);
-  if (!f || !b) return false;
-  const doc = f.state.doc;
-  const text = doc.toString();
-  if (!(await saveBuffer(file, text, b.base))) return false;
+/** The in-flight write owns its input, never a reusable EditorView. Newer edits stay dirty. */
+async function write(f: FileState, b: FileBase, formatFirst: boolean, reviewed?: string): Promise<boolean> {
+  const { root, key, file } = f;
+  const base = b.base;
+  const input = f.state.doc;
+  let text = serialize(input.toString(), base);
+  if (formatFirst && formatOnSave() && hasCodeLanguage(file)) {
+    const formatted = await format(f, b, true);
+    if (formatted !== undefined) text = formatted;
+  }
+  if (session.bases.get(key) !== b || b.base !== base || useCodeEditor.getState().root !== root) return false;
+  if (!useCodeEditor.getState().dirty[file] && reviewed === undefined) return true;
+  if (!(await saveBuffer(file, text, reviewed ?? base))) return false;
   b.base = text;
-  b.baseDoc = doc;
-  const now = [...files.values()].find((x) => x.key === f.key)?.state.doc ?? doc;
-  markBuffer(file, now.eq(doc) ? null : now.toString());
-  return now.eq(doc);
+  b.baseDoc = f.state.toText(text);
+  const now = forKey(key);
+  if (!now || session.bases.get(key) !== b || useCodeEditor.getState().root !== root) return false;
+  if (useCodeEditor.getState().active === file) useCodeEditor.setState({ eol: text.includes("\r\n") ? "CRLF" : "LF" });
+  track(now);
+  return now.state.doc.eq(b.baseDoc);
+}
+
+export async function saveFile(file: string, formatFirst = false): Promise<boolean> {
+  const { dirty, conflict, root } = useCodeEditor.getState();
+  if (!root || conflict === file) return false;
+  if (!dirty[file]) return true;
+  const f = fileState(root, file);
+  const b = f && session.bases.get(f.key);
+  if (!f || !b) {
+    // An inactive restored tab may not have mounted a CodeMirror state yet.
+    const draft = readDraft(root, file);
+    if (!draft || !(await saveBuffer(file, serialize(draft.text, draft.base), draft.base))) return false;
+    if (useCodeEditor.getState().root !== root || fileState(root, file)) return false;
+    markBuffer(file, null);
+    return true;
+  }
+  if (f.state.readOnly) return false;
+  if (b.saving) {
+    const revision = f.state.doc;
+    const saved = await b.saving;
+    if (saved || session.bases.get(f.key) !== b || useCodeEditor.getState().conflict === file) return saved;
+    if (forKey(f.key)?.state.doc !== revision || session.bases.get(f.key)?.saving) return false;
+  }
+  try {
+    return await (b.saving = write(f, b, formatFirst));
+  } finally {
+    b.saving = undefined;
+  }
+}
+
+export function reviewText(root: string, file: string) {
+  const f = fileState(root, file);
+  const b = f && session.bases.get(f.key);
+  return f && b ? { base: b.base, text: f.state.doc.toString() } : readDraft(root, file);
+}
+
+/** Overwrite is conditional on the revision actually shown, even on a second conflict. */
+export async function resolveConflict(root: string, file: string, local: string, disk: string, action: "reload" | "merge" | "overwrite", merged: string) {
+  const f = fileState(root, file);
+  const b = f && session.bases.get(f.key);
+  if (!f || !b || b.saving || f.state.doc.toString() !== local || root !== useCodeEditor.getState().root || useCodeEditor.getState().conflict !== file) return false;
+  if (action === "overwrite") {
+    try {
+      return await (b.saving = write(f, b, false, disk));
+    } finally { b.saving = undefined; }
+  }
+  b.base = disk;
+  b.baseDoc = f.state.toText(disk);
+  replaceText(f, action === "merge" ? merged : disk);
+  track(f);
+  useCodeEditor.setState({ conflict: undefined, closing: undefined });
+  return true;
 }
 autoSaver.save = saveFile;
 useCodeEditor.subscribe((s, prev) => {
@@ -278,6 +369,7 @@ const KEYS: KeyBinding[] = [
   { key: "Ctrl-Alt-h", run: (view) => showCallHierarchy(currentFile(view), view.state.doc.lineAt(view.state.selection.main.head).number) },
   { key: "F2", run: onName(startRename) },
   { key: "Shift-F6", run: onName(startRename) },
+  { key: "Mod-Shift-z", run: redo, preventDefault: true },
   { key: "Mod-s", run: () => (void saveCurrent(), true) },
   // IntelliJ's Reformat Code, VS Code's Format Document
   { key: "Mod-Alt-l", run: () => (void reformatCurrent(), true) },
@@ -379,10 +471,11 @@ export const editorHooks: CodeHooks = {
     blur(_e, view) {
       if (editorPrefs().autoSave !== "focus") return false;
       const file = currentFile(view);
+      const root = useCodeEditor.getState().root;
       // (the focus moving inside the editor, to its find bar, isn't leaving it)
       setTimeout(() => {
         if (view.dom.contains(document.activeElement) || !useCodeEditor.getState().dirty[file] || useCodeEditor.getState().conflict === file) return;
-        void (session.current?.view === view ? saveCurrent() : saveFile(file));
+        if (root === useCodeEditor.getState().root) void saveFile(file, true);
       });
       return false;
     },
@@ -439,37 +532,53 @@ export const editorHooks: CodeHooks = {
     if (u.docChanged) for (const w of docWatchers) w(f.file, u.state);
     const twin = u.transactions.some((tr) => tr.isUserEvent(FROM_TWIN));
     if (u.docChanged && !twin) {
-      // the other group's editor of the same file: the same change (on screen, or its kept state)
-      const other = files.get(stateKey(f.side === "left" ? "right" : "left", f.key));
-      if (other && other.state.doc.length === u.startState.doc.length) {
-        const spec = { changes: u.changes, annotations: [Transaction.userEvent.of(FROM_TWIN), Transaction.addToHistory.of(false)] };
-        const view = [...session.views].find(([, v]) => v.skey === stateKey(other.side, other.key))?.[0];
-        if (view) view.dispatch(spec);
-        else other.state = other.state.update(spec).state;
-      }
-      const b = session.bases.get(f.key);
-      if (b && !u.transactions.some((tr) => tr.isUserEvent(FROM_DISK))) {
-        markBuffer(f.file, u.state.doc.eq(b.baseDoc) ? null : u.state.doc.toString());
-        autoSaveSoon(f.file);
+      mirror(f, u.changes);
+      if (!u.transactions.some((tr) => tr.isUserEvent(FROM_DISK))) {
+        track(f);
+        autoSaveSoon(f);
       }
     }
     if (twin || session.current?.view !== u.view) return;
     if (u.selectionSet || u.docChanged) {
       for (const w of editorWatchers) w();
-      const head = u.state.selection.main.head;
-      const { line, col } = lineCol(u.state.doc, head);
-      const at = nameAt(u.state, head);
-      setCaret(at ? { file: f.file, line, col: lineCol(u.state.doc, at.from).col, endCol: lineCol(u.state.doc, at.to).col, name: at.name } : { file: f.file, line, col });
+      reportCaret(f);
     }
   },
 };
+
+export function reportCaret(f: FileState) {
+  const { head, from, to, empty } = f.state.selection.main;
+  const { doc } = f.state;
+  const first = doc.lineAt(from).number;
+  const last = doc.lineAt(to);
+  // (whole lines selected end at the start of the next one, which isn't part of them)
+  const lines: [number, number] | undefined = empty ? undefined : [first, last.from === to && last.number > first ? last.number - 1 : last.number];
+  const { line, col } = lineCol(f.state.doc, head);
+  const at = nameAt(f.state, head);
+  setCaret(at ? { file: f.file, line, col, symbolCol: lineCol(f.state.doc, at.from).col, endCol: lineCol(f.state.doc, at.to).col, name: at.name } : { file: f.file, line, col }, lines);
+}
+
+// The history field is immutable. Copy it after mapping the other view's own selection.
+function mirror(f: FileState, changes: ViewUpdate["changes"]) {
+  const other = files.get(stateKey(f.side === "left" ? "right" : "left", f.key));
+  if (!other || other.state.doc.length !== changes.length) return;
+  const history = f.state.field(historyField);
+  const spec = { changes, userEvent: FROM_TWIN, annotations: Transaction.addToHistory.of(false) };
+  const sync = { effects: sharedHistory.reconfigure(historyField.init(() => history)) };
+  const view = shownIn(other);
+  if (view) {
+    view.dispatch(spec);
+    view.dispatch(sync);
+  } else other.state = other.state.update(spec).state.update(sync).state;
+}
 
 /** Told of every change to a file's text in an editor (the Markdown preview follows the typing). */
 export const docWatchers = new Set<(file: string, state: EditorState) => void>();
 
 /** A file's text as an editor has it now (unsaved changes too), if one has it open. */
 export function editorText(file: string): string | undefined {
-  for (const f of files.values()) if (f.file === file) return f.state.doc.toString();
+  const root = useCodeEditor.getState().root;
+  if (root) return fileState(root, file)?.state.doc.toString() ?? readDraft(root, file)?.text;
   return undefined;
 }
 

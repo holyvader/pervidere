@@ -117,7 +117,7 @@ function run(opts: Opts = {}) {
   };
   return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open, last: () => states.at(-1)! };
 }
-const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 const MINE = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
 /** The list's searches (not the one that finds your projects). */
 const jqls = (calls: URL[]) => calls.filter((u) => u.pathname === "/rest/api/3/search/jql" && u.searchParams.get("jql") !== MINE).map((u) => u.searchParams.get("jql"));

@@ -1,0 +1,113 @@
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan } from "@pervidere/design-system/icons";
+import type { ContractNote, ContractProblem, TestProof, Violation } from "@pervidere/schema/contracts";
+import { checkAll, createContract, loadContracts, pickFolder, pickLine, recordKnown, runLines, showContracts, useContracts } from "../../lib/contracts.ts";
+import { askText, checkText, evidence, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
+import { canChangeFiles } from "../../lib/fileOps.ts";
+import { showTests, useTests } from "../../lib/tests.ts";
+import { useExplorer } from "../../store.ts";
+import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
+import { openInCode } from "../tests/testsMenu.tsx";
+
+/*
+ * The Contracts view's right-click menus, in the group order of CLAUDE.md: navigate · own actions ·
+ * copy / reveal · Ask Claude.
+ */
+
+const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
+const testsBusy = () => useTests.getState().run?.status === "running";
+
+/** What a line says, as it goes to the clipboard. */
+export const lineText = (v: LineView) => [`${v.line.id} ${v.line.text}`, ...(v.line.steps ?? []), ...(v.line.checks ?? []).map(checkText)].join("\n");
+
+/** Every new import violation can be written down (a rule of a folder above is written where it lives). */
+export const canRecord = (v: LineView) => canChangeFiles() && v.proof.violations.some((x) => !x.known);
+
+export const openLine = (v: LineView) => openInCode(v.file, v.line.line);
+
+export async function newContract(dir: string) {
+  const file = await createContract(dir);
+  if (file) openInCode(file);
+}
+
+/** The view's own entries, on its empty space and the status bar's item. */
+export function areaMenu(): MenuEntry[] {
+  const { info, checking } = useContracts.getState();
+  const shown = useExplorer.getState().pluginSpace?.view === "contracts";
+  return groups(
+    !shown && [item("show-contracts", "Show Contracts", () => showContracts(), { icon: <IconContracts size={I} /> })],
+    [
+      item("check-all", "Check all", () => void checkAll(), { icon: <IconPlay size={I} />, disabled: !info?.folders.length || !!checking || testsBusy() }),
+      item("refresh", "Read the contracts again", () => void loadContracts(), { icon: <IconRescan size={I} /> }),
+      ...(canChangeFiles() && !info?.folders.some((f) => !f.dir) ? [item("new-root", "New contract for the whole project", () => void newContract(""), { icon: <IconPlus size={I} /> })] : []),
+    ],
+  );
+}
+
+export function folderMenu(v: FolderView): MenuEntry[] {
+  const lines = v.files.flatMap((f) => f.lines);
+  const tested = lines.filter((l) => l.line.tests.length);
+  return groups(
+    [item("show-folder", "Show contract", () => showContracts({ folder: v.folder.dir }), { icon: <IconContracts size={I} /> }), ...v.files.map(({ file }) => item(`open:${file.file}`, `Open ${file.file.split("/").pop()}`, () => openInCode(file.file), { icon: <IconOpen size={I} /> }))],
+    [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() })],
+    [pathCopySubmenu(v.folder.dir || "."), ...revealEntries(v.folder.dir || ".")],
+  );
+}
+
+export function lineMenu(v: LineView): MenuEntry[] {
+  return groups(
+    [
+      item("open-line", "Open in the contract", () => openLine(v), { icon: <IconOpen size={I} /> }),
+      ...v.line.tests.map((t) => item(`test:${t.id}`, `Open test in ${t.file.split("/").pop()}${t.line ? `:${t.line}` : ""}`, () => openInCode(t.file, t.line), { icon: <IconOpen size={I} /> })),
+      ...(v.from !== undefined ? [item("show-from", `Show in ${folderName(v.from)}`, () => (pickFolder(v.from!), pickLine(`${v.file}#${v.line.id}`)), { icon: <IconContracts size={I} /> })] : []),
+    ],
+    [
+      ...(v.line.tests.length ? [item("run-line", v.line.tests.length === 1 ? "Run its test" : "Run its tests", () => void runLines([v]), { icon: <IconPlay size={I} />, disabled: testsBusy() })] : []),
+      ...(canRecord(v) ? [item("record-known", "Record as known", () => void recordKnown(v))] : []),
+    ],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [
+          item("copy-id", "ID", () => copyText(v.line.id, "the ID")),
+          item("copy-text", "Text", () => copyText(lineText(v), "the text")),
+          item("copy-proof", "Proof", () => copyText(evidence(v), "the proof")),
+          item("copy-place", "Path:line", () => copyText(`${v.file}:${v.line.line}`, "path and line")),
+        ],
+      },
+    ],
+    !v.exempt && (v.state === "broken" || (v.state === "noproof" && !v.line.checks)) && [item("ask-line", v.state === "broken" ? "Ask Claude to fix" : "Ask Claude to write the test", () => askClaudeAbout(askText(v)), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+export function testMenu(t: TestProof): MenuEntry[] {
+  return groups(
+    [item("open-test", "Open test", () => openInCode(t.test.file, t.failedLine ?? t.test.line), { icon: <IconOpen size={I} /> }), item("show-in-tests", "Show in Tests", () => showTests(t.test.id))],
+    [pathCopySubmenu(t.test.file, t.test.line ? { line: t.test.line } : {}), ...(t.message ? [item("copy-message", "Copy the message", () => copyText(t.message!, "the message"))] : []), ...revealEntries(t.test.file)],
+  );
+}
+
+export function violationMenu(v: Violation): MenuEntry[] {
+  return groups([item("open-import", "Open the import", () => openInCode(v.from, v.line), { icon: <IconOpen size={I} /> })], [pathCopySubmenu(v.from, { line: v.line }), ...revealEntries(v.from)]);
+}
+
+export function noteMenu(n: ContractNote): MenuEntry[] {
+  return groups([item("open-note", "Open", () => openInCode(n.file), { icon: <IconOpen size={I} /> })], [pathCopySubmenu(n.file), ...revealEntries(n.file)]);
+}
+
+export function problemMenu(p: ContractProblem): MenuEntry[] {
+  return groups([item("open-problem", "Open in the contract", () => openInCode(p.file, p.line), { icon: <IconOpen size={I} /> })], [item("copy-problem", "Copy the message", () => copyText(p.message, "the message"), { icon: <IconCopy size={I} /> }), pathCopySubmenu(p.file, { line: p.line })]);
+}
+
+/** A folder's entry in the Files tree: its contract, or a first one. */
+export function folderContractEntry(dir: string): MenuEntry[] {
+  const has = useContracts.getState().info?.folders.some((f) => f.dir === dir);
+  if (has) return [item("show-contract", "Show contract", () => showContracts({ folder: dir }), { icon: <IconContracts size={I} /> })];
+  if (!canChangeFiles() || dir.split("/").includes(".contracts")) return [];
+  return [item("new-contract", "New contract", () => void newContract(dir), { icon: <IconContracts size={I} /> })];
+}

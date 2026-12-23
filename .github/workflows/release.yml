@@ -1,0 +1,93 @@
+# Builds the macOS app and publishes it as a GitHub release, once per version: the desktop app finds
+# its updates there (packages/scanner/src/appUpdate.ts). Runs on main; a version already released is
+# skipped. A pull request that changes the packaging or the updater gets the build and the update
+# test, and publishes nothing.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - packages/desktop/package.ts
+      - packages/desktop/update.cjs
+      - packages/desktop/e2e/update.ts
+      - packages/scanner/src/appUpdate.ts
+      - packages/scanner/src/keychainHandover.ts
+      - packages/server/build.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version packages/desktop/package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && gh release view "desktop-v$version" >/dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  macos:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: macos-15 # Apple silicon
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # What's new reads the commits that set each version
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bun run desktop:build
+      # the built app updates itself to a copy with a higher version, from a local release list
+      - run: bun packages/desktop/e2e/update.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            packages/desktop/out/*.zip
+            packages/desktop/out/*.dmg
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: [version, macos]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the release and its tag
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
+          printf '\nThe app is not signed by Apple. If macOS blocks a first install, choose Open Anyway in System Settings, Privacy & Security.\n' >> notes.md
+          gh release create "desktop-v$VERSION" out/*.zip out/*.dmg --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest

@@ -54,7 +54,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState("");
   const [browseError, setBrowseError] = useState<string>();
-  // progress, cancelling and errors live in the panel over the canvas (ScanProgress)
+  // progress, cancelling and errors live in the status bar (ScanStatus)
   const scanning = isScanning(useExplorer((s) => s.scan));
 
   const folder = listing?.path;
@@ -98,7 +98,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
     // once read completely, the older snapshots of the same project view go (one cached per view)
     // type info is always read (after the structure is shown)
     void startScan(target, { types: true, merge }, onScanned).then((o) => (o.ok && o.file ? pruneOlder(o.file) : undefined));
-    onOpenChange(false); // progress (and Cancel) show over the canvas: nothing blocks while it runs
+    onOpenChange(false); // progress (and Cancel) are in the status bar: nothing blocks while it runs
   };
 
   const kind = listing && projectKind(listing.markers);
@@ -125,7 +125,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
             Close
           </Button>
           <Button colorPalette="accent" onClick={scan} disabled={!target || scanning} maxW="260px" title={scanning ? "A project is opening — cancel it in the progress panel first" : undefined}>
-            {scanning ? <Spinner size="xs" /> : <IconFolderOpen size={16} />}
+            {scanning ? <Spinner size="xs" mono /> : <IconFolderOpen size={16} />}
             <Text as="span" truncate>
               {scanning ? "Opening…" : `Open ${name}`}
             </Text>

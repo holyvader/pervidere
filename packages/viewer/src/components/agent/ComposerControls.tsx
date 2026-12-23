@@ -1,9 +1,12 @@
+import type { AgentEngine } from "@pervidere/schema";
 import { ActionIconButton, Box, Button, Flex, Input, Popover, Select, type SelectOption, SwitchField, Text, textPx } from "@pervidere/design-system";
 import { IconInProgress, IconMore, IconRepeat } from "@pervidere/design-system/icons";
 import { useEffect, useMemo, useState } from "react";
-import { type AgentItem, MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, aiName, MODEL_CHOICES, pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
+import { loadModels, nameOf, setEngineModel, useAssistants } from "../../lib/assistants.ts";
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, outsideText, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
+import { checkTitle } from "../../lib/contractsTurn.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -44,6 +47,18 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
   );
 }
 
+/** Who the next message goes to, once more than one assistant is on. */
+export function AssistantPicker({ disabled }: { disabled: boolean }) {
+  const on = useAssistants((s) => s.on);
+  const engine = useEngine();
+  if (on.length < 2 || !engine) return null;
+  return (
+    <Box flexShrink={0}>
+      <Select size="xs" variant="plain" label="Assistant" width="96px" value={engine} onValueChange={(v) => pickAssistant(v as AgentEngine)} options={on.map((e) => ({ value: e, label: nameOf(e) }))} disabled={disabled} />
+    </Box>
+  );
+}
+
 /** The composer's Agent picker: Default, then built-in, project and user agents (read again when it's opened). */
 export function AgentPicker({ disabled }: { disabled: boolean }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
@@ -53,11 +68,11 @@ export function AgentPicker({ disabled }: { disabled: boolean }) {
     if (root) void useLibrary.getState().load(root);
   }, [root]);
   // an agent picked before that's gone now: still shown, so the select says what will be sent
-  const options = agentOptions(lib, name);
+  const options = agentOptions(lib, name).map((o) => (o.value ? o : { ...o, label: "Default agent" }));
   const reload = () => root && void useLibrary.getState().load(root, true);
   return (
     <Box onPointerDownCapture={reload} onFocusCapture={reload}>
-      <Select size="xs" label="Agent" width="150px" value={name} onValueChange={(v) => useAgent.getState().setAgentName(v)} options={options} disabled={disabled} />
+      <Select size="xs" variant="plain" label="Agent" width="136px" value={name} onValueChange={(v) => useAgent.getState().setAgentName(v)} options={options} disabled={disabled} />
     </Box>
   );
 }
@@ -182,7 +197,17 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
 /** Model ("…" at the composer row's end). */
 export function MoreOptions({ disabled }: { disabled: boolean }) {
   const [open, setOpen] = useState(false);
-  const model = useAgent((s) => s.modelChoice);
+  const claudeModel = useAgent((s) => s.modelChoice);
+  const engine = useEngine() ?? "claude";
+  const isClaude = engine === "claude";
+  const own = useAssistants((s) => s.model[engine]) ?? "";
+  const offered = useAssistants((s) => s.models[engine]);
+  useEffect(() => {
+    if (open) void loadModels(engine);
+  }, [open, engine]);
+  const model = isClaude ? claudeModel : own;
+  // Codex and Gemini say themselves what they have (a model picked before that's gone now is still shown: it's what will be sent)
+  const options: SelectOption[] = isClaude ? MODEL_OPTIONS : [{ value: "", label: `${nameOf(engine)}'s default` }, ...(offered?.list ?? []).map((m) => ({ value: m.id, label: m.label })), ...(own && !offered?.list?.some((m) => m.id === own) ? [{ value: own, label: own }] : [])];
   return (
     <Popover
       open={open}
@@ -191,7 +216,7 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
       placement="top-end"
       width="240px"
       trigger={
-        <Box display="inline-flex">
+        <Box display="inline-flex" ml={isClaude ? undefined : "auto"}>
           <ActionIconButton label="More options" icon={<IconMore />} size="xs" color="fg.subtle" aria-pressed={open} disabled={disabled} />
         </Box>
       }
@@ -201,7 +226,17 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
           <Text mb="1" color="fg.muted" fontWeight="medium">
             Model
           </Text>
-          <Select size="xs" label="Model" value={model} onValueChange={(v) => useAgent.getState().setModelChoice(v)} options={MODEL_OPTIONS} />
+          <Select size="xs" label="Model" value={model} onValueChange={(v) => (isClaude ? useAgent.getState().setModelChoice(v) : setEngineModel(engine, v))} options={options} />
+          {offered?.loading && (
+            <Text mt="1.5" color="fg.subtle" role="status">
+              Asking {nameOf(engine)} for its models…
+            </Text>
+          )}
+          {offered?.error && (
+            <Text mt="1.5" color="diff.removed.fg" role="alert">
+              {offered.error}
+            </Text>
+          )}
         </Box>
       </Flex>
     </Popover>
@@ -215,14 +250,16 @@ export function Announcer() {
     if (waitingCheckpoint && s.items.some((it) => it.kind === "checkpoint" && it.state === "waiting")) return "The flow needs your decision.";
     const last = s.items.at(-1);
     if (s.running) {
-      if (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return "Claude needs your permission.";
+      if (s.items.some((it) => it.kind === "permission" && it.state === "waiting" && it.questions)) return `${aiName()} waits for your answer.`;
+      if (s.items.some((it) => it.kind === "permission" && it.state === "waiting") || Object.values(s.lanes ?? {}).some((l) => l.items.some((it) => it.kind === "permission" && it.state === "waiting"))) return `${aiName()} needs your permission.`;
       // a parallel group: its start once, its end by its closing divider (D18)
       return last?.kind === "parallel" ? `"${last.step}" started: ${last.lanes.length} steps in parallel.` : "";
     }
     if (!last) return "";
     if (last.kind === "loop" && last.close) return `${last.step} · ${last.detail ?? ""}.`;
     if (last.kind === "loop") return last.phase === "passed" ? `Flow ${(last.detail ?? "passed").toLowerCase()}.` : last.phase === "stopped" || last.phase === "max" ? `${last.detail ?? "Flow stopped"}.` : "";
-    if (last.kind === "end") return last.plan ? "Plan ready." : last.ok ? `Done.${s.changed.length ? ` Claude changed ${s.changed.length} ${s.changed.length === 1 ? "file" : "files"}.` : ""}` : "";
+    if (last.kind === "contracts") return `${checkTitle(last)}.`;
+    if (last.kind === "end") return last.plan ? "Plan ready." : last.ok ? `Done.${s.changed.length ? ` ${aiName()} changed ${s.changed.length} ${s.changed.length === 1 ? "file" : "files"}.` : ""}` : "";
     return "";
   });
   return (

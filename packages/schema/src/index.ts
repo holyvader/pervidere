@@ -578,11 +578,51 @@ export interface AgentLimit {
   active?: boolean;
 }
 
+/**
+ * A question from an assistant, or a field of an MCP server's form. Only Claude's own questions keep
+ * their answers in the conversation (`permission_done`): Codex's and a form's may hold secrets.
+ */
+export interface AgentQuestion {
+  id: string;
+  header: string;
+  question: string;
+  isSecret: boolean;
+  isOther: boolean;
+  /** Several options may be picked. */
+  multiSelect?: boolean;
+  /** May be left without an answer. */
+  optional?: boolean;
+  /** What is typed, when it isn't plain text. */
+  input?: "number" | "integer" | "email" | "url" | "date" | "datetime-local";
+  /** The smallest and largest number, or the shortest and longest text. */
+  min?: number;
+  max?: number;
+  /** Filled in to start with (an option's label, several, or text). */
+  initial?: string | string[];
+  /** `preview`: Markdown or ASCII art shown while the option is picked. */
+  options: { label: string; description: string; preview?: string }[];
+}
+
+/** An MCP server asks (elicitation): its name, what it says, and a page to open when it isn't a form. */
+export interface AgentForm {
+  server: string;
+  message: string;
+  url?: string;
+}
+
+/** "Always allow", as Claude Code offers it: the rules it would add, kept in the project or until the turn ends. */
+export interface AgentAlways {
+  scope: "project" | "turn";
+  rules: string[];
+}
+
 export type AgentEvent =
   /** The session started (or resumed): its id continues it later (`resume`). */
   | { type: "session"; sessionId: string; model: string; cwd: string; permissionMode: string; agent?: string }
   | { type: "delta"; text: string }
   | { type: "text"; text: string }
+  /** Claude Code summarised the conversation to free up context: by itself (`auto`) or by /compact; tokens before and after, when it says. */
+  | { type: "compacted"; auto: boolean; before?: number; after?: number }
   /** A tool call: `summary` is a short, readable form of its input (a path, a command). */
   | { type: "tool"; id: string; name: string; summary: string }
   | { type: "tool_result"; id: string; error: boolean }
@@ -593,9 +633,9 @@ export type AgentEvent =
    * /api/agent/permission. `input` is the whole call (a Bash command as is, else its JSON) so the user
    * sees everything they allow; `truncated`: chars left out past `PERMISSION_INPUT_MAX` (very rare).
    */
-  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string }
-  /** The permission was answered (here or elsewhere), or the session ended while it was waiting. */
-  | { type: "permission_done"; id: string; allowed: boolean }
+  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; /** Words can answer it: a typed message in place of picking, or what to do instead of the refused call. */ freeReply?: boolean; form?: AgentForm; always?: AgentAlways }
+  /** The permission was answered (here or elsewhere), or the session ended while it was waiting. `answers`: what was picked, a line a question (one line: a typed message). */
+  | { type: "permission_done"; id: string; allowed: boolean; answers?: string[] }
   /**
    * The open snapshot (`snapshot` in the request) was read again into the same file: reload it.
    * `files`: what changed since the last refresh (paths relative to the project). `typed`: with the
@@ -623,6 +663,8 @@ export type AgentEvent =
    * as the usage endpoint gives them (after a turn), or the one a rate-limit notice named (during one).
    */
   | { type: "limits"; rows: AgentLimit[]; complete: boolean }
+  /** Commands and agents Claude left running in the background (all of them, in words). After a `result` they hold the turn open: Claude goes on by itself when they end. */
+  | { type: "background"; tasks: string[] }
   | { type: "error"; message: string }
   | { type: "cancelled" }
   /** Claude finished planning (plan mode's ExitPlanMode): the plan, shown as a card; the turn then ends as "Plan ready". */
@@ -763,12 +805,16 @@ export interface AgentConversationRecord {
   title: string;
   items: unknown[];
   sessionId?: string;
+  /** Whose session it is (none: Claude's). */
+  engine?: AgentEngine;
   baseline?: { id: string; at: string; sha?: string };
   changed?: string[];
   /** Claude's last task list. */
   todos?: AgentTodo[];
   /** Parallel steps' own transcripts (the viewer's lanes), opaque here. */
   lanes?: Record<string, unknown>;
+  /** Saved while a turn ran: which one, how many of its events are in it, and whether its last item is text still being written. */
+  turn?: { id: string; seen: number; draft?: boolean; answered?: boolean; background?: string[] };
 }
 
 /** A project's conversations: the one going on, and the ones before it (newest first). */
@@ -817,13 +863,38 @@ export interface ForkRecord {
   lanes: ForkLane[];
 }
 
+/** The assistants the app can work with: each is a built-in plugin (plugins/<id>) that turns it on or off. */
+export type AgentEngine = "claude" | "codex" | "gemini";
+export const AGENT_ENGINES: readonly AgentEngine[] = ["claude", "codex", "gemini"];
+export const ENGINE_NAME: Record<AgentEngine, string> = { claude: "Claude", codex: "Codex", gemini: "Gemini" };
+
+/** Whether an assistant's command line tool is here: the executable, or why not. */
+export interface EngineStatus {
+  path: string | null;
+  error?: string;
+}
+
+/** A turn a reloaded page can take back (POST /api/agent/attach). */
+export interface HeldTurn {
+  id: string;
+  /** The project and thread, as the page sent them. */
+  root: string;
+  thread: string;
+  /** A page has it. */
+  attached?: boolean;
+}
+
 /** GET /api/agent: whether Claude Code can be started here. */
 export interface AgentStatus {
   /** The `claude` executable used, or null when none was found (see `error`). */
   claude: string | null;
   error?: string;
+  /** The other assistants' tools, for those asked about (`?engines=codex,gemini`). */
+  engines?: Partial<Record<AgentEngine, EngineStatus>>;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
   running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
+  /** The turns whose events are kept for a page that reloads. */
+  turns?: HeldTurn[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (PERVIDERE_FAKE_AGENT=1, for tests): no Claude Code is started. */
@@ -1796,3 +1867,32 @@ export type CloneEvent =
   | { type: "done"; path: string }
   | { type: "error"; message: string }
   | { type: "cancelled" };
+
+/** A newer release of the desktop app (GitHub releases, scanner/src/appUpdate.ts). */
+export interface AppRelease {
+  version: string;
+  /** Its page on GitHub: the installer, when the app can't replace itself. */
+  page: string;
+  /** Bytes of the update's archive. */
+  size: number;
+  /** CHANGELOG.md as of that release; absent when it couldn't be read. */
+  changelog?: string;
+}
+
+/** GET /api/app-update and every POST /api/app-update/<check|download|cancel|install>. */
+export interface AppUpdateState {
+  /** False outside the packaged macOS app (the web version, from source): nothing to offer. */
+  supported: boolean;
+  phase: "idle" | "checking" | "available" | "downloading" | "verifying" | "ready";
+  /** The running version. */
+  version?: string;
+  release?: AppRelease;
+  /** Bytes downloaded so far (phase "downloading"). */
+  received?: number;
+  /** When GitHub last answered a check (ms). */
+  checkedAt?: number;
+  /** Why the app can't replace itself where it is (then the release's page is offered). */
+  blocked?: string;
+  /** What went wrong last: the check, the download, or the replacement on the previous quit. */
+  error?: string;
+}

@@ -24,6 +24,8 @@ import {
   useDiagramPalette,
   useTextSize,
 } from "@pervidere/design-system";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
+import { setGuardOn, setRunTests, useGuardSettings } from "../../lib/contractsGuard.ts";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
@@ -35,6 +37,7 @@ import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEdit
 import { readSetting, usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
+import { setNotifyWaiting, useAttention } from "../../lib/attention.ts";
 import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
 import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersion, writeAi } from "../../lib/aiSettings.ts";
 import { screenKey } from "../../lib/threads.ts";
@@ -46,6 +49,7 @@ import { isMac, keyHint } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { PluginsSettings } from "./PluginsSettings.tsx";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
+import { openAppUpdate, useAppUpdate } from "../../lib/appUpdate.ts";
 import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
@@ -58,7 +62,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Claude", "Plugins", "Updates", "Debug"] as const;
+const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "Plugins", "Updates", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -240,8 +244,12 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const [ticketLinks, setTicketLinks] = useState(() => readSetting(TICKET_LINKS_KEY, ""));
   const changeTicketLinks = (v: string) => (saveTicketLinks(v), setTicketLinks(v));
+  const notify = useAttention();
   const allowBypass = useAgent((s) => s.allowBypass);
-  // Claude's settings, for me or for the project on screen (a thread's workspace: its project's)
+  const aiOn = useAssistants((s) => s.on);
+  const guardOn = useGuardSettings((s) => s.on);
+  const guardTests = useGuardSettings((s) => s.tests);
+  // the assistants' settings, for me or for the project on screen (a thread's workspace: its project's)
   useAiVersion((v) => v.n);
   useExplorer((s) => s.snapshot?.rootDir);
   const aiRoot = screenKey()?.root;
@@ -262,10 +270,91 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [keymap, setKeymap] = useKeymap();
 
   const updates = useUpdatesSettings();
+  const appUpdate = useAppUpdate((s) => s.state);
+  const showUpdate = { label: "Check for updates now", run: () => (setSettingsOpen(false), openAppUpdate()) };
   const lastSync = useSyncNews((s) => s.record);
   const updatesMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open });
   const showWhatsNew = { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
   const showLastSync = lastSync ? { label: "Show the last sync", run: () => (setSettingsOpen(false), void openSyncNews()) } : undefined;
+  const aiSettings = (): Setting[] => [
+    ...(aiRoot
+      ? [
+          {
+            id: "ai-scope",
+            section: "Assistants" as const,
+            label: "Settings for",
+            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${labelOf(aiRoot)}: each field set here wins over yours`,
+            keywords: "claude ai scope user project me",
+            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${labelOf(aiRoot)})` }]} />,
+          },
+        ]
+      : []),
+    {
+      id: "ai-model",
+      section: "Assistants",
+      label: "Claude's model",
+      hint: "The model a new conversation starts with (the composer's picker changes it for the conversation). Codex and Gemini keep the one picked in their \"…\" menu",
+      keywords: "claude ai model opus sonnet haiku fable",
+      control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
+    },
+    {
+      id: "ai-mode",
+      section: "Assistants",
+      label: "Default mode",
+      hint: "The composer's mode for a new conversation",
+      keywords: "claude ai mode permissions plan ask edit auto default",
+      control: (
+        <Select
+          value={ai.mode ?? ""}
+          onValueChange={(v) => setAi({ mode: v || undefined })}
+          options={[aiFirst(mine.mode, (v) => MODE_LABEL[v as keyof typeof MODE_LABEL] ?? v), ...MODES.filter((m) => m !== "bypass" || allowBypass).map((m) => ({ value: m, label: MODE_LABEL[m] }))]}
+          width="210px"
+          size="xs"
+          label="Default mode"
+        />
+      ),
+    },
+    {
+      id: "contracts-after-turn",
+      section: "Assistants",
+      label: "Check contracts after each turn",
+      hint: "Folders' contracts go with your message, and what a turn breaks goes back to the assistant, up to 3 times. Needs a .contracts folder",
+      keywords: "claude codex gemini agent contracts rules scenarios check send back rounds",
+      switch: { checked: guardOn, onChange: setGuardOn },
+    },
+    ...(aiRoot
+      ? [
+          {
+            id: "contracts-run-tests",
+            section: "Assistants" as const,
+            label: "Run a contract's tests without asking",
+            hint: "In this project, after a turn. Tests are code the assistant may just have changed",
+            keywords: "claude codex gemini agent contracts tests permission always allow run",
+            switch: { checked: !!guardTests[aiRoot], onChange: (on: boolean) => setRunTests(aiRoot, on) },
+          },
+        ]
+      : []),
+    ...(notify.permission === "unsupported"
+      ? []
+      : [
+          {
+            id: "notify-waiting",
+            section: "Assistants" as const,
+            label: "Notify me when an assistant waits",
+            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "A system notification for a question, an approval or a finished plan while Pervidere is in the background",
+            keywords: "claude codex gemini agent notification system alert background waiting question permission dock",
+            switch: { checked: notify.on && notify.permission === "granted", onChange: (on: boolean) => void setNotifyWaiting(on) },
+          },
+        ]),
+    {
+      id: "allow-bypass",
+      section: "Assistants",
+      label: "Offer Bypass permissions mode",
+      hint: `Adds it to the panel's modes: ${aiOn.map(nameOf).join(", ")} then ${aiOn.length > 1 ? "run" : "runs"} commands and edits without asking you. Off by default`,
+      keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
+      switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
+    },
+  ];
   const settings: Setting[] = [
     {
       id: "theme",
@@ -361,51 +450,35 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       control: <TicketLinksSetting value={ticketLinks} onChange={changeTicketLinks} />,
       menu: () => (ticketLinks ? [{ type: "item" as const, value: "copy", label: "Copy links", onSelect: () => copyText(ticketLinks, "the links") }, { type: "item" as const, value: "reset", label: "Clear", onSelect: () => changeTicketLinks("") }] : [{ type: "item" as const, value: "plugins", label: "Open plugins", onSelect: () => setSection("Plugins") }]),
     },
-    ...(aiRoot
+    // the assistants' settings, while one is on (Settings › Plugins)
+    ...(aiOn.length ? aiSettings() : []),
+    // the packaged desktop app only: the web version has nothing to update
+    ...(appUpdate.supported
       ? [
           {
-            id: "ai-scope",
-            section: "Claude" as const,
-            label: "Settings for",
-            hint: scope === "user" ? "Every project, unless a project sets its own" : `Only ${labelOf(aiRoot)}: each field set here wins over yours`,
-            keywords: "claude ai scope user project me",
-            control: <SegmentedControl label="Settings for" value={scope} onValueChange={(v) => setAiScope(v as AiScope)} options={[{ value: "user", label: "Me" }, { value: "project", label: `This project (${labelOf(aiRoot)})` }]} />,
+            id: "update-check",
+            section: "Updates" as const,
+            label: "Check for updates automatically",
+            hint: "At start and once a day, from the project's GitHub releases; nothing is installed until you say so",
+            keywords: "update upgrade version download new release auto",
+            switch: { checked: updates.updateCheck, onChange: (on: boolean) => setUpdatesSetting("updateCheck", on) },
+            menu: updatesMenu("Check for updates automatically", updates.updateCheck ? undefined : () => setUpdatesSetting("updateCheck", true), showUpdate),
+          },
+          {
+            id: "update-now",
+            section: "Updates" as const,
+            label: `Pervidere ${appUpdate.version ?? ""}`,
+            hint: appUpdate.release ? `${appUpdate.release.version} is available` : appUpdate.checkedAt ? `Up to date, checked ${new Date(appUpdate.checkedAt).toLocaleString()}` : "Not checked yet",
+            keywords: "update upgrade version download new release install",
+            control: (
+              <Button size="2xs" variant="outline" rounded="l2" onClick={showUpdate.run}>
+                {appUpdate.release ? "Show update" : "Check now"}
+              </Button>
+            ),
+            menu: updatesMenu("Check for updates", undefined, showUpdate),
           },
         ]
       : []),
-    {
-      id: "ai-model",
-      section: "Claude",
-      label: "Model",
-      hint: "The model a new conversation starts with (the composer's picker changes it for the conversation)",
-      keywords: "claude ai model opus sonnet haiku fable",
-      control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
-    },
-    {
-      id: "ai-mode",
-      section: "Claude",
-      label: "Default mode",
-      hint: "The composer's mode for a new conversation",
-      keywords: "claude ai mode permissions plan ask edit auto default",
-      control: (
-        <Select
-          value={ai.mode ?? ""}
-          onValueChange={(v) => setAi({ mode: v || undefined })}
-          options={[aiFirst(mine.mode, (v) => MODE_LABEL[v as keyof typeof MODE_LABEL] ?? v), ...MODES.filter((m) => m !== "bypass" || allowBypass).map((m) => ({ value: m, label: MODE_LABEL[m] }))]}
-          width="210px"
-          size="xs"
-          label="Default mode"
-        />
-      ),
-    },
-    {
-      id: "allow-bypass",
-      section: "Claude",
-      label: "Offer Bypass permissions mode",
-      hint: "Adds it to the Claude panel's modes: Claude then runs commands and edits without asking you. Off by default, as in Claude Code",
-      keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
-      switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
-    },
     {
       id: "whats-new",
       section: "Updates",
@@ -686,7 +759,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "plugins",
       section: "Plugins",
       label: "Plugins",
-      hint: "Themes, languages and commands from plugin folders. Each is off until you turn it on",
+      hint: "AI assistants, themes, languages and commands. Each is off until you turn it on, except Claude",
       keywords: "plugins extensions add-ons themes languages grammar commands install",
       block: <PluginsSettings />,
     },
@@ -723,7 +796,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder="Search settings" size="sm" aria-label="Search settings" />
         </Box>
         <Flex as="nav" direction="column" gap="0.5" px="2" pb="3" overflowY="auto" aria-label="Settings sections">
-          {SECTIONS.map((x) => {
+          {SECTIONS.filter((x) => x !== "Assistants" || aiOn.length > 0).map((x) => {
             const matches = q ? shown.filter((s) => s.section === x).length : undefined;
             const active = !q && x === section;
             return (

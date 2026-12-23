@@ -44,7 +44,7 @@ function snapshot(): Snapshot {
 }
 
 const ALL = { imports: true, declares: true, renders: true, hooks: true, invokes: true, types: true, navigation: true, cache: true };
-const opts = (hideRemoved: boolean) => ({ enabled: ALL, folders: false, filter: { excluded: new Set(DEFAULT_EXCLUDED), hideAll: false, hideRemoved } });
+const opts = { enabled: ALL, folders: false, filter: { excluded: new Set(DEFAULT_EXCLUDED), hideAll: false } };
 
 describe("diff snapshots in the viewer", () => {
   test("removed nodes and edges become ghosts; added edges are marked", () => {
@@ -61,19 +61,14 @@ describe("diff snapshots in the viewer", () => {
     expect(s.edges.length).toBe(count);
   });
 
-  test("the overlay off hides ghosts and their relations", () => {
+  test("ghosts and their relations are always drawn, and in the tree", () => {
     const s = applyDiff(snapshot());
     const ids = ["src/App.tsx#App", "src/Old.tsx#Old", "src/Footer.tsx#Footer"];
-    const on = drawnGraph(s, ids, opts(false));
+    const on = drawnGraph(s, ids, opts);
     expect(on.elements.map((x) => x.id)).toContain("src/Old.tsx#Old");
     expect(on.relations.some((r) => r.target === "src/Old.tsx#Old")).toBe(true);
-    const off = drawnGraph(s, ids, opts(true));
-    expect(off.elements.map((x) => x.id)).not.toContain("src/Old.tsx#Old");
-    expect(off.relations.some((r) => r.target === "src/Old.tsx#Old")).toBe(false);
     // the tree too
-    const tree = JSON.stringify(buildTree(s, opts(true).filter));
-    expect(tree).not.toContain("Old.tsx");
-    expect(JSON.stringify(buildTree(s, opts(false).filter))).toContain("Old.tsx");
+    expect(JSON.stringify(buildTree(s, opts.filter))).toContain("Old.tsx");
   });
 
   test("a diff opens with its declarations, each followed by its file", () => {

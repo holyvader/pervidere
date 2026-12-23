@@ -418,8 +418,8 @@ try {
     check((await groups.count()) === 1 && /Claude · 2 working/.test(text), `F2.3.a ${v}: one Claude group in the status bar with the summary (${text})`);
     if (v === "diagram") {
       const claudeButtons = await groups.getByRole("button", { name: /^Claude/ }).count();
-      const spinners = await page.locator(".pv-status .chakra-spinner").count();
-      const onWorking = await groups.locator('[data-state="working"] .chakra-spinner').count();
+      const spinners = await page.locator(".pv-status .pv-spinner").count();
+      const onWorking = await groups.locator('[data-state="working"] .pv-spinner').count();
       check(claudeButtons === 1 && spinners === 1 && onWorking === 1, `D2 while working: one Claude control, one spinner in the status bar, on the working count (buttons ${claudeButtons}, spinners ${spinners}, on working ${onWorking})`);
     }
   }

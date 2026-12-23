@@ -4,7 +4,7 @@
  * the Vite dev plugin — snapshots, folder browsing, scanning (in-process). Only answers requests from
  * the app itself: loopback Host, same-origin Origin.
  *
- *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>]
+ *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>] [--app <bundle> --app-version <v>]
  * Prints `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -20,14 +20,17 @@ import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
-import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "@pervidere/scanner/agent";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "@pervidere/scanner/agent";
+import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "@pervidere/scanner/held-turns";
 import { sweepForks } from "@pervidere/scanner/forks";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
+import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "@pervidere/scanner/threads";
 import { refreshSnapshot } from "@pervidere/scanner/refresh";
 import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
 import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
+import { handOver, importSecrets, KeychainOwner } from "@pervidere/scanner/keychain-handover";
+import { AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
 import { projectChanges, revertFile, revertFiles, revertProject } from "@pervidere/scanner/revert";
@@ -36,6 +39,7 @@ import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-att
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
+import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
@@ -51,8 +55,19 @@ const { values } = parseArgs({
     static: { type: "string" },
     log: { type: "string" },
     "builtin-plugins": { type: "string" },
+    // the packaged macOS app: its bundle and version, so it can update itself
+    app: { type: "string" },
+    "app-version": { type: "string" },
+    // an update's new build taking over the keychain items (keychainHandover.ts): saves stdin's, then exits
+    "import-secrets": { type: "string" },
   },
 });
+
+if (values["import-secrets"]) {
+  const saved = await importSecrets(await Bun.stdin.text(), Bun.secrets, new KeychainOwner(values["import-secrets"]));
+  console.log(`PERVIDERE_IMPORTED=${JSON.stringify(saved)}`);
+  process.exit(0);
+}
 
 // The desktop app passes its window's debugger in on two pipes (we write fd 3, read fd 4): the
 // live preview's breakpoints. No port is opened for it.
@@ -106,7 +121,9 @@ const builtinFlag = values["builtin-plugins"];
 const builtinDir = builtinPluginsDirFor(builtinFlag && resolve(builtinFlag), compiled ? undefined : join(import.meta.dir, "../../../plugins"));
 const builtinPluginsDir = builtinDir && resolve(builtinDir);
 // network (PERVIDERE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; PERVIDERE_FAKE_KEYCHAIN=1: memory)
-const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir);
+// the packaged app keeps each item its own build's, so macOS doesn't ask again (scanner/src/keychainHandover.ts)
+const keychainOwner = values.app ? new KeychainOwner(dirname(snapshotsDir)) : undefined;
+const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir, keychainOwner);
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
@@ -165,6 +182,42 @@ const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "ou
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+/** A turn's events as the response (NDJSON). `start` is given where they go and returns what to call when the page went away (none: there is no turn). */
+function turnResponse(req: Request, start: (sink: TurnSink) => (() => void) | undefined): Response | undefined {
+  const enc = new TextEncoder();
+  let to: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let gone: (() => void) | undefined;
+  const closed = () => {
+    to = undefined;
+    gone?.();
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      to = c;
+      gone = start({
+        write(line) {
+          try {
+            to?.enqueue(enc.encode(line));
+          } catch {
+            to = undefined;
+          }
+        },
+        end() {
+          try {
+            to?.close();
+          } catch {
+            /* already closed */
+          }
+        },
+      });
+    },
+    cancel: closed,
+  });
+  if (!gone) return undefined;
+  req.signal.addEventListener("abort", closed);
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+}
 
 function isTrusted(req: Request): boolean {
   const host = req.headers.get("host") ?? "";
@@ -237,6 +290,19 @@ function deleteSnapshots(files: string[]): string[] {
   }
   return removed;
 }
+
+const updater =
+  values.app && values["app-version"]
+    ? new AppUpdater({
+        app: values.app,
+        version: values["app-version"],
+        dir: join(dirname(snapshotsDir), "update"),
+        feed: feedFrom(process.env.PERVIDERE_UPDATE_FEED),
+        onLog: log,
+        // the shell reads this line (desktop/update.cjs): it quits, swaps the app and opens it again
+        onInstall: (u) => console.log(`PERVIDERE_INSTALL_UPDATE=${JSON.stringify(u)}`),
+      })
+    : undefined;
 
 async function api(req: Request, url: URL): Promise<Response> {
   if (!isTrusted(req)) return json({ error: "Forbidden: the API only serves the local app" }, 403);
@@ -549,6 +615,12 @@ async function api(req: Request, url: URL): Promise<Response> {
     return json(await gitRequests(resolve(q), (url.searchParams.get("source") ?? "auto") as Parameters<typeof gitRequests>[1]));
   }
 
+  // the desktop app's own updates (scanner/src/appUpdate.ts). Same as the Vite plugin, which has none.
+  if (path === "/api/app-update" || path.startsWith("/api/app-update/")) {
+    const r = await appUpdateRequest(updater, path.slice("/api/app-update/".length), req.method, req.headers.get("content-type") ?? "");
+    return json(r.body, r.status);
+  }
+
   // what listens on a port, and ending it (the Scripts console's "free the port"). Same as the Vite plugin.
   if (path === "/api/ports") {
     const r = await portListeners(Number(url.searchParams.get("port")));
@@ -754,9 +826,29 @@ async function api(req: Request, url: URL): Promise<Response> {
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
   }
 
+  // Contracts (scanner/src/contracts.ts): the .contracts folders, checked; the same handler as the Vite plugin
+  if (path === "/api/contracts" || path.startsWith("/api/contracts/")) {
+    const sub = path.slice("/api/contracts".length);
+    const type = req.headers.get("content-type") ?? "";
+    const gate = contractsGate(sub, req.method, type);
+    if (gate) return json(gate.body, gate.status);
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, contractsBodyMax(sub));
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isProjectOrThread(listIndex(), threadsCtx, d) }).catch((e: Error) => ({ status: 500, body: { error: String(e?.message ?? e).slice(0, 200) } }));
+    return json(r.body, r.status);
+  }
+
   // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the Vite plugin
   if (path === "/api/tests" || path.startsWith("/api/tests/")) {
-    const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(snapshotsDir) };
+    const ctx = { knownRoot: (d: string) => isProjectOrThread(listIndex(), threadsCtx, d), dataDir: dirname(snapshotsDir) };
     if (path === "/api/tests/watch") {
       // watch mode's change stream (spec test-watch F1): the same gates and lines as the Vite plugin
       const enc = new TextEncoder();
@@ -847,55 +939,51 @@ async function api(req: Request, url: URL): Promise<Response> {
     return new Response(Bun.file(f.path), { headers: { ...ATTACHMENT_HEADERS, "Content-Type": f.type } });
   }
 
+  if (path === "/api/agent/models") {
+    if (req.method !== "GET") return json({ error: "GET only" }, 405);
+    const r = await engineModels(url.searchParams.get("engine"));
+    return json(r.body, r.status);
+  }
+
   // Claude Code on the open project (scanner/src/agent.ts): status, a session turn as NDJSON
   // AgentEvents, answers to its permission questions, stop. Same routes as the Vite plugin.
   if (path === "/api/agent") {
     if (req.method === "GET") {
-      if (url.searchParams.has("refresh")) findClaude(true);
-      return json(agentStatus());
+      return json(await agentStatusFor(url.searchParams));
     }
     if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const parsed = parseAgentRequest(await req.json().catch(() => null));
+    const sent: unknown = await req.json().catch(() => null);
+    const parsed = parseAgentRequest(sent);
     if ("error" in parsed) return json(parsed, 400);
     if (!existsSync(resolve(parsed.path))) return json({ error: `Path not found: ${parsed.path}` }, 400);
     const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
     if ("error" in turn) return json({ error: turn.error }, turn.status);
-    const abort = new AbortController();
-    // the page went away (or stopped reading): the session stops
-    req.signal.addEventListener("abort", () => abort.abort());
-    const enc = new TextEncoder();
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    const send = (e: AgentEvent) => {
-      if (e.type !== "delta") log(`agent: ${JSON.stringify(e).slice(0, 300)}`);
-      try {
-        controller?.enqueue(enc.encode(JSON.stringify(e) + "\n"));
-      } catch {
-        controller = undefined;
-      }
+    // the open snapshot follows the edits: read again in-process (never while a project is opening)
+    const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
+      if (scanning) throw new Error("A project is opening: the diagram catches up after it");
+      return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
     };
-    const stream = new ReadableStream<Uint8Array>({
-      start(c) {
-        controller = c;
-        // the open snapshot follows the edits: read again in-process (never while a project is opening)
-        const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
-          if (scanning) throw new Error("A project is opening: the diagram catches up after it");
-          return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
-        };
-        void runAgent({ ...parsed, path: resolve(parsed.path) }, send, { signal: abort.signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }).finally(() => {
-          try {
-            controller?.close();
-          } catch {
-            /* already closed */
-          }
-        });
-      },
-      cancel() {
-        controller = undefined;
-        abort.abort();
-      },
-    });
-    return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+    return turnResponse(req, (sink) =>
+      streamTurn({
+        id: turnIdOf(sent),
+        root: parsed.path,
+        thread: parsed.thread,
+        sink,
+        run: (emit, signal) =>
+          runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
+            if (e.type !== "delta") log(`agent: ${JSON.stringify(e).slice(0, 300)}`);
+            emit(e);
+          }, { signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }),
+      }),
+    )!;
+  }
+  // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
+  if (path === "/api/agent/attach") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    const b = (await req.json().catch(() => ({}))) as { turn?: unknown; after?: unknown } | null;
+    return turnResponse(req, (sink) => attachTurn(b?.turn, b?.after, sink)) ?? json({ error: "No such turn is running" }, 404);
   }
   // The Claude panel's conversations, kept with the project: read on open, saved as they change
   if (path === "/api/agent/history") {
@@ -1055,10 +1143,10 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/permission" || path === "/api/agent/stop") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; path?: unknown; thread?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
-    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
+    return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
   }
 
   // Clone a repository from the user's GitHub / GitLab logins (G2, scanner/src/clone.ts; same routes in the Vite plugin)
@@ -1213,6 +1301,15 @@ log(`plugins: ${pluginsDir}; built in: ${builtinPluginsDir ?? "none"}`);
 // The app asks to quit on stdin before it kills this process (a kill alone would leave the
 // package.json scripts running, in their own process groups); a closed stdin means the same.
 process.stdin.on("data", (d) => {
+  // quitting for an update: the sign-ins go to the new build first (main.cjs waits for the answer, then quits)
+  if (String(d).includes("hand-over") && keychainOwner && values.app) {
+    const dataDir = dirname(snapshotsDir);
+    void handOver(pluginsCtx.secrets, keychainOwner, join(dataDir, "update", "staged", "Pervidere.app", "Contents", "Resources", "pervidere-server"), dataDir)
+      .then((n) => log(`update: ${n} sign-in(s) handed to the new version`))
+      .catch((e) => log(`update: sign-ins not handed over: ${(e as Error).message}`))
+      .finally(() => console.log("PERVIDERE_HANDED_OVER"));
+    return;
+  }
   // a short grace for the scripts to stop, then they're killed (the app waits 400 ms in all)
   if (String(d).includes("quit")) {
     stopAgent(); // its `claude` process is stopped with it

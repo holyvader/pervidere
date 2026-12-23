@@ -420,7 +420,7 @@ export function placeHolds(s: Snapshot, index: GraphIndex, rootId: string, path:
 // ---- caches: one per snapshot (and library filter) — a place change, Back, reopening the view or a
 // tree click reuses what's been worked out (the index comes with the snapshot)
 const caches = new WeakMap<Snapshot, Map<string, unknown>>();
-const filterKey = (f: LibraryFilter) => `${[...f.excluded].sort().join(",")}|${f.hideAll ? 1 : 0}|${f.showAssets ? 1 : 0}|${f.hideRemoved ? 1 : 0}`;
+const filterKey = (f: LibraryFilter) => `${[...f.excluded].sort().join(",")}|${f.hideAll ? 1 : 0}|${f.showAssets ? 1 : 0}`;
 export function cached<T>(s: Snapshot, key: string, filter: LibraryFilter, make: () => T): T {
   let m = caches.get(s);
   if (!m) caches.set(s, (m = new Map()));

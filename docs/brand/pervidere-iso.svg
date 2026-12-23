@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Pervidere</title>
+  <g transform="translate(256 256) scale(39.837168574 23)">
+    <path id="base" fill="#006B50" d="M-5 -5 -3 -3 -3 3 0 6 3 3 5 5 0 10 -3 7 -3 9 -4 10 -5 9Z"/>
+    <path id="inner" fill="#00AD83" d="M-4 -5 0 -9 4 -5 4.5 -4.5 4.5 4.5 4 4 3 3 3 -3 0 -6 -3 -3 -3 3 -4 4Z"/>
+    <path id="right" fill="#00C9A7" d="M4 -4 5 -5 5 5 4 4Z"/>
+    <path id="crown" fill="#86EFAC" d="M-5 -5 0 -10 5 -5 4 -4 0 -8 -4 -4Z"/>
+    <path id="return" fill="#00C9A7" d="M-4 4 -3 3 0 6 3 3 4 4 0 8Z"/>
+    <path id="foot" fill="#00AD83" d="M-4 6 -3 7 -3 9 -4 10Z"/>
+  </g>
+</svg>

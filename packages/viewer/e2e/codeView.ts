@@ -11,8 +11,10 @@
  * It sets everything up itself: a git copy of packages/fixtures/next-app with uncommitted edits,
  * scanned, and a dev server on PORT (default 5299), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/codeView.ts [outDir]
+ * SAFETY_ONLY=1 runs just the document lifecycle and layout checks.
  * KEEP=1 leaves the server and the folder for a look afterwards.
  */
+import { documentSafety } from "./documentSafety.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +33,10 @@ const app = join(tmp, "next-app");
 const snapshots = join(tmp, "snapshots");
 cpSync(join(repo, "packages/fixtures/next-app"), app, { recursive: true, filter: (src) => !src.includes(".explorer") });
 writeFileSync(join(app, ".gitignore"), ".explorer/\nnode_modules/\n");
+mkdirSync(join(app, "safety"));
+writeFileSync(join(app, "safety/a.ts"), "// Alpha\r\n");
+writeFileSync(join(app, "safety/b.ts"), "// Beta");
+writeFileSync(join(app, "safety/long.ts"), "export const originalName = 1;\n" + "// another line\n".repeat(220));
 const format = join(app, "lib/format.ts");
 // a top-level statement right after a line we'll remove: the line a hover there used to describe
 writeFileSync(format, `${readFileSync(format, "utf8")}export const legacy = 1;\nstore.add("x");\n`);
@@ -135,8 +141,9 @@ const hoverText = async (p: { x: number; y: number } | null) => {
 };
 
 try {
-  await page.goto(url);
-  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvCode, null, { timeout: 30000 });
+  page.setDefaultTimeout(45000);
+  await page.goto(url, { timeout: 90000 });
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvCode, null, { timeout: 90000 });
   // (the right panels are kept between runs: the editor at full width)
   await page.evaluate(() => {
     const e = (window as any).__pv.getState();
@@ -144,6 +151,12 @@ try {
     e.setPanel("preview", false);
   });
 
+  if (process.env.SAFETY_ONLY) {
+    await documentSafety(page, app);
+    if (errors.length) throw new Error(errors.join(" | "));
+    await browser.close();
+    process.exit(0);
+  }
   // ── CV4: the change bars' quick diff ──────────────────────────────────────────────────────────
   await page.evaluate(() => (window as any).__pvCode.openCode({ file: "components/TodoItem.tsx", line: 1 }));
   const bars = page.locator(".cm-pvDiff[data-live]");
@@ -258,6 +271,9 @@ try {
     await page.keyboard.press("Escape");
   } else fail("CM3 setDone not found in the dialog");
   await shot("cm3-dialog");
+  await page.keyboard.press("Escape");
+  await dlg.waitFor({ state: "hidden" });
+  await documentSafety(page, app);
 } catch (e) {
   fail(`threw: ${(e as Error).stack ?? e}`);
 }

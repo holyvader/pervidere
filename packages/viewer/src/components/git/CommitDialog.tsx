@@ -1,3 +1,5 @@
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { Button, Modal, Spinner, Textarea } from "@pervidere/design-system";
 import { IconAgent, IconCommit, IconFile, IconFiles, IconPush } from "@pervidere/design-system/icons";
 import type { GitStatusFile } from "@pervidere/schema";
@@ -51,6 +53,7 @@ export function CommitDialog() {
 }
 
 function CommitWindow() {
+  const engine = useEngine();
   const s = useCommitDialog();
   const rootDir = useExplorer((x) => x.snapshot?.rootDir);
   const ticked = useMemo(() => tickedFiles(s.files, s.unticked), [s.files, s.unticked]);
@@ -117,9 +120,9 @@ function CommitWindow() {
               <label htmlFor="pv-commit-message" className="pv-commit__label">
                 Commit message
               </label>
-              <Button size="2xs" variant="ghost" data-action="commit-generate" disabled={busy || !ticked.length} onClick={() => void generateMessage()} title="Claude reads the ticked files' changes and writes the message (it replaces what's typed)">
-                {s.phase === "generating" ? <Spinner size="xs" /> : <IconAgent size={13} />} Write with Claude
-              </Button>
+              {engine && <Button size="2xs" variant="ghost" data-action="commit-generate" disabled={busy || !ticked.length} onClick={() => void generateMessage()} title={`${nameOf(engine)} reads the ticked files' changes and writes the message (it replaces what's typed)`}>
+                {s.phase === "generating" ? <Spinner size="xs" /> : <IconAgent size={13} />} Write with {nameOf(engine)}
+              </Button>}
             </div>
             <Textarea
               ref={message}

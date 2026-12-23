@@ -1,3 +1,4 @@
+import { Select } from "@pervidere/design-system";
 import { Fragment } from "react";
 import { displayName } from "../../lib/displayName.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
@@ -13,7 +14,7 @@ import { openMenu } from "../menus/menuHost.ts";
  * The diagram's strip and breadcrumb (its right panel, App.tsx): the panel's name, the diagram's
  * tools on the right (zoom, fit, re-layout, minimap,
  * relations: portalled in by `CanvasStatusBar` through `ToolsSlot`); under it where the element
- * shown sits (project › folders › file › element), or how many are selected.
+ * shown sits (project › folders › file › element), or how many are selected, and the Outline picker.
  */
 export function DiagramHeader() {
   // (the Diagram is a right panel: its name first, its close last)
@@ -75,6 +76,32 @@ function DiagramCrumbs() {
       )}
       <span className="pv-crumbs__gap" />
       {many ? <span className="pv-crumbs__note">{many} selected</span> : !node ? <span className="pv-crumbs__note">Nothing selected</span> : <span className="pv-crumbs__note">{related ? `${related} related` : "nothing related"}</span>}
+      <OutlinePicker />
     </nav>
+  );
+}
+
+/**
+ * With changes on the diagram: Live preview's Outline picker (views/PreviewView.tsx), here for what a
+ * changed element's tooltip shows. The changes stay marked either way (no "None": Bart, 2026-12-23).
+ */
+function OutlinePicker() {
+  const has = useExplorer((s) => !!s.snapshot?.diff);
+  const diff = useExplorer((s) => s.diffCode);
+  if (!has) return null;
+  return (
+    <span className="pv-crumbs__pick">
+      <Select
+        label="Outline: what changed, and its diff in the tooltip"
+        size="xs"
+        width="170px"
+        value={diff ? "diff" : "changed"}
+        onValueChange={(v) => useExplorer.getState().setDiffCode(v === "diff")}
+        options={[
+          { value: "changed", label: "Outline: Changed" },
+          { value: "diff", label: "Outline: Changed + diff" },
+        ]}
+      />
+    </span>
   );
 }

@@ -8,7 +8,7 @@ import { activityOfThread, type Activity, type PanelContext, type PanelGroup, ty
 import { useRunningScripts } from "../../lib/runningScripts.ts";
 import { threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
-import { closeRow, doPrune, openRow, openRowTicket, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
+import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
 import type { RowMenuActions } from "./projectsMenus.tsx";
 
 /* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
@@ -30,7 +30,7 @@ export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActio
   remove: (withBranch: boolean) => useProjectDialogs.setState({ remove: { row: r, withBranch, via: g ? viaOf(g) : r.dir } }),
   prune: () => void doPrune(g ? viaOf(g) : r.dir),
   forget: () => void forget([r.dir]),
-  refresh: refreshNow,
+  refresh: readAgain,
   terminal: () =>
     void openRow(r).then(() => {
       if (useExplorer.getState().snapshot?.rootDir === r.dir) void newTerminal();

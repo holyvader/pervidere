@@ -109,7 +109,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - The tsgo async client never rejects pending requests when its process dies, which used to hang
   the scan (the UI showed "scanning" forever). `applyTypes` watches the child and races its exit, so a
   crash becomes a "type pass skipped" warning and the scan finishes without types.
-- Test packaged scans on a folder with **no `.explorer/cache`**: cached files skip parsing and the
+- Test packaged scans with an **empty `PERVIDERE_CACHE_DIR`**: cached files skip parsing and the
   type pass, which hid the missing lib files (the original bug).
 - **oxc-parser's loader is ESM with `createRequire(import.meta.url)`**: the bundler can't follow
   that `require`, so the `.node` path stayed a runtime string pointing into the *build machine's*
@@ -178,6 +178,18 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Turns take `mode` (ask → default + no edit/Bash tools, plan → plan, edit → acceptEdits), `agent`,
   `skillsOff` (→ `settings.skillOverrides`). In plan mode `ExitPlanMode` becomes a `plan` event and the turn is
   interrupted (it ends as "Plan ready"); TodoWrite becomes `todos` events.
+- **What the user is asked** (`scanner/src/questions.ts`): `AskUserQuestion` (allowed in every mode; Claude is told to use it,
+  `ASK_RULE`), MCP elicitation (`onElicitation`; Codex's `mcpServer/elicitation/request` through `askForm`) and tool approvals all become
+  `permission` events, answered by POST /api/agent/permission {id, allow, message?, always?}: `message` is the answers as JSON or a
+  refusal's words, `always` adds the rules Claude Code offered (`alwaysOf`: never a mode change; not in worktree threads or lanes).
+  Fake agent: `[[ask]]`, `[[always cmd]]`, `[[form]]`, `[[form url]]`.
+- **A turn outlives a window reload** (`scanner/src/heldTurns.ts`, both servers): POST /api/agent with a new `turn` id keeps the
+  turn's events; the page gone, it goes on for `TURN_GRACE_MS` (60 s), then stops. GET /api/agent lists them (`turns`), POST
+  /api/agent/attach {turn, after} streams the events after the first `after`, then the live ones (404: gone, or another window has it).
+  Without `turn` (flows' steps and lanes: the flow runs in the page) closing the request stops it at once.
+- **Notifications**: main.cjs grants `notifications` to the app's own top frame only (`TOP_FRAME_ONLY`); the Dock icon bounces when the
+  menu state's `calls` grows with the window behind. macOS takes notifications from signed apps only, and reports differ on
+  ad hoc signatures (ours): the bounce needs no permission. A refused one says why with `ELECTRON_DEBUG_NOTIFICATIONS=1`.
 - **Fake agent** (`scanner/src/fakeAgent.ts`): `PERVIDERE_FAKE_AGENT=1` (exactly "1") replaces the SDK's `query` —
   no login, no network. Every turn echoes its options (`fake-options {…}`) and acts on directives in the prompt:
   `[[write path]]`, `[[bash cmd]]`, `[[plan]]`, `[[todos]]`, `[[verdict done|changes]]`, `[[sleep ms]]`, each with
@@ -218,8 +230,21 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - `bun run desktop:build` → `packages/desktop/out/Pervidere-darwin-<arch>/Pervidere.app` and
   `out/Pervidere_<version>_<arch>.dmg`. `bun run desktop:dev` builds the sidecar and opens a dev window
   (`electron .`, reading `binaries/`); `bun --filter @pervidere/desktop start` skips the sidecar build.
-- Releases: bump `version` in `packages/desktop/package.json`, build, publish the `.dmg` as a GitHub
-  pre-release tagged `desktop-v<version>`.
+- Releases: `.github/workflows/release.yml` builds the macOS app (Apple silicon) for every new `version` on main and
+  publishes `desktop-v<version>` with the `.dmg` (first installs) and the `.zip` (updates). Never by hand: the app
+  needs the zip's exact name (`archiveName`).
+- **Keychain prompts** (`scanner/src/keychainHandover.ts`): with an ad-hoc signature every build is another program to the
+  Keychain, so the packaged app re-saves each item it reads as its own (`<data>/keychain-owner.json`), and when quitting for an
+  update main.cjs writes `hand-over` to the sidecar, which pipes the values to the staged build's `--import-secrets`.
+  Checked on a real keychain by e2e/update.ts in CI.
+- **Updates** (Settings › Updates; Bart 2026-12-23: no paid Apple account, so not Electron's autoUpdater, which needs a
+  Developer ID): the sidecar gets `--app <bundle> --app-version <v>` from a packaged macOS app only and runs
+  `scanner/src/appUpdate.ts` (`/api/app-update`, + `/check|download|cancel|install`; the Vite plugin answers `supported: false`):
+  GitHub's public release list, size + SHA-256 (the asset's `digest`), then bundle id, version, `codesign --verify`. Install
+  prints `PERVIDERE_INSTALL_UPDATE=` on stdout; main.cjs closes the window (the unsaved files prompt; Stay forgets it) and on
+  `will-quit` starts `update.cjs`'s script, which waits for the app to end, swaps by renames in the app's folder, puts the old
+  one back on failure (`<data>/update/last.json`, shown next launch) and opens the app. Test the whole path on a Mac with
+  `bun packages/desktop/e2e/update.ts` after a build (`PERVIDERE_UPDATE_FEED`: loopback http only); CI runs it before publishing.
 - Check a packaged build: run `…/Pervidere.app/Contents/MacOS/Pervidere` from a shell
   (it logs `[pervidere] opening <url>`), curl that URL's `/api/snapshots`, then `kill -TERM` it — the sidecar
   must be gone afterwards.
@@ -237,6 +262,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **package.json scripts** (`/api/scripts?path=`, `POST /api/scripts/run {path, script}`, `POST /api/scripts/stop {id}`, `GET /api/scripts/log?id=&from=` NDJSON): shared logic in `@pervidere/scanner/scripts` (scanner/src/scripts.ts), routes in both `server.ts` and the Vite plugin. Only scripts the package.json names, run by name with the folder's package manager (lockfile → bun / pnpm / yarn / npm), never a command from the page; **in a pseudo-terminal** (macOS / Linux: the system's `script`, `inTerminal` in scripts.ts — `isTTY` true as in the user's shell: some servers start their UI only then, e.g. one that is also an MCP server on stdio; stdin is a pipe from a `sleep` that never ends, which the program's shell ends when it exits because macOS' `script` waits for end of input; `\r\n` and redrawn lines cleaned; stdout and stderr arrive merged; `PERVIDERE_SCRIPTS_NO_TTY=1` or no `script` → plain pipes with an open stdin); Stop sweeps the whole process tree (the terminal puts the program in a session of its own); the runs (and the preview proxies) are kept on `globalThis`, so the Vite dev API loading scripts.ts again on a restart (its config or a file it imports changed) still knows the runs it started — a restart used to forget them while their processes kept running (proxies of the previous copy are closed; the reloaded page asks for new ones); the child gets the **login shell's PATH** (`$SHELL -ilc`, once; an app from the Finder has a bare PATH) and its own process group, so Stop ends what it started. Runs live in the server process (a page reload follows them again). On quit, `main.cjs` writes `quit` to the sidecar's stdin and waits 400 ms before killing it: a kill alone would leave the scripts' process groups running.
 - **The Git panel** (both servers, shared routers in scanner): `GET /api/git/refs`, `/log`, `/commit`, `/resolve`, `/locate`, `/branch-flow`, `/commit-requests` (`gitLogRequest`, read only, `Cache-Control: no-store`) and `GET /api/git/switch-check`, `POST /api/git/branch-at`, `POST /api/git/switch` (`gitWriteRequest`; POST + JSON + body ≤ 4 KB → else 405 / 415 / 413; the server passes `scanning` into the context; each POST logs one line). Parity: scanner/test/gitLogParity.test.ts.
 - **A remote's Provider setting** (self-hosted GitLab / GitHub Enterprise): `POST /api/git/provider {path, remote, provider: github|gitlab|none|auto}` goes through `gitBranchRequest` like `/branch` and `/branch-issue` (both servers match `GIT_BRANCH_ROUTES`; POST + JSON + body ≤ 4 KB, 413 / errors with `no-store`; a project the app has read, not a thread's copy; `git config --local remote.<name>.pervidereprovider`, auto unsets). `GET /api/git/tools` answers the provider (`provider`, `providerFrom` setting | url | login, `setting`, `detected`, `remote`). Parity in gitLogParity.test.ts.
+- **Contracts** (`GET /api/contracts?path=` → ContractsInfo, `POST /api/contracts/known {path, file, id}`, `POST /api/contracts/create {path, dir}`, `POST /api/contracts/check {path, texts?}`, `POST /api/contracts/restore {path, file, text, now}`: 409 when the file isn't `now` any more): `@pervidere/scanner/contracts`, routes in both `server.ts` and the Vite plugin, known projects and their thread folders only, 16 KB body cap (2 MB for check and restore). It writes only `.contracts/*.md`.
 - **Tests** (`GET /api/tests?path=[&refresh=1]` info, `GET /api/tests/state`, `POST /api/tests/run {path, scope, mode: run|debug}` (409 with `running` while one runs), `/stop`, `/dismiss`, `/clear`, `GET /api/tests/events?id=&from=` NDJSON): `@pervidere/scanner/tests`, routes in both `server.ts` and the Vite plugin, known roots only, 64 KB body cap, argv only. The runner gets its own process group; quit (stdin `quit` or end) runs `stopAllTestRuns` next to the scripts' stop. Coverage (stage 2): `mode: coverage` (409 `coverage-provider` with the install command when vitest's provider is missing), `GET /api/tests/coverage?file=`, `/coverage/snapshots`, `POST /coverage/files`, `/coverage/pin`, `/coverage/delete`; snapshots live in the data folder (`dirname(snapshotsDir)`/coverage), never in the project.
 - **git init** (`POST /api/git/init {path}`, `gitInit` in scanner/src/gitWrite.ts, routed with the other
   `GIT_WRITE_ROUTES` by both servers): an absolute path to a folder (no symlink) that is a project the app

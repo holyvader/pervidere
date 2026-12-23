@@ -1,0 +1,160 @@
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
+
+/*
+ * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
+ * the words. lib/contracts.ts holds the state; components/contracts/ draw.
+ */
+
+export interface LineView {
+  /** `<file>#<id>` (a repeated ID gets its line too). */
+  key: string;
+  file: string;
+  line: CheckedLine;
+  proof: Proof;
+  state: ProofState;
+  /** The folder it comes from, when that's one above. */
+  from?: string;
+  /** Why this folder doesn't follow it. */
+  exempt?: string;
+}
+export interface FolderView {
+  folder: ContractFolder;
+  files: { file: ContractFile; lines: LineView[] }[];
+  inherited: LineView[];
+  counts: Partial<Record<ProofState, number>>;
+}
+
+export { checkText };
+
+/** Worst first: what a folder's row says, and the order counts are read in. */
+export const STATE_ORDER: readonly ProofState[] = ["broken", "running", "noproof", "notrun", "outdated", "known", "assumed", "exempt", "tested", "checked"];
+const HELD: ReadonlySet<ProofState> = new Set(["tested", "checked"]);
+
+/** Which colour a state takes (`contract.<tone>`; quiet: the text's own greys). */
+export const TONE: Record<ProofState, "held" | "broken" | "open" | "trusted" | "quiet"> = {
+  broken: "broken",
+  running: "quiet",
+  known: "open",
+  noproof: "open",
+  notrun: "quiet",
+  outdated: "quiet",
+  assumed: "trusted",
+  exempt: "quiet",
+  tested: "held",
+  checked: "held",
+};
+
+export const folderName = (dir: string) => dir || "Whole project";
+
+export function folderViews(info: ContractsInfo, results: ProofResults): FolderView[] {
+  const byFile = resultsByFile(results);
+  const used = new Set<string>();
+  const view = (file: string, line: CheckedLine): LineView => {
+    const proof = proofOf(line, info, results, byFile);
+    return { key: `${file}#${line.id}`, file, line, proof, state: proof.state };
+  };
+  return info.folders.map((folder) => {
+    const files = folder.files.map((file) => ({
+      file,
+      lines: file.lines.map((l) => {
+        const v = view(file.file, l);
+        if (used.has(v.key)) v.key = `${v.key}:${l.line}`;
+        used.add(v.key);
+        return v;
+      }),
+    }));
+    const inherited = inheritedLines(info.folders, folder.dir).map((i: InheritedLine): LineView => {
+      const v = view(i.file, i.line);
+      return { ...v, key: `${folder.dir}<${v.key}`, from: i.folder, ...(i.exempt ? { exempt: i.exempt, state: "exempt" as const } : {}) };
+    });
+    const counts: FolderView["counts"] = {};
+    for (const l of files.flatMap((f) => f.lines)) counts[l.state] = (counts[l.state] ?? 0) + 1;
+    return { folder, files, inherited, counts };
+  });
+}
+
+/** Every line of the project once (what comes down from above isn't counted twice). */
+export function totals(views: readonly FolderView[]): Partial<Record<ProofState, number>> {
+  const out: Partial<Record<ProofState, number>> = {};
+  for (const v of views) for (const [k, n] of Object.entries(v.counts)) out[k as ProofState] = (out[k as ProofState] ?? 0) + n;
+  return out;
+}
+const sum = (c: Partial<Record<ProofState, number>>) => Object.values(c).reduce((a, b) => a + b, 0);
+
+/** "2 broken · 1 no proof · 9 tested": counts by state, never a score. */
+export function countLine(counts: Partial<Record<ProofState, number>>): string {
+  const parts = STATE_ORDER.filter((s) => counts[s]).map((s) => `${counts[s]} ${STATE_WORD[s].toLowerCase()}`);
+  return parts.join(" · ") || "Nothing written yet";
+}
+
+/** The one thing a folder's row says: its worst state with a count, or how many lines hold. */
+export function headline(counts: Partial<Record<ProofState, number>>): { state: ProofState; text: string } | undefined {
+  const total = sum(counts);
+  if (!total) return undefined;
+  const worst = STATE_ORDER.find((s) => counts[s] && !HELD.has(s) && s !== "assumed" && s !== "exempt" && s !== "known");
+  if (worst) return { state: worst, text: `${counts[worst]} ${STATE_WORD[worst].toLowerCase()}` };
+  const held = (counts.tested ?? 0) + (counts.checked ?? 0);
+  if (!held) return { state: STATE_ORDER.find((s) => counts[s])!, text: countLine(counts) };
+  return { state: "tested", text: `${held} OK` };
+}
+
+const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The short proof beside a line. */
+export function evidence(v: LineView): string {
+  const { proof, line } = v;
+  if (v.exempt) return `Not followed here: ${v.exempt}`;
+  const fresh = proof.violations.filter((x) => !x.known).length;
+  const failing = proof.tests.filter((t) => t.state === "failed");
+  const failed = failing.length;
+  if (proof.state === "broken") return [fresh ? `${some(fresh, "import")} ${fresh === 1 ? "breaks" : "break"} it` : "", failed ? `${some(failed, "test")} failed${failing.every((t) => t.old) ? " before the last change" : ""}` : ""].filter(Boolean).join(" · ");
+  if (line.unchecked) return "Can't be checked";
+  if (proof.state === "known") return `${some(proof.violations.length, "old violation")}, no new ones`;
+  if (proof.state === "assumed") return line.because ? `Because ${line.because}` : "No reason given";
+  if (proof.state === "noproof") return "No test yet";
+  const tests = proof.tests.length ? some(proof.tests.length, "test") : "";
+  if (proof.state === "outdated") return `${tests}, passed before the last change`;
+  if (proof.state === "notrun") return `${tests}, ${proof.tests.every((t) => t.state === "skipped") ? "skipped" : "not all run"}`;
+  return [line.imports ? `${some(line.imports.seen, "import")} checked` : "", tests].filter(Boolean).join(" · ");
+}
+
+/** What a line's state means, in a sentence. */
+export function explain(v: LineView): string {
+  const { proof, line } = v;
+  if (v.exempt) return "This folder is exempt from a rule set above it.";
+  if (line.unchecked && proof.state === "noproof") return `The import check couldn't run. ${line.unchecked}.`;
+  switch (proof.state) {
+    case "broken":
+      if (!proof.violations.some((x) => !x.known) && proof.tests.every((t) => t.state !== "failed" || t.old)) return "A test for it failed. The code changed after that, so run it again.";
+      return proof.tests.some((t) => t.state === "failed") ? "The code doesn't do this now: a test for it fails." : "An import in the code breaks this rule.";
+    case "running":
+      return "Its tests are running.";
+    case "known":
+      return "Old violations are written down in the contract. A new one breaks the rule.";
+    case "noproof":
+      return line.checks ? "Nothing checks this yet." : `Nothing checks this yet. A test proves it when its name starts with ${line.id}.`;
+    case "notrun":
+      return proof.tests.some((t) => t.state === "skipped") ? "A test for it is skipped, so it proves nothing." : "It has a test, but there is no result yet.";
+    case "outdated":
+      return "Its tests passed, but the code they cover changed after that. Run them again.";
+    case "assumed":
+      return "Taken on trust. Nothing in the project checks it.";
+    case "tested":
+      return "Its tests pass. That holds for the cases they try.";
+    default:
+      return "Every import in the code follows this rule.";
+  }
+}
+
+/** What the AI gets when asked to prove or fix a line: business words first. */
+export function askText(v: LineView): string {
+  const { line, proof } = v;
+  const said = [`${line.id} ${line.text}`, ...(line.steps ?? [])];
+  const where = `Contract: ${v.file}, line ${line.line}`;
+  if (proof.state === "broken") {
+    const bad = proof.tests.filter((t) => t.state === "failed").map((t) => `Test ${t.test.file}${t.failedLine ? `:${t.failedLine}` : ""} fails${t.message ? `: ${t.message}` : ""}`);
+    const imports = proof.violations.filter((x) => !x.known).map((x) => `${x.from}:${x.line} imports ${x.to}`);
+    return ["This is broken. Please fix the code, not the contract or its test.", ...said, ...(line.checks ?? []).map(checkText), ...bad, ...imports, where].join("\n");
+  }
+  return [`Please write a test for this. Start the test's name with ${line.id}.`, ...said, where].join("\n");
+}

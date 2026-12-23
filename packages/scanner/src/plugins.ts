@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
+import { AGENT_ENGINES, type AgentEngine } from "@pervidere/schema";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
+import type { KeychainOwner } from "./keychainHandover.ts";
 import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
 import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@pervidere/schema/plugins";
 
@@ -39,7 +41,7 @@ export function builtinPluginsDirFor(flag: string | undefined, fallback: string 
 }
 
 /** Names a plugin can't take: the palette's own prefixes (A18), case ignored. */
-export const RESERVED_NAMES = ["view", "preferences", "code", "plugins", "search", "compare", "claude", "run script", "switch project", "close project", "react app explorer", "pervidere"];
+export const RESERVED_NAMES = ["view", "preferences", "code", "plugins", "search", "compare", "claude", "codex", "gemini", "run script", "switch project", "close project", "react app explorer", "pervidere"];
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /** A path the manifest names: relative, `/`-separated, no `..`, no backslash, no leading dot segment. */
@@ -51,18 +53,21 @@ const shown = (v: unknown, max: number): v is string => str(v, max) && !hasHidde
 /** A hint in the key dialog: optional, up to `max`, nothing hidden (no line breaks either: a hint is one paragraph). */
 const badHint = (v: unknown, max = 200) => v !== undefined && (typeof v !== "string" || v.length > max || hasHiddenChar(v));
 
-/** Checks a parsed plugin.json against the rules of spec §7.1. */
-export function validateManifest(v: unknown, folder: string): { manifest?: PluginManifest; errors: string[]; warnings: string[]; incompatible?: boolean } {
+/** Checks a parsed plugin.json against the rules of spec §7.1. `builtin`: it comes with the app, so it may be an assistant. */
+export function validateManifest(v: unknown, folder: string, builtin = false): { manifest?: PluginManifest; errors: string[]; warnings: string[]; incompatible?: boolean } {
   const errors: string[] = [];
   const warnings: string[] = [];
   if (!v || typeof v !== "object" || Array.isArray(v)) return { errors: ["plugin.json isn't an object"], warnings };
   const o = v as Record<string, unknown>;
+  const engineId = AGENT_ENGINES.includes(o.id as AgentEngine);
+  const isAssistant = builtin && engineId;
   const known = new Set(["$schema", "id", "name", "version", "apiVersion", "description", "author", "main", "permissions", "contributes", "network", "links", "secrets"]);
   for (const k of Object.keys(o)) if (!known.has(k)) warnings.push(`Unknown key "${k}" ignored`);
   if (typeof o.id !== "string" || !PLUGIN_ID_RE.test(o.id)) errors.push(`The id ${JSON.stringify(o.id ?? null).slice(0, 70)} isn't a valid plugin id (lowercase letters, digits, dashes)`);
   else if (o.id !== folder) errors.push(`The id "${o.id}" doesn't match its folder "${folder}"`);
+  else if (engineId && !builtin) errors.push(`The id "${o.id}" is one of the app's own assistants`);
   if (!str(o.name, 60)) errors.push("name is required (one line, up to 60 characters)");
-  else if (RESERVED_NAMES.includes(o.name.trim().toLowerCase())) errors.push(`The name "${o.name}" is reserved by the app`);
+  else if (!isAssistant && RESERVED_NAMES.includes(o.name.trim().toLowerCase())) errors.push(`The name "${o.name}" is reserved by the app`);
   else if (o.name.includes(":")) errors.push("name can't contain a colon (the palette shows it as <name>: <command>)");
   if (typeof o.version !== "string" || !SEMVER.test(o.version)) errors.push("version must look like 1.2.3");
   if (typeof o.apiVersion !== "number" || !Number.isInteger(o.apiVersion) || o.apiVersion < 1) errors.push("apiVersion must be a whole number from 1");
@@ -98,8 +103,13 @@ export function validateManifest(v: unknown, folder: string): { manifest?: Plugi
   if (c !== undefined) {
     if (!c || typeof c !== "object" || Array.isArray(c)) errors.push("contributes must be an object");
     else {
-      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views"]);
+      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views", "assistant"]);
       for (const k of Object.keys(c)) if (!knownC.has(k)) warnings.push(`Unknown contribution "${k}" ignored`);
+      const assistant = (c as Record<string, unknown>).assistant;
+      if (assistant !== undefined) {
+        if (!isAssistant) errors.push("contributes.assistant is only for the app's own assistants");
+        else if (!assistant || (assistant as { engine?: unknown }).engine !== o.id) errors.push("contributes.assistant: engine must be the plugin's id");
+      }
       for (const t of list("themes", 20)) {
         itemId("theme", t.id);
         if (t.label !== undefined && !str(t.label, 40)) errors.push(`Theme ${String(t.id)}: label must be one line up to 40 characters`);
@@ -362,7 +372,7 @@ function readNamed(root: string, p: string, bytes: Map<string, Buffer>): { text:
 }
 
 /** One plugin folder, read and checked; `code` also returns main's text, from the same read as the integrity. */
-function readOne(dir: string, id: string, code = false): PluginInfo & { code?: string } {
+function readOne(dir: string, id: string, code = false, builtin = false): PluginInfo & { code?: string } {
   const info: PluginInfo & { code?: string } = { id, errors: [], warnings: [], hasCode: false, integrity: "", files: [] };
   const fail = (e: string) => (info.errors.push(e), info);
   const full = join(dir, id);
@@ -389,7 +399,7 @@ function readOne(dir: string, id: string, code = false): PluginInfo & { code?: s
     // (the engine's own message differs between Bun and Node: the two servers answer alike)
     return fail("plugin.json isn't JSON");
   }
-  const v = validateManifest(parsed, id);
+  const v = validateManifest(parsed, id, builtin);
   info.warnings.push(...v.warnings);
   if (!v.manifest) return (info.errors.push(...v.errors), info);
   const m = v.manifest;
@@ -413,7 +423,7 @@ function readOne(dir: string, id: string, code = false): PluginInfo & { code?: s
 }
 
 /** A plugins folder's entries, read and checked (names sorted; at most `max`). */
-function readFolder(dir: string, max: number): { real?: string; plugins: PluginInfo[]; truncated?: boolean } {
+function readFolder(dir: string, max: number, builtin = false): { real?: string; plugins: PluginInfo[]; truncated?: boolean } {
   if (!existsSync(dir)) return { plugins: [] };
   const real = realpathSync(dir);
   const names = readdirSync(real)
@@ -430,7 +440,7 @@ function readFolder(dir: string, max: number): { real?: string; plugins: PluginI
   const plugins: PluginInfo[] = [];
   for (const n of names.slice(0, max)) {
     try {
-      plugins.push(readOne(real, n));
+      plugins.push(readOne(real, n, false, builtin));
     } catch (e) {
       plugins.push({ id: n, errors: [`Couldn't read it: ${(e as Error).message.slice(0, 120)}`], warnings: [], hasCode: false, integrity: "", files: [] });
     }
@@ -462,9 +472,11 @@ export function readPlugins(dir: string, builtinDir?: string): PluginList {
   if (!builtin) return out;
   out.builtinDir = builtin;
   const own = new Map(user.plugins.map((p) => [p.id, p]));
-  for (const b of readFolder(builtin, PLUGINS_MAX).plugins) {
+  for (const b of readFolder(builtin, PLUGINS_MAX, true).plugins) {
     const o = own.get(b.id);
-    if (o) o.overridesBuiltin = true;
+    // the app's assistants are the app's own: a folder with that id can't take their place
+    if (o && b.manifest?.contributes?.assistant) out.plugins[out.plugins.indexOf(o)] = { ...b, builtin: true, warnings: [...b.warnings, `A folder named "${b.id}" in your plugins folder is ignored: the id is the app's own`] };
+    else if (o) o.overridesBuiltin = true;
     else out.plugins.push({ ...b, builtin: true });
   }
   out.plugins.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -516,7 +528,7 @@ export function readCode(dir: string, id: string | null, builtinDir?: string): A
   if (!id || !PLUGIN_ID_RE.test(id)) return fail(400, "A valid plugin id is required");
   const at = locatePlugin(dir, id, builtinDir);
   if (!at) return fail(404, "No such plugin");
-  const info = readOne(at.root, id, true);
+  const info = readOne(at.root, id, true, at.builtin);
   if (info.errors.length || info.incompatible) return fail(409, "The plugin is invalid or incompatible");
   if (!info.hasCode || info.code === undefined) return fail(404, "The plugin has no code");
   return { status: 200, body: { code: info.code, integrity: info.integrity } };
@@ -675,8 +687,8 @@ export interface PluginsApiCtx extends PluginsCtx {
 }
 
 /** What both servers build once: the keychain, the network (real, or the fake world with PERVIDERE_FAKE_NET=1). */
-export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string): PluginsApiCtx {
-  const store = selectStore(env);
+export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string, owner?: KeychainOwner): PluginsApiCtx {
+  const store = selectStore(env, undefined, owner);
   const fake = fakeNetOn(env) ? fakeNet() : undefined;
   const test = { ...(fake ? { net: true as const } : {}), ...(store.backend === "fake" ? { keychain: true as const } : {}) };
   return { dir, ...(builtinDir ? { builtinDir } : {}), secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), mediaLimiter: new NetLimiter(Date.now, MEDIA), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };

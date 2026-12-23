@@ -3,7 +3,7 @@ import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { BLAME_AGES, GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
+import { CONTRACT_TONES, type ContractTone, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Pervidere (Graphite shell, Paper light mode).
@@ -23,6 +23,7 @@ const delta = (state: "gained" | "lost", part: "solid" | "subtle" | "fg") => v(o
 const pv = (t: PreviewTone) => ({ solid: v(ok(...PREVIEW_TONES.light[t].solid), ok(...PREVIEW_TONES.dark[t].solid)), subtle: v(ok(...PREVIEW_TONES.light[t].subtle), ok(...PREVIEW_TONES.dark[t].subtle)), fg: v(ok(...PREVIEW_TONES.light[t].fg), ok(...PREVIEW_TONES.dark[t].fg)) });
 
 const hp = (t: HttpTone) => ({ solid: v(ok(...HTTP_TONES.light[t].solid), ok(...HTTP_TONES.dark[t].solid)), subtle: v(ok(...HTTP_TONES.light[t].subtle), ok(...HTTP_TONES.dark[t].subtle)), fg: v(ok(...HTTP_TONES.light[t].fg), ok(...HTTP_TONES.dark[t].fg)) });
+const ct = (t: ContractTone) => ({ solid: v(ok(...CONTRACT_TONES.light[t].solid), ok(...CONTRACT_TONES.dark[t].solid)), subtle: v(ok(...CONTRACT_TONES.light[t].subtle), ok(...CONTRACT_TONES.dark[t].subtle)), fg: v(ok(...CONTRACT_TONES.light[t].fg), ok(...CONTRACT_TONES.dark[t].fg)) });
 const pj = (t: ProjectTone) => ({ solid: v(ok(...PROJECT_TONES.light[t].solid), ok(...PROJECT_TONES.dark[t].solid)), subtle: v(ok(...PROJECT_TONES.light[t].subtle), ok(...PROJECT_TONES.dark[t].subtle)), fg: v(ok(...PROJECT_TONES.light[t].fg), ok(...PROJECT_TONES.dark[t].fg)) });
 
 const HUE = KIND_HUES;
@@ -143,6 +144,10 @@ const config = defineConfig({
         blame: { new: v(BLAME_AGES.light.blameAgeNew, BLAME_AGES.dark.blameAgeNew), mid: v(BLAME_AGES.light.blameAgeMid, BLAME_AGES.dark.blameAgeMid), old: v(BLAME_AGES.light.blameAgeOld, BLAME_AGES.dark.blameAgeOld) },
         // `colorPalette="accent"`: the primary action (Add, Scan a project…), in the selection blue.
         accent: palette(262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
+        // The logo's shapes (shapes.css): the selected tab's two edges, and what is filled (your messages,
+        // the active view). The accent unless a theme's Interface seeds say otherwise (appThemes.ts shapeTokens).
+        edge: { top: ref("selection.solid"), cut: ref("selection.solid") },
+        filled: { solid: ref("accent.solid"), contrast: ref("accent.contrast") },
         // Kept for `colorPalette="component"` (progress bars).
         component: palette(HUE.component, [ok(0.6, 0.12, HUE.component), ok(0.76, 0.12, HUE.component)], ["#FFFFFF", "#0E1015"]),
         kind: {
@@ -189,6 +194,8 @@ const config = defineConfig({
         project: { jira: pj("jira"), linear: pj("linear"), claude: pj("claude"), parallel: pj("parallel") },
         // API calls' method chips (endpoints per route; a theme's API calls seeds override them, appThemes.ts httpTokens)
         http: { read: hp("read"), write: hp("write"), delete: hp("delete") },
+        // the Contracts view's states (a theme's Contracts seeds override them, appThemes.ts contractTokens)
+        contract: { held: ct("held"), broken: ct("broken"), open: ct("open"), trusted: ct("trusted") },
         preview: { connected: pv("connected"), starting: pv("starting"), failed: pv("failed"), tag1: pv("tag1"), tag2: pv("tag2"), tag3: pv("tag3"), tag4: pv("tag4") },
         // Edge stroke, edge label, filter dot and details badge all use these.
         relation: {

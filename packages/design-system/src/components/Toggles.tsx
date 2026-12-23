@@ -98,7 +98,7 @@ export interface SegmentOption {
 
 /**
  * THE switch of the app: one choice of a few, side by side (a radio group drawn as a segmented
- * control): a rounded inset well, the chosen segment raised as a pill. Every mode switch uses it
+ * control): an inset well with two cut corners (shapes.css), the chosen segment raised in the same shape. Every mode switch uses it
  * (the views in each editor strip, the All changes dialog, diff Split / Inline, settings…), so a
  * switch never looks like a tab. `tone` colours the chosen segment with a colour token family
  * (`diff.changed` → its `fg` / `subtle`). `compact`: segments not chosen show only their icon (name
@@ -129,14 +129,14 @@ export function SegmentedControl({
     <Flex
       role="radiogroup"
       aria-label={label}
-      className={className}
+      className={className ? `pv-cut ${className}` : "pv-cut"}
       align="stretch"
       alignSelf="center"
       gap="2px"
       p="2px"
       h={textPx(28)}
       boxSizing="border-box"
-      rounded="7px"
+      css={{ "--cut-round": "4px" }}
       borderWidth="1px"
       borderColor={tone ? "transparent" : "border"}
       bg={tone ? `${tone}.subtle` : "bg.muted"}
@@ -156,6 +156,7 @@ export function SegmentedControl({
             disabled={o.disabled}
             title={o.tooltip ? undefined : o.title}
             data-on={on || undefined}
+            className="pv-cut pv-cut--sm"
             onClick={() => onValueChange(o.value)}
             onContextMenu={onSegmentContextMenu ? (e) => onSegmentContextMenu(o.value, e) : undefined}
             display="inline-flex"
@@ -163,7 +164,6 @@ export function SegmentedControl({
             justifyContent="center"
             gap="6px"
             px={on && named ? "9px" : "7px"}
-            rounded="5px"
             lineHeight="1"
             fontSize={textPx(12)}
             fontWeight={on ? "semibold" : "medium"}

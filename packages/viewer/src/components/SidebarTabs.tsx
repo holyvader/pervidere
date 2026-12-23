@@ -1,5 +1,5 @@
 import { IconSplitStack } from "@pervidere/design-system/icons";
-import { useAgent } from "../lib/agent.ts";
+import { isWorking, useAgent } from "../lib/agent.ts";
 import { keyHint } from "../lib/keymap.ts";
 import { usePlugins } from "../lib/plugins.ts";
 import { canSplit, endDrag, isSplit, revealView, rightContent, setSplit, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewInfo, viewsInContainer } from "../lib/viewContainers.ts";
@@ -18,7 +18,7 @@ import "./sidebarTabs.css";
  */
 export function SidebarTabs({ title }: { title?: string } = {}) {
   const host = useViewHost();
-  const running = useAgent((s) => s.running);
+  const running = useAgent(isWorking);
   // re-render on what changes the tabs: the layout, Claude open, the plugins, a workspace
   useViewLayout((s) => s.layout);
   useAgent((s) => s.open);
@@ -70,7 +70,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           className="pv-sidetabs__tab"
           data-menu=""
           data-view={v.id}
-          title={v.id === "claude" ? `Claude (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
+          title={v.id === "claude" ? `${v.title} (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
           onClick={() => revealView(v.id)}
           onContextMenu={(e) => menu(e, v.id)}
           {...dragProps(v.id, v.movable)}

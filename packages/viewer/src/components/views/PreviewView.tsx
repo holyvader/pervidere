@@ -360,6 +360,8 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const marksMsg = useRef<PreviewToPage>(undefined);
   /** The matches as last rendered (for a pick, which comes in a message handler). */
   const matchedRef = useRef(new Map<number, string>());
+  /** The element last clicked on the page (a pick, its menu): showing it doesn't scroll the page. */
+  const pickedOnPage = useRef<string>(undefined);
   /** Sends to the page: false when there's none to send to. */
   const send = (msg: PreviewToPage): boolean => {
     const to = frame.current?.contentWindow;
@@ -438,6 +440,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       }
       else if (m.type === "pick") {
         const nodeId = matchedRef.current.get(m.id);
+        pickedOnPage.current = nodeId;
         if (nodeId) pickRef.current(nodeId);
         // one pick, as a browser's element picker: then the app takes clicks again (⌥-click picks any time)
         afterPick.current();
@@ -449,6 +452,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         // a right-click on a component: its menu, where it was (the frame's point in the window)
         const nodeId = matchedRef.current.get(m.id);
         const r = frame.current.getBoundingClientRect();
+        pickedOnPage.current = nodeId;
         if (nodeId) setMenu({ id: nodeId, inst: m.id, at: { x: r.left + m.x, y: r.top + m.y } });
       } else if (m.type === "shot") {
         shotReqs.current.get(m.req)?.(m);
@@ -644,11 +648,16 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       ].filter((e): e is MenuEntry => !!e),
     };
   };
+  // once per element shown, not again when the project is read again (every saved file): that would
+  // scroll the page back to it under the user. One picked on the page is where the user already is.
   useEffect(() => {
+    const picked = pickedOnPage.current;
+    pickedOnPage.current = undefined;
     if (!shown) return;
     const ids = [...matchedRef.current].filter(([, n]) => n === shown || snapshot.nodes[n]?.moduleId === shown).map(([id]) => id);
-    if (ids.length) send({ pv: "preview", type: "highlight", ids });
-  }, [shown, snapshot]);
+    if (ids.length) send({ pv: "preview", type: "highlight", ids, ...(picked === shown ? { scroll: false } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per element shown, on the snapshot it came with
+  }, [shown]);
 
   // Follow Claude: after each tick, its fresh components on screen flash in the diff colour (never
   // scrolling the page, at most PREVIEW_MAX, none in a burst)

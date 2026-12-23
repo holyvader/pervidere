@@ -43,7 +43,7 @@
 .pv-cdiff__fold button:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-cdiff__fold button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 
-/* The diff view's "Overlay + code": the node tooltip's left column (TipDiff.tsx), changed lines only. */
+/* The diagram's Outline "Changed + diff": the node tooltip of a changed element (TipDiff.tsx), changed lines only. */
 /* one column, 520px: header, the signature in one line, the changed lines, a footer */
 .pv-tip[data-diff] { display: flex; width: 520px; max-width: calc(100vw - 16px); max-height: min(560px, var(--room)); }
 .pv-tip__diff {

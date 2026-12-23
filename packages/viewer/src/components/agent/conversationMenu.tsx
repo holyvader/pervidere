@@ -1,7 +1,10 @@
+import { alwaysLabel } from "../../lib/questions.ts";
+import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop } from "@pervidere/design-system/icons";
 import type { AgentLimit, SkillDef } from "@pervidere/schema";
-import { type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { checkAsText } from "../../lib/contractsTurn.ts";
 import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";
 import { stepText, type TurnFile } from "../../lib/conversationGroups.ts";
@@ -9,7 +12,7 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
-import { copyText, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
 import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*
@@ -34,6 +37,8 @@ export function itemText(it: AgentItem): string | undefined {
       return it.path;
     case "permission":
       return it.input || it.summary;
+    case "contracts":
+      return checkAsText(it, aiName());
     case "end":
       return it.text;
     default:
@@ -44,7 +49,7 @@ export function itemText(it: AgentItem): string | undefined {
 /** The whole conversation as Markdown: your messages quoted, Claude's as they are. */
 export function conversationText(items: AgentItem[]): string {
   return items
-    .map((it) => (it.kind === "user" ? `**You:** ${it.text}${it.files?.length ? `${it.text ? " " : ""}(attached: ${it.files.map((f) => f.name).join(", ")})` : ""}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : undefined))
+    .map((it) => (it.kind === "user" ? `**You:** ${it.text}${it.files?.length ? `${it.text ? " " : ""}(attached: ${it.files.map((f) => f.name).join(", ")})` : ""}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : it.kind === "contracts" ? checkAsText(it, aiName()) : it.kind === "permission" && it.answers ? `_${it.input}_\n**You:** ${it.answers.join("\n")}` : undefined))
     .filter((x): x is string => !!x)
     .join("\n\n");
 }
@@ -59,10 +64,26 @@ export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
   const text = itemText(it);
   const out: MenuEntry[] = [];
   const quote = !readOnly && text && (it.kind === "user" || it.kind === "text" || it.kind === "plan" || it.kind === "error");
+  if (it.kind === "permission" && it.questions) {
+    if (it.state === "waiting" && !readOnly) {
+      const form = typeof document === "undefined" ? null : document.getElementById(`question-${it.id}`) as HTMLFormElement | null;
+      out.push(
+        { type: "item", value: "send-answers", label: it.form?.url ? "Open page" : it.form && !it.questions.length ? "Accept" : "Send answers", disabled: !form?.querySelector("button[type=submit]:enabled"), onSelect: () => form?.requestSubmit() },
+        { type: "item", value: "skip", label: it.form ? "Decline" : "Skip", onSelect: () => void useAgent.getState().answer(it.id, false) },
+      );
+    }
+    out.push({ type: "item", value: "copy-item", label: "Copy questions", icon: <IconCopy size={I} />, onSelect: () => copyText(it.input, "the questions") });
+    if (it.answers) out.push({ type: "item", value: "copy-answers", label: "Copy answers", icon: <IconCopy size={I} />, onSelect: () => copyText(it.answers!.join("\n"), "the answers") });
+    const url = it.form?.url;
+    if (url) out.push({ type: "item", value: "copy-link", label: "Copy link", icon: <IconCopy size={I} />, onSelect: () => copyText(url, "the link") });
+    return out;
+  }
   if (it.kind === "permission" && it.state === "waiting" && !readOnly) {
     out.push(
-      { type: "item", value: "allow", label: "Allow", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true) },
-      { type: "item", value: "deny", label: "Deny", icon: <IconClose size={I} />, onSelect: () => void useAgent.getState().answer(it.id, false) },
+      { type: "item", value: "allow", label: it.local ? "Run them" : "Allow", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true) },
+      ...(it.local ? [{ type: "item" as const, value: "always", label: "Always allow in this project", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true, true) }] : []),
+      ...(it.always ? [{ type: "item" as const, value: "always", label: alwaysLabel(it.always), icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true, true) }] : []),
+      { type: "item", value: "deny", label: it.local ? "Not now" : "Deny", icon: <IconClose size={I} />, onSelect: () => void useAgent.getState().answer(it.id, false) },
       { type: "separator" },
     );
   }
@@ -88,7 +109,7 @@ export function conversationMenu(target: EventTarget | null, items: AgentItem[],
   );
 }
 
-/** A changed file's badge (a turn's end): open it or its diff · Show in ▸ / Copy ▸ / Reveal · Ask Claude. */
+/** A changed file in its turn's card: open it or its diff · Show in ▸ / Copy ▸ / Reveal · Ask Claude. */
 export function fileBadgeMenu(f: TurnFile): MenuEntry[] {
   const snap = useExplorer.getState().snapshot;
   const node = snap ? fileNodeOf(snap, f.path) : undefined;
@@ -106,10 +127,31 @@ export function fileBadgeMenu(f: TurnFile): MenuEntry[] {
   );
 }
 
-/** Opens a changed file's badge: the file in Code (a deleted one has nothing to open). */
+/** Opens a changed file: the file in Code (a deleted one has nothing to open). */
 export const openTurnFile = (f: TurnFile) => {
   if (f.status !== "D") openFile(f.path);
 };
+
+/** A turn's changed-files card: Review changes · show / hide the files · copy their paths. `review`: only while there's something to review. */
+export function filesCardMenu(files: readonly TurnFile[], open: boolean, toggle: () => void, review?: () => void): MenuEntry[] {
+  return groups(
+    review ? [{ type: "item", value: "review", label: "Review changes", icon: <IconCodeDiff size={I} />, onSelect: later(review) }] : [],
+    [{ type: "item", value: "toggle", label: open ? "Hide the files" : "Show the files", icon: open ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, onSelect: toggle }],
+    [{ type: "item", value: "copy-paths", label: files.length === 1 ? "Copy path" : "Copy paths", icon: <IconCopy size={I} />, onSelect: () => copyText(files.map((f) => f.path).join("\n"), files.length === 1 ? "the path" : "the paths") }],
+  );
+}
+
+/** A folder in that card: fold it · Copy ▸ its path · its files' paths · Reveal. */
+export function folderMenu(dir: string, files: readonly TurnFile[], open: boolean, toggle: () => void): MenuEntry[] {
+  return groups(
+    [{ type: "item", value: "toggle", label: open ? "Hide its files" : "Show its files", icon: open ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, onSelect: toggle }],
+    [
+      ...(dir ? [pathCopySubmenu(dir)] : []),
+      { type: "item", value: "copy-paths", label: "Copy its files' paths", onSelect: () => copyText(files.map((f) => f.path).join("\n"), "the paths") },
+      ...(dir ? revealEntries(dir) : []),
+    ],
+  );
+}
 
 /** A folded activity row: unfold / fold it · copy what ran. */
 export function activityMenu(steps: readonly { item: AgentItem }[], open: boolean, toggle: () => void): MenuEntry[] {
@@ -121,6 +163,14 @@ export function activityMenu(steps: readonly { item: AgentItem }[], open: boolea
       { type: "item", value: "copy-steps", label: "Copy the steps", icon: <IconCopy size={I} />, onSelect: () => copyText(lines.join("\n"), "the steps") },
       ...(commands.length ? [{ type: "item" as const, value: "copy-commands", label: commands.length === 1 ? "Copy command" : "Copy commands", icon: <IconCopy size={I} />, onSelect: () => copyText(commands.join("\n"), commands.length === 1 ? "the command" : "the commands") }] : []),
     ],
+  );
+}
+
+/** What Claude left running in the background: stop it · copy what it is. */
+export function backgroundMenu(tasks: readonly string[], stop: () => void): MenuEntry[] {
+  return groups(
+    [{ type: "item", value: "stop", label: "Stop it", icon: <IconStop size={I} />, onSelect: stop }],
+    [{ type: "item", value: "copy", label: "Copy what runs", icon: <IconCopy size={I} />, onSelect: () => copyText(tasks.join("\n"), "what runs") }],
   );
 }
 
@@ -147,8 +197,23 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
 }
 
 /** The plan-limits ring (and its list): show the list · copy them. */
-export function limitsMenu(rows: readonly AgentLimit[], show?: () => void): MenuEntry[] {
-  return groups(show ? [{ type: "item", value: "show", label: "Show all limits", onSelect: show }] : [], [{ type: "item", value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }]);
+export function usageMenu(rows: readonly AgentLimit[], cost: number, show?: () => void): MenuEntry[] {
+  return groups(
+    show ? [{ type: "item", value: "show", label: "Show usage", onSelect: show }] : [],
+    [
+      ...(rows.length ? [{ type: "item" as const, value: "copy", label: "Copy limits", icon: <IconCopy size={I} />, onSelect: () => copyText(limitsText(rows), "the limits") }] : []),
+      ...(cost > 0 ? [{ type: "item" as const, value: "copy-cost", label: "Copy cost", icon: <IconCopy size={I} />, onSelect: () => copyText(`$${cost.toFixed(2)}`, "the cost") }] : []),
+    ],
+  );
+}
+
+/** A built-in command in the "/" list: run it (or write it, to add to) · copy its name. */
+export function commandMenu(c: SlashCommand, use: () => void, write: () => void): MenuEntry[] {
+  return groups(
+    runsAtOnce(c) ? [{ type: "item", value: "run", label: "Run", onSelect: use }] : [],
+    [{ type: "item", value: "write", label: "Write in the message box", onSelect: write }],
+    [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${c.name}`, "the name") }],
+  );
 }
 
 /** A skill in the "/" list: use it · show it in Agents & skills · copy its name · switch it on or off. */

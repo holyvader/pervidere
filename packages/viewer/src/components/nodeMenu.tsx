@@ -6,6 +6,7 @@ import {
   IconArrowDown,
   IconClear,
   IconCode,
+  IconCodeDiff,
   IconFilter,
   IconFit,
   IconHide,
@@ -347,10 +348,14 @@ export function paneMenuEntries(opts: { fit: () => void; minimap: boolean; setMi
     ],
     routes ? [routes] : [],
     [
-      { type: "item", value: "undo", label: "Undo", icon: <IconUndo size={I} />, hint: keyHint("undo"), disabled: !st.past.length, onSelect: () => st.undo() },
-      { type: "item", value: "redo", label: "Redo", icon: <IconRedo size={I} />, hint: keyHint("redo"), disabled: !st.future.length, onSelect: () => st.redo() },
+      { type: "item", value: "undo", label: "Undo a diagram change", icon: <IconUndo size={I} />, hint: keyHint("undo"), disabled: !st.past.length, onSelect: () => st.undo() },
+      { type: "item", value: "redo", label: "Redo a diagram change", icon: <IconRedo size={I} />, hint: keyHint("redo"), disabled: !st.future.length, onSelect: () => st.redo() },
     ],
-    [{ type: "item", value: "minimap", label: opts.minimap ? "Hide minimap" : "Show minimap", icon: <IconMinimap size={I} />, onSelect: () => opts.setMinimap(!opts.minimap) }, lensSubmenu()],
+    [
+      { type: "item", value: "minimap", label: opts.minimap ? "Hide minimap" : "Show minimap", icon: <IconMinimap size={I} />, onSelect: () => opts.setMinimap(!opts.minimap) },
+      ...(st.snapshot?.diff ? [{ type: "item", value: "tip-diff", label: st.diffCode ? "Hide diff in tooltips" : "Show diff in tooltips", icon: <IconCodeDiff size={I} />, onSelect: () => st.setDiffCode(!st.diffCode) } satisfies MenuEntry] : []),
+      lensSubmenu(),
+    ],
     [{ type: "item", value: "clear", label: "Clear diagram", icon: <IconClear size={I} />, disabled: !has, onSelect: () => st.clear() }],
   );
 }

@@ -3,7 +3,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { pluginBranchError } from "@pervidere/schema/plugins";
 import { useRef, useState } from "react";
 import { createWorktree } from "../../lib/projectsPanel.ts";
-import { useAgent } from "../../lib/agent.ts";
+import { useAgent, useAiName } from "../../lib/agent.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
@@ -27,6 +27,7 @@ export function ProjectDialogs() {
 function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
   const [name, setName] = useState(() => ask.name || (ask.issue ? branchFromTicket(ask.issue.kicker, ask.issue.title) : ""));
   const [base, setBase] = useState("");
+  const ai = useAiName();
   const [claude, setClaude] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -94,9 +95,11 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
         <FormField label="Start from" hint="A branch or commit. Empty: origin's default branch, else the current commit.">
           <Input size="sm" fontFamily="mono" value={base} placeholder="origin/main" onChange={(e) => setBase(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void submit())} />
         </FormField>
-        <Checkbox checked={claude} onCheckedChange={setClaude}>
-          Open Claude there{ask.issue ? " with the ticket" : ""}
-        </Checkbox>
+        {ai && (
+          <Checkbox checked={claude} onCheckedChange={setClaude}>
+            Open {ai} there{ask.issue ? " with the ticket" : ""}
+          </Checkbox>
+        )}
         {error && <Alert status="error" title={error} />}
       </VStack>
     </Modal>

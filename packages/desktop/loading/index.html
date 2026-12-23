@@ -9,8 +9,16 @@
       .logo { width: 240px; display: block; margin: 0 auto 24px; }
       @media (prefers-color-scheme: dark) { body { background: #141518; color: #9A9DA4; } code, pre { background: #1E2025 !important; color: #E6E7EA; } }
       .box { max-width: 560px; padding: 24px; text-align: center; }
-      .spin { width: 18px; height: 18px; margin: 0 auto 10px; border: 2px solid #0AC79844; border-top-color: #0AC798; border-radius: 50%; animation: s 0.8s linear infinite; }
-      @keyframes s { to { transform: rotate(360deg); } }
+      /* the app's loading icon (packages/design-system/src/components/Spinner.tsx): keep in sync */
+      .spin { width: 28px; height: 28px; display: block; margin: 0 auto 10px; }
+      .spin .facet { transform-box: fill-box; transform-origin: center; animation: 4.28s cubic-bezier(0.3, 0.8, 0.3, 1) infinite; }
+      @keyframes spin-base { 0%, 41.6%, 58.4%, 100% { transform: scale(0); opacity: 0; } 10%, 33.6%, 68.5%, 92.1% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-inner { 2.8%, 44.4%, 61.2% { transform: scale(0); opacity: 0; } 12.9%, 36.4%, 71.3%, 94.9% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.35); opacity: 0.35; } }
+      @keyframes spin-foot { 5.6%, 47.2%, 64% { transform: scale(0); opacity: 0; } 15.7%, 39.3%, 74.1%, 97.7% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.71); opacity: 0.71; } }
+      @keyframes spin-crown { 0%, 8.4%, 50%, 91.6%, 100% { transform: scale(0); opacity: 0; } 18.5%, 42.1%, 60%, 83.6% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-right { 0%, 11.2%, 52.8%, 94.4%, 100% { transform: scale(0); opacity: 0; } 21.3%, 44.9%, 62.9%, 86.4% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-return { 0%, 14%, 55.6%, 97.2%, 100% { transform: scale(0); opacity: 0; } 24.1%, 47.7%, 65.7%, 89.3% { transform: scale(1); opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .spin .facet { animation-name: none !important; } }
       #error { display: none; text-align: left; }
       #error h1 { font-size: 15px; color: inherit; margin: 0 0 8px; }
       code, pre { background: #eef0f3; border-radius: 6px; padding: 2px 6px; font: 12px/1.5 ui-monospace, Menlo, monospace; user-select: all; }
@@ -25,7 +33,16 @@
         <source srcset="logo-dark.svg" media="(prefers-color-scheme: dark)" />
         <img class="logo" src="logo.svg" alt="Pervidere" />
       </picture>
-      <div class="spin"></div>
+      <svg class="spin" viewBox="0 0 512 512" aria-hidden="true">
+        <g transform="translate(256 256) scale(39.837168574 23)">
+          <path class="facet" fill="#006B50" style="animation-name: spin-base" d="M-5 -5 -3 -3 -3 3 0 6 3 3 5 5 0 10 -3 7 -3 9 -4 10 -5 9Z" />
+          <path class="facet" fill="#00AD83" style="animation-name: spin-inner" d="M-4 -5 0 -9 4 -5 4.5 -4.5 4.5 4.5 4 4 3 3 3 -3 0 -6 -3 -3 -3 3 -4 4Z" />
+          <path class="facet" fill="#00AD83" style="animation-name: spin-foot" d="M-4 6 -3 7 -3 9 -4 10Z" />
+          <path class="facet" fill="#86EFAC" style="animation-name: spin-crown" d="M-5 -5 0 -10 5 -5 4 -4 0 -8 -4 -4Z" />
+          <path class="facet" fill="#00C9A7" style="animation-name: spin-right" d="M4 -4 5 -5 5 5 4 4Z" />
+          <path class="facet" fill="#00C9A7" style="animation-name: spin-return" d="M-4 4 -3 3 0 6 3 3 4 4 0 8Z" />
+        </g>
+      </svg>
       <span id="msg">Starting…</span>
       <div id="error">
         <h1>The app's local server didn't start</h1>

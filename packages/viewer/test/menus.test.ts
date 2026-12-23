@@ -123,6 +123,9 @@ describe("theme editor: a group's live sample", () => {
     expect(reset).toBe(1);
     const copy = find(set, "copy")!;
     expect(copy.type === "submenu" && labels(copy.entries)).toEqual(["Tests & coverage colours as JSON"]);
+    const shapes = colorGroupMenu("Interface", { ...paper.colors, edgeTop: "#86efac" }, defaults, () => {});
+    expect(labels(shapes).at(-1)).toBe("Reset Interface colours");
+    expect(find(shapes, "reset")).toMatchObject({ disabled: false });
     expect(labels(colorGroupMenu("Issue trackers", paper.colors, defaults, () => {})).at(-1)).toBe("Reset Issue trackers colours");
     // the Changes sample (the "vs master" chip): its one seed, diffBase
     expect(find(colorGroupMenu("Changes", paper.colors, defaults, () => {}), "reset")).toMatchObject({ disabled: true });

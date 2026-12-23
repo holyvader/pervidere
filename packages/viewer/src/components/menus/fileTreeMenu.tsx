@@ -23,6 +23,7 @@ import { pathTaken } from "../../lib/projectFiles.ts";
 import { useExplorer } from "../../store.ts";
 import { apartFromCopy, I, later } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
+import { folderContractEntry } from "../contracts/contractsMenu.tsx";
 import { historyEntries } from "./historyMenu.tsx";
 
 /*
@@ -77,6 +78,7 @@ export function fileActionEntries(t: FileTarget): MenuEntry[] {
   }
   if (t.folder && canChangeFiles()) out.push({ type: "item", value: "open-terminal", label: "Open in Terminal", icon: <IconTerminal size={I} />, onSelect: later(() => void newTerminal(terminalFolder(t.path))) });
   if (t.folder) out.push({ type: "item", value: "find-in-folder", label: t.path ? "Find in folder…" : "Find in files…", icon: <IconSearch size={I} />, onSelect: () => findInFolder(t.path) });
+  if (t.folder) out.push(...folderContractEntry(t.path));
   return out;
 }
 

@@ -1,9 +1,9 @@
 import type { AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, keptHistory, loadedFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, isWorking, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
-import { busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
+import { hasUnsavedDocuments, busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
 
 /*
@@ -16,7 +16,7 @@ import { labelOf } from "./projectLabels.ts";
 
 /** The conversation fields swapped between `useAgent` and a thread's stash. */
 export const CONV_KEYS = [...Object.keys(EMPTY_CONVERSATION), "conversationId", "startedAt", "past", "historyFor", "historyThread", "running", "project"] as const;
-export type Stashed = Conversation & { conversationId: string; startedAt?: string; past: AgentHistory["past"]; historyFor?: string; historyThread?: string; running: boolean; reviewed: string[] };
+export type Stashed = Conversation & { conversationId: string; startedAt?: string; past: AgentHistory["past"]; historyFor?: string; historyThread?: string; running: boolean };
 
 export interface ProjectThreads {
   list: ThreadRecord[];
@@ -88,7 +88,7 @@ export function threadState(c: Pick<Conversation, "items" | "lanes">, running: b
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!;
     if (it.kind === "user") return "idle";
-    if (it.kind === "error") return "failed";
+    if (it.kind === "error" || (it.kind === "contracts" && it.broken.length)) return "failed";
     if (it.kind === "end") return it.stopped ? "idle" : it.ok ? "done" : "failed";
   }
   return "idle";
@@ -134,7 +134,7 @@ export function syncShown() {
   useThreads.setState({ shown: want });
   if (!want) return;
   const kept = useThreads.getState().byProject[want.root]?.conv[want.thread];
-  if (kept) useAgent.setState({ ...kept, historyOpen: false, libraryOpen: false, viewing: undefined } as never);
+  if (kept) useAgent.setState({ ...kept, skillsOff: skillsOffFor(want.root), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
   else {
     useAgent.setState({ ...blank(want.root, want.thread), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
     void useAgent.getState().loadHistory(want.root, want.thread);
@@ -323,7 +323,7 @@ export function threadsWithState(root: string): { rec: ThreadRecord; state: Thre
   const list = (p?.list.length ? p.list : [{ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false } as ThreadRecord]).filter((t) => !t.archived || t.archived === "lost");
   return list.map((rec) => {
     const c = convOf(root, rec.id);
-    const state = c ? threadState(c, c.running) : "idle";
+    const state = c ? threadState(c, isWorking(c)) : "idle";
     return { rec, state, seen: state === "done" && !p?.unseen[rec.id] };
   });
 }
@@ -333,7 +333,7 @@ export function anyRunning(): boolean {
   if (useAgent.getState().running) return true;
   return Object.values(useThreads.getState().byProject).some((p) => Object.values(p.conv).some((c) => c.running));
 }
-busyRoots.get = () => new Set(Object.entries(useThreads.getState().byProject).filter(([root]) => threadsWithState(root).some((t) => t.state === "working")).map(([r]) => r));
+busyRoots.get = () => new Set(Object.entries(useThreads.getState().byProject).filter(([root]) => threadsWithState(root).some((t) => t.state === "working" || convOf(root, t.rec.id)?.running)).map(([r]) => r));
 
 /** Since when each thread (`root|id`) has needed the user: the summary's click picks the longest waiting (D11). */
 const needsSince = new Map<string, number>();
@@ -362,7 +362,7 @@ export function openFromSummary() {
   }
   // the strip renders with the panel: focus its selected tab once it's there
   const focus = (tries: number) => {
-    const tab = document.querySelector<HTMLElement>('[role="tablist"][aria-label="Claude threads"] [role="tab"][aria-selected="true"]');
+    const tab = document.querySelector<HTMLElement>('[data-ai-threads] [role="tab"][aria-selected="true"]');
     if (tab) tab.focus();
     else if (tries > 0) setTimeout(() => focus(tries - 1), 50);
   };
@@ -396,7 +396,7 @@ const refreshTabs = () => {
   }, 300);
 };
 useThreads.subscribe(refreshTabs);
-useAgent.subscribe((s, p) => (s.running !== p.running || s.items !== p.items) && refreshTabs());
+useAgent.subscribe((s, p) => (s.running !== p.running || s.items !== p.items || s.answered !== p.answered || s.background !== p.background) && refreshTabs());
 
 workspaceLabels.of = (dir) => {
   const self = useThreads.getState().self[dir] ?? findSelf(useThreads.getState(), dir);
@@ -406,7 +406,7 @@ workspaceLabels.of = (dir) => {
 
 if (typeof window !== "undefined")
   window.addEventListener("beforeunload", (e) => {
-    if (!anyRunning()) return;
+    if (!anyRunning() && !hasUnsavedDocuments()) return;
     e.preventDefault();
     e.returnValue = "";
   });

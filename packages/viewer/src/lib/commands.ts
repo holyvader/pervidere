@@ -2,11 +2,14 @@ import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
+import { checkAll, showContracts, useContracts } from "./contracts.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@pervidere/design-system";
-import { toggleClaude, useAgent } from "./agent.ts";
+import { aiName, toggleClaude, useAgent } from "./agent.ts";
+import { useAssistants } from "./assistants.ts";
+import { openClassic, openLite, useLite } from "./claudeLite.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
 import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
 import { optimizeImports } from "./contextActions.ts";
@@ -32,6 +35,7 @@ import { labelOf } from "./projectLabels.ts";
 import { useThreads } from "./threads.ts";
 import { openCompareList } from "./compareDialog.ts";
 import { openPluginsPage, pluginCommands } from "./plugins.ts";
+import { openAppUpdate, useAppUpdate } from "./appUpdate.ts";
 import { openWhatsNew } from "./whatsNew.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@pervidere/schema";
@@ -87,6 +91,15 @@ export function testsCommands(): Command[] {
           { id: "tests.toggleWatchCoverage", label: "Tests: Toggle watch with coverage", detail: st.watch.on && st.watch.coverage ? "on" : "off", run: () => (st.watch.on && st.watch.coverage ? toggleWatchCoverage(false) : (toggleWatchCoverage(true), st.watch.on || toggleWatch(true))) },
         ]
       : []),
+  ];
+}
+
+/** Contracts: … (the .contracts folders and what proves them). */
+export function contractsCommands(): Command[] {
+  if (!useExplorer.getState().snapshot) return [];
+  return [
+    { id: "contracts.show", label: "Contracts: Show", run: () => showContracts() },
+    ...(useContracts.getState().info?.folders.length ? [{ id: "contracts.checkAll", label: "Contracts: Check all", run: () => (showContracts(), void checkAll()) }] : []),
   ];
 }
 
@@ -292,6 +305,7 @@ export function listCommands(): Command[] {
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: focusExplorer },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
+    ...contractsCommands(),
     ...coverageCommands(),
     ...debugCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)
@@ -305,27 +319,19 @@ export function listCommands(): Command[] {
     ...gitCommands(),
     { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: keyHint("sidebarToggle"), run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
-    { id: "details.toggle", label: "View: Toggle the Right Sidebar (Details · Claude)", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },
+    { id: "details.toggle", label: useAssistants.getState().on.length ? `View: Toggle the Right Sidebar (Details · ${aiName()})` : "View: Toggle the Right Sidebar", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },
     { id: "panel.toggle", label: "View: Toggle Panel", keys: keyHint("panel"), run: togglePanel },
     { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     { id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() },
+    ...(useAppUpdate.getState().state.supported ? [{ id: "app.checkUpdates", label: "Help: Check for Updates…", run: () => openAppUpdate() }] : []),
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },
     { id: "panel.terminal", label: "View: Terminal", keys: keyHint("terminal"), run: showTerminal },
     { id: "terminal.new", label: "Terminal: New Terminal", keys: keyHint("newTerminal"), run: () => void newTerminal() },
     { id: "beside.code", label: "View: Open Code to the Side", keys: `${MOD}\\`, run: openCodeToSide },
-    { id: "claude", label: "Claude: Open Chat", keys: keyHint("claude"), run: toggleClaude },
-    {
-      id: "claude.thread",
-      label: "Claude: New Thread",
-      run: () => {
-        useAgent.getState().setOpen(true);
-        useThreads.setState({ creating: true });
-      },
-    },
-    { id: "claude.follow", label: "Claude: Follow Claude edits", detail: useAgent.getState().follow ? "on" : "off", run: () => useAgent.getState().setFollow(!useAgent.getState().follow) },
+    ...aiCommands(),
     // the open projects (F1.3): the browser keeps ⌃Tab for itself, so the palette always switches
     ...(() => {
       const { order, mru, active } = useOpenProjects.getState();
@@ -356,4 +362,23 @@ export function listCommands(): Command[] {
     out.push({ id: `script.${name}`, label: `Run Script: ${scriptLabel(name)}`, detail: scripts.info!.scripts[name], run: () => void useScripts.getState().run(name) });
   }
   return out;
+}
+
+/** The assistant's commands, under its name; none while every one is off. */
+export function aiCommands(): Command[] {
+  if (!useAssistants.getState().on.length) return [];
+  const name = aiName();
+  return [
+    { id: "claude", label: `${name}: Open Chat`, keys: keyHint("claude"), run: toggleClaude },
+    { id: "claude.lite", label: `${name}: Lite Mode`, detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
+    {
+      id: "claude.thread",
+      label: `${name}: New Thread`,
+      run: () => {
+        useAgent.getState().setOpen(true);
+        useThreads.setState({ creating: true });
+      },
+    },
+    { id: "claude.follow", label: `${name}: Follow ${name} edits`, detail: useAgent.getState().follow ? "on" : "off", run: () => useAgent.getState().setFollow(!useAgent.getState().follow) },
+  ];
 }

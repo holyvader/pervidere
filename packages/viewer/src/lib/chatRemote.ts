@@ -1,3 +1,5 @@
+import type { GitRequest } from "@pervidere/schema";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { fetchGit, fetchGitRequests, fetchGitTools } from "./api.ts";
 import { baseBranchOf } from "./branches.ts";
@@ -45,6 +47,15 @@ export function ensureChatRemote(): void {
   })();
 }
 
+/** The open project's remote, read once per project (links to its requests open in Compare). */
+export function useProjectRemote(): ChatRemote | undefined {
+  const root = useExplorer((s) => s.snapshot?.rootDir);
+  const dir = useChatRemote((s) => s.dir);
+  const remote = useChatRemote((s) => s.remote);
+  useEffect(() => ensureChatRemote(), [root]);
+  return dir && dir === root ? remote : undefined;
+}
+
 /** The remote of the open project, when it has been read. */
 export function chatRemoteNow(): ChatRemote | undefined {
   const s = useChatRemote.getState();
@@ -53,6 +64,34 @@ export function chatRemoteNow(): ChatRemote | undefined {
 
 /** The request a link names, when it's the open project's own. */
 export const chatRequestOf = (url: string) => requestOfUrl(url, chatRemoteNow());
+
+/** What the host's list says about the requests Claude links to (title, draft, target branch), by their page. */
+export const useRequestInfo = create<{ byUrl: Record<string, GitRequest> }>(() => ({ byUrl: {} }));
+
+const askedInfo = new Set<string>();
+let listing: Promise<void> | undefined;
+
+/** Reads the host's list for a request's card, once per request (one call at a time: a CLI). Without an answer the card has its number only. */
+export function ensureRequestInfo(r: ChatRequest): void {
+  const dir = projectDir();
+  if (!dir || askedInfo.has(r.url)) return;
+  askedInfo.add(r.url);
+  const read = async () => {
+    // an earlier call's list may have had it
+    if (useRequestInfo.getState().byUrl[r.url]) return;
+    const list = await fetchGitRequests(dir).catch(() => undefined);
+    const found: Record<string, GitRequest> = {};
+    for (const x of list?.requests ?? []) {
+      const page = requestUrlOf(r, x);
+      if (page && x.title) found[page] = x;
+    }
+    useRequestInfo.setState((s) => ({ byUrl: { ...s.byUrl, ...found } }));
+  };
+  listing = (listing ?? Promise.resolve()).then(read);
+}
+
+/** The page of another request of `r`'s repository. */
+const requestUrlOf = (r: ChatRequest, x: Pick<GitRequest, "provider" | "number">) => (x.provider === r.provider ? r.url.replace(/\d+$/, String(x.number)) : undefined);
 
 /**
  * A request in the Compare dialog: compared with the branch it merges into when the host's list says

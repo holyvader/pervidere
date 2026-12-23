@@ -11,7 +11,7 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
   const waiting = item.state === "waiting" && !readOnly;
   // it takes the focus only from the composer (the calm budget: nothing else moves focus during a run)
   useEffect(() => {
-    if (waiting && document.activeElement?.getAttribute("aria-label") === "Message to Claude") box.current?.focus();
+    if (waiting && document.activeElement?.hasAttribute("data-ai-box")) box.current?.focus();
   }, [waiting]);
   if (!waiting)
     return (
@@ -30,7 +30,7 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
       </Box>
     );
   return (
-    <Box role="article" aria-label={`Checkpoint ${item.step}`} borderWidth="1px" borderColor="border.emphasized" borderLeftWidth="3px" borderLeftColor="diff.changed.solid" rounded="l3" px="3" py="2.5" bg="bg.subtle">
+    <Box role="article" aria-label={`Checkpoint ${item.step}`} borderWidth="1px" borderColor="border.emphasized" borderLeftWidth="3px" borderLeftColor="diff.changed.solid" w="full" rounded="16px" p="4" bg="bg.subtle">
       <Flex align="center" gap="2" mb="1.5">
         <Box color="diff.changed.fg">
           <IconCheckpoint size={14} />

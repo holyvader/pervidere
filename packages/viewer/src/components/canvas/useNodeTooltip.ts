@@ -21,8 +21,8 @@ export function useNodeTooltip() {
   const showTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // the grace time after its node is left (apart from showing: crossing a frame on the way keeps it)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // the diff view's code: the hovered element's changed lines in the tooltip, and its code diff dialog
-  const diffCode = useExplorer((s) => s.diffOverlay && s.diffCode);
+  // the diagram's Outline "Changed + diff": the hovered element's changed lines in the tooltip, and its code diff dialog
+  const diffCode = useExplorer((s) => s.diffCode);
 
   /** Puts it away now (a drag, a moving view). Stable: safe in other hooks' dependencies. */
   const hide = useCallback(() => {

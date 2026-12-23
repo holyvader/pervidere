@@ -1,6 +1,6 @@
 /**
  * Headless smoke test of the viewer.
- * Prereq: `bun run scan packages/fixtures/next-app --no-merge` (it checks files holding declarations) and a running dev server:
+ * Prereq: `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` (it checks files holding declarations) and a running dev server:
  *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
  * Run: bun packages/viewer/e2e/smoke.ts [outDir]
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
@@ -23,7 +23,7 @@ const fail = (msg: string) => {
 // A server without snapshots shows the welcome screen, never the diagram: say why up front.
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { dir: string; snapshots: unknown[] };
 if (!list.snapshots.length)
-  throw new Error(`the server has no snapshots in ${list.dir}: PERVIDERE_SNAPSHOTS is relative to the repo root (packages/fixtures/next-app/.explorer/snapshots), and run \`bun run scan packages/fixtures/next-app --no-merge\` first`);
+  throw new Error(`the server has no snapshots in ${list.dir}: PERVIDERE_SNAPSHOTS is relative to the repo root (packages/fixtures/next-app/.explorer/snapshots), and run \`bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots\` first`);
 
 // The app reads the open project again on start (a quiet refresh that replaces the snapshot and
 // deletes older ones): keep it unmerged, as the test needs files holding declarations.
@@ -31,7 +31,7 @@ if (!list.snapshots.length)
 const nextApp = (list.snapshots as { file: string; rootDir?: string; createdAt: string }[])
   .filter((x) => x.rootDir?.endsWith("next-app"))
   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
+if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 // (only before the app has stored its own: a reload later must keep what it shows)
 await page.addInitScript((file) => {
   localStorage.setItem("pervidere.scanMerge", "false");
@@ -285,9 +285,9 @@ await page.getByPlaceholder(/path\/to\/app/).fill(reactApp);
 await page.getByRole("dialog").getByRole("button", { name: "Go", exact: true }).click();
 if (outDir) await page.screenshot({ path: `${outDir}/scan-modal.png` });
 await page.getByRole("dialog").getByRole("button", { name: "Open react-app", exact: true }).click();
-// The dialog closes right away; a progress panel over the canvas follows files, then types.
+// The dialog closes right away; the status bar's right end follows files, then types.
 await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 30000 });
-await page.getByText("Opened react-app").waitFor({ timeout: 60000 });
+await page.getByRole("status").filter({ hasText: "react-app is ready" }).waitFor({ state: "attached", timeout: 60000 });
 if (outDir) await page.screenshot({ path: `${outDir}/scan-done.png` });
 const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot.stats.types);
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");
@@ -413,6 +413,7 @@ await page.locator(".cm-editor .pv-codev__peek").waitFor({ timeout: 15000 }).cat
 await page.keyboard.press("Escape");
 await page.keyboard.press("ControlOrMeta+Shift+f");
 await page.locator(".pv-codev__results .pv-codev__hit").first().waitFor({ timeout: 15000 }).catch(() => fail("⇧⌘F should find the caret's name in files"));
+await page.locator('.pv-codev__hit-text [class*="pv-hl-"]').first().waitFor({ timeout: 10000 }).catch(() => fail("the lines found should have the editor's colours"));
 await page.keyboard.press("Escape");
 // ⌘P: a file by name; ⌃G: a line
 await page.locator(".pv-codev .cm-content").focus();

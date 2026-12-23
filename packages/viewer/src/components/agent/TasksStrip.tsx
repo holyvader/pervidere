@@ -2,7 +2,7 @@ import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
 import { IconChevronDown, IconChevronRight, IconDone, IconInProgress, IconPending } from "@pervidere/design-system/icons";
 import type { AgentTodo } from "@pervidere/schema";
 import { useState } from "react";
-import { useAgent } from "../../lib/agent.ts";
+import { aiName, useAgent } from "../../lib/agent.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 
@@ -40,7 +40,7 @@ export function TasksStrip() {
         <Box
           as="ul"
           role="list"
-          aria-label="Claude's tasks"
+          aria-label={`${aiName()}'s tasks`}
           onContextMenu={(e) => {
             const li = (e.target as HTMLElement).closest("li");
             const t = li ? todos[[...(li.parentElement?.children ?? [])].indexOf(li)] : undefined;

@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { alwaysOf, SKIPPED } from "../src/questions.ts";
 import { agentRunning, answerPermission, appendPrompt, MODE_RULES, createFollower, findClaude, modeOptions, parseAgentRequest, PLAN_DENY, PLAN_FALLBACK, plansDirectoryFor, resolvePlanText, runAgent, stopAgent, summarize, toEvents, type AgentEvent } from "../src/agent.ts";
+import { userPath } from "../src/scripts.ts";
 import { AGENT_MODES } from "@pervidere/schema";
 
 // A stand-in for the SDK's query(): plays a scripted session against the options runAgent passes.
@@ -57,6 +59,29 @@ describe("runAgent", () => {
     expect(events.find((e) => e.type === "file")).toMatchObject({ path: "src/App.tsx", tool: "Edit" });
     expect(events.find((e) => e.type === "result")).toMatchObject({ ok: true, text: "Done.", sessionId: "s1", costUsd: 0.01 });
     expect(agentRunning()).toBeUndefined();
+  });
+
+  test("Claude gets the login shell's PATH first, and the rest of the environment", async () => {
+    const saved = process.env.PATH;
+    process.env.PATH = "/usr/bin:/bin:/only/in/the/app"; // as launchd starts the desktop app: short
+    process.env.PV_TEST_KEPT = "yes";
+    let env: Options["env"];
+    try {
+      await run(async function* (o) {
+        env = o.env;
+        yield init;
+        yield result;
+      });
+    } finally {
+      process.env.PATH = saved;
+      delete process.env.PV_TEST_KEPT;
+    }
+    const user = [...new Set((await userPath()).split(delimiter))];
+    const dirs = env!.PATH!.split(delimiter);
+    expect(dirs.slice(0, user.length)).toEqual(user);
+    expect(dirs).toContain("/only/in/the/app");
+    expect(new Set(dirs).size).toBe(dirs.length);
+    expect(env!.PV_TEST_KEPT).toBe("yes"); // the SDK replaces the environment with this one
   });
 
   test("permission questions wait for an answer", async () => {
@@ -358,13 +383,13 @@ describe("following edits", () => {
 });
 
 describe("modes, agents, skills", () => {
-  test("mode → permission mode, with AskUserQuestion always disallowed", () => {
-    expect(modeOptions({ mode: "ask" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["AskUserQuestion", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"] });
-    expect(modeOptions({ mode: "plan" }, dir)).toMatchObject({ permissionMode: "plan", disallowedTools: ["AskUserQuestion"] });
-    expect(modeOptions({}, dir)).toMatchObject({ permissionMode: "acceptEdits", disallowedTools: ["AskUserQuestion"] });
+  test("mode → permission mode, questions allowed in every one", () => {
+    expect(modeOptions({ mode: "ask" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"] });
+    expect(modeOptions({ mode: "plan" }, dir)).toMatchObject({ permissionMode: "plan", disallowedTools: [] });
+    expect(modeOptions({}, dir)).toMatchObject({ permissionMode: "acceptEdits", disallowedTools: [] });
     expect(modeOptions({}, dir)).not.toHaveProperty("settings");
-    expect(modeOptions({ mode: "default" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: ["AskUserQuestion"] });
-    expect(modeOptions({ mode: "auto" }, dir)).toMatchObject({ permissionMode: "auto", disallowedTools: ["AskUserQuestion"] });
+    expect(modeOptions({ mode: "default" }, dir)).toMatchObject({ permissionMode: "default", disallowedTools: [] });
+    expect(modeOptions({ mode: "auto" }, dir)).toMatchObject({ permissionMode: "auto", disallowedTools: [] });
     expect(modeOptions({ mode: "edit" }, dir)).not.toHaveProperty("allowDangerouslySkipPermissions");
     expect(modeOptions({ mode: "bypass" }, dir)).toMatchObject({ permissionMode: "bypassPermissions", allowDangerouslySkipPermissions: true });
   });
@@ -406,6 +431,53 @@ describe("modes, agents, skills", () => {
   test("TodoWrite becomes a todos event (no tool line)", () => {
     const m = msg({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "TodoWrite", input: { todos: [{ content: "A", status: "in_progress" }, { content: "B", status: "weird" }, { nope: 1 }] } }] } });
     expect(toEvents(dir, m)).toEqual([{ type: "todos", items: [{ text: "A", status: "in_progress" }, { text: "B", status: "pending" }] }]);
+  });
+});
+
+describe("what Claude asks", () => {
+  const signal = new AbortController().signal;
+  const asking = async (tool: string, input: Record<string, unknown>, extra: object, answer: [boolean, string?, boolean?]) => {
+    let decision: unknown;
+    const events: AgentEvent[] = [];
+    await runAgent({ path: dir, prompt: "hi" }, (e) => {
+      events.push(e);
+      if (e.type === "permission") setTimeout(() => answerPermission(e.id, ...answer), 0);
+    }, {
+      watch: false,
+      query: (({ options }: { options: Options }) => (async function* () {
+        yield init;
+        decision = await options.canUseTool!(tool, input, { signal, toolUseID: "q1", ...extra } as never);
+        yield msg({ type: "result", subtype: "success", result: "", num_turns: 1, total_cost_usd: 0, duration_ms: 1 });
+      })()) as never,
+    });
+    return { decision, events };
+  };
+  const questions = [
+    { question: "Which?", header: "H", multiSelect: false, options: [{ label: "A", description: "a", preview: "[A]" }, { label: "B", description: "b" }] },
+    { question: "Any?", header: "M", multiSelect: true, options: [{ label: "X", description: "x" }, { label: "Y", description: "y" }] },
+  ];
+  test("AskUserQuestion: the questions as a card, the picks as its answers", async () => {
+    const { decision, events } = await asking("AskUserQuestion", { questions }, {}, [true, JSON.stringify(["A", ["X", "Y"]])]);
+    expect(decision).toEqual({ behavior: "allow", updatedInput: { questions, answers: { "Which?": "A", "Any?": "X, Y" } } });
+    expect(events.find((e) => e.type === "permission")).toMatchObject({ id: "q1", freeReply: true, questions: [{ isOther: true, options: [{ preview: "[A]" }, {}] }, { multiSelect: true }] });
+    expect(events.find((e) => e.type === "permission_done")).toEqual({ type: "permission_done", id: "q1", allowed: true, answers: ["A", "X, Y"] });
+  });
+  test("AskUserQuestion: a typed message, a skip, a broken answer", async () => {
+    expect((await asking("AskUserQuestion", { questions }, {}, [true, '{"reply":"use C"}'])).decision).toEqual({ behavior: "allow", updatedInput: { questions, answers: {}, response: "use C" } });
+    expect((await asking("AskUserQuestion", { questions }, {}, [false])).decision).toEqual({ behavior: "deny", message: SKIPPED });
+    expect((await asking("AskUserQuestion", { questions }, {}, [true, "[]"])).decision).toEqual({ behavior: "deny", message: SKIPPED });
+  });
+  test("always allow: only rules Claude Code offers, never a mode, and only when picked", async () => {
+    const rule = { type: "addRules", behavior: "allow", destination: "localSettings", rules: [{ toolName: "Bash", ruleContent: "ls:*" }] };
+    const suggestions = [{ type: "setMode", mode: "acceptEdits", destination: "session" }, rule];
+    const yes = await asking("Bash", { command: "ls" }, { suggestions }, [true, undefined, true]);
+    expect(yes.events.find((e) => e.type === "permission")).toMatchObject({ always: { scope: "project", rules: ["Bash(ls:*)"] } });
+    expect(yes.decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" }, updatedPermissions: [rule] });
+    expect((await asking("Bash", { command: "ls" }, { suggestions }, [true])).decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" } });
+    const never = await asking("Bash", { command: "ls" }, { suggestions, suppressAlwaysAllowRule: true }, [true, undefined, true]);
+    expect(never.events.find((e) => e.type === "permission")).not.toHaveProperty("always");
+    expect(never.decision).toEqual({ behavior: "allow", updatedInput: { command: "ls" } });
+    expect(alwaysOf([suggestions[0]] as never)).toBeUndefined();
   });
 });
 
@@ -451,5 +523,41 @@ describe("plans", () => {
     expect(plansDirectoryFor(proj, home)).toBe(join(proj, "docs", "plans"));
     writeFileSync(join(proj, ".claude", "settings.local.json"), JSON.stringify({ plansDirectory: "local" }));
     expect(plansDirectoryFor(proj, home)).toBe(join(proj, "local"));
+  });
+});
+
+test("Claude Code's own commands: what they print, and a summarised conversation", () => {
+  const sys = (m: object) => toEvents("/p", { type: "system", uuid: "u", session_id: "s", ...m } as never);
+  expect(sys({ subtype: "local_command_output", content: "Total cost: $0" })).toEqual([{ type: "text", text: "Total cost: $0" }]);
+  expect(sys({ subtype: "local_command_output", content: " " })).toEqual([]);
+  expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } })).toEqual([{ type: "compacted", auto: false, before: 120_000, after: 8_000 }]);
+  expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 9 } })).toEqual([{ type: "compacted", auto: true, before: 9 }]);
+});
+
+describe("work left in the background", () => {
+  const run = async (stopAfterResult: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "pv-bg-"));
+    const events: AgentEvent[] = [];
+    process.env.PERVIDERE_FAKE_AGENT = "1";
+    try {
+      await runAgent({ path: dir, prompt: "[[say one]] [[background 150 Start the dev server]]" } as Parameters<typeof runAgent>[0], (e) => {
+        events.push(e);
+        if (stopAfterResult && e.type === "result") setTimeout(() => stopAgent(), 0);
+      }, { watch: false });
+    } finally {
+      delete process.env.PERVIDERE_FAKE_AGENT;
+      rmSync(dir, { recursive: true, force: true });
+    }
+    return events;
+  };
+  const kinds = (es: AgentEvent[]) => es.flatMap((e) => (e.type === "background" ? [`bg:${e.tasks.join()}`] : e.type === "text" ? (e.text.startsWith("fake-options") ? [] : [e.text]) : e.type === "result" || e.type === "cancelled" || e.type === "done" ? [e.type] : []));
+  test("is said, and each answer ends with its own result and cost", async () => {
+    const es = await run(false);
+    expect(kinds(es)).toEqual(["one", "bg:Start the dev server", "result", "bg:", "fake-background ended", "result", "done"]);
+    const costs = es.flatMap((e) => (e.type === "result" ? [e.costUsd] : []));
+    expect(costs[1]).toBeCloseTo(costs[0]!);
+  });
+  test("stopped once Claude has answered: the answer stands, not a stopped turn", async () => {
+    expect(kinds(await run(true))).toEqual(["one", "bg:Start the dev server", "result", "bg:", "done"]);
   });
 });

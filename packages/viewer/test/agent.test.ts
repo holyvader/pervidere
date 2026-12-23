@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@pervidere/schema";
-import { type Conversation, EMPTY_CONVERSATION, mergeChanged, modeMismatch, modesOffered, reduceAgent } from "../src/lib/agent.ts";
+import { type Conversation, EMPTY_CONVERSATION, isWorking, mergeChanged, modeMismatch, modesOffered, onlyBackground, reduceAgent } from "../src/lib/agent.ts";
 import { parseBlocks } from "../src/lib/markdown.ts";
 import { reveal } from "../src/lib/reveal.ts";
-import { elementForPath, refsOf, selectionKey, selectionRefs, withRefs } from "../src/lib/agentRefs.ts";
+import { elementForPath, refsOf, withRefs } from "../src/lib/agentRefs.ts";
+import { pointedAt, type PointedInput } from "../src/lib/pointed.ts";
 
 const play = (events: AgentEvent[], from: Conversation = EMPTY_CONVERSATION) => events.reduce(reduceAgent, from);
 
@@ -145,7 +146,7 @@ describe("Ask Claude about this (references to diagram elements)", () => {
       ["folder", "hooks", "src/hooks/", undefined],
     ]);
     expect(withRefs("Make it faster", refs)).toBe(
-      "Make it faster\n\nThe user pointed at these parts of the project in Pervidere's diagram:\n- component `App` in src/App.tsx:3-9\n- file src/App.tsx\n- folder src/hooks/",
+      "Make it faster\n\nThe user pointed at these parts of the project in Pervidere:\n- component `App` in src/App.tsx:3-9\n- file src/App.tsx\n- folder src/hooks/",
     );
     expect(withRefs("Hi", [])).toBe("Hi");
   });
@@ -187,10 +188,68 @@ describe("the selection as context", () => {
     },
     edges: [],
   } as unknown as import("@pervidere/schema").Snapshot;
-  test("what's selected, minus what's attached and what Claude can't open", () => {
-    const attached = refsOf(s, ["src/App.tsx"]);
-    expect(selectionRefs(s, ["src/App.tsx", "src/Card.tsx", "react"], attached).map((r) => r.id)).toEqual(["src/Card.tsx"]);
-    expect(selectionKey(["b", "a"])).toBe(selectionKey(["a", "b"]));
+  const how = (over: Partial<PointedInput>) => {
+    const p = pointedAt({ snapshot: s, selection: [], ...over });
+    return p && `${p.how}: ${p.refs.map((r) => r.label).join(", ")}`;
+  };
+  test("one thing goes along: selected lines, else what the details show, else the open file", () => {
+    const file = "src/App.tsx";
+    expect(how({})).toBeUndefined();
+    expect(how({ file })).toBe("file: App.tsx");
+    expect(how({ file, selection: ["src/Card.tsx"] })).toBe("selection: Card");
+    // picked in the tree but not on the diagram: only the details have it
+    expect(how({ file, inspectedId: "src/Card.tsx" })).toBe("selection: Card");
+    expect(how({ file, inspectedId: "src/Card.tsx", lines: [2, 5] })).toBe("lines: App.tsx:2-5");
+    // the details follow the file opened: it's the open file, not a pick
+    expect(how({ file, inspectedId: "src/App.tsx" })).toBe("file: App.tsx");
+    // a file the scan doesn't know, and a library Claude can't open
+    expect(how({ file: "README.md" })).toBe("file: README.md");
+    expect(how({ file, selection: ["react"] })).toBe("file: App.tsx");
+  });
+  test("Claude is told an open file from something picked", () => {
+    const text = withRefs("hi", pointedAt({ snapshot: s, selection: [], file: "README.md" })!.refs);
+    expect(text).toContain("The user has README.md open in the editor");
+    expect(text).not.toContain("pointed at");
+  });
+  test("left out until something else is pointed at; a queued message keeps what it was written with", async () => {
+    const { useAgent } = await import("../src/lib/agent.ts");
+    const { useExplorer } = await import("../src/store.ts");
+    const { useCodeEditor } = await import("../src/lib/codeEditor.ts");
+    const before = useExplorer.getState().snapshot;
+    useExplorer.setState({ snapshot: s, selection: ["src/Card.tsx"] });
+    const take = () => useAgent.getState().takeRefs().map((r) => r.label);
+    expect(take()).toEqual(["Card"]);
+    useAgent.getState().leavePointed();
+    expect(take()).toEqual([]);
+    expect(take()).toEqual([]); // sending doesn't bring it back
+    useAgent.setState({ refs: refsOf(s, ["src/App.tsx"]) });
+    expect(take()).toEqual(["App.tsx"]);
+    expect(useAgent.getState().refs).toEqual([]);
+    useExplorer.setState({ selection: [] });
+    expect(useAgent.getState().pointedOff).toBeUndefined();
+    useCodeEditor.setState({ active: "README.md", picked: { "README.md": [1, 2] } });
+    useExplorer.setState({ area: "editor", viewMode: "code" });
+    expect(take()).toEqual(["README.md:1-2"]);
+    useExplorer.setState({ area: "diagram" });
+    expect(take()).toEqual(["README.md"]);
+    useCodeEditor.setState({ active: undefined, picked: {} });
+    useExplorer.setState({ snapshot: before, area: "editor" });
+  });
+});
+
+describe("answered, with something left in the background", () => {
+  const ev = (...es: AgentEvent[]) => es.reduce(reduceAgent, { ...EMPTY_CONVERSATION } as Conversation);
+  const result = { type: "result", ok: true, text: "", sessionId: "s", turns: 1, costUsd: 0, ms: 1 } as const;
+  test("Claude isn't working then; it is again when it goes on by itself", () => {
+    const left = ev({ type: "background", tasks: ["Start the dev server"] }, { type: "text", text: "Ready to test" });
+    expect(isWorking({ ...left, running: true })).toBe(true);
+    const answered = reduceAgent(left, result);
+    expect(onlyBackground({ ...answered, running: true })).toBe(true);
+    expect(isWorking({ ...answered, running: true })).toBe(false);
+    // git's last look adds a file line after the end: still answered
+    expect(reduceAgent(answered, { type: "changes", files: ["a.ts"] }).answered).toBe(true);
+    expect(isWorking({ ...reduceAgent(answered, { type: "tool", id: "t", name: "Bash", summary: "x" }), running: true })).toBe(true);
+    expect(onlyBackground({ ...reduceAgent(answered, { type: "background", tasks: [] }), running: true })).toBe(false);
   });
 });
 
@@ -232,6 +291,12 @@ describe("the conversation kept with the project", () => {
   });
 });
 
+test("a summarised conversation says so, with its size when Claude Code tells it", () => {
+  const note = (e: Partial<Extract<AgentEvent, { type: "compacted" }>>) => play([{ type: "compacted", auto: false, ...e }]).items;
+  expect(note({ before: 120_000, after: 8_000 })).toEqual([{ kind: "note", text: "Conversation summarised from 120k to 8k tokens. Claude goes on from the summary." }]);
+  expect(note({ auto: true })).toEqual([{ kind: "note", text: "The conversation got long, so Claude summarised it. Claude goes on from the summary." }]);
+});
+
 describe("reduceAgent: plans and tasks (F7, F8)", () => {
   const user = { kind: "user" as const, text: "plan it" };
   const result = { type: "result" as const, ok: false, text: "denied", sessionId: "s", turns: 1, costUsd: 0.01, ms: 10 };
@@ -259,9 +324,8 @@ describe("reduceAgent: plans and tasks (F7, F8)", () => {
     expect(c.todos).toEqual([{ text: "a", status: "completed" }, { text: "b", status: "in_progress" }]);
     expect(c.items).toEqual([]);
   });
-  test("a new conversation has no tasks, nothing reviewed, no active file", () => {
+  test("a new conversation has no tasks, no active file", () => {
     expect(EMPTY_CONVERSATION.todos).toBeUndefined();
-    expect(EMPTY_CONVERSATION.reviewed).toEqual([]);
     expect(EMPTY_CONVERSATION.activeFile).toBeUndefined();
   });
 });

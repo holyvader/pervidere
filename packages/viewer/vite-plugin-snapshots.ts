@@ -8,16 +8,19 @@ import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitApi.ts";
 import { followTerminals, terminalRequest } from "../scanner/src/terminal.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
+import { contractsBodyMax, contractsGate, contractsRequest } from "../scanner/src/contracts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
-import { agentRunning, agentStatus, answerPermission, findClaude, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
+import { appUpdateRequest } from "../scanner/src/appUpdate.ts";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
-import { historyTarget, isIndexedRoot, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
+import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
+import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
@@ -60,6 +63,13 @@ function isTrusted(req: IncomingMessage): boolean {
   }
 }
 
+/** A turn's events as the response (NDJSON). */
+function turnSink(res: ServerResponse): TurnSink {
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/x-ndjson");
+  res.setHeader("Cache-Control", "no-store");
+  return { write: (line) => !res.writableEnded && res.write(line), end: () => !res.writableEnded && res.end() };
+}
 function json(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -98,6 +108,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
+ *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}; POST /api/contracts/check {path, texts?} → ContractsCheck; POST /api/contracts/restore {path, file, text, now} → {}
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
  *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON);
  *                    POST /api/tests/run-changed {path, files, mode, trigger?: "watch"} → ChangedRunAnswer;
@@ -474,6 +485,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           stop?.();
         });
       });
+      // the desktop app's updates (scanner/src/appUpdate.ts): the web version has none, and says so
+      server.middlewares.use("/api/app-update", async (req, res) => {
+        const op = new URL(req.url ?? "/", "http://localhost").pathname.replace(/^\//, "");
+        const r = await appUpdateRequest(undefined, op, req.method ?? "GET", req.headers["content-type"] ?? "");
+        return json(res, r.status, r.body);
+      });
       // what listens on a port, and ending it (scanner/src/ports.ts); the same routes as the desktop app's server
       server.middlewares.use("/api/ports", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
@@ -581,12 +598,40 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         json(res, 404, { error: "not found" });
       });
 
+      // Contracts (scanner/src/contracts.ts): the .contracts folders, checked; the same handler as the app's server
+      server.middlewares.use(
+        "/api/contracts",
+        guarded(async (req, res) => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const sub = url.pathname === "/" ? "" : url.pathname;
+          const type = req.headers["content-type"] ?? "";
+          const gate = contractsGate(sub, req.method, type);
+          if (gate) return json(res, gate.status, gate.body);
+          let body: unknown;
+          if (req.method === "POST") {
+            let text: string;
+            try {
+              text = await readBody(req, contractsBodyMax(sub));
+            } catch (e) {
+              return json(res, (e as Error).message === TOO_LARGE ? 413 : 400, { error: (e as Error).message });
+            }
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = undefined;
+            }
+          }
+          const r = await contractsRequest(sub, req.method, url.searchParams, type, body, { knownRoot: (d) => isProjectOrThread(listIndex(), threadsCtx, d) });
+          return json(res, r.status, r.body);
+        }),
+      );
+
       // Tests (scanner/src/tests.ts): detection, discovery, runs; the same handler as the app's server
       server.middlewares.use(
         "/api/tests",
         guarded(async (req, res) => {
           const url = new URL(req.url ?? "/", "http://localhost");
-          const ctx = { knownRoot: (d: string) => isIndexedRoot(listIndex(), d), dataDir: dirname(dir) };
+          const ctx = { knownRoot: (d: string) => isProjectOrThread(listIndex(), threadsCtx, d), dataDir: dirname(dir) };
           if (url.pathname === "/watch") {
             // watch mode's change stream (spec test-watch F1): the same gates and lines as the app's server
             const w = testsWatchStream(req.method, url.searchParams, ctx.knownRoot, (e) => {
@@ -747,8 +792,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           return void createReadStream(f.path).pipe(res);
         }
         if (top && req.method === "GET") {
-          if (url.searchParams.has("refresh")) findClaude(true);
-          return json(res, 200, agentStatus());
+          return json(res, 200, await agentStatusFor(url.searchParams));
+        }
+        if (url.pathname === "/models") {
+          if (req.method !== "GET") return json(res, 405, { error: "GET only" });
+          const r = await engineModels(url.searchParams.get("engine"));
+          return json(res, r.status, r.body);
         }
         if (req.method !== "POST") return json(res, 405, { error: top ? "GET or POST only" : "POST only" });
         if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
@@ -792,7 +841,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         if (url.pathname === "/permission") {
           if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json(res, 400, { error: "id and allow are required" });
-          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+        }
+        // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
+        if (url.pathname === "/attach") {
+          const gone = attachTurn(body.turn, body.after, turnSink(res));
+          return gone ? void res.on("close", gone) : json(res, 404, { error: "No such turn is running" });
         }
         if (!top) return json(res, 404, { error: "not found" });
         const parsed = parseAgentRequest(body);
@@ -800,16 +854,13 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         if (!existsSync(resolve(parsed.path))) return json(res, 400, { error: `Path not found: ${parsed.path}` });
         const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
         if ("error" in turn) return json(res, turn.status, { error: turn.error });
-        res.statusCode = 200;
-        res.setHeader("Content-Type", "application/x-ndjson");
-        res.setHeader("Cache-Control", "no-store");
-        // the page went away (or stopped reading): the session stops
-        const abort = new AbortController();
-        res.on("close", () => abort.abort());
-        await runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
-          if (!res.writableEnded) res.write(JSON.stringify(e) + "\n");
-        }, { signal: abort.signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") });
-        if (!res.writableEnded) res.end();
+        res.on("close", streamTurn({
+          id: turnIdOf(body),
+          root: parsed.path,
+          thread: parsed.thread,
+          sink: turnSink(res),
+          run: (emit, signal) => runAgent({ ...parsed, path: resolve(parsed.path) }, emit, { signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") }),
+        }));
       });
 
       // Claude threads (scanner/src/threads.ts): the same routes as the desktop app's server

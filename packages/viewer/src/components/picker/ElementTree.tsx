@@ -113,13 +113,12 @@ function savedOpen(key: string | undefined): Set<string> {
 export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, commands, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const filter = useRelationFilter({ allGroups: true });
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const index = useExplorer((s) => s.index);
   // the Routes section: each page / API route's backend requests (CT1)
   const requests = useMemo(() => (section === "routes" && snapshot && index ? allRouteEndpoints(snapshot, index) : undefined), [section, snapshot, index]);
   const bigLimits = useExplorer((s) => s.bigFile);
   // diff snapshots: folders holding changed files get a dot
-  const diffShown = !!snapshot?.diff && diffOverlay;
+  const diffShown = !!snapshot?.diff;
   const changedDirs = useMemo(() => {
     const dirs = new Set<string>();
     if (!diffShown) return dirs;

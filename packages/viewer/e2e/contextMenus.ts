@@ -1,7 +1,7 @@
 /**
  * Right-click menus everywhere (CLAUDE.md's standing rule): each place opens its own menu, never
  * nothing or the browser's, and inside a dialog the menu renders in the dialog.
- * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge` and a dev server:
+ * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` and a dev server:
  *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
  * Run: bun packages/viewer/e2e/contextMenus.ts
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
@@ -24,7 +24,7 @@ const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
+if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 await page.addInitScript((file) => {
   localStorage.setItem("pervidere.scanMerge", "false");
   if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
@@ -169,6 +169,11 @@ if (await themes.count()) await themes.click().catch(() => {});
 await page.locator(".pv-theme-tile").first().waitFor({ timeout: 5000 }).catch(() => {});
 if (await page.locator(".pv-theme-tile").count()) await expectMenu("theme tile (in the Settings dialog)", page.locator(".pv-theme-tile"), ["Apply", "Duplicate", "Export file"], { inDialog: true });
 else fail("no theme tiles in Settings");
+// a custom theme's editor: the Interface sample (tabs, hexagon, message) has its group's menu
+await page.getByRole("dialog").getByRole("button", { name: /^New theme/ }).click();
+await expectMenu("theme editor: Interface sample", page.locator('[data-theme-sample="Interface"]'), ["Reset Interface colours"], { inDialog: true });
+await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Delete for good?" }).click();
 const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();
 await para.evaluate((el) => {
   const r = document.createRange();
@@ -292,6 +297,29 @@ await page.locator(".pv-warnings__row").first().waitFor({ timeout: 3000 }).catch
 if (!(await page.locator(".pv-warnings__detail").first().innerText().catch(() => "")).includes("Expected")) fail("status bar: warning row lacks its details");
 await expectMenu("status bar: warning row", page.locator(".pv-warnings__row"), ["Open page.tsx", "Copy", "Ask Claude about this warning", "Dismiss"]);
 await page.keyboard.press("Escape");
+
+// the desktop app's update (the web server has none: its answer is the page's own here): Settings, chip, dialog
+{
+  const release = { version: "99.0.0", page: "https://github.com/holyvader/pervidere/releases", size: 160_000_000, changelog: "## 99.0.0\n- New: A test release\n  With details.\n" };
+  await page.route(/\/api\/app-update/, (route) => route.fulfill({ json: { supported: true, phase: "available", version: "0.8.0", release, checkedAt: Date.now() } }));
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  const chip = page.locator('[data-testid="update-chip"]');
+  await chip.waitFor({ timeout: 10000 }).catch(() => fail("update: no status bar chip"));
+  await expectMenu("status bar: update chip", chip, ["Show the update", "Check again", "Open release page", "Update settings…", "Skip this version"]);
+  await page.keyboard.press("Escape");
+  await chip.click().catch(() => {});
+  await page.locator('[data-testid="app-update"]').waitFor({ timeout: 5000 }).catch(() => fail("update: the chip didn't open the dialog"));
+  await expectMenu("update: a change", page.locator("[data-whats-new-row] button"), ["Show details", "Copy", "Ask Claude about this change"], { inDialog: true });
+  await expectMenu("update: the dialog", page.getByRole("dialog").getByText("Pervidere 99.0.0 is available"), ["Check again", "Skip this version"], { inDialog: true });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
+  await expectMenu("settings: update row", page.locator('[data-setting="update-now"]'), ["Check for updates now", "Copy setting name"], { inDialog: true });
+  await page.unroute(/\/api\/app-update/);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+}
 
 // Settings › Updates, What's new (opened from its row), the What changed chip and dialog
 await page.keyboard.press("Escape");

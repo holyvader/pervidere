@@ -7,8 +7,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 import { type ElementCov, elementCoverage } from "./coverageLens.ts";
 
 /*
- * Coverage in the viewer (F8, F11, F12): the lens's mode (one writer, `setCoverageMode`, as
- * `setDiffMode` is the diff's), the shown run per package (the newest, or one picked for the
+ * Coverage in the viewer (F8, F11, F12): the lens's mode (one writer, `setCoverageMode`), the shown run per package (the newest, or one picked for the
  * session), the per-file data fetched on demand and cached per run, and the "provider missing"
  * callout. Kept: `pervidere.coverageMode` and `pervidere.coverageLast`. Nothing about it redraws the graph.
  */
@@ -472,5 +471,5 @@ export function gitLabel(info: CoverageSnapshotInfo): string {
 
 /** The e2e's handle. */
 export function exposeCoverage() {
-  if (import.meta.env.DEV) (window as unknown as { __pvCoverage: unknown }).__pvCoverage = useCoverage;
+  if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __pvCoverage: unknown }).__pvCoverage = useCoverage;
 }

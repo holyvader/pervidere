@@ -92,7 +92,7 @@ export function viewTabMenu(s: TabMenuState, a: ViewMenuActions = VIEW_ACTIONS):
   } else if (s.container === "right") own.push({ type: "item", value: "split", label: "Split (two views stacked)", disabled: !s.canSplit, note: s.canSplit ? undefined : "Needs two views in the sidebar", onSelect: () => a.split(true) });
   const move: MenuEntry[] = [moveToEntries(s.view, s.container, a), { type: "item", value: "reset-all", label: "Reset all view locations", disabled: !s.moved, onSelect: a.resetAll }];
   const last: MenuEntry[] = [{ type: "item", value: "fold", label: FOLD_LABEL[s.container], icon: <IconDetailsClose size={14} />, hint: FOLD_HINT[s.container](), onSelect: () => a.fold(s.container) }];
-  if (s.view.id === "claude" && s.shown.includes("claude")) last.push({ type: "item", value: "close", label: "Close Claude", icon: <IconClose size={14} />, hint: "Esc", onSelect: a.closeClaude });
+  if (s.view.id === "claude" && s.shown.includes("claude")) last.push({ type: "item", value: "close", label: `Close ${s.view.title}`, icon: <IconClose size={14} />, hint: "Esc", onSelect: a.closeClaude });
   return [...nav, sep, ...(own.length ? [...own, sep] : []), ...move, sep, ...last];
 }
 

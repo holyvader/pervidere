@@ -1,3 +1,4 @@
+import { useAssistants } from "../lib/assistants.ts";
 import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@pervidere/design-system";
 import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@pervidere/design-system/icons";
 import { dropParked, FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
@@ -7,11 +8,14 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { ScriptsChips } from "./scripts/ScriptsChips.tsx";
+import { ContractsStatusItem } from "./contracts/ContractsStatusItem.tsx";
 import { TestsStatusItem } from "./tests/TestsStatusItem.tsx";
 import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
+import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
+import { ScanStatus } from "./ScanStatus.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
@@ -60,23 +64,26 @@ export function ToolIcon({ pressed, ...props }: { label: string; icon: ReactNode
 }
 
 export function StatusBar() {
+  const aiOn = useAssistants((s) => s.on.length > 0);
   // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown
   const inSpace = useExplorer((s) => !!s.pluginSpace);
   return (
     <Flex role="toolbar" aria-label="Status bar" className="pv-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
       <ScriptsChips />
       <TestsStatusItem />
+      <ContractsStatusItem />
       <CoverageStatusItem />
       <ProblemsChip />
       <WarningsChip />
       <SyncChip />
-      <ClaudeActivity />
+      <AppUpdateChip />
+      {aiOn && <ClaudeActivity />}
       <ParkedChip />
       {!inSpace && <Box className="pv-status__divider" />}
       <div className="pv-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
       <div className="pv-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
       <PluginStatusItems />
-      {!inSpace && <ProjectStats />}
+      <ScanStatus>{!inSpace && <ProjectStats />}</ScanStatus>
     </Flex>
   );
 }
@@ -154,7 +161,7 @@ export function StatusIcon({ pressed, ...props }: { label: string; icon: ReactNo
   );
 }
 
-/** The open project, at the bar's right end: what was read (files, elements) and whether types are in. */
+/** The open project, at the bar's right end (while it is read, ScanStatus has the place): what was read (files, elements) and whether types are in. */
 function ProjectStats() {
   const stats = useExplorer((s) => s.snapshot?.stats);
   const elements = useExplorer((s) => (s.snapshot ? Object.keys(s.snapshot.nodes).length : 0));

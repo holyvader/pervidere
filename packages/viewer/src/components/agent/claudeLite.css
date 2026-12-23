@@ -1,0 +1,21 @@
+/* Claude's lite mode (ClaudeLite.tsx): the message box and its bubbles over the main area */
+.pv-lite { position: absolute; left: 0; right: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; pointer-events: none; }
+.pv-lite__log { width: 600px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.pv-lite__item { pointer-events: auto; animation: pv-lite-in 200ms var(--pv-ease); transition: opacity 350ms ease; }
+.pv-lite__item[data-leaving] { opacity: 0; pointer-events: none; }
+@keyframes pv-lite-in { from { opacity: 0; transform: translateY(8px); } }
+/* the box: 600px while it's used or Claude works, a small pill otherwise */
+.pv-lite__box { width: 600px; max-width: 100%; pointer-events: auto; transition: width 220ms var(--pv-ease); }
+.pv-lite__box[data-small] { width: 324px; }
+.pv-lite__pill { transition: padding 220ms var(--pv-ease); min-height: 54px; padding: 8px; }
+.pv-lite__box[data-small] .pv-lite__pill { min-height: 42px; padding: 2px 4px; cursor: text; }
+/* (an empty box is sized by its placeholder: it stays on one line) */
+.pv-lite__box[data-small] textarea { white-space: nowrap; overflow: hidden; max-height: 36px; cursor: text; }
+.pv-lite__extras { margin-bottom: 8px; padding: 10px 12px 2px; border: 1px solid var(--chakra-colors-border); border-radius: 16px; background: var(--chakra-colors-bg-panel); }
+.pv-lite__extras:empty { display: none; }
+/* the end of a file can be scrolled above the box */
+[data-lite-mode] .pv-workbench__editor .cm-content { padding-bottom: 96px; }
+@media (prefers-reduced-motion: reduce) {
+  .pv-lite__item { animation: none; transition: none; }
+  .pv-lite__box, .pv-lite__pill { transition: none; }
+}

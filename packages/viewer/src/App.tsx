@@ -1,3 +1,4 @@
+import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
 import { DiagramHeader } from "./components/canvas/DiagramHeader.tsx";
 import { setMenuSnapshotList } from "./lib/appMenu.ts";
 import { QuickOpen } from "./components/views/QuickOpen.tsx";
@@ -41,6 +42,8 @@ import { startGitStatus } from "./lib/gitStatus.ts";
 import { startSyncNews } from "./lib/syncNews.ts";
 import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "./lib/releaseNotes.ts";
+import { startAppUpdates } from "./lib/appUpdate.ts";
+import { AppUpdateDialog } from "./components/updates/AppUpdateDialog.tsx";
 import { WhatsNewDialog } from "./components/updates/WhatsNewDialog.tsx";
 import { WhatChangedDialog } from "./components/updates/WhatChangedDialog.tsx";
 import { startChangedLines } from "./lib/coverageChanged.ts";
@@ -55,6 +58,9 @@ import { ActivityBar } from "./components/ActivityBar.tsx";
 import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
+import { startContracts } from "./lib/contracts.ts";
+import "./lib/contractsGuard.ts";
+import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
 import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";
 import { NoProjectView } from "./components/projects/NoProjectView.tsx";
@@ -67,19 +73,22 @@ import { ScanModal } from "./components/ScanModal.tsx";
 import { CloneDialog } from "./components/clone/CloneDialog.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
-import { ScanProgress } from "./components/ScanProgress.tsx";
 import { ChangesModal } from "./components/git/ChangesModal.tsx";
 import { CommitDialog } from "./components/git/CommitDialog.tsx";
 import { isComparison } from "./lib/diff.ts";
 import { showComparison, useCompareDialog } from "./lib/compareDialog.ts";
 import { ProjectsModal } from "./components/ProjectsModal.tsx";
-import { BranchBar, DiffBar } from "./components/DiffBar.tsx";
+import { BranchBar } from "./components/BranchBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
 import { detailsShown, useExplorer } from "./store.ts";
-import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
+import { useLite } from "./lib/claudeLite.ts";
+import "./lib/assistantWiring.ts";
+import { useAiName } from "./lib/agent.ts";
+import { useAssistants } from "./lib/assistants.ts";
+import { ClaudeLite } from "./components/agent/ClaudeLite.tsx";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/aiSettings.ts";
@@ -111,11 +120,17 @@ export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
   const pluginSpace = useExplorer((s) => s.pluginSpace);
+  const lite = useLite((s) => s.on);
+  const ai = useAiName();
+  const aiOn = useAssistants((s) => s.on.length > 0);
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "git";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "git";
   const inTests = pluginSpace?.view === "tests";
+  const inContracts = pluginSpace?.view === "contracts";
+  const [contractsMounted, setContractsMounted] = useState(false);
+  if (inContracts && !contractsMounted) setContractsMounted(true);
   // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
   const inGit = pluginSpace?.view === "git";
   const [gitMounted, setGitMounted] = useState(false);
@@ -208,6 +223,8 @@ export function App() {
   useEffect(() => {
     // the Tests workspace's data: loaded per project, read again as files are written (lib/tests.ts)
     startTests();
+    // the .contracts folders, read and checked (lib/contracts.ts)
+    startContracts();
     window.addEventListener("keydown", onMenuKey);
     // Esc Esc: out of a comparison, back to the project as it was (lib/leaveWorkspace.ts)
     window.addEventListener("keydown", onWorkspaceEscape, true);
@@ -248,6 +265,8 @@ export function App() {
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
   useEffect(() => startSyncNews(), []);
+  // the desktop app's own updates (the web version has none)
+  useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m)), []);
   // What's new once per new version, its first entry unfolded
   useEffect(() => startWhatsNew(APP_VERSION, (since) => whatsNewItems(RELEASES, RELEASE_COMMITS, since, APP_VERSION!, "changelog")[0]?.key), []);
   // Changed lines (F17): the lens's changed lines kept current
@@ -422,7 +441,6 @@ export function App() {
     <ReactFlowProvider>
       <Flex direction="column" h="100vh" bg="shell.bg" overflow="hidden" data-shell="">
         <Toolbar list={list} onScan={() => setScanOpen(true)} onScanPath={(path) => void read(path, {})} onManageSnapshots={() => setSnapshotsOpen(true)} />
-        {snapshot?.diff && <DiffBar diff={snapshot.diff} />}
         {snapshot?.commit && !snapshot.diff && <BranchBar commit={snapshot.commit} />}
         <CoverageBar />
         {snapshot && <ServerDown />}
@@ -438,14 +456,13 @@ export function App() {
             <FileTree />
           </ErrorBoundary>
           {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
-          <Box flex="1" minW="0" position="relative" display="flex">
+          <Box flex="1" minW="0" position="relative" display="flex" data-lite-mode={lite || undefined}>
           <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
-            {!pluginSpace && <ScanProgress />}
             {!pluginSpace && <Notice />}
             {loading ? (
               <Flex h="full" align="center" justify="center" data-loading-screen="">
-                <Spinner />
+                <Spinner size="lg" label="Loading the project" />
               </Flex>
             ) : !snapshot && serverDown ? (
               <ServerDown full />
@@ -487,7 +504,7 @@ export function App() {
                           ["Run a command", isMac ? "⇧⌘P" : "Ctrl+Shift+P"],
                           ["Switch views", `${MOD}1…5`],
                           ["Show the panel", keyHint("panel")],
-                          ["Ask Claude", keyHint("claude")],
+                          ...(aiOn ? [[`Ask ${ai}`, keyHint("claude")] as [string, string]] : []),
                         ]}
                       />
                     )}
@@ -552,7 +569,6 @@ export function App() {
                 <PluginWorkspace />
               </ErrorBoundary>
               {/* the window's messages stay over the workspace, as over any view */}
-              {inPlugin && <ScanProgress />}
               {inPlugin && <Notice />}
             </Box>
           )}
@@ -562,8 +578,16 @@ export function App() {
               <ErrorBoundary area="Tests" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.tests}>
                 <TestsWorkspace />
               </ErrorBoundary>
-              {inTests && <ScanProgress />}
               {inTests && <Notice />}
+            </Box>
+          )}
+          {snapshot && !loading && contractsMounted && (
+            // the Contracts view: over the main column like Tests, kept once shown
+            <Box position="absolute" inset="0" display="flex" style={inContracts ? undefined : { visibility: "hidden" }} inert={!inContracts || undefined} aria-hidden={inContracts ? undefined : true}>
+              <ErrorBoundary area="Contracts" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.contracts}>
+                <ContractsWorkspace />
+              </ErrorBoundary>
+              {inContracts && <Notice />}
             </Box>
           )}
           {snapshot && !loading && gitMounted && (
@@ -572,9 +596,14 @@ export function App() {
               <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
                 <GitPanel active={inGit} />
               </ErrorBoundary>
-              {inGit && <ScanProgress />}
               {inGit && <Notice />}
             </Box>
+          )}
+          {/* Claude's lite mode: its message box over whichever main view */}
+          {lite && aiOn && snapshot && !loading && (
+            <ErrorBoundary area="Claude" kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
+              <ClaudeLite />
+            </ErrorBoundary>
           )}
           </Box>
           {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}
@@ -586,13 +615,13 @@ export function App() {
       <MissingPopover />
       <SettingsModal onLibraries={() => setLibrariesOpen(true)} />
       <WhatsNewDialog />
+      <AppUpdateDialog />
       <WhatChangedDialog />
       <LibrariesModal open={librariesOpen} onOpenChange={setLibrariesOpen} />
       <ErrorBoundary area="All changes" kind="panel" resetKeys={[snapshot]}>
         <ChangesModal />
         <CommitDialog />
       </ErrorBoundary>
-      <ImpactModal />
       <ElementMenuHost />
       <EditPropsHost />
       <BaseCompareHost />
@@ -609,6 +638,7 @@ export function App() {
       <DeleteFileDialog />
       <FileActionDialog />
       <RenameRunDialog />
+      <DocumentDialogs />
       {/* the Git panel's write dialogs and the top bar's branch checkout (lib/gitWrite.ts), mounted with or without the panel */}
       <GitWriteDialogs />
       <PluginDialogs />

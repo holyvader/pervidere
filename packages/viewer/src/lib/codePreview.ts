@@ -1,6 +1,6 @@
 import { LanguageSupport } from "@codemirror/language";
 import { highlightCode } from "@lezer/highlight";
-import { highlightClasses, highlightClassesCss, language } from "./codeHighlight.ts";
+import { addHighlightCss, highlightClasses, language } from "./codeHighlight.ts";
 import { structureMarks } from "./codeStructure.ts";
 import type { EditorLanguage } from "./editorThemes.ts";
 import { pluginLanguages } from "./pluginLanguages.ts";
@@ -28,12 +28,7 @@ export function Greeting({ user }: Props) {
 
 /** A sample as lines of runs, each with its `pv-hl-*` class (styled once, by the editor's own rules). */
 export function highlightLines(lang: EditorLanguage): { text: string; cls: string }[][] {
-  if (!document.getElementById("pv-hl-classes")) {
-    const style = document.createElement("style");
-    style.id = "pv-hl-classes";
-    style.textContent = highlightClassesCss;
-    document.head.appendChild(style);
-  }
+  addHighlightCss();
   // a plugin language: its manifest's sample (F5)
   const plugin = pluginLanguages().find((l) => l.id === lang);
   const { file, code } = plugin ? { file: `sample${plugin.extensions[0]}`, code: plugin.sample ?? "" } : (SAMPLES[lang as keyof typeof SAMPLES] ?? { file: "", code: "" });

@@ -65,7 +65,7 @@
   color: var(--chakra-colors-fg);
 }
 .pv-git-branch:hover { background: var(--chakra-colors-bg-muted); }
-.pv-git-branch[aria-current] { background: var(--chakra-colors-selection-rowBg); }
+.pv-git-branch[aria-current] { background: var(--chakra-colors-selection-row-bg); }
 .pv-git-branch__tag { margin-left: 8px; font-family: var(--chakra-fonts-body); font-size: calc(10.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
 .pv-git-branch__name { font-family: var(--chakra-fonts-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-git-branch__note { font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

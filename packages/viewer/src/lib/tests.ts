@@ -89,7 +89,7 @@ export const useTests = create<TestsStore>(() => ({
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as T | { error: string };
   if (!res.ok || (data && typeof data === "object" && "error" in (data as object))) {
@@ -266,6 +266,8 @@ function takeStarted(answer: ChangedRunAnswer, mode: TestRunMode, changed: boole
   void follow(run, 0);
   return run;
 }
+/** A run started elsewhere (the check after an AI's turn), on screen here too. */
+export const showStartedRun = (run: TestRunSummary) => void takeStarted(run, "run", false);
 type RunError = Error & { status?: number; body?: { running?: TestRunSummary; error?: string; provider?: string; package?: string; install?: string } };
 /** Another run began first (409 with it): that one is shown and followed, from its start (N8). */
 function followBusy(err: RunError): boolean {
@@ -481,7 +483,7 @@ export function startTests() {
   if (started) return;
   started = true;
   // the e2e's handle (e2e/tests.ts), as `__pv` is the store's
-  if (import.meta.env.DEV) (window as unknown as { __pvTests: unknown }).__pvTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
+  if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __pvTests: unknown }).__pvTests = { store: useTests, setBreakpoint, debugCommand, debugger: useDebugger };
   let root = rootNow();
   const w = watchController();
   // the controller follows the store: a run ended (the queue, a restart), the tests read again (the stream)

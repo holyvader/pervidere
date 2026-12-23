@@ -3,16 +3,21 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { AGENT_MODES, type AgentEvent, type AgentLimit, type AgentMode, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
+import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
+import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
+import { codexModels, codexQuery } from "./codexQuery.ts";
+import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, type OtherEngine } from "./engines.ts";
+import { geminiModels, geminiQuery } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
+import { alwaysOf, answersSaid, ASK_RULE, claudeAnswers, claudeQuestions, type FormAnswer, formContent, formQuestions, type FormRequest, parseAnswers, SKIPPED, webPage } from "./questions.ts";
 
 export type { AgentEvent, AgentStatus };
 
@@ -21,6 +26,8 @@ export type { AgentEvent, AgentStatus };
  * sidecar and the Vite dev plugin) run this in-process and stream its `AgentEvent`s as NDJSON.
  *
  * - Runs the user's installed `claude` (their login, settings and CLAUDE.md), never a bundled one.
+ * - Or another assistant (`engine`: Codex, Gemini; engines.ts), whose turn yields the same messages. Lanes,
+ *   subagents and switched-off skills are Claude Code's own, so those need Claude.
  * - `acceptEdits`: file edits inside the project go ahead; anything else that would prompt (Bash, edits
  *   elsewhere, web) becomes a `permission` event that the viewer answers (`answerPermission`).
  * - Every file Claude writes is reported (`file`, from a PostToolUse hook; edits made through Bash from a
@@ -39,6 +46,8 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const APPEND_PROMPT = [
   "You are running inside Pervidere, a desktop app that draws the user's React / Next.js project as a diagram of folders, files, components, hooks and their relations.",
   "The user watches that diagram update while you edit the project's files, so keep edits focused, and finish with a short summary of what you changed.",
+  "Your messages show as chat bubbles in a narrow side panel, so write like a colleague in a chat: lead with the outcome in a sentence or two, keep to short paragraphs and short lists, and leave out what the panel already shows (the steps you ran, the list of changed files, time and cost). Give more detail when the user asks for it.",
+  "Whenever you mention a merge request or pull request, write it as a Markdown link with its full URL in the repository it really belongs to, which may not be this project's: [!12](https://host/group/repo/-/merge_requests/12). Take the URL from the command that created or listed it, never guess it; without a known URL, name the repository in words instead.",
 ].join(" ");
 
 // Where `claude` usually lives. The desktop app starts with launchd's short PATH (no shell
@@ -83,6 +92,8 @@ export function findClaude(refresh = false): { claude: string | null; error?: st
 export interface AgentRequest {
   /** The project folder: Claude works there (its cwd). */
   path: string;
+  /** Who works (default: Claude). */
+  engine?: AgentEngine;
   prompt: string;
   /** A session id from an earlier `session` event: continues that conversation. */
   resume?: string;
@@ -120,8 +131,6 @@ export const INSTRUCTIONS_MAX = 4000;
 /** At most this many turns run at once, across projects and threads. */
 export const MAX_RUNNING_TURNS = 3;
 
-/** Tools Claude may never use from here: its questions need a UI of their own (not there yet), so it asks in its reply. */
-const ALWAYS_DISALLOWED = ["AskUserQuestion"];
 /** Ask mode: nothing that writes or runs (MCP tools that write still ask through the permission prompt). */
 const ASK_DISALLOWED = ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"];
 
@@ -138,8 +147,25 @@ export const MODE_RULES: Record<AgentMode, string> = {
   bypass: "Mode: Bypass permissions. Nothing asks the user: be conservative, stay inside the project, and never run destructive commands (deleting data, force-pushing, changing anything outside the project) without the user saying so in this conversation.",
 };
 
-/** The text appended to Claude Code's system prompt for a mode. */
-export const appendPrompt = (mode: AgentMode | undefined) => `${APPEND_PROMPT}\n\n${MODE_RULES[mode ?? "edit"]}`;
+/** The text appended to Claude Code's system prompt for a mode (another assistant's: the same, its modes in its own terms). */
+export const appendPrompt = (mode: AgentMode | undefined, engine: AgentEngine = "claude") => `${APPEND_PROMPT}${engine === "claude" ? ` ${ASK_RULE}` : ""}\n\n${(engine === "claude" ? MODE_RULES : ENGINE_MODE_RULES)[mode ?? "edit"]}`;
+
+/** Runs another assistant as the SDK's `query` (its plan-limits request, which only Claude has, is missing). */
+export const engineQuery = (engine: OtherEngine, turn: EngineTurn) =>
+  ((p: { prompt: string | AsyncIterable<unknown>; options?: Options }) => (engine === "codex" ? codexQuery : geminiQuery)(p.prompt, p.options ?? {}, turn)) as unknown as typeof sdkQuery;
+
+/** The models another assistant offers (GET /api/agent/models?engine=): asked of its tool, or why it can't say. */
+export async function engineModels(engine: string | null): Promise<{ status: number; body: unknown }> {
+  if (engine !== "codex" && engine !== "gemini") return { status: 400, body: { error: "engine must be codex or gemini" } };
+  if (fakeAgentOn()) return { status: 200, body: { models: [{ id: `fake-${engine}`, label: `Fake ${ENGINE_NAME[engine]}` }] } };
+  const { path, error } = await findEngine(engine);
+  if (!path) return { status: 503, body: { error } };
+  try {
+    return { status: 200, body: { models: await (engine === "codex" ? codexModels : geminiModels)(path) } };
+  } catch (e) {
+    return { status: 502, body: { error: (e as Error).message } };
+  }
+}
 
 /** The SDK options a request's mode, agent and skills set (merged into the turn's options). */
 export function modeOptions(req: Pick<AgentRequest, "mode" | "agent" | "skillsOff">, dir: string, home?: string): Partial<Options> {
@@ -148,7 +174,7 @@ export function modeOptions(req: Pick<AgentRequest, "mode" | "agent" | "skillsOf
   return {
     permissionMode: PERMISSION_MODE[mode],
     ...(mode === "bypass" ? { allowDangerouslySkipPermissions: true } : {}),
-    disallowedTools: [...ALWAYS_DISALLOWED, ...(mode === "ask" ? ASK_DISALLOWED : [])],
+    disallowedTools: mode === "ask" ? [...ASK_DISALLOWED] : [],
     ...(req.agent ? { agent: req.agent } : {}),
     ...(builtin ? { agents: { [builtin.name]: { description: builtin.description, prompt: builtin.prompt, ...(builtin.tools ? { tools: builtin.tools } : {}), ...(builtin.model ? { model: builtin.model } : {}) } } } : {}),
     ...(req.skillsOff?.length ? { settings: { skillOverrides: Object.fromEntries(req.skillsOff.map((n) => [n, "off" as const])) } } : {}),
@@ -282,10 +308,12 @@ export function createFollower(refresh: Refresher, emit: (e: AgentEvent) => void
 
 interface Pending {
   tool: string;
-  settle: (allowed: boolean, message?: string) => void;
+  settle: (allowed: boolean, message?: string, always?: boolean) => void;
 }
 
 interface Session {
+  /** Who works. */
+  engine: AgentEngine;
   /** The project (real path), thread and lane ("" for an ordinary turn): the session's identity. */
   root: string;
   thread: string;
@@ -308,7 +336,16 @@ const keyOf = (root: string, thread: string, lane = "") => `${root}\n${thread}\n
 const ofThread = (root: string, thread: string) => [...sessions.values()].filter((s) => s.root === root && s.thread === thread);
 
 export function agentStatus(): AgentStatus {
-  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}), ...(s.fork ? { fork: s.fork } : {}) })), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
+  return { ...findClaude(), running: [...sessions.values()].map((s) => ({ root: s.root, thread: s.thread, ...(s.lane ? { lane: s.lane } : {}), ...(s.fork ? { fork: s.fork } : {}) })), turns: heldTurns(), limit: MAX_RUNNING_TURNS, ...(fakeAgentOn() ? { fake: true } : {}) };
+}
+
+/** GET /api/agent: the status with the other assistants asked about (`?engines=codex,gemini`; `?refresh=1` looks for every tool again). */
+export async function agentStatusFor(params: URLSearchParams): Promise<AgentStatus> {
+  const refresh = params.has("refresh");
+  if (refresh) findClaude(true);
+  const asked = (params.get("engines") ?? "").split(",").filter((e): e is OtherEngine => e === "codex" || e === "gemini");
+  const engines = Object.fromEntries(await Promise.all(asked.map(async (e) => [e, await findEngine(e, refresh)] as const)));
+  return { ...agentStatus(), ...(asked.length ? { engines } : {}) };
 }
 
 const within = (dir: string, p: string) => relInside(relative(dir, p));
@@ -336,12 +373,12 @@ export function agentRunning(dir?: string, opts: { config?: boolean } = {}): str
 /** Whether that thread of that project has a turn running (its own, or any lane). */
 export const threadRunning = (root: string, thread: string) => ofThread(realOr(root), thread).length > 0;
 
-/** Answers a `permission` event of any session. False when no such question is waiting. */
-export function answerPermission(id: string, allow: boolean, message?: string): boolean {
+/** Answers a `permission` event of any session (`message`: why not, or the answers; `always`: with the rules it offered). False when no such question is waiting. */
+export function answerPermission(id: string, allow: boolean, message?: string, always?: boolean): boolean {
   for (const s of sessions.values()) {
     const p = s.pending.get(id);
     if (p) {
-      p.settle(allow, message);
+      p.settle(allow, message, always);
       return true;
     }
   }
@@ -578,7 +615,7 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
     const theirs = [s.dir, ...(s.host !== undefined ? [s.host] : [])];
     return mine.some((a) => theirs.some((b) => isInside(a, b) || isInside(b, a)));
   });
-  if (busy) return { error: `Claude is already working in ${busy.dir}: stop it first`, status: 409 };
+  if (busy) return { error: `${ENGINE_NAME[busy.engine]} is already working in ${busy.dir}: stop it first`, status: 409 };
   if (sessions.size >= MAX_RUNNING_TURNS) return { error: `${MAX_RUNNING_TURNS} threads are working: wait for one or stop it`, status: 429 };
   return t;
 }
@@ -636,9 +673,21 @@ export function todosOf(input: unknown): AgentTodo[] {
   });
 }
 
+/** What runs in the background now, in words (the whole set, each time it changes); undefined for another message. */
+export function backgroundOf(m: SDKMessage): string[] | undefined {
+  if (m.type !== "system" || m.subtype !== "background_tasks_changed") return undefined;
+  return m.tasks.filter((t) => !t.ambient).slice(0, 20).map((t) => clip(t.description || t.task_type, 200));
+}
+
 /** Turns one SDK message into the events the viewer gets (the main agent's only). */
 export function toEvents(dir: string, m: SDKMessage): AgentEvent[] {
   if (m.type === "system" && m.subtype === "init") return [{ type: "session", sessionId: m.session_id, model: m.model, cwd: m.cwd, permissionMode: m.permissionMode }];
+  // Claude Code's own commands (/compact, /usage…): what they say, and the conversation summarised
+  if (m.type === "system" && m.subtype === "local_command_output") return m.content.trim() ? [{ type: "text", text: m.content }] : [];
+  if (m.type === "system" && m.subtype === "compact_boundary") {
+    const { trigger, pre_tokens: before, post_tokens: after } = m.compact_metadata;
+    return [{ type: "compacted", auto: trigger === "auto", ...(before ? { before } : {}), ...(after ? { after } : {}) }];
+  }
   if (m.type === "stream_event") {
     if (m.parent_tool_use_id) return [];
     const e = m.event;
@@ -650,8 +699,8 @@ export function toEvents(dir: string, m: SDKMessage): AgentEvent[] {
     for (const b of m.message.content) {
       if (b.type === "text" && b.text) out.push({ type: "text", text: b.text });
       else if (b.type === "tool_use" && b.name === "TodoWrite") out.push({ type: "todos", items: todosOf(b.input) });
-      // the plan card says it (canUseTool)
-      else if (b.type === "tool_use" && b.name === "ExitPlanMode") continue;
+      // the plan card, the question card say it (canUseTool)
+      else if (b.type === "tool_use" && (b.name === "ExitPlanMode" || b.name === "AskUserQuestion")) continue;
       else if (b.type === "tool_use") out.push({ type: "tool", id: b.id, name: b.name, summary: summarize(dir, b.name, b.input) });
     }
     return out;
@@ -767,7 +816,8 @@ export interface AgentRunOptions {
 /** Runs one turn of a session (a new one, or `resume`d), emitting events; resolves after `done`. Never throws. */
 export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void, opts: AgentRunOptions = {}): Promise<void> {
   const log = opts.onLog ?? (() => {});
-  const { claude, error } = findClaude();
+  const engine = req.engine ?? "claude";
+  const { claude, error } = engine === "claude" ? findClaude() : await findEngine(engine).then((s) => ({ claude: s.path, error: s.error }));
   // the fake agent only with PERVIDERE_FAKE_AGENT=1, never because an executable is called "fake" (PERVIDERE_CLAUDE_PATH=fake)
   const fake = claude === "fake" && fakeAgentOn();
   if (!claude) {
@@ -784,7 +834,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // never do (A1): several at once would each take a baseline and refresh the same snapshot
   if (turn.thread !== "main" || turn.lane) opts = { ...opts, refresh: undefined };
 
-  const session: Session = { root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), ...(turn.fork ? { host: turn.fork.host, fork: turn.fork.id } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
+  const session: Session = { engine, root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), ...(turn.fork ? { host: turn.fork.host, fork: turn.fork.id } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
   const sessionKey = keyOf(turn.root, turn.thread, turn.lane);
   sessions.set(sessionKey, session);
   const onOuterAbort = () => session.abort.abort();
@@ -814,33 +864,83 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       emit({ type: "plan", id: ctx.toolUseID || randomUUID(), text: resolvePlanText(input, { plansDir: plansDirectoryFor(dir), turnStart, lastText }) });
       return { behavior: "deny", message: PLAN_DENY, interrupt: true };
     }
+    if (toolName === "AskUserQuestion") {
+      const questions = claudeQuestions(input);
+      if (!questions.length) return { behavior: "deny", message: "No questions to ask" };
+      const text = questions.map((q) => q.question).join("\n");
+      const { allowed, message } = await waitForAnswer(
+        { type: "permission", id: ctx.toolUseID || randomUUID(), tool: toolName, summary: text, input: text, questions, freeReply: true },
+        ctx.signal,
+        (m) => {
+          const a = parseAnswers(m, questions.length);
+          return a && answersSaid(a);
+        },
+      );
+      const answers = allowed ? parseAnswers(message, questions.length) : undefined;
+      return answers ? { behavior: "allow", updatedInput: claudeAnswers(input, questions, answers) } : { behavior: "deny", message: message && !allowed ? message : SKIPPED };
+    }
     return ask(toolName, input, ctx);
   };
-  const ask: CanUseTool = (toolName, input, { signal, toolUseID, blockedPath, title }) =>
-    new Promise((ok) => {
-      const id = toolUseID || randomUUID();
-      const settle = (allowed: boolean, message?: string) => {
+  /** Shows a question and waits. `said`: what of the answer the conversation keeps (nothing without it). */
+  const waitForAnswer = (event: Extract<AgentEvent, { type: "permission" }>, signal: AbortSignal, said?: (message?: string) => string[] | undefined) =>
+    new Promise<{ allowed: boolean; message?: string; always?: boolean }>((ok) => {
+      const { id, tool } = event;
+      if (signal.aborted) return ok({ allowed: false });
+      const settle = (allowed: boolean, message?: string, always?: boolean) => {
         if (!session.pending.delete(id)) return;
         signal.removeEventListener("abort", onAbort);
-        emit({ type: "permission_done", id, allowed });
-        log(`agent: ${toolName} ${allowed ? "allowed" : "denied"}`);
-        ok(allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: message || "The user denied this in Pervidere." });
+        const answers = allowed ? said?.(message) : undefined;
+        emit({ type: "permission_done", id, allowed, ...(answers ? { answers } : {}) });
+        log(`agent: ${tool} ${allowed ? "accepted" : "declined"}`);
+        ok({ allowed, message, always });
       };
       const onAbort = () => settle(false, "Stopped");
-      session.pending.set(id, { tool: toolName, settle });
+      session.pending.set(id, { tool, settle });
       signal.addEventListener("abort", onAbort);
-      const whole = fullInput(toolName, input);
-      const extra = whole.length - PERMISSION_INPUT_MAX;
-      emit({
-        type: "permission",
-        id,
-        tool: toolName,
-        summary: title ?? summarize(dir, toolName, input),
-        input: extra > 0 ? whole.slice(0, PERMISSION_INPUT_MAX) : whole,
-        ...(extra > 0 ? { truncated: extra } : {}),
-        ...(blockedPath ? { blockedPath } : {}),
-      });
+      emit(event);
     });
+  const ask: CanUseTool = async (toolName, input, { signal, toolUseID, blockedPath, title, suggestions, suppressAlwaysAllowRule }) => {
+    const whole = fullInput(toolName, input);
+    const extra = whole.length - PERMISSION_INPUT_MAX;
+    // a thread's own worktree and a flow's parallel steps keep asking: a rule would reach past them, into the project
+    const remember = suppressAlwaysAllowRule || turn.isolated || turn.lane ? undefined : alwaysOf(suggestions);
+    const { allowed, message, always } = await waitForAnswer({
+      type: "permission",
+      id: toolUseID || randomUUID(),
+      tool: toolName,
+      summary: title ?? summarize(dir, toolName, input),
+      input: extra > 0 ? whole.slice(0, PERMISSION_INPUT_MAX) : whole,
+      ...(extra > 0 ? { truncated: extra } : {}),
+      ...(blockedPath ? { blockedPath } : {}),
+      ...(remember ? { always: remember.offer } : {}),
+      // only Claude Code passes a refusal's words on
+      ...(engine === "claude" ? { freeReply: true } : {}),
+    }, signal);
+    return allowed ? { behavior: "allow", updatedInput: input, ...(always && remember ? { updatedPermissions: remember.updates } : {}) } : { behavior: "deny", message: message || "The user denied this in Pervidere." };
+  };
+  const askQuestions = async (questions: AgentQuestion[], signal: AbortSignal) => {
+    const text = questions.map((q) => q.question).join("\n");
+    const { allowed, message } = await waitForAnswer({
+      type: "permission", id: randomUUID(), tool: "AskUserQuestion", summary: text, input: text, questions,
+    }, signal);
+    return allowed ? message : undefined;
+  };
+  /** An MCP server's form, page or yes/no, while a tool of it runs. */
+  const askForm = async (r: FormRequest, signal: AbortSignal): Promise<FormAnswer> => {
+    const url = r.mode === "url" ? webPage(r.url) : undefined;
+    if (r.mode === "url" && !url) return { action: "decline" };
+    const questions = r.mode === "url" ? [] : formQuestions(r.requestedSchema);
+    const { allowed, message } = await waitForAnswer({
+      type: "permission", id: randomUUID(), tool: r.serverName, summary: r.message, input: [r.message, ...questions.map((q) => q.question)].join("\n"),
+      questions, form: { server: r.serverName, message: r.message, ...(url ? { url } : {}) },
+    }, signal);
+    if (signal.aborted) return { action: "cancel" };
+    if (!allowed) return { action: "decline" };
+    if (r.mode === "url") return { action: "accept" };
+    const a = parseAnswers(message, questions.length);
+    if (questions.length && (!a || "reply" in a)) return { action: "decline" };
+    return { action: "accept", content: a && "values" in a ? formContent(r.requestedSchema, a.values) : {} };
+  };
 
   // The open snapshot, read again as files change. Followed by name: when the viewer replaces it
   // (its own refresh), the refresh names the new one and the next ones follow that.
@@ -977,8 +1077,13 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const options: Options = {
     cwd: dir,
     ...(!fake ? { pathToClaudeCodeExecutable: claude! } : {}),
+    // the SDK takes this as the whole environment; the other assistants make their own (engineEnv)
+    ...(!fake && engine === "claude" ? { env: await claudeEnv(claude) } : {}),
     abortController: session.abort,
     canUseTool,
+    onElicitation: (r, { signal }) => askForm(r, signal),
+    // a picture of an option (a layout, a snippet) beside its label
+    toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
     hooks: {
       PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }],
       // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
@@ -987,8 +1092,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
-    // mode, agent, skills (Claude's questions are always disallowed: it asks in its reply instead)
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
     ...(turn.fork ? writerOptions(modeOptions(req, dir)) : {}),
@@ -1004,18 +1109,25 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   log(`agent: start in ${dir}${req.resume ? ` (resume ${req.resume})` : ""} with ${claude}`);
   const t0 = Date.now();
   let resulted = false;
+  // Claude Code ends when its background work has (a dev server Claude left running, an agent), not with the
+  // answer, and may go on by itself when some of it finishes: every answer ends with its own `result`
+  let background: string[] = [];
+  let answered = false;
+  let cost = 0;
   try {
-    const query = opts.query ?? (fake ? fakeQuery : sdkQuery);
+    const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, { path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm }));
     // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
     let prompt: Parameters<typeof sdkQuery>[0]["prompt"] = req.prompt;
     if (req.attachments?.length) {
       const saved = saveAttachments(opts.attachmentsDir ?? join(tmpdir(), "pv-agent-attachments"), req.attachments);
-      prompt = promptWith(req.prompt, req.attachments, saved);
+      prompt = promptWith(req.prompt, req.attachments, saved, engine === "claude");
       options.additionalDirectories = [...(options.additionalDirectories ?? []), ...saved.map((s) => dirname(s.path))];
-      log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline).length} inline`);
+      log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline === "image" || (engine === "claude" && s.inline === "document")).length} inline`);
     }
     const q = query({ prompt, options });
     for await (const m of q) {
+      const tasks = backgroundOf(m);
+      if (tasks && tasks.join("\n") !== background.join("\n")) emit({ type: "background", tasks: (background = tasks) });
       // the plan's meters once the turn has its answer (an experimental control request: never holds the turn)
       if (m.type === "result") {
         const rows = await planLimits(q, log);
@@ -1025,25 +1137,34 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         if (e.type === "text") lastText = e.text;
         if (e.type === "tool_result") scheduleChanges();
         if (e.type === "result") {
-          if (resulted) continue;
+          if (resulted && (planned || answered)) continue;
           resulted = true;
+          answered = !session.abort.signal.aborted;
+          // (the session's total so far)
+          const total = e.costUsd;
+          e.costUsd = Math.max(0, total - cost);
+          cost = total;
           // after a plan, the interrupting deny may end the turn as an error: it's a plan ready, not a failure
           if (planned && !e.ok) {
             emit({ ...e, ok: true, text: "Plan ready" });
             continue;
           }
         }
+        if (e.type === "delta" || e.type === "text" || e.type === "tool") answered = false;
         if (e.type === "session" && req.agent) emit({ ...e, agent: req.agent });
         else emit(e);
       }
     }
     if (planned && !resulted) emit({ type: "result", ok: true, text: "Plan ready", sessionId: "", turns: 0, costUsd: 0, ms: Date.now() - t0 });
-    else if (session.abort.signal.aborted) emit({ type: "cancelled" });
+    else if (session.abort.signal.aborted && !answered) emit({ type: "cancelled" });
   } catch (e) {
     if (planned) {
       if (!resulted) emit({ type: "result", ok: true, text: "Plan ready", sessionId: "", turns: 0, costUsd: 0, ms: Date.now() - t0 });
       log(`agent: ended after the plan: ${(e as Error).message}`);
-    } else if (session.abort.signal.aborted) emit({ type: "cancelled" });
+    } else if (session.abort.signal.aborted) {
+      // only the background work was stopped: the answer stands
+      if (!answered) emit({ type: "cancelled" });
+    }
     // after an error result the SDK throws too: the result already said why
     else if (resulted) log(`agent: ended with an error result: ${(e as Error).message}`);
     else {
@@ -1051,6 +1172,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       emit({ type: "error", message: (e as Error).message || String(e) });
     }
   } finally {
+    if (background.length) emit({ type: "background", tasks: [] });
     for (const p of [...session.pending.values()]) p.settle(false, "The session ended");
     stopWatching?.();
     for (const [t, check] of [...late]) {
@@ -1081,6 +1203,9 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   if (typeof b.path !== "string" || !b.path) return { error: "path is required" };
   if (typeof b.prompt !== "string" || !b.prompt.trim()) return { error: "prompt is required" };
+  if (b.engine !== undefined && !AGENT_ENGINES.includes(b.engine as AgentEngine)) return { error: `engine must be one of ${AGENT_ENGINES.join(", ")}` };
+  // flows' parallel steps, subagents and skills are Claude Code's: another assistant would run without their limits
+  if (b.engine !== undefined && b.engine !== "claude") for (const k of ["lane", "scope", "fork", "agent", "skillsOff"]) if (b[k] !== undefined) return { error: `${k} works with Claude only` };
   // both end up as `claude` arguments: never one that starts with a dash (an option)
   if (b.resume !== undefined && (typeof b.resume !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(b.resume))) return { error: "resume must be a session id" };
   if (b.model !== undefined && (typeof b.model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(b.model))) return { error: "model must be a model name" };
@@ -1100,6 +1225,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   return {
     path: b.path,
     prompt: b.prompt,
+    ...(b.engine && b.engine !== "claude" ? { engine: b.engine as AgentEngine } : {}),
     ...(b.resume ? { resume: b.resume as string } : {}),
     ...(b.model ? { model: b.model as string } : {}),
     ...(b.snapshot ? { snapshot: b.snapshot as string } : {}),

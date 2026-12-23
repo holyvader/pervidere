@@ -10,7 +10,7 @@ import { changedFiles, git, gitPath, repoOf } from "./git.ts";
 /*
  * Claude's changes in a conversation, as a comparison: the project as it was when the conversation
  * started (its baseline) against the working tree now. The viewer shows it like any comparison (the
- * overlay, the Changes panel, What it affects, code diffs).
+ * overlay, the Changes panel, code diffs).
  *
  * The baseline is the project read afresh at the start (the graph: the open snapshot read again, so
  * the user's own edits since it was read aren't taken for Claude's), and, in a git repository, a commit of

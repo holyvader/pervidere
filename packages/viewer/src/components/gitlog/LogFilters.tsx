@@ -1,4 +1,4 @@
-import { Button, FormField, Input, Popover, SearchInput, SearchSelect, Select, TagChip } from "@pervidere/design-system";
+import { Button, FormField, Input, Popover, SearchInput, SearchSelect, Select, Spinner, TagChip } from "@pervidere/design-system";
 import { IconClose, IconFilter } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { projectFiles } from "../../lib/allChanges.ts";
@@ -108,7 +108,7 @@ function GoTo() {
   return (
     <div className="pv-gitlog__goto" data-goto="">
       <SearchInput ref={field} size="xs" value={text} placeholder="Hash, branch or tag" aria-label="Go to a commit: hash, branch or tag" onValueChange={(v) => (setText(v), goto.state !== "idle" && goto.state !== "resolving" && clearGoTo())} onKeyDown={onKey} />
-      {goto.state === "resolving" && <span className="pv-gitlog__spin" aria-hidden="true" />}
+      {goto.state === "resolving" && <span className="pv-gitlog__spin"><Spinner size="xs" /></span>}
       {goto.state === "none" && (
         <div className="pv-gitlog__goto-msg" role="status">
           No commit, branch or tag matches “{goto.text}”

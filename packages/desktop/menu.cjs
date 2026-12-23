@@ -30,6 +30,7 @@ const darwinOnly = (item) => ({ ...item, only: "darwin" });
 const othersOnly = (item) => ({ ...item, only: "other" });
 
 const SETTINGS = c("app.settings", "Settings…");
+const UPDATES = c("app.checkUpdates", "Check for Updates…");
 const PLUGINS = c("app.plugins", "Manage Plugins…");
 
 /** Each menu: label, items. Develop is added by `buildTemplate` from source only. */
@@ -37,7 +38,7 @@ const SKELETON = [
   {
     key: "app",
     only: "darwin",
-    items: [r("about"), SEP, SETTINGS, PLUGINS, SEP, r("services"), SEP, r("hide"), r("hideOthers"), r("unhide"), SEP, r("quit")],
+    items: [r("about"), UPDATES, SEP, SETTINGS, PLUGINS, SEP, r("services"), SEP, r("hide"), r("hideOthers"), r("unhide"), SEP, r("quit")],
   },
   {
     key: "file",
@@ -366,6 +367,9 @@ function sanitizeState(raw) {
   }
   if (!o || typeof o !== "object" || Array.isArray(o)) return null;
   const out = { version: Number.isSafeInteger(o.version) && o.version >= 0 ? o.version : 0, commands: Object.create(null), lists: {} };
+  if (o.unsaved === true) out.unsaved = true;
+  if (o.assistantRunning === true) out.assistantRunning = true;
+  if (Number.isSafeInteger(o.calls) && o.calls > 0) out.calls = o.calls;
   const cmds = o.commands && typeof o.commands === "object" && !Array.isArray(o.commands) ? o.commands : {};
   for (const id of COMMAND_IDS) {
     const v = Object.prototype.hasOwnProperty.call(cmds, id) ? cmds[id] : undefined;

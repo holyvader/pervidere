@@ -1,0 +1,232 @@
+import type { ContractsInfo, ProofResults } from "@pervidere/schema/contracts";
+import { isE2eRunner, type TestScope } from "@pervidere/schema/tests";
+import { useMemo } from "react";
+import { create } from "zustand";
+import { useExplorer } from "../store.ts";
+import { useAgent } from "./agent.ts";
+import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
+import { type FolderView, folderViews, type LineView } from "./contractsView.ts";
+import { getJson, runTests, useTests } from "./tests.ts";
+import { changeListeners } from "./watch.ts";
+
+/*
+ * The Contracts view's state: what the server read and checked (/api/contracts), the folder and the
+ * line shown. A line's state is worked out from that and the Tests workspace's results
+ * (`useContractViews`), so a test run anywhere in the app shows here at once.
+ */
+
+interface ContractsStore {
+  root?: string;
+  info?: ContractsInfo;
+  loading: boolean;
+  error?: string;
+  /** The folder shown ("" is the whole project). */
+  folder?: string;
+  /** The line shown at the side (LineView.key). */
+  picked?: string;
+  /** Check all is on its way through the packages. */
+  checking?: true;
+}
+export const useContracts = create<ContractsStore>(() => ({ loading: false }));
+
+const rootNow = () => useExplorer.getState().snapshot?.rootDir;
+const post = <T>(sub: string, body: Record<string, unknown>) => getJson<T>(`/api/contracts${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: rootNow(), ...body }) });
+
+let asked = 0;
+/** Reads and checks the contracts of the open project again. The newest answer wins. */
+export async function loadContracts(): Promise<ContractsInfo | undefined> {
+  const root = rootNow();
+  if (!root) return undefined;
+  const mine = ++asked;
+  if (useContracts.getState().root !== root) useContracts.setState({ root, info: undefined, error: undefined, folder: undefined, picked: undefined, checking: undefined });
+  useContracts.setState({ loading: true });
+  try {
+    const info = await getJson<ContractsInfo>(`/api/contracts?path=${encodeURIComponent(root)}`);
+    if (mine === asked && rootNow() === root) useContracts.setState({ info, loading: false, error: undefined });
+    return info;
+  } catch (e) {
+    if (mine === asked && rootNow() === root) useContracts.setState({ loading: false, error: (e as Error).message });
+    return undefined;
+  }
+}
+
+function resultsNow(s: Pick<ReturnType<typeof useTests.getState>, "results" | "fileResults" | "run" | "done">): ProofResults {
+  const running = s.run?.status === "running" ? new Set(s.run.files.filter((f) => !s.done[f])) : undefined;
+  return { results: s.results, fileResults: s.fileResults, ...(running ? { running } : {}) };
+}
+/** The folders with their lines' states now. */
+export function contractViews(): FolderView[] {
+  const info = useContracts.getState().info;
+  return info ? folderViews(info, resultsNow(useTests.getState())) : [];
+}
+export function useContractViews(): FolderView[] {
+  const info = useContracts((s) => s.info);
+  const results = useTests((s) => s.results);
+  const fileResults = useTests((s) => s.fileResults);
+  const run = useTests((s) => s.run);
+  const done = useTests((s) => s.done);
+  return useMemo(() => (info ? folderViews(info, resultsNow({ results, fileResults, run, done })) : []), [info, results, fileResults, run, done]);
+}
+
+// ── the view ────────────────────────────────────────────────────────────────────────────────────
+
+/** The folder on screen: the one picked, else the first. */
+export const shownFolder = (views: readonly FolderView[], folder: string | undefined) => views.find((v) => v.folder.dir === folder) ?? views[0];
+export const pickFolder = (dir: string) => useContracts.setState({ folder: dir, picked: undefined });
+export const pickLine = (key: string | undefined) => useContracts.setState({ picked: key });
+
+/** Opens the Contracts view, at a folder (the nearest one above it that has a contract) or a line. */
+export function showContracts(at?: { folder?: string; line?: string }) {
+  const ex = useExplorer.getState();
+  if (!ex.snapshot) return;
+  if (ex.pluginSpace?.view !== "contracts") ex.enterPluginSpace("contracts");
+  if (at?.folder !== undefined) pickFolder(at.folder);
+  if (at?.line) pickLine(at.line);
+}
+
+/** The broken lines first shown when the status bar's item is clicked. */
+export function showBroken() {
+  const v = contractViews().find((x) => x.counts.broken);
+  const line = v?.files.flatMap((f) => f.lines).find((l) => l.state === "broken");
+  showContracts(v ? { folder: v.folder.dir, ...(line ? { line: line.key } : {}) } : undefined);
+}
+
+// ── running the linked tests ────────────────────────────────────────────────────────────────────
+
+/** Runs of a set of linked tests: one per package (a run belongs to one), end-to-end ones apart. */
+export function scopesFor(lines: readonly { line: Pick<LineView["line"], "tests"> }[], whole: boolean, info = useTests.getState().info): TestScope[] {
+  const out = new Map<string, TestScope>();
+  for (const t of lines.flatMap((l) => l.line.tests)) {
+    const file = info?.files.find((f) => f.file === t.file);
+    // Check all leaves end-to-end tests to their own line: they start browsers
+    if (!file || (whole && file.e2e)) continue;
+    const ready = info!.packages.some((p) => p.dir === file.package && isE2eRunner(p.runner) === !!file.e2e && p.state === "ready" && p.can.run);
+    if (!ready) continue;
+    const key = `${file.package}\0${file.e2e ? 1 : 0}`;
+    const s = out.get(key) ?? { package: file.package, ...(file.e2e ? { e2e: true as const } : {}) };
+    // whole files for Check all; a line on its own runs only its tests
+    if (whole) s.files = [...new Set([...(s.files ?? []), t.file])];
+    else s.tests = [...new Set([...(s.tests ?? []), t.id])];
+    out.set(key, s);
+  }
+  return [...out.values()];
+}
+
+/** The run's end (or its replacement by another). */
+const ended = (id: string) =>
+  new Promise<void>((ok) => {
+    const over = (s = useTests.getState()) => s.run?.id !== id || s.run.status !== "running";
+    if (over()) return ok();
+    const off = useTests.subscribe((s) => {
+      if (!over(s)) return;
+      off();
+      ok();
+    });
+  });
+
+async function runScopes(scopes: readonly TestScope[]) {
+  const root = rootNow();
+  for (const s of scopes) {
+    if (rootNow() !== root) return;
+    const run = await runTests(s);
+    if (!run) return;
+    await ended(run.id);
+    if (useTests.getState().runs.find((r) => r.id === run.id)?.status === "stopped") return;
+  }
+}
+
+/** Runs the tests linked to some lines. */
+export function runLines(lines: readonly LineView[]) {
+  const scopes = scopesFor(lines, false);
+  if (!scopes.length) return void useExplorer.getState().notify("These tests can't be run from here: see Tests for the reason");
+  return runScopes(scopes);
+}
+
+/** Every import check again, then every linked test. */
+export async function checkAll() {
+  if (useContracts.getState().checking) return;
+  if (useTests.getState().run?.status === "running") return void useExplorer.getState().notify("A run is in progress: stop it in Tests first");
+  useContracts.setState({ checking: true });
+  try {
+    if (!(await loadContracts())) return;
+    await runScopes(scopesFor(contractViews().flatMap((v) => v.files.flatMap((f) => f.lines)), true));
+  } finally {
+    useContracts.setState({ checking: undefined });
+  }
+}
+
+// ── writing ─────────────────────────────────────────────────────────────────────────────────────
+
+/** Writes a rule's present violations into its contract as known. */
+export async function recordKnown(v: LineView) {
+  try {
+    const info = await post<ContractsInfo>("/known", { file: v.file, id: v.line.id });
+    if (rootNow() !== info.root) return;
+    asked++;
+    useContracts.setState({ info, loading: false });
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+  }
+}
+
+/** Makes a folder's first contract from the starter; the file's path (undefined: it failed, and said why). */
+export async function createContract(dir: string): Promise<string | undefined> {
+  try {
+    const { file } = await post<{ file: string }>("/create", { dir });
+    useContracts.setState({ folder: dir, picked: undefined });
+    void loadContracts();
+    return file;
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+    return undefined;
+  }
+}
+
+// ── keeping up ──────────────────────────────────────────────────────────────────────────────────
+
+const REFRESH_MS = 400;
+const FOCUS_REFRESH_MS = 5000;
+let started = false;
+
+/** Loads the contracts of each project opened, and again as its files change (App.tsx, once). */
+export function startContracts() {
+  if (started) return;
+  started = true;
+  if (import.meta.env.DEV) (window as unknown as { __pvContracts: unknown }).__pvContracts = { store: useContracts, views: contractViews };
+  let root = rootNow();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = Date.now();
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      last = Date.now();
+      void loadContracts();
+    }, REFRESH_MS);
+  };
+  if (root) void loadContracts();
+  useExplorer.subscribe((s) => {
+    const now = s.snapshot?.rootDir;
+    if (now === root) return;
+    root = now;
+    if (now) void loadContracts();
+    else useContracts.setState({ root: undefined, info: undefined, folder: undefined, picked: undefined, checking: undefined });
+  });
+  let written = useCodeEditor.getState().written;
+  useCodeEditor.subscribe((s) => {
+    if (s.written === written) return;
+    written = s.written;
+    soon();
+  });
+  saveWatchers.add(soon);
+  changeListeners.add((dir) => {
+    if (dir === rootNow()) soon();
+  });
+  // an AI turn's end: it may have written files the watcher doesn't report (a contract is Markdown)
+  useAgent.subscribe((s, p) => {
+    if (p.running && !s.running) soon();
+  });
+  if (typeof window !== "undefined")
+    window.addEventListener("focus", () => {
+      if (Date.now() - last >= FOCUS_REFRESH_MS) soon();
+    });
+}

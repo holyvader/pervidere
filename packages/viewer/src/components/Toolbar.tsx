@@ -1,5 +1,5 @@
 import { keyHint } from "../lib/keymap.ts";
-import { ActionIconButton, Box, BrandMark, Flex, Kbd, Spinner, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Box, BrandMark, Flex, Kbd, Text, textPx, ToolGroup } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
@@ -7,7 +7,8 @@ import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
-import { toggleClaude, useAgent } from "../lib/agent.ts";
+import { isWorking, toggleClaude, useAgent, useEngine } from "../lib/agent.ts";
+import { nameOf } from "../lib/assistants.ts";
 import { useExplorer } from "../store.ts";
 
 
@@ -23,11 +24,9 @@ export interface ToolbarProps {
  * The title bar, as an IDE's: on the left the mark, the project switcher and git; in the middle the
  * command center (quick open, ⌘P: QuickOpen.tsx); on the right Claude and the settings. The views
  * are the first tabs of every view's editor tab strip (views/ViewStrip.tsx).
- * Undo / redo are the diagram's own (its part of the status bar). A comparison adds the `DiffBar` under it.
+ * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
 export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: ToolbarProps) {
-  // a quiet refresh in the background: a small note instead of the progress card
-  const updating = useExplorer((s) => !!s.scan?.quiet && (s.scan.phase === "structure" || s.scan.phase === "types"));
   const hasProject = useExplorer((s) => !!s.snapshot);
 
   return (
@@ -46,13 +45,6 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
         <FolderSwitcher list={list} onScanPath={onScanPath} onBrowse={onScan} onManage={onManageSnapshots} />
         <GitControls />
         <NeedsYouChip />
-        {updating && (
-          <Tooltip content="Reading the latest changes in the background: they show when it's done">
-            <Flex align="center" gap="1.5" px="1.5" flexShrink={0} fontSize={textPx(12)} color="fg.subtle" role="status">
-              <Spinner size="xs" /> Updating…
-            </Flex>
-          </Tooltip>
-        )}
       </Flex>
 
       {/* the command center: quick open in every view */}
@@ -79,7 +71,7 @@ function CommandCenter() {
       minW="150px"
       h="26px"
       px="2.5"
-      rounded="l2"
+      className="pv-cut"
       borderWidth="1px"
       borderColor="border.emphasized"
       bg="bg.subtle"
@@ -107,11 +99,13 @@ const Divider = () => <Box w="1px" h="18px" bg="card.border" flexShrink={0} />;
 /** Opens and closes the Claude panel (components/agent/AgentPanel.tsx); a dot while Claude works. */
 function AgentButton() {
   const open = useAgent((s) => s.open);
-  const running = useAgent((s) => s.running);
+  const running = useAgent(isWorking);
+  const engine = useEngine();
+  if (!engine) return null;
   return (
     <Box position="relative">
       <ActionIconButton
-        label={running ? `Claude (${keyHint("claude")}) · working` : `Claude (${keyHint("claude")})`}
+        label={running ? `${nameOf(engine)} (${keyHint("claude")}) · working` : `${nameOf(engine)} (${keyHint("claude")})`}
         icon={<IconAgent />}
         size="xs"
         w="26px"

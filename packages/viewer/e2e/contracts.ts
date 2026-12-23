@@ -1,0 +1,207 @@
+/**
+ * Headless end-to-end test of Contracts on the sample shop (packages/fixtures/contracts-app), with
+ * its real tests run by bun: the view, the states, right-click menus, and the mistakes the feature
+ * is for (a rule removed from the code, an import that reaches inside, a renamed test). Self-contained:
+ * a copy of the fixture in a temp folder (git repo) and its own dev server on PORT (default 5253).
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/contracts.ts [outDir]
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const repo = resolve(import.meta.dir, "../../..");
+const port = Number(process.env.PORT ?? 5253);
+const url = `http://localhost:${port}/`;
+const outDir = process.argv[2];
+const t0 = Date.now();
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-contracts-e2e-")));
+const proj = join(tmp, "sample-shop");
+cpSync(join(repo, "packages/fixtures/contracts-app"), proj, { recursive: true, filter: (src) => !src.includes(".explorer") });
+writeFileSync(join(proj, ".gitignore"), ".explorer/\nnode_modules/\n");
+const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+git("init", "-q");
+git("add", "-A");
+git("commit", "-qm", "init");
+const snapshots = join(proj, ".explorer", "snapshots");
+execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
+
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: "ignore" });
+process.on("exit", () => {
+  try {
+    process.kill(-server.pid!, "SIGTERM");
+  } catch {
+    /* gone */
+  }
+  rmSync(tmp, { recursive: true, force: true });
+});
+for (let i = 0; i < 150; i++) {
+  if (await fetch(`${url}api/snapshots`).then((r) => r.ok, () => false)) break;
+  await Bun.sleep(200);
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.setDefaultTimeout(10_000);
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && !/^Failed to load resource/.test(m.text()) && errors.push(m.text()));
+const bad: string[] = [];
+page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+let failures = 0;
+const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+
+const row = (id: string) => page.locator(`.pv-ct__row[data-id="${id}"]`);
+const stateIs = (id: string, state: string) =>
+  row(id)
+    .and(page.locator(`[data-state="${state}"]`))
+    .waitFor({ timeout: 15_000 })
+    .then(() => true, () => false);
+const folder = (dir: string) => page.locator(`.pv-ct-side__row[data-dir="${dir}"]`);
+const menu = page.locator("[role=menu]").last();
+async function labels(): Promise<string[]> {
+  await menu.waitFor({ timeout: 4000 }).catch(() => {});
+  const all = await menu.locator("[role=menuitem]").allInnerTexts();
+  await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"), null, { timeout: 1000 }).catch(() => {});
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  return all.map((l) => l.split("\n")[0]!.trim());
+}
+const has = (l: string[], ...want: string[]) => want.every((w) => l.some((x) => x.startsWith(w)));
+/** Changes a file on disk (as an AI or another editor would) and has the contracts read again. */
+const change = async (file: string, from: string, to: string) => {
+  const abs = join(proj, file);
+  const text = readFileSync(abs, "utf8");
+  if (!text.includes(from)) throw new Error(`${file} has no ${from}`);
+  writeFileSync(abs, text.replace(from, to));
+  await page.getByRole("button", { name: "Read the contracts again" }).click();
+  return () => writeFileSync(abs, text);
+};
+const checkAll = async () => {
+  await page.locator('[data-act="check-all"]').click();
+  await page.locator('[data-act="check-all"]:enabled').waitFor({ timeout: 30_000 });
+};
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvContracts?.store.getState().info && (window as any).__pvTests?.store.getState().info, null, { timeout: 30_000 });
+
+  await page.getByRole("tab", { name: /^Contracts/ }).click();
+  check((await page.locator(".pv-ct-side__row").count()) === 4, "the side panel lists the four folders with a contract");
+  await folder("src/payments").click();
+  check(await stateIs("PAY-11", "notrun"), "before any run, a line with a test says Not run");
+  check(await stateIs("PAY-13", "noproof"), "a scenario without a test says No proof");
+  check(await stateIs("PAY-R1", "known"), "the written-down violation says Known");
+
+  await checkAll();
+  for (const id of ["PAY-1", "PAY-2", "PAY-3", "PAY-8", "PAY-9", "PAY-11", "PAY-12"]) check(await stateIs(id, "tested"), `Check all: ${id} is Tested`);
+  check((await stateIs("PAY-A1", "assumed")) && (await stateIs("PAY-R2", "checked")) && (await stateIs("APP-R1", "checked")), "assumed, checked, and the project's own rules shown here too");
+  await row("PAY-11").click();
+  check(((await page.locator(".pv-ct__steps li").count()) === 5), "the picked scenario shows its Given / When / Then");
+  await shot("01-payments");
+
+  // ── right-click and ⇧F10 ──
+  await row("PAY-11").click({ button: "right" });
+  check(has(await labels(), "Open in the contract", "Open test in", "Run its test", "Copy"), "right-click on a line");
+  await row("PAY-13").focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await labels(), "Open in the contract", "Ask Claude to write the test"), "⇧F10 on a line without proof offers the test");
+  await folder("src/orders").click({ button: "right" });
+  check(has(await labels(), "Show contract", "Open orders.md", "Run its tests", "Copy"), "right-click on a folder");
+  await page.locator(".pv-ct-side").click({ button: "right", position: { x: 60, y: 500 } });
+  check(has(await labels(), "Check all", "Read the contracts again"), "right-click on the side panel's empty space");
+  await page.locator(".pv-ct__detail .pv-ct__place").first().click({ button: "right" });
+  check(has(await labels(), "Open test", "Show in Tests"), "right-click on a test in the details");
+  await page.locator(".pv-status__contracts").click({ button: "right" });
+  check(has(await labels(), "Check all"), "right-click on the status bar's item");
+  await folder("").click();
+  await page.locator(".pv-ct__notes button").first().click({ button: "right" });
+  check(has(await labels(), "Open", "Copy"), "right-click on a concept");
+  await folder("src/reports").click();
+  check(await stateIs("APP-R3", "exempt"), "an exempt rule says so in that folder");
+
+  // ── mistake 1: the check for a running payment is removed ──
+  await folder("src/payments").click();
+  let undo = await change("src/payments/payment-service.ts", "    if (running) return running;\n", "");
+  check(await stateIs("PAY-11", "outdated"), "after an edit, the old pass is Out of date");
+  await checkAll();
+  check((await stateIs("PAY-11", "broken")) && (await stateIs("PAY-2", "broken")), "without the check for a running payment, PAY-2 and PAY-11 are Broken");
+  check(await stateIs("PAY-12", "tested"), "and the other scenarios are not");
+  await row("PAY-11").click();
+  check(/payment-service\.test\.ts:\d+ · failed/.test(await page.locator(".pv-ct__detail").innerText()), "the details name the failed test and its line");
+  check(((await page.locator(".pv-status__contracts").innerText()).trim() === "2 broken"), "the status bar counts them");
+  await shot("02-broken");
+  undo();
+  await page.getByRole("button", { name: "Read the contracts again" }).click();
+  check(await page.locator(".pv-ct__detail", { hasText: "run it again" }).waitFor().then(() => true, () => false), "put back, the failure says it is older than the code");
+
+  // ── mistake 2: a screen reaches inside payments; nobody edited payments ──
+  undo = await change("src/ui/PayButton.tsx", 'import { show }', 'import { Ledger } from "../payments/ledger.ts";\nimport { show }');
+  check(await stateIs("PAY-R1", "broken"), "an import into payments from the UI breaks the payments rule");
+  await row("PAY-R1").click();
+  await page.locator(".pv-ct__detail .pv-ct__place", { hasText: "src/ui/PayButton.tsx:2" }).click({ button: "right" });
+  check(has(await labels(), "Open the import"), "right-click on the import that breaks it");
+  await shot("03-import");
+  await page.locator('[data-act="record-known"]').click();
+  check(await stateIs("PAY-R1", "known"), "Record as known: only new violations break it now");
+  check(readFileSync(join(proj, "src/payments/.contracts/rules.md"), "utf8").includes("known: src/ui/PayButton.tsx -> src/payments/ledger.ts"), "and it is written in the contract");
+  undo();
+  git("checkout", "--", "src/payments/.contracts/rules.md");
+
+  // ── mistake 3: a test renamed, its ID gone ──
+  undo = await change("src/payments/payment-service.test.ts", "PAY-12 the provider", "the provider");
+  check(await stateIs("PAY-12", "noproof"), "a test that lost its ID proves nothing: No proof, not Tested");
+  undo();
+
+  // ── a contract that isn't read as meant ──
+  undo = await change("src/payments/.contracts/rules.md", "outside uses only: payment-service.ts", "outside uses only: service.ts");
+  check(await stateIs("PAY-R1", "noproof"), "a rule naming a missing file is never called Checked");
+  await page.locator(".pv-ct__problems button").first().click({ button: "right" });
+  check(has(await labels(), "Open in the contract", "Copy the message"), "right-click on a problem");
+  await shot("04-problem");
+  undo();
+  await page.getByRole("button", { name: "Read the contracts again" }).click();
+  check(await stateIs("PAY-R1", "known"), "put back, it holds again");
+
+  // ── into the code, and a first contract from the Explorer ──
+  await row("PAY-11").dblclick();
+  await page.waitForFunction(() => !(window as any).__pv.getState().pluginSpace);
+  check(await page.locator(".cm-content", { hasText: "Scenario PAY-11" }).first().waitFor().then(() => true, () => false), "a double-click opens the contract in Code");
+  const tree = (id: string) => page.locator(`[role=treeitem][data-id="dir:${id}"]`).first();
+  // (its icon would fold the side panel when it's open already)
+  await page.evaluate(() => (window as any).__pv.getState().setTreeView("project"));
+  if ((await tree("src").getAttribute("aria-expanded")) !== "true") await tree("src").click();
+  await tree("src/ui").click({ button: "right" });
+  await menu.locator("[role=menuitem]", { hasText: "New contract" }).click();
+  await page.locator(".cm-content", { hasText: "# Ui" }).first().waitFor();
+  check(existsSync(join(proj, "src/ui/.contracts/contract.md")), "New contract on a folder writes the starter and opens it");
+  await page.waitForFunction(() => (window as any).__pvContracts.store.getState().info.folders.some((f: any) => f.dir === "src/ui"));
+  await tree("src/ui").click({ button: "right" });
+  check(has(await labels(), "Show contract"), "then the folder's menu says Show contract");
+
+  // ── light mode, and a project with no contract ──
+  await page.evaluate(() => (window as any).__pv.getState().enterPluginSpace("contracts"));
+  await page.evaluate(() => document.documentElement.classList.replace("dark", "light"));
+  await folder("src/payments").click();
+  await shot("05-light");
+  await page.evaluate(() => (window as any).__pvContracts.store.setState((s: any) => ({ info: { ...s.info, folders: [] } })));
+  check(await page.getByText("No contracts yet").isVisible(), "a project without contracts says what one is");
+  await page.getByText("No contracts yet").click({ button: "right" });
+  check(has(await labels(), "New contract for the whole project"), "right-click there offers the first one");
+  await shot("06-empty");
+
+  check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
+  check(bad.length === 0, `no 4xx${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);
+} catch (e) {
+  failures++;
+  process.exitCode = 1;
+  console.error("✖ crashed:", (e as Error).message);
+  await shot("crash");
+} finally {
+  await browser.close();
+  console.log(`${failures ? `✖ ${failures} failed` : "✓ all passed"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(process.exitCode ?? 0);
+}

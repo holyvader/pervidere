@@ -1,7 +1,8 @@
+import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
 import { TestBar } from "../tests/TestBar.tsx";
 import { ActionIconButton, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
-import { IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
+import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { session } from "../../lib/codeEditorSession.ts";
@@ -11,7 +12,7 @@ import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.t
 import { copySubmenu, copyText, groups as menuGroups, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import type { Snapshot } from "@pervidere/schema";
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   applyRename,
@@ -58,7 +59,7 @@ import { effectiveView, isFileView } from "../../lib/viewModel.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
 import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
-import { beforeMatch } from "../../lib/hitText.ts";
+import { FileIcon, HitCode, ProblemText } from "./HitCode.tsx";
 import { OpenTabsMenu } from "./OpenTabsMenu.tsx";
 import { showProblems, useProblems } from "../../lib/problems.ts";
 import { RenderTreeView } from "./RenderTreeView.tsx";
@@ -104,7 +105,7 @@ function codeKeys(keymap: Keymap) {
           { keys: [isMac ? "⌘⌫" : "Ctrl+Y"], does: "Delete line" },
           { keys: [isMac ? "⌃G" : "Alt+J", isMac ? "⌃⌘G" : "Ctrl+Alt+Shift+J"], does: "Add next occurrence / all" },
           { keys: [`${MOD}/`, isMac ? "⌥⌘/" : "Ctrl+Shift+/"], does: "Comment line / block" },
-          { keys: ["F2", "⇧F2"], does: "Next / previous problem" },
+          { keys: ["F2", `${SHIFT}F2`], does: "Next / previous problem" },
           { keys: [`${MOD}${ALT}O`], does: "Optimize imports" },
           { keys: [`${SHIFT}↵`, `${MOD}${ALT}↵`], does: "New line below / above" },
           { keys: [`${CTRL}${SHIFT}J`], does: "Join lines" },
@@ -113,7 +114,7 @@ function codeKeys(keymap: Keymap) {
     { keys: [`${MOD}P`], does: "Go to file (# symbol, @ in this file, : line)" },
     { keys: [isMac ? "⇧⌘O" : "Ctrl+Shift+O"], does: "Go to a symbol in this file" },
     { keys: [`${MOD}T`], does: "Go to a symbol in the project" },
-    { keys: [jb && isMac ? "⌘L" : "⌃G"], does: "Go to line" },
+    { keys: [jb && isMac ? "⌘L" : keyHint("line")], does: "Go to line" },
     { keys: [isMac ? "⇧⌘F" : "Ctrl+Shift+F"], does: "Find in files" },
     { keys: [`${MOD}S`], does: "Save" },
     { keys: [`${MOD}\\`], does: "Split the editor" },
@@ -144,6 +145,16 @@ export function CodeView() {
   const side = useCodeEditor((s) => s.side);
 
   const root = useRef<HTMLDivElement>(null);
+  // Temporary layout only. A manual toggle during the split supersedes it.
+  useLayoutEffect(() => {
+    const ex = useExplorer.getState();
+    if (!split || !ex.panels.diagram || ex.panels.preview || ex.visible.length || !root.current || root.current.clientWidth >= 1440) return;
+    const folded = { ...ex.panels, diagram: false };
+    useExplorer.setState({ panels: folded, area: "editor" });
+    return () => {
+      if (useExplorer.getState().panels === folded) useExplorer.setState({ panels: ex.panels });
+    };
+  }, [split]);
   // the view's own keys (VS Code's): ⇧⌘T the tab closed last, ⌘\ split, ⇧⌘F, ⌘S, ⌘F; beside another
   // view (store `beside`) only while the focus is in it
   useEffect(() => {
@@ -248,6 +259,16 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const remembered = useExplorer((s) => s.groupViews[side]);
   const view = active ? effectiveView(remembered, fileCan(snapshot, active)) : "code";
   const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
+  const [compact, setCompact] = useState<{ x: number; y: number }>();
+  const compactMenu = (): MenuEntry[] => menuGroups(
+    fileViewMenuEntries({ file: active, shown: view, can: fileCan(snapshot, active), panels: useExplorer.getState().panels,
+      onView: (v) => useExplorer.getState().setFileView(v, side), onPanel: (p) => useExplorer.getState().setPanel(p) }),
+    [
+      { type: "item", label: "Back", value: "back", hint: keyHint("back"), onSelect: codeBack, disabled: !canBack },
+      { type: "item", label: "Forward", value: "forward", hint: keyHint("forward"), onSelect: codeForward, disabled: !canForward },
+      { type: "item", label: "Split editor", value: "split", hint: keyHint("split"), onSelect: () => splitEditor(), disabled: !active },
+    ],
+  );
   const [noticeMenu, setNoticeMenu] = useState<{ x: number; y: number }>();
   return (
     <section className="pv-codev__group-pane" data-focused={(split && focused) || undefined} aria-label={split ? `${side === "left" ? "Left" : "Right"} editor group` : undefined} onMouseDownCapture={here} onFocusCapture={here}>
@@ -272,17 +293,26 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
                 }))
               }
             />
-            {busy && focused && <Spinner size="xs" />}
-            {(!split || side === "right") && (
-              <>
-                <ActionIconButton label={`Back (${MOD}[)`} icon={<IconBack />} size="2xs" disabled={!canBack} onClick={codeBack} />
-                <ActionIconButton label={`Forward (${MOD}])`} icon={<IconForward />} size="2xs" disabled={!canForward} onClick={codeForward} />
-              </>
-            )}
-            {!split && <ActionIconButton label={`Split editor (${MOD}\\)`} icon={<IconSplit />} size="2xs" disabled={!active} onClick={() => splitEditor()} />}
+            <span className="pv-codev__compact" data-menu="" onContextMenu={(e) => { e.preventDefault(); setCompact({ x: e.clientX, y: e.clientY }); }}>
+              <ActionIconButton label="Editor views and navigation" icon={<IconMore />} size="2xs" aria-haspopup="menu" onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setCompact({ x: r.left, y: r.bottom });
+              }} />
+              <ContextMenu at={compact ?? null} onClose={() => setCompact(undefined)} entries={compact ? compactMenu() : []} />
+            </span>
+            <span className="pv-codev__actions">
+              {busy && focused && <Spinner size="xs" />}
+              {(!split || side === "right") && (
+                <>
+                  <ActionIconButton label={`Back (${MOD}[)`} icon={<IconBack />} size="2xs" disabled={!canBack} onClick={codeBack} />
+                  <ActionIconButton label={`Forward (${MOD}])`} icon={<IconForward />} size="2xs" disabled={!canForward} onClick={codeForward} />
+                </>
+              )}
+              {!split && <ActionIconButton label={`Split editor (${MOD}\\)`} icon={<IconSplit />} size="2xs" disabled={!active} onClick={() => splitEditor()} />}
+              {/* the right panels' toggles: at the strip's right end (the last group's) */}
+              {(!split || side === "right") && <PanelToggles />}
+            </span>
             {split && <ActionIconButton label="Close this group" icon={<IconClose />} size="2xs" onClick={() => (here(), closeGroup())} />}
-            {/* the right panels' toggles: at the strip's right end (the last group's) */}
-            {(!split || side === "right") && <PanelToggles />}
           </>
         }
       >
@@ -476,6 +506,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
   const view = useExplorer((s) => s.groupViews[side]);
   const line = useCodeEditor((s) => (s.active ? s.caret[s.active]?.line : undefined));
   const col = useCodeEditor((s) => (s.active ? s.caret[s.active]?.col : undefined));
+  const eol = useCodeEditor((s) => s.eol);
   const unsaved = useCodeEditor((s) => Object.keys(s.dirty).length);
   const exact = checkerAnswers(snapshot);
   const ext = active?.split(".").pop()?.toLowerCase() ?? "";
@@ -512,7 +543,7 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
             </span>
           )}
           <span className="pv-status__text pv-status__mono">
-            Ln {line ?? 1}, Col {(col ?? 0) + 1}
+            {eol && `${eol} · `}Ln {line ?? 1}, Col {(col ?? 0) + 1}
           </span>
           {info && (
             <span
@@ -791,7 +822,10 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
               onClick={() => setCollapsed((c) => (c.has(file) ? new Set([...c].filter((f) => f !== file)) : new Set([...c, file])))}
               onContextMenu={(e) => (e.preventDefault(), setMenu({ at: { x: e.clientX, y: e.clientY }, file }))}
             >
-              <span>{baseName(file)}</span> <span className="pv-codev__tab-dir">{dirName(file)}</span> <span className="pv-codev__results-count">{locs.length}</span>
+              <FileIcon file={file} />
+              <span className="pv-codev__group-name">{baseName(file)}</span>
+              <span className="pv-codev__tab-dir">{dirName(file)}</span>
+              <span className="pv-codev__group-count">{locs.length}</span>
             </div>
             {!collapsed.has(file) && locs.map((l, i) => (
               <button
@@ -799,23 +833,14 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
                 type="button"
                 key={`${l.line}:${l.col}:${i}`}
                 className="pv-codev__hit"
+                data-severity={l.severity}
                 disabled={l.outside}
                 title={l.outside ? "In a library: its code isn't shown here" : `${file}:${l.line}\n${l.text.trim()}`}
                 onClick={() => reach(posOf(l), { preview: true, keepFocus: true })}
                 onDoubleClick={() => reach(posOf(l))}
               >
                 <span className="pv-codev__hit-no">{l.line}</span>
-                <span className="pv-codev__hit-text">
-                  {l.endCol > l.col ? (
-                    <>
-                      {beforeMatch(l.text, l.col, narrow ? 14 : 48)}
-                      <mark>{l.text.slice(l.col, l.endCol)}</mark>
-                      {l.text.slice(l.endCol)}
-                    </>
-                  ) : (
-                    l.text
-                  )}
-                </span>
+                <span className="pv-codev__hit-text">{l.severity ? <ProblemText text={l.text} /> : <HitCode file={file} text={l.text} col={l.col} endCol={l.endCol} lead={narrow ? 14 : 48} />}</span>
                 {l.role && l.role !== "usage" && <span className="pv-codev__hit-role">{l.role}</span>}
                 {l.severity && <span className="pv-codev__hit-role" data-severity={l.severity}>{l.severity}</span>}
               </button>

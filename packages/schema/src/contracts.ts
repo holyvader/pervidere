@@ -1,0 +1,506 @@
+import { templateRe, type TestFileResult, type TestNode, type TestResult, type TestsInfo } from "./tests.ts";
+
+/*
+ * Contracts: what a folder must do and how it must be built, written in business words in Markdown
+ * files under `<folder>/.contracts/`. This module is the format (`parseContract`), what the server
+ * answers (`ContractsInfo`, scanner/src/contracts.ts) and how a line's state comes out of its proof
+ * (`proofOf`). Pure and free of any AI tool or UI, so a command line check can use the same code.
+ */
+
+export const CONTRACTS_DIR = ".contracts";
+
+export type SectionKind = "requires" | "ensures" | "always" | "assumes" | "rules" | "scenario" | "exempt";
+
+/** `## <word>` headings the parser reads; any other heading is prose. */
+const SECTIONS: Record<string, SectionKind> = {
+  requires: "requires",
+  ensures: "ensures",
+  always: "always",
+  assumes: "assumes",
+  rules: "rules",
+  scenarios: "scenario",
+  exempt: "exempt",
+};
+
+/** An import check written under a rule. Targets are as written: paths or packages. */
+export type ImportCheck =
+  /** `never imports: src/ui, react` — code of this folder never imports these. */
+  | { kind: "never"; targets: string[] }
+  /** `only provider-client.ts imports: @acme/pay` — in the package the contract is in, only these files import them. */
+  | { kind: "only"; files: string[]; targets: string[] }
+  /** `outside uses only: payment-service.ts` — other folders may import only these files of this folder. */
+  | { kind: "outside"; files: string[] };
+
+export interface KnownImport {
+  from: string;
+  to: string;
+}
+
+export interface ContractLine {
+  id: string;
+  section: SectionKind;
+  /** The short name before a colon (`PAY-2 free: …`). */
+  name?: string;
+  text: string;
+  /** Where it is written: its first and last line in the file. */
+  line: number;
+  endLine: number;
+  /** A scenario's Given / When / Then / And / But lines. */
+  steps?: string[];
+  checks?: ImportCheck[];
+  /** Violations recorded as known (`known: from -> to`): they don't break the rule. */
+  known?: KnownImport[];
+  /** No folder below may exempt itself. */
+  locked?: true;
+  /** Why an assumption is accepted. */
+  because?: string;
+}
+
+/** Something in a contract file that isn't read the way its writer meant. */
+export interface ContractProblem {
+  file: string;
+  line: number;
+  message: string;
+}
+
+export interface ParsedContract {
+  title: string;
+  /** The first paragraph under the title. */
+  intro?: string;
+  lines: ContractLine[];
+  exempt: { id: string; reason: string; line: number }[];
+  problems: Omit<ContractProblem, "file">[];
+}
+
+/** `PAY-11`, `PAY-A1`, `APP-WEB-3`: capitals, then a number with at most one letter before it. */
+const ID = "[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[A-Z]?\\d+";
+const LINE = new RegExp(`^(${ID})(?::|\\s|$)\\s*(.*)$`);
+const NAME = /^([a-z][\w-]*):\s+(.+)$/;
+const STEP = /^(Given|When|Then|And|But)\b/;
+const list = (s: string) => s.split(",").map((x) => x.trim().replace(/^`(.*)`$/, "$1")).filter(Boolean);
+
+type Setting = { check: ImportCheck } | { known: KnownImport } | { locked: true } | { because: string } | { error: string };
+
+/** A setting under a line (`never imports: …`); undefined when the text is only the line going on. */
+function settingOf(text: string): Setting | undefined {
+  const m = /^([a-z][^:]*):(?:\s+(.*))?$/.exec(text);
+  if (!m) return undefined;
+  const key = m[1]!.trim();
+  const value = (m[2] ?? "").trim();
+  const need = (what: string): Setting => ({ error: `“${key}:” needs ${what}` });
+  if (key === "never imports") return list(value).length ? { check: { kind: "never", targets: list(value) } } : need("a path or a package");
+  if (key === "outside uses only") return list(value).length ? { check: { kind: "outside", files: list(value) } } : need("a file of this folder");
+  const only = /^only (.+) imports?$/.exec(key);
+  if (only) return list(value).length ? { check: { kind: "only", files: list(only[1]!), targets: list(value) } } : need("a path or a package");
+  if (key === "known") {
+    const k = /^(\S+)\s+->\s+(\S+)$/.exec(value);
+    return k ? { known: { from: k[1]!, to: k[2]! } } : need("“file -> imported file”");
+  }
+  if (key === "locked") return value === "yes" ? { locked: true } : need("“yes”");
+  if (key === "because") return value ? { because: value } : need("a reason");
+  // close to one of ours: said, rather than silently read as prose
+  if (/\bimports?\b|^outside\b|^(?:lock|reason)\b/.test(key)) return { error: `“${key}:” isn't a setting. Use “never imports:”, “only <file> imports:”, “outside uses only:”, “known:”, “locked:” or “because:”` };
+  return undefined;
+}
+
+/** Reads one contract file. Never throws: what it can't read is in `problems`. */
+export function parseContract(text: string, fallbackTitle = "Contract"): ParsedContract {
+  const out: ParsedContract = { title: "", lines: [], exempt: [], problems: [] };
+  const problem = (line: number, message: string) => out.problems.push({ line, message });
+  let section: SectionKind | undefined;
+  let heading = "";
+  let at: ContractLine | undefined;
+  let exempt: ParsedContract["exempt"][number] | undefined;
+  let fence: string | undefined;
+  let comment = false;
+  let introDone = false;
+
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const n = i + 1;
+    // fenced examples and comments hold no contract
+    const f = /^\s*(```+|~~~+)/.exec(raw)?.[1];
+    if (fence) {
+      if (f && f[0] === fence[0] && f.length >= fence.length) fence = undefined;
+      return;
+    }
+    let line = raw;
+    if (comment) {
+      const end = line.indexOf("-->");
+      if (end < 0) return;
+      comment = false;
+      line = line.slice(end + 3);
+    }
+    line = line.replace(/<!--.*?-->/g, "");
+    const open = line.indexOf("<!--");
+    if (open >= 0) {
+      comment = true;
+      line = line.slice(0, open);
+    }
+    if (f) return void (fence = f);
+    if (!line.trim()) {
+      if (raw.trim()) return;
+      if (out.intro) introDone = true;
+      return;
+    }
+    const h = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
+    if (h) {
+      at = undefined;
+      exempt = undefined;
+      introDone = true;
+      if (h[1]!.length === 1) {
+        if (!out.title) {
+          out.title = h[2]!;
+          introDone = false;
+        }
+        section = undefined;
+        heading = "";
+        return;
+      }
+      heading = h[2]!;
+      const sc = /^Scenario\b[:\s]*(.*)$/i.exec(heading);
+      if (sc && !/^scenarios$/i.test(heading)) {
+        section = "scenario";
+        const m = LINE.exec(sc[1]!);
+        if (!m) return problem(n, "A scenario needs an ID, such as “## Scenario PAY-11 The customer clicks Pay twice”");
+        at = { id: m[1]!, section, text: m[2]!, line: n, endLine: n, steps: [] };
+        out.lines.push(at);
+        return;
+      }
+      section = SECTIONS[heading.toLowerCase()];
+      return;
+    }
+    const body = line.trim().replace(/^[-*]\s+/, "");
+    const m = LINE.exec(body);
+    if (section === "exempt") {
+      if (m) out.exempt.push((exempt = { id: m[1]!, reason: m[2]!, line: n }));
+      else if (exempt && /^\s/.test(line)) exempt.reason = `${exempt.reason} ${body}`.trim();
+      else problem(n, "An exemption starts with the ID of the rule, then the reason");
+      return;
+    }
+    if (section === "scenario" && at?.steps) {
+      if (STEP.test(body)) at.steps.push(body);
+      else {
+        const s = settingOf(body);
+        if (s && "because" in s) at.because = s.because;
+        else if (at.steps.length) at.steps[at.steps.length - 1] += ` ${body}`;
+        else at.text = `${at.text} ${body}`.trim();
+      }
+      at.endLine = n;
+      return;
+    }
+    if (!section) {
+      if (heading && m) problem(n, `${m[1]} is under “${heading}”, which isn't a section Pervidere reads. Use Requires, Ensures, Always, Assumes, Rules, Exempt or Scenario`);
+      else if (!heading && out.title && !introDone) out.intro = out.intro ? `${out.intro} ${body}` : body;
+      return;
+    }
+    if (m) {
+      const named = NAME.exec(m[2]!);
+      at = { id: m[1]!, section, ...(named ? { name: named[1]! } : {}), text: named ? named[2]! : m[2]!, line: n, endLine: n };
+      if (!at.text) problem(n, `${at.id} says nothing yet`);
+      out.lines.push(at);
+      return;
+    }
+    if (!at || !/^\s/.test(line)) {
+      at = undefined;
+      return problem(n, "This line has no ID, so nothing can prove it. Start it with one, such as PAY-1");
+    }
+    at.endLine = n;
+    const s = settingOf(body);
+    if (!s) at.text = `${at.text} ${body}`.trim();
+    else if ("error" in s) problem(n, s.error);
+    else if ("check" in s) (at.checks ??= []).push(s.check);
+    else if ("known" in s) (at.known ??= []).push(s.known);
+    else if ("locked" in s) at.locked = true;
+    else at.because = s.because;
+  });
+  out.title ||= fallbackTitle;
+  return out;
+}
+
+/** The IDs a test's title starts with: `PAY-2 PAY-11 a second click…` → both. */
+export function idsOfTitle(title: string): string[] {
+  const ids: string[] = [];
+  const re = new RegExp(`^[\\s[(]*(${ID})(?![\\w-])[\\s\\]):,]*`);
+  let rest = title;
+  for (let m = re.exec(rest); m; m = re.exec(rest)) {
+    ids.push(m[1]!);
+    rest = rest.slice(m[0].length);
+  }
+  return ids;
+}
+
+// ── what the server answers ─────────────────────────────────────────────────────────────────────
+
+/** A test whose name starts with the line's ID (a suite stands for the tests in it). */
+export interface LinkedTest {
+  /** TestNode id. */
+  id: string;
+  file: string;
+  titles: string[];
+  line?: number;
+  mode?: "skip" | "todo" | "only";
+}
+
+/** An import that breaks a rule. */
+export interface Violation {
+  from: string;
+  line: number;
+  /** The imported file (project-relative), or the package as written. */
+  to: string;
+  /** Recorded in the contract as known. */
+  known?: true;
+}
+
+export interface CheckedLine extends ContractLine {
+  /** What the import checks looked at: how many imports, and the ones that break it. */
+  imports?: { seen: number; violations: Violation[] };
+  /** A check that couldn't run (a path that isn't there). */
+  unchecked?: string;
+  tests: LinkedTest[];
+}
+
+export interface ContractFile {
+  /** Project-relative (`src/payments/.contracts/processing.md`). */
+  file: string;
+  title: string;
+  intro?: string;
+  lines: CheckedLine[];
+}
+
+export interface ContractNote {
+  name: string;
+  file: string;
+}
+
+export interface ContractFolder {
+  /** The folder the contract is for ("" is the whole project). */
+  dir: string;
+  files: ContractFile[];
+  concepts: ContractNote[];
+  skills: ContractNote[];
+  /** Rules from above this folder doesn't follow, with the reason. */
+  exempt: { id: string; reason: string; file: string; line: number }[];
+}
+
+export interface ContractsInfo {
+  root: string;
+  folders: ContractFolder[];
+  problems: ContractProblem[];
+  /** Newest change (ms) of each linked test file or of any project file it reaches through imports. */
+  changedAt: Record<string, number>;
+  /** Source files whose imports were read. */
+  scanned: number;
+}
+
+/** Contract files by path, with their text. */
+export type ContractTexts = Record<string, string>;
+
+/** What a check of an AI's turn compares with the one before it. */
+export interface ContractsCheck {
+  info: ContractsInfo;
+  /** The contracts as they are on disk now. */
+  texts: ContractTexts;
+  /** Changes when any source file does. */
+  stamp: string;
+  /** When each linked test file itself last changed (ms). */
+  testsAt: Record<string, number>;
+}
+
+// ── a line's state ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * broken: an import breaks the rule, or a linked test fails · known: only violations recorded as known ·
+ * noproof: nothing checks it · notrun: a linked test has no result · outdated: a pass older than the
+ * code it covers · assumed: taken on trust · exempt: this folder doesn't follow it · tested · checked.
+ */
+export type ProofState = "broken" | "running" | "known" | "noproof" | "notrun" | "outdated" | "assumed" | "exempt" | "tested" | "checked";
+
+export const STATE_WORD: Record<ProofState, string> = {
+  broken: "Broken",
+  running: "Running",
+  known: "Known",
+  noproof: "No proof",
+  notrun: "Not run",
+  outdated: "Out of date",
+  assumed: "Assumed",
+  exempt: "Exempt",
+  tested: "Tested",
+  checked: "Checked",
+};
+
+/** What the tests said, as the Tests workspace holds it. */
+export interface ProofResults {
+  results: Record<string, TestResult>;
+  fileResults: Record<string, TestFileResult>;
+  /** Files a run is on now. */
+  running?: ReadonlySet<string>;
+}
+
+export interface TestProof {
+  test: LinkedTest;
+  state: "passed" | "failed" | "outdated" | "notrun" | "skipped" | "running";
+  at?: number;
+  /** The first failed test's message, and where. */
+  message?: string;
+  failedLine?: number;
+  /** It failed before the code it covers last changed. */
+  old?: true;
+}
+
+export interface Proof {
+  state: ProofState;
+  tests: TestProof[];
+  violations: Violation[];
+}
+
+const sameTitles = (test: string[], ran: string[]) => ran.length >= test.length && test.every((t, i) => t === ran[i] || (/%|\$/.test(t) && new RegExp(`^${templateRe(t)}$`).test(ran[i]!)));
+
+function testProof(test: LinkedTest, r: ProofResults, byFile: Map<string, TestResult[]>, changedAt: number): TestProof {
+  if (r.running?.has(test.file)) return { test, state: "running" };
+  const mine = (byFile.get(test.file) ?? []).filter((x) => sameTitles(test.titles, x.titles));
+  const file = r.fileResults[test.file];
+  const newest = Math.max(0, ...mine.map((x) => x.at));
+  // the file itself failed (it doesn't parse, an import throws): its tests never ran
+  if (file?.status === "failed" && file.errors?.length && file.at >= newest && !mine.some((x) => x.run === file.run)) return { test, state: "failed", at: file.at, ...(file.at < changedAt ? { old: true as const } : {}), message: file.errors[0]!.message };
+  const bad = mine.find((x) => x.status === "failed");
+  if (bad) {
+    const e = bad.errors?.[0];
+    const line = e?.frames.find((f) => f.own && f.file === test.file)?.line ?? bad.line;
+    return { test, state: "failed", at: bad.at, ...(bad.at < changedAt ? { old: true as const } : {}), ...(e ? { message: e.message } : {}), ...(line ? { failedLine: line } : {}) };
+  }
+  const passed = mine.filter((x) => x.status === "passed");
+  if (!passed.length) return { test, state: mine.length || test.mode === "skip" || test.mode === "todo" ? "skipped" : "notrun" };
+  const at = Math.min(...passed.map((x) => x.at));
+  return { test, state: at < changedAt ? "outdated" : "passed", at };
+}
+
+/** Results by their file, once for a whole list of lines. */
+export function resultsByFile(r: Pick<ProofResults, "results">): Map<string, TestResult[]> {
+  const out = new Map<string, TestResult[]>();
+  for (const x of Object.values(r.results)) {
+    const l = out.get(x.file);
+    if (l) l.push(x);
+    else out.set(x.file, [x]);
+  }
+  return out;
+}
+
+/** A line's state from its import checks and the results of its tests; the worst one wins. */
+export function proofOf(line: CheckedLine, info: Pick<ContractsInfo, "changedAt">, r: ProofResults, byFile = resultsByFile(r)): Proof {
+  const tests = line.tests.map((t) => testProof(t, r, byFile, info.changedAt[t.file] ?? 0));
+  const violations = line.imports?.violations ?? [];
+  const has = (s: TestProof["state"]) => tests.some((t) => t.state === s);
+  const state = ((): ProofState => {
+    if (violations.some((v) => !v.known) || has("failed")) return "broken";
+    if (has("running")) return "running";
+    if (line.unchecked) return "noproof";
+    if (violations.length) return "known";
+    if (has("notrun") || has("skipped")) return "notrun";
+    if (has("outdated")) return "outdated";
+    if (tests.length) return "tested";
+    if (line.imports) return "checked";
+    return line.section === "assumes" ? "assumed" : "noproof";
+  })();
+  return { state, tests, violations };
+}
+
+// ── levels ──────────────────────────────────────────────────────────────────────────────────────
+
+/** `path` is `dir` or inside it ("" holds everything). */
+export const inDir = (dir: string, path: string) => !dir || path === dir || path.startsWith(`${dir}/`);
+
+export interface InheritedLine {
+  line: CheckedLine;
+  folder: string;
+  file: string;
+  exempt?: string;
+}
+
+/**
+ * The lines of the folders above that hold here too, nearest folder first. Only rules come down: a
+ * service's own Requires or scenarios say how that service behaves, not the folders inside it. An
+ * import check shows what this folder has to do with: imports from it, or into it.
+ */
+export function inheritedLines(folders: readonly ContractFolder[], dir: string): InheritedLine[] {
+  const here = folders.find((f) => f.dir === dir);
+  const above = folders.filter((f) => f.dir !== dir && inDir(f.dir, dir)).sort((a, b) => b.dir.length - a.dir.length);
+  return above.flatMap((f) =>
+    f.files.flatMap((file) =>
+      file.lines
+        .filter((l) => l.section === "rules")
+        .map((l) => {
+          const violations = l.imports?.violations.filter((v) => inDir(dir, v.from) || inDir(dir, v.to));
+          // the nearest exemption counts: this folder's, or one of the folders between
+          const e = l.locked ? undefined : (here?.exempt.find((x) => x.id === l.id) ?? above.filter((x) => inDir(f.dir, x.dir) && x !== f).flatMap((x) => x.exempt).find((x) => x.id === l.id));
+          return { line: l.imports ? { ...l, imports: { ...l.imports, violations: violations! } } : l, folder: f.dir, file: file.file, ...(e ? { exempt: e.reason } : {}) };
+        }),
+    ),
+  );
+}
+
+// ── for an AI ───────────────────────────────────────────────────────────────────────────────────
+
+/** An import check in words. */
+export function checkText(c: ImportCheck): string {
+  if (c.kind === "never") return `Never imports ${c.targets.join(", ")}`;
+  if (c.kind === "outside") return `Other folders import only ${c.files.join(", ")}`;
+  return `Only ${c.files.join(", ")} imports ${c.targets.join(", ")}`;
+}
+
+/** The folder whose contract a path is under: the nearest one above it (undefined: none, not even the project's). */
+export function contractFolderOf(folders: readonly ContractFolder[], path: string): ContractFolder | undefined {
+  return folders.filter((f) => inDir(f.dir, path)).sort((a, b) => b.dir.length - a.dir.length)[0];
+}
+
+const TITLE: Record<Exclude<SectionKind, "exempt" | "scenario">, string> = { requires: "Requires (must be true first)", ensures: "Ensures (is true afterwards)", always: "Always (is true at every moment)", assumes: "Assumes (taken on trust)", rules: "Rules (how the code is built)" };
+const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}`, ...(l.checks ?? []).map((c) => `  ${checkText(c)}`)].join("\n");
+
+/** A folder's contract as an AI reads it, any AI: its lines, the rules from above that hold here, where its concepts and skills are. */
+export function contractText(folders: readonly ContractFolder[], dir: string): { text: string; lines: number } {
+  const f = folders.find((x) => x.dir === dir);
+  if (!f) return { text: "", lines: 0 };
+  let lines = 0;
+  const out = [`# ${dir || "The whole project"}`];
+  for (const file of f.files) {
+    if (!file.lines.length) continue;
+    out.push(`## ${file.title} (${file.file})`, ...(file.intro ? [file.intro] : []));
+    for (const [kind, title] of Object.entries(TITLE)) {
+      const of = file.lines.filter((l) => l.section === kind);
+      if (of.length) out.push(`${title}:`, ...of.map(lineText));
+      lines += of.length;
+    }
+    for (const s of file.lines.filter((l) => l.section === "scenario")) {
+      out.push(`Scenario ${s.id} ${s.text}`, ...(s.steps ?? []).map((x) => `  ${x}`));
+      lines++;
+    }
+  }
+  const above = inheritedLines(folders, dir).filter((i) => !i.exempt);
+  if (above.length) out.push("## Rules from the folders above, they hold here too", ...above.map((i) => lineText(i.line)));
+  lines += above.length;
+  const notes = [...f.concepts.map((n) => `concept “${n.name}”: ${n.file}`), ...f.skills.map((n) => `skill “${n.name}”: ${n.file}`)];
+  if (notes.length) out.push("## Read these when they help", ...notes.map((n) => `- ${n}`));
+  return { text: out.join("\n"), lines };
+}
+
+/** The linked tests of a project, by ID. A suite's tests aren't listed again under the same ID. */
+export function testsById(info: Pick<TestsInfo, "files">): Map<string, LinkedTest[]> {
+  const out = new Map<string, LinkedTest[]>();
+  for (const f of info.files) {
+    const walk = (nodes: readonly TestNode[], above: ReadonlySet<string>) => {
+      for (const n of nodes) {
+        const ids = idsOfTitle(n.title).filter((id) => !above.has(id));
+        // an empty suite proves nothing
+        if (n.kind === "test" || n.children?.length)
+          for (const id of ids) {
+            const l = { id: n.id, file: f.file, titles: n.titles, ...(n.line ? { line: n.line } : {}), ...(n.mode ? { mode: n.mode } : {}) };
+            const all = out.get(id);
+            if (all) all.push(l);
+            else out.set(id, [l]);
+          }
+        if (n.children?.length) walk(n.children, ids.length ? new Set([...above, ...ids]) : above);
+      }
+    };
+    walk(f.nodes, new Set());
+  }
+  return out;
+}

@@ -1,7 +1,7 @@
 import { ActionIconButton, Box, Button, EmptyState, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconAttachment, IconAudio, IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconFile, IconImage, IconVideo } from "@pervidere/design-system/icons";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { useAgent } from "../../lib/agent.ts";
+import { aiName, useAgent } from "../../lib/agent.ts";
 import { type AgentFile, dragHasFiles, fileUrl, filesOf, sizeText } from "../../lib/agentFiles.ts";
 import { groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
@@ -92,7 +92,7 @@ function FilePreview({ f, list, at }: { f: AgentFile; list: AgentFile[]; at: num
     >
       <div className="pv-afile" data-kind={f.kind} data-testid="attachment-preview">
         {!shown ? (
-          <EmptyState icon={KIND_ICON[f.kind]} title={src && !failed ? "No preview for this file" : "This file isn't here any more"} description={src && !failed ? "Claude got it with the message. Save a copy to open it in another app." : "Sent files are kept for 30 days."} />
+          <EmptyState icon={KIND_ICON[f.kind]} title={src && !failed ? "No preview for this file" : "This file isn't here any more"} description={src && !failed ? `${aiName()} got it with the message. Save a copy to open it in another app.` : "Sent files are kept for 30 days."} />
         ) : f.kind === "image" ? (
           <img src={src} alt={f.name} onError={() => setFailed(true)} />
         ) : f.kind === "video" ? (
@@ -124,6 +124,7 @@ export function FileChip({ f, list, onRemove }: { f: AgentFile; list: readonly A
       pr={onRemove ? "0.5" : "2"}
       rounded="l1"
       bg="bg.subtle"
+      color="fg"
       borderWidth="1px"
       borderColor="border.muted"
       fontSize={textPx(11.5)}
@@ -278,7 +279,7 @@ export function FileDropZone({ children, disabled }: { children: ReactNode; disa
       {over && (
         <Flex className="pv-adrop" position="absolute" inset="2" zIndex="2" align="center" justify="center" direction="column" gap="1.5" pointerEvents="none" data-testid="attach-drop">
           <IconImage size={22} />
-          <Text fontWeight="medium">Drop to attach for Claude</Text>
+          <Text fontWeight="medium">Drop to attach for {aiName()}</Text>
           <Text fontSize={textPx(11.5)} color="fg.muted">
             Images, PDFs, videos, any file · up to 10, 20 MB each
           </Text>
@@ -293,7 +294,7 @@ export function AttachButton({ disabled }: { disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} size="xs" variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
+      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} size="sm" rounded="full" minW="36px" w="36px" h="36px" variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
       <input
         ref={input}
         type="file"

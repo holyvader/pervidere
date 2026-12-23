@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Flex, textPx } from "@pervidere/design-system";
-import { IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
+import { IconContracts, IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
@@ -14,13 +14,14 @@ import { usePlugins } from "../lib/plugins.ts";
 import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";
+import { useContractViews } from "../lib/contracts.ts";
 import { useTests } from "../lib/tests.ts";
 import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
 import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { ViewIcon } from "./containers/viewIcon.tsx";
 import { openMenu } from "./menus/menuHost.ts";
-import { useAgent } from "../lib/agent.ts";
+import { isWorking, useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 const SHIFT_MOD = isMac ? "⇧⌘" : "Ctrl+Shift+";
@@ -54,11 +55,13 @@ export function ActivityBar() {
   const hasTests = useTests((s) => !!s.info?.packages.length);
   const testsFailed = useTests((s) => Object.values(s.results).filter((r) => r.status === "failed").length + Object.values(s.fileResults).filter((f) => f.status === "failed" && !!f.errors?.length).length);
   const testsRunning = useTests((s) => s.run?.status === "running");
+  // Contracts: always there (a project's first contract is made in it); the badge counts broken lines
+  const contractsBroken = useContractViews().reduce((n, v) => n + (v.counts.broken ?? 0), 0);
   // threads waiting for an answer anywhere (the Projects item's badge; the top bar says it too)
   const needsYou = useClaudeTabStates((s) => new Set(Object.entries(s).filter(([, v]) => v === "needs-input").map(([k]) => k)).size);
   // view containers (R5): the movable views living here now (moved-out ones leave, moved-in ones join)
   useViewLayout((s) => s.layout);
-  const claudeRunning = useAgent((s) => s.running);
+  const claudeRunning = useAgent(isWorking);
   const leftViews = snapshot ? viewsInContainer("left") : [];
   const here = new Set(leftViews.map((v) => v.id));
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
@@ -96,6 +99,7 @@ export function ActivityBar() {
               onClick={() => pickSideView("tests", true)}
             />
           )}
+          <Item label={contractsBroken ? `Contracts, ${contractsBroken} broken` : "Contracts"} active={space === "contracts"} icon={<IconContracts />} badge={contractsBroken || undefined} badgeTone="contract" onClick={() => pickSideView("contracts", true)} />
           {pluginItems.some((it) => it.decl.tabs || here.has(treeViewOf(it.key))) && <Box w="16px" h="1px" bg="border" my="2" />}
           {pluginItems.filter((it) => it.decl.tabs || here.has(treeViewOf(it.key))).map((it) => {
             const tv = treeViewOf(it.key);
@@ -121,7 +125,7 @@ export function ActivityBar() {
   );
 }
 
-function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail"; onClick: () => void; view?: string }) {
+function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail" | "contract"; onClick: () => void; view?: string }) {
   // a movable view's item (R5): drags to another container; its menu has Move to ▸
   const movable = view
     ? {
@@ -143,9 +147,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label:
     : {};
   return (
     <Box position="relative" w="full" display="flex" justifyContent="center" {...movable}>
-      {/* the active view's marker on the edge */}
-      <Box position="absolute" left="0" top="1" bottom="1" w="2px" borderRadius="full" bg={active ? "fg" : "transparent"} />
-      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" color={active ? "fg" : "fg.subtle"} onClick={onClick} />
+      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" className={active ? "pv-hexview" : undefined} color={active ? undefined : "fg.subtle"} onClick={onClick} />
       {/* a number, or `true`: a dot in the tone (a test run in progress with nothing failed yet, design §2.1) */}
       {badge !== undefined && (
         <Box
@@ -157,7 +159,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label:
           h={badge === true ? "8px" : "14px"}
           px={badge === true ? "0" : "1"}
           borderRadius="full"
-          bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : "diff.changed.solid"}
+          bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : badgeTone === "contract" ? "contract.broken.solid" : "diff.changed.solid"}
           color="white"
           fontSize={textPx(9)}
           fontWeight="bold"

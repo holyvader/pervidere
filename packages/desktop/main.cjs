@@ -8,13 +8,14 @@ const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
 const legacy = require("./legacy.cjs");
+const update = require("./update.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
 const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binaries");
 const serverBin = path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
-// the app's built-in plugins (Linear, Jira): the repo's plugins/, copied by the sidecar build
+// the app's built-in plugins (the assistants, Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
 // projects, snapshots and settings (copied once from the folder of the app's old name: legacy.cjs); the
@@ -54,13 +55,21 @@ const isLoopback = (url) => {
 };
 /**
  * What a page may be granted (Electron grants every permission asked otherwise: camera, microphone,
- * location, notifications, USB…). The viewer copies text and may go full screen; the terminal's Paste reads the clipboard
- * (asked for below, the app's own top frame only); nothing else is used.
+ * location, USB…). The viewer copies text and may go full screen; its own top frame only (never a previewed app) also
+ * reads the clipboard (the terminal's Paste) and shows notifications (Claude is waiting); nothing else is used.
  */
+const TOP_FRAME_ONLY = new Set(["clipboard-read", "notifications"]);
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
 /** @type {import("node:child_process").ChildProcess | null} */
 let sidecar = null;
+
+// Updates (Settings › Updates, scanner/src/appUpdate.ts): the packaged macOS app only. The sidecar checks,
+// downloads and verifies; its stdout asks for the swap, which runs once the app has quit (update.cjs).
+const updateDir = path.join(dataDir, "update");
+const bundle = app.isPackaged && process.platform === "darwin" ? update.bundleOf(process.resourcesPath) : null;
+/** The update to swap in on quit; forgotten when the user stays in the "unsaved files" prompt. */
+let pendingUpdate = null;
 
 function showFailure(win, reason, details) {
   const call = `window.pvServerFailed && window.pvServerFailed(${JSON.stringify(reason)}, ${JSON.stringify(details)})`;
@@ -122,7 +131,7 @@ function start(win) {
   }
   mkdirSync(path.join(dataDir, "snapshots"), { recursive: true });
   mkdirSync(logDir, { recursive: true });
-  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins], {
+  sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins, ...(bundle ? ["--app", bundle, "--app-version", app.getVersion()] : [])], {
     // NODE_USE_SYSTEM_CA: Bun then trusts the OS certificate store (macOS keychain) for every HTTPS call, not only its bundled roots.
     env: { ...process.env, NODE_USE_SYSTEM_CA: "1", PERVIDERE_TSGO_PATH: tsgo, PERVIDERE_CDP_PIPE: "3,4" },
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
@@ -137,6 +146,13 @@ function start(win) {
     const lines = out.split("\n");
     out = lines.pop() ?? "";
     for (const line of lines) {
+      const install = bundle && update.parseInstall(line.trim(), updateDir);
+      if (install && !win.isDestroyed()) {
+        // closing the window first: it asks about unsaved files while the sidecar still runs
+        pendingUpdate = install;
+        win.close();
+        continue;
+      }
       const url = line.trim().startsWith(URL_PREFIX) ? line.trim().slice(URL_PREFIX.length) : null;
       if (url && !navigated) {
         navigated = true;
@@ -183,11 +199,18 @@ function createWindow() {
   win.once("ready-to-show", () => win.show());
   watchMenu(win);
   win.webContents.on("context-menu", (_e, params) => nativeContextMenu(win, params));
-  // the page asks before going away while Claude threads are working (beforeunload): Electron
+  // the page asks before going away with unsaved files or running assistants (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
   win.webContents.on("will-prevent-unload", (e) => {
-    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message: "Claude is still working", detail: "Leaving stops the turns that are running. Their conversations are kept." });
+    const { unsaved, assistantRunning } = menuBarState.state ?? {};
+    const message = unsaved && assistantRunning ? "Unsaved files and a running assistant" : unsaved ? "There are unsaved files" : assistantRunning ? "An assistant is still working" : "Leave Pervidere?";
+    const detail = [
+      unsaved || !assistantRunning ? "Stay to save your edits to disk." : "",
+      assistantRunning || !unsaved ? "Closing the app stops running assistant turns. Conversations are kept." : "",
+    ].filter(Boolean).join(" ");
+    const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message, detail });
     if (choice === 0) e.preventDefault();
+    else pendingUpdate = null;
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows
   // scanned projects' content, and any other scheme would hand a URL to another app
@@ -316,6 +339,11 @@ async function pumpMenu(win) {
       ask: (version) => win.webContents.executeJavaScript(`window.__pvMenu?window.__pvMenu.next(${version}):null`),
       alive: () => gen === menuBarState.gen && menuTalks(win),
       apply: (state) => {
+        // an assistant began to wait with the app behind: the Dock icon bounces once (the notification is the page's own)
+        if ((state?.calls ?? 0) > (menuBarState.state?.calls ?? 0) && !win.isFocused()) {
+          if (app.dock) app.dock.bounce("informational");
+          else win.flashFrame(true);
+        }
         menuBarState.state = state;
         applyMenu();
       },
@@ -357,12 +385,12 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     // a screenshot of the live preview: the viewer's own top frame only (setDisplayMediaRequestHandler below picks the source)
     if (permission === "display-capture") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
-    if (permission === "clipboard-read") return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
+    if (TOP_FRAME_ONLY.has(permission)) return callback(!!details.isMainFrame && isOwnPage(details.requestingUrl ?? ""));
     callback(ALLOWED_PERMISSIONS.has(permission) && isLoopback(details.requestingUrl ?? ""));
   });
-  // reading the clipboard is the terminal's Paste: the app's own top frame only (a previewed app in its frame, never)
+  // the app's own top frame only (a previewed app in its frame, never)
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
-    if (permission === "clipboard-read") return !!details.isMainFrame && isOwnPage(details.requestingUrl ?? requestingOrigin);
+    if (TOP_FRAME_ONLY.has(permission)) return !!details.isMainFrame && isOwnPage(details.requestingUrl ?? requestingOrigin);
     return ALLOWED_PERMISSIONS.has(permission) && isLoopback(requestingOrigin);
   });
   // Live preview screenshots (viewer lib/previewShot.ts): the viewer itself — the window's top frame on
@@ -378,16 +406,43 @@ app.whenReady().then(() => {
   createWindow();
 });
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => {
+  if (!pendingUpdate) return;
+  update.startSwap({ pid: process.pid, app: bundle, updateDir, ...pendingUpdate });
+  pendingUpdate = null;
+});
 app.on("before-quit", (e) => {
   if (!sidecar || sidecar.exitCode !== null || app.isQuitting) return;
   // first ask it to stop the package.json scripts it runs (their own process groups), then kill it
   e.preventDefault();
   app.isQuitting = true;
+  const stop = () => {
+    try {
+      sidecar.stdin.write("quit\n");
+    } catch {}
+    setTimeout(() => {
+      sidecar?.kill();
+      app.quit();
+    }, 400);
+  };
+  if (!pendingUpdate) return stop();
+  // an update: the sidecar first gives the saved sign-ins to the new build (scanner/src/keychainHandover.ts)
+  let handed = false;
+  const done = () => {
+    if (handed) return;
+    handed = true;
+    stop();
+  };
+  let said = "";
+  sidecar.stdout.on("data", (d) => {
+    said += d;
+    if (said.includes("PERVIDERE_HANDED_OVER")) done();
+  });
+  sidecar.once("exit", done);
+  setTimeout(done, 10_000);
   try {
-    sidecar.stdin.write("quit\n");
-  } catch {}
-  setTimeout(() => {
-    sidecar?.kill();
-    app.quit();
-  }, 400);
+    sidecar.stdin.write("hand-over\n");
+  } catch {
+    done();
+  }
 });

@@ -1,13 +1,15 @@
 import { useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconComment, IconPlay } from "@pervidere/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconComment, IconPlay } from "@pervidere/design-system/icons";
 import type { ReviewThread, Snapshot } from "@pervidere/schema";
-import { type RefObject, useMemo, useState } from "react";
-import type { Comparison } from "../../lib/compareDialog.ts";
+import { type RefObject, useEffect, useMemo, useState } from "react";
+import { type Comparison, setReviewOpen } from "../../lib/compareDialog.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { askClaude, reviewMrFlow, runFlowOn, suggestionsFor } from "../../lib/prClaude.ts";
 import { addDraft, clearDrafts, type DraftComment, requestOf, type ReviewEvent, writeReview } from "../../lib/review.ts";
+import { openMenu } from "../menus/menuHost.ts";
+import { reviewPanelEntries } from "./changesMenu.tsx";
 import "../review/review.css";
 
 /*
@@ -16,6 +18,7 @@ import "../review/review.css";
  * Code), Submit review (the drafts with Comment / Approve / Request changes, as GitHub's review), and
  * Claude: ask about the change, run a flow on it (Review MR built in), its suggestions as drafts.
  * Everything that posts is one click on a button that says so.
+ * Folded to its header at first: a comparison is opened to read it. A pending comment opens it.
  */
 
 const EVENTS: { value: ReviewEvent; label: string; github?: boolean }[] = [
@@ -49,10 +52,30 @@ export function ReviewPanel({
   const [onlyOpen, setOnlyOpen] = useState(true);
   const open = threads.filter((t) => !t.resolved);
   const shown = useMemo(() => [...threads].filter((t) => !onlyOpen || !t.resolved).sort((a, b) => Number(a.resolved) - Number(b.resolved) || a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0)), [threads, onlyOpen]);
+  const expanded = comparison.reviewOpen ?? false;
+  const pending = drafts.length > 0;
+  // a review under way shows (until it's folded by hand), and stays once it's submitted
+  useEffect(() => {
+    if (pending && comparison.reviewOpen === undefined) setReviewOpen(true);
+  }, [pending, comparison.reviewOpen]);
+  const title = req ? "Comments and review" : `Ask ${ai}`;
   return (
-    <details className="pv-allch__review" open>
-      <summary className="pv-allch__review-head">
-        <IconComment size={13} /> {req ? "Review" : ai}
+    <details className="pv-allch__review" open={expanded}>
+      <summary
+        className="pv-allch__review-head"
+        data-menu=""
+        title={expanded ? "Fold" : req ? "Read the request's comments, write one or submit a review" : `Ask ${ai} about this change`}
+        onClick={(e) => {
+          e.preventDefault();
+          setReviewOpen(!expanded);
+        }}
+        onContextMenu={(e) => {
+          e.stopPropagation();
+          openMenu(e, reviewPanelEntries({ title, open: expanded, toggle: () => setReviewOpen(!expanded), url: req?.url }), title);
+        }}
+      >
+        {expanded ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
+        {req ? <IconComment size={13} /> : <IconAgent size={13} />} {title}
         {req && (
           <span className="pv-allch__dim">
             {loading ? <Spinner size="xs" /> : `${open.length} open`}
@@ -129,7 +152,7 @@ function SubmitReview({ snapshot, drafts, github }: { snapshot: Snapshot; drafts
   };
   return (
     <div className="pv-allch__submit">
-      <textarea className="pv-thread__input" aria-label="Review summary" placeholder={drafts.length ? "Summary (optional)" : "Leave a comment on the request"} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
+      <textarea className="pv-thread__input" aria-label="Review summary" placeholder={drafts.length ? "Summary (optional)" : github ? "Leave a comment on the pull request" : "Leave a comment on the merge request"} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
       <div className="pv-thread__actions">
         <select className="pv-allch__select" aria-label="Review outcome" value={event} onChange={(e) => setEvent(e.target.value as ReviewEvent)}>
           {EVENTS.filter((x) => github || !x.github).map((x) => (

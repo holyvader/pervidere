@@ -34,6 +34,8 @@ export interface Comparison {
   scope?: ChangesScope;
   /** Claude threads started on it (Ask Claude, Run flow): their suggestions come back as drafts. */
   claude?: { root: string; thread: string }[];
+  /** The Review panel under the file list: folded until it's opened, or a comment is pending. */
+  reviewOpen?: boolean;
 }
 
 interface CompareDialogState {
@@ -151,7 +153,15 @@ export async function openCompare(dir: string, request: CompareRequest, opts: { 
 /** Reads the shown comparison again (the dialog's Refresh). */
 export function refreshComparison() {
   const c = useCompareDialog.getState().comparison;
-  if (c) void openCompare(c.dir, c.request, { label: c.label });
+  if (!c) return;
+  void openCompare(c.dir, c.request, { label: c.label });
+  if (c.reviewOpen !== undefined) setReviewOpen(c.reviewOpen);
+}
+
+/** Opens or folds the comparison's Review panel (another comparison starts folded again). */
+export function setReviewOpen(reviewOpen: boolean) {
+  const c = useCompareDialog.getState().comparison;
+  if (c) useCompareDialog.setState({ comparison: { ...c, reviewOpen } });
 }
 
 /** Opens the top bar's Compare list (the palette's command). */

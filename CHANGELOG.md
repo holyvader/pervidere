@@ -19,6 +19,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   They open in the app while the Jira or Linear plugin is on, else in your browser. Right-click has Open in browser either way.
   If the plugin never connected, paste one link per project in Settings › Project › Ticket links.
 
+## 0.8.14
+- Better: Opening a pull or merge request just shows its changes
+  The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.
+  Click it when you want to comment. It opens by itself when you have pending comments.
+
 ## 0.8.13
 - New: Save a login in Live preview and fill it in with one click
   The key beside the address keeps logins per dev address in your system keychain. Several logins: pick one from its menu.

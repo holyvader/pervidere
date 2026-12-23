@@ -27,6 +27,16 @@ git("init", "-q", "-b", "main");
 git("add", "-A");
 git("commit", "-qm", "init");
 git("remote", "add", "origin", "https://github.com/acme/shop.git");
+// pull request 12, fetched from a bare repository on disk (git's insteadOf; the app sees the GitHub address)
+const bare = join(tmp, "origin.git");
+git("checkout", "-qb", "pr");
+writeFileSync(join(proj, "components/Header.tsx"), `${readFileSync(join(proj, "components/Header.tsx"), "utf8")}\nexport const PR_ONLY = 12;\n`);
+git("commit", "-qam", "pr");
+git("init", "-q", "--bare", bare);
+git("push", "-q", bare, "main:refs/heads/main", "pr:refs/pull/12/head");
+git("config", `url.${bare}.insteadOf`, "https://github.com/acme/shop.git");
+git("checkout", "-q", "main");
+git("branch", "-qD", "pr");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
@@ -158,13 +168,41 @@ try {
   await shot("ai5-request-link-menu");
   await page.keyboard.press("Escape");
 
-  // a click opens the Compare dialog for refs/pull/12/head (the fetch fails offline: the dialog says so)
+  // a click opens the Compare dialog for refs/pull/12/head
   const before = popups.length;
   await pr.click();
   check(await until(async () => (await page.evaluate(async () => (await import("/src/lib/compareDialog.ts" as string)).useCompareDialog.getState().comparison?.request?.request)) === "refs/pull/12/head", 8000), "AI5 a click on the request link opens Compare for refs/pull/12/head");
   check(popups.length === before, "AI5 …and opens no browser tab");
+  // it's opened to read: the box for comments and reviews is folded to its header
+  const dialog = page.getByRole("dialog");
+  const head = dialog.locator("summary.pv-allch__review-head");
+  const summary = dialog.getByRole("textbox", { name: "Review summary" });
+  check(await until(() => head.isVisible(), 60000), "the request's changes are shown, with a Comments and review line");
   await page.waitForTimeout(800);
+  check(!(await summary.isVisible()), "Comments and review starts folded: no message box");
   await shot("ai5-compare");
+  await head.click({ button: "right" });
+  await menu().waitFor({ timeout: 3000 });
+  check((await menuLabels())[0] === "Open Comments and review", `right-click on its line: its own menu (${await menuLabels()})`);
+  await shot("ai5-compare-menu");
+  await page.keyboard.press("Escape");
+  check((await until(async () => (await page.getByRole("menu").count()) === 0, 3000)) && (await head.isVisible()), "Escape closes the menu, not the window");
+  await head.focus();
+  await page.keyboard.press("Shift+F10");
+  check(await until(async () => (await menuLabels())[0] === "Open Comments and review", 3000), "⇧F10 on its line opens the same menu");
+  await page.keyboard.press("Escape");
+  await head.click();
+  check(await until(() => summary.isVisible(), 3000), "a click opens it");
+  await shot("ai5-compare-open");
+  await head.click();
+  check(await until(async () => !(await summary.isVisible()), 3000), "…and another folds it");
+  // a comment kept for the review opens it again on a fresh open
+  await page.evaluate(async () => {
+    const c = (await import("/src/lib/compareDialog.ts" as string)).useCompareDialog;
+    c.setState({ comparison: { ...c.getState().comparison, reviewOpen: undefined } });
+    (await import("/src/lib/review.ts" as string)).addDraft({ file: "components/Header.tsx", line: 1, side: "new", body: "hm" });
+  });
+  check(await until(() => summary.isVisible(), 3000), "a pending comment opens it");
   await page.keyboard.press("Escape");
 } catch (e) {
   check(false, `threw: ${(e as Error).stack}`);

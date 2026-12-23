@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconCoverage, IconForward, IconPlay, IconSelect, IconViewOptions } from "@pervidere/design-system/icons";
+import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, IconCoverage, IconForward, IconOpen, IconPlay, IconSelect, IconViewOptions } from "@pervidere/design-system/icons";
 import type { Snapshot } from "@pervidere/schema";
 import type { ReactNode } from "react";
 import { CALLERS } from "../../graph/callTree.ts";
@@ -7,6 +7,7 @@ import type { ChangesScope, ChangesViewKind } from "../../lib/allChanges.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { closeCompareDialog } from "../../lib/compareDialog.ts";
 import { displayName } from "../../lib/displayName.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { showCode } from "../../store.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { setCoverageMode, useCoverage } from "../../lib/coverage.ts";
@@ -243,6 +244,20 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
       ...(fold ? [{ type: "item" as const, value: "whole", label: "Show every line", onSelect: () => fold.click() }] : []),
       ...lineCoverageEntries(ctx, row, path),
     ],
+  );
+}
+
+/** The Review panel's header: open or fold it, the request on its host. */
+export function reviewPanelEntries(o: { title: string; open: boolean; toggle: () => void; url?: string }): MenuEntry[] {
+  const { url } = o;
+  return groups(
+    [{ type: "item", value: "review-toggle", label: o.open ? `Fold ${o.title}` : `Open ${o.title}`, icon: <IconComment size={I} />, onSelect: o.toggle }],
+    url
+      ? [
+          { type: "item", value: "request-open", label: "Open in browser", icon: <IconOpen size={I} />, onSelect: () => openInBrowser(url) },
+          { type: "item", value: "request-copy", label: "Copy link", icon: <IconCopy size={I} />, onSelect: () => copyText(url, "the link") },
+        ]
+      : [],
   );
 }
 

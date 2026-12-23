@@ -1,9 +1,13 @@
 /*
- * The loading icon (Spinner.tsx): the logo's facets open one by one, hold, and close in the same order.
+ * The loading icon (Spinner.tsx). Small: the P's line is written, holds and clears from where it began.
+ * Big: the logo's facets open one by one, hold, and close in the same order.
  * One cycle is two rounds with different orders (Bart, 2026-12-23), base inner foot crown right return, then
  * crown right return base inner foot. A round starts while the last facets of the one before close, so there is no pause between them.
  */
-.pv-spinner { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.pv-spinner { display: inline-block; flex-shrink: 0; vertical-align: middle; color: var(--chakra-colors-accent-solid); }
+.pv-spinner[data-mono] { color: inherit; }
+.pv-spinner__line { animation: pv-spinner-write 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+@keyframes pv-spinner-write { 0% { stroke-dashoffset: 1; } 50%, 65% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
 .pv-spinner__facet { transform-box: fill-box; transform-origin: center; animation: 4.28s cubic-bezier(0.3, 0.8, 0.3, 1) infinite; }
 .pv-spinner__facet[data-f="base"] { animation-name: pv-spinner-base; }
 .pv-spinner__facet[data-f="inner"] { animation-name: pv-spinner-inner; }
@@ -17,4 +21,4 @@
 @keyframes pv-spinner-crown { 0%, 8.4%, 50%, 91.6%, 100% { transform: scale(0); opacity: 0; } 18.5%, 42.1%, 60%, 83.6% { transform: scale(1); opacity: 1; } }
 @keyframes pv-spinner-right { 0%, 11.2%, 52.8%, 94.4%, 100% { transform: scale(0); opacity: 0; } 21.3%, 44.9%, 62.9%, 86.4% { transform: scale(1); opacity: 1; } }
 @keyframes pv-spinner-return { 0%, 14%, 55.6%, 97.2%, 100% { transform: scale(0); opacity: 0; } 24.1%, 47.7%, 65.7%, 89.3% { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .pv-spinner__facet[data-f] { animation-name: none; } }
+@media (prefers-reduced-motion: reduce) { .pv-spinner__line, .pv-spinner__facet[data-f] { animation-name: none; } }

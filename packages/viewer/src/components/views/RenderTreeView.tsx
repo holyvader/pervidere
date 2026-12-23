@@ -24,7 +24,7 @@ import { pinEntry, usesMenuEntries, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { pinsOf } from "../../lib/treeTabs.ts";
 import { EndpointsSection } from "./EndpointsSection.tsx";
-import { routeOfFile } from "../../lib/showEndpoints.ts";
+import { routeOfFile } from "../../graph/routeEndpoints.ts";
 import { StartTabs } from "./StartTabs.tsx";
 import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";

@@ -141,6 +141,19 @@ function declsOf(s: Snapshot, index: GraphIndex, fileId: string | undefined): Gr
 
 const nameOf = (d: GraphNode) => d.exportNames?.find((x) => x !== "default") ?? d.name;
 
+/** The page or API route whose file this is (the Call tree / Render tree of a route file show its endpoints). */
+export function routeOfFile(s: Snapshot | undefined, file: string | undefined): string | undefined {
+  if (!s || !file) return undefined;
+  for (const n of Object.values(s.nodes)) {
+    if (n.kind !== "route" || !n.route) continue;
+    for (const role of ["page", "route"] as const) {
+      const f = n.route.files[role];
+      if (f && s.nodes[f]?.filePath === file) return n.id;
+    }
+  }
+  return undefined;
+}
+
 /** The endpoints a route reaches. */
 export function routeEndpoints(s: Snapshot, index: GraphIndex, routeId: string, filter: LibraryFilter = DEFAULT_FILTER): RouteEndpoints {
   return cached(s, `endpoints|${routeId}`, filter, () => computeRouteEndpoints(s, index, routeId, filter));

@@ -262,6 +262,11 @@ await page.waitForTimeout(300);
 await expectMenu("editor: file view switch", page.locator(".pv-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
 await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
 await expectMenu("editor: no render tree notice", page.locator(".pv-fileview__notice"), ["Stay on Code", "Copy message"]);
+// format.ts calls nothing: its Call tree is off the same way
+check(await page.locator(".pv-fileview-switch").getByRole("radio", { name: "Call tree" }).isDisabled(), "editor: Call tree disabled for a file that calls nothing");
+await page.evaluate(() => (window as any).__pv.getState().setFileView("calls"));
+check((await page.locator(".pv-fileview__notice").innerText()).includes("format.ts calls nothing of the project's or a library's: it has no call tree"), "editor: the notice says format.ts calls nothing");
+await expectMenu("editor: no call tree notice", page.locator(".pv-fileview__notice"), ["Stay on Code", "Copy message"]);
 await page.evaluate(() => (window as any).__pv.getState().setFileView("code"));
 
 // the right dock: a panel's name, the dock's edge, the sash between the two panels

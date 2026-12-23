@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.1
+- Fixed: Claude finds your command line tools in the desktop app
+  Its commands, hooks and MCP servers get the same PATH as your terminal (Homebrew, nvm, Volta, Bun).
+  The same goes for commit messages written by Claude.
+
 ## 0.8.0
 - New: The desktop app updates itself
   It checks for a new version at start and once a day, and shows it in the status bar with what changed.

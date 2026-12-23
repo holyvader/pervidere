@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { agentRunning, answerPermission, appendPrompt, MODE_RULES, createFollower, findClaude, modeOptions, parseAgentRequest, PLAN_DENY, PLAN_FALLBACK, plansDirectoryFor, resolvePlanText, runAgent, stopAgent, summarize, toEvents, type AgentEvent } from "../src/agent.ts";
+import { userPath } from "../src/scripts.ts";
 import { AGENT_MODES } from "@pervidere/schema";
 
 // A stand-in for the SDK's query(): plays a scripted session against the options runAgent passes.
@@ -57,6 +58,29 @@ describe("runAgent", () => {
     expect(events.find((e) => e.type === "file")).toMatchObject({ path: "src/App.tsx", tool: "Edit" });
     expect(events.find((e) => e.type === "result")).toMatchObject({ ok: true, text: "Done.", sessionId: "s1", costUsd: 0.01 });
     expect(agentRunning()).toBeUndefined();
+  });
+
+  test("Claude gets the login shell's PATH first, and the rest of the environment", async () => {
+    const saved = process.env.PATH;
+    process.env.PATH = "/usr/bin:/bin:/only/in/the/app"; // as launchd starts the desktop app: short
+    process.env.PV_TEST_KEPT = "yes";
+    let env: Options["env"];
+    try {
+      await run(async function* (o) {
+        env = o.env;
+        yield init;
+        yield result;
+      });
+    } finally {
+      process.env.PATH = saved;
+      delete process.env.PV_TEST_KEPT;
+    }
+    const user = [...new Set((await userPath()).split(delimiter))];
+    const dirs = env!.PATH!.split(delimiter);
+    expect(dirs.slice(0, user.length)).toEqual(user);
+    expect(dirs).toContain("/only/in/the/app");
+    expect(new Set(dirs).size).toBe(dirs.length);
+    expect(env!.PV_TEST_KEPT).toBe("yes"); // the SDK replaces the environment with this one
   });
 
   test("permission questions wait for an answer", async () => {

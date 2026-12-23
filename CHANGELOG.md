@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.26
-- Fixed: A new version could fail to be published
+- Fixed: A new version could fail to be published (#168)
   The check of the update on macOS read the app's version while the app was being replaced. Nothing changes in the app itself.
 
 ## 0.8.25

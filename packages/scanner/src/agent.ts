@@ -11,7 +11,7 @@ import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { codexModels, codexQuery } from "./codexQuery.ts";
-import { ENGINE_MODE_RULES, type EngineTurn, findEngine, type OtherEngine } from "./engines.ts";
+import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, type OtherEngine } from "./engines.ts";
 import { geminiModels, geminiQuery } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
@@ -1026,6 +1026,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const options: Options = {
     cwd: dir,
     ...(!fake ? { pathToClaudeCodeExecutable: claude! } : {}),
+    // the SDK takes this as the whole environment; the other assistants make their own (engineEnv)
+    ...(!fake && engine === "claude" ? { env: await claudeEnv(claude) } : {}),
     abortController: session.abort,
     canUseTool,
     hooks: {

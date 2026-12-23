@@ -253,7 +253,7 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
   const other = engine === "codex" || engine === "gemini" ? engine : undefined;
   const name = ENGINE_NAME[other ?? "claude"];
   const { engineQuery, findClaude } = await import("./agent.ts");
-  const { findEngine } = await import("./engines.ts");
+  const { claudeEnv, findEngine } = await import("./engines.ts");
   const { claude, error } = other ? await findEngine(other).then((s) => ({ claude: s.path, error: s.error })) : findClaude();
   if (!claude) return err(503, "no_claude", error ?? "Claude Code not found");
   // another assistant answers in its read-only mode (it has no way to go without tools)
@@ -269,6 +269,7 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
       options: {
         cwd: r.root,
         pathToClaudeCodeExecutable: claude,
+        ...(other ? {} : { env: await claudeEnv(claude) }),
         abortController: abort,
         // a plain answer: no tools, one turn, nothing kept as a session
         tools: [],

@@ -11,10 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.1
+## 0.8.2
 - Fixed: Claude opens at start when it shares the right sidebar with Details
   It showed only a loading icon until you switched to lite mode and back.
   The Claude button and Close also put it away there, and a check that gets no answer now offers Look again.
+
+## 0.8.1
+- Fixed: Claude finds your command line tools in the desktop app
+  Its commands, hooks and MCP servers get the same PATH as your terminal (Homebrew, nvm, Volta, Bun).
+  The same goes for commit messages written by Claude.
 
 ## 0.8.0
 - New: The desktop app updates itself

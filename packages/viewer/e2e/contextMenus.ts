@@ -223,7 +223,8 @@ await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
 await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
-await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Copy", "Clear cookies and storage"]);
+await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Logins", "Copy", "Clear cookies and storage"]);
+await expectMenu("live preview: saved logins key", page.getByRole("button", { name: "Save a login for this address" }), ["Save a login…"]);
 await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
 await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone", /Responsive \(\d+ × \d+\)/, "Turn to landscape"]);
 // phone: the picker (popular phones by brand) · turn · copy the size; responsive: widths · fill/swap · copy · fit

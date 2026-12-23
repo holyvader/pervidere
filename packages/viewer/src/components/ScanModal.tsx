@@ -174,7 +174,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
               </Button>
             </Flex>
           ) : (
-            <Flex align="center" gap="0.5" px="2" h="34px" borderBottomWidth="1px" borderColor="border" bg="bg.subtle" fontFamily="mono" fontSize={textPx(12)} overflowX="auto" whiteSpace="nowrap">
+            <Flex align="center" gap="0.5" px="2" h="34px" borderBottomWidth="1px" borderColor="border" bg="bg.subtle" fontFamily="mono" fontSize={textPx(12)} overflowX="auto" scrollbarWidth="none" whiteSpace="nowrap">
               {listing &&
                 crumbsOf(listing.path).map((c, i, all) => (
                   <Flex key={c.path} align="center" gap="0.5" flexShrink={0}>

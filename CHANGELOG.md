@@ -11,13 +11,23 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.11
+## 0.8.15
 - New: Search tickets in Jira and Linear
   Type a ticket number, paste its link or use words from it. Every ticket is searched, done ones too, and Enter opens the first one found.
   Jira and Linear changed, so allow them again in Settings › Plugins after this update.
 - New: Ticket numbers in the chat are links
   They open in the app while the Jira or Linear plugin is on, else in your browser. Right-click has Open in browser either way.
   If the plugin never connected, paste one link per project in Settings › Project › Ticket links.
+
+## 0.8.13
+- New: Save a login in Live preview and fill it in with one click
+  The key beside the address keeps logins per dev address in your system keychain. Several logins: pick one from its menu.
+  Password managers such as Bitwarden can't fill in pages inside the app. A login is filled in only when you click.
+
+## 0.8.12
+- Better: Thin scrollbars in the theme's colours, everywhere in the app
+  No track and no arrows: a faint rounded line in the theme's text colour, stronger under the pointer and while you drag it.
+  The same in every theme, your own ones too, and in the terminal.
 
 ## 0.8.10
 - Fixed: Live preview's page stays where you scrolled it

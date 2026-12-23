@@ -11,3 +11,7 @@
 .pv-term__ask { display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-term__ask > span { flex: 1; min-width: 0; }
 .pv-term__ask code { font-family: var(--chakra-fonts-mono); }
+/* xterm draws its own scrollbar (14px, the text colour at 20 / 40 / 50%): the same thumb as the app's (design-system scrollbars.css). `!important`: xterm sets `background` in a style of its own. */
+.pv-term .xterm-scrollable-element > .scrollbar.vertical > .slider { box-sizing: border-box; border: 3px solid transparent; border-left-width: 7px; border-radius: 9px 5px 5px 9px / 5px; background-clip: content-box !important; }
+.pv-term .xterm-scrollable-element > .scrollbar.vertical > .slider:is(:hover, .active) { border-width: 2px 2px 2px 6px; }
+.pv-term .xterm-scrollable-element > .shadow { display: none; }

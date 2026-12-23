@@ -1,10 +1,14 @@
 import { ActionIconButton, Button, FormField, Input, Popover } from "@pervidere/design-system";
-import { IconCheck, IconHistory, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
-import type { Snapshot } from "@pervidere/schema";
+import { IconCheck, IconHistory, IconKey, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
+import type { PreviewLogin, Snapshot } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameMenuContext, moreMenu, suggestionMenu } from "../menus/previewAddressMenu.tsx";
 import { openMenu } from "../menus/menuHost.ts";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText, later } from "../menus/elementMenu.tsx";
+import { loginMenu } from "../menus/previewLoginMenu.tsx";
+import { deleteLogin, type Filled, filledNotice, loginTicket, onlyLogin, useLogins } from "../../lib/previewLogins.ts";
+import { useExplorer } from "../../store.ts";
+import { PreviewLoginDialog } from "./PreviewLoginDialog.tsx";
 import { FrameSizeControls } from "./PreviewFrameSize.tsx";
 import {
   displayParts,
@@ -56,6 +60,10 @@ export interface AddressBarProps {
   reload: () => void;
   hardReload: () => void;
   clear: () => void;
+  /** The origin the page is shown from (its proxy's), once there. */
+  proxy?: string;
+  /** Has the page fill in the login this ticket is for. */
+  fill: (ticket: string) => Promise<Filled>;
 }
 
 const host = (u: string) => u.replace(/^https?:\/\//, "");
@@ -93,6 +101,35 @@ export function PreviewAddressBar(p: AddressBarProps) {
     setEditing(false);
     setEditor({ at: { x: (r?.left ?? 0) + 160, y: r?.bottom ?? 0 }, address: a });
   };
+  // saved logins (lib/previewLogins.ts): the key button, "Logins" in the bar's menus
+  const origin = originOfUrl(target) ?? "";
+  const saved = useLogins(origin, snapshot.rootDir);
+  const [loginAt, setLoginAt] = useState<{ x: number; y: number; login?: PreviewLogin }>();
+  const [keyButton, setKeyButton] = useState<HTMLSpanElement | null>(null);
+  const underKey = () => {
+    const r = keyButton?.getBoundingClientRect();
+    return { x: r?.right ?? 0, y: r?.bottom ?? 0 };
+  };
+  const canFill = state === "connected" && !!p.proxy;
+  const say = (text: string | undefined) => text && useExplorer.getState().notify(text);
+  const fill = (l: PreviewLogin) => {
+    if (!p.proxy) return;
+    void loginTicket(l.id, p.proxy)
+      .then(p.fill)
+      .then((r) => say(filledNotice(r)), (e: Error) => say(e.message));
+  };
+  const logins = () =>
+    loginMenu({
+      logins: saved.logins,
+      connected: canFill,
+      fill,
+      // (once the menu has closed: its focus going back would close the dialog)
+      edit: (login) => later(() => setLoginAt({ ...underKey(), login }))(),
+      remove: removeLogin,
+    });
+  const removeLogin = (l: PreviewLogin) => void deleteLogin(l.id).then(saved.refresh, (e: Error) => say(e.message));
+  const only = onlyLogin(saved.logins);
+
   const ctx: AddressMenuContext = {
     url: fullUrl,
     path: path || "/",
@@ -109,6 +146,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
     duplicate: (a) => p.setAddresses(saveAddress(addresses, { ...a, id: newId(), tag: nextTag(addresses) })),
     remove: (a) => p.setAddresses(addresses.filter((x) => x.id !== a.id)),
     copy: copyText,
+    logins: logins(),
   };
 
   // the suggestions for what's typed: pages of the app (by the path part), recent pages, dev servers
@@ -242,6 +280,22 @@ export function PreviewAddressBar(p: AddressBarProps) {
           </div>
         )}
       </div>
+      {origin && (
+        <span ref={setKeyButton} style={{ display: "inline-flex" }} onContextMenu={(e) => openMenu(e, logins, "Logins")}>
+          <ActionIconButton
+            label={only ? `Fill in ${only.username} (right-click: more)` : saved.logins.length ? "Fill in a saved login" : "Save a login for this address"}
+            icon={<IconKey />}
+            size="2xs"
+            data-menu=""
+            onClick={(e) => {
+              if (only && canFill) return fill(only);
+              if (!saved.logins.length) return setLoginAt(underKey());
+              const at = underKey();
+              openMenu({ preventDefault() {}, stopPropagation() {}, clientX: at.x - 24, clientY: at.y + 4, target: e.currentTarget } as unknown as ReactMouseEvent, logins, "Logins");
+            }}
+          />
+        </span>
+      )}
       <FrameSizeControls frame={ctx} dims={p.dims} scale={p.scale} />
       <ActionIconButton
         label="More: hard reload, clear cookies and storage, frame size, copy address"
@@ -252,6 +306,24 @@ export function PreviewAddressBar(p: AddressBarProps) {
           openMenu({ preventDefault() {}, stopPropagation() {}, clientX: b.right - 240, clientY: b.bottom + 4, target: e.currentTarget } as unknown as ReactMouseEvent, () => moreMenu(ctx), "Live preview");
         }}
       />
+      {loginAt && (
+        <PreviewLoginDialog
+          key={loginAt.login?.id ?? "new"}
+          at={loginAt}
+          login={loginAt.login}
+          origin={origin}
+          root={snapshot.rootDir}
+          backend={saved.backend}
+          fills={canFill}
+          onClose={() => setLoginAt(undefined)}
+          onDelete={removeLogin}
+          onSaved={(now) => {
+            saved.refresh();
+            const added = loginAt.login ? undefined : now.find((l) => !saved.logins.some((x) => x.id === l.id));
+            if (added && canFill) fill(added);
+          }}
+        />
+      )}
       {editor && <AddressEditor at={editor.at} address={editor.address} target={target} addresses={addresses} onClose={() => setEditor(undefined)} onSave={(list, saved) => (p.setAddresses(list), saved && p.onGo({ origin: originOfUrl(saved.url), address: saved }))} />}
     </>
   );

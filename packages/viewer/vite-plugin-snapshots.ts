@@ -11,6 +11,7 @@ import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from
 import { contractsBodyMax, contractsGate, contractsRequest } from "../scanner/src/contracts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";
+import { PreviewLogins, previewLoginsApi } from "../scanner/src/previewLogins.ts";
 import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
@@ -163,6 +164,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
   // the built-in plugins (Linear, Jira): PERVIDERE_BUILTIN_PLUGINS_DIR, else the repo's plugins/
   const builtin = builtinPluginsDirFor(undefined, join(repoRoot, "plugins"));
   const pluginsCtx = pluginsContext(pluginsDir, dirname(dir), process.env, builtin && resolve(repoRoot, builtin));
+  const previewLogins = new PreviewLogins(pluginsCtx.secrets.store, dirname(dir));
   const libraryBusy = (body: unknown) => {
     const p = (body as { path?: unknown } | undefined)?.path;
     return typeof p === "string" ? agentRunning(p, { config: true }) : agentRunning();
@@ -528,6 +530,19 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         const viewer = typeof req.headers.origin === "string" ? req.headers.origin : `http://${req.headers.host ?? "localhost"}`;
         const r = await startPreview(body.target, resolve(body.path), viewer, connect);
         return json(res, "error" in r ? 400 : 200, r);
+      });
+      // saved logins for the live preview's pages (scanner/src/previewLogins.ts); the same route as the desktop app's server
+      server.middlewares.use("/api/preview-logins", async (req, res) => {
+        if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        let body: unknown;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return json(res, 400, { error: "Invalid JSON body" });
+        }
+        const r = await previewLoginsApi(previewLogins, body);
+        json(res, r.status, r.body);
       });
       // the Terminal tab's shells (scanner/src/terminal.ts); the same routes as the desktop app's server
       server.middlewares.use(

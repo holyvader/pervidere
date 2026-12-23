@@ -19,6 +19,7 @@ import { type ConnState, PreviewAddressBar } from "./PreviewAddressBar.tsx";
 import { addRecent, addressFor, clampSize, DEFAULT_PHONE, type FrameSize, frameScaleFor, frameViewport, normalizeFrameSize, type PreviewAddress, RESPONSIVE_DEFAULT, type RecentPage } from "../../lib/previewAddress.ts";
 import type { FrameMenuContext } from "../menus/previewAddressMenu.tsx";
 import { ResponsiveHandles } from "./PreviewFrameSize.tsx";
+import type { Filled } from "../../lib/previewLogins.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
@@ -344,6 +345,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   /** Debug: the page's answers to expand / set requests, by request; each instance's render count. */
   const debugReqs = useRef(new Map<number, (m: PreviewFromPage) => void>());
   const renderCounts = useRef(new Map<number, number>());
+  /** The page's answers to a login's fill, by request. */
+  const fillReqs = useRef(new Map<number, (r: Filled) => void>());
+  const fillReq = useRef(0);
   const debugOn = usePreviewDebug((s) => s.on);
   /** Renders per element into the store, only when they changed (the Render tree re-renders on each). */
   const publishRenders = (matched: Map<number, string>) => {
@@ -462,6 +466,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
       } else if (m.type === "renders") {
         for (const [id, n] of m.counts) renderCounts.current.set(id, n);
         publishRenders(matchedRef.current);
+      } else if (m.type === "filled") {
+        fillReqs.current.get(m.req)?.(m);
+        fillReqs.current.delete(m.req);
       } else if (m.type === "expanded" || m.type === "applied") {
         debugReqs.current.get(m.req)?.(m);
         debugReqs.current.delete(m.req);
@@ -830,6 +837,15 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
             reload={() => go(path)}
             hardReload={hardReload}
             clear={() => send({ pv: "preview", type: "clear" })}
+            proxy={proxyUrl ? originOf(proxyUrl) : undefined}
+            fill={(ticket) =>
+              new Promise((resolve) => {
+                const req = ++fillReq.current;
+                fillReqs.current.set(req, resolve);
+                if (!send({ pv: "preview", type: "fill", req, ticket })) resolve(undefined);
+                setTimeout(() => fillReqs.current.delete(req) && resolve(undefined), 4000);
+              })
+            }
           />
         )}
         <span className="pv-preview__sep" />

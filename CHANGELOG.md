@@ -12,6 +12,9 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.2
+- New: The loading icon is the Pervidere logo building itself
+  It replaces the thin turning arc everywhere, from the chat to the start screen.
+  With reduced motion on in your system's settings, it stands still.
 - Fixed: Claude opens at start when it shares the right sidebar with Details
   It showed only a loading icon until you switched to lite mode and back.
   The Claude button and Close also put it away there, and a check that gets no answer now offers Look again.

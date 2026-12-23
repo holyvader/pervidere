@@ -1,0 +1,40 @@
+import "./spinner.css";
+
+/** Drawn px by size; sizes in text rows are a little under their line. */
+const PX = { xs: 14, sm: 20, md: 28, lg: 48 } as const;
+
+/** The full symbol's facets (docs/brand/pervidere-iso.svg), in painting order; spinner.css has when each opens. */
+const FACETS: [name: string, fill: string, d: string][] = [
+  ["base", "#006B50", "M-5 -5 -3 -3 -3 3 0 6 3 3 5 5 0 10 -3 7 -3 9 -4 10 -5 9Z"],
+  ["inner", "#00AD83", "M-4 -5 0 -9 4 -5 4.5 -4.5 4.5 4.5 4 4 3 3 3 -3 0 -6 -3 -3 -3 3 -4 4Z"],
+  ["foot", "#00AD83", "M-4 6 -3 7 -3 9 -4 10Z"],
+  ["crown", "#86EFAC", "M-5 -5 0 -10 5 -5 4 -4 0 -8 -4 -4Z"],
+  ["right", "#00C9A7", "M4 -4 5 -5 5 5 4 4Z"],
+  ["return", "#00C9A7", "M-4 4 -3 3 0 6 3 3 4 4 0 8Z"],
+];
+
+export interface SpinnerProps {
+  size?: keyof typeof PX;
+  /** On a filled button: the one-colour logo in the text's colour (the greens would disappear on the fill). */
+  mono?: boolean;
+  /** Read by screen readers. Unset, it's hidden from them: the words beside it say what loads. */
+  label?: string;
+}
+
+/**
+ * The app's one loading icon (Bart, 2026-12-23): the logo builds itself facet by facet, holds, and
+ * comes apart, in two orders that take turns. The logo's colours are fixed (BrandMark). Under reduced
+ * motion it stands still, whole.
+ */
+export function Spinner({ size = "md", mono, label }: SpinnerProps) {
+  const px = PX[size];
+  return (
+    <svg className="pv-spinner" data-mono={mono || undefined} width={px} height={px} viewBox="0 0 512 512" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+      <g transform="translate(256 256) scale(39.837168574 23)">
+        {FACETS.map(([name, fill, d]) => (
+          <path key={name} className="pv-spinner__facet" data-f={name} fill={mono ? "currentColor" : fill} d={d} />
+        ))}
+      </g>
+    </svg>
+  );
+}

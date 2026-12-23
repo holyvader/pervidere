@@ -1,4 +1,5 @@
-import { Box, Spinner } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
+import { Spinner } from "./Spinner.tsx";
 
 /** A Claude thread's (or a project's) state, as the dot shows it. */
 export type DotState = "idle" | "working" | "needs-input" | "done" | "failed" | "lost" | "script";
@@ -24,7 +25,7 @@ export interface StateDotProps {
 
 /** One small dot per state (always aria-hidden: its owner says the state in words). */
 export function StateDot({ state, seen, size = 8, spin }: StateDotProps) {
-  if (state === "working" && spin) return <Spinner size="xs" color="accent.solid" aria-hidden flexShrink={0} />;
+  if (state === "working" && spin) return <Spinner size="xs" />;
   const ring = state === "lost" || (state === "done" && seen);
   return (
     <Box

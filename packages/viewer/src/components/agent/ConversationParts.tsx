@@ -84,7 +84,7 @@ export function ActivityRow({ entry, live = true, answerOf, renderStep }: { live
         onClick={toggle}
         onContextMenu={(e) => openMenu(e, () => activityMenu(entry.steps, open, toggle), text)}
       >
-        <Box flexShrink={0} display="inline-flex" w="13px" justifyContent="center">
+        <Box flexShrink={0} display="inline-flex" w="14px" justifyContent="center">
           {running ? <Spinner size="xs" /> : <IconChevronRight size={12} style={{ transform: open ? "rotate(90deg)" : undefined, transition: `transform ${dur("hover")} ease` }} />}
         </Box>
         <Text as="span" truncate minW="0">

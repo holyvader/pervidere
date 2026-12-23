@@ -125,7 +125,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
             Close
           </Button>
           <Button colorPalette="accent" onClick={scan} disabled={!target || scanning} maxW="260px" title={scanning ? "A project is opening — cancel it in the progress panel first" : undefined}>
-            {scanning ? <Spinner size="xs" /> : <IconFolderOpen size={16} />}
+            {scanning ? <Spinner size="xs" mono /> : <IconFolderOpen size={16} />}
             <Text as="span" truncate>
               {scanning ? "Opening…" : `Open ${name}`}
             </Text>

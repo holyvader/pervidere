@@ -125,7 +125,7 @@ function AgentBody() {
   else if (!tool)
     body = (
       <Flex flex="1" align="center" justify="center">
-        <Spinner size="sm" />
+        <Spinner size="lg" label={`Opening ${ai}`} />
       </Flex>
     );
   else if (!tool.path) body = <Unavailable title={`${TOOL_NAME[engine]} isn't installed`} text={tool.error} onRetry={() => void checkStatus(true)} />;

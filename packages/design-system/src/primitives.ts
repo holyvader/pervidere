@@ -18,7 +18,6 @@ export {
   Link,
   Separator,
   Spacer,
-  Spinner,
   Stack,
   Text,
   Textarea,
@@ -28,6 +27,7 @@ export {
   useToken,
 } from "@chakra-ui/react";
 export { Button } from "./components/Button.tsx";
+export { Spinner, type SpinnerProps } from "./components/Spinner.tsx";
 export type {
   BadgeProps,
   BoxProps,

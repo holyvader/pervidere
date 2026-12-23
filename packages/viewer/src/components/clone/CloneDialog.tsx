@@ -166,7 +166,7 @@ function CloneDialogBody() {
               </Button>
             )}
             <Button colorPalette="accent" onClick={() => void startCloneNow()} disabled={!canClone} data-clone-go="">
-              {running ? <Spinner size="xs" /> : <IconDownload size={16} />}
+              {running ? <Spinner size="xs" mono /> : <IconDownload size={16} />}
               {running ? "Cloning…" : "Clone"}
             </Button>
           </HStack>
@@ -211,7 +211,7 @@ function CloneDialogBody() {
                   {h.state === "ok" ? <span className="pv-clone__count">{h.count ?? 0}</span> : <span className="pv-clone__count">{h.state === "signed-out" ? "signed out" : "error"}</span>}
                 </button>
               ))}
-              {loading && <Spinner size="xs" color="fg.subtle" />}
+              {loading && <Spinner size="xs" />}
             </div>
             {notes.length > 0 && (
               <div className="pv-clone__notes">

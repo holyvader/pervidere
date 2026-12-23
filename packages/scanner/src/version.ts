@@ -7,7 +7,7 @@ import { ADAPTERS_VERSION } from "./frameworks/index.ts";
  * resolve.ts, diff.ts): new node / edge kinds, edges found differently, fields filled in. Changes to
  * extraction bump `EXTRACT_VERSION` (cache.ts) instead.
  */
-export const GRAPH_VERSION = 2;
+export const GRAPH_VERSION = 3;
 
 /**
  * How a snapshot was built: the schema, extraction and graph versions. Every snapshot (and its index

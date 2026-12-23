@@ -89,8 +89,6 @@ describe("call tree", () => {
     expect(text(rows)).toEqual([
       "useRename",
       "  PATCH /users/:id",
-      "  invalidates users",
-      "    query userById read by trim,UserPage",
       "  lib useParams",
       "  lib useMutation",
       "  normalize",
@@ -98,6 +96,8 @@ describe("call tree", () => {
       "      userById",
       "        GET /users/:id",
       "        lib queryOptions",
+      "  invalidates users",
+      "    query userById read by trim,UserPage",
     ]);
   });
   test("libraries' hooks and functions are leaves with their package; React's own (useState…) left out", () => {

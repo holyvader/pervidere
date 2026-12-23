@@ -21,6 +21,10 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         the conversation lives in `useAgent` (lib/agent.ts; `reduceAgent` turns AgentEvents into
                         items, tested in test/agent.test.ts). A question's card shows while it waits, then the
                         tool call's line says the answer. A new project starts a new conversation.
+                        **What waits for the user** is one item kind, `permission` (drawn by `PermissionCard`): a tool call
+                        (Allow · `always` · Deny · what to do instead), or with `questions` a `QuestionCard` (Claude's AskUserQuestion,
+                        Codex's questions, an MCP server's `form` / page). lib/questions.ts is its pure part. `freeReply`: a message
+                        typed in the box answers it (`replyable`) and isn't queued. Only Claude's own answers are kept (`answers`).
                         Claude's changes arrive as `snapshot.diff` with `session` (in memory, on the working tree):
                         the usual marks / Changes / code diffs ("Before Claude" → "Now").
                         Use `isComparison(snapshot)` (lib/diff.ts), not `!!snapshot.diff`, wherever "is this a
@@ -131,6 +135,7 @@ e2e/previewDebug.ts     Debug in the live preview end to end (its own React app 
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with PERVIDERE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
 e2e/claudeLite.ts       Claude's lite mode against the fake agent (own server on 5401; `bun run e2e:lite`)
+e2e/questions.ts        answering what Claude asks, always allow, MCP forms (own server on 5423; `bun run e2e:questions`)
 e2e/assistants.ts       the assistants as plugins: on / off, switching, all off (own server on 5402; `bun run e2e:assistants`)
 e2e/chatLinks.ts        AI1 + AI5 against the fake agent (own server on 5399): a Bash command's file in the changed list
                         (server `changes` event = git since the baseline, `sessionFiles`; merged by `mergeChanged`;
@@ -259,6 +264,12 @@ e2e/gitInit.ts          Initialize Git Repository (own server on 5249, a fixture
 - **The secondary sidebar's tabs** (`SidebarTabs`, the PanelBar label of DetailsPanel / EmptyDetails / FolderDetails / AgentPanel): Details · Claude. Claude (`useAgent.open`) renders AgentPanel in DetailsPanel's place (App.tsx), at `sidebarWidth`; closing it (Esc, ✕, the Details tab) shows the details again. The sidebar never hides on its own.
 - **The bottom panel** (`components/panel/BottomPanel.tsx`, store `lib/panel.ts`; VS Code's): under the view in **every view**, ⌘J shows / hides it. Tabs Problems · Usages · Search · Scripts · **Git** (counts), Close, and a Maximize toggle (Esc restores; the docked height isn't written); drag its top edge (`pervidere.panelHeight`, double-click resets); it opens with a height animation (`--pv-dur-panel`), tab switches are instant. The result tabs show the Code editor's single `results` (`ResultsPanel`, exported from CodeView): new results open the panel on their tab (`tabOf`), `closeResults` closes it, each tab remembers its last results (`last`, cleared on another project). A hit opens in the Code view from any view (`reach`). Scripts = `useScripts.open` (both stores stay in sync by subscriptions in lib/panel.ts).
 - **Lists of hits** (`ResultsPanel` in CodeView.tsx: Search in both places, Usages, Problems) draw their lines with `views/HitCode.tsx`: the editor's parser and colours one line at a time (`lib/hitColours.ts`, loaded on demand; `pv-hl-*` classes, the app theme's `syntax.*`), `FileIcon` coloured by file type. `--fg`, `--fg-muted`, `--fg-subtle` and `--sel` are defined on `:root` (codeView.css), so rules that use them also work outside a view.
+- **A reload keeps a running turn** (`resumeTurns` in lib/agent.ts, main.tsx): the kept conversation holds `turn: {id, seen}`, how many
+  of the turn's events are in its items, always saved together. So whatever changes a conversation from an event goes through `applyEvent`.
+  `fromRunningRecord` brings it back as it was (the question waits), `fromRecord` settles it when the turn is gone. A flow, a contract
+  check and queued messages live in the page and end with it.
+- **An assistant waits while the app is behind** (`lib/attention.ts`): one system notification for each new question, approval,
+  checkpoint or plan, in any thread; never a command's text in it. Settings › Assistants › "Notify me when an assistant waits".
 - **"/" in the Claude message box** (`agent/SlashList.tsx`): Claude Code's built-in commands (`lib/slashCommands.ts`, pure), then the skills. `app` commands are the app's own (`lib/slashRun.ts`: /clear = `reset()`, /model, /resume…), `report` ones go to Claude Code alone (no refs, files or contracts: `isReport` in `send()`; also when a loop is armed), `prompt` ones like any message. Add a command there, with its kind.
 - **The Terminal** (the bottom panel's tab, ⌃`; Bart 2026-12-21): `lib/terminal.ts` (store, one NDJSON stream `/api/terminal/events`, typed text in ordered POSTs), `lib/terminalView.ts` (pure: theme → the 16 colours, `terminalKey` = whose a key is, `linksIn`), `components/terminal/` (xterm.js, loaded with the first terminal; a screen per shell kept in `terminalScreens.ts`, so tabs and a hidden panel lose nothing). Terminals belong to a project and survive a reload. While it has the focus ⌃ + a letter is the shell's: a new window-level shortcut must be let through in `terminalKey`. Colours only from theme tokens. The server part is `scanner/src/terminal.ts` (desktop skill).
 - **How the columns share the window** (`columnsOf` in lib/viewModel.ts; the store's `room`, measured in App): the editor keeps `EDITOR_MIN`; too narrow, the right sidebar shows as its rail first, then the dock narrows. Ask `detailsShown(s)`, never `s.detailsOpen`. `dockMax` = the dock over the editor.

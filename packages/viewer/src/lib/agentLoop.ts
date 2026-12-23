@@ -1,3 +1,4 @@
+import { asksText } from "./questions.ts";
 import type { LibraryScope, LoopGraph, LoopNode } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useAssistants } from "./assistants.ts";
@@ -356,7 +357,7 @@ const LANE_WORDS: Record<LaneState, [string, string]> = {
 /** What a row says after its status word: the question's tool, the running tool, the latest text's first line, or why it failed. */
 export function laneActivity(l: Lane): string {
   const q = l.items.find((it): it is Extract<AgentItem, { kind: "permission" }> => it.kind === "permission" && it.state === "waiting");
-  if (q) return `wants to use ${q.tool}`;
+  if (q) return asksText(q);
   if (l.preparing && l.state === "queued") return "making its own copy";
   if (l.state === "failed") return l.error ?? "";
   if (l.state !== "working") return "";

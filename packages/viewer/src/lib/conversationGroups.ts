@@ -72,7 +72,7 @@ export function conversationEntries(items: readonly AgentItem[]): ConversationEn
         return;
       }
       case "permission":
-        if (it.state === "waiting") out.push({ type: "item", index, item: it });
+        if (it.state === "waiting" || it.questions) out.push({ type: "item", index, item: it });
         else if (!toolIds.has(it.id)) step(index, it); // answered, with no call of its own
         return;
       case "file":

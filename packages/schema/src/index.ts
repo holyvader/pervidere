@@ -578,14 +578,42 @@ export interface AgentLimit {
   active?: boolean;
 }
 
-/** A question from an assistant. Answers travel back directly and never enter chat history. */
+/**
+ * A question from an assistant, or a field of an MCP server's form. Only Claude's own questions keep
+ * their answers in the conversation (`permission_done`): Codex's and a form's may hold secrets.
+ */
 export interface AgentQuestion {
   id: string;
   header: string;
   question: string;
   isSecret: boolean;
   isOther: boolean;
-  options: { label: string; description: string }[];
+  /** Several options may be picked. */
+  multiSelect?: boolean;
+  /** May be left without an answer. */
+  optional?: boolean;
+  /** What is typed, when it isn't plain text. */
+  input?: "number" | "integer" | "email" | "url" | "date" | "datetime-local";
+  /** The smallest and largest number, or the shortest and longest text. */
+  min?: number;
+  max?: number;
+  /** Filled in to start with (an option's label, several, or text). */
+  initial?: string | string[];
+  /** `preview`: Markdown or ASCII art shown while the option is picked. */
+  options: { label: string; description: string; preview?: string }[];
+}
+
+/** An MCP server asks (elicitation): its name, what it says, and a page to open when it isn't a form. */
+export interface AgentForm {
+  server: string;
+  message: string;
+  url?: string;
+}
+
+/** "Always allow", as Claude Code offers it: the rules it would add, kept in the project or until the turn ends. */
+export interface AgentAlways {
+  scope: "project" | "turn";
+  rules: string[];
 }
 
 export type AgentEvent =
@@ -605,9 +633,9 @@ export type AgentEvent =
    * /api/agent/permission. `input` is the whole call (a Bash command as is, else its JSON) so the user
    * sees everything they allow; `truncated`: chars left out past `PERMISSION_INPUT_MAX` (very rare).
    */
-  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[] }
-  /** The permission was answered (here or elsewhere), or the session ended while it was waiting. */
-  | { type: "permission_done"; id: string; allowed: boolean }
+  | { type: "permission"; id: string; tool: string; summary: string; input: string; truncated?: number; blockedPath?: string; questions?: AgentQuestion[]; /** Words can answer it: a typed message in place of picking, or what to do instead of the refused call. */ freeReply?: boolean; form?: AgentForm; always?: AgentAlways }
+  /** The permission was answered (here or elsewhere), or the session ended while it was waiting. `answers`: what was picked, a line a question (one line: a typed message). */
+  | { type: "permission_done"; id: string; allowed: boolean; answers?: string[] }
   /**
    * The open snapshot (`snapshot` in the request) was read again into the same file: reload it.
    * `files`: what changed since the last refresh (paths relative to the project). `typed`: with the
@@ -783,6 +811,8 @@ export interface AgentConversationRecord {
   todos?: AgentTodo[];
   /** Parallel steps' own transcripts (the viewer's lanes), opaque here. */
   lanes?: Record<string, unknown>;
+  /** Saved while a turn ran: which one, how many of its events are in it, and whether its last item is text still being written. */
+  turn?: { id: string; seen: number; draft?: boolean };
 }
 
 /** A project's conversations: the one going on, and the ones before it (newest first). */
@@ -842,6 +872,16 @@ export interface EngineStatus {
   error?: string;
 }
 
+/** A turn a reloaded page can take back (POST /api/agent/attach). */
+export interface HeldTurn {
+  id: string;
+  /** The project and thread, as the page sent them. */
+  root: string;
+  thread: string;
+  /** A page has it. */
+  attached?: boolean;
+}
+
 /** GET /api/agent: whether Claude Code can be started here. */
 export interface AgentStatus {
   /** The `claude` executable used, or null when none was found (see `error`). */
@@ -851,6 +891,8 @@ export interface AgentStatus {
   engines?: Partial<Record<AgentEngine, EngineStatus>>;
   /** The turns running now: the project and the thread of each (several threads may work at once). */
   running?: { root: string; thread: string; /** A loop's parallel step running in the thread. */ lane?: string; /** A writer lane's fork. */ fork?: string }[];
+  /** The turns whose events are kept for a page that reloads. */
+  turns?: HeldTurn[];
   /** The most turns that may run at once. */
   limit?: number;
   /** The fake agent answers (PERVIDERE_FAKE_AGENT=1, for tests): no Claude Code is started. */

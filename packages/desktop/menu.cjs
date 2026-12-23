@@ -369,6 +369,7 @@ function sanitizeState(raw) {
   const out = { version: Number.isSafeInteger(o.version) && o.version >= 0 ? o.version : 0, commands: Object.create(null), lists: {} };
   if (o.unsaved === true) out.unsaved = true;
   if (o.assistantRunning === true) out.assistantRunning = true;
+  if (Number.isSafeInteger(o.calls) && o.calls > 0) out.calls = o.calls;
   const cmds = o.commands && typeof o.commands === "object" && !Array.isArray(o.commands) ? o.commands : {};
   for (const id of COMMAND_IDS) {
     const v = Object.prototype.hasOwnProperty.call(cmds, id) ? cmds[id] : undefined;

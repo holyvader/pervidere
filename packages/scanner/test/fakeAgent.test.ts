@@ -81,7 +81,7 @@ describe("directives", () => {
     const events = await turn("hello");
     // the plan's rate-limit notice, then its meters once the turn has its answer (2026-12-18)
     expect(events.map((e) => e.type)).toEqual(["session", "text", "limits", "limits", "result", "done"]);
-    expect(texts(events)[0]).toBe('fake-options {"disallowedTools":["AskUserQuestion"],"permissionMode":"acceptEdits"}');
+    expect(texts(events)[0]).toBe('fake-options {"disallowedTools":[],"permissionMode":"acceptEdits"}');
     expect(events.find((e) => e.type === "result")).toMatchObject({ ok: true, costUsd: 0.01 });
   });
 
@@ -199,7 +199,7 @@ describe("directives", () => {
     const events = await turn("hi", { mode: "ask", agent: "reviewer", skillsOff: ["greet"], resume: "0123abcd-0000-0000-0000-000000000000", model: "opus" });
     expect(options(events)).toEqual({
       agent: "reviewer",
-      disallowedTools: ["AskUserQuestion", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"],
+      disallowedTools: ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"],
       model: "opus",
       permissionMode: "default",
       resume: "0123abcd-0000-0000-0000-000000000000",

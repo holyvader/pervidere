@@ -247,9 +247,14 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
       const title = [str(p.reason), `Working directory: ${directory}`].filter(Boolean).join(" · ");
       return decide(await voice.allowed("Bash", { command }, id, title, request));
     }
-    // more rights for the whole turn and MCP forms: nothing here shows them, so no
+    // more rights for the whole turn: nothing here shows them, so no
     if (method === "item/permissions/requestApproval") return { permissions: {}, scope: "turn" };
-    if (method === "mcpServer/elicitation/request") return { action: "decline", content: null, _meta: null };
+    if (method === "mcpServer/elicitation/request") {
+      const known = p.mode === undefined || p.mode === "form" || p.mode === "url";
+      if (readOnly || !known || !turn.askForm) return { action: "decline", content: null, _meta: null };
+      const { action, content } = await turn.askForm({ serverName: str(p.serverName) || "An MCP server", message: str(p.message), mode: p.mode === "url" ? "url" : "form", url: str(p.url), requestedSchema: obj(p.requestedSchema) }, request);
+      return { action, content: content ?? null, _meta: null };
+    }
     if (method === "item/tool/requestUserInput") {
       const questions = questionsOf(p);
       if (!questions.length || !turn.askQuestions) return { answers: {} };

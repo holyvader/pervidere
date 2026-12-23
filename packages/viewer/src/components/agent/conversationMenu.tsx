@@ -1,3 +1,4 @@
+import { alwaysLabel } from "../../lib/questions.ts";
 import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@pervidere/design-system/icons";
@@ -48,7 +49,7 @@ export function itemText(it: AgentItem): string | undefined {
 /** The whole conversation as Markdown: your messages quoted, Claude's as they are. */
 export function conversationText(items: AgentItem[]): string {
   return items
-    .map((it) => (it.kind === "user" ? `**You:** ${it.text}${it.files?.length ? `${it.text ? " " : ""}(attached: ${it.files.map((f) => f.name).join(", ")})` : ""}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : it.kind === "contracts" ? checkAsText(it, aiName()) : undefined))
+    .map((it) => (it.kind === "user" ? `**You:** ${it.text}${it.files?.length ? `${it.text ? " " : ""}(attached: ${it.files.map((f) => f.name).join(", ")})` : ""}` : it.kind === "text" || it.kind === "plan" ? it.text : it.kind === "tool" ? `_${it.name}: ${it.summary}_` : it.kind === "contracts" ? checkAsText(it, aiName()) : it.kind === "permission" && it.answers ? `_${it.input}_\n**You:** ${it.answers.join("\n")}` : undefined))
     .filter((x): x is string => !!x)
     .join("\n\n");
 }
@@ -63,21 +64,25 @@ export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
   const text = itemText(it);
   const out: MenuEntry[] = [];
   const quote = !readOnly && text && (it.kind === "user" || it.kind === "text" || it.kind === "plan" || it.kind === "error");
-  if (it.kind === "permission" && it.questions?.length) {
+  if (it.kind === "permission" && it.questions) {
     if (it.state === "waiting" && !readOnly) {
       const form = typeof document === "undefined" ? null : document.getElementById(`question-${it.id}`) as HTMLFormElement | null;
       out.push(
-        { type: "item", value: "send-answers", label: "Send answers", disabled: !form?.querySelector("button[type=submit]:enabled"), onSelect: () => form?.requestSubmit() },
-        { type: "item", value: "skip", label: "Skip", onSelect: () => void useAgent.getState().answer(it.id, false) },
+        { type: "item", value: "send-answers", label: it.form?.url ? "Open page" : it.form && !it.questions.length ? "Accept" : "Send answers", disabled: !form?.querySelector("button[type=submit]:enabled"), onSelect: () => form?.requestSubmit() },
+        { type: "item", value: "skip", label: it.form ? "Decline" : "Skip", onSelect: () => void useAgent.getState().answer(it.id, false) },
       );
     }
     out.push({ type: "item", value: "copy-item", label: "Copy questions", icon: <IconCopy size={I} />, onSelect: () => copyText(it.input, "the questions") });
+    if (it.answers) out.push({ type: "item", value: "copy-answers", label: "Copy answers", icon: <IconCopy size={I} />, onSelect: () => copyText(it.answers!.join("\n"), "the answers") });
+    const url = it.form?.url;
+    if (url) out.push({ type: "item", value: "copy-link", label: "Copy link", icon: <IconCopy size={I} />, onSelect: () => copyText(url, "the link") });
     return out;
   }
   if (it.kind === "permission" && it.state === "waiting" && !readOnly) {
     out.push(
       { type: "item", value: "allow", label: it.local ? "Run them" : "Allow", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true) },
       ...(it.local ? [{ type: "item" as const, value: "always", label: "Always allow in this project", icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true, true) }] : []),
+      ...(it.always ? [{ type: "item" as const, value: "always", label: alwaysLabel(it.always), icon: <IconCheck size={I} />, onSelect: () => void useAgent.getState().answer(it.id, true, true) }] : []),
       { type: "item", value: "deny", label: it.local ? "Not now" : "Deny", icon: <IconClose size={I} />, onSelect: () => void useAgent.getState().answer(it.id, false) },
       { type: "separator" },
     );

@@ -21,6 +21,7 @@
     "./scripts": "./src/scripts.ts",
     "./terminal": "./src/terminal.ts",
     "./agent": "./src/agent.ts",
+    "./held-turns": "./src/heldTurns.ts",
     "./refresh": "./src/refresh.ts",
     "./session-diff": "./src/sessionDiff.ts",
     "./revert": "./src/revert.ts",

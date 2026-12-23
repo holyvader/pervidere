@@ -178,6 +178,18 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Turns take `mode` (ask → default + no edit/Bash tools, plan → plan, edit → acceptEdits), `agent`,
   `skillsOff` (→ `settings.skillOverrides`). In plan mode `ExitPlanMode` becomes a `plan` event and the turn is
   interrupted (it ends as "Plan ready"); TodoWrite becomes `todos` events.
+- **What the user is asked** (`scanner/src/questions.ts`): `AskUserQuestion` (allowed in every mode; Claude is told to use it,
+  `ASK_RULE`), MCP elicitation (`onElicitation`; Codex's `mcpServer/elicitation/request` through `askForm`) and tool approvals all become
+  `permission` events, answered by POST /api/agent/permission {id, allow, message?, always?}: `message` is the answers as JSON or a
+  refusal's words, `always` adds the rules Claude Code offered (`alwaysOf`: never a mode change; not in worktree threads or lanes).
+  Fake agent: `[[ask]]`, `[[always cmd]]`, `[[form]]`, `[[form url]]`.
+- **A turn outlives a window reload** (`scanner/src/heldTurns.ts`, both servers): POST /api/agent with a new `turn` id keeps the
+  turn's events; the page gone, it goes on for `TURN_GRACE_MS` (60 s), then stops. GET /api/agent lists them (`turns`), POST
+  /api/agent/attach {turn, after} streams the events after the first `after`, then the live ones (404: gone, or another window has it).
+  Without `turn` (flows' steps and lanes: the flow runs in the page) closing the request stops it at once.
+- **Notifications**: main.cjs grants `notifications` to the app's own top frame only (`TOP_FRAME_ONLY`); the Dock icon bounces when the
+  menu state's `calls` grows with the window behind. macOS takes notifications from signed apps only, and reports differ on
+  ad hoc signatures (ours): the bounce needs no permission. A refused one says why with `ELECTRON_DEBUG_NOTIFICATIONS=1`.
 - **Fake agent** (`scanner/src/fakeAgent.ts`): `PERVIDERE_FAKE_AGENT=1` (exactly "1") replaces the SDK's `query` —
   no login, no network. Every turn echoes its options (`fake-options {…}`) and acts on directives in the prompt:
   `[[write path]]`, `[[bash cmd]]`, `[[plan]]`, `[[todos]]`, `[[verdict done|changes]]`, `[[sleep ms]]`, each with

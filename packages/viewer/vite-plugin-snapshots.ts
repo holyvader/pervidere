@@ -20,6 +20,7 @@ import { sweepForks } from "../scanner/src/forks.ts";
 import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, threadsRequest, THREADS_BODY_MAX, threadsRootFor, worktreesRootFor, type ThreadsCtx } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
+import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
@@ -62,6 +63,13 @@ function isTrusted(req: IncomingMessage): boolean {
   }
 }
 
+/** A turn's events as the response (NDJSON). */
+function turnSink(res: ServerResponse): TurnSink {
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/x-ndjson");
+  res.setHeader("Cache-Control", "no-store");
+  return { write: (line) => !res.writableEnded && res.write(line), end: () => !res.writableEnded && res.end() };
+}
 function json(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -833,7 +841,12 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         if (url.pathname === "/permission") {
           if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json(res, 400, { error: "id and allow are required" });
-          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+          return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+        }
+        // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
+        if (url.pathname === "/attach") {
+          const gone = attachTurn(body.turn, body.after, turnSink(res));
+          return gone ? void res.on("close", gone) : json(res, 404, { error: "No such turn is running" });
         }
         if (!top) return json(res, 404, { error: "not found" });
         const parsed = parseAgentRequest(body);
@@ -841,16 +854,13 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         if (!existsSync(resolve(parsed.path))) return json(res, 400, { error: `Path not found: ${parsed.path}` });
         const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
         if ("error" in turn) return json(res, turn.status, { error: turn.error });
-        res.statusCode = 200;
-        res.setHeader("Content-Type", "application/x-ndjson");
-        res.setHeader("Cache-Control", "no-store");
-        // the page went away (or stopped reading): the session stops
-        const abort = new AbortController();
-        res.on("close", () => abort.abort());
-        await runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
-          if (!res.writableEnded) res.write(JSON.stringify(e) + "\n");
-        }, { signal: abort.signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") });
-        if (!res.writableEnded) res.end();
+        res.on("close", streamTurn({
+          id: turnIdOf(body),
+          root: parsed.path,
+          thread: parsed.thread,
+          sink: turnSink(res),
+          run: (emit, signal) => runAgent({ ...parsed, path: resolve(parsed.path) }, emit, { signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") }),
+        }));
       });
 
       // Claude threads (scanner/src/threads.ts): the same routes as the desktop app's server

@@ -1,0 +1,30 @@
+/*
+ * The app's one scrollbar: a thin rounded thumb with no track, arrows or corner, in the theme's text
+ * colour made faint, so it fits every theme (custom ones too) with no colour of its own. It gets
+ * stronger under the pointer and while dragged. The thumb is 4px wide in a 10px strip (6px under the
+ * pointer): easy to grab, quiet to look at.
+ *
+ * Never set `scrollbar-width: thin` or `scrollbar-color` on an element: Chromium then ignores all of
+ * this there and draws the system's bar. `scrollbar-width: none` (a tab strip) is fine.
+ * The terminal draws its own bar: terminal.css repeats these sizes.
+ */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb {
+  min-width: 32px;
+  min-height: 32px;
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--chakra-colors-fg, currentColor) 22%, transparent) content-box;
+}
+::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, var(--chakra-colors-fg, currentColor) 40%, transparent); }
+::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, var(--chakra-colors-fg, currentColor) 52%, transparent); }
+@media (forced-colors: active) {
+  ::-webkit-scrollbar-thumb { forced-color-adjust: none; background-color: ButtonText; }
+}
+
+/* Firefox has no ::-webkit-scrollbar: its own thin bar in the same colour. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--chakra-colors-fg, currentColor) 28%, transparent) transparent; }
+}

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.12
+- Better: Thin scrollbars in the theme's colours, everywhere in the app
+  No track and no arrows: a faint rounded line in the theme's text colour, stronger under the pointer and while you drag it.
+  The same in every theme, your own ones too, and in the terminal.
+
 ## 0.8.10
 - Fixed: Live preview's page stays where you scrolled it
   It jumped back to the selected component whenever a file in the project changed, and to a component's first copy when you picked another one.

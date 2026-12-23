@@ -87,7 +87,7 @@ await page.locator('input[aria-label="Filter files"]').fill("");
 // details panel: anywhere in it is the element's menu
 await expectMenu("details panel (a section)", page.getByText("Render tree", { exact: true }).first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
-await expectMenu("diagram breadcrumb element", page.locator(".pv-crumbs button.pv-crumbs__seg"), ["Show details", "Copy"]);
+await expectMenu("diagram breadcrumb element", page.locator(`nav[aria-label="Where the element shown is"] button.pv-crumbs__seg`), ["Show details", "Copy"]);
 await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
 // the Projects panel (activity bar: Projects): a row, a repository's header, the empty area; then back to the files
 await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();

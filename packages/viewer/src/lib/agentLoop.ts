@@ -151,7 +151,7 @@ export async function runCheckScript(script: string): Promise<{ code: number | n
   const before = useScripts.getState().runs[script]?.summary.id;
   checking = script;
   try {
-    await useScripts.getState().run(script);
+    await useScripts.getState().run(script, { noAsk: true });
     for (;;) {
       const run = useScripts.getState().runs[script];
       if (run && run.summary.id !== before && run.summary.status !== "running") return { code: run.summary.exitCode, log: run.log, stopped: run.summary.status === "stopped" };

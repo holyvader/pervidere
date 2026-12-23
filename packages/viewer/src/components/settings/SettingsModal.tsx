@@ -27,6 +27,7 @@ import {
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { setGuardOn, setRunTests, useGuardSettings } from "../../lib/contractsGuard.ts";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
+import { BEFORE_START, type BeforeStart, checkPackages, setIgnored, setPackagesSetting, usePackages } from "../../lib/packages.ts";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
@@ -279,6 +280,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [keymap, setKeymap] = useKeymap();
 
   const updates = useUpdatesSettings();
+  const packages = usePackages();
   const appUpdate = useAppUpdate((s) => s.state);
   const showUpdate = { label: "Check for updates now", run: () => (setSettingsOpen(false), openAppUpdate()) };
   const lastSync = useSyncNews((s) => s.record);
@@ -503,6 +505,57 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       control: <TicketLinksSetting value={ticketLinks} onChange={changeTicketLinks} />,
       menu: () => (ticketLinks ? [{ type: "item" as const, value: "copy", label: "Copy links", onSelect: () => copyText(ticketLinks, "the links") }, { type: "item" as const, value: "reset", label: "Clear", onSelect: () => changeTicketLinks("") }] : [{ type: "item" as const, value: "plugins", label: "Open plugins", onSelect: () => setSection("Plugins") }]),
     },
+    {
+      id: "packages",
+      section: "Project",
+      group: "Packages",
+      label: "Tell me when packages are outdated",
+      hint: "When package.json or the lockfile asks for something else than what is installed: in the status bar and on the Welcome tab",
+      keywords: "packages dependencies outdated install npm pnpm yarn bun lockfile node_modules status bar",
+      switch: { checked: packages.on, onChange: (on: boolean) => setPackagesSetting("on", on) },
+      menu: () => [
+        { type: "item", value: "check", label: "Check now", disabled: !packages.on, onSelect: () => void checkPackages() },
+        ...(packages.on ? [] : [{ type: "separator" as const }, { type: "item" as const, value: "reset", label: "Reset to on", onSelect: () => setPackagesSetting("on", true) }]),
+      ],
+    },
+    ...(packages.on
+      ? [
+          {
+            id: "packages-subfolders",
+            section: "Project" as const,
+            group: "Packages",
+            label: "Look in subfolders",
+            hint: "Folders with a lockfile of their own; a workspace's packages are always looked at",
+            keywords: "packages dependencies outdated subfolder monorepo workspace",
+            switch: { checked: packages.subfolders, onChange: (on: boolean) => setPackagesSetting("subfolders", on) },
+            menu: () => [{ type: "item" as const, value: "check", label: "Check now", onSelect: () => void checkPackages() }],
+          },
+          {
+            id: "packages-start",
+            section: "Project" as const,
+            group: "Packages",
+            label: "When a script starts",
+            hint: "With packages to install in its folder",
+            keywords: "packages dependencies outdated script dev start ask install first",
+            control: <Select value={packages.start} onValueChange={(v) => setPackagesSetting("start", v as BeforeStart)} options={BEFORE_START} width="170px" size="xs" label="When a script starts" />,
+            menu: () => BEFORE_START.map((b) => ({ type: "item" as const, value: b.value, label: b.label, disabled: b.value === packages.start, onSelect: () => setPackagesSetting("start", b.value) })),
+          },
+          ...(packages.ignored.length
+            ? [
+                {
+                  id: "packages-ignored",
+                  section: "Project" as const,
+                  group: "Packages",
+                  label: "Ignored folders",
+                  hint: packages.ignored.join(", "),
+                  keywords: "packages dependencies outdated ignore folder",
+                  control: <Button size="xs" variant="outline" onClick={() => setIgnored([])}>Stop ignoring</Button>,
+                  menu: () => packages.ignored.map((dir) => ({ type: "item" as const, value: dir, label: `Stop ignoring ${dir.split("/").pop()}`, onSelect: () => setIgnored(packages.ignored.filter((d) => d !== dir)) })),
+                },
+              ]
+            : []),
+        ]
+      : []),
     // the assistants' settings, while one is on (Settings › Plugins)
     ...(aiOn.length ? aiSettings() : []),
     // the packaged desktop app only: the web version has nothing to update

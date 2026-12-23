@@ -193,7 +193,7 @@ export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unk
 }
 
 /** The routes of `gitBranchRequest` (both servers send these here). */
-export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider", "/worktrees", "/worktree", "/worktree-remove", "/worktree-prune", "/setup", "/setup-env"]);
+export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider", "/worktrees", "/worktree", "/worktree-remove", "/worktree-prune", "/setup", "/setup-env", "/packages"]);
 
 /** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch, issue?} and /api/git/provider {path, remote, provider}: what both servers answer. */
 export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
@@ -214,6 +214,7 @@ export async function gitBranchRequest(sub: string, method: string | undefined, 
   const setup = await import("./setup.ts");
   if (sub === "/setup") return setup.setupInfo(ctx, b.path);
   if (sub === "/setup-env") return setup.copyEnv(ctx, b.path);
+  if (sub === "/packages") return (await import("./packages.ts")).packagesInfo(ctx, b.path, b.subfolders !== false);
   return err(404, "invalid", "Not found");
 }
 /** Every route's body stays small, but the Projects panel's list (64 folders of up to 4 KB each). */

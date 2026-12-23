@@ -85,8 +85,6 @@ export interface ScanState {
   reason?: "outdated";
 }
 
-/** The diff view: nothing marked, the overlay (colours, ghosts), or the overlay plus the selection's changed lines. */
-export type DiffMode = "off" | "overlay" | "code";
 export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | "contracts" | "git" | `plugin:${string}` | "details" | "claude";
 /** A side view that brings a workspace over the main area: the Tests workspace, the Git workspace (GT1), or a plugin's `tabs` view. */
 export type SpaceView = "tests" | "contracts" | "git" | `plugin:${string}`;
@@ -113,15 +111,11 @@ export interface StackPlace {
   path: number[];
   shown?: string;
 }
-export const diffModeOf = (s: { diffOverlay: boolean; diffCode: boolean }): DiffMode => (!s.diffOverlay ? "off" : s.diffCode ? "code" : "overlay");
 
 interface ExplorerState {
   snapshot?: Snapshot;
   snapshotName?: string;
   scan?: ScanState;
-  /** The diff summary (components/ImpactModal.tsx): open, and the scan whose diff opens it once loaded. */
-  impactOpen: boolean;
-  impactFor?: string;
   index?: GraphIndex;
   /** Node ids the user put on the canvas (containers are derived from them). */
   visible: string[];
@@ -149,9 +143,7 @@ interface ExplorerState {
   settingsOpen: boolean;
   /** A section asked for when settings opened (D1: "Plugins: Manage Plugins"); `n` tells requests apart. */
   settingsSection?: { name: string; n: number };
-  /** Diff snapshots: show what changed (colours, badges, removed elements as ghosts). */
-  diffOverlay: boolean;
-  /** Diff snapshots, with the overlay on: the selected element's changed lines in a card under it. */
+  /** The diagram's Outline "Changed + diff", on diff snapshots: a changed element's tooltip shows its changed lines. */
   diffCode: boolean;
   /** Diff snapshots: the element whose code diff dialog is open (from its card, its tooltip). */
   /**
@@ -307,9 +299,7 @@ interface ExplorerState {
   setAddWithFile: (on: boolean) => void;
   setBigFile: (patch: Partial<ExplorerState["bigFile"]>) => void;
   setSettingsOpen: (open: boolean, section?: string) => void;
-  setDiffOverlay: (on: boolean) => void;
-  /** The toolbar's diff view: off, the overlay, or the overlay plus the selected element's code changes. */
-  setDiffMode: (mode: DiffMode) => void;
+  setDiffCode: (on: boolean) => void;
   /** Opens (an id) or closes (undefined) an element's code diff dialog. */
   /** Opens an element's code diff (a new history), or closes the code dialog. */
   /** The open code dialog's tab, for the element shown: its code, or its diff. */
@@ -326,9 +316,6 @@ interface ExplorerState {
   /** Diff snapshots: puts the changes on the canvas (declarations and their files, up to a limit). */
   /** A diff's changes on the canvas: up to `confirmAbove` (a notice says what's left), or `all` of them (asking first when many). */
   showChanges: (all?: boolean) => void;
-  setImpactOpen: (open: boolean) => void;
-  /** Opens the diff summary once this snapshot (a compare scan's result) is loaded. */
-  openImpactFor: (file: string) => void;
   setRoutes: (on: boolean) => void;
   setSidebarWidth: (width: number) => void;
   setTreeOpen: (open: boolean) => void;
@@ -366,11 +353,11 @@ interface ExplorerState {
   consumeFocus: () => void;
 }
 
-const KEYS = { layoutMode: "pervidere.layoutMode", excluded: "pervidere.excludedLibraries", hideAll: "pervidere.hideAllLibraries", folders: "pervidere.folders", routes: "pervidere.routes", assets: "pervidere.showAssets", animateEdges: "pervidere.animateEdges", confirmAbove: "pervidere.confirmAbove", addWithFile: "pervidere.addWithFile", bigFile: "pervidere.bigFile", diffOverlay: "pervidere.diffOverlay", diffCode: "pervidere.diffCode", sidebar: "pervidere.sidebarWidth", treeOpen: "pervidere.treeOpen", viewMode: "pervidere.viewMode", beside: "pervidere.beside", groupViews: "pervidere.groupViews", panels: "pervidere.panels", panelWidth: "pervidere.panelWidth", treeWidth: "pervidere.treeWidth", detailsOpen: "pervidere.detailsOpen", enabled: "pervidere.relationGroups", treeChangedOnly: "pervidere.treeChangedOnly", watchFiles: "pervidere.watchFiles", treePins: "pervidere.treePins" };
+const KEYS = { layoutMode: "pervidere.layoutMode", excluded: "pervidere.excludedLibraries", hideAll: "pervidere.hideAllLibraries", folders: "pervidere.folders", routes: "pervidere.routes", assets: "pervidere.showAssets", animateEdges: "pervidere.animateEdges", confirmAbove: "pervidere.confirmAbove", addWithFile: "pervidere.addWithFile", bigFile: "pervidere.bigFile", diffCode: "pervidere.diffCode", sidebar: "pervidere.sidebarWidth", treeOpen: "pervidere.treeOpen", viewMode: "pervidere.viewMode", beside: "pervidere.beside", groupViews: "pervidere.groupViews", panels: "pervidere.panels", panelWidth: "pervidere.panelWidth", treeWidth: "pervidere.treeWidth", detailsOpen: "pervidere.detailsOpen", enabled: "pervidere.relationGroups", treeChangedOnly: "pervidere.treeChangedOnly", watchFiles: "pervidere.watchFiles", treePins: "pervidere.treePins" };
 
-export const relationFilterOf = (s: Pick<ExplorerState, "enabled" | "excluded" | "hideAllLibraries" | "showAssets"> & Partial<Pick<ExplorerState, "diffOverlay">>): RelationFilter => ({
+export const relationFilterOf = (s: Pick<ExplorerState, "enabled" | "excluded" | "hideAllLibraries" | "showAssets">): RelationFilter => ({
   enabled: s.enabled,
-  libraries: { excluded: new Set(s.excluded), hideAll: s.hideAllLibraries, showAssets: s.showAssets, hideRemoved: s.diffOverlay === false },
+  libraries: { excluded: new Set(s.excluded), hideAll: s.hideAllLibraries, showAssets: s.showAssets },
 });
 
 /**
@@ -381,7 +368,7 @@ export const relationFilterOf = (s: Pick<ExplorerState, "enabled" | "excluded" |
 export function useRelationFilter(opts?: { allGroups?: boolean }): RelationFilter {
   const all = !!opts?.allGroups;
   const parts = useExplorer(
-    useShallow((s) => ({ enabled: all ? ALL_GROUPS : s.enabled, excluded: s.excluded, hideAllLibraries: s.hideAllLibraries, showAssets: s.showAssets, diffOverlay: s.diffOverlay })),
+    useShallow((s) => ({ enabled: all ? ALL_GROUPS : s.enabled, excluded: s.excluded, hideAllLibraries: s.hideAllLibraries, showAssets: s.showAssets })),
   );
   return useMemo(() => relationFilterOf(parts), [parts]);
 }
@@ -464,7 +451,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     addWithFile: readSetting(KEYS.addWithFile, true),
     bigFile: { ...BIG_FILE, ...readSetting<Partial<typeof BIG_FILE>>(KEYS.bigFile, {}) },
     settingsOpen: false,
-    diffOverlay: readSetting(KEYS.diffOverlay, true),
     diffCode: readSetting(KEYS.diffCode, false),
     // Folders and routes are nodes of their own (added from the tree / picker), not automatic
     // frames around files: both frame modes stay off (the toolbar toggles are gone).
@@ -563,7 +549,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     layoutToken: 0,
     layoutEffort: "quick",
     layoutMode: readSetting<LayoutMode>(KEYS.layoutMode, "tree"),
-    impactOpen: false,
 
     setSnapshot: (snapshot, name) => {
       // another project: the render stack starts at its biggest entry point, with nothing to go back to
@@ -592,30 +577,16 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const saved = loadDiagram(diagramKey(snapshot));
       if (saved) restore(saved);
       else if (snapshot.diff) get().showChanges();
-      // a compare scan just finished: its summary opens over the diagram
-      const openImpact = !!snapshot.diff && get().impactFor === name;
-      set({ impactOpen: openImpact, ...(openImpact ? { impactFor: undefined } : {}) });
-    },
-
-    setImpactOpen: (impactOpen) => set({ impactOpen }),
-    openImpactFor: (impactFor) => {
-      // already loaded (the structure snapshot came first): open now
-      if (get().snapshotName === impactFor && get().snapshot?.diff) set({ impactOpen: true });
-      else set({ impactFor });
     },
 
     showChanges: (everything) => {
       const s = get();
       if (!s.snapshot?.diff) return;
-      if (everything) {
-        if (!s.diffOverlay) set({ diffOverlay: true });
-        return s.requestAdd(changesToShow(s.snapshot, Number.MAX_SAFE_INTEGER), "All the changes");
-      }
+      if (everything) return s.requestAdd(changesToShow(s.snapshot, Number.MAX_SAFE_INTEGER), "All the changes");
       // up to the confirmation limit at once; past it, a notice says what's left out (the Changes
       // panel's "Show on canvas" adds the rest, asking first)
       const all = changesToShow(s.snapshot, Number.MAX_SAFE_INTEGER);
       const ids = all.length > s.confirmAbove ? changesToShow(s.snapshot, s.confirmAbove) : all;
-      if (!s.diffOverlay) set({ diffOverlay: true });
       get().addNodes(ids, { fit: true });
       if (ids.length < all.length) get().notify(`Showing ${ids.length} of ${all.length} changed elements. "Show on canvas" in the Changes panel adds the rest.`);
     },
@@ -636,8 +607,8 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const index = buildIndex(snapshot);
       const kept = s.visible.filter((id) => isKnown(snapshot, id));
       // what the edits brought: new elements in the files Claude touched, and with Claude's changes
-      // shown (a session diff, the overlay on), the ones it changed there too
-      const shownChanges = snapshot.diff?.session && s.diffOverlay ? snapshot.diff.nodes : undefined;
+      // on it (a session diff), the ones it changed there too
+      const shownChanges = snapshot.diff?.session ? snapshot.diff.nodes : undefined;
       const fresh = Object.values(snapshot.nodes)
         .filter((n) => n.kind !== "external" && changed.has(n.filePath) && (!before.nodes[n.id] || shownChanges?.[n.id] === "changed"))
         .map((n) => n.id);
@@ -937,7 +908,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (!isSpaceView(view)) get().leavePluginSpace(false);
       set({ treeView: view });
       if (!get().treeOpen) get().setTreeOpen(true);
-      if (view === "diff" && get().snapshot && isComparison(get().snapshot!) && !get().diffOverlay) get().setDiffMode("overlay");
     },
 
     setDetailsOpen: (open) => {
@@ -984,9 +954,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       set({ bigFile });
     },
 
-    setDiffOverlay: (on) => {
-      writeSetting(KEYS.diffOverlay, on);
-      redraw({ diffOverlay: on }, null);
+    setDiffCode: (diffCode) => {
+      writeSetting(KEYS.diffCode, diffCode);
+      set({ diffCode });
     },
 
     showCodeDiff: (id) => set({ codeView: id ? { stack: [{ id, diff: true }], at: 0 } : undefined }),
@@ -1012,13 +982,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (!codeView) return;
       const at = Math.min(codeView.stack.length - 1, Math.max(0, codeView.at + by));
       if (at !== codeView.at) set({ codeView: { ...codeView, at } });
-    },
-
-    setDiffMode: (mode) => {
-      const code = mode === "code";
-      writeSetting(KEYS.diffCode, code);
-      set({ diffCode: code });
-      if (get().diffOverlay !== (mode !== "off")) get().setDiffOverlay(mode !== "off");
     },
 
     setLibraryFilter: ({ excluded, hideAllLibraries }) => {

@@ -193,6 +193,11 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 .pv-crumbs__seg[data-last] { color: var(--fg); font-weight: 500; }
 .pv-crumbs__sep { vertical-align: middle; color: var(--chakra-colors-fg-disabled, var(--fg-subtle)); flex-shrink: 0; }
 .pv-crumbs__gap { flex: 1; }
+/* the diagram's Outline picker, at the row's end: as high as the row lets it, never cut; on a narrow dock the note makes room for the path */
+.pv-crumbs__pick { flex: none; margin-right: -6px; }
+[data-panel="diagram"] .pv-crumbs { container-type: inline-size; }
+@container (max-width: 480px) { .pv-crumbs__note:has(+ .pv-crumbs__pick) { display: none; } }
+.pv-crumbs__pick select { height: calc(22px * var(--pv-text-scale, 1)); }
 .pv-crumbs__note { color: var(--fg-subtle); }
 .pv-rtree__tab-open { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 2px; }
 .pv-rtree__tab-close { all: unset; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; font-size: 10px; color: var(--fg-subtle); cursor: pointer; }

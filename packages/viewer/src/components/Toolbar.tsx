@@ -24,7 +24,7 @@ export interface ToolbarProps {
  * The title bar, as an IDE's: on the left the mark, the project switcher and git; in the middle the
  * command center (quick open, ⌘P: QuickOpen.tsx); on the right Claude and the settings. The views
  * are the first tabs of every view's editor tab strip (views/ViewStrip.tsx).
- * Undo / redo are the diagram's own (its part of the status bar). A comparison adds the `DiffBar` under it.
+ * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
 export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: ToolbarProps) {
   // a quiet refresh in the background: a small note instead of the progress card

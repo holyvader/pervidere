@@ -434,7 +434,26 @@ try {
     await shot("f1-diagram");
     await idle();
     check((await page.locator('[data-ai="editing"]').count()) === 0, "F1.1 …and the mark goes when the turn ends");
-    check(await page.getByRole("region", { name: "Claude's changes" }).isVisible().catch(() => false), "F1.5 the DiffBar shows Claude's changes");
+    check((await page.getByRole("region", { name: "Claude's changes" }).count()) === 0, "F1.5 no bar over the app for Claude's changes");
+    check((await page.locator(".react-flow__node [data-change]").count()) > 0, "F1.5 …the diagram marks what changed");
+    // the diagram's Outline picker, and the same in the empty diagram's menu: the changed lines in the tooltip
+    const outline = page.locator('[data-panel="diagram"]').getByRole("combobox", { name: /^Outline/ });
+    const tip = async () => {
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(400);
+      await page.locator(".react-flow__node .pv-frame[data-change]").first().hover({ position: { x: 60, y: 20 } });
+      await page.locator(".pv-tip").waitFor({ timeout: 3000 }).catch(() => {});
+      return page.locator(".pv-tip__diff").count();
+    };
+    check((await outline.inputValue()) === "changed" && (await tip()) === 0, "F1.7 Outline: Changed → the usual tooltip");
+    await outline.selectOption("diff");
+    check((await outline.inputValue()) === "diff" && (await tip()) === 1, "F1.7 Outline: Changed + diff → the tooltip shows the changed lines");
+    await shot("f1-diff-tooltip");
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(400);
+    await page.locator(".react-flow__pane").click({ button: "right", position: { x: 12, y: 12 } });
+    await page.getByRole("menuitem", { name: "Hide diff in tooltips" }).click();
+    check((await outline.inputValue()) === "changed", "F1.7 …and the empty diagram's menu turns it off");
     check((await panel().getByRole("list", { name: "Files Claude changed" }).getByRole("listitem").count()) === 1, "F1.5 the panel lists 1 changed file");
 
     // Code: the follow opens the file after its dwell and shows the change marks

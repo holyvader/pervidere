@@ -56,7 +56,6 @@ export function DetailsPanel() {
   const multiSelected = useExplorer((s) => !s.inspectedId && s.selection.length > 1);
   const selection = useExplorer((s) => s.selection);
   const filter = useRelationFilter();
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const [copyAt, setCopyAt] = useState<{ x: number; y: number }>();
   const { select, expand, addNodes, inspect } = useExplorer.getState();
   // closing a file-tree inspection goes back to the diagram's selection (if any)
@@ -99,7 +98,7 @@ export function DetailsPanel() {
   const reads = contextsRead(snapshot, node);
   const provides = node.kind === "component" ? contextsProvided(node) : [];
   const contexts = reads.length + provides.length ? contextUses(snapshot) : undefined;
-  const change = diffOverlay ? snapshot?.diff?.nodes[node.id] : undefined;
+  const change = snapshot?.diff?.nodes[node.id];
   const kindWord = node.route ? routeCaption(node.route) : (node.kind === "type" && node.typeKind && node.typeKind !== "type" ? node.typeKind : meta.label).toLowerCase();
   const tags = [fileNote(node), node.isAsync ? "async" : undefined].filter((t): t is string => !!t);
   const renders = [...new Set((index.out.get(node.id) ?? []).filter((e) => e.kind === "renders").map((e) => e.to))];

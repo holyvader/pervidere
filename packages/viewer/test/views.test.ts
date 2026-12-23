@@ -12,7 +12,7 @@ import { badgesOf, placeHolds, renderForest, renderStack, rootHolding, type Stac
 // A fresh snapshot of the Next.js fixture (not merged: pages are modules declaring their component).
 let cached: Promise<Snapshot> | undefined;
 const load = () => (cached ??= scan(new URL("../../fixtures/next-app", import.meta.url).pathname, { cache: false, types: false, mergeSingleExport: false }));
-const filter = { excluded: new Set(DEFAULT_EXCLUDED), hideAll: false, showAssets: false, hideRemoved: false };
+const filter = { excluded: new Set(DEFAULT_EXCLUDED), hideAll: false, showAssets: false };
 const ids = (n: StackNode): string[] => [n.id, ...n.kids.flatMap(ids)];
 
 describe("render stack", () => {

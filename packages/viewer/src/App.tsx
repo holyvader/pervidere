@@ -79,11 +79,10 @@ import { CommitDialog } from "./components/git/CommitDialog.tsx";
 import { isComparison } from "./lib/diff.ts";
 import { showComparison, useCompareDialog } from "./lib/compareDialog.ts";
 import { ProjectsModal } from "./components/ProjectsModal.tsx";
-import { BranchBar, DiffBar } from "./components/DiffBar.tsx";
+import { BranchBar } from "./components/BranchBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
 import { detailsShown, useExplorer } from "./store.ts";
-import { ImpactModal } from "./components/ImpactModal.tsx";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
 import { useLite } from "./lib/claudeLite.ts";
@@ -443,7 +442,6 @@ export function App() {
     <ReactFlowProvider>
       <Flex direction="column" h="100vh" bg="shell.bg" overflow="hidden" data-shell="">
         <Toolbar list={list} onScan={() => setScanOpen(true)} onScanPath={(path) => void read(path, {})} onManageSnapshots={() => setSnapshotsOpen(true)} />
-        {snapshot?.diff && <DiffBar diff={snapshot.diff} />}
         {snapshot?.commit && !snapshot.diff && <BranchBar commit={snapshot.commit} />}
         <CoverageBar />
         {snapshot && <ServerDown />}
@@ -630,7 +628,6 @@ export function App() {
         <ChangesModal />
         <CommitDialog />
       </ErrorBoundary>
-      <ImpactModal />
       <ElementMenuHost />
       <EditPropsHost />
       <BaseCompareHost />

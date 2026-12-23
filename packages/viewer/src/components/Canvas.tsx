@@ -124,7 +124,6 @@ export function Canvas() {
   const selection = useExplorer((s) => s.selection);
   const focusId = useExplorer((s) => s.focusId);
   const fitIds = useExplorer((s) => s.fitIds);
-  const diffOverlay = useExplorer((s) => s.diffOverlay);
   const { select, consumeFocus, applyLayout } = useExplorer.getState();
   const flow = useReactFlow();
   // its panel opened again (design: side panels): the whole diagram in view
@@ -259,7 +258,7 @@ export function Canvas() {
 
   const filter = useRelationFilter();
   // diff snapshots, overlay on: what changed is marked
-  const showDiff = !!snapshot?.diff && diffOverlay;
+  const showDiff = !!snapshot?.diff;
   const bigFile = useExplorer((s) => s.bigFile);
   // review comments belong to the comparison shown (the All changes window's), not the project
   const reviewKey = useReview((s) => s.key);

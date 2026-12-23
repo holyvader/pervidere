@@ -15,6 +15,7 @@ on:
       - packages/desktop/update.cjs
       - packages/desktop/e2e/update.ts
       - packages/scanner/src/appUpdate.ts
+      - packages/scanner/src/keychainHandover.ts
       - packages/server/build.ts
 
 permissions:
@@ -88,5 +89,5 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
-          printf '\nThe app is not signed by Apple: on a first install, right-click Pervidere and choose Open.\n' >> notes.md
+          printf '\nThe app is not signed by Apple. If macOS blocks a first install, choose Open Anyway in System Settings, Privacy & Security.\n' >> notes.md
           gh release create "desktop-v$VERSION" out/*.zip out/*.dmg --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest

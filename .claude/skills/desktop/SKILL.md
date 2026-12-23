@@ -221,6 +221,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - Releases: `.github/workflows/release.yml` builds the macOS app (Apple silicon) for every new `version` on main and
   publishes `desktop-v<version>` with the `.dmg` (first installs) and the `.zip` (updates). Never by hand: the app
   needs the zip's exact name (`archiveName`).
+- **Keychain prompts** (`scanner/src/keychainHandover.ts`): with an ad-hoc signature every build is another program to the
+  Keychain, so the packaged app re-saves each item it reads as its own (`<data>/keychain-owner.json`), and when quitting for an
+  update main.cjs writes `hand-over` to the sidecar, which pipes the values to the staged build's `--import-secrets`.
+  Checked on a real keychain by e2e/update.ts in CI.
 - **Updates** (Settings › Updates; Bart 2026-12-23: no paid Apple account, so not Electron's autoUpdater, which needs a
   Developer ID): the sidecar gets `--app <bundle> --app-version <v>` from a packaged macOS app only and runs
   `scanner/src/appUpdate.ts` (`/api/app-update`, + `/check|download|cancel|install`; the Vite plugin answers `supported: false`):

@@ -4,6 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { AGENT_ENGINES, type AgentEngine } from "@pervidere/schema";
 import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
+import type { KeychainOwner } from "./keychainHandover.ts";
 import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
 import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@pervidere/schema/plugins";
 
@@ -678,8 +679,8 @@ export interface PluginsApiCtx extends PluginsCtx {
 }
 
 /** What both servers build once: the keychain, the network (real, or the fake world with PERVIDERE_FAKE_NET=1). */
-export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string): PluginsApiCtx {
-  const store = selectStore(env);
+export function pluginsContext(dir: string, dataDir: string, env: Record<string, string | undefined> = process.env, builtinDir?: string, owner?: KeychainOwner): PluginsApiCtx {
+  const store = selectStore(env, undefined, owner);
   const fake = fakeNetOn(env) ? fakeNet() : undefined;
   const test = { ...(fake ? { net: true as const } : {}), ...(store.backend === "fake" ? { keychain: true as const } : {}) };
   return { dir, ...(builtinDir ? { builtinDir } : {}), secrets: new PluginSecrets(store, dataDir), net: fake?.deps ?? { resolve: realResolve, transport: realTransport() }, limiter: new NetLimiter(), mediaLimiter: new NetLimiter(Date.now, MEDIA), fakeLog: fake?.log, ...(Object.keys(test).length ? { test } : {}) };

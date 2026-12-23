@@ -5,8 +5,8 @@ import { DEFAULT_LIMIT, WHATS_NEW_KEY, WHATS_NEW_LIMIT_KEY } from "./whatsNew.ts
 import { WHAT_CHANGED_CHIP_KEY, WHAT_CHANGED_KEY, WHAT_CHANGED_OUTSIDE_KEY, WHAT_CHANGED_TARGET_KEY } from "./syncKeys.ts";
 
 /*
- * Settings › Updates, shared live by the section, the dialogs' "Show after…" boxes and the status
- * bar chip (each write goes to its `pervidere.*` key at once).
+ * Settings › Updates and What's new's part of Settings › Welcome, shared live by the sections, the
+ * Welcome tab, What changed's "Show after…" box and the status bar chip (each write goes to its `pervidere.*` key at once).
  */
 
 export interface UpdatesSettings {

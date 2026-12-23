@@ -4,7 +4,8 @@
  * (its dependencies are folders, its dev script a tiny server: no network). Steps: a project known
  * from before opens without Welcome and with the Diagram closed; New worktree… opens it on Welcome;
  * the right-click menus (tab, page, step, file: mouse and ⇧F10); Do all three; a file takes its
- * place and the tab brings it back; close, Help: Welcome, the setting; then the Diagram: empty with
+ * place and the tab brings it back; close, Help: Welcome, Settings › Welcome; What's new (its row, menus,
+ * Help, after an update); then the Diagram: empty with
  * its hints, Add elements… from the button and from right-click, and empty again after a reload.
  * Stops the server it started (its process group). KEEP=1 leaves server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun run e2e:welcome [outDir]   (in packages/viewer)
@@ -147,7 +148,7 @@ try {
   await shot("4-tab-menu");
   await closeMenu();
   m = await menuOf(welcome, "mouse", { x: 20, y: 20 });
-  check(has(m, "Check again what is missing", "Settings…"), "the page's menu", m);
+  check(has(m, "Check again what is missing", "Welcome settings…"), "the page's menu", m);
   await closeMenu();
   m = await menuOf(step("install"));
   check(has(m, "Install", "Run in the Terminal", "Skip this step", "Copy the command"), "a step's menu", m);
@@ -198,16 +199,100 @@ try {
   // ── the setting ──────────────────────────────────────────────────────────────────────────────
   await page.keyboard.press("Control+,");
   const settings = page.getByRole("dialog");
-  await settings.getByRole("button", { name: "Project", exact: true }).first().click().catch(() => settings.getByText("Project", { exact: true }).first().click());
-  await settings.getByText("Open the Welcome tab", { exact: true }).first().waitFor({ timeout: 5000 });
-  m = await menuOf(settings.getByText("Open the Welcome tab", { exact: true }).first());
-  check(has(m, "Reset to default", "Copy setting name"), "the setting's menu", m);
+  await settings.getByRole("button", { name: "Welcome", exact: true }).first().click();
+  const afterUpdates = settings.locator('[data-setting="welcome-update"]');
+  await afterUpdates.waitFor({ timeout: 5000 });
+  m = await menuOf(afterUpdates);
+  check(has(m, "Show What's new", "Reset to default", "Copy setting name"), "the setting's menu", m);
   await closeMenu();
   await shot("6-setting");
-  await settings.getByRole("button", { name: "Show now" }).click();
+  await settings.getByRole("switch", { name: "Every time a project opens" }).or(settings.getByRole("checkbox", { name: "Every time a project opens" })).first().press("Space");
+  await settings.locator('[data-setting="welcome-now"]').getByRole("button", { name: "Show now" }).click();
   await welcome.waitFor({ timeout: 5000 });
-  check(true, "Settings: Show now");
+  const footer = welcome.locator("[data-welcome-opens]");
+  check((await footer.innerText()).includes("Every time, after updates"), "Settings: Show now, and the footer says what was switched on", await footer.innerText());
+  await footer.click();
+  await menu.getByRole("menuitem", { name: "Every time a project opens" }).click();
+  check((await footer.innerText()).includes("For new checkouts, after updates"), "the footer's menu switches it off again", await footer.innerText());
+
+  // ── What's new ───────────────────────────────────────────────────────────────────────────────
+  await welcome.getByRole("button", { name: /^What's new in Pervidere/ }).click();
+  const news = page.locator('[data-testid="whats-new"]');
+  const change = news.locator("[data-whats-new-row] button").first();
+  await change.waitFor({ timeout: 5000 });
+  check((await welcome.locator("h1").innerText()) === "What's new in Pervidere", "its row under Look around shows What's new");
+  m = await menuOf(change);
+  check(has(m, "Show details", "Copy", "Ask Claude about this change"), "a change's menu", m);
+  await closeMenu();
+  m = await menuOf(news.getByRole("heading", { name: "Changes" }), "mouse");
+  check(has(m, "Expand all", "Show commits instead", "Copy all entries", "Welcome settings…", "Don't open after updates"), "the section's menu", m);
+  await closeMenu();
+  m = await menuOf(change, "keyboard");
+  check(has(m, "Show details"), "a change's menu from the keyboard (⇧F10)", m);
+  await closeMenu();
   await tab.getByRole("button", { name: "Close Welcome" }).click();
+  await palette("Help: Welcome");
+  await welcome.waitFor({ timeout: 5000 });
+  check((await news.count()) === 0, "closed and opened again: What's new is one row");
+  await tab.getByRole("button", { name: "Close Welcome" }).click();
+  await palette("Help: What's New");
+  await news.waitFor({ timeout: 5000 });
+  check(true, "Help: What's New opens it");
+  await tab.getByRole("button", { name: "Close Welcome" }).click();
+
+  // the app was updated since the last start: a browser that isn't a test's, with an older version last seen
+  const updated = async (open: () => Promise<unknown>, shotName: string) => {
+    await page.evaluate(() => sessionStorage.setItem("pv-e2e-updated", "1"));
+    await open();
+    await news.waitFor({ timeout: 20000 });
+    await welcome.getByText("Checking what is missing…").waitFor({ state: "hidden", timeout: 10000 });
+    await page.waitForTimeout(800);
+    await shot(shotName);
+  };
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("pv-e2e-updated")) return;
+    sessionStorage.removeItem("pv-e2e-updated");
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+    localStorage.setItem("pervidere.lastSeenVersion", JSON.stringify("0.8.21"));
+  });
+  await updated(() => page.reload(), "11-updated");
+  const after = await welcome.innerText();
+  check(after.includes("Pervidere was updated") && after.includes("0.8.21 to") && (await news.locator("[data-whats-new-row]").count()) === 5, "after an update Welcome opens with What's new", after.slice(0, 300));
+  check((await news.locator("[data-whats-new-row] button").first().getAttribute("aria-expanded")) === "true", "its first change is unfolded");
+  await news.getByRole("button", { name: /^Show all \d+/ }).click();
+  check((await news.locator("[data-whats-new-row]").count()) > 5, "Show all");
+  await welcome.getByRole("button", { name: /^Welcome for/ }).click();
+  await step("install").waitFor({ timeout: 10000 }).catch(() => {});
+  check((await news.count()) === 0 && (await step("install").count()) === 1, "Welcome for the project: its own page");
+  await page.reload();
+  await page.getByRole("tab", { name: /^Explorer/ }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+  check((await news.count()) === 0, "once per version");
+  if (await tab.isVisible()) await tab.getByRole("button", { name: "Close Welcome" }).click();
+
+  // the same in a checkout that is new
+  await page.evaluate(() => localStorage.setItem("pervidere.knownCheckouts", "[]"));
+  await updated(() => page.reload(), "12-updated-new-checkout");
+  const both = await welcome.innerText();
+  check(both.includes("Get it running") && both.indexOf("What's new in Pervidere") > both.indexOf("Get it running") && (await news.locator("[data-whats-new-row]").count()) === 3, "a new checkout keeps its setup first, three changes under it", both.slice(0, 400));
+  await tab.getByRole("button", { name: "Close Welcome" }).click();
+
+  // no project open
+  const pv = (fn: string) => page.evaluate(fn);
+  await pv("window.__pvSnap = __pv.getState().snapshot; __pv.setState({ snapshot: undefined })");
+  await page.locator("[data-no-project]").waitFor({ timeout: 5000 });
+  check((await news.count()) === 0, "no project open: nothing new to read");
+  // the palette needs a project; the desktop app's Help menu runs this
+  await pv("import('/src/lib/welcome.ts').then((m) => m.openWhatsNew())");
+  await news.waitFor({ timeout: 5000 });
+  m = await menuOf(news.getByRole("heading", { name: "What's new in Pervidere" }));
+  check(has(m, "Expand all", "Welcome settings…"), "Help: What's New on the page with no project, and its menu", m);
+  await closeMenu();
+  await shot("13-no-project");
+  await news.getByRole("button", { name: "Hide" }).click();
+  check((await news.count()) === 0, "Hide");
+  await pv("__pv.setState({ snapshot: window.__pvSnap })");
+  await page.waitForTimeout(500);
 
   // ── the Diagram ──────────────────────────────────────────────────────────────────────────────
   await page.evaluate(() => (window as unknown as { __pv: { getState: () => { setPanel: (p: string, on: boolean) => void } } }).__pv.getState().setPanel("preview", false));
@@ -230,7 +315,8 @@ try {
   check(await add.isVisible(), "Escape closed the menu, not Add elements");
   await shot("8-add-elements");
   await add.getByRole("button", { name: /^Add \d+/ }).click();
-  await page.waitForTimeout(800);
+  for (let i = 0; i < 40 && !(await cards()); i++) await page.waitForTimeout(200);
+  await page.waitForTimeout(400);
   const added = await cards();
   check(added > 0, "Add elements puts them on the diagram", added);
   await shot("9-added");

@@ -4,7 +4,7 @@ import type { BranchIssue } from "@pervidere/schema/plugins";
 import { openCodeToSide, openPlainFile, useCodeEditor, closeAllTabs } from "../../lib/codeEditor.ts";
 import { newTerminal, typeInto, useTerminals } from "../../lib/terminal.ts";
 import { MOD } from "../../lib/views.tsx";
-import { closeWelcome, setWelcomeWhen, WELCOME_OPTIONS, type WelcomeWhen } from "../../lib/welcome.ts";
+import { closeWelcome, setWelcomeOpens, WELCOME_OPTIONS, type WelcomeOpens } from "../../lib/welcome.ts";
 import type { Step } from "../../lib/welcomeSteps.ts";
 import { useExplorer } from "../../store.ts";
 import { copySubmenu, copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
@@ -16,20 +16,26 @@ import { askClaudePath } from "../menus/fileTreeMenu.tsx";
 
 const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
 
-export const openProjectSettings = () => useExplorer.getState().setSettingsOpen(true, "Project");
+export const openWelcomeSettings = () => useExplorer.getState().setSettingsOpen(true, "Welcome");
+const settingsItem = () => item("settings", "Welcome settings…", later(openWelcomeSettings), { icon: <IconSettings size={I} /> });
+
+/** What opens the tab by itself, ticked: a click switches one. */
+const opensItems = (opens: WelcomeOpens) => WELCOME_OPTIONS.map((w) => item(`opens:${w.value}`, w.label, () => setWelcomeOpens(w.value, !opens[w.value]), { icon: opens[w.value] ? <IconCheck size={I} /> : undefined }));
+/** The footer's "Open this tab". */
+export const opensEntries = (opens: WelcomeOpens): MenuEntry[] => groups(opensItems(opens), [settingsItem()]);
 
 /** The tab, and the page's empty area. */
-export function welcomeTabEntries(o: { when: WelcomeWhen; files: number; check: () => void }): MenuEntry[] {
+export function welcomeTabEntries(o: { opens: WelcomeOpens; files: number; check: () => void }): MenuEntry[] {
   return groups(
     [item("check", "Check again what is missing", o.check, { icon: <IconRescan size={I} /> })],
     [
       {
         type: "submenu",
-        value: "when",
+        value: "opens",
         label: "Open this tab",
-        entries: WELCOME_OPTIONS.map((w) => item(`when:${w.value}`, w.label, () => setWelcomeWhen(w.value), { icon: w.value === o.when ? <IconCheck size={I} /> : undefined })),
+        entries: opensItems(o.opens),
       },
-      item("settings", "Settings…", later(openProjectSettings), { icon: <IconSettings size={I} />, hint: `${MOD},` }),
+      settingsItem(),
     ],
     [
       item("close", "Close", () => closeWelcome(), { icon: <IconClose size={I} />, hint: `${MOD}W` }),

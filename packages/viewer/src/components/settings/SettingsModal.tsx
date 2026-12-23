@@ -50,9 +50,9 @@ import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.
 import { PluginsSettings } from "./PluginsSettings.tsx";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
 import { openAppUpdate, useAppUpdate } from "../../lib/appUpdate.ts";
-import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
+import { DEFAULT_LIMIT, setWhatsNewSource, useWhatsNew, WHATS_NEW_SOURCES, type WhatsNewSource } from "../../lib/whatsNew.ts";
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
-import { canWelcome, openWelcome, setWelcomeWhen, useWelcome, WELCOME_OPTIONS, type WelcomeWhen } from "../../lib/welcome.ts";
+import { canWelcome, canWhatsNew, openWhatsNew, setWelcomeOpens, showWelcome, useWelcomeOpens, WELCOME_OPTIONS } from "../../lib/welcome.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
 import { openMenu } from "../menus/menuHost.ts";
 import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
@@ -63,7 +63,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "Plugins", "Updates", "Debug"] as const;
+const SECTIONS = ["Appearance", "Welcome", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "Plugins", "Updates", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -73,6 +73,8 @@ type Section = (typeof SECTIONS)[number];
 interface Setting {
   id: string;
   section: Section;
+  /** A heading over the rows that share it. */
+  group?: string;
   label: string;
   hint?: string;
   keywords?: string;
@@ -242,10 +244,11 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const bigFile = useExplorer((s) => s.bigFile);
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
-  const welcomeWhen = useWelcome((s) => s.when);
+  const welcomeOpens = useWelcomeOpens();
+  const newsSource = useWhatsNew((s) => s.source);
   const showWelcomeNow = () => {
     useExplorer.getState().setSettingsOpen(false);
-    openWelcome();
+    showWelcome();
   };
   const [cloneParent, setCloneParent] = usePersistentState(CLONE_PARENT_KEY, "");
   const [ticketLinks, setTicketLinks] = useState(() => readSetting(TICKET_LINKS_KEY, ""));
@@ -280,7 +283,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const showUpdate = { label: "Check for updates now", run: () => (setSettingsOpen(false), openAppUpdate()) };
   const lastSync = useSyncNews((s) => s.record);
   const updatesMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open });
-  const showWhatsNew = { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
+  const welcomeMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open }, "Welcome");
+  const showWhatsNew = !canWhatsNew() ? undefined : { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
   const showLastSync = lastSync ? { label: "Show the last sync", run: () => (setSettingsOpen(false), void openSyncNews()) } : undefined;
   const aiSettings = (): Setting[] => [
     ...(aiRoot
@@ -427,23 +431,48 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       keywords: "palette colors kinds canvas follow theme",
       control: <Select value={palette} onValueChange={(v) => setDiagramPalette(v as DiagramPaletteId)} options={DIAGRAM_PALETTES} width="130px" size="xs" label="Diagram colours" />,
     },
+    ...WELCOME_OPTIONS.map((w) => ({
+      id: `welcome-${w.value}`,
+      section: "Welcome" as const,
+      group: "Open the Welcome tab by itself",
+      label: w.label,
+      hint: w.hint,
+      keywords: "welcome start tab new checkout worktree clone open startup what's new changelog release notes update version news",
+      switch: { checked: welcomeOpens[w.value], onChange: (on: boolean) => setWelcomeOpens(w.value, on) },
+      menu: welcomeMenu(w.label, welcomeOpens[w.value] === (w.value !== "every") ? undefined : () => setWelcomeOpens(w.value, w.value !== "every"), w.value === "update" ? showWhatsNew : canWelcome() ? { label: "Open Welcome now", run: showWelcomeNow } : undefined),
+    })),
     {
-      id: "welcome",
-      section: "Project",
-      label: "Open the Welcome tab",
-      hint: "When a project opens. A new checkout is a clone, a worktree or a folder you open here for the first time",
-      keywords: "welcome start tab new checkout worktree clone open startup",
-      control: <Select size="xs" width="210px" label="Open the Welcome tab" value={welcomeWhen} onValueChange={(v) => setWelcomeWhen(v as WelcomeWhen)} options={WELCOME_OPTIONS} />,
-      menu: () => updatesSettingEntries("Open the Welcome tab", { reset: welcomeWhen === "new" ? undefined : () => setWelcomeWhen("new"), open: canWelcome() ? { label: "Open Welcome now", run: showWelcomeNow } : undefined }, "Project"),
+      id: "whats-new-source",
+      section: "Welcome",
+      group: "What's new",
+      label: "Show",
+      hint: "Changelog entries are written for you, commits are the raw list",
+      keywords: "what's new changelog commits source",
+      control: <SegmentedControl label="What's new shows" value={newsSource} onValueChange={(v) => setWhatsNewSource(v as WhatsNewSource)} options={WHATS_NEW_SOURCES} />,
+      menu: welcomeMenu("Show", newsSource === "changelog" ? undefined : () => setWhatsNewSource("changelog"), showWhatsNew),
+    },
+    {
+      id: "whats-new-limit",
+      section: "Welcome",
+      group: "What's new",
+      label: "Entries shown",
+      hint: "The newest ones; Show all lists the rest",
+      keywords: "what's new limit count entries changelog",
+      control: <NumberSetting label="Entries shown" value={updates.limit} min={1} onChange={(n) => setUpdatesSetting("limit", n)} />,
+      menu: welcomeMenu("Entries shown", updates.limit === DEFAULT_LIMIT ? undefined : () => setUpdatesSetting("limit", DEFAULT_LIMIT), showWhatsNew),
     },
     {
       id: "welcome-now",
-      section: "Project",
-      label: "Open Welcome now",
-      hint: "For the project on screen (also Help › Welcome)",
-      keywords: "welcome start setup",
+      section: "Welcome",
+      group: "Now",
+      label: "Open Welcome",
+      hint: "For the project on screen. Also Help › Welcome and Help › What's New",
+      keywords: "welcome start setup what's new show now",
       control: <Button size="xs" variant="outline" disabled={!canWelcome()} onClick={showWelcomeNow}>Show now</Button>,
-      menu: () => [{ type: "item", value: "show", label: "Show now", disabled: !canWelcome(), onSelect: showWelcomeNow }],
+      menu: () => [
+        { type: "item", value: "show", label: "Show now", disabled: !canWelcome(), onSelect: showWelcomeNow },
+        ...(showWhatsNew ? [{ type: "item" as const, value: "whats-new", label: showWhatsNew.label, onSelect: showWhatsNew.run }] : []),
+      ],
     },
     {
       id: "watch",
@@ -503,37 +532,6 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           },
         ]
       : []),
-    {
-      id: "whats-new",
-      section: "Updates",
-      label: "Show What's new after the app updates",
-      hint: "Once per new version, on the first launch: the changelog's entries since your last version",
-      keywords: "welcome changelog release notes update version news",
-      switch: { checked: updates.whatsNew, onChange: (on: boolean) => setUpdatesSetting("whatsNew", on) },
-      menu: updatesMenu("Show What's new after the app updates", updates.whatsNew ? undefined : () => setUpdatesSetting("whatsNew", true), showWhatsNew),
-    },
-    {
-      id: "whats-new-limit",
-      section: "Updates",
-      label: "Entries shown",
-      hint: "The newest ones; Show all lists the rest",
-      keywords: "what's new limit count entries changelog",
-      control: <NumberSetting label="Entries shown" value={updates.limit} min={1} onChange={(n) => setUpdatesSetting("limit", n)} />,
-      menu: updatesMenu("Entries shown", updates.limit === DEFAULT_LIMIT ? undefined : () => setUpdatesSetting("limit", DEFAULT_LIMIT), showWhatsNew),
-    },
-    {
-      id: "whats-new-open",
-      section: "Updates",
-      label: "Open What's new",
-      hint: "This version's changes again (also Help: What's New in the palette)",
-      keywords: "what's new changelog show now release notes",
-      control: (
-        <Button size="2xs" variant="outline" rounded="l2" onClick={showWhatsNew.run}>
-          Show now
-        </Button>
-      ),
-      menu: updatesMenu("Open What's new", undefined, showWhatsNew),
-    },
     {
       id: "what-changed",
       section: "Updates",
@@ -896,8 +894,13 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
               <Text textStyle="panelLabel" color="fg.subtle" px="5" pt="1" pb="2">
                 {x}
               </Text>
-              {rows.map((s) => (
+              {rows.map((s, n) => (
                 <Fragment key={s.id}>
+                  {s.group && s.group !== rows[n - 1]?.group && (
+                    <Text as="h3" fontSize={textPx(12)} fontWeight="semibold" color="fg.muted" px="5" pt={n ? "3" : "0"}>
+                      {s.group}
+                    </Text>
+                  )}
                   {s.switch ? (
                     <Box py="2" data-setting={s.id} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
                       <SwitchField

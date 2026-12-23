@@ -6,12 +6,14 @@ import { useOpenProjects, workspaceLabels } from "./openProjects.ts";
 import { INSTALL, scriptRun, type StepId, type Step, stepsOf } from "./welcomeSteps.ts";
 import { useScripts } from "./scripts.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { setUpdatesSetting, useUpdatesSettings } from "./updatesSettings.ts";
+import { readWhatsNew, useWhatsNew } from "./whatsNew.ts";
 import { isAway } from "./workspace.ts";
 
 /*
  * The Welcome tab (Bart, 2026-12-23): first in the editor's strip, open by itself only for a new
- * checkout, a clone, a worktree or a folder the app opens for the first time (Settings › Project:
- * every project, or never). It says what the checkout needs before it runs (scanner/src/setup.ts) and
+ * checkout, a clone, a worktree or a folder the app opens for the first time, and once after the app
+ * updates, with What's new at its top (Settings › Welcome: each on its own, or every project). It says what the checkout needs before it runs (scanner/src/setup.ts) and
  * where to start; nothing runs until a button is pressed.
  *
  * It isn't a file, so it isn't one of `useCodeEditor`'s tabs: it's kept here per project, and gives
@@ -23,11 +25,24 @@ export const WELCOME_KEY = "pervidere.welcome";
 export const KNOWN_KEY = "pervidere.knownCheckouts";
 const TABS_KEY = "pervidere.welcomeTabs";
 const KNOWN_MAX = 2000;
-export const WELCOME_OPTIONS: { value: WelcomeWhen; label: string }[] = [
-  { value: "new", label: "For new checkouts" },
-  { value: "every", label: "Every time a project opens" },
-  { value: "never", label: "Never" },
+/** What opens the tab by itself, each on or off (`every` covers new checkouts too). */
+export interface WelcomeOpens {
+  new: boolean;
+  update: boolean;
+  every: boolean;
+}
+export const WELCOME_OPTIONS: { value: keyof WelcomeOpens; label: string; hint: string }[] = [
+  { value: "new", label: "For new checkouts", hint: "A clone, a worktree or a folder you open here for the first time" },
+  { value: "update", label: "After the app updates", hint: "Once per version, with what's new at the top" },
+  { value: "every", label: "Every time a project opens", hint: "Also for projects you already know" },
 ];
+export const welcomeOpensOf = (when: WelcomeWhen, update: boolean): WelcomeOpens => ({ new: when !== "never", update, every: when === "every" });
+/** What the tab's footer says. */
+export function opensLabel(o: WelcomeOpens): string {
+  if (o.every) return o.update ? "Every time, after updates" : "Every time a project opens";
+  if (o.new) return o.update ? "For new checkouts, after updates" : "For new checkouts";
+  return o.update ? "After the app updates" : "Only when you ask";
+}
 const readWhen = (): WelcomeWhen => {
   const v = readSetting<string>(WELCOME_KEY, "new");
   return v === "every" || v === "never" ? v : "new";
@@ -58,9 +73,15 @@ export const useWelcome = create<WelcomeState>(() => ({ when: readWhen(), tabs: 
 // a tab left open is there after a reload, as a file's is
 useWelcome.subscribe((s, p) => s.tabs !== p.tabs && writeSetting(TABS_KEY, Object.keys(s.tabs).length ? s.tabs : undefined));
 
-export function setWelcomeWhen(when: WelcomeWhen) {
+function setWelcomeWhen(when: WelcomeWhen) {
   writeSetting(WELCOME_KEY, when === "new" ? undefined : when);
   useWelcome.setState({ when });
+}
+export const useWelcomeOpens = (): WelcomeOpens => welcomeOpensOf(useWelcome((s) => s.when), useUpdatesSettings((s) => s.whatsNew));
+export function setWelcomeOpens(key: keyof WelcomeOpens, on: boolean) {
+  if (key === "update") setUpdatesSetting("whatsNew", on);
+  else if (key === "every") setWelcomeWhen(on ? "every" : "new");
+  else setWelcomeWhen(on ? "new" : "never");
 }
 
 // ── Which projects are new ────────────────────────────────────────────────────────────────────────
@@ -100,7 +121,11 @@ function projectShown(root: string) {
   // a Claude thread's own copy isn't a checkout you made
   if (workspaceLabels.of(root)) return;
   if (isNew) useWelcome.setState((s) => ({ fresh: { ...s.fresh, [root]: s.fresh[root] ?? "new" } }));
-  if (opensWelcome(useWelcome.getState().when, isNew, !first)) openWelcome(root);
+  // after an update: the first project shown, once
+  const { fresh, offered } = useWhatsNew.getState();
+  const news = fresh && !offered;
+  if (news) useWhatsNew.setState({ offered: true });
+  if (news || opensWelcome(useWelcome.getState().when, isNew, !first)) openWelcome(root);
   else if (useWelcome.getState().tabs[root] && !useWelcome.getState().setup[root]) void checkSetup(root);
 }
 
@@ -116,7 +141,7 @@ const setTab = (root: string, tab: { shown: boolean } | undefined) =>
     return { tabs: tab ? { ...rest, [root]: tab } : rest };
   });
 
-/** Opens the tab (or shows it): a new checkout, Help › Welcome, the palette, Settings' Show now. */
+/** Opens the tab, or shows it as it was. */
 export function openWelcome(root = rootNow()) {
   if (!root) return;
   setTab(root, { shown: true });
@@ -130,8 +155,28 @@ export function openWelcome(root = rootNow()) {
 }
 export const canWelcome = () => !!rootNow();
 export function closeWelcome(root = rootNow()) {
-  if (root && useWelcome.getState().tabs[root]) setTab(root, undefined);
+  if (!root || !useWelcome.getState().tabs[root]) return;
+  const news = useWhatsNew.getState();
+  if (news.fresh || news.asked === root) readWhatsNew();
+  setTab(root, undefined);
 }
+/** What's new is what the tab is about: asked for, or the app was updated and there's nothing to set up first. */
+export const newsFirst = (news: { fresh: boolean; asked?: string }, root: string, newCheckout: boolean): boolean => news.asked === root || (news.fresh && !newCheckout);
+/** Help › Welcome, the palette, Settings' Show now: the checkout's own page, not What's new. */
+export function showWelcome(root = rootNow()) {
+  if (!root) return;
+  if (newsFirst(useWhatsNew.getState(), root, !!useWelcome.getState().fresh[root])) readWhatsNew();
+  openWelcome(root);
+}
+/** Help › What's New: on the project's Welcome tab, or on the page with no project open. */
+export function openWhatsNew() {
+  const root = rootNow();
+  if (!canWhatsNew()) return;
+  useWhatsNew.setState({ asked: root ?? "" });
+  openWelcome(root);
+}
+/** Not over a comparison or a commit: those show no Welcome. */
+export const canWhatsNew = () => !useExplorer.getState().snapshot || canWelcome();
 /** The left group shows a file now: the tab stays, behind it. */
 export function leaveWelcome(root = rootNow()) {
   if (root && useWelcome.getState().tabs[root]?.shown) setTab(root, { shown: false });

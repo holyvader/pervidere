@@ -9,11 +9,12 @@
 .pv-welcome__meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: calc(13px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
 .pv-welcome__fact { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .pv-welcome__fact > svg { flex-shrink: 0; }
-.pv-welcome code { font: 0.94em var(--chakra-fonts-mono); }
+.pv-welcome code, .pv-news code { font: 0.94em var(--chakra-fonts-mono); }
 .pv-welcome__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.pv-welcome__cols--news { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
 .pv-welcome__col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 .pv-welcome__title { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: 8px; }
-.pv-welcome h2 { margin: 0; font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-welcome h2, .pv-news h2 { margin: 0; font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
 .pv-welcome__card { overflow: hidden; background: var(--chakra-colors-bg-canvas); border: 1px solid var(--chakra-colors-border); }
 .pv-welcome__card > * + * { border-top: 1px solid var(--chakra-colors-border); }
 .pv-welcome__note { margin: 0; padding: 14px; color: var(--chakra-colors-fg-muted); }
@@ -40,5 +41,12 @@
 
 .pv-welcome__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--chakra-colors-border); font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
 .pv-welcome__again { margin-left: auto; }
+
+.pv-news { outline: none; font-size: calc(13.5px * var(--pv-text-scale, 1)); line-height: 1.4; color: var(--chakra-colors-fg); }
+.pv-news:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 4px; }
+.pv-news__tools { display: flex; align-items: center; gap: 8px; }
+.pv-news__list { list-style: none; margin: 0; padding: 0; }
+.pv-news__list > li + li { border-top: 1px solid var(--chakra-colors-border); }
+.pv-news__more { display: block; width: 100%; padding: 9px 14px; text-align: center; font-weight: 500; }
 
 @container (max-width: 760px) { .pv-welcome__cols { grid-template-columns: minmax(0, 1fr); } }

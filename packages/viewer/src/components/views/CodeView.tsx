@@ -76,7 +76,7 @@ import "./codeView.css";
 import { ViewStrip } from "./ViewStrip.tsx";
 import { Watermark } from "./Watermark.tsx";
 import { showSideView } from "../../lib/sideViews.ts";
-import { checkSetup, closeWelcome, openWelcome, useWelcome, welcomeIn } from "../../lib/welcome.ts";
+import { checkSetup, closeWelcome, openWelcome, useWelcome, useWelcomeOpens, welcomeIn } from "../../lib/welcome.ts";
 import { isAway } from "../../lib/workspace.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { WelcomeView } from "../welcome/WelcomeView.tsx";
@@ -428,7 +428,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
 
 /** The Welcome tab, before the files' (lib/welcome.ts). */
 function WelcomeTab({ root, shown, files, here }: { root: string; shown: boolean; files: number; here: () => void }) {
-  const when = useWelcome((s) => s.when);
+  const opens = useWelcomeOpens();
   return (
     <div
       role="tab"
@@ -436,7 +436,7 @@ function WelcomeTab({ root, shown, files, here }: { root: string; shown: boolean
       className="pv-rtree__tab"
       data-welcome-tab=""
       onAuxClick={(e) => e.button === 1 && (e.preventDefault(), closeWelcome(root))}
-      onContextMenu={(e) => (here(), openMenu(e, () => welcomeTabEntries({ when, files, check: () => void checkSetup(root) }), "Welcome"))}
+      onContextMenu={(e) => (here(), openMenu(e, () => welcomeTabEntries({ opens, files, check: () => void checkSetup(root) }), "Welcome"))}
     >
       <button type="button" className="pv-rtree__tab-open" title="Welcome: what this checkout needs and where to start" onClick={() => openWelcome(root)}>
         <span aria-hidden style={{ display: "inline-flex" }}><BrandMark size={16} /></span>

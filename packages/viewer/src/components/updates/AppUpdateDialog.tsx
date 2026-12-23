@@ -5,7 +5,7 @@ import { cancelAppUpdate, checkForUpdate, closeAppUpdate, installAppUpdate, open
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { appUpdateEntries } from "./updatesMenus.tsx";
-import { ChangeRow } from "./WhatsNewDialog.tsx";
+import { ChangeRow } from "./ChangeRow.tsx";
 
 /*
  * The desktop app's update (lib/appUpdate.ts): the status bar chip and the dialog with what the new
@@ -115,7 +115,7 @@ export function AppUpdateDialog() {
         {items.length > 0 ? (
           <Box as="ul" listStyleType="none" m="0" p="0" maxH="45vh" overflowY="auto" aria-label="Changes">
             {items.map((x) => (
-              <ChangeRow key={x.key} item={x} expanded={!!expanded[x.key]} onToggle={() => setExpanded((e) => ({ ...e, [x.key]: !e[x.key] }))} onSettings={openSettings} />
+              <ChangeRow key={x.key} item={x} expanded={!!expanded[x.key]} onToggle={() => setExpanded((e) => ({ ...e, [x.key]: !e[x.key] }))} />
             ))}
           </Box>
         ) : (

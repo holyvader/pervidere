@@ -1,6 +1,6 @@
-import { Button, Link, Select, Spinner } from "@pervidere/design-system";
+import { Button, Link, Spinner } from "@pervidere/design-system";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconBranch, IconCheck, IconCommit, IconFile, IconFolder, IconFolderTree, IconPlay, IconRoute, IconRouteChain, IconTicket, IconViewDiagram, IconWorktree } from "@pervidere/design-system/icons";
+import { IconAgent, IconBranch, IconCheck, IconChevronDown, IconCommit, IconFile, IconFolder, IconFolderTree, IconPlay, IconRoute, IconRouteChain, IconStar, IconTicket, IconViewDiagram, IconWorktree } from "@pervidere/design-system/icons";
 import type { GraphNode, SetupInfo, Snapshot } from "@pervidere/schema";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -14,27 +14,33 @@ import { branchIssue, issueUrl, openTicket, sideViewItem, usePluginUi } from "..
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { useProjectLabel } from "../../lib/projectLabels.ts";
+import { APP_VERSION } from "../../lib/releaseNotes.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { askAttach, detachTicket, issueId, readTicketText, useTicketText } from "../../lib/ticketPick.ts";
 import { MOD } from "../../lib/views.tsx";
-import { checkSetup, doAll, doStep, setWelcomeWhen, skipStep, useWelcome, WELCOME_OPTIONS, type WelcomeWhen } from "../../lib/welcome.ts";
+import { checkSetup, doAll, doStep, newsFirst, openWhatsNew, opensLabel, showWelcome, skipStep, useWelcome, useWelcomeOpens } from "../../lib/welcome.ts";
 import { doAllLabel, type Step, stepsOf } from "../../lib/welcomeSteps.ts";
+import { useWhatsNew } from "../../lib/whatsNew.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
 import { newWorktree, tilde } from "../projects/panelRows.ts";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
-import { fileRowEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
+import { NewsSection, NewsRange } from "./NewsSection.tsx";
+import { fileRowEntries, opensEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
 import "./welcome.css";
 
 /**
  * The Welcome tab's page (lib/welcome.ts): what this checkout is, what it needs before it runs, and
- * where to start. Every button does one thing on its own; nothing runs by itself.
+ * where to start. After the app updates it is about What's new instead, with the checkout beside it;
+ * a new checkout keeps its setup first and lists the changes under it. Every button does one thing on its own; nothing runs by itself.
  */
 export function WelcomeView({ snapshot, files }: { snapshot: Snapshot; files: number }) {
   const root = snapshot.rootDir;
   const read = useWelcome((s) => s.setup[root]);
   const fresh = useWelcome((s) => s.fresh[root]);
-  const when = useWelcome((s) => s.when);
+  const opens = useWelcomeOpens();
+  const updated = useWhatsNew((s) => s.fresh);
+  const news = useWhatsNew((s) => newsFirst(s, root, !!fresh));
   const label = useProjectLabel(root);
   const mainLabel = useProjectLabel(read && "mainDir" in read ? read.mainDir : undefined);
   const setup = read && "dir" in read ? read : undefined;
@@ -47,39 +53,69 @@ export function WelcomeView({ snapshot, files }: { snapshot: Snapshot; files: nu
   const title = issue?.title ?? (worktree ? root.split("/").pop()! : label);
   return (
     <div
+      key={news ? "news" : "checkout"}
       className="pv-welcome"
+      data-news={news || undefined}
       data-menu=""
       tabIndex={-1}
       aria-label="Welcome"
       role="region"
-      onContextMenu={(e) => openMenu(e, () => welcomeTabEntries({ when, files, check: () => void checkSetup(root) }))}
+      onContextMenu={(e) => openMenu(e, () => welcomeTabEntries({ opens, files, check: () => void checkSetup(root) }))}
     >
-      <header className="pv-welcome__head">
-        <div className="pv-welcome__kicker">
-          {issue && <span className="pv-welcome__badge" data-origin={/linear/i.test(issue.plugin) ? "linear" : "jira"}>{issue.kicker}</span>}
-          <Kicker setup={setup} fresh={fresh} mainLabel={mainLabel} />
-        </div>
-        <h1>{title}</h1>
-        <div className="pv-welcome__meta">
-          {setup?.branch && <Meta icon={<IconBranch size={14} />}><code>{setup.branch}</code></Meta>}
-          {worktree && setup.base && <Meta icon={<IconCommit size={14} />}>From {setup.base.replace(/^origin\//, "")}, {setup.behind ? `${setup.behind} ${setup.behind === 1 ? "commit" : "commits"} behind` : "up to date"}</Meta>}
-          <Meta icon={<IconFolder size={14} />}><code>{tilde(root)}</code></Meta>
-          {!worktree && !!setup?.stack.length && <Meta icon={<IconRouteChain size={14} />}>{setup.stack.join(", ")}</Meta>}
-          {!worktree && pages > 0 && <Meta icon={<IconRoute size={14} />}>{pages} {pages === 1 ? "route" : "routes"}</Meta>}
-        </div>
-      </header>
-      <div className="pv-welcome__cols">
-        <Setup root={root} setup={read} />
-        <div className="pv-welcome__col">
-          {issue ? <Ticket root={root} branch={git!.repo!.branch!} issue={issue} ai={ai} /> : worktree && git?.repo?.branch && <NoTicket root={root} branch={git.repo.branch} />}
-          {setup && !worktree && <ReadFirst snapshot={snapshot} readme={setup.readme} ai={ai} />}
-          <LookAround snapshot={snapshot} setup={setup} ai={ai} />
-        </div>
-      </div>
+      {news ? (
+        <>
+          <header className="pv-welcome__head">
+            <div className="pv-welcome__kicker">
+              <span>{updated ? "Pervidere was updated" : "Pervidere"}</span>
+              <Link as="button" className="pv-welcome__again" data-menu="" onClick={() => showWelcome(root)} onContextMenu={(e) => openMenu(e, rowEntries(`Welcome for ${label}`, () => showWelcome(root)))}>Welcome for {label}</Link>
+            </div>
+            <h1>What's new in Pervidere</h1>
+            <div className="pv-welcome__meta"><NewsRange /></div>
+          </header>
+          <div className="pv-welcome__cols pv-welcome__cols--news">
+            <NewsSection title="Changes" />
+            <div className="pv-welcome__col">
+              <Project root={root} label={label} read={read} />
+              <LookAround snapshot={snapshot} setup={setup} ai={ai} news />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="pv-welcome__head">
+            <div className="pv-welcome__kicker">
+              {issue && <span className="pv-welcome__badge" data-origin={/linear/i.test(issue.plugin) ? "linear" : "jira"}>{issue.kicker}</span>}
+              <Kicker setup={setup} fresh={fresh} mainLabel={mainLabel} />
+            </div>
+            <h1>{title}</h1>
+            <div className="pv-welcome__meta">
+              {setup?.branch && <Meta icon={<IconBranch size={14} />}><code>{setup.branch}</code></Meta>}
+              {worktree && setup.base && <Meta icon={<IconCommit size={14} />}>From {setup.base.replace(/^origin\//, "")}, {setup.behind ? `${setup.behind} ${setup.behind === 1 ? "commit" : "commits"} behind` : "up to date"}</Meta>}
+              <Meta icon={<IconFolder size={14} />}><code>{tilde(root)}</code></Meta>
+              {!worktree && !!setup?.stack.length && <Meta icon={<IconRouteChain size={14} />}>{setup.stack.join(", ")}</Meta>}
+              {!worktree && pages > 0 && <Meta icon={<IconRoute size={14} />}>{pages} {pages === 1 ? "route" : "routes"}</Meta>}
+            </div>
+          </header>
+          <div className="pv-welcome__cols">
+            <div className="pv-welcome__col">
+              <Setup root={root} setup={read} />
+              {updated && <NewsSection title="What's new in Pervidere" short />}
+            </div>
+            <div className="pv-welcome__col">
+              {issue ? <Ticket root={root} branch={git!.repo!.branch!} issue={issue} ai={ai} /> : worktree && git?.repo?.branch && <NoTicket root={root} branch={git.repo.branch} />}
+              {setup && !worktree && <ReadFirst snapshot={snapshot} readme={setup.readme} ai={ai} />}
+              <LookAround snapshot={snapshot} setup={setup} ai={ai} news={updated} />
+            </div>
+          </div>
+        </>
+      )}
       <footer className="pv-welcome__foot">
         <span>Open this tab</span>
-        <Select size="xs" width="200px" label="Open the Welcome tab" value={when} onValueChange={(v) => setWelcomeWhen(v as WelcomeWhen)} options={WELCOME_OPTIONS} />
-        <span className="pv-welcome__again">Open it again from Help › Welcome</span>
+        <Button size="xs" variant="outline" aria-haspopup="menu" aria-label={`Open this tab: ${opensLabel(opens)}`} data-menu="" data-welcome-opens="" onClick={(e) => openMenuBelow(e.currentTarget, opensEntries(opens))} onContextMenu={(e) => openMenu(e, opensEntries(opens))}>
+          {opensLabel(opens)}
+          <IconChevronDown size={12} />
+        </Button>
+        <span className="pv-welcome__again">Open it again from Help › Welcome or Help › What's New</span>
       </footer>
     </div>
   );
@@ -137,6 +173,33 @@ function Setup({ root, setup }: { root: string; setup?: SetupInfo | { error: str
       )}
     >
       {steps.length ? steps.map((s, i) => <StepRow key={s.id} root={root} step={s} n={i + 1} busy={all} />) : <p className="pv-welcome__note">Nothing to set up here.</p>}
+    </Section>
+  );
+}
+
+/** Beside What's new: whether this checkout runs, and what it still needs. */
+function Project({ root, label, read }: { root: string; label: string; read?: SetupInfo | { error: string } }) {
+  const runs = useScripts((s) => (s.dir === root ? s.runs : undefined));
+  const env = useWelcome((s) => s.env[root]);
+  const skipped = useWelcome((s) => s.skipped[root]);
+  const all = useWelcome((s) => !!s.all[root]);
+  if (!read || !("dir" in read))
+    return (
+      <Section title={label}>
+        <p className="pv-welcome__note">{read ? `Couldn't check what is missing: ${read.error}` : "Checking what is missing…"}</p>
+      </Section>
+    );
+  const steps = stepsOf(read, runs ?? {}, env, skipped);
+  const done = steps.filter((s) => s.id !== "dev" && s.state === "done");
+  const ready = steps.every((s) => s.id === "dev" || s.state === "done" || s.state === "skipped");
+  const left = steps.filter((s) => s.id === "dev" || s.state !== "done");
+  if (!steps.length) return null;
+  const parts = done.map((s) => (s.id === "install" ? "Packages" : (read.env?.files.join(", ") ?? "")));
+  const again = () => void checkSetup(root);
+  return (
+    <Section title={label}>
+      {ready && <Row icon={<IconCheck size={16} />} title="Ready to run" sub={parts.length ? `${parts.join(" and ")} ${parts.length > 1 || parts[0] === "Packages" ? "are" : "is"} in place` : "Nothing to set up here"} onOpen={again} menu={() => rowEntries("Check again what is missing", again)} />}
+      {left.map((s, i) => <StepRow key={s.id} root={root} step={s} n={i + 1} busy={all} />)}
     </Section>
   );
 }
@@ -259,7 +322,8 @@ function ReadFirst({ snapshot, readme, ai }: { snapshot: Snapshot; readme?: stri
   );
 }
 
-function LookAround({ snapshot, setup, ai }: { snapshot: Snapshot; setup?: SetupInfo; ai: boolean }) {
+/** `news`: What's new is on the page already. */
+function LookAround({ snapshot, setup, ai, news }: { snapshot: Snapshot; setup?: SetupInfo; ai: boolean; news: boolean }) {
   const name = useAiName();
   const layout = useMemo(() => rootLayout(snapshot)?.name, [snapshot]);
   const worktree = setup?.kind === "worktree";
@@ -267,6 +331,7 @@ function LookAround({ snapshot, setup, ai }: { snapshot: Snapshot; setup?: Setup
   const tour = () => ask("Give me a short tour of this project: what the app does, how it is organised and which files to read first.\n");
   return (
     <Section title="Look around">
+      {!news && <Row icon={<IconStar size={16} />} title="What's new in Pervidere" sub={APP_VERSION} onOpen={openWhatsNew} menu={() => rowEntries("Show What's new", openWhatsNew)} />}
       {worktree && setup.readme && <Readme file={setup.readme} ai={ai} />}
       <Row icon={<IconFolderTree size={16} />} title="Render tree" sub={layout ? `From ${layout}` : "The whole app, from its entry"} keys={`${MOD}2`} onOpen={openAppRoot} menu={() => rowEntries("Open the Render tree", openAppRoot)} />
       <Row icon={<IconViewDiagram size={16} />} title="Diagram" sub="Starts empty" keys={`${MOD}4`} onOpen={diagram} menu={() => rowEntries("Open the Diagram", diagram)} />

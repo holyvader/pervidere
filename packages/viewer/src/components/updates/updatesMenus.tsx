@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconDownload, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
+import { IconAgent, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCollapseAll, IconCopy, IconDownload, IconExpandAll, IconGitGraph, IconList, IconSettings, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
 import type { AppUpdateState, GitSyncedCommit } from "@pervidere/schema";
 import { itemText, type WhatsNewItem, type WhatsNewSource } from "../../lib/whatsNew.ts";
 import { chipLabel, commitText, type SyncRecord } from "../../lib/syncNews.ts";
@@ -18,14 +18,12 @@ const sep: MenuEntry = { type: "separator" };
 
 export interface WhatsNewRowActions {
   toggle: () => void;
-  settings: () => void;
 }
 
 /** A row: Show / Hide details · Copy ▸ · Ask Claude. */
 export function whatsNewRowEntries(item: WhatsNewItem, expanded: boolean, a: WhatsNewRowActions): MenuEntry[] {
   return [
     { type: "item", value: "toggle", label: expanded ? "Hide details" : "Show details", icon: expanded ? <IconChevronDown size={I} /> : <IconChevronRight size={I} />, disabled: !item.body, onSelect: a.toggle },
-    { type: "item", value: "settings", label: "What's new settings…", icon: <IconSettings size={I} />, onSelect: a.settings },
     sep,
     {
       type: "submenu",
@@ -52,23 +50,25 @@ export interface WhatsNewAreaActions {
   source: WhatsNewSource;
   setSource: (s: WhatsNewSource) => void;
   settings: () => void;
-  turnOff: () => void;
+  /** Whether Welcome opens after an update. */
+  afterUpdates: boolean;
+  setAfterUpdates: (on: boolean) => void;
 }
 
-/** The dialog's empty area and header: Expand / Collapse all · Show all · Changelog / Commits · Settings · Copy all · Ask Claude · Don't show after updates. */
+/** The What's new section: Expand / Collapse all · Show all · Changelog / Commits · Settings · Copy all · Ask Claude · Don't open after updates. */
 export function whatsNewAreaEntries(items: WhatsNewItem[], a: WhatsNewAreaActions): MenuEntry[] {
   const all = items.map(itemText).join("\n\n");
   return [
     { type: "item", value: "expand", label: a.allExpanded ? "Collapse all" : "Expand all", icon: a.allExpanded ? <IconCollapseAll size={I} /> : <IconExpandAll size={I} />, disabled: !items.length, onSelect: () => a.setExpanded(!a.allExpanded) },
     ...(a.showAll ? [{ type: "item" as const, value: "show-all", label: `Show all ${items.length}`, icon: <IconList size={I} />, onSelect: a.showAll }] : []),
     { type: "item", value: "source", label: a.source === "changelog" ? "Show commits instead" : "Show the changelog instead", icon: <IconGitGraph size={I} />, onSelect: () => a.setSource(a.source === "changelog" ? "commits" : "changelog") },
-    { type: "item", value: "settings", label: "What's new settings…", icon: <IconSettings size={I} />, onSelect: a.settings },
+    { type: "item", value: "settings", label: "Welcome settings…", icon: <IconSettings size={I} />, onSelect: a.settings },
     sep,
     { type: "item", value: "copy-all", label: "Copy all entries", icon: <IconCopy size={I} />, disabled: !items.length, onSelect: () => copyText(all, `${items.length} entries`) },
     sep,
     { type: "item", value: "ask", label: "Ask Claude about these changes", icon: <IconAgent size={I} />, disabled: !items.length, onSelect: () => askClaudeAbout(all) },
     sep,
-    { type: "item", value: "off", label: "Don't show after updates", icon: <IconClose size={I} />, onSelect: a.turnOff },
+    { type: "item", value: "off", label: a.afterUpdates ? "Don't open after updates" : "Open after updates", icon: a.afterUpdates ? <IconClose size={I} /> : <IconCheck size={I} />, onSelect: () => a.setAfterUpdates(!a.afterUpdates) },
   ];
 }
 

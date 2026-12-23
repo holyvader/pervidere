@@ -81,7 +81,6 @@ const until = async (f: () => Promise<boolean>, ms = 5000) => {
 
 await page.addInitScript(() => {
   localStorage.setItem("pervidere.scanMerge", "false");
-  localStorage.setItem("pervidere.agentChangesOpen", "true");
 });
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const log = () => panel().getByRole("log", { name: "Conversation with Claude" });
@@ -114,9 +113,9 @@ try {
 
   // ── AI1: a Bash command's file is counted ──────────────────────────────────────────────────────
   await send("[[write components/Header.tsx]] [[shput docs/notes.md made by a command]] [[shput lib/gen.ts export const g = 1;]]");
-  const list = panel().getByRole("list", { name: "Files Claude changed" });
-  const rows = async () => (await list.getByRole("listitem").allInnerTexts()).join(" | ");
-  check(await until(async () => /notes\.md/.test(await rows()) && /gen\.ts/.test(await rows()) && /Header\.tsx/.test(await rows()), 10000), `AI1 the changed-files list has the edit tool's file and both files the Bash command wrote (${await rows().catch(() => "")})`);
+  const filesCard = log().getByRole("group", { name: "3 files changed" });
+  const rows = async () => (await filesCard.locator(".pv-ai-file").allInnerTexts()).join(" | ");
+  check(await until(async () => /notes\.md/.test(await rows()) && /gen\.ts/.test(await rows()) && /Header\.tsx/.test(await rows()), 10000), `AI1 the changed-files card has the edit tool's file and both files the Bash command wrote (${await rows().catch(() => "")})`);
   check(readFileSync(join(proj, "docs/notes.md"), "utf8") === "made by a command\n", "AI1 …the fake Bash command really wrote docs/notes.md");
   check(await log().getByRole("button", { name: /docs\/notes\.md$/ }).first().isVisible().catch(() => false), "AI1 the conversation says which file changed outside the edit tools");
   await shot("ai1-changed-files");

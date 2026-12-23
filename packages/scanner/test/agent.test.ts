@@ -533,3 +533,31 @@ test("Claude Code's own commands: what they print, and a summarised conversation
   expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } })).toEqual([{ type: "compacted", auto: false, before: 120_000, after: 8_000 }]);
   expect(sys({ subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 9 } })).toEqual([{ type: "compacted", auto: true, before: 9 }]);
 });
+
+describe("work left in the background", () => {
+  const run = async (stopAfterResult: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "pv-bg-"));
+    const events: AgentEvent[] = [];
+    process.env.PERVIDERE_FAKE_AGENT = "1";
+    try {
+      await runAgent({ path: dir, prompt: "[[say one]] [[background 150 Start the dev server]]" } as Parameters<typeof runAgent>[0], (e) => {
+        events.push(e);
+        if (stopAfterResult && e.type === "result") setTimeout(() => stopAgent(), 0);
+      }, { watch: false });
+    } finally {
+      delete process.env.PERVIDERE_FAKE_AGENT;
+      rmSync(dir, { recursive: true, force: true });
+    }
+    return events;
+  };
+  const kinds = (es: AgentEvent[]) => es.flatMap((e) => (e.type === "background" ? [`bg:${e.tasks.join()}`] : e.type === "text" ? (e.text.startsWith("fake-options") ? [] : [e.text]) : e.type === "result" || e.type === "cancelled" || e.type === "done" ? [e.type] : []));
+  test("is said, and each answer ends with its own result and cost", async () => {
+    const es = await run(false);
+    expect(kinds(es)).toEqual(["one", "bg:Start the dev server", "result", "bg:", "fake-background ended", "result", "done"]);
+    const costs = es.flatMap((e) => (e.type === "result" ? [e.costUsd] : []));
+    expect(costs[1]).toBeCloseTo(costs[0]!);
+  });
+  test("stopped once Claude has answered: the answer stands, not a stopped turn", async () => {
+    expect(kinds(await run(true))).toEqual(["one", "bg:Start the dev server", "result", "bg:", "done"]);
+  });
+});

@@ -7,7 +7,7 @@ import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
-import { toggleClaude, useAgent, useEngine } from "../lib/agent.ts";
+import { isWorking, toggleClaude, useAgent, useEngine } from "../lib/agent.ts";
 import { nameOf } from "../lib/assistants.ts";
 import { useExplorer } from "../store.ts";
 
@@ -99,7 +99,7 @@ const Divider = () => <Box w="1px" h="18px" bg="card.border" flexShrink={0} />;
 /** Opens and closes the Claude panel (components/agent/AgentPanel.tsx); a dot while Claude works. */
 function AgentButton() {
   const open = useAgent((s) => s.open);
-  const running = useAgent((s) => s.running);
+  const running = useAgent(isWorking);
   const engine = useEngine();
   if (!engine) return null;
   return (

@@ -20,7 +20,7 @@ import { create } from "zustand";
  */
 
 /**
- * What a fork's merge landed is the thread's change now (A9: ChangesReview lists exactly that), and on Main
+ * What a fork's merge landed is the thread's change now (A9: `changed` is exactly that), and on Main
  * the diagram catches up once (spec 3.8, D12). Both ways a merge happens call it: the loop runner after its
  * group, and the finish card's "Apply to my working tree" (code review S4).
  */

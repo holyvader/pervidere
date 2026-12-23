@@ -2,7 +2,7 @@ import { nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
 import { ActionIconButton, Box, Button, chakra, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconClose, IconDetailsOpen, IconPermission, IconQueued } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { type AgentItem, aiName, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { type AgentItem, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { useLoopHere } from "../../lib/agentLoop.ts";
 import { requestMark } from "../../lib/chatLinks.ts";
 import { openChatRequest, useProjectRemote } from "../../lib/chatRemote.ts";
@@ -53,6 +53,7 @@ function Lite() {
   const running = useAgent((s) => s.running);
   const queue = useAgent((s) => s.queue);
   const checking = useAgent((s) => s.checking);
+  const background = useAgent((s) => (onlyBackground(s) ? s.background : undefined));
   const conv = useAgent((s) => s.conversationId);
   const status = useAgent((s) => s.status);
   const engine = useEngine() ?? "claude";
@@ -76,7 +77,7 @@ function Lite() {
   const step = running && !question ? items.findLast((it) => it.kind === "tool" && it.status === "running") : undefined;
   const menu = (e: React.MouseEvent) => openMenu(e, () => liteMenu({ busy, looping }), ai);
   // full size while it's used, while Claude works and while it waits for you (Bart); a small pill at rest
-  const small = !focused && !busy && !question;
+  const small = !focused && (!busy || (!!background && !looping)) && !question;
   const tool = toolStatus(status, engine);
   const missing = tool && !tool.path;
 
@@ -85,7 +86,18 @@ function Lite() {
       <Box className="pv-lite__log" role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
         {next.bubbles.map((b) => (items[b.index] ? <Bubble key={b.key} b={b} items={items} leave={() => change(b.key, (x) => ({ ...x, leaving: true }))} gone={() => change(b.key, () => undefined)} /> : null))}
         {asking && <Question key={question.item.id} q={question} close={() => setClosed(question.item.id)} />}
-        {busy && !question && (
+        {background && !looping && !question && (
+          <Chip role="status" onContextMenu={menu}>
+            <Text as="span" truncate title={background.join("\n")}>
+              In the background: {background[0]}
+              {background.length > 1 && ` and ${background.length - 1} more`}
+            </Text>
+            <Button size="2xs" variant="ghost" color="accent.fg" onClick={() => void useAgent.getState().stop()}>
+              Stop it
+            </Button>
+          </Chip>
+        )}
+        {busy && (!background || looping) && !question && (
           <Chip role="status" onContextMenu={menu}>
             <Spinner size="xs" />
             <Text as="span" truncate>

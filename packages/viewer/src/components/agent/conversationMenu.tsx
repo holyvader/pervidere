@@ -1,7 +1,7 @@
 import { alwaysLabel } from "../../lib/questions.ts";
 import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop } from "@pervidere/design-system/icons";
 import type { AgentLimit, SkillDef } from "@pervidere/schema";
 import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { checkAsText } from "../../lib/contractsTurn.ts";
@@ -163,6 +163,14 @@ export function activityMenu(steps: readonly { item: AgentItem }[], open: boolea
       { type: "item", value: "copy-steps", label: "Copy the steps", icon: <IconCopy size={I} />, onSelect: () => copyText(lines.join("\n"), "the steps") },
       ...(commands.length ? [{ type: "item" as const, value: "copy-commands", label: commands.length === 1 ? "Copy command" : "Copy commands", icon: <IconCopy size={I} />, onSelect: () => copyText(commands.join("\n"), commands.length === 1 ? "the command" : "the commands") }] : []),
     ],
+  );
+}
+
+/** What Claude left running in the background: stop it · copy what it is. */
+export function backgroundMenu(tasks: readonly string[], stop: () => void): MenuEntry[] {
+  return groups(
+    [{ type: "item", value: "stop", label: "Stop it", icon: <IconStop size={I} />, onSelect: stop }],
+    [{ type: "item", value: "copy", label: "Copy what runs", icon: <IconCopy size={I} />, onSelect: () => copyText(tasks.join("\n"), "what runs") }],
   );
 }
 

@@ -1,6 +1,6 @@
 import { Panel, PANEL_STRIP } from "@pervidere/design-system";
 import { memo, useRef } from "react";
-import { useAgent } from "../../lib/agent.ts";
+import { isWorking, useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { endDrag, revealView, rightContent, rightViews, setSplitRatio, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
 import { DEFAULT_RATIO, ratioAt, type ViewId } from "../../lib/viewLayout.ts";
@@ -101,7 +101,7 @@ const Split = memo(function Split({ top, bottom, ratio }: { top: ViewId; bottom:
 
 /** The folded right sidebar (R6): one icon per view (Claude's working dot), a click opens it there. */
 function RightRail() {
-  const running = useAgent((s) => s.running);
+  const running = useAgent(isWorking);
   useAgent((s) => s.open);
   useViewLayout((s) => s.layout);
   const views = rightViews();

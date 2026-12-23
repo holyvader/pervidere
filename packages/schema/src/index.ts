@@ -663,6 +663,8 @@ export type AgentEvent =
    * as the usage endpoint gives them (after a turn), or the one a rate-limit notice named (during one).
    */
   | { type: "limits"; rows: AgentLimit[]; complete: boolean }
+  /** Commands and agents Claude left running in the background (all of them, in words). After a `result` they hold the turn open: Claude goes on by itself when they end. */
+  | { type: "background"; tasks: string[] }
   | { type: "error"; message: string }
   | { type: "cancelled" }
   /** Claude finished planning (plan mode's ExitPlanMode): the plan, shown as a card; the turn then ends as "Plan ready". */
@@ -812,7 +814,7 @@ export interface AgentConversationRecord {
   /** Parallel steps' own transcripts (the viewer's lanes), opaque here. */
   lanes?: Record<string, unknown>;
   /** Saved while a turn ran: which one, how many of its events are in it, and whether its last item is text still being written. */
-  turn?: { id: string; seen: number; draft?: boolean };
+  turn?: { id: string; seen: number; draft?: boolean; answered?: boolean; background?: string[] };
 }
 
 /** A project's conversations: the one going on, and the ones before it (newest first). */

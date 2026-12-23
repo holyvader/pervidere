@@ -234,7 +234,7 @@ try {
   check(file("src/s-a.txt") === "sa\n" && file("src/s-b.txt") === "sb\n" && (await rowText("dev-a")).includes("Stopped · merged 1 file"), "F4.3 Apply merges what they had written; the rows say so; the card goes");
   check(branches() === "" && trees() === 1, "F4.3 the copies and branches are gone");
   const cardChanges = await L<string[]>("L.agent.getState().changed");
-  check(cardChanges.includes("src/s-a.txt") && cardChanges.includes("src/s-b.txt"), `A9 (code review S4) what the card applied is the thread's changes, as ChangesReview lists them (${cardChanges.join(", ")})`);
+  check(cardChanges.includes("src/s-a.txt") && cardChanges.includes("src/s-b.txt"), `A9 (code review S4) what the card applied is the thread's changes, as the conversation keeps them (${cardChanges.join(", ")})`);
   git("checkout", "--", ".");
   git("clean", "-fdq", "src");
 

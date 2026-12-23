@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest } from "@pervidere/design-system/icons";
+import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { aiName, type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
@@ -11,7 +11,7 @@ import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
-import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu } from "./conversationMenu.tsx";
+import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu, backgroundMenu } from "./conversationMenu.tsx";
 
 /*
  * The conversation's parts (Bart, 2026-12-22: chat bubbles, more room): what Claude ran in a turn folds
@@ -297,6 +297,25 @@ export function TurnEnd({ entry, readOnly }: { entry: Extract<ConversationEntry,
   );
 }
 
+/** Claude has answered, and something it started still runs: what, and a way to stop it. Not a spinner: Claude isn't working. */
+export function BackgroundLine({ tasks }: { tasks: readonly string[] }) {
+  const stop = () => void useAgent.getState().stop();
+  const what = tasks.length > 1 ? `${tasks[0]} and ${tasks.length - 1} more` : tasks[0];
+  return (
+    <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status" tabIndex={0} data-menu="" data-background="" _focusVisible={FOCUS} title={`${tasks.join("\n")}\n\n${aiName()} goes on by itself when this ends. Your next message stops it.`} onContextMenu={(e) => openMenu(e, () => backgroundMenu(tasks, stop), "In the background")}>
+      <Box as="span" flexShrink={0} display="inline-flex">
+        <IconScripts size={14} />
+      </Box>
+      <Text as="span" minW="0" lineClamp={3}>
+        {aiName()} has answered. Still running in the background: {what}
+      </Text>
+      <Button size="xs" variant="ghost" h="26px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={stop}>
+        Stop it
+      </Button>
+    </Flex>
+  );
+}
+
 /** Messages written while Claude works, at the conversation's end: each waits for the turn to end, or goes now. */
 export function QueueList({ queue }: { queue: QueuedMessage[] }) {
   const { sendQueuedNow, unqueue } = useAgent.getState();
@@ -325,6 +344,11 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
                 <IconAttachment size={12} />
                 {q.files.length} {q.files.length === 1 ? "file" : "files"}
               </Flex>
+            )}
+            {!!q.refs?.length && (
+              <Text color="fg.subtle" fontSize={textPx(12)} truncate title={q.refs.map((r) => r.path).join(", ")}>
+                With {q.refs.map((r) => r.label).join(", ")}
+              </Text>
             )}
           </Box>
           <Flex align="center" gap="0.5" color="fg.subtle" fontSize={textPx(13)}>

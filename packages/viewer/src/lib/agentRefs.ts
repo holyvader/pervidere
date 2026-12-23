@@ -19,6 +19,14 @@ export interface AgentRef {
   path: string;
   /** A declaration's lines in its file. */
   lines?: [number, number];
+  /** Only the file open in the editor, not something picked: Claude is told so. */
+  open?: true;
+}
+
+/** Lines of a file. */
+export function codeRef(file: string, from: number, to: number): AgentRef {
+  const name = file.split("/").pop() ?? file;
+  return { id: `code:${file}:${from}-${to}`, kind: "code", label: from === to ? `${name}:${from}` : `${name}:${from}-${to}`, path: file, lines: [from, to] };
 }
 
 /** The reference for a diagram element, or undefined for what Claude can't open (a library, a ghost of a deleted file). */
@@ -53,9 +61,14 @@ const where = (r: AgentRef) => (r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !
 
 /** The message Claude gets: the user's words, then what they pointed at. */
 export function withRefs(text: string, refs: readonly AgentRef[]): string {
-  if (!refs.length) return text;
-  const list = refs.map((r) => `- ${r.kind === "file" || r.kind === "folder" ? `${r.kind} ${where(r)}` : `${r.kind} \`${r.label}\` in ${where(r)}`}`).join("\n");
-  return `${text}\n\nThe user pointed at these parts of the project in Pervidere's diagram:\n${list}`;
+  const picked = refs.filter((r) => !r.open);
+  const open = refs.filter((r) => r.open);
+  const list = picked.map((r) => `- ${r.kind === "file" || r.kind === "folder" ? `${r.kind} ${where(r)}` : `${r.kind} \`${r.label}\` in ${where(r)}`}`).join("\n");
+  return [
+    text,
+    ...(picked.length ? [`The user pointed at these parts of the project in Pervidere:\n${list}`] : []),
+    ...open.map((r) => `The user has ${where(r)} open in the editor. It may or may not be what the message is about.`),
+  ].join("\n\n");
 }
 
 /**
@@ -78,12 +91,3 @@ export function elementForPath(s: Snapshot, mention: string): string | undefined
 
 /** The most selected elements sent along as context (a marquee can select hundreds). */
 export const SELECTION_MAX = 20;
-
-/** A selection as one key: what "leave this selection out" remembers. */
-export const selectionKey = (ids: readonly string[]) => [...ids].sort().join("\n");
-
-/** The selection's references, minus those already attached: what goes with the next message. */
-export function selectionRefs(s: Snapshot, selection: readonly string[], attached: readonly AgentRef[]): AgentRef[] {
-  const have = new Set(attached.map((r) => r.id));
-  return refsOf(s, selection).filter((r) => !have.has(r.id));
-}

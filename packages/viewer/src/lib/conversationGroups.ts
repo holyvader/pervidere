@@ -75,9 +75,14 @@ export function conversationEntries(items: readonly AgentItem[]): ConversationEn
         if (it.state === "waiting" || it.questions) out.push({ type: "item", index, item: it });
         else if (!toolIds.has(it.id)) step(index, it); // answered, with no call of its own
         return;
-      case "file":
-        addFile(it.path);
+      case "file": {
+        // git's last look, just after the end: still that turn's
+        const at = out.at(-1);
+        if (at?.type === "files" && at.end) {
+          if (!at.paths.includes(it.path)) at.paths = [...at.paths, it.path];
+        } else addFile(it.path);
         return;
+      }
       case "text":
       case "note":
       case "error":

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Snapshot } from "@pervidere/schema";
+import { buildIndex } from "../src/graph/relations.ts";
 import { appRootFile, fileCan, fileStarts, noViewWhy, pinsToTabs } from "../src/lib/fileViews.ts";
 import { fileNoticeMenuEntries, fileViewMenuEntries } from "../src/lib/fileViewMenus.ts";
 
@@ -14,14 +15,25 @@ const snap = {
     Nav: { id: "Nav", kind: "component", name: "Nav", filePath: "components/Header.tsx", loc: { line: 20, col: 1 } },
     Header: { id: "Header", kind: "component", name: "Header", filePath: "components/Header.tsx", role: "page", loc: { line: 5, col: 1 } },
     Props: { id: "Props", kind: "type", name: "HeaderProps", filePath: "components/Header.tsx", loc: { line: 1, col: 1 } },
+    cart: { id: "cart", kind: "module", name: "cart.ts", filePath: "lib/cart.ts" },
+    total: { id: "total", kind: "function", name: "total", filePath: "lib/cart.ts", loc: { line: 1, col: 1 } },
+    load: { id: "load", kind: "function", name: "load", filePath: "lib/load.ts", file: true, loc: { line: 1, col: 1 }, apiCalls: [{ method: "GET", path: "/api/x", via: "fetch", line: 2 }] },
+    main: { id: "main", kind: "module", name: "main.ts", filePath: "main.ts", libraryCalls: [{ name: "start", lib: "react", line: 1 }, { name: "boot", line: 2 }] },
     fmt: { id: "fmt", kind: "function", name: "formatTitle", filePath: "lib/format.ts", file: true, loc: { line: 1, col: 1 } },
     types: { id: "types", kind: "module", name: "types.ts", filePath: "lib/types.ts" },
     T: { id: "T", kind: "type", name: "T", filePath: "lib/types.ts" },
     css: { id: "css", kind: "module", name: "globals.css", filePath: "app/globals.css", asset: true },
     react: { id: "react", kind: "external", name: "react", filePath: "react" },
   },
-  edges: [],
+  edges: [
+    { id: "e1", kind: "declares", from: "hdr", to: "Header" },
+    { id: "e2", kind: "declares", from: "hdr", to: "Nav" },
+    { id: "e3", kind: "declares", from: "cart", to: "total" },
+    { id: "e4", kind: "invokes", from: "Header", to: "fmt", line: 6 },
+    { id: "e5", kind: "renders", from: "page", to: "Header", line: 3 },
+  ],
 } as unknown as Snapshot;
+const index = buildIndex(snap);
 
 describe("a file's starts", () => {
   test("a component file: its components, the default export (it shares the role) first", () => {
@@ -31,16 +43,32 @@ describe("a file's starts", () => {
     expect(fileStarts(snap, "app/page.tsx")).toEqual({ module: "page", roots: ["page"], callers: ["page"] });
   });
   test("what each file can show besides Code", () => {
-    expect(fileCan(snap, "components/Header.tsx")).toEqual({ tree: true, calls: true });
-    expect(fileCan(snap, "lib/format.ts")).toEqual({ tree: false, calls: true });
-    expect(fileCan(snap, "lib/types.ts")).toEqual({ tree: false, calls: false });
-    expect(fileCan(snap, "app/globals.css")).toEqual({ tree: false, calls: false });
-    expect(fileCan(snap, "README.md")).toEqual({ tree: false, calls: false });
-    expect(fileCan(undefined, "x.ts")).toEqual({ tree: false, calls: false });
+    expect(fileCan(snap, index, "components/Header.tsx")).toEqual({ tree: true, calls: true });
+    expect(fileCan(snap, index, "lib/load.ts")).toEqual({ tree: false, calls: true });
+    expect(fileCan(snap, index, "lib/types.ts")).toEqual({ tree: false, calls: false });
+    expect(fileCan(snap, index, "app/globals.css")).toEqual({ tree: false, calls: false });
+    expect(fileCan(snap, index, "README.md")).toEqual({ tree: false, calls: false });
+    expect(fileCan(undefined, undefined, "x.ts")).toEqual({ tree: false, calls: false });
+  });
+  test("a file that calls nothing has no call tree, whatever it declares or whoever calls it", () => {
+    expect(fileCan(snap, index, "lib/format.ts")).toEqual({ tree: false, calls: false });
+    expect(fileCan(snap, index, "lib/cart.ts")).toEqual({ tree: false, calls: false });
+    expect(fileCan(snap, index, "app/layout.tsx")).toEqual({ tree: true, calls: false });
+  });
+  test("a file whose calls are outside any declaration has one", () => {
+    expect(fileCan(snap, index, "main.ts")).toEqual({ tree: false, calls: true });
+  });
+  test("a page calling nothing itself keeps it only for its Endpoints section", () => {
+    expect(fileCan(snap, index, "app/page.tsx")).toEqual({ tree: true, calls: false });
+    const s = structuredClone(snap) as any;
+    s.nodes.app.route = { kind: "page", path: "/", files: { page: "page" } };
+    s.nodes.page.renderTree = [{ name: "Header", targetId: "Header", loc: { line: 3, col: 1 }, children: [], conditions: [] }];
+    s.nodes.Header.apiCalls = [{ method: "GET", path: "/api/x", via: "fetch", line: 7 }];
+    expect(fileCan(s, buildIndex(s), "app/page.tsx")).toEqual({ tree: true, calls: true });
   });
   test("why a view is missing", () => {
     expect(noViewWhy("tree", "lib/format.ts")).toBe("format.ts declares no component or route: it has no render tree");
-    expect(noViewWhy("calls", "lib/types.ts")).toBe("types.ts declares nothing that calls: it has no call tree");
+    expect(noViewWhy("calls", "lib/types.ts")).toBe("types.ts calls nothing of the project's or a library's: it has no call tree");
   });
 });
 

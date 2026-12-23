@@ -27,6 +27,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - New: Add elements: search the project as a tree, tick what you want and add it to the diagram in one go (#165)
   Press Space on the Diagram, use its + button, or right-click it.
 
+## 0.8.22
+- Better: Call tree is off for a file that calls nothing
+  Its button is disabled and says why, as Render tree is for a file without components. The view comes back on the next file that has one.
+  A page that calls nothing itself keeps it when what it renders makes requests: they are listed there.
+
 ## 0.8.21
 - Fixed: Open files follow the disk
   A file changed by Claude, a script, git or another editor shows its new text at once: code, Markdown, styles, tests, images and diffs, while Claude is still working too.

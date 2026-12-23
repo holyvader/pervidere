@@ -34,7 +34,7 @@
     "col": 17
    },
    "endLine": 27,
-   "hash": "1uf649ea75jti",
+   "hash": "3ja3owfpq50xv",
    "exported": true,
    "exportNames": [
     "App"
@@ -495,6 +495,30 @@
    "fileName": "Settings.tsx",
    "lines": 9
   },
+  "src/greeting.ts": {
+   "id": "src/greeting.ts",
+   "kind": "function",
+   "name": "greeting",
+   "filePath": "src/greeting.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "184lkx9aickzw",
+   "exported": true,
+   "exportNames": [
+    "greeting"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1pioxi5sog8mk"
+   },
+   "moduleType": "client",
+   "file": true,
+   "fileName": "greeting.ts",
+   "lines": 1
+  },
   "src/main.tsx": {
    "id": "src/main.tsx",
    "kind": "module",
@@ -546,6 +570,15 @@
   },
   {
    "from": "src/App.tsx",
+   "to": "src/greeting.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "greeting"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
    "to": "src/components/Settings.tsx",
    "kind": "imports",
    "importType": "lazy",
@@ -562,6 +595,13 @@
    ],
    "line": 7,
    "col": 27
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/greeting.ts",
+   "kind": "invokes",
+   "line": 11,
+   "col": 18
   },
   {
    "from": "src/App.tsx",

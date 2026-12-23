@@ -29,7 +29,7 @@ import { type CallCov, callLine } from "../../lib/coverageLens.ts";
 import { focusElement, type FocusRow, focusRows, noteAway, pickSite, useFocusFor } from "../../lib/coverageSplit.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { EndpointsSection } from "./EndpointsSection.tsx";
-import { routeOfFile } from "../../lib/showEndpoints.ts";
+import { routeOfFile } from "../../graph/routeEndpoints.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);

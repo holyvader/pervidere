@@ -87,7 +87,7 @@ export function readPanels(v: unknown, fallback: Panels): Panels {
   return { diagram: typeof o.diagram === "boolean" ? o.diagram : fallback.diagram, preview: typeof o.preview === "boolean" ? o.preview : fallback.preview };
 }
 
-/** What a file can show besides Code: a render tree needs a component or route declared in it, a call tree something that calls. */
+/** What a file can show besides Code: a render tree needs a component or route declared in it, a call tree a call made in it. */
 export interface FileCan {
   tree: boolean;
   calls: boolean;

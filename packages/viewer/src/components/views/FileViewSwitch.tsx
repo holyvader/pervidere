@@ -17,9 +17,10 @@ import "./fileViewSwitch.css";
  */
 export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string }) {
   const snapshot = useExplorer((s) => s.snapshot);
+  const index = useExplorer((s) => s.index);
   const remembered = useExplorer((s) => s.groupViews[side]);
   const panels = useExplorer((s) => s.panels);
-  const can = fileCan(snapshot, file);
+  const can = fileCan(snapshot, index, file);
   const shown = file ? effectiveView(remembered, can) : remembered;
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const pick = (v: FileView) => {

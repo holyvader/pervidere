@@ -1,10 +1,13 @@
 import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { hasCallTree } from "../graph/callTree.ts";
+import type { GraphIndex } from "../graph/relations.ts";
+import { routeEndpoints, routeOfFile } from "../graph/routeEndpoints.ts";
 import type { FileCan } from "./viewModel.ts";
 
 /*
  * What each file can show besides Code (lib/viewModel.ts): its render tree starts at the components
- * and routes it declares, its call tree at the file itself (each declaration that calls something).
- * Indexed once per snapshot.
+ * and routes it declares, its call tree at the file itself (each declaration that calls something;
+ * a file calling nothing has none). Indexed once per snapshot.
  */
 
 /** Kinds a call tree starts from (the Call tree's STARTS). */
@@ -55,16 +58,33 @@ export function fileStarts(s: Snapshot | undefined, file: string | undefined): F
   return indexOf(s).get(file) ?? EMPTY;
 }
 
+const callsCache = new WeakMap<GraphIndex, Map<string, boolean>>();
+
+/** Whether the file's Call tree has anything in it: a call made in the file, or (a route's page) the requests what it renders makes, its Endpoints section. */
+function hasCalls(s: Snapshot, index: GraphIndex, file: string, module: string): boolean {
+  const m = callsCache.get(index) ?? new Map<string, boolean>();
+  callsCache.set(index, m);
+  const known = m.get(file);
+  if (known !== undefined) return known;
+  let has = hasCallTree(s, index, module);
+  if (!has) {
+    const route = routeOfFile(s, file);
+    has = !!route && routeEndpoints(s, index, route).endpoints.length > 0;
+  }
+  m.set(file, has);
+  return has;
+}
+
 /** Which views besides Code the file has. */
-export function fileCan(s: Snapshot | undefined, file: string | undefined): FileCan {
+export function fileCan(s: Snapshot | undefined, index: GraphIndex | undefined, file: string | undefined): FileCan {
   const f = fileStarts(s, file);
-  return { tree: f.roots.length > 0, calls: !!f.module && f.callers.length > 0 };
+  return { tree: f.roots.length > 0, calls: !!s && !!index && !!file && !!f.module && hasCalls(s, index, file, f.module) };
 }
 
 /** Why a file has no such view, for the switch's tooltip and the notice. */
 export function noViewWhy(view: "tree" | "calls", file: string): string {
   const name = file.slice(file.lastIndexOf("/") + 1);
-  return view === "tree" ? `${name} declares no component or route: it has no render tree` : `${name} declares nothing that calls: it has no call tree`;
+  return view === "tree" ? `${name} declares no component or route: it has no render tree` : `${name} calls nothing of the project's or a library's: it has no call tree`;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Button } from "./components/Button";
-
+import { greeting } from "./greeting";
 const Settings = lazy(() => import("./components/Settings"));
 
 export function App() {
@@ -8,7 +8,7 @@ export function App() {
   let body;
   switch (view) {
     case "home":
-      body = <p>Home</p>;
+      body = <p>{greeting()}</p>;
       break;
     case "settings":
       body = (

@@ -361,7 +361,7 @@ describe("code review S7–S9: result table rows, the tree's keyboard entry, Ins
   test("Install runs the (install) script in the Scripts console (spec F1)", () => {
     const ran: string[] = [];
     const before = useScripts.getState().run;
-    useScripts.setState({ run: async (name: string) => void ran.push(name) });
+    useScripts.setState({ run: async (name: string) => !!ran.push(name) });
     try {
       const install = runnerMenu(info.packages[1]!).find((e) => e.type === "item" && e.value === "install") as Extract<MenuEntry, { type: "item" }>;
       install.onSelect!();

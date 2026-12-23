@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
 import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
+import { usePackages } from "../../lib/packages.ts";
+import { PackagesQuestionCard } from "../packages/PackagesList.tsx";
 import { FreePortButton } from "./FreePort.tsx";
 import { RunLog } from "./RunLog.tsx";
 import { isClearKey } from "./runLogMenu.tsx";
@@ -43,6 +45,7 @@ export function ScriptsConsole() {
   const { open, info, error, runs, selected } = useScripts();
   const { run, stop, restart, show, close, dismiss, clearLog } = useScripts.getState();
   const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
+  const question = usePackages((s) => s.question);
   const sheet = useRef<HTMLElement>(null);
   // the output's view (design A): Raw and Group repeats are kept, the filter is this console's
   const [raw, setRaw] = usePersistentState<boolean>("pervidere.scripts.raw", false);
@@ -195,7 +198,7 @@ export function ScriptsConsole() {
           {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
           {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current!)} />}
         </Flex>
-        {(() => {
+        {question && question.root === info?.dir && question.script === current ? <PackagesQuestionCard q={question} /> : (() => {
           const log = view?.log ?? "";
           const clear = current && view ? () => clearLog(current) : undefined;
           const onLink = (file: string, line: number, col?: number) => {

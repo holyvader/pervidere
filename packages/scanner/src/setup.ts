@@ -115,7 +115,7 @@ export function remoteWords(url: string): string {
   return host ? `${host}/${p.replace(/^\//, "")}` : p;
 }
 
-async function placeOf(ctx: ThreadsCtx, path: unknown): Promise<Answer | { dir: string; top?: string; mainDir?: string; kind: SetupInfo["kind"] }> {
+export async function placeOf(ctx: ThreadsCtx, path: unknown): Promise<Answer | { dir: string; top?: string; mainDir?: string; kind: SetupInfo["kind"] }> {
   if (typeof path !== "string" || !path) return err(400, "invalid", "path is required");
   const dir = real(path);
   if (!existsSync(dir)) return err(400, "invalid", `Not a folder: ${path}`);

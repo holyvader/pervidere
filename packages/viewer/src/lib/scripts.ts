@@ -22,7 +22,13 @@ export interface RunView {
 export interface RunOptions {
   debug?: boolean;
   reveal?: boolean;
+  /** Started by the app itself, or asked already: no question about outdated packages first. */
+  noAsk?: boolean;
 }
+
+/** What goes first when a script is started: false stops it (lib/packages.ts: "Install 2 packages before dev starts?"). */
+let beforeRun: ((dir: string, script: string) => Promise<boolean>) | undefined;
+export const setBeforeRun = (f: typeof beforeRun) => void (beforeRun = f);
 
 interface ScriptsState {
   /** The folder whose package.json is listed (the open snapshot's root). */
@@ -35,8 +41,8 @@ interface ScriptsState {
   open: boolean;
   selected?: string;
   load: (dir: string | undefined) => Promise<void>;
-  /** `debug`: with the Node inspector on (the Debug panel's breakpoints stop in its processes). */
-  run: (script: string, opts?: RunOptions) => Promise<void>;
+  /** `debug`: with the Node inspector on (the Debug panel's breakpoints stop in its processes). False: not started (the packages question was cancelled). */
+  run: (script: string, opts?: RunOptions) => Promise<boolean>;
   stop: (script: string) => Promise<void>;
   /** Stops it and runs it again (`debug`: as asked, else as it ran). */
   restart: (script: string, opts?: RunOptions) => Promise<void>;
@@ -207,16 +213,17 @@ export const useScripts = create<ScriptsState>((set, get) => {
 
     run: async (script, opts) => {
       const { dir } = get();
-      if (!dir) return;
+      if (!dir) return false;
+      if (script !== INSTALL_SCRIPT && !opts?.noAsk && beforeRun && get().runs[script]?.summary.status !== "running" && (!(await beforeRun(dir, script)) || get().dir !== dir)) return false;
       set(opts?.reveal === false ? { selected: script } : { open: true, selected: script });
       try {
         const summary = await post("/api/scripts/run", { path: dir, script, ...(opts?.debug ? { debug: true } : {}) });
         // another project opened meanwhile: its scripts aren't this one's (the run is the server's, found again on return)
-        if (get().dir !== dir) return;
+        if (get().dir !== dir) return true;
         upsert(summary);
         followSelected();
       } catch (e) {
-        if (get().dir !== dir) return;
+        if (get().dir !== dir) return true;
         const now = Date.now();
         // a run that couldn't start (no package manager, the script gone): shown as failed, with why
         set((s) => ({
@@ -226,6 +233,7 @@ export const useScripts = create<ScriptsState>((set, get) => {
           },
         }));
       }
+      return true;
     },
 
     stop: async (script) => {
@@ -242,12 +250,15 @@ export const useScripts = create<ScriptsState>((set, get) => {
     restart: async (script, opts) => {
       const run = get().runs[script];
       const debug = opts?.debug ?? !!run?.summary.debug;
+      // asked before it's stopped: cancelled, it keeps running
+      const dir = get().dir;
+      if (dir && script !== INSTALL_SCRIPT && !opts?.noAsk && beforeRun && (!(await beforeRun(dir, script)) || get().dir !== dir)) return;
       if (run?.summary.status === "running") {
         await get().stop(script);
         // wait for it to end (its output stream says so), at most 4 s
         for (let i = 0; i < 40 && get().runs[script]?.summary.status === "running"; i++) await new Promise((r) => setTimeout(r, 100));
       }
-      await get().run(script, { ...opts, debug });
+      await get().run(script, { ...opts, debug, noAsk: true });
     },
 
     dismiss: async (script) => {

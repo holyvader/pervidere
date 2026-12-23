@@ -19,11 +19,14 @@ import { useScripts } from "../../lib/scripts.ts";
 import { askAttach, detachTicket, issueId, readTicketText, useTicketText } from "../../lib/ticketPick.ts";
 import { MOD } from "../../lib/views.tsx";
 import { checkSetup, doAll, doStep, newsFirst, openWhatsNew, opensLabel, showWelcome, skipStep, useWelcome, useWelcomeOpens } from "../../lib/welcome.ts";
+import { outdatedOf, usePackages } from "../../lib/packages.ts";
 import { doAllLabel, type Step, stepsOf } from "../../lib/welcomeSteps.ts";
 import { useWhatsNew } from "../../lib/whatsNew.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
 import { newWorktree, tilde } from "../projects/panelRows.ts";
+import { PackagesList } from "../packages/PackagesList.tsx";
+import { packagesActions } from "../packages/packagesMenus.tsx";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { NewsSection, NewsRange } from "./NewsSection.tsx";
 import { fileRowEntries, opensEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
@@ -147,6 +150,16 @@ function Section({ title, right, children }: { title: string; right?: ReactNode;
   );
 }
 
+/** The packages part of the steps. */
+function useOutdated(root: string) {
+  const info = usePackages((s) => s.info[root]);
+  const ignored = usePackages((s) => s.ignored);
+  const busy = usePackages((s) => !!s.busy[root]);
+  const folders = outdatedOf(info, ignored);
+  const failed = usePackages((s) => folders.some((f) => s.installs[f.dir]?.state === "failed"));
+  return { folders, busy, failed };
+}
+
 // ── Get it running ───────────────────────────────────────────────────────────────────────────────
 
 function Setup({ root, setup }: { root: string; setup?: SetupInfo | { error: string } }) {
@@ -154,13 +167,14 @@ function Setup({ root, setup }: { root: string; setup?: SetupInfo | { error: str
   const env = useWelcome((s) => s.env[root]);
   const skipped = useWelcome((s) => s.skipped[root]);
   const all = useWelcome((s) => !!s.all[root]);
+  const packages = useOutdated(root);
   if (!setup || !("dir" in setup))
     return (
       <Section title="Get it running">
         <p className="pv-welcome__note">{setup ? `Couldn't check what is missing: ${setup.error}` : "Checking what is missing…"}</p>
       </Section>
     );
-  const steps = stepsOf(setup, runs ?? {}, env, skipped);
+  const steps = stepsOf(setup, runs ?? {}, env, skipped, packages);
   const label = doAllLabel(steps);
   return (
     <Section
@@ -183,13 +197,14 @@ function Project({ root, label, read }: { root: string; label: string; read?: Se
   const env = useWelcome((s) => s.env[root]);
   const skipped = useWelcome((s) => s.skipped[root]);
   const all = useWelcome((s) => !!s.all[root]);
+  const packages = useOutdated(root);
   if (!read || !("dir" in read))
     return (
       <Section title={label}>
         <p className="pv-welcome__note">{read ? `Couldn't check what is missing: ${read.error}` : "Checking what is missing…"}</p>
       </Section>
     );
-  const steps = stepsOf(read, runs ?? {}, env, skipped);
+  const steps = stepsOf(read, runs ?? {}, env, skipped, packages);
   const done = steps.filter((s) => s.id !== "dev" && s.state === "done");
   const ready = steps.every((s) => s.id === "dev" || s.state === "done" || s.state === "skipped");
   const left = steps.filter((s) => s.id === "dev" || s.state !== "done");
@@ -209,21 +224,24 @@ function StepRow({ root, step, n, busy }: { root: string; step: Step; n: number;
   const output = () => useScripts.getState().show(step.script);
   const { state } = step;
   const join = state === "todo" && step.id !== "dev" ? " · " : state === "todo" ? ", " : " ";
+  // the project's own install shows in the Scripts tab; a subfolder's failure is in the list below
+  const own = usePackages((s) => !step.outdated || !!s.installs[root]);
   return (
+    <>
     <div
       className="pv-welcome__step"
       data-step={step.id}
       data-state={state}
       data-menu=""
       tabIndex={-1}
-      onContextMenu={(e) => openMenu(e, () => stepEntries(step, { run, output, skip: (on) => skipStep(root, step.id, on) }), step.title)}
+      onContextMenu={(e) => openMenu(e, () => stepEntries(step, { run, output, skip: (on) => skipStep(root, step.id, on), packages: step.outdated && packagesActions(root, step.outdated) }), step.title)}
     >
       <span className="pv-welcome__num pv-hex" aria-hidden>{state === "done" ? <IconCheck size={13} /> : n}</span>
       <div className="pv-welcome__what">
         <div className="pv-welcome__name">{step.title}</div>
-        <div className="pv-welcome__sub">{step.command && state !== "skipped" ? <><code>{step.command}</code>{join}{step.detail}</> : step.detail}</div>
+        <div className="pv-welcome__sub">{step.command && !step.outdated && state !== "skipped" ? <><code>{step.command}</code>{join}{step.detail}</> : step.detail}</div>
       </div>
-      {step.script && (state === "running" || state === "failed") && <Link as="button" className="pv-welcome__out" onClick={output}>Output</Link>}
+      {step.script && own && (state === "running" || state === "failed") && <Link as="button" className="pv-welcome__out" onClick={output}>Output</Link>}
       {state === "running" ? (
         <Spinner size="xs" aria-label={`${step.title}: running`} />
       ) : state === "done" ? (
@@ -232,6 +250,8 @@ function StepRow({ root, step, n, busy }: { root: string; step: Step; n: number;
         <Button size="xs" variant="outline" disabled={busy} aria-label={`${step.action}: ${step.title}`} onClick={run}>{step.action}</Button>
       )}
     </div>
+    {step.outdated && state !== "skipped" && <div className="pv-welcome__packages"><PackagesList root={root} folders={step.outdated} /></div>}
+    </>
   );
 }
 

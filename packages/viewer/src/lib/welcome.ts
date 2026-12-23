@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { focusGroup, groupAt, openPlainFile, tabShown, useCodeEditor } from "./codeEditor.ts";
 import { useOpenProjects, workspaceLabels } from "./openProjects.ts";
+import { checkPackages, installPackages, outdatedNow, usePackages } from "./packages.ts";
 import { INSTALL, scriptRun, type StepId, type Step, stepsOf } from "./welcomeSteps.ts";
 import { useScripts } from "./scripts.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -243,17 +244,23 @@ const post = async <T>(path: string, root: string): Promise<T> => {
 
 /** Reads again what's missing ("Check again"). */
 export async function checkSetup(root: string) {
+  void checkPackages(root);
   const readAt = Date.now();
   const answer = await post<SetupInfo>("/api/git/setup", root).then((s): Setup => ({ ...s, readAt })).catch((e: Error) => ({ error: e.message }));
   useWelcome.setState((s) => ({ setup: { ...s.setup, [root]: answer } }));
 }
 
+const packagesNow = (root: string) => {
+  const folders = outdatedNow(root);
+  const { busy, installs } = usePackages.getState();
+  return { folders, busy: busy[root], failed: folders.some((f) => installs[f.dir]?.state === "failed") };
+};
 /** The project's steps as they stand now. */
 export function stepsNow(root: string): Step[] {
   const w = useWelcome.getState();
   const setup = w.setup[root];
   const scripts = useScripts.getState();
-  return setup && "dir" in setup ? stepsOf(setup, scripts.dir === root ? scripts.runs : {}, w.env[root], w.skipped[root]) : [];
+  return setup && "dir" in setup ? stepsOf(setup, scripts.dir === root ? scripts.runs : {}, w.env[root], w.skipped[root], packagesNow(root)) : [];
 }
 
 export function skipStep(root: string, id: StepId, skip = true) {
@@ -261,9 +268,9 @@ export function skipStep(root: string, id: StepId, skip = true) {
 }
 
 /** Runs one of the open project's scripts and waits: how it ended, or `up` once it prints its address. */
-async function runAndWait(root: string, script: string): Promise<"done" | "failed" | "up" | "gone"> {
+async function runAndWait(root: string, script: string, noAsk = false): Promise<"done" | "failed" | "up" | "gone"> {
   if (useScripts.getState().dir !== root) return "gone";
-  if (useScripts.getState().runs[script]?.summary.status !== "running") await useScripts.getState().run(script, { reveal: false });
+  if (useScripts.getState().runs[script]?.summary.status !== "running" && !(await useScripts.getState().run(script, { reveal: false, noAsk }))) return "gone";
   return new Promise((resolve) => {
     const look = (): boolean => {
       const s = useScripts.getState();
@@ -299,11 +306,14 @@ export async function doStep(root: string, id: StepId): Promise<boolean> {
     }
   }
   if (id === "install") {
+    if (setup.install?.done && outdatedNow(root).length) return installPackages(root);
     const end = await runAndWait(root, INSTALL);
-    await checkSetup(root);
+    await Promise.all([checkSetup(root), checkPackages(root)]);
     return end === "done";
   }
-  const end = await runAndWait(root, setup.dev!.script);
+  // "Do all" has just installed them, and a skipped step is an answer already
+  const w = useWelcome.getState();
+  const end = await runAndWait(root, setup.dev!.script, !!w.all[root] || !!w.skipped[root]?.includes("install"));
   if (end === "up" && rootNow() === root) useExplorer.getState().setPanel("preview", true);
   return end === "up";
 }

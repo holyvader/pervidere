@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.27
+- New: Pervidere tells you when packages need installing (#169)
+  When package.json or the lockfile asks for something else than what is installed, in the project or a subfolder, the status bar says how many and lists them by folder, each with Install.
+  The Welcome tab gets an Update packages step, and a script asks to install first before it starts.
+  Settings › Project › Packages turns it off, leaves subfolders out, or always installs first.
+
 ## 0.8.26
 - Fixed: A new version could fail to be published (#168)
   The check of the update on macOS read the app's version while the app was being replaced. Nothing changes in the app itself.

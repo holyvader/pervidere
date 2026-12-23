@@ -8,6 +8,7 @@ import { closeWelcome, setWelcomeOpens, WELCOME_OPTIONS, type WelcomeOpens } fro
 import type { Step } from "../../lib/welcomeSteps.ts";
 import { useExplorer } from "../../store.ts";
 import { copySubmenu, copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
+import { installEntries, openPackagesSettings, type PackagesActions } from "../packages/packagesMenus.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { askClaudePath } from "../menus/fileTreeMenu.tsx";
@@ -46,16 +47,17 @@ export function welcomeTabEntries(o: { opens: WelcomeOpens; files: number; check
 }
 
 /** A setup step: do it, by hand in the Terminal, or skip it. */
-export function stepEntries(s: Step, o: { run: () => void; output: () => void; skip: (on: boolean) => void }): MenuEntry[] {
+export function stepEntries(s: Step, o: { run: () => void; output: () => void; skip: (on: boolean) => void; packages?: PackagesActions }): MenuEntry[] {
   const open = s.state === "todo" || s.state === "failed" || s.state === "skipped";
   return groups(
     [
-      item("run", s.action, o.run, { icon: <IconPlay size={I} />, disabled: !open }),
+      ...(o.packages ? installEntries(o.packages, !open) : [item("run", s.action, o.run, { icon: <IconPlay size={I} />, disabled: !open })]),
       ...(s.command ? [item("terminal", "Run in the Terminal", later(() => void runInTerminal(s.command!)), { icon: <IconTerminal size={I} />, disabled: !open })] : []),
       ...(s.script ? [item("output", "Show its output", later(o.output), { disabled: s.state === "todo" || s.state === "skipped" })] : []),
       ...(s.state === "skipped" ? [item("unskip", "Don't skip this step", () => o.skip(false))] : [item("skip", "Skip this step", () => o.skip(true), { disabled: s.state !== "todo" })]),
     ],
     s.command ? [item("copy", "Copy the command", () => copyText(s.command!, "the command"), { icon: <IconCopy size={I} /> })] : [],
+    o.packages && [item("packages-settings", "Package settings…", later(openPackagesSettings), { icon: <IconSettings size={I} /> })],
   );
 }
 

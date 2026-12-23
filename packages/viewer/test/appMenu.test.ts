@@ -198,7 +198,7 @@ describe("F4 lists", () => {
     useScripts.setState({
       info: { scripts: { dev: "vite", build: "vite build" } } as never,
       runs: { dev: { summary: { status: "running" }, log: "", next: 0 } } as never,
-      run: async (n: string) => void calls.push(`run ${n}`),
+      run: async (n: string) => !!calls.push(`run ${n}`),
       stop: async (n: string) => void calls.push(`stop ${n}`),
     });
     const { scripts, running } = menuState().lists;

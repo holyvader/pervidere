@@ -1,4 +1,5 @@
-import { INSTALL_SCRIPT, type SetupInfo } from "@pervidere/schema";
+import { INSTALL_SCRIPT, type PackageFolder, type SetupInfo } from "@pervidere/schema";
+import { differText } from "./packagesText.ts";
 import type { RunView } from "./scripts.ts";
 
 /*
@@ -20,6 +21,8 @@ export interface Step {
   state: "todo" | "running" | "done" | "failed" | "skipped";
   /** The package.json script behind it. */
   script?: string;
+  /** The install step, once they are installed: the folders whose packages are outdated. */
+  outdated?: PackageFolder[];
 }
 
 const AND = (files: readonly string[]) => (files.length < 3 ? files.join(" and ") : `${files.slice(0, -1).join(", ")} and ${files.at(-1)}`);
@@ -38,13 +41,19 @@ const seconds = (v: RunView) => {
 };
 const hostOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/^(0\.0\.0\.0|\[::1?\]|127\.0\.0\.1)/, "localhost");
 
-export function stepsOf(s: SetupInfo & { readAt?: number }, runs: Record<string, RunView>, env?: { copying?: boolean; error?: string; copied?: "main" | "example" }, skipped: readonly StepId[] = []): Step[] {
+export function stepsOf(s: SetupInfo & { readAt?: number }, runs: Record<string, RunView>, env?: { copying?: boolean; error?: string; copied?: "main" | "example" }, skipped: readonly StepId[] = [], packages: { folders: PackageFolder[]; busy?: boolean; failed?: boolean } = { folders: [] }): Step[] {
   const out: Step[] = [];
   if (s.install) {
     const v = runs[INSTALL];
     const run = scriptRun(v);
     const base = { id: "install" as const, title: "Install packages", action: "Install", command: s.install.command, script: INSTALL };
-    if (run === "running" || run === "up") out.push({ ...base, state: "running", detail: "is running" });
+    const { folders, busy, failed } = packages;
+    if (s.install.done && folders.length) {
+      const one = folders.length === 1 ? folders[0]!.command : undefined;
+      const update = { ...base, title: "Update packages", action: failed ? "Try again" : one ? "Install" : "Install all", command: one, outdated: folders };
+      if (busy || run === "running") out.push({ ...update, state: "running", detail: "Installing" });
+      else out.push({ ...update, state: failed ? "failed" : "todo", detail: failed ? "The install failed" : differText(folders) });
+    } else if (run === "running" || run === "up") out.push({ ...base, state: "running", detail: "is running" });
     // just ended: the folder is read again in a moment
     else if (s.install.done || (run === "done" && (v!.summary.endedAt ?? 0) > (s.readAt ?? Infinity))) out.push({ ...base, state: "done", command: undefined, detail: v && run === "done" ? `Installed in ${seconds(v)}` : "They are installed" });
     else if (run === "failed") out.push({ ...base, action: "Try again", state: "failed", detail: v!.summary.status === "stopped" ? "was stopped" : "failed" });

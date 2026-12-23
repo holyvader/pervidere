@@ -1005,6 +1005,39 @@ export interface SetupInfo {
   readme?: string;
 }
 
+/** A package a folder asks for in another version than the one in node_modules. */
+export interface PackageChange {
+  name: string;
+  /** The version installed; missing: it isn't. */
+  have?: string;
+  /** The lockfile's version, or package.json's range when the lockfile doesn't follow it yet. */
+  want: string;
+  /** package.json was edited and the lockfile wasn't. */
+  unlocked?: true;
+  /** The package.json files that ask for it (folders relative to the install's; "" is its own), and its line in the first. */
+  in: string[];
+  line?: number;
+}
+/** One install (a lockfile and the workspaces it covers) whose node_modules is behind. */
+export interface PackageFolder {
+  /** Where the install runs. */
+  dir: string;
+  /** Relative to the project ("" is the project itself). */
+  path: string;
+  manager: PackageManager;
+  command: string;
+  /** Its name; undefined when it's outside the project (the project is one workspace of a bigger repository) or there is none. */
+  lockfile?: string;
+  changes: PackageChange[];
+  /** How many more differ that no package.json here names: what the packages use themselves. */
+  others: number;
+}
+/** What is installed against what package.json and the lockfile ask for (POST /api/git/packages): only the folders that differ. */
+export interface PackagesInfo {
+  dir: string;
+  folders: PackageFolder[];
+}
+
 export interface GitRepo {
   /** The repo's top folder (real path). */
   root: string;

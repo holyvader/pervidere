@@ -40,6 +40,7 @@ import { StatusBar } from "./components/StatusBar.tsx";
 import { viewByKey } from "./lib/views.tsx";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
+import { startPackages } from "./lib/packages.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
 import { startSyncNews } from "./lib/syncNews.ts";
 import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
@@ -266,6 +267,7 @@ export function App() {
   );
   // the open project's files followed: saved changes re-read it quietly (Settings → Follow file changes)
   useEffect(() => startWatching(), []);
+  useEffect(() => startPackages(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
   useEffect(() => startSyncNews(), []);

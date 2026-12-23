@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.2
+- Better: Updating the app no longer asks for your keychain password
+  Your saved Jira and Linear sign-ins are handed to the new version during the update.
+  macOS still asks once after you install a version by hand, and after updating from 0.8.1 or older.
+
 ## 0.8.1
 - Fixed: Claude finds your command line tools in the desktop app
   Its commands, hooks and MCP servers get the same PATH as your terminal (Homebrew, nvm, Volta, Bun).

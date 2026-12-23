@@ -410,11 +410,33 @@ app.on("before-quit", (e) => {
   // first ask it to stop the package.json scripts it runs (their own process groups), then kill it
   e.preventDefault();
   app.isQuitting = true;
+  const stop = () => {
+    try {
+      sidecar.stdin.write("quit\n");
+    } catch {}
+    setTimeout(() => {
+      sidecar?.kill();
+      app.quit();
+    }, 400);
+  };
+  if (!pendingUpdate) return stop();
+  // an update: the sidecar first gives the saved sign-ins to the new build (scanner/src/keychainHandover.ts)
+  let handed = false;
+  const done = () => {
+    if (handed) return;
+    handed = true;
+    stop();
+  };
+  let said = "";
+  sidecar.stdout.on("data", (d) => {
+    said += d;
+    if (said.includes("PERVIDERE_HANDED_OVER")) done();
+  });
+  sidecar.once("exit", done);
+  setTimeout(done, 10_000);
   try {
-    sidecar.stdin.write("quit\n");
-  } catch {}
-  setTimeout(() => {
-    sidecar?.kill();
-    app.quit();
-  }, 400);
+    sidecar.stdin.write("hand-over\n");
+  } catch {
+    done();
+  }
 });

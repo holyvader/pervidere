@@ -28,6 +28,7 @@ import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
 import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
+import { handOver, importSecrets, KeychainOwner } from "@pervidere/scanner/keychain-handover";
 import { AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
@@ -56,8 +57,16 @@ const { values } = parseArgs({
     // the packaged macOS app: its bundle and version, so it can update itself
     app: { type: "string" },
     "app-version": { type: "string" },
+    // an update's new build taking over the keychain items (keychainHandover.ts): saves stdin's, then exits
+    "import-secrets": { type: "string" },
   },
 });
+
+if (values["import-secrets"]) {
+  const saved = await importSecrets(await Bun.stdin.text(), Bun.secrets, new KeychainOwner(values["import-secrets"]));
+  console.log(`PERVIDERE_IMPORTED=${JSON.stringify(saved)}`);
+  process.exit(0);
+}
 
 // The desktop app passes its window's debugger in on two pipes (we write fd 3, read fd 4): the
 // live preview's breakpoints. No port is opened for it.
@@ -111,7 +120,9 @@ const builtinFlag = values["builtin-plugins"];
 const builtinDir = builtinPluginsDirFor(builtinFlag && resolve(builtinFlag), compiled ? undefined : join(import.meta.dir, "../../../plugins"));
 const builtinPluginsDir = builtinDir && resolve(builtinDir);
 // network (PERVIDERE_FAKE_NET=1: the fake world), the keychain (Bun.secrets; PERVIDERE_FAKE_KEYCHAIN=1: memory)
-const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir);
+// the packaged app keeps each item its own build's, so macOS doesn't ask again (scanner/src/keychainHandover.ts)
+const keychainOwner = values.app ? new KeychainOwner(dirname(snapshotsDir)) : undefined;
+const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env, builtinPluginsDir, keychainOwner);
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
@@ -1262,6 +1273,15 @@ log(`plugins: ${pluginsDir}; built in: ${builtinPluginsDir ?? "none"}`);
 // The app asks to quit on stdin before it kills this process (a kill alone would leave the
 // package.json scripts running, in their own process groups); a closed stdin means the same.
 process.stdin.on("data", (d) => {
+  // quitting for an update: the sign-ins go to the new build first (main.cjs waits for the answer, then quits)
+  if (String(d).includes("hand-over") && keychainOwner && values.app) {
+    const dataDir = dirname(snapshotsDir);
+    void handOver(pluginsCtx.secrets, keychainOwner, join(dataDir, "update", "staged", "Pervidere.app", "Contents", "Resources", "pervidere-server"), dataDir)
+      .then((n) => log(`update: ${n} sign-in(s) handed to the new version`))
+      .catch((e) => log(`update: sign-ins not handed over: ${(e as Error).message}`))
+      .finally(() => console.log("PERVIDERE_HANDED_OVER"));
+    return;
+  }
   // a short grace for the scripts to stop, then they're killed (the app waits 400 ms in all)
   if (String(d).includes("quit")) {
     stopAgent(); // its `claude` process is stopped with it

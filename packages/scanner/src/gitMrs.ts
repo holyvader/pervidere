@@ -173,6 +173,22 @@ async function listGh(t: Target): Promise<HostRequestRow[]> {
   return list.filter((p) => Number.isInteger(p?.number)).map(ghRow);
 }
 
+/**
+ * The requests branches here can belong to (GET /api/git/branch-requests): the open ones and the last
+ * merged ones, without what costs the host work (CI, reviews). A fork's are left out: its branch may
+ * have the name of one here ("main") and isn't it.
+ */
+const MERGED_LIMIT = 50;
+const GH_BRANCH_FIELDS = "number,title,author,headRefOid,headRefName,baseRefName,isDraft,url,updatedAt,state,mergedAt,isCrossRepository";
+const slim = ({ reviewers: _r, comments: _c, ci: _ci, ...r }: HostRequestRow): HostRequestRow => r;
+
+async function branchGh(t: Target, state: "open" | "merged"): Promise<HostRequestRow[]> {
+  const out = await run("gh", ["pr", "list", "-R", `${t.remote.host}/${t.remote.path}`, "--state", state, "--limit", String(state === "open" ? 100 : MERGED_LIMIT), "--json", GH_BRANCH_FIELDS], t.root, 30_000, undefined, t.remote.host);
+  const list = JSON.parse(out) as (GhPrRow & { isCrossRepository?: boolean })[];
+  if (!Array.isArray(list)) throw new SyntaxError("not a list");
+  return list.filter((p) => Number.isInteger(p?.number) && !p.isCrossRepository).map((p) => slim(ghRow(p)));
+}
+
 const GH_FILE_STATUS: Record<string, HostRequestFile["status"]> = { ADDED: "added", DELETED: "deleted", RENAMED: "renamed", MODIFIED: "modified", CHANGED: "modified", COPIED: "added" };
 async function detailGh(t: Target, number: number): Promise<HostRequestDetail> {
   const out = await run("gh", ["pr", "view", String(number), "-R", `${t.remote.host}/${t.remote.path}`, "--json", `${GH_ROW_FIELDS},body,state,mergedAt,files,additions,deletions`], t.root, 30_000, undefined, t.remote.host);
@@ -243,6 +259,13 @@ async function listGlab(t: Target): Promise<HostRequestRow[]> {
   const list = JSON.parse(out) as GlabMrRow[];
   if (!Array.isArray(list)) throw new SyntaxError("not a list");
   return list.filter((m) => Number.isInteger(m?.iid)).map(glabRow);
+}
+
+async function branchGlab(t: Target, state: "open" | "merged"): Promise<HostRequestRow[]> {
+  const out = await run("glab", ["mr", "list", "-R", `https://${t.remote.host}/${t.remote.path}`, ...(state === "merged" ? ["--merged"] : []), "--per-page", String(state === "open" ? 100 : MERGED_LIMIT), "--output", "json"], t.root, 30_000, undefined, t.remote.host);
+  const list = JSON.parse(out) as (GlabMrRow & { source_project_id?: number; target_project_id?: number })[];
+  if (!Array.isArray(list)) throw new SyntaxError("not a list");
+  return list.filter((m) => Number.isInteger(m?.iid) && m.source_project_id === m.target_project_id).map((m) => slim(glabRow(m)));
 }
 
 /** A unified diff's added / removed lines. */
@@ -324,6 +347,21 @@ export async function gitHostRequests(path: string): Promise<HostRequestRows> {
   try {
     const [requests, me] = await Promise.all([t.tool === "gh" ? listGh(t) : listGlab(t), whoAmI(t)]);
     return { requests, provider: t.provider, source: t.tool, host: t.remote.host, ...(me ? { me } : {}), ...fake };
+  } catch (e) {
+    return { requests: [], provider: t.provider, source: t.tool, host: t.remote.host, error: failure(t.tool, e), ...fake };
+  }
+}
+
+/** GET /api/git/branch-requests: which pull / merge requests this repository's branches have (open, then recently merged). */
+export async function gitBranchRequests(path: string): Promise<HostRequestRows> {
+  const fake = fakeHostOn() ? { fake: true as const } : {};
+  const t = await target(path);
+  if ("unavailable" in t) return { requests: [], unavailable: t.unavailable, ...(t.provider ? { provider: t.provider } : {}), ...(t.host ? { host: t.host } : {}), ...fake };
+  const list = t.tool === "gh" ? branchGh : branchGlab;
+  try {
+    // the merged ones are a hint (this worktree can go): without them the open ones still show
+    const [open, merged] = await Promise.all([list(t, "open"), list(t, "merged").catch(() => [])]);
+    return { requests: [...open, ...merged], provider: t.provider, source: t.tool, host: t.remote.host, ...fake };
   } catch (e) {
     return { requests: [], provider: t.provider, source: t.tool, host: t.remote.host, error: failure(t.tool, e), ...fake };
   }

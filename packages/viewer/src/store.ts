@@ -77,7 +77,7 @@ export interface ScanState {
   message?: string;
   typed?: boolean;
   /**
-   * A refresh in the background (a cached copy is on screen): no progress card while it runs, the
+   * A refresh in the background (a cached copy is on screen): a quiet word in the status bar, the
    * fresh snapshot loaded only once it is complete (types included). Failures still show.
    */
   quiet?: boolean;

@@ -6,6 +6,8 @@ import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAgent } from "../../lib/agent.ts";
+import { loadBranchRequests, requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
 import { menuHooks } from "../../lib/menuHooks.ts";
 import { fetchGit, fetchGitRequests, gitAction, type ScanSettings } from "../../lib/api.ts";
 import { RevertDialog } from "./RevertDialog.tsx";
@@ -17,6 +19,7 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
+import { RequestNumber } from "../projects/RequestNumber.tsx";
 import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
@@ -101,8 +104,20 @@ export function GitControls() {
     <>
       <BranchChip dir={dir} git={git} shown={shown} onRepo={(g) => setLoaded({ dir, git: g })} />
       {shown?.kind === "worktree" && git.repo.branch && branchIssue(git, git.repo.branch) && <TicketChip dir={dir} branch={git.repo.branch} issue={branchIssue(git, git.repo.branch)!} />}
+      {shown?.kind === "worktree" && git.repo.branch && git.repo.remote && <RequestChip dir={dir} branch={git.repo.branch} head={git.repo.head} remote={git.repo.remote.url} />}
     </>
   );
+}
+
+/** The checked-out branch's pull / merge request; asked for again when Claude finishes a turn (it may have opened one). */
+function RequestChip({ dir, branch, head, remote }: { dir: string; branch: string; head: string; remote: string }) {
+  useBranchRequestsOf([{ remote, dir }]);
+  const running = useAgent((s) => s.running);
+  useEffect(() => {
+    if (!running) loadBranchRequests(remote, dir, 10_000);
+  }, [running, remote, dir]);
+  const request = requestOf(useBranchRequests((s) => s.byRemote[remote]?.requests), branch, head);
+  return request ? <RequestNumber r={request} dir={dir} chip /> : null;
 }
 
 /**

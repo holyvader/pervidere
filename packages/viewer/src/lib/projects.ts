@@ -83,6 +83,7 @@ export async function read(dir: string, settings: Pick<ScanSettings, "latest" | 
   // result replaces the copy on screen as soon as there is one (not only once typed)
   const outdated = quiet && cachedOutdated(dir, settings);
   if (outdated) markUpdated(dir);
+  lastRead = { dir, settings };
   const outcome = await startScan(
     dir,
     { types: true, merge: readMergeSetting(), ...settings },
@@ -100,6 +101,10 @@ export async function read(dir: string, settings: Pick<ScanSettings, "latest" | 
   );
   if (outcome.ok && outcome.file) await pruneOlder(outcome.file);
 }
+
+/** What was read last, so a failed read can be asked for again as it was (a branch, a comparison). */
+let lastRead: { dir: string; settings: Pick<ScanSettings, "latest" | "diff"> } | undefined;
+export const retryRead = (dir: string) => read(dir, lastRead?.dir === dir ? lastRead.settings : {});
 
 /**
  * Projects already read again because their cache was outdated, per version of the app: once each.

@@ -5,6 +5,7 @@ import { issueUrl, openTicket, sideViewItem } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { type PanelGroup, type PanelRow, pruneWorktrees, refreshProjects, removeWorktree } from "../../lib/projectsPanel.ts";
 import { loadThreads, openWorkspace, useThreads } from "../../lib/threads.ts";
+import { rereadBranchRequests } from "../../lib/branchRequests.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { fetchSnapshotList } from "../../lib/api.ts";
 import { removeProjects } from "../../lib/projects.ts";
@@ -37,6 +38,11 @@ export interface RemoveAsk {
 export const useProjectDialogs = create<{ create?: NewWorktreeAsk; remove?: RemoveAsk; close?: string }>(() => ({}));
 
 const openRoots = () => new Set(useOpenProjects.getState().order);
+/** Read again, asked for: the hosts' request numbers too (refreshNow runs every 15 s without them). */
+export const readAgain = () => {
+  refreshNow();
+  rereadBranchRequests();
+};
 export const refreshNow = () => void refreshProjects(useOpenProjects.getState().order);
 
 /** Opens a row: its kept slot at once, else read (a thread's copy as that thread's workspace). */

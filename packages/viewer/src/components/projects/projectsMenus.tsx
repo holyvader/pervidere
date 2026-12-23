@@ -1,10 +1,12 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
+import type { HostRequestRow } from "@pervidere/schema";
 import { issueUrl, unlinkBranch } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
+import { openRequestEntries } from "./requestMenu.tsx";
 
 /*
  * The Projects panel's right-click menus (CLAUDE.md: every surface has one), in the house order:
@@ -53,7 +55,7 @@ function rowCopy(r: PanelRow): MenuEntry {
 }
 
 /** A worktree / checkout / thread copy row. */
-export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string): MenuEntry[] {
+export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string, request?: HostRequestRow): MenuEntry[] {
   const missing = r.state === "missing";
   const open = r.state === "open" || r.state === "screen";
   const removable = r.kind === "worktree" && !missing;
@@ -62,6 +64,7 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string)
       ...(missing ? [] : [item("open", r.state === "screen" ? "Shown" : "Open", a.open, { icon: <IconOpen size={I} />, disabled: r.state === "screen", hint: "↵" })]),
       ...(r.issue ? [item("ticket", `Open ticket ${r.issue.kicker}`, () => a.ticket(false), { icon: <IconTicket size={I} /> })] : []),
       ...(r.issue && issueUrl(r.issue) ? [item("ticket-browser", `Open ${r.issue.kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : []),
+      ...(request ? openRequestEntries(request, r.dir) : []),
       ...(r.thread && !missing ? [item("thread", "Show Claude thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
       ...(a.terminal && !missing ? [item("terminal", "Open in Terminal", later(a.terminal), { icon: <IconTerminal size={I} /> })] : []),
     ],

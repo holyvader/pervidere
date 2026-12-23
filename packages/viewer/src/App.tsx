@@ -73,7 +73,6 @@ import { ScanModal } from "./components/ScanModal.tsx";
 import { CloneDialog } from "./components/clone/CloneDialog.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
-import { ScanProgress } from "./components/ScanProgress.tsx";
 import { ChangesModal } from "./components/git/ChangesModal.tsx";
 import { CommitDialog } from "./components/git/CommitDialog.tsx";
 import { isComparison } from "./lib/diff.ts";
@@ -460,7 +459,6 @@ export function App() {
           <Box flex="1" minW="0" position="relative" display="flex" data-lite-mode={lite || undefined}>
           <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
-            {!pluginSpace && <ScanProgress />}
             {!pluginSpace && <Notice />}
             {loading ? (
               <Flex h="full" align="center" justify="center" data-loading-screen="">
@@ -571,7 +569,6 @@ export function App() {
                 <PluginWorkspace />
               </ErrorBoundary>
               {/* the window's messages stay over the workspace, as over any view */}
-              {inPlugin && <ScanProgress />}
               {inPlugin && <Notice />}
             </Box>
           )}
@@ -581,7 +578,6 @@ export function App() {
               <ErrorBoundary area="Tests" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.tests}>
                 <TestsWorkspace />
               </ErrorBoundary>
-              {inTests && <ScanProgress />}
               {inTests && <Notice />}
             </Box>
           )}
@@ -591,7 +587,6 @@ export function App() {
               <ErrorBoundary area="Contracts" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.contracts}>
                 <ContractsWorkspace />
               </ErrorBoundary>
-              {inContracts && <ScanProgress />}
               {inContracts && <Notice />}
             </Box>
           )}
@@ -601,7 +596,6 @@ export function App() {
               <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
                 <GitPanel active={inGit} />
               </ErrorBoundary>
-              {inGit && <ScanProgress />}
               {inGit && <Notice />}
             </Box>
           )}

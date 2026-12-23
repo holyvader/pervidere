@@ -2,7 +2,8 @@
  * Headless end-to-end test of the Projects panel (Bart 2026-12-18, design canvas "Projects and
  * worktrees panel"): repositories with all their worktrees, a ticket's worktree marked, a folder
  * without git, the filter and chips, every right-click menu, New worktree → opens it, Remove worktree,
- * no project tabs in the top bar, and the page with no project open.
+ * the branches' pull requests (the fake gh: numbers in the rows and the top bar, their menu), the status
+ * bar's reading item, no project tabs in the top bar, and the page with no project open.
  * Sets itself up: a git copy of packages/fixtures/next-app ("web-app" 3.0.0) with the user's own
  * worktree (hotfix) and a ticket worktree (branch.<b>.pervidereissue = ACME-7), a plain copy of react-app
  * (no git), both scanned, and a dev server on PORT (default 5251) with PERVIDERE_WORKTREES_DIR in the temp folder.
@@ -27,6 +28,7 @@ const ticket = join(tmp, "web-acme-7");
 const notes = join(tmp, "notes");
 const snapshots = join(tmp, "snapshots");
 const worktrees = join(tmp, "worktrees");
+const world = join(tmp, "host.json");
 const gitIn = (cwd: string) => (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 cpSync(join(repo, "packages/fixtures/next-app"), web, { recursive: true, filter: (src) => !src.includes(".explorer") });
 cpSync(join(repo, "packages/fixtures/react-app"), notes, { recursive: true, filter: (src) => !src.includes(".explorer") });
@@ -41,13 +43,18 @@ writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n");
   git("worktree", "add", "-q", "-b", "hotfix", hotfix);
   git("worktree", "add", "-q", "-b", "ACME-7-fix-login", ticket);
   git("config", "branch.ACME-7-fix-login.pervidereissue", JSON.stringify({ plugin: "jira", view: "issues", row: "ACME-7", kicker: "ACME-7", title: "Fix login redirect" }));
+  // origin on GitHub, whose fake gh knows an open request for the ticket's branch and a merged one for main's commit
+  git("remote", "add", "origin", "https://github.com/widgets/web.git");
+  const sha = git("rev-parse", "HEAD").trim();
+  const request = { author: "eve", sha, baseBranch: "main" };
+  writeFileSync(world, JSON.stringify({ gh: "ok", requests: [{ ...request, number: 482, title: "Fix the login redirect", headBranch: "ACME-7-fix-login", state: "open" }, { ...request, number: 461, title: "Hotfix", headBranch: "hotfix", state: "merged" }, { ...request, number: 470, title: "From a fork", headBranch: "main", state: "open", fork: true }] }));
   writeFileSync(join(hotfix, "HOTFIX.md"), "wip\n"); // one changed file in the user's worktree
 }
 for (const dir of [notes, web]) execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), dir, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
 const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], {
   cwd: repo,
-  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_WORKTREES_DIR: worktrees },
+  env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: world, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_WORKTREES_DIR: worktrees },
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -136,6 +143,21 @@ try {
   const order = await panel.locator(`[data-proj-item][data-dir]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-dir")));
   check(order.indexOf(web) < order.indexOf(ticket) && order.indexOf(ticket) < order.indexOf(hotfix), "rows: main checkout, then the ticket, then other worktrees");
   check((await panel.getByRole("group", { name: "Folders without git" }).innerText()).includes("fixture-react-app"), "a folder without git is listed apart, by its package name");
+
+  // ── the branches' pull requests ──────────────────────────────────────────────────────────────
+  await until(async () => (await t.locator("[data-request]").count()) === 1, 15000);
+  const number = t.locator("[data-request]");
+  check((await number.innerText()) === "#482" && (await number.getAttribute("href")) === "https://github.com/widgets/web/pull/482", "the ticket's row: #482 with the pull request behind it");
+  check((await h.locator("[data-request]").innerText()).replace(/\s+/g, " ") === "#461 merged", "the hotfix row: #461 merged (still at the merged commit)");
+  check((await row(web).locator("[data-request]").count()) === 0, "main has none: a fork's branch of the same name isn't it");
+  const edge = async (l: ReturnType<Page["locator"]>) => Math.round(((await l.boundingBox())?.x ?? 0) + ((await l.boundingBox())?.width ?? 0));
+  check((await edge(number)) === (await edge(h.locator("[data-request]"))), "the numbers line up at the right edge");
+  const [popup] = await Promise.all([page.context().waitForEvent("page", { timeout: 5000 }), number.click()]);
+  check(popup.url().includes("github.com/widgets/web/pull/482") || popup.url() === "about:blank" || popup.url().startsWith("chrome-error"), `a click opens its page (${popup.url()})`);
+  await popup.close();
+  check((await root()) === web, "…and doesn't open the row");
+  const rq = await menuText(number);
+  check(rq.includes("Open #482 in the browser") && rq.includes("Show #482 in Pull requests") && rq.includes("Copy") && rq.includes("Ask Claude to review"), `the number's menu (${rq})`);
   await shot("projects-panel");
 
   // ── filter and chips ─────────────────────────────────────────────────────────────────────────
@@ -162,6 +184,51 @@ try {
   await page.keyboard.press("Shift+F10");
   check(await until(() => menu.isVisible(), 2000), "⇧F10 on a focused row opens its menu");
   await page.keyboard.press("Escape");
+
+  // ── the ticket's worktree on screen: the chip, and the read in the status bar ─────────────────
+  await page.evaluate(() => {
+    const seen: string[] = ((window as any).__scanSeen = []);
+    new MutationObserver(() => document.querySelectorAll('[data-scan="running"] .pv-scan__text').forEach((e) => seen.push(e.textContent ?? ""))).observe(document.querySelector(".pv-status")!, { childList: true, subtree: true, characterData: true });
+  });
+  await t.click({ position: { x: 60, y: 10 } });
+  await until(async () => (await root()) === ticket, 30000);
+  await until(async () => !(await store("s.scan && s.scan.phase !== 'typed'")), 60000);
+  const seen = (await page.evaluate(() => (window as any).__scanSeen)) as string[];
+  check(seen.some((s) => /files|types/i.test(s)), `the status bar said what was read (${[...new Set(seen.map((s) => s.split(/[·…]/)[0]!.trim()))].join(", ")})`);
+  check((await page.locator(".pv-status").innerText()).includes("elements"), "…and gave the place back to the project's numbers");
+  const chip = page.locator(".pv-req--chip");
+  await until(async () => (await chip.count()) === 1, 10000);
+  check((await chip.innerText()) === "#482", "the top bar's chip: #482");
+  await chip.focus();
+  await page.keyboard.press("Shift+F10");
+  check(await until(() => menu.isVisible(), 2000), "⇧F10 on the chip opens its menu");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
+  // a read held at each state: the steps, Cancel, a failure with its message
+  await page.evaluate((path) => (window as any).__pv.getState().setScan({ path, phase: "types", stage: "types", withTypes: true, startedAt: Date.now(), reason: "outdated", parse: { done: 1204, total: 1204 }, types: { done: 585, total: 1204, loading: false, since: Date.now() } }), ticket);
+  const reading = page.locator(".pv-scan");
+  check((await reading.innerText()).includes("Adding types · 585 / 1,204"), `the reading item (${await reading.innerText()})`);
+  const sm = await menuText(reading);
+  check(sm.includes("Show the steps") && sm.includes("Cancel reading"), `its menu (${sm})`);
+  await reading.click();
+  const steps = page.locator(".pv-scan__pop");
+  await steps.waitFor({ timeout: 3000 });
+  check((await steps.innerText()).includes("Loading types") && (await steps.getByRole("button", { name: "Cancel" }).count()) === 1, "a click shows the steps and Cancel");
+  await page.waitForTimeout(300);
+  await shot("reading");
+  await page.keyboard.press("Escape");
+  await page.evaluate((path) => (window as any).__pv.getState().setScan({ path, phase: "failed", withTypes: true, startedAt: Date.now(), message: "The connection to the app closed before the project was read." }), ticket);
+  check((await reading.innerText()).startsWith("Couldn't read"), `a failure stays in words (${await reading.innerText()})`);
+  const fm = await menuText(reading);
+  check(fm.includes("Try again") && fm.includes("Copy the message") && fm.includes("Dismiss"), `its menu (${fm})`);
+  await shot("reading-failed");
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  check((await reading.count()) === 0, "Dismiss gives the place back");
+  await row(web).click({ position: { x: 60, y: 10 } });
+  await until(async () => (await root()) === web, 20000);
+  await t.click({ button: "right", position: { x: 6, y: 10 } });
+  await page.getByRole("menuitem", { name: "Close", exact: true }).click();
+  await until(async () => (await t.getAttribute("data-state")) === "closed", 5000);
 
   // ── New worktree… opens it ───────────────────────────────────────────────────────────────────
   await panel.getByRole("button", { name: "New worktree…" }).click();

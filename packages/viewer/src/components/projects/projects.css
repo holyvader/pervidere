@@ -76,3 +76,14 @@
 .pv-noproj__section .pv-proj__section { padding-left: 0; }
 .pv-noproj__section .pv-proj__note { padding-left: 0; }
 .pv-noproj__rows { border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; }
+/* a branch's pull / merge request (RequestNumber.tsx): a row's right edge, under its activity word; a chip in the top bar */
+.pv-proj__end { align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.pv-proj__end .pv-req { margin-top: auto; }
+.pv-req { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--chakra-colors-accent-fg); text-decoration: none; cursor: pointer; }
+.pv-req[data-state="draft"], .pv-req[data-state="merged"] { color: var(--chakra-colors-fg-muted); }
+.pv-req:hover { text-decoration: underline; }
+.pv-req:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-req__word { font-weight: 400; color: var(--chakra-colors-fg-muted); }
+.pv-req--chip { box-sizing: border-box; height: 22px; padding: 0 9px; flex-shrink: 0; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 11px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
+.pv-req--chip > svg { color: var(--chakra-colors-accent-fg); }
+.pv-req--chip:hover { background: var(--chakra-colors-bg-muted); text-decoration: none; }

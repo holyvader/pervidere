@@ -447,6 +447,8 @@ export function routeLabel(s: Snapshot, route: GraphNode): string {
     const rest = (r.url.startsWith(above) ? r.url.slice(above.length) : r.url).replace(/^\/+/, "");
     return rest || (r.segmentKind === "group" ? r.segment || route.name : "index");
   }
+  // (the app folder itself opened as the project: its root route is ".")
+  if (parent?.filePath === ".") return route.filePath;
   if (parent && route.filePath.startsWith(`${parent.filePath}/`)) return route.filePath.slice(parent.filePath.length + 1);
   return r.segment || route.name;
 }

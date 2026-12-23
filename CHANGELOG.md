@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.20
+- New: Resize the Routes and Libraries sections
+  Drag the top edge of a section in the Explorer to give it more or less room. Double-click the edge to reset. The heights are remembered, and the sections in Changes work the same way.
+- Better: Shorter names in the route tree
+  A route under another one shows only its own part, such as reservations or [id]. The whole URL is in its tooltip.
+
 ## 0.8.19
 - Better: Endpoints show one short line per call
   An open request names the component it starts in once, then has one line per call instead of the whole path through your layouts and providers.

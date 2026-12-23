@@ -1,8 +1,14 @@
 /* The Explorer side view's sections (ExplorerSection.tsx), VS Code's. */
 .pv-xsections { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.pv-xsection { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-xsection { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; border-top: 1px solid var(--chakra-colors-border-muted); }
 .pv-xsection:first-child { border-top: 0; }
 .pv-xsection[data-open] { flex-shrink: 1; flex-basis: 0; min-height: calc(22px * var(--pv-text-scale, 1) + 48px); }
+/* the sash on a section's top edge: only between an open section above and one open from here down */
+.pv-xsection__sash { display: none; position: absolute; z-index: 2; left: 0; right: 0; top: -4px; height: 7px; cursor: row-resize; outline: none; touch-action: none; }
+.pv-xsection[data-open] ~ .pv-xsection[data-open] > .pv-xsection__sash,
+.pv-xsection[data-open] ~ .pv-xsection:has(~ .pv-xsection[data-open]) > .pv-xsection__sash { display: block; }
+.pv-xsection__sash::after { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 3px; background: transparent; transition: background var(--pv-dur-hover) var(--pv-ease); }
+.pv-xsection__sash:hover::after, .pv-xsection__sash[data-dragging]::after, .pv-xsection__sash:focus-visible::after { background: var(--chakra-colors-selection-solid); }
 .pv-xsection__head { display: flex; align-items: center; height: calc(22px * var(--pv-text-scale, 1)); padding-right: 4px; flex-shrink: 0; }
 .pv-xsection__toggle { all: unset; display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; height: 100%; padding-left: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
 .pv-xsection__toggle:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }

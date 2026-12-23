@@ -99,6 +99,49 @@ try {
   }
   await tripRow.waitFor({ timeout: 5000 });
   check((await tripRow.locator(".pv-tree__req").innerText()).trim() === "6 req", "the Routes section says 6 req for /trips/[id]", await tripRow.locator(".pv-tree__req").innerText());
+  check((await tripRow.locator(".pv-tree__name").innerText()) === "trips/[id]", "a route shows only its part below its parent", await tripRow.locator(".pv-tree__name").innerText());
+  // the section's top edge resizes it: drag, keyboard, right-click; kept over a reload
+  const sash = routes.locator(".pv-xsection__sash");
+  const height = async () => Math.round((await routes.boundingBox())!.height);
+  const h0 = await height();
+  const at = (await sash.boundingBox())!;
+  await page.mouse.move(at.x + 60, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 60, at.y + at.height / 2 - 150, { steps: 5 });
+  await page.mouse.up();
+  const h1 = await height();
+  check(Math.abs(h1 - h0 - 150) <= 2, "dragging the Routes edge up 150 px makes it 150 px taller", [h0, h1]);
+  await shot("routes-resized");
+  await sash.focus();
+  await page.keyboard.press("ArrowDown");
+  check(Math.abs(h1 - (await height()) - 24) <= 2, "↓ on the edge makes it 24 px shorter", await height());
+  const h2 = await height();
+  await page.reload();
+  await tripRow.waitFor({ timeout: 20000 });
+  check(Math.abs((await height()) - h2) <= 2, "the height is kept over a reload", [h2, await height()]);
+  // Files closed: nothing above to share with, and Routes takes the room
+  const files = page.locator('[data-xsection="files"] .pv-xsection__toggle');
+  await files.click();
+  check(!(await sash.isVisible()), "no edge to drag with the section above closed");
+  await files.click();
+  const sashMenu = await menuOf(sash, "keyboard");
+  check(has(sashMenu, ["Reset the heights"]), "the edge's menu", sashMenu);
+  await menu.getByRole("menuitem", { name: /Reset the heights/ }).click();
+  check(Math.abs((await height()) - h0) <= 2, "Reset the heights", [h0, await height()]);
+  // Libraries, once open, has its own edge
+  const libraries = page.locator('[data-xsection="libraries"]');
+  check(!(await libraries.locator(".pv-xsection__sash").isVisible()), "a closed last section has no edge to drag");
+  await libraries.locator(".pv-xsection__toggle").click();
+  const l0 = (await libraries.boundingBox())!;
+  await page.mouse.move(l0.x + 60, l0.y);
+  await page.mouse.down();
+  await page.mouse.move(l0.x + 60, l0.y - 60, { steps: 3 });
+  await page.mouse.up();
+  check(Math.abs((await libraries.boundingBox())!.height - l0.height - 60) <= 2, "dragging the Libraries edge up 60 px makes it 60 px taller", [l0.height, (await libraries.boundingBox())!.height]);
+  await shot("libraries-resized");
+  await libraries.locator(".pv-xsection__sash").dblclick();
+  check(Math.abs((await libraries.boundingBox())!.height - l0.height) <= 2, "a double-click resets it");
+  await libraries.locator(".pv-xsection__toggle").click();
   // 2. right-click → Show endpoints
   const routeMenu = await menuOf(tripRow);
   check(has(routeMenu, ["Show details", "Show endpoints (6)"]), "a route's menu has Show endpoints (6)", routeMenu);

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.10
+- Fixed: Live preview's page stays where you scrolled it
+  It jumped back to the selected component whenever a file in the project changed, and to a component's first copy when you picked another one.
+  A click in the page also keeps the keyboard there while a file is still opening in the editor, so Space, Page Down and the arrows scroll the page.
+
 ## 0.8.9
 - Better: The row over the message box shows exactly what Claude gets with your message
   Lines selected in the code, else what the details show, else the open file. A file picked in the project tree now goes along even when it isn't on the diagram.

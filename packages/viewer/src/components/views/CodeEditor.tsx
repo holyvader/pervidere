@@ -306,9 +306,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     if (theirs) return;
     // (a click in the tree or a result list shows the file and keeps the keys there: Enter moves here)
     if (useCodeEditor.getState().quietReveal === reveal) return;
-    // the keys act on the code: focus it — unless typing elsewhere
+    // the keys act on the code: focus it — unless typing elsewhere, or in the Live preview's page (clicked
+    // while the file was still loading: its keys, scrolling too, stay there)
     const active = document.activeElement as HTMLElement | null;
-    if (!active?.closest("input, textarea, [role=dialog]") || active.closest(".cm-editor")) view.focus();
+    if (!active?.closest("input, textarea, iframe, [role=dialog]") || active.closest(".cm-editor")) view.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a jump, the tab shown or its text arriving
   }, [reveal, loaded, skey, file]);
 

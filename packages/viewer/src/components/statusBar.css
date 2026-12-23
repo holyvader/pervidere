@@ -68,3 +68,27 @@ button.pv-status__plugin:focus-visible { outline: 1.5px solid var(--chakra-color
 .pv-status__sync { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px; cursor: pointer; flex-shrink: 0; color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
 .pv-status__sync:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-status__sync:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+/* Reading a project (ScanStatus.tsx), in the place of the project's numbers. The text keeps one width while it counts, so the bar beside it stands still. */
+.pv-scan { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 4px; cursor: pointer; flex-shrink: 0; white-space: nowrap; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; }
+.pv-scan:hover, .pv-scan[aria-expanded="true"] { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-scan:focus-visible, .pv-scan__x:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-scan[data-scan="failed"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-scan[data-scan="untyped"] svg { color: var(--chakra-colors-diff-changed-fg); }
+.pv-scan__text { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.pv-scan__bar { width: 56px; height: 3px; overflow: hidden; background: var(--chakra-colors-border-emphasized); }
+.pv-scan__bar > span { display: block; height: 100%; background: var(--chakra-colors-accent-solid); transition: width 200ms ease-out; }
+.pv-scan__x { all: unset; display: inline-flex; padding: 3px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-subtle); }
+.pv-scan__x:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-scan__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pv-scan__pop { padding: 12px 14px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-scan__head { display: flex; align-items: center; gap: 10px; }
+.pv-scan__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
+.pv-scan__steps { list-style: none; margin: 8px 0 0; padding: 0; line-height: 20px; }
+.pv-scan__steps li { display: flex; align-items: center; gap: 8px; }
+.pv-scan__steps li[data-state="now"] { color: var(--chakra-colors-fg); }
+.pv-scan__steps li[data-state="next"] { color: var(--chakra-colors-fg-subtle); }
+.pv-scan__mark { display: inline-flex; width: 14px; color: var(--chakra-colors-accent-fg); }
+.pv-scan__value { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--chakra-colors-fg-muted); }
+.pv-scan__note { margin: 8px 0 0; }
+.pv-scan__why { margin: 8px 0 0; max-height: 200px; overflow: auto; font-family: var(--chakra-fonts-mono); font-size: calc(11px * var(--pv-text-scale, 1)); line-height: 1.45; white-space: pre-wrap; word-break: break-word; user-select: text; }
+@media (prefers-reduced-motion: reduce) { .pv-scan__bar > span { transition: none; } }

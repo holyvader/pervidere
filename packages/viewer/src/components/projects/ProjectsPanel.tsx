@@ -1,15 +1,18 @@
 import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
+import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
 import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { openMenu } from "../menus/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { doPrune, openRow, refreshNow, viaOf } from "./projectActions.ts";
+import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { ProjectDialogs } from "./ProjectDialogs.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { forget, newWorktree, rowActions, rowTip, tilde, usePanelContext } from "./panelRows.ts";
+import { RequestNumber } from "./RequestNumber.tsx";
 import "./projects.css";
 
 /*
@@ -61,6 +64,9 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
     };
   }, [orderKey]);
 
+  // the folded repositories' requests aren't asked for
+  useBranchRequestsOf(model.groups.filter((g) => g.remoteUrl && !collapsed[g.key]).map((g) => ({ remote: g.remoteUrl!, dir: g.path })));
+
   const allKeys = model.groups.map((g) => g.key);
   const areaMenu = (e: ReactMouseEvent) =>
     openMenu(
@@ -71,7 +77,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
             openFolder: onOpenFolder,
             cloneRepo: () => openCloneDialog(),
             newWorktree: ctx.onScreen ? () => newWorktree(ctx.onScreen!) : undefined,
-            refresh: refreshNow,
+            refresh: readAgain,
             collapseAll: () => allKeys.forEach((k) => toggleGroup(k, true)),
             expandAll: () => allKeys.forEach((k) => toggleGroup(k, false)),
             askProgress: () => askClaudeAbout(`What's in progress across my projects:\n${model.groups.flatMap((g) => g.rows.filter((r) => r.kind !== "main").map((r) => rowSummary(r, g.title))).join("\n\n")}`),
@@ -101,7 +107,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         <ActionIconButton label="Open folder…" icon={<IconPlus />} size="xs" onClick={onOpenFolder} />
         <ActionIconButton label="Clone repository…" icon={<IconDownload />} size="xs" onClick={() => openCloneDialog()} />
         {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}
-        <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={refreshNow} />
+        <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={readAgain} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
       </PanelBar>
       <Box px="2.5" pt="2" pb="1.5">
@@ -145,14 +151,14 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
                         open: () => void openRow({ dir: g.path, state: "closed" }),
                         newWorktree: () => newWorktree(g.path),
                         prune: () => void doPrune(viaOf(g)),
-                        refresh: refreshNow,
+                        refresh: readAgain,
                         forget: () => void forget(g.rows.filter((r) => r.kind === "main").map((r) => r.dir)),
                       }),
                     g.title,
                   )
                 }
               />
-              {!isCollapsed && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={rowActions(g, r)} project={g.title} />)}
+              {!isCollapsed && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={rowActions(g, r)} project={g.title} remote={g.remoteUrl} />)}
               {!isCollapsed && g.more ? <div className="pv-proj__note">{g.more} more worktrees aren't listed</div> : null}
             </div>
           );
@@ -234,7 +240,9 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
 }
 
 
-export function Row({ row, nested, actions, project }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string }) {
+export function Row({ row, nested, actions, project, remote }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
+  const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
+  const request = row.state === "missing" ? undefined : requestOf(requests, row.branch, row.head);
   const word = activityWord(row);
   const tip = rowTip(row, project);
   const sep = <span className="pv-proj__sep">·</span>;
@@ -255,7 +263,7 @@ export function Row({ row, nested, actions, project }: { row: PanelRow; nested?:
       <div
         className="pv-proj__row"
         role="treeitem"
-        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
+        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
         aria-current={row.state === "screen" ? "true" : undefined}
         tabIndex={row.state === "screen" ? 0 : -1}
@@ -274,7 +282,7 @@ export function Row({ row, nested, actions, project }: { row: PanelRow; nested?:
             actions.open();
           }
         }}
-        onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project), row.badge ? `${row.badge} · ${row.title}` : row.title)}
+        onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title)}
       >
         <span className="pv-proj__icon" data-origin={row.origin}>
           <OriginIcon row={row} />
@@ -295,12 +303,17 @@ export function Row({ row, nested, actions, project }: { row: PanelRow; nested?:
           </div>
           {line2.length > 0 && <div className="pv-proj__l2">{line2}</div>}
         </div>
-        {word && (
-          <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
-            {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
-            {row.activity === "script" && <span className="pv-proj__dot" />}
-            {word}
-          </span>
+        {(word || request) && (
+          <div className="pv-proj__end">
+            {word && (
+              <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
+                {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
+                {row.activity === "script" && <span className="pv-proj__dot" />}
+                {word}
+              </span>
+            )}
+            {request && <RequestNumber r={request} dir={row.dir} />}
+          </div>
         )}
       </div>
     </Tooltip>

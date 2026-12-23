@@ -70,12 +70,12 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
         </div>
         <Section title="Waiting for you" count={waiting.length} empty="No Claude thread is waiting for an answer.">
           {waiting.map(([g, r]) => (
-            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} />
+            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} remote={g?.remoteUrl} />
           ))}
         </Section>
         <Section title="Your ticket worktrees" count={tickets.length} empty="Start work on a Jira or Linear ticket to get a worktree for it here.">
           {tickets.map(([g, r]) => (
-            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} />
+            <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} remote={g?.remoteUrl} />
           ))}
         </Section>
       </div>

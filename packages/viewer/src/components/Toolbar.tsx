@@ -1,5 +1,5 @@
 import { keyHint } from "../lib/keymap.ts";
-import { ActionIconButton, Box, BrandMark, Flex, Kbd, Spinner, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Box, BrandMark, Flex, Kbd, Text, textPx, ToolGroup } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
@@ -27,8 +27,6 @@ export interface ToolbarProps {
  * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
 export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: ToolbarProps) {
-  // a quiet refresh in the background: a small note instead of the progress card
-  const updating = useExplorer((s) => !!s.scan?.quiet && (s.scan.phase === "structure" || s.scan.phase === "types"));
   const hasProject = useExplorer((s) => !!s.snapshot);
 
   return (
@@ -47,13 +45,6 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
         <FolderSwitcher list={list} onScanPath={onScanPath} onBrowse={onScan} onManage={onManageSnapshots} />
         <GitControls />
         <NeedsYouChip />
-        {updating && (
-          <Tooltip content="Reading the latest changes in the background: they show when it's done">
-            <Flex align="center" gap="1.5" px="1.5" flexShrink={0} fontSize={textPx(12)} color="fg.subtle" role="status">
-              <Spinner size="xs" /> Updating…
-            </Flex>
-          </Tooltip>
-        )}
       </Flex>
 
       {/* the command center: quick open in every view */}

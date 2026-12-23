@@ -9,7 +9,7 @@ export const SCAN_MERGE_KEY = "pervidere.scanMerge";
 /** Off unless turned on (Open project → "Merge single-export files"): a file stays a file, its declarations rows in it. */
 export const readMergeSetting = () => readSetting(SCAN_MERGE_KEY, false, (raw) => raw !== "off");
 
-/** How long the "Types added" note stays before the progress panel goes away. */
+/** How long the "Types added" note stays before the scan state is cleared. */
 const DONE_LINGER_MS = 2500;
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
 let running: AbortController | undefined;
@@ -26,8 +26,8 @@ const patch = (p: Partial<ScanState>) => {
 };
 
 /**
- * Runs a scan from the UI. Its progress lives in the store (`scan`) — the panel over the canvas
- * shows it from start to end. The structure snapshot is loaded as soon as it's written
+ * Runs a scan from the UI. Its progress lives in the store (`scan`) — the status bar
+ * (ScanStatus) shows it from start to end. The structure snapshot is loaded as soon as it's written
  * (`onStructure`); the type pass continues and its typed snapshot replaces the loaded one in place.
  * Lives outside components so it survives dialogs closing; `cancelScan` stops it.
  */
@@ -44,7 +44,7 @@ export async function startScan(
   opts: { quiet?: boolean; reason?: ScanState["reason"]; onProgress?: (s: ScanState) => void } = {},
 ): Promise<ScanOutcome> {
   // `onProgress`: a read with its own progress (the All changes dialog reading a comparison): the
-  // panel over the canvas and the main window's snapshot are left alone; the structure snapshot
+  // status bar and the main window's snapshot are left alone; the structure snapshot
   // and then the typed one both go to `onStructure`
   const own = opts.onProgress;
   if (!own) clearTimeout(clearTimer);

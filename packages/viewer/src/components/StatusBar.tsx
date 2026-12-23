@@ -15,6 +15,7 @@ import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
+import { ScanStatus } from "./ScanStatus.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
@@ -82,7 +83,7 @@ export function StatusBar() {
       <div className="pv-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
       <div className="pv-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
       <PluginStatusItems />
-      {!inSpace && <ProjectStats />}
+      <ScanStatus>{!inSpace && <ProjectStats />}</ScanStatus>
     </Flex>
   );
 }
@@ -160,7 +161,7 @@ export function StatusIcon({ pressed, ...props }: { label: string; icon: ReactNo
   );
 }
 
-/** The open project, at the bar's right end: what was read (files, elements) and whether types are in. */
+/** The open project, at the bar's right end (while it is read, ScanStatus has the place): what was read (files, elements) and whether types are in. */
 function ProjectStats() {
   const stats = useExplorer((s) => s.snapshot?.stats);
   const elements = useExplorer((s) => (s.snapshot ? Object.keys(s.snapshot.nodes).length : 0));

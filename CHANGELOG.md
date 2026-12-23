@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.8
+- Better: Opening a project no longer covers your work
+  What is being read is a short line with a thin bar at the right end of the status bar. Click it for the steps and Cancel.
+- New: A branch's pull or merge request number, with its page behind it
+  Beside the branch in the top bar, and at the right edge of every worktree in Projects. Right-click for more.
+  The numbers come from your gh or glab login.
+
 ## 0.8.6
 - Better: Pervidere no longer puts an .explorer folder in your projects
   What it remembers about a project to open it faster now lives in your system's cache folder.

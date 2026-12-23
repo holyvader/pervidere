@@ -285,9 +285,9 @@ await page.getByPlaceholder(/path\/to\/app/).fill(reactApp);
 await page.getByRole("dialog").getByRole("button", { name: "Go", exact: true }).click();
 if (outDir) await page.screenshot({ path: `${outDir}/scan-modal.png` });
 await page.getByRole("dialog").getByRole("button", { name: "Open react-app", exact: true }).click();
-// The dialog closes right away; a progress panel over the canvas follows files, then types.
+// The dialog closes right away; the status bar's right end follows files, then types.
 await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 30000 });
-await page.getByText("Opened react-app").waitFor({ timeout: 60000 });
+await page.getByRole("status").filter({ hasText: "react-app is ready" }).waitFor({ state: "attached", timeout: 60000 });
 if (outDir) await page.screenshot({ path: `${outDir}/scan-done.png` });
 const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot.stats.types);
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");

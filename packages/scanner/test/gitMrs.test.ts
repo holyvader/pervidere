@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { refreshTools } from "../src/gitApi.ts";
 import { gitLogRequest } from "../src/gitLog.ts";
-import { diffCounts, ghCheckState, gitHostRequest, gitHostRequests, glabCiState, resetMe, rollup } from "../src/gitMrs.ts";
+import { diffCounts, ghCheckState, gitBranchRequests, gitHostRequest, gitHostRequests, glabCiState, resetMe, rollup } from "../src/gitMrs.ts";
 import { makeGitFixture } from "./gitFixture.ts";
 
 /* The Git workspace's Merge requests pane (GT3): GET /api/git/mrs and /api/git/mr through the fake gh / glab. */
@@ -98,5 +98,31 @@ describe("self-hosted GitLab through glab", () => {
     expect(d.files.map((f) => `${f.status} ${f.path} +${f.additions} -${f.deletions}`)).toEqual(["added src/Search.tsx +24 -0", "modified src/App.tsx +3 -1"]);
     expect(d.checks.map((c) => `${c.name}:${c.state}`)).toEqual(["build:passed", "test:failed"]);
     expect(d.comments.map((c) => c.author)).toEqual(["alice"]);
+  });
+});
+
+describe("the branches' requests (GET /api/git/branch-requests)", () => {
+  const withMore = (from: string, name: string, over: object = {}) => {
+    const w = JSON.parse(readFileSync(from, "utf8"));
+    const f = join(tmp, name);
+    const r = (number: number, headBranch: string, state: string, more: object = {}) => ({ number, title: `R${number}`, author: "eve", sha: String(number).repeat(20), headBranch, baseBranch: "main", state, ...more });
+    writeFileSync(f, JSON.stringify({ ...w, requests: [...w.requests.filter((x: { number: number }) => x.number === 12), r(20, "fix/typo", "open", { draft: true }), r(21, "main", "open", { fork: true }), r(10, "old", "merged"), r(11, "gone", "closed")], ...over }));
+    return f;
+  };
+  for (const [name, fx, url] of [["gh", gh, "https://github.com/acme/demo/pull/20"], ["glab", sh, "https://repo.example.test/qt/ca/demo/-/merge_requests/20"]] as const)
+    test(`${name}: open and merged ones with their branch and link, never a fork's or a closed one`, async () => {
+      use(withMore(fx.worldFile, `${name}-more.json`));
+      const r = await gitBranchRequests(fx.root);
+      expect(r.error).toBeUndefined();
+      expect(r.requests.map((x) => `${x.number} ${x.headBranch} ${x.state}${x.draft ? " draft" : ""}`)).toEqual(["12 feat/search open", "20 fix/typo open draft", "10 old merged"]);
+      expect(r.requests[1]!.url).toBe(url);
+      expect(r.requests[0]).not.toHaveProperty("comments");
+    });
+  test("the route; a logged-out gh says why and lists nothing", async () => {
+    use(withMore(gh.worldFile, "unauthed.json", { gh: "unauthed" }));
+    const a = await gitLogRequest("/branch-requests", "GET", new URLSearchParams({ path: gh.root }));
+    expect(a?.status).toBe(200);
+    expect(a!.body).toMatchObject({ requests: [], provider: "github" });
+    expect((a!.body as { unavailable?: string }).unavailable).toBeTruthy();
   });
 });

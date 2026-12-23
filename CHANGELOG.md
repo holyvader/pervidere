@@ -11,10 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.11
+## 0.8.13
 - Better: Opening a pull or merge request just shows its changes
   The box for writing comments and submitting a review is folded into one line under the file list: Comments and review.
   Click it when you want to comment. It opens by itself when you have pending comments.
+
+## 0.8.12
+- Better: Thin scrollbars in the theme's colours, everywhere in the app
+  No track and no arrows: a faint rounded line in the theme's text colour, stronger under the pointer and while you drag it.
+  The same in every theme, your own ones too, and in the terminal.
 
 ## 0.8.10
 - Fixed: Live preview's page stays where you scrolled it

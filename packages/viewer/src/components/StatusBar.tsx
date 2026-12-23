@@ -14,6 +14,7 @@ import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
+import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
@@ -74,6 +75,7 @@ export function StatusBar() {
       <ProblemsChip />
       <WarningsChip />
       <SyncChip />
+      <AppUpdateChip />
       {aiOn && <ClaudeActivity />}
       <ParkedChip />
       {!inSpace && <Box className="pv-status__divider" />}

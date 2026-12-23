@@ -239,7 +239,7 @@ describe("F2 keys stay the page's", () => {
 describe("F5 the app, Window and Help", () => {
   test("F5.1 darwin: App, Window and Help in order, with separators", () => {
     const t = buildTemplate(null, DARWIN);
-    expect(labels(t[0]!.submenu!)).toEqual(["about", "|", "Settings…", "Manage Plugins…", "|", "services", "|", "hide", "hideOthers", "unhide", "|", "quit"]);
+    expect(labels(t[0]!.submenu!)).toEqual(["about", "Check for Updates…", "|", "Settings…", "Manage Plugins…", "|", "services", "|", "hide", "hideOthers", "unhide", "|", "quit"]);
     const w = t.find((m) => m.label === "Window")!;
     expect(w.role).toBe("windowMenu");
     expect(labels(w.submenu!)).toEqual(["minimize", "zoom", "close", "|", "front"]);

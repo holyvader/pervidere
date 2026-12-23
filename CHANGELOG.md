@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.0
+- New: The desktop app updates itself
+  It checks for a new version at start and once a day, and shows it in the status bar with what changed.
+  Install and restart downloads it, checks it and opens the new version. Unsaved files are asked about first.
+  Settings, Updates turns the check off. Pervidere, Check for Updates… checks right away.
+
 ## 0.7.1
 - Fixed: Codex follows the selected mode when you continue a conversation
   Review the latest file changes and the working directory of commands before approving them.

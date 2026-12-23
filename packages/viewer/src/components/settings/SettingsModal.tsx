@@ -48,6 +48,7 @@ import { isMac, keyHint } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { PluginsSettings } from "./PluginsSettings.tsx";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
+import { openAppUpdate, useAppUpdate } from "../../lib/appUpdate.ts";
 import { DEFAULT_LIMIT, openWhatsNew } from "../../lib/whatsNew.ts";
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
@@ -242,6 +243,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [keymap, setKeymap] = useKeymap();
 
   const updates = useUpdatesSettings();
+  const appUpdate = useAppUpdate((s) => s.state);
+  const showUpdate = { label: "Check for updates now", run: () => (setSettingsOpen(false), openAppUpdate()) };
   const lastSync = useSyncNews((s) => s.record);
   const updatesMenu = (label: string, reset: (() => void) | undefined, open?: { label: string; run: () => void }) => () => updatesSettingEntries(label, { reset, open });
   const showWhatsNew = { label: "Show What's new", run: () => (setSettingsOpen(false), openWhatsNew()) };
@@ -401,6 +404,33 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
     },
     // the assistants' settings, while one is on (Settings › Plugins)
     ...(aiOn.length ? aiSettings() : []),
+    // the packaged desktop app only: the web version has nothing to update
+    ...(appUpdate.supported
+      ? [
+          {
+            id: "update-check",
+            section: "Updates" as const,
+            label: "Check for updates automatically",
+            hint: "At start and once a day, from the project's GitHub releases; nothing is installed until you say so",
+            keywords: "update upgrade version download new release auto",
+            switch: { checked: updates.updateCheck, onChange: (on: boolean) => setUpdatesSetting("updateCheck", on) },
+            menu: updatesMenu("Check for updates automatically", updates.updateCheck ? undefined : () => setUpdatesSetting("updateCheck", true), showUpdate),
+          },
+          {
+            id: "update-now",
+            section: "Updates" as const,
+            label: `Pervidere ${appUpdate.version ?? ""}`,
+            hint: appUpdate.release ? `${appUpdate.release.version} is available` : appUpdate.checkedAt ? `Up to date, checked ${new Date(appUpdate.checkedAt).toLocaleString()}` : "Not checked yet",
+            keywords: "update upgrade version download new release install",
+            control: (
+              <Button size="2xs" variant="outline" rounded="l2" onClick={showUpdate.run}>
+                {appUpdate.release ? "Show update" : "Check now"}
+              </Button>
+            ),
+            menu: updatesMenu("Check for updates", undefined, showUpdate),
+          },
+        ]
+      : []),
     {
       id: "whats-new",
       section: "Updates",

@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { discoverProject } from "./project.ts";
 import { runScanJob } from "./job.ts";
 import { scanDiff } from "./diffScan.ts";
 import { parseDiffRequest } from "./gitApi.ts";
@@ -42,7 +41,8 @@ if (values.help || (positionals.length === 0 && !values.refresh)) {
 
 Options:
   --tsconfig <path>   tsconfig to use (default: nearest)
-  -o, --out <dir>     snapshot output dir (default: <root>/.explorer/snapshots)
+  -o, --out <dir>     snapshot output dir (default: the folder the dev server reads:
+                      PERVIDERE_SNAPSHOTS, else .explorer/snapshots in this repo; never the project)
   --include <glob>    file globs to scan in dir mode (repeatable)
   --exclude <glob>    extra globs to exclude (repeatable)
   --no-types          skip the tsgo type pass (syntactic types only)
@@ -84,10 +84,12 @@ if (values.refresh) {
 }
 
 const input = resolve(positionals[0]!);
+// as the dev server resolves it (viewer/vite-plugin-snapshots.ts): relative to this repo
+const defaultOut = resolve(import.meta.dir, "../../..", process.env.PERVIDERE_SNAPSHOTS ?? ".explorer/snapshots");
 
 if (values.events) {
   // Structure first, then types in the background — one JSON event per line (see job.ts).
-  const outDir = values.out ? resolve(values.out) : join((await discoverProject(input)).rootDir, ".explorer", "snapshots");
+  const outDir = values.out ? resolve(values.out) : defaultOut;
   // The dev plugin cancels a scan by terminating this process: stop the job (and its type checker) cleanly.
   const controller = new AbortController();
   for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => controller.abort());
@@ -140,7 +142,7 @@ const snapshot = latest ? latest.finish(scanned) : scanned;
 if (values.stdout) {
   process.stdout.write(JSON.stringify(snapshot));
 } else {
-  const outDir = values.out ? resolve(values.out) : join((await discoverProject(input)).rootDir, ".explorer", "snapshots");
+  const outDir = values.out ? resolve(values.out) : defaultOut;
   const path = writeSnapshot(snapshot, outDir);
   const nodes = Object.values(snapshot.nodes);
   const count = (k: string) => nodes.filter((n) => n.kind === k).length;

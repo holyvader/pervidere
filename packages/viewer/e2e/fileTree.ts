@@ -24,7 +24,7 @@ const ok = (msg: string) => console.log(`✔ ${msg}`);
 
 const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-if (!nextApp?.rootDir) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge` first");
+if (!nextApp?.rootDir) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 const root = nextApp.rootDir;
 const scratch = ["pv-e2e-scratch.md", "pv-e2e-renamed.md"];
 for (const f of scratch) rmSync(join(root, f), { force: true });

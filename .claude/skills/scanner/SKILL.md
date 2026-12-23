@@ -18,10 +18,12 @@ discoverProject (project.ts)      dir → glob source files │ file → single 
                                   passes (frameworks/: boundaries, routes, rendering, middleware…)
   → mergeSingleExportModules      (merge.ts, default on; --no-merge / mergeSingleExport: false) files declaring
                                   exactly one thing, exported, collapse into it
-  → writeSnapshot (scan.ts)       <root>/.explorer/snapshots/<ISO>.json + index.json
+  → writeSnapshot (scan.ts)       <out>/<ISO>.json + index.json
 ```
 
-Incremental cache: `<root>/.explorer/cache/extract-v<EXTRACT_VERSION>.json`, keyed by mtime+size. Types are re-queried when `typesKey` changes (own stamp + direct deps' stamps).
+**Never write into the scanned project** on the app's own account (Bart). The CLI's default `<out>` is the dev server's folder (`PERVIDERE_SNAPSHOTS`, else this repo's `.explorer/snapshots`).
+
+Incremental cache (`cache.ts`): `<system cache folder>/dev.pervidere.app/projects/<name>-<hash of root>/extract-v<EXTRACT_VERSION>.json` (`PERVIDERE_CACHE_DIR` overrides; tests get a temp one from `packages/scanner/test/preload.ts`), keyed by mtime+size. Up to 0.8.5 it was `<root>/.explorer/cache`: read once if there, then removed; anything else in an old `.explorer` stays, which is why file lists, git and watchers still skip that name. Types are re-queried when `typesKey` changes (own stamp + direct deps' stamps).
 
 ## Framework adapters (`src/frameworks/`)
 

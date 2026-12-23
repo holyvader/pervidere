@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type KeychainOwner, saveOwn } from "./keychainHandover.ts";
 import { APP_ID, LEGACY_KEYCHAIN_SERVICE } from "@pervidere/schema/legacy";
 import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 
@@ -44,8 +45,16 @@ export function memoryStore(backend: "session" | "fake"): SecretStore {
 
 const platformError = (e: unknown) => (e as { code?: string })?.code === "ERR_SECRETS_PLATFORM_ERROR" || /ERR_SECRETS_PLATFORM_ERROR/.test(String((e as Error)?.message ?? e));
 
-/** The OS keychain; on "no keychain at all" it becomes session memory for good (A10). Other errors throw. */
-export function osStore(api: BunSecretsApi): SecretStore {
+/**
+ * The OS keychain; on "no keychain at all" it becomes session memory for good (A10). Other errors throw.
+ * With `owner` (the packaged macOS app) every item read or saved becomes this build's own (keychainHandover.ts).
+ */
+export function osStore(api: BunSecretsApi, owner?: KeychainOwner): SecretStore {
+  const save = async (name: string, value: string) => {
+    if (!owner) return api.set({ service: KEYCHAIN_SERVICE, name, value, allowUnrestrictedAccess: false });
+    await saveOwn(api, name, value);
+    owner.add(name);
+  };
   let fallback: SecretStore | undefined;
   const run = async <T,>(f: () => Promise<T>, then: (s: SecretStore) => Promise<T>): Promise<T> => {
     if (fallback) return then(fallback);
@@ -65,15 +74,19 @@ export function osStore(api: BunSecretsApi): SecretStore {
       run(
         async () => {
           const value = await api.get({ service: KEYCHAIN_SERVICE, name });
-          if (value !== null) return value;
+          if (value !== null) {
+            // another build's item, the user just allowed it: this build's from here on
+            if (owner && !owner.has(name)) await save(name, value).catch(() => {});
+            return value;
+          }
           // saved by the app under its old name: kept under the new one from here on
           const old = await api.get({ service: LEGACY_KEYCHAIN_SERVICE, name }).catch(() => null);
-          if (old !== null) await api.set({ service: KEYCHAIN_SERVICE, name, value: old, allowUnrestrictedAccess: false }).catch(() => {});
+          if (old !== null) await save(name, old).catch(() => {});
           return old;
         },
         (s) => s.get(name),
       ),
-    set: (name, value) => run(() => api.set({ service: KEYCHAIN_SERVICE, name, value, allowUnrestrictedAccess: false }), (s) => s.set(name, value)),
+    set: (name, value) => run(() => save(name, value), (s) => s.set(name, value)),
     delete: (name) =>
       run(
         async () => {
@@ -87,9 +100,9 @@ export function osStore(api: BunSecretsApi): SecretStore {
 }
 
 /** The backend for this server: fake (the flag), the OS keychain under Bun, else session (Node: `bun run dev`, A15). */
-export function selectStore(env: Record<string, string | undefined> = process.env, bun: { secrets?: BunSecretsApi } | undefined = (globalThis as { Bun?: { secrets?: BunSecretsApi } }).Bun): SecretStore {
+export function selectStore(env: Record<string, string | undefined> = process.env, bun: { secrets?: BunSecretsApi } | undefined = (globalThis as { Bun?: { secrets?: BunSecretsApi } }).Bun, owner?: KeychainOwner): SecretStore {
   if (fakeKeychainOn(env)) return memoryStore("fake");
-  if (bun?.secrets) return osStore(bun.secrets);
+  if (bun?.secrets) return osStore(bun.secrets, owner);
   return memoryStore("session");
 }
 
@@ -264,6 +277,15 @@ export class PluginSecrets {
       delete ix[name];
       this.writeIndex(ix);
     }
+  }
+  /** Every saved value that can be read without macOS asking: read this session, or `own` (the running build's items). For an update's hand-over only. */
+  async readable(own: (name: string) => boolean): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const name of Object.keys(this.readIndex())) {
+      const v = this.cache.has(name) || own(name) ? await this.read(name).catch(() => null) : null;
+      if (v !== null) out[name] = v;
+    }
+    return out;
   }
   /** Removing a plugin forgets every secret it saved. */
   async forgetAll(plugin: string): Promise<void> {

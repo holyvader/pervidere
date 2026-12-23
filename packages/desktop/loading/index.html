@@ -11,13 +11,13 @@
       .box { max-width: 560px; padding: 24px; text-align: center; }
       /* the app's loading icon (packages/design-system/src/components/Spinner.tsx): keep in sync */
       .spin { width: 28px; height: 28px; display: block; margin: 0 auto 10px; }
-      .spin .facet { transform-box: fill-box; transform-origin: center; animation: 4.2s cubic-bezier(0.3, 0.8, 0.3, 1) infinite; }
-      @keyframes spin-base { 0%, 42.4%, 55.7%, 98.1%, 100% { transform: scale(0); opacity: 0; } 10.2%, 34.3%, 66%, 90% { transform: scale(1); opacity: 1; } }
-      @keyframes spin-inner { 1%, 2.9%, 45.2%, 58.6% { transform: scale(0); opacity: 0; } 13.1%, 37.1%, 68.8%, 92.9% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.12); opacity: 0.12; } }
-      @keyframes spin-foot { 0%, 5.7%, 48.1%, 50%, 92.4%, 100% { transform: scale(0); opacity: 0; } 16%, 40%, 60.2%, 84.3% { transform: scale(1); opacity: 1; } }
-      @keyframes spin-crown { 0%, 8.6%, 51%, 52.9%, 95.2%, 100% { transform: scale(0); opacity: 0; } 18.8%, 42.9%, 63.1%, 87.1% { transform: scale(1); opacity: 1; } }
-      @keyframes spin-right { 6.7%, 11.4%, 53.8%, 64.3% { transform: scale(0); opacity: 0; } 21.7%, 45.7%, 74.5%, 98.6% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.82); opacity: 0.82; } }
-      @keyframes spin-return { 3.8%, 14.3%, 56.7%, 61.4% { transform: scale(0); opacity: 0; } 24.5%, 48.6%, 71.7%, 95.7% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.47); opacity: 0.47; } }
+      .spin .facet { transform-box: fill-box; transform-origin: center; animation: 4.28s cubic-bezier(0.3, 0.8, 0.3, 1) infinite; }
+      @keyframes spin-base { 0%, 41.6%, 58.4%, 100% { transform: scale(0); opacity: 0; } 10%, 33.6%, 68.5%, 92.1% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-inner { 2.8%, 44.4%, 61.2% { transform: scale(0); opacity: 0; } 12.9%, 36.4%, 71.3%, 94.9% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.35); opacity: 0.35; } }
+      @keyframes spin-foot { 5.6%, 47.2%, 64% { transform: scale(0); opacity: 0; } 15.7%, 39.3%, 74.1%, 97.7% { transform: scale(1); opacity: 1; } 0%, 100% { transform: scale(0.71); opacity: 0.71; } }
+      @keyframes spin-crown { 0%, 8.4%, 50%, 91.6%, 100% { transform: scale(0); opacity: 0; } 18.5%, 42.1%, 60%, 83.6% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-right { 0%, 11.2%, 52.8%, 94.4%, 100% { transform: scale(0); opacity: 0; } 21.3%, 44.9%, 62.9%, 86.4% { transform: scale(1); opacity: 1; } }
+      @keyframes spin-return { 0%, 14%, 55.6%, 97.2%, 100% { transform: scale(0); opacity: 0; } 24.1%, 47.7%, 65.7%, 89.3% { transform: scale(1); opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { .spin .facet { animation-name: none !important; } }
       #error { display: none; text-align: left; }
       #error h1 { font-size: 15px; color: inherit; margin: 0 0 8px; }

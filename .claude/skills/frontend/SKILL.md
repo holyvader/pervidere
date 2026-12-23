@@ -141,6 +141,8 @@ src/components/debug/   Debug in the live preview (the preview bar's bug toggle,
                         (evaluate silent + `pure` → CDP throwOnSideEffect), the DOM card in debug/valueTreeDom.ts.
 e2e/smoke.ts            headless smoke test (playwright-core)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
+e2e/previewScroll.ts    the live preview's page keeps its scroll and its keys (re-reads, picks, a file still loading; own servers on
+                        5426 / 5427; `bun run e2e:preview-scroll`). Rule: only a newly shown element scrolls the page, once
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with PERVIDERE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
 e2e/claudeLite.ts       Claude's lite mode against the fake agent (own server on 5401; `bun run e2e:lite`)

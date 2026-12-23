@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.26
+- Fixed: A new version could fail to be published
+  The check of the update on macOS read the app's version while the app was being replaced. Nothing changes in the app itself.
+
 ## 0.8.25
 - Better: What's new is on the Welcome tab (#167)
   After an update Welcome opens once with the changes at the top; the separate dialog is gone. A new checkout keeps its setup first, and with no project open the changes are on that page.

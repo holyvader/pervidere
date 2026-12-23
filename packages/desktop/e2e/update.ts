@@ -24,7 +24,11 @@ const built = join(desktop, "out", `Pervidere-darwin-${arch}`, "Pervidere.app");
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-update-")));
 const sh = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { encoding: "utf8" }).trim();
 const plist = (app: string) => join(app, "Contents/Info.plist");
-const versionOf = (app: string) => sh("plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist(app));
+/** The version of an app that may be moving away right now (the swap is two renames): undefined while it isn't there. */
+const versionIfThere = (app: string) => {
+  const r = spawnSync("plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist(app)], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : undefined;
+};
 const pids = () => {
   try {
     return sh("pgrep", "-f", join(tmp, "Applications", "Pervidere.app", "Contents/MacOS/Pervidere")).split("\n").filter(Boolean).map(Number);
@@ -127,7 +131,7 @@ try {
   const before = child.pid!;
   await api("/install");
   await until("the app quits", 30_000, () => child.exitCode !== null || child.signalCode !== null);
-  await until("the new version is in place", 60_000, () => existsSync(plist(app)) && versionOf(app) === next);
+  await until("the new version is in place", 60_000, () => versionIfThere(app) === next);
   sh("codesign", "--verify", "--deep", "--strict", app);
   console.log(`✓ replaced by ${next}`);
   await until("the new version opens", 60_000, () => pids().some((p) => p !== before));

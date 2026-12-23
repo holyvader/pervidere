@@ -150,7 +150,7 @@ try {
   // the web link's menu
   await web.click({ button: "right" });
   await menu().waitFor({ timeout: 3000 });
-  check(JSON.stringify(await menuLabels()) === JSON.stringify(["Open", "Open in browser", "Copy link"]), `AI5 right-click on a web link: Open, Open in browser, Copy link (${await menuLabels()})`);
+  check(JSON.stringify(await menuLabels()) === JSON.stringify(["Open in browser", "Copy link"]), `AI5 right-click on a web link: Open in browser, Copy link (${await menuLabels()})`);
   await shot("ai5-web-link-menu");
   await page.keyboard.press("Escape");
 

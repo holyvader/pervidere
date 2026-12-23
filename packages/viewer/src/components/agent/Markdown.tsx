@@ -18,7 +18,7 @@ const PATH = /((?:\.{0,2}\/)?(?:[\w@()[\].-]+\/)+[\w@()[\].-]+\.[a-z]{1,5}(?::\d
 
 /**
  * A web link in a reply (AI5): a pull / merge request of the project's own remote opens in the Compare
- * dialog, a ticket's page in its plugin while that is on (TicketLink.tsx), any other link in the browser; right-click: Open, Open in browser, Copy link.
+ * dialog, a ticket's page in its plugin while that is on (TicketLink.tsx), any other link in the browser; right-click: Open in browser, Copy link.
  */
 function ChatLink({ url, children, remote }: { url: string; children: ReactNode; remote?: ChatRemote }) {
   const request = requestOfUrl(url, remote);

@@ -5,7 +5,7 @@ import { type Block, parseBlocks } from "./markdown.ts";
 /*
  * Claude's lite mode (Bart, 2026-12-22): which bubbles float over the editor. What is said appears as it
  * is added to the conversation and goes by itself after a moment; Claude's last message stays until it's
- * closed; at most three at once. Keyed by the conversation and the item's place in it, so a bubble is
+ * closed or the conversation goes on (you write, or Claude says something new); at most three at once. Keyed by the conversation and the item's place in it, so a bubble is
  * never drawn again as another one. Pure; tested in test/liteBubbles.test.ts.
  */
 
@@ -14,7 +14,7 @@ export interface LiteBubble {
   key: string;
   index: number;
   side: "you" | "claude";
-  /** Stays until closed (Claude's last message, an error, a plan). */
+  /** Stays until it's closed or the conversation goes on (Claude's last message, an error, a plan). */
   sticky: boolean;
   /** Fading out: still drawn, no longer counted. */
   leaving?: boolean;
@@ -28,7 +28,7 @@ export interface LiteFeed {
 }
 
 export const LITE_MAX = 3;
-/** How long the fade takes (claudeLite.css). */
+/** How long a row takes to fade and give its place away (claudeLite.css). */
 export const LITE_FADE_MS = 350;
 
 /** How long a bubble stays, by how much there is to read. */
@@ -55,8 +55,8 @@ export function feedBubbles(state: LiteFeed, conv: string, items: readonly Agent
   }
   let bubbles = state.bubbles;
   const put = (index: number, side: LiteBubble["side"], sticky: boolean) => {
-    // Claude says something new: its message from before is no longer the last one
-    if (side === "claude") bubbles = bubbles.map((b) => (b.sticky && b.index !== index ? { ...b, sticky: false } : b));
+    // the conversation goes on (you wrote, or Claude says something new): what stayed is no longer the last word
+    bubbles = bubbles.map((b) => (b.sticky && b.index !== index ? { ...b, sticky: false } : b));
     const key = `${conv}:${index}`;
     const next: LiteBubble = { key, index, side, sticky };
     bubbles = bubbles.some((b) => b.key === key) ? bubbles.map((b) => (b.key === key ? next : b)) : [...bubbles, next].sort((a, b) => a.index - b.index);

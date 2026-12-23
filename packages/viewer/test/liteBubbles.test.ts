@@ -25,15 +25,23 @@ describe("feedBubbles", () => {
     expect(shown(f)).toEqual(["1", "2", "3"]);
     expect(f.bubbles[0]).toMatchObject({ key: "c:0", leaving: true });
   });
-  test("tool steps get none; Claude's last message stays, until it says something new", () => {
+  test("tool steps get none; Claude's last message stays, until the conversation goes on", () => {
     const tool: AgentItem = { kind: "tool", id: "t", name: "Bash", summary: "x", status: "done" };
     const one = [you("go"), says("first"), tool, says("last"), end];
     let f = feedBubbles(start(), "c", one);
     expect(shown(f)).toEqual(["0", "1", "3!"]);
     f = feedBubbles(f, "c", [...one, you("more")]);
-    expect(shown(f)).toEqual(["1", "3!", "5"]);
+    expect(shown(f)).toEqual(["1", "3", "5"]);
     f = feedBubbles(f, "c", [...one, you("more"), says("ok")]);
     expect(shown(f)).toEqual(["3", "5", "6"]);
+  });
+  test("an error or a plan left open goes too once you write", () => {
+    const plan = { kind: "plan", id: "p", text: "1. a" } as unknown as AgentItem;
+    for (const it of [plan, { kind: "error", text: "no" } as AgentItem]) {
+      const f = feedBubbles(start(), "c", [it]);
+      expect(shown(f)).toEqual(["0!"]);
+      expect(shown(feedBubbles(f, "c", [it, you("next")]))).toEqual(["0", "1"]);
+    }
   });
   test("the last message comes back when it had faded before the turn ended", () => {
     const f = feedBubbles({ conv: "c", seen: 2, bubbles: [] }, "c", [you("go"), says("done"), end]);

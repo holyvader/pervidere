@@ -40,10 +40,12 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         end items is stamped in the store, not in `reduceAgent` (pure).
                         **Lite mode** (Bart, 2026-12-22; ClaudeLite.tsx, lib/claudeLite.ts, lib/liteBubbles.ts, liteMenu.tsx): instead of the
                         panel, only the message box (the same `Composer`, with `lite`) floating 16px above the main area's bottom edge or the
-                        bottom panel. Full size (600 × 54) while focused, while Claude works and while it waits for you; a 324 × 42 pill
+                        bottom panel. Full size (600 × 54) while the focus is in it or in anything over it, while Claude works and while it waits for you; a 324 × 42 pill
                         otherwise. What's said shows in bubbles that fade; `feedBubbles` decides which: at most three with the question,
-                        keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question
-                        and Claude's last message stay until closed. The panel and lite mode never show together (`useLite.panel`):
+                        keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question stays
+                        until it's answered or closed, Claude's last message (an error, a plan) until you write again, Claude says something new,
+                        or it's closed (Bart, 2026-12-23). Everything over the box comes and goes the same way: put it in a `Row` (bubbles)
+                        or a `Slot` (what depends on state: a chip, a question, the queue), never straight in the log. The panel and lite mode never show together (`useLite.panel`):
                         `openLite` / `openClassic`; `agentHooks.shown/hide/instead` send "show Claude" to whichever is on.
                         **Answered, but the turn is open** (Bart, 2026-12-23): Claude Code ends with its background work, not with the
                         answer. `background` events name that work; `onlyBackground` (answered + some left) shows `BackgroundLine`

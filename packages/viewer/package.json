@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "e2e": "bun e2e/smoke.ts",
     "e2e:debug": "bun e2e/previewDebug.ts",
+    "e2e:preview-scroll": "bun e2e/previewScroll.ts",
     "e2e:server-debug": "bun e2e/serverDebug.ts",
     "bench": "bun e2e/bench.ts",
     "e2e:plugins": "bun e2e/plugins.ts",

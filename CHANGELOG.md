@@ -11,10 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.10
+## 0.8.11
 - New: Save a login in Live preview and fill it in with one click
   The key beside the address keeps logins per dev address in your system keychain. Several logins: pick one from its menu.
   Password managers such as Bitwarden can't fill in pages inside the app. A login is filled in only when you click.
+
+## 0.8.10
+- Fixed: Live preview's page stays where you scrolled it
+  It jumped back to the selected component whenever a file in the project changed, and to a component's first copy when you picked another one.
+  A click in the page also keeps the keyboard there while a file is still opening in the editor, so Space, Page Down and the arrows scroll the page.
 
 ## 0.8.9
 - Better: The row over the message box shows exactly what Claude gets with your message

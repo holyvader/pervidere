@@ -906,8 +906,11 @@ export function pvPreviewHook(viewers: string[]): void {
       const ids = (m.ids as number[]).filter((id) => insts.has(id));
       // Claude's changes flash in the diff's colour and never move the page (tone "change", scroll false)
       flash = { ids, until: Date.now() + 1600, ...(m.tone === "change" ? { tone: "change" as const } : {}) };
-      const first = ids.map((id) => insts.get(id)!).map(rectOf).find(Boolean);
-      if (m.scroll !== false && first && (first.top < 0 || first.bottom > innerHeight)) scrollBy({ top: first.top - innerHeight / 3, behavior: "smooth" });
+      // to the first instance, unless one is in view already: whole, or filling half the page (a layout, a long list)
+      const rects = ids.map((id) => rectOf(insts.get(id)!)).filter((r): r is DOMRect => !!r);
+      const first = rects[0];
+      const inView = rects.some((r) => (r.top >= 0 && r.bottom <= innerHeight) || Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= innerHeight / 2);
+      if (m.scroll !== false && first && !inView) scrollBy({ top: first.top - innerHeight / 3, behavior: "smooth" });
       paint();
       setTimeout(paint, 1700);
     }

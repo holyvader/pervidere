@@ -3,7 +3,7 @@ import { textPx } from "./textSize.ts";
 import { KIND_HUES, paperTokens } from "./diagramPalettes.ts";
 import { BLAME_AGES, GRAPH_LANES } from "./appThemes.ts";
 import { EASE, MOTION, motionVars, motionVarsReduced } from "./motion.ts";
-import { CONTRACT_TONES, type ContractTone, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
+import { CONTRACT_TONES, type ContractTone, DEBUG_TONES, type DebugTone, FIND_COLORS, FIND_CONTRAST, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, DIFF_TONES, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone, type TonePair } from "./statusTones.ts";
 
 /**
  * Design tokens for Pervidere (Graphite shell, Paper light mode).
@@ -24,6 +24,7 @@ const pv = (t: PreviewTone) => ({ solid: v(ok(...PREVIEW_TONES.light[t].solid), 
 
 const hp = (t: HttpTone) => ({ solid: v(ok(...HTTP_TONES.light[t].solid), ok(...HTTP_TONES.dark[t].solid)), subtle: v(ok(...HTTP_TONES.light[t].subtle), ok(...HTTP_TONES.dark[t].subtle)), fg: v(ok(...HTTP_TONES.light[t].fg), ok(...HTTP_TONES.dark[t].fg)) });
 const ct = (t: ContractTone) => ({ solid: v(ok(...CONTRACT_TONES.light[t].solid), ok(...CONTRACT_TONES.dark[t].solid)), subtle: v(ok(...CONTRACT_TONES.light[t].subtle), ok(...CONTRACT_TONES.dark[t].subtle)), fg: v(ok(...CONTRACT_TONES.light[t].fg), ok(...CONTRACT_TONES.dark[t].fg)) });
+const dbg = (t: DebugTone) => ({ solid: v(ok(...DEBUG_TONES.light[t].solid), ok(...DEBUG_TONES.dark[t].solid)), subtle: v(ok(...DEBUG_TONES.light[t].subtle), ok(...DEBUG_TONES.dark[t].subtle)), fg: v(ok(...DEBUG_TONES.light[t].fg), ok(...DEBUG_TONES.dark[t].fg)) });
 const pj = (t: ProjectTone) => ({ solid: v(ok(...PROJECT_TONES.light[t].solid), ok(...PROJECT_TONES.dark[t].solid)), subtle: v(ok(...PROJECT_TONES.light[t].subtle), ok(...PROJECT_TONES.dark[t].subtle)), fg: v(ok(...PROJECT_TONES.light[t].fg), ok(...PROJECT_TONES.dark[t].fg)) });
 
 const HUE = KIND_HUES;
@@ -195,6 +196,9 @@ const config = defineConfig({
         // API calls' method chips (endpoints per route; a theme's API calls seeds override them, appThemes.ts httpTokens)
         http: { read: hp("read"), write: hp("write"), delete: hp("delete") },
         // the Contracts view's states (a theme's Contracts seeds override them, appThemes.ts contractTokens)
+        // the debugger's marks and find's highlights (a theme's Debugger seeds and Interface's Find ones override them, appThemes.ts debugTokens, findTokens)
+        debug: { breakpoint: dbg("breakpoint"), logpoint: dbg("logpoint"), paused: dbg("paused") },
+        find: { match: { solid: v(FIND_COLORS.findMatch, FIND_COLORS.findMatch) }, current: { solid: v(FIND_COLORS.findCurrent, FIND_COLORS.findCurrent), contrast: v(FIND_CONTRAST, FIND_CONTRAST) } },
         contract: { held: ct("held"), broken: ct("broken"), open: ct("open"), trusted: ct("trusted") },
         preview: { connected: pv("connected"), starting: pv("starting"), failed: pv("failed"), tag1: pv("tag1"), tag2: pv("tag2"), tag3: pv("tag3"), tag4: pv("tag4") },
         // Edge stroke, edge label, filter dot and details badge all use these.

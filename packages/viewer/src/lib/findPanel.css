@@ -15,7 +15,7 @@
 .pv-edfind__btn:disabled { opacity: 0.4; pointer-events: none; }
 .pv-edfind__btn:focus-visible, .pv-edfind__opt:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .pv-edfind__text { padding: 0 7px; border: 1px solid var(--chakra-colors-border); }
-.pv-edfind__chevron { font-size: 14px; }
+.pv-edfind__chevron { font-size: calc(14px * var(--pv-text-scale, 1)); }
 .pv-edfind__chevron[aria-expanded="true"] { transform: rotate(90deg); }
 .pv-edfind__gap { width: 20px; flex-shrink: 0; }
 .pv-edfind__count { min-width: 76px; padding: 0 4px; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

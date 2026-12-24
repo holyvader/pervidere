@@ -181,25 +181,25 @@ export function breakpointGutter(file: string): Extension {
   ];
 }
 
-/** Styles (the editor's theme picks the colours of a breakpoint from DevTools' and VS Code's). */
+/** Styles (a breakpoint's colours are the theme's Debugger seeds). */
 export const breakpointTheme = EditorView.baseTheme({
   ".cm-pvBpGutter": { cursor: "pointer" },
   ".cm-pvBpGutter .cm-gutterElement": { width: "14px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 0 0 4px" },
   ".cm-pvBp": { width: "9px", height: "9px", borderRadius: "50%", boxSizing: "border-box" },
-  ".cm-pvBp[data-kind=bp], .cm-pvBp[data-kind=cond]": { background: "#e5484d" },
-  ".cm-pvBp[data-kind=cond]": { background: "linear-gradient(#e5484d 0 36%, #fff 36% 64%, #e5484d 64%)" },
-  ".cm-pvBp[data-kind=log]": { background: "#d6409f", borderRadius: "1px", transform: "rotate(45deg) scale(0.85)" },
-  ".cm-pvBp[data-off]": { background: "transparent", border: "1.5px solid #8b8d98" },
+  ".cm-pvBp[data-kind=bp], .cm-pvBp[data-kind=cond]": { background: "var(--chakra-colors-debug-breakpoint-solid)" },
+  ".cm-pvBp[data-kind=cond]": { background: "linear-gradient(var(--chakra-colors-debug-breakpoint-solid) 0 36%, var(--chakra-colors-bg) 36% 64%, var(--chakra-colors-debug-breakpoint-solid) 64%)" },
+  ".cm-pvBp[data-kind=log]": { background: "var(--chakra-colors-debug-logpoint-solid)", borderRadius: "1px", transform: "rotate(45deg) scale(0.85)" },
+  ".cm-pvBp[data-off]": { background: "transparent", border: "1.5px solid var(--chakra-colors-fg-subtle)" },
   ".cm-pvBp[data-unbound]": { opacity: "0.45" },
-  ".cm-pvBp[data-kind=ghost]": { opacity: "0", background: "#e5484d" },
+  ".cm-pvBp[data-kind=ghost]": { opacity: "0", background: "var(--chakra-colors-debug-breakpoint-solid)" },
   ".cm-pvBpGutter .cm-gutterElement:hover .cm-pvBp[data-kind=ghost]": { opacity: "0.35" },
   ".cm-pvBp[data-kind=here]": {
     borderRadius: "0",
     width: "11px",
     height: "10px",
-    background: "#f5a623",
+    background: "var(--chakra-colors-debug-paused-solid)",
     clipPath: "polygon(0 15%, 55% 15%, 55% 0, 100% 50%, 55% 100%, 55% 85%, 0 85%)",
   },
-  ".cm-pvBp[data-kind=here][data-with-bp]": { boxShadow: "inset 0 0 0 20px #f5a623", outline: "2px solid #e5484d", outlineOffset: "-1px" },
-  ".cm-pvPausedLine": { backgroundColor: "rgba(245, 166, 35, 0.18) !important", boxShadow: "inset 2px 0 0 #f5a623" },
+  ".cm-pvBp[data-kind=here][data-with-bp]": { boxShadow: "inset 0 0 0 20px var(--chakra-colors-debug-paused-solid)", outline: "2px solid var(--chakra-colors-debug-breakpoint-solid)", outlineOffset: "-1px" },
+  ".cm-pvPausedLine": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-debug-paused-solid) 18%, transparent) !important", boxShadow: "inset 2px 0 0 var(--chakra-colors-debug-paused-solid)" },
 });

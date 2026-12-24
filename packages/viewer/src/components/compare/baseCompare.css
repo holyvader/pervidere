@@ -13,7 +13,7 @@
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  font: 700 10px/1 var(--chakra-fonts-mono);
+  font: 700 calc(10px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono);
   color: var(--d-fg);
   background: var(--d-bg);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--d) 55%, transparent);
@@ -26,7 +26,7 @@
 button.pv-base-letter { cursor: pointer; pointer-events: auto; }
 button.pv-base-letter:hover, button.pv-base-letter[aria-pressed="true"] { color: var(--chakra-colors-bg); background: var(--d); }
 button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, var(--d)); outline-offset: 1px; }
-.pv-base-letter--row { width: 18px; height: 18px; font-size: 11px; }
+.pv-base-letter--row { width: 18px; height: 18px; font-size: calc(11px * var(--pv-text-scale, 1)); }
 /* a card's corner, where a comparison's letter would be (it never has both) */
 .pv-base-letter--card { position: absolute; top: -8px; left: -8px; z-index: 2; }
 .pv-base-letter--inline { margin-left: 6px; align-self: center; }

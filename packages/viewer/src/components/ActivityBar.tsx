@@ -160,7 +160,7 @@ function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label:
           px={badge === true ? "0" : "1"}
           borderRadius="full"
           bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : badgeTone === "contract" ? "contract.broken.solid" : "diff.changed.solid"}
-          color="white"
+          color="bg"
           fontSize={textPx(9)}
           fontWeight="bold"
           lineHeight="14px"

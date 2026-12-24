@@ -39,7 +39,7 @@
 .pv-codev__cm .cm-editor { height: 100%; }
 /* unsaved: ● where the tab's ✕ is (the ✕ on hover), and a word in the path bar */
 .pv-rtree__tab-close.pv-codev__tab-close { position: relative; }
-.pv-codev__tab-dot { display: none; font-size: 10px; }
+.pv-codev__tab-dot { display: none; font-size: calc(10px * var(--pv-text-scale, 1)); }
 .pv-codev__tab-close[data-dirty] { opacity: 1; }
 .pv-codev__tab-close[data-dirty] .pv-codev__tab-x { visibility: hidden; }
 .pv-codev__tab-close[data-dirty] .pv-codev__tab-dot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg); }

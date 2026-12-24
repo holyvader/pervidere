@@ -130,7 +130,7 @@ function ExitButton() {
         rounded="l2"
         flexShrink={0}
         bg="diff.changed.solid"
-        color="white"
+        color="bg"
         _hover={{ opacity: 0.9 }}
         fontSize={textPx(12)}
         gap="6px"

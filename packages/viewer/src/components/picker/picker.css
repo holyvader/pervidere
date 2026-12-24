@@ -98,7 +98,7 @@
   border: 1.5px solid var(--chakra-colors-border-emphasized);
   border-radius: 3px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: calc(10px * var(--pv-text-scale, 1)); line-height: 1; color: white;
+  font-size: calc(10px * var(--pv-text-scale, 1)); line-height: 1; color: var(--chakra-colors-accent-contrast);
 }
 .pv-tree__tick[data-state="on"] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
 .pv-tree__tick[data-state="partial"] { background: color-mix(in srgb, var(--chakra-colors-selection-solid) 45%, transparent); border-color: var(--chakra-colors-selection-solid); }
@@ -109,7 +109,7 @@
 /* picked to add together (⌘ / ⇧-click in the file tree) */
 .pv-tree__row[data-picked] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, transparent); color: var(--chakra-colors-fg); }
 .pv-tree__row[data-picked]:hover { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 24%, transparent); }
-.pv-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 2px 9px; border-radius: 999px; font: 600 12px/20px var(--chakra-fonts-body); color: #fff; background: var(--chakra-colors-selection-solid); box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5); white-space: nowrap; }
+.pv-drag-ghost { position: fixed; top: -100px; left: -100px; padding: 2px 9px; border-radius: 999px; font: 600 calc(12px * var(--pv-text-scale, 1))/calc(20px * var(--pv-text-scale, 1)) var(--chakra-fonts-body); color: var(--chakra-colors-accent-contrast); background: var(--chakra-colors-selection-solid); box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5); white-space: nowrap; }
 .pv-tree__row[data-selected] { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); color: var(--chakra-colors-fg); }
 .pv-tree__row[data-selected] .pv-tree__note { color: var(--chakra-colors-fg-muted); }
 /* a file past the big-file limits (Settings → Code health): said quietly, it's advice, not an error */

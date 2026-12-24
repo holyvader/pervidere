@@ -12,7 +12,7 @@
 .pv-thread__comment + .pv-thread__comment { border-top: 1px solid var(--chakra-colors-border-muted); padding-top: 8px; }
 .pv-thread__meta { display: flex; align-items: center; gap: 7px; color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
 .pv-thread__meta b { color: var(--chakra-colors-fg); font-weight: 600; }
-.pv-thread__avatar { width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-emphasized); }
+.pv-thread__avatar { width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: calc(9px * var(--pv-text-scale, 1)); font-weight: 700; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-emphasized); }
 .pv-thread__body { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; color: var(--chakra-colors-fg); }
 .pv-thread__link { all: unset; align-self: flex-start; cursor: pointer; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-selection-solid); }
 .pv-thread__link:hover { text-decoration: underline; }
@@ -25,7 +25,7 @@
   display: inline-flex; align-items: center; gap: 3px;
   height: 18px; padding: 0 6px;
   border-radius: 999px;
-  font: 600 11px/18px var(--chakra-fonts-mono);
+  font: 600 calc(11px * var(--pv-text-scale, 1))/calc(18px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono);
   cursor: pointer;
   color: var(--chakra-colors-diff-added-fg);
   box-shadow: inset 0 0 0 1px var(--chakra-colors-diff-added-solid);
@@ -46,7 +46,7 @@
 .pv-thread__btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: calc(11.5px * var(--pv-text-scale, 1)); padding: 2px 9px; line-height: 18px; border-radius: 6px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-panel); }
 .pv-thread__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .pv-thread__btn:disabled { opacity: 0.5; cursor: default; }
-.pv-thread__btn[data-primary] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: white; }
+.pv-thread__btn[data-primary] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
 .pv-thread__btn[data-primary]:hover:not(:disabled) { filter: brightness(1.08); background: var(--chakra-colors-selection-solid); }
 .pv-thread__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-thread__compose { display: flex; flex-direction: column; gap: 6px; }
@@ -57,7 +57,7 @@
 .pv-thread__state[data-state="draft"] { color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-bg-muted); }
 .pv-thread__state[data-state="claude"] { color: var(--chakra-colors-selection-fg, var(--chakra-colors-fg)); background: var(--chakra-colors-selection-subtle, var(--chakra-colors-bg-muted)); }
 /* the gutter's "+" on a diff line: a new comment there */
-.pv-cdiff__add { all: unset; visibility: hidden; cursor: pointer; width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: white; background: var(--chakra-colors-selection-solid); font-size: 13px; line-height: 1; margin-right: 2px; vertical-align: middle; }
+.pv-cdiff__add { all: unset; visibility: hidden; cursor: pointer; width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: var(--chakra-colors-accent-contrast); background: var(--chakra-colors-selection-solid); font-size: calc(13px * var(--pv-text-scale, 1)); line-height: 1; margin-right: 2px; vertical-align: middle; }
 tr:hover > td > .pv-cdiff__add, .pv-cdiff__add:focus-visible { visibility: visible; }
 .pv-allch__file-code .pv-cdiff__sign { position: relative; }
 .pv-allch__file-code .pv-cdiff__add { position: absolute; left: -15px; top: 50%; transform: translateY(-50%); margin: 0; }

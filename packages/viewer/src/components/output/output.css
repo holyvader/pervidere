@@ -18,7 +18,7 @@
 .pv-log__head[role="button"] { cursor: pointer; }
 .pv-log__head[role="button"]:hover { background: var(--chakra-colors-bg-muted); }
 .pv-log__head:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); border-radius: 4px; }
-.pv-log__chev { width: 10px; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); font-size: 10px; }
+.pv-log__chev { width: 10px; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); font-size: calc(10px * var(--pv-text-scale, 1)); }
 .pv-log__time { color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
 .pv-log__lvl { flex-shrink: 0; font-size: calc(10px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.02em; padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
 .pv-log__lvl--error { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }

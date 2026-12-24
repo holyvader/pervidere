@@ -310,10 +310,10 @@ export function contextActionsMenu(provide: (view: EditorView) => ContextAction[
     ),
     Prec.high(keymap.of([{ key: "Alt-Enter", run: open }, { key: "Mod-.", run: open }])),
     EditorView.baseTheme({
-      ".pv-ctx": { padding: "4px 0", minWidth: "240px", maxWidth: "520px", font: "inherit", fontFamily: "var(--chakra-fonts-body, system-ui)", fontSize: "13px" },
+      ".pv-ctx": { padding: "4px 0", minWidth: "240px", maxWidth: "520px", font: "inherit", fontFamily: "var(--chakra-fonts-body, system-ui)", fontSize: "calc(13px * var(--pv-text-scale, 1))" },
       ".pv-ctx__row": { display: "flex", alignItems: "center", gap: "8px", padding: "3px 12px 3px 8px", cursor: "pointer", whiteSpace: "nowrap" },
       ".pv-ctx__row[aria-selected]": { background: "var(--chakra-colors-accent-subtle, rgba(59,130,246,.2))", color: "var(--chakra-colors-fg)" },
-      ".pv-ctx__icon": { width: "12px", fontSize: "9px", textAlign: "center", color: "var(--chakra-colors-fg-subtle)" },
+      ".pv-ctx__icon": { width: "12px", fontSize: "calc(9px * var(--pv-text-scale, 1))", textAlign: "center", color: "var(--chakra-colors-fg-subtle)" },
       ".pv-ctx__row[data-kind=fix] .pv-ctx__icon": { color: "var(--chakra-colors-red-fg, #ef4444)" },
       ".pv-ctx__row[data-kind=intention] .pv-ctx__icon": { color: "var(--chakra-colors-yellow-fg, #eab308)" },
       ".pv-ctx__empty": { padding: "4px 12px", color: "var(--chakra-colors-fg-muted)", fontStyle: "italic" },

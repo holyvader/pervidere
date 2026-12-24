@@ -1,7 +1,7 @@
 import { IconContracts } from "@pervidere/design-system/icons";
 import { showBroken, useContractViews } from "../../lib/contracts.ts";
 import { countLine, totals } from "../../lib/contractsView.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { areaMenu } from "./contractsMenu.tsx";
 import "./contracts.css";
 

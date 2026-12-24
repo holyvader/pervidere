@@ -9,7 +9,7 @@ import { usePersistentState } from "../../lib/settings.ts";
 import { rowHeight, scrollToRow, useWindow } from "../../lib/useWindow.ts";
 import { isAway } from "../../lib/workspace.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { commitFileMenu, commitFolderMenu, filesListMenu, outsideGroupMenu } from "./gitLogMenus.tsx";
 
 /*

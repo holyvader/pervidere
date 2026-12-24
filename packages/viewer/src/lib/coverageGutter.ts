@@ -1,8 +1,8 @@
 import { type EditorState, type Extension, Facet, RangeSet, StateEffect, StateField, type Text, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
 import { type CoverageFileData, type FileCoverage, firstColsOf, hitsAt, type LineState, lineMapOf, lineStates, type MissingBranch, missingOf, placeCoverage, remapCoverage, toLf } from "@pervidere/schema/coverage";
-import { openMenu } from "../components/menus/menuHost.ts";
-import { codeStripMenu } from "../components/coverage/coverageMenus.tsx";
+import { openMenu } from "./menuHost.ts";
+import { codeUi } from "./codeUi.ts";
 import { useExplorer } from "../store.ts";
 import { type CovFlash, ensureFiles, fileCoverageOf, sourceFor, useCoverage } from "./coverage.ts";
 import { useChangedLines } from "./coverageChanged.ts";
@@ -342,7 +342,7 @@ function stripMenu(view: EditorView, e: MouseEvent, line: number, under?: Under)
   openMenu(
     e,
     () =>
-      codeStripMenu(file, line, { text, ...(m?.risk ? { risk: true } : {}), ...(m?.hits !== undefined ? { hits: m.hits } : m?.state === "missed" ? { hits: 0 } : {}), ...(under ? { sentence: under.sentence, ...(under.branch ? { branch: under.branch } : {}) } : {}) }, {
+      codeUi.coverageStrip(file, line, { text, ...(m?.risk ? { risk: true } : {}), ...(m?.hits !== undefined ? { hits: m.hits } : m?.state === "missed" ? { hits: 0 } : {}), ...(under ? { sentence: under.sentence, ...(under.branch ? { branch: under.branch } : {}) } : {}) }, {
         missing: () => useCoverage.setState({ missingFor: { file, x: e.clientX, y: e.clientY } }),
         next: () => stepUncovered(view, 1),
         prev: () => stepUncovered(view, -1),

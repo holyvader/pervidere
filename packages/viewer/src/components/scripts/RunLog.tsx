@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { linkPieces } from "../../lib/testsView.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { selectedTextAt } from "../menus/textMenu.tsx";
 import { isClearKey, runLogMenu } from "./runLogMenu.tsx";
 import "./scripts.css";

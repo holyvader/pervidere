@@ -23,7 +23,7 @@ import { RequestNumber } from "../projects/RequestNumber.tsx";
 import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { compareBranchMenu } from "./compareMenus.tsx";
 import { localTwin, pickerAreaMenu, pickerChipMenu, pickerRowMenu } from "./branchPickerMenus.tsx";
 import { askAttach, detachTicket } from "../../lib/ticketPick.ts";

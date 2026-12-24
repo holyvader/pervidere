@@ -2,7 +2,7 @@ import { Spinner } from "@pervidere/design-system";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { type CmpFile, type CmpRow, type CmpSide, type CompareFile, compareRows, FLAG_WORD, rowChanged, type CoverageSource } from "../../lib/coverageCompare.ts";
 import { foldUnchanged } from "../../lib/lineDiff.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { compareFileMenu, compareFoldMenu, compareRowMenu, type CompareMenuContext } from "../coverage/compareMenus.tsx";
 import { CovGlyph } from "../coverage/CovGlyph.tsx";
 import "../nodeDiff.css";

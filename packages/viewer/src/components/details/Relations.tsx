@@ -6,7 +6,7 @@ import { fileNote } from "../../lib/kinds.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 import { relationToken, relationWord } from "../../lib/relationWords.ts";
 import { useExplorer } from "../../store.ts";
-import { openLinked } from "../views/follow.ts";
+import { openLinked } from "../../lib/follow.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 

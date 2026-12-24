@@ -8,7 +8,7 @@ import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import { copyText, groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /*
  * Agents & skills (the Claude panel's header button; opens like History, with a back arrow): the

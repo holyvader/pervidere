@@ -6,7 +6,7 @@ import "./markdownPreview.css";
 import type { MenuEntry } from "@pervidere/design-system";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { linkGroup, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 

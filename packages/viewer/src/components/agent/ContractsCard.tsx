@@ -5,7 +5,7 @@ import { acceptEdit, undoEdit } from "../../lib/contractsGuard.ts";
 import { type ContractEdit, type ContractsItem, checkNotes, checkTitle, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
 import { folderName } from "../../lib/contractsView.ts";
 import { showContracts } from "../../lib/contracts.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { contractsItemMenu, editMenu, findingMenu, sentMenu, showEdit, showFinding } from "./contractsItemMenu.tsx";
 

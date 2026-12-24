@@ -26,7 +26,7 @@ import {
 import { keyHint } from "../../lib/keymap.ts";
 import { useExplorer, showCode } from "../../store.ts";
 import { diffRowMenu } from "../gitlog/gitLogMenus.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { ChangesCode } from "./ChangesCode.tsx";
 import { type CommitMenuActions, commitFileMenu, commitFolderMenu, commitWindowMenu } from "./commitMenus.tsx";
 import "./git.css";

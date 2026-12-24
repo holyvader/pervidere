@@ -1,7 +1,7 @@
 import type { GitRefLabel, GitRequest } from "@pervidere/schema";
 import { IconPullRequest, IconTag } from "@pervidere/design-system/icons";
 import { refPills, type RefPill } from "../../lib/gitLogModel.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { refPillMenu, requestChipMenu, requestNumber } from "./gitLogMenus.tsx";
 import { laneColor, pillLabel } from "./gitLogView.ts";
 

@@ -3,7 +3,7 @@ import { IconChevronDown, IconMonitor, IconPhone, IconResponsive, IconRotate } f
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { clampSize, type FrameSize, phoneById } from "../../lib/previewAddress.ts";
 import { type FrameMenuContext, phonePickerMenu, responsiveMenu, sizeEntries } from "../menus/previewAddressMenu.tsx";
-import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
+import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 
 /*
  * Live preview's frame size (Bart 2026-12-18): the Fit · Phone · Responsive switch, then what the

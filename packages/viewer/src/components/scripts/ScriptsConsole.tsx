@@ -12,7 +12,7 @@ import { isClearKey } from "./runLogMenu.tsx";
 import { scriptRowMenu } from "./scriptsMenu.tsx";
 import { keyHint } from "../../lib/keymap.ts";
 import "./scripts.css";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
 

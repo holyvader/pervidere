@@ -34,6 +34,7 @@ import { focusGitLog } from "./lib/gitLog.ts";
 import { focusExplorer, rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
 import { Watermark } from "./components/views/Watermark.tsx";
+import "./components/menus/codeUi.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
 import { StatusBar } from "./components/StatusBar.tsx";

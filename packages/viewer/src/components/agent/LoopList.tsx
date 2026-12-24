@@ -11,7 +11,7 @@ import { createRoles, missingRoles, TEMPLATES, type TemplateId } from "../../lib
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /*
  * The Library's Loops tab: the project's `.claude/loops/*.json` and the user's `~/.claude/loops`

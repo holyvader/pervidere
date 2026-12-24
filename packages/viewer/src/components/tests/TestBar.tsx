@@ -8,7 +8,7 @@ import { barMatch, barStatus, packageOfFile, testCount } from "../../lib/testsVi
 import { pctText } from "@pervidere/schema/coverage";
 import { rowFor, setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { canCoverPackage } from "./testsMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { barMenu, openInCode, popoverRowMenu } from "./testsMenu.tsx";
 import "./tests.css";
 

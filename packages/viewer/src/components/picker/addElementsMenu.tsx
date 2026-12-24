@@ -1,16 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCheck, IconClose, IconPlus } from "@pervidere/design-system/icons";
 import type { TreeNode } from "../../graph/tree.ts";
-import { useExplorer } from "../../store.ts";
 import { copySubmenu, groups, I } from "../menus/elementMenu.tsx";
-
-/** Opens Add elements over the diagram (its panel opened when it's closed): the palette, the menu bar. */
-export function openAddElements() {
-  const st = useExplorer.getState();
-  if (!st.snapshot) return;
-  st.setPanel("diagram", true);
-  st.setSearchOpen(true);
-}
 
 /** Add elements' right-click menu: on a row (tick it, copy) and anywhere else in it. */
 export function addElementsMenu(o: { node?: TreeNode; ticked?: boolean; count: number; onToggle?: () => void; onAdd: () => void; onClear: () => void; onCancel: () => void }): MenuEntry[] {

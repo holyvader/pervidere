@@ -2,7 +2,7 @@ import { ActionIconButton, FormField } from "@pervidere/design-system";
 import { IconClose, IconTicket } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { openTicketPick } from "../../lib/ticketPick.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { TicketBadge } from "./TicketBadge.tsx";
 import { fieldMenu } from "./ticketMenus.tsx";
 import "./tickets.css";

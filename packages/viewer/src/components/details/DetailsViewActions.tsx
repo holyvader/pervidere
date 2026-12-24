@@ -1,5 +1,5 @@
 import { useExplorer } from "../../store.ts";
-import { openInView } from "../views/follow.ts";
+import { openInView } from "../../lib/follow.ts";
 import type { ViewMode } from "../../store.ts";
 
 const SHOW_IN: { view: ViewMode; label: string; title: string }[] = [

@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode, MouseEvent as ReactMouseEvent } from "react";
 import { create } from "zustand";
-import { rememberMenuOrigin, restoreMenuOrigin } from "../../lib/focusReturn.ts";
+import { rememberMenuOrigin, restoreMenuOrigin } from "./focusReturn.ts";
 
 /*
  * One right-click menu for any place that has no ContextMenu of its own to hold (CLAUDE.md: every

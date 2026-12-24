@@ -10,7 +10,7 @@ import { useExplorer } from "../../store.ts";
 import { engineWorking, useAgent } from "../../lib/agent.ts";
 import { assistantOf, assistantSwitch, nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /*
  * Settings › Plugins (F2, design §1): the master switch, the plugins folder, at most one banner, and

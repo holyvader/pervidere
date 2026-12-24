@@ -5,7 +5,7 @@ import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useM
 import { type FsListing, listDir } from "../../lib/api.ts";
 import { cancelClone, closeCloneDialog, cloneSource, cloneUrlOf, loadCloneRepos, repoKey, selectRepo, setPastedUrl, startCloneNow, updatedLabel, useClone, visibleRepos } from "../../lib/cloneRepo.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { cloneAreaMenuEntries, hostMenuEntries, repoMenuEntries } from "./cloneMenus.tsx";
 import "./clone.css";
 

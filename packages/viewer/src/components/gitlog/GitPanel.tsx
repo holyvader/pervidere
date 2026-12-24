@@ -10,7 +10,7 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { type GitTab, leaveGitSpace, setGitTab, useGitTab } from "../../lib/gitSpace.ts";
 import { useMergeRequests } from "../../lib/mergeRequests.ts";
 import { MergeRequestsPane } from "./MergeRequestsPane.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { BranchesPane } from "./BranchesPane.tsx";
 import { CommitPane } from "./CommitPane.tsx";
 import { clearAndGo, errorStateMenu, headerMenu, hostChipMenu, providerEntries, LARGE_REPO_COMMAND, largeRepoMenu, noticeMenu, panelHooks, TEST_DATA_TEXT, testChipMenu, workspaceTabMenu } from "./gitLogMenus.tsx";

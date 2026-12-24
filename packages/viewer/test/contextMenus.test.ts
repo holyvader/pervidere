@@ -6,7 +6,7 @@ import { conversationText, itemEntries, itemText } from "../src/components/agent
 import { edgeEntries, paneEntries, stepEntries } from "../src/components/loops/loopMenu.tsx";
 import { absolutePath, pathCopySubmenu } from "../src/components/menus/fileMenu.tsx";
 import { paletteAreaEntries, paletteRowEntries } from "../src/components/menus/paletteMenu.tsx";
-import { closeMenu, dialogOf, menuOn, openMenu, useMenuHost } from "../src/components/menus/menuHost.ts";
+import { closeMenu, dialogOf, menuOn, openMenu, useMenuHost } from "../src/lib/menuHost.ts";
 import { linkGroup, selectionGroup } from "../src/components/menus/textMenu.tsx";
 import type { AgentItem } from "../src/lib/agent.ts";
 import { currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";

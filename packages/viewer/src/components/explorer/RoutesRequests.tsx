@@ -5,7 +5,7 @@ import { showEndpoints } from "../../lib/showEndpoints.ts";
 import { useExplorer } from "../../store.ts";
 import { REQUEST_COLUMNS, requestsAreaEntries } from "./routesRequestsMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { viewMenuEntries } from "../views/viewMenu.tsx";
 import "./routesRequests.css";
 

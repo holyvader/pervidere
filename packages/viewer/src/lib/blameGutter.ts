@@ -1,19 +1,21 @@
 import { Compartment, type Extension, Facet, StateEffect, StateField, type Text } from "@codemirror/state";
 import { Chunk } from "@codemirror/merge";
 import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
+import type { MenuEntry } from "@pervidere/design-system";
 import type { GitBlame, GitBlameCommit } from "@pervidere/schema";
 import { ageSteps, blameLabel, blameOn, blameOf, blameTooltip, useBlame } from "./blameCore.ts";
+import { codeUi } from "./codeUi.ts";
 import { isComparison } from "./diff.ts";
+import { openMenu } from "./menuHost.ts";
 import { useExplorer } from "../store.ts";
 
-// the menus and actions load on first use: they reach dialogs, the Git log and Claude, which import the editor's modules
+// the actions load on first use: they reach dialogs, the Git log and Claude, which import the editor's modules
 const actions = () => import("./blame.ts");
-const menus = () => Promise.all([import("../components/blame/blameMenus.tsx"), import("../components/menus/menuHost.ts")]);
 /** Opens a menu after its builders have loaded (the event's point and target are kept). */
-function lazyMenu(e: MouseEvent, build: (m: typeof import("../components/blame/blameMenus.tsx")) => import("@pervidere/design-system").MenuEntry[], title?: string) {
+function lazyMenu(e: MouseEvent, entries: Promise<MenuEntry[]>, title?: string) {
   e.preventDefault();
   e.stopPropagation();
-  void menus().then(([m, host]) => host.openMenu(e, () => build(m), title));
+  void entries.then((list) => openMenu(e, list, title));
 }
 
 /*
@@ -161,7 +163,7 @@ const blameGutterExt = gutter({
       if (!hit) return false;
       const e = event as MouseEvent;
       const file = view.state.facet(fileOf);
-      lazyMenu(e, (m) => m.blockMenu({ file, line: hit.line, commit: hit.commit, at: { x: e.clientX, y: e.clientY } }), !hit.commit || hit.commit.uncommitted ? "Not committed yet" : hit.commit.summary);
+      lazyMenu(e, codeUi.blameBlock({ file, line: hit.line, commit: hit.commit, at: { x: e.clientX, y: e.clientY } }), !hit.commit || hit.commit.uncommitted ? "Not committed yet" : hit.commit.summary);
       return true;
     },
     mouseover(view, line, event) {
@@ -245,7 +247,7 @@ export function blameGutter(file: string): Extension {
 export function lineNumberContextMenu(view: EditorView, from: number, event: Event, file: string, readOnly: boolean): boolean {
   const e = event as MouseEvent;
   const line = view.state.doc.lineAt(from).number;
-  lazyMenu(e, (m) => m.lineNumberMenu({ file, line, writable: !readOnly, at: { x: e.clientX, y: e.clientY } }), `Line ${line}`);
+  lazyMenu(e, codeUi.lineNumber({ file, line, writable: !readOnly, at: { x: e.clientX, y: e.clientY } }), `Line ${line}`);
   return true;
 }
 

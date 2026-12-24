@@ -6,7 +6,7 @@ import type { ChangesScope } from "../../lib/allChanges.ts";
 import { ago, gitLabel } from "../../lib/coverage.ts";
 import { ARROW, type CompareFile, type ElementRow, FLAG_WORD, type TotalDelta } from "../../lib/coverageCompare.ts";
 import { useNow } from "../../lib/tests.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { compareBannerMenu, compareElementMenu, compareFileMenu, type CompareFilter, type CompareMenuContext, compareRunMenu, compareTotalsMenu, compareWindowMenu, FILTER_LABEL, noChangeMenu, runWords } from "../coverage/compareMenus.tsx";
 
 /*

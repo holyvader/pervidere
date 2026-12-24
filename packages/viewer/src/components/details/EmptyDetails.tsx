@@ -9,7 +9,7 @@ import { SidebarTabs } from "../SidebarTabs.tsx";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 import { groups } from "../menus/elementMenu.tsx";
 

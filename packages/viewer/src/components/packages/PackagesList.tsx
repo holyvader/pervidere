@@ -3,7 +3,7 @@ import type { PackageFolder } from "@pervidere/schema";
 import { useState } from "react";
 import { installPackages, type PackagesQuestion, setPackagesSetting, usePackages } from "../../lib/packages.ts";
 import { askText, causeText, inText, othersText } from "../../lib/packagesText.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { folderEntries, folderName, openAsking, packageEntries, packagesActions, questionEntries } from "./packagesMenus.tsx";
 import "./packages.css";
 

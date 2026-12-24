@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { totalCost } from "../../lib/followClaude.ts";
 import { headlineLimit, limitGroups, limitsText, limitTone, momentText, resetText, usedPercent, usedText, windowOver } from "../../lib/planLimits.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { usageMenu } from "./conversationMenu.tsx";
 
 /*

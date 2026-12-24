@@ -34,7 +34,7 @@ import { openElementMenu } from "./menus/elementMenuHost.ts";
 import { copySubmenu } from "./menus/elementMenu.tsx";
 import { LiveValuesSection } from "./debug/LiveValues.tsx";
 import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { elementMenu, groups } from "./menus/elementMenu.tsx";
 import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";

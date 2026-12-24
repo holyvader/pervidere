@@ -1,6 +1,6 @@
 import { ContextMenu, setContextMenuFallback } from "@pervidere/design-system";
 import { useEffect, useMemo } from "react";
-import { closeMenu, openMenu, useMenuHost } from "./menuHost.ts";
+import { closeMenu, openMenu, useMenuHost } from "../../lib/menuHost.ts";
 import { textMenu } from "./textMenu.tsx";
 
 /** Selected text or a link that nothing else took a right-click on: Copy, Open link… */

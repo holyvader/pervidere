@@ -23,7 +23,7 @@ import { outdatedOf, usePackages } from "../../lib/packages.ts";
 import { doAllLabel, type Step, stepsOf } from "../../lib/welcomeSteps.ts";
 import { useWhatsNew } from "../../lib/whatsNew.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
+import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { newWorktree, tilde } from "../projects/panelRows.ts";
 import { PackagesList } from "../packages/PackagesList.tsx";
 import { packagesActions } from "../packages/packagesMenus.tsx";

@@ -4,7 +4,7 @@ import type { AgentTodo } from "@pervidere/schema";
 import { useState } from "react";
 import { aiName, useAgent } from "../../lib/agent.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /**
  * Claude's task list (TodoWrite) above the composer: "Tasks 1/3", collapsible, read-only rows. Folded

@@ -13,7 +13,7 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { bubbleLife, feedBubbles, LITE_FADE_MS, LITE_MAX, type LiteBubble, type LiteFeed, type LiteQuestion, openQuestion, shortAnswer } from "../../lib/liteBubbles.ts";
 import { usePanel } from "../../lib/panel.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { Composer, PermissionCard } from "./AgentPanel.tsx";
 import { FilePreviewHost } from "./Attachments.tsx";
 import { ContractsCard } from "./ContractsCard.tsx";

@@ -4,7 +4,7 @@ import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { aiName, useAgent } from "../../lib/agent.ts";
 import { type AgentFile, dragHasFiles, fileUrl, filesOf, sizeText } from "../../lib/agentFiles.ts";
 import { groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { attachmentMenu, closePreview, fileTitle, previewFile, saveCopy, usePreview } from "./attachmentMenu.tsx";
 import "./attachments.css";
 

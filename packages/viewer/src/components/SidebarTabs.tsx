@@ -7,7 +7,7 @@ import type { ViewId } from "../lib/viewLayout.ts";
 import { useExplorer } from "../store.ts";
 import { useViewHost } from "./containers/viewHostContext.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import "./sidebarTabs.css";
 
 /**

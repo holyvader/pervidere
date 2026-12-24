@@ -1,7 +1,7 @@
 import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
 import { Fragment, useEffect, useRef } from "react";
 import type { SlashItem } from "../../lib/slashCommands.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { commandMenu, skillMenu } from "./conversationMenu.tsx";
 
 /*

@@ -9,7 +9,7 @@ import { shortSha } from "../../lib/gitLogModel.ts";
 import { isAway } from "../../lib/workspace.ts";
 import { useExplorer } from "../../store.ts";
 import { ChangesCode } from "../git/ChangesCode.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CommitFiles } from "./CommitFiles.tsx";
 import { commitChangesMenu, commitFileMenu, diffRowMenu } from "./gitLogMenus.tsx";
 

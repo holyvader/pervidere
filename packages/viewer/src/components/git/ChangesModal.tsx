@@ -56,7 +56,7 @@ import { staticPageOf } from "../../lib/comparePreview.ts";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import { ReviewPanel } from "./ReviewPanel.tsx";
 import { type ChangesMenuContext, changesMenuAt, goneKey } from "./changesMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { ReviewPopover } from "../review/ReviewThreads.tsx";
 import { addDraft, type DraftComment, loadDrafts, loadReview, removeDraft, reviewKey, updateDraft, useDrafts, useReview, writeReview } from "../../lib/review.ts";
 import "../canvas.css";

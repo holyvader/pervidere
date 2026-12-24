@@ -16,7 +16,7 @@ import "../views/views.css";
 import "../views/markdownPreview.css";
 import "./pluginView.css";
 import { copyText, groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, linkGroup, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*

@@ -8,7 +8,7 @@ import { checkAll, pickFolder, pickLine, recordKnown, runLines, shownFolder, use
 import { askText, checkText, countLine, evidence, explain, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { useTests } from "../../lib/tests.ts";
-import { menuOn, openMenu } from "../menus/menuHost.ts";
+import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { areaMenu, canRecord, folderMenu, lineMenu, newContract, noteMenu, openLine, problemMenu, testMenu, violationMenu } from "./contractsMenu.tsx";

@@ -14,7 +14,7 @@ import { countProblems, openProblems, problemResults, useProblems } from "../../
 import { showSideView } from "../../lib/sideViews.ts";
 import { ResultsPanel } from "../views/CodeView.tsx";
 import "./panel.css";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { endDrag, panelTabOf, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../../lib/viewContainers.ts";
 import { FIXED_NOTE } from "../../lib/viewLayout.ts";
 import { HostedView } from "../containers/HostedView.tsx";

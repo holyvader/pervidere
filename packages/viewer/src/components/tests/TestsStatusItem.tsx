@@ -2,7 +2,7 @@ import { IconWatch } from "@pervidere/design-system/icons";
 import "./tests.css";
 import { showTests, useTests } from "../../lib/tests.ts";
 import { watchLine } from "../../lib/testsWatch.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { statusItemMenu } from "./testsMenu.tsx";
 
 /**

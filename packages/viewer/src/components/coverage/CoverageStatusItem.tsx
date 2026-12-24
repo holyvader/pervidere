@@ -1,6 +1,6 @@
 import { pctText } from "@pervidere/schema/coverage";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { coverageStatusMenu } from "./coverageMenus.tsx";
 

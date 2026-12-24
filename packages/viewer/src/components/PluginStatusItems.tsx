@@ -5,7 +5,7 @@ import { splitStatus } from "../lib/pluginHost.ts";
 import { statusItemsOf, usePlugins } from "../lib/plugins.ts";
 import { openPluginsPage } from "../lib/plugins.ts";
 import { copyText } from "./menus/elementMenu.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 
 /*
  * The running plugins' status items (F8, D12): after the view's slot, before the project's stats.

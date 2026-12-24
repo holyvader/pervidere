@@ -20,7 +20,7 @@ import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInC
 import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { ViewIcon } from "./containers/viewIcon.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { isWorking, useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";

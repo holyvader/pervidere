@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { openTicketTarget, type TicketTarget, ticketTarget } from "../../lib/openTicketLink.ts";
 import { usePlugins } from "../../lib/plugins.ts";
 import { type TicketRef, ticketOf, ticketSegments, useTicketSites } from "../../lib/ticketLinks.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { ticketMenu } from "./chatLinkMenu.tsx";
 
 /** Where a ticket opens now; follows its plugin being turned on or off. */

@@ -7,7 +7,7 @@ import { ago, useReview } from "../../lib/review.ts";
 import { useExplorer } from "../../store.ts";
 import "./review.css";
 import { copyText, groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /** Long comments are cut here; the rest is on the host's page. */

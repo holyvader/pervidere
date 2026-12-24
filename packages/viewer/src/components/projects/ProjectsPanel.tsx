@@ -5,7 +5,7 @@ import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
 import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";

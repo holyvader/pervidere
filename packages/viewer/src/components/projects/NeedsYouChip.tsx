@@ -1,5 +1,5 @@
 import { Box, textPx, Tooltip } from "@pervidere/design-system";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { nameOf, needsYouMenuEntries, showNeedsYou, useNeedsYou } from "./needsYou.tsx";
 import { openRow } from "./projectActions.ts";
 import "./projects.css";

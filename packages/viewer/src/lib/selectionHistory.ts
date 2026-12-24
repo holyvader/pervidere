@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import { isStackView, useExplorer } from "../store.ts";
 import { serverIsDesktop } from "./api.ts";
 import { codeBack, codeForward } from "./codeEditor.ts";
-import { stackTransition } from "../components/views/stackTransition.ts";
+import { stackTransition } from "./stackTransition.ts";
 import { menuHooks } from "./menuHooks.ts";
 
 /** `i`: the entry's position among the steps (0 = the first); `stack`: a render stack place (how many places before it). */

@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import { loadContracts, pickFolder, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
 import { type FolderView, folderName, headline } from "../../lib/contractsView.ts";
 import { useExplorer } from "../../store.ts";
-import { menuOn, openMenu } from "../menus/menuHost.ts";
+import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { areaMenu, folderMenu } from "./contractsMenu.tsx";
 import { StateBadge } from "./StateBadge.tsx";
 import "./contracts.css";

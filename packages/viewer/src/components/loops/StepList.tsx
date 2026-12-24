@@ -4,7 +4,7 @@ import type { LoopGraph } from "@pervidere/schema";
 import { useMemo, useRef } from "react";
 import { stepRows, useLoopEditor } from "../../lib/loopEditor.ts";
 import { branchesOf, groupOf, secondLine } from "../../lib/loopGraph.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { stepEntries } from "./loopMenu.tsx";
 
 const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "group" };

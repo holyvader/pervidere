@@ -4,7 +4,7 @@ import type { GitSyncedCommit } from "@pervidere/schema";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { closeSyncNews, dismissSync, syncTotals, toggleCommit, useSyncNews } from "../../lib/syncNews.ts";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { syncAreaEntries, syncCommitEntries } from "./updatesMenus.tsx";
 import { openSettings, showCommitOnDiagram, showInGitLog, showSyncOnDiagram } from "./syncActions.ts";
 

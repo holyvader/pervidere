@@ -9,7 +9,7 @@ import { ago, AUTO_MS, checkoutTarget, CI_WORD, filterCounts, filterRows, loadMe
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { Markdown } from "../agent/Markdown.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { selectedTextAt } from "../menus/textMenu.tsx";
 import { askReview, checkOut, openMr, openMrFile, refreshMrs } from "./mrActions.ts";
 import { mrCheckMenu, mrCommentMenu, mrFileMenu, mrListMenu, mrMenu } from "./mrMenus.tsx";

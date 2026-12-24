@@ -9,7 +9,7 @@ import { causeText, chipText, differText } from "../lib/packagesText.ts";
 import { useScripts } from "../lib/scripts.ts";
 import { isAway } from "../lib/workspace.ts";
 import { useExplorer } from "../store.ts";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { PackagesList } from "./packages/PackagesList.tsx";
 import { packagesActions, packagesEntries } from "./packages/packagesMenus.tsx";
 import { warningEntries, warningsAreaEntries } from "./menus/warningsMenu.tsx";

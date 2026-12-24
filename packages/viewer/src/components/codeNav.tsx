@@ -8,7 +8,7 @@ import { displayName } from "../lib/displayName.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import type { Tok } from "../lib/syntax.ts";
 import { useExplorer, diagramOpen } from "../store.ts";
-import { openLinked } from "./views/follow.ts";
+import { openLinked } from "../lib/follow.ts";
 
 /*
  * Moving through code: the code view and the code diff share a history (store `codeView`). A name

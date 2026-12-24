@@ -3,7 +3,7 @@ import { IconDownload } from "@pervidere/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useMemo, useState } from "react";
 import { cancelAppUpdate, checkForUpdate, closeAppUpdate, installAppUpdate, openAppUpdate, percentOf, restartToUpdate, skipAppUpdate, updateChipLabel, updateItems, useAppUpdate } from "../../lib/appUpdate.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { appUpdateEntries } from "./updatesMenus.tsx";
 import { ChangeRow } from "./ChangeRow.tsx";
 

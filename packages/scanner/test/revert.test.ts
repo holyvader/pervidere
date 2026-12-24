@@ -14,7 +14,7 @@ const put = (file: string, text: string) => {
 };
 
 describe("Revert all changes", () => {
-  test("the project folder back to its last commit, the rest of the repo untouched; a backup brings it back", async () => {
+  test("GIT-5 the project folder back to its last commit, the rest of the repo untouched; a backup brings it back", async () => {
     const repo = join(root, "mono");
     const web = join(repo, "web");
     put(join(web, "src/App.tsx"), "app v1\n");
@@ -72,7 +72,7 @@ describe("Revert all changes", () => {
     expect(revertProject(fresh)).rejects.toThrow("no commit yet");
   });
 
-  test("selected files: only those, with one backup; the rest stays changed; bad paths touch nothing", async () => {
+  test("GIT-5 selected files: only those, with one backup; the rest stays changed; bad paths touch nothing", async () => {
     const repo = join(root, "pick");
     put(join(repo, "a.ts"), "a1\n");
     put(join(repo, "b.ts"), "b1\n");

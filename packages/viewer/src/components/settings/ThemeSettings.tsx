@@ -31,7 +31,7 @@ import {
   useAppThemes,
 } from "@pervidere/design-system";
 import { CovChip } from "../coverage/CovGlyph.tsx";
-import { IconCopy, IconDownload, IconEdit, IconPlus, IconTrash, IconUpload } from "@pervidere/design-system/icons";
+import { IconCopy, IconDownload, IconEdit, IconLogpoint, IconPlus, IconTrash, IconUpload } from "@pervidere/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
@@ -42,6 +42,7 @@ import "../contracts/contracts.css";
 import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { useExplorer } from "../../store.ts";
 import "../compare/baseCompare.css";
+import "../debug/debug.css";
 import "./settings.css";
 import "../views/preview.css";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
@@ -96,6 +97,9 @@ function InterfaceSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEven
       <div className="pv-theme-interface__row">
         <span className="pv-hexview" />
         <span className="pv-theme-interface__you pv-cut pv-cut--mirror">Your message</span>
+        <span>
+          <mark className="pv-theme-interface__found">found</mark> <mark className="pv-theme-interface__found" data-current="">found</mark>
+        </span>
       </div>
     </div>
   );
@@ -296,6 +300,18 @@ function ContractsSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEven
   );
 }
 
+/** The debugger's marks: a breakpoint, a logpoint and its badge, the paused bar's look (debug.css). */
+function DebuggerSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
+  return (
+    <div className="pv-theme-preview" aria-label="Debugger sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu} style={{ margin: "8px 0 0", flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <span className="pv-dbg-sample__bp" />
+      <IconLogpoint size={12} className="pv-dbg__lpicon" />
+      <span className="pv-dbg__lpbadge">logpoint</span>
+      <span className="pv-dbg-sample__paused">Paused</span>
+    </div>
+  );
+}
+
 /** What each optional group is for, under its title in the editor. */
 const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   Changes: "Comparing a change with the base branch in place. Added, changed and removed keep the diagram palette's colours.",
@@ -303,6 +319,7 @@ const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   "Issue trackers": "Jira, Linear and other plugin ticket views. Unset colours keep the default look.",
   "API calls": "The method chips of a route's endpoints (Call tree and Render tree of a route): reads (GET), writes (POST, PUT, PATCH) and DELETE. Unset colours keep the default look.",
   Contracts: "The Contracts view, its side panel item and the status bar: a line that is checked or tested, broken, without proof, or assumed. Unset colours keep the default look.",
+  Debugger: "Breakpoints and logpoints in the Code view and the Debug panel, and where the code is paused (the line, its arrow, the bar over the Live preview). Unset colours keep the default look.",
   Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, a Claude thread, a parallel step). Unset colours keep the default look.",
   "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
@@ -631,6 +648,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <PreviewSample onContextMenu={sampleMenu("Live preview")} />
           <ApiCallsSample onContextMenu={sampleMenu("API calls")} />
           <ContractsSample onContextMenu={sampleMenu("Contracts")} />
+          <DebuggerSample onContextMenu={sampleMenu("Debugger")} />
           {warnings.length > 0 ? (
             <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
               <Text fontWeight="600" mb="0.5">

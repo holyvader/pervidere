@@ -1,0 +1,120 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { diagramPaletteCss, KIND_HUES, KIND_KEYS } from "../../design-system/src/diagramPalettes.ts";
+import { MOTION, motionVarsReduced } from "../../design-system/src/motion.ts";
+import { system } from "../../design-system/src/theme.ts";
+
+/*
+ * How the app looks and behaves, read from its source: the lines of viewer/src/.contracts and
+ * design-system/src/.contracts that no other test proves.
+ */
+
+/** Never called: it tells the Contracts view that this file is about all of the app's code, so a change there puts its result out of date. (Not for a .css file: the view follows imports of code only.) */
+export const reads = () => import("../src/main.tsx");
+
+const packages = join(import.meta.dir, "../..");
+type Counts = Record<string, number>;
+
+const sources = await (async () => {
+  const out: { file: string; text: string }[] = [];
+  for (const file of [...new Bun.Glob("{viewer,design-system}/src/**/*.{css,ts,tsx}").scanSync(packages)].sort()) {
+    if (/\.generated\.ts$/.test(file)) continue;
+    // comments blanked out, so an example in one isn't counted (`//` only after a space: not a URL's)
+    const text = (await Bun.file(join(packages, file)).text()).replace(/(^|[\s{(,;>}])\/\*[\s\S]*?\*\//g, "$1 ").replace(/(^|\s)\/\/.*$/gm, "$1");
+    out.push({ file, text });
+  }
+  return out;
+})();
+const viewer = sources.filter((s) => s.file.startsWith("viewer/"));
+
+/** How many times `find` hits in each file; files without one left out. */
+function count(files: readonly { file: string; text: string }[], find: (text: string) => number, skip: readonly string[] = []): Counts {
+  return Object.fromEntries(files.filter((f) => !skip.includes(f.file)).map((f) => [f.file, find(f.text)] as const).filter(([, n]) => n));
+}
+const hits = (re: RegExp) => (text: string) => [...text.matchAll(re)].length;
+
+// ── the look ────────────────────────────────────────────────────────────────────────────────────
+
+/** Colours written as values. Not counted: a variable's fallback, a mask's black (also an icon in a `url()`, used as one), a shadow's transparent black. */
+function rawColours(text: string): number {
+  const t = text
+    .replace(/var\(--[\w-]+,\s*(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^()]*\))\s*\)/g, "var()")
+    .replace(/url\("data:[^"]*"\)/g, "url()")
+    .replace(/mask-image:[^;}]*/g, "")
+    .replace(/rgba?\(\s*0[\s,]+0[\s,]+0\s*[/,][^)]*\)/g, "");
+  return hits(/(?:color|background|border|fill|stroke|bg)["']?\s*[:=]\s*[{"']*(?:white|black)\b|#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?![\w-])|\b(?:rgba?|hsla?|oklch)\(\s*[\d.]/g)(t);
+}
+/** Files where a colour is what the code is about, not how it looks: the editor's sample code, a message that shows one. */
+const ABOUT_COLOURS = ["viewer/src/lib/codePreview.ts", "viewer/src/lib/pluginRules.ts"];
+/** A web page is white until it says otherwise, in every theme: behind the Live preview's page and its screenshot. */
+const PAGE_WHITE: Counts = { "viewer/src/components/views/preview.css": 2 };
+
+test("LOOK-R1 a colour comes from the theme", () => {
+  expect(count(viewer, rawColours, ABOUT_COLOURS)).toEqual(PAGE_WHITE);
+});
+
+test("LOOK-R2 text follows the Text size setting, but on the diagrams", () => {
+  // px in CSS, a bare number in a style object; `em` follows the text around it
+  const px = hits(/font-size:\s*\d+(?:\.\d+)?px|\bfont:\s*(?:\w+\s+)*\d+(?:\.\d+)?px|fontSize["']?\s*[:=]\s*(?:\{?\s*\d+(?:\.\d+)?\b(?!\s*\*)|["']\d+(?:\.\d+)?px)/g);
+  // the project's diagram and a flow's; the editor's default size, which Text size scales where it's used
+  expect(count(viewer, px, ["viewer/src/components/canvas.css", "viewer/src/components/loops/loops.css", "viewer/src/lib/editorPrefs.ts"])).toEqual({});
+});
+
+test("LOOK-R3 a transition takes one of the four durations", () => {
+  // a variable's fallback isn't counted
+  const bare = (text: string) => hits(/transition["']?\s*[:=]\s*[^;{}\n]*?(?<![\w.-])\d*\.?\d+m?s\b/g)(text.replace(/var\((--pv-[\w-]+),[^()]*\)/g, "var($1)"));
+  expect(count(sources, bare)).toEqual({});
+});
+
+test("LOOK-R5 no turning arc beside the design system's Spinner", () => {
+  expect(count(sources, hits(/border-?top-?color["']?\s*:\s*["']?transparent[^}]*animation/gi))).toEqual({});
+  // Chakra's own is never handed on
+  expect(sources.filter((s) => /import[^;]*\bSpinner\b[^;]*from "@chakra-ui/.test(s.text)).map((s) => s.file)).toEqual([]);
+});
+
+test("LOOK-R6 a shape with cut corners is never rounded too", () => {
+  expect(count(sources, hits(/<[^<>]*\bpv-(?:cut|hex)\b[^<>]*\s(?:rounded|borderRadius)=|<[^<>]*\s(?:rounded|borderRadius)=[^<>]*\bpv-(?:cut|hex)\b/g))).toEqual({});
+});
+
+/** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */
+function hueOf(value: string): number | undefined {
+  const m = /oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)/.exec(value);
+  return m && Number(m[1]) > 0.02 ? Number(m[2]) : undefined;
+}
+const blue = (value: string) => {
+  const h = hueOf(value);
+  return h !== undefined && h >= 240 && h <= 280;
+};
+
+test("DS-R2 no kind of element or relation is blue, in any palette", () => {
+  expect(KIND_KEYS.filter((k) => KIND_HUES[k] >= 240 && KIND_HUES[k] <= 280)).toEqual([]);
+  // the default palette is the theme's own tokens, light and dark
+  const tokens = (group: string) => system.tokens.allTokens.filter((t) => t.name.startsWith(`colors.${group}.`)).map((t) => String(t.value));
+  const paper = [...tokens("kind"), ...tokens("relation")];
+  const others = Object.values(diagramPaletteCss).flatMap((vars) => Object.entries(vars).filter(([name]) => /-colors-(?:kind|relation)-/.test(name)).map(([, v]) => v));
+  expect(paper.filter((v) => hueOf(v) !== undefined).length).toBeGreaterThan(20);
+  expect(others.filter((v) => hueOf(v) !== undefined).length).toBeGreaterThan(60);
+  expect([...paper, ...others].filter(blue)).toEqual([]);
+  // and the check sees blue where it belongs
+  expect(tokens("selection").filter(blue).length).toBeGreaterThan(4);
+});
+
+test("DS-R4 with reduced motion the four durations are zero", () => {
+  expect(motionVarsReduced).toEqual(Object.fromEntries(Object.keys(MOTION).map((k) => [`--pv-dur-${k}`, "0ms"])));
+  expect(Object.keys(MOTION)).toHaveLength(4);
+  // and the theme sets them
+  expect(sources.find((s) => s.file === "design-system/src/theme.ts")!.text).toContain("_motionReduce: motionVarsReduced");
+});
+
+// ── how it behaves ──────────────────────────────────────────────────────────────────────────────
+
+test("IDE-2 nothing in the app offers another editor", () => {
+  expect(count(viewer, hits(/\bOpen (?:it |this |the file )?in (?:your |an? |the )?(?:external |default )?(?:[Ee]ditor|VS ?Code|Cursor|WebStorm|Zed)\b|\b(?:vscode|cursor|zed):\/\//g))).toEqual({});
+});
+
+test("IDE-7 the app never opens the browser's own dialogs", () => {
+  const named = hits(/\b(?:window|globalThis)\.(?:alert|confirm|prompt)\(/g);
+  // `confirm()` without `window.` is the browser's unless the file has a function of that name
+  const bare = (text: string) => ["alert", "confirm", "prompt"].reduce((n, f) => n + (new RegExp(`(?:function|const|let)\\s+${f}\\b|[{,]\\s*${f}\\b\\s*[,}:(]`).test(text) ? 0 : hits(new RegExp(`(?<![\\w.$])${f}\\(`, "g"))(text)), 0);
+  expect(count(viewer, (t) => named(t) + bare(t))).toEqual({});
+});

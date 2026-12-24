@@ -42,7 +42,7 @@ describe("coverage colours (D1, A39)", () => {
       }
   });
 
-  test("covered and not covered stay apart in every colour vision (OKLab ≥ 0.08), in every built-in theme", () => {
+  test("DS-R3 covered and not covered stay apart in every colour vision (OKLab ≥ 0.08), in every built-in theme", () => {
     for (const t of themes.BUILT_IN_THEMES) {
       const d = themes.coverageDefaults(t);
       for (const [v, m] of Object.entries(VISION)) {
@@ -52,7 +52,7 @@ describe("coverage colours (D1, A39)", () => {
     }
   });
 
-  test("marks ≥ 3 : 1 on bg, card.bg and canvas.bg; text ≥ 4.5 : 1 on its tint and on the panel", () => {
+  test("DS-R1 marks ≥ 3 : 1 on bg, card.bg and canvas.bg; text ≥ 4.5 : 1 on its tint and on the panel", () => {
     for (const t of themes.BUILT_IN_THEMES) {
       const tok = themes.themeTokens(t);
       const tones = themes.coverageTones(t);
@@ -175,7 +175,7 @@ describe("gained / lost colours (F18)", () => {
           expect(h >= 240 && h <= 280).toBe(false);
         }
   });
-  test("gained and lost stay apart in every colour vision (OKLab ≥ 0.08), in every built-in theme", () => {
+  test("DS-R3 gained and lost stay apart in every colour vision (OKLab ≥ 0.08), in every built-in theme", () => {
     for (const t of themes.BUILT_IN_THEMES) {
       const d = themes.deltaDefaults(t);
       for (const [v, m] of Object.entries(VISION)) expect([t.id, v, distance(d.coverageGained, d.coverageLost, m) >= 0.08]).toEqual([t.id, v, true]);

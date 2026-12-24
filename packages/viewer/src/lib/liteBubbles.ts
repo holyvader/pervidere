@@ -1,3 +1,4 @@
+import { MOTION } from "@pervidere/design-system";
 import type { AgentItem, Lane } from "./agent.ts";
 import { answerBubbles } from "./conversationGroups.ts";
 import { type Block, parseBlocks } from "./markdown.ts";
@@ -29,7 +30,7 @@ export interface LiteFeed {
 
 export const LITE_MAX = 3;
 /** How long a row takes to fade and give its place away (claudeLite.css). */
-export const LITE_FADE_MS = 350;
+export const LITE_FADE_MS = MOTION.relayout;
 
 /** How long a bubble stays, by how much there is to read. */
 export const bubbleLife = (chars: number) => Math.min(12_000, 4000 + 35 * chars);

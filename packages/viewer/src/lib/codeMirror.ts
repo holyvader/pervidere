@@ -221,7 +221,7 @@ const theme = EditorView.theme({
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent", outline: `1px solid ${ed("bracket", "var(--chakra-colors-border-emphasized)")}` },
   "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent", outline: "1px solid var(--chakra-colors-diff-removed-fg)" },
   ".cm-foldGutter .cm-gutterElement": { padding: "0 4px", cursor: "pointer", color: ed("gutter", "var(--chakra-colors-fg-subtle)") },
-  ".cm-pvFold[data-open]": { opacity: "0", transition: "opacity .12s" },
+  ".cm-pvFold[data-open]": { opacity: "0", transition: "opacity var(--pv-dur-hover) var(--pv-ease)" },
   ".cm-gutters:hover .cm-pvFold[data-open]": { opacity: "1" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--chakra-colors-bg-muted)", border: "none", color: "var(--chakra-colors-fg-muted)", padding: "0 4px", borderRadius: "3px", cursor: "pointer" },
   ".cm-tooltip": { border: "1px solid var(--chakra-colors-border)", backgroundColor: "var(--chakra-colors-panel-bg, var(--chakra-colors-bg))", borderRadius: "6px", boxShadow: "var(--chakra-shadows-popover, 0 6px 24px rgba(0,0,0,.25))", overflow: "hidden" },
@@ -233,7 +233,7 @@ const theme = EditorView.theme({
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { display: "block", padding: "6px 8px 2px", borderBottom: "none", opacity: "1", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10.5px * var(--pv-text-scale, 1))", fontWeight: "600", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--chakra-colors-fg-subtle)" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section:not(:first-child)": { borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", marginTop: "2px" },
   ".cm-completionLabel": { flex: "none", whiteSpace: "pre" },
-  ".cm-pvKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "10px", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10px * var(--pv-text-scale, 1))", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
   ".cm-pvKind[data-kind=function], .cm-pvKind[data-kind=method]": { backgroundColor: "var(--chakra-colors-kind-function-solid)" },
   ".cm-pvKind[data-kind=class]": { backgroundColor: "var(--chakra-colors-kind-component-solid)" },
   ".cm-pvKind[data-kind=interface], .cm-pvKind[data-kind=type]": { backgroundColor: "var(--chakra-colors-kind-type-solid)" },
@@ -314,9 +314,9 @@ const theme = EditorView.theme({
   ".cm-deletedChunk .cm-chunkButtons": { position: "sticky", left: "0", width: "max-content", padding: "2px 0", opacity: ".6" },
   ".cm-deletedChunk:hover .cm-chunkButtons, .cm-deletedChunk .cm-chunkButtons:focus-within": { opacity: "1" },
   ".cm-deletedChunk:not(:has(.cm-deletedLine))": { backgroundColor: "transparent" },
-  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "11px", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
+  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11px * var(--pv-text-scale, 1))", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
   ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk:hover": { color: "var(--chakra-colors-fg)", borderColor: "var(--chakra-colors-fg-subtle)" },
-  ".cm-collapsedLines": { color: "var(--chakra-colors-fg-subtle)", background: "var(--chakra-colors-bg-muted)", fontSize: "11px" },
+  ".cm-collapsedLines": { color: "var(--chakra-colors-fg-subtle)", background: "var(--chakra-colors-bg-muted)", fontSize: "calc(11px * var(--pv-text-scale, 1))" },
 });
 
 /* ——— diff against HEAD (the Changes view): the file shown with what changed, editable, a change at a time ——— */

@@ -12,7 +12,7 @@ mkdirSync(join(root, "src"), { recursive: true });
 mkdirSync(trash);
 mkdirSync(join(top, "outside"));
 
-test("a project file goes to the Trash (a name taken there: numbered)", () => {
+test("FILE-4 a project file goes to the Trash (a name taken there: numbered)", () => {
   writeFileSync(join(trash, "a.ts"), "older");
   writeFileSync(join(root, "src/a.ts"), "export const a = 1;\n");
   expect(deleteFile(root, "src/a.ts", trash)).toEqual({ deleted: true, trashed: true });
@@ -26,7 +26,7 @@ test("no Trash: removed", () => {
   expect(existsSync(join(root, "src/b.json"))).toBe(false);
 });
 
-test("never a folder, a missing file, or one reached through a link leading out", () => {
+test("FILE-2 never a folder, a missing file, or one reached through a link leading out", () => {
   expect(deleteFile(root, "src", trash).deleted).toBe(false);
   expect(deleteFile(root, "src/none.ts", trash).deleted).toBe(false);
   writeFileSync(join(top, "outside/secret.ts"), "x");

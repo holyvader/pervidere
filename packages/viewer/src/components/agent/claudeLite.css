@@ -4,19 +4,19 @@
 .pv-lite__log { width: 600px; max-width: 100%; display: flex; flex-direction: column; }
 /* a row takes and gives back its place (its height and the 10px under it) while what it holds fades: the rows above glide.
    What it holds keeps its size, standing on the row's bottom edge. The leave takes LITE_FADE_MS (lib/liteBubbles.ts). */
-.pv-lite__row { display: grid; grid-template-rows: 1fr; padding-bottom: 10px; animation: pv-lite-row-in 220ms var(--pv-ease); transition: grid-template-rows 350ms var(--pv-ease), padding-bottom 350ms var(--pv-ease), opacity 250ms ease; }
+.pv-lite__row { display: grid; grid-template-rows: 1fr; padding-bottom: 10px; animation: pv-lite-row-in var(--pv-dur-relayout) var(--pv-ease); transition: grid-template-rows var(--pv-dur-relayout) var(--pv-ease), padding-bottom var(--pv-dur-relayout) var(--pv-ease), opacity var(--pv-dur-relayout) var(--pv-ease); }
 .pv-lite__row > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .pv-lite__row[data-leaving] { grid-template-rows: 0fr; padding-bottom: 0; opacity: 0; }
-.pv-lite__item { flex-shrink: 0; pointer-events: auto; animation: pv-lite-in 220ms var(--pv-ease); }
+.pv-lite__item { flex-shrink: 0; pointer-events: auto; animation: pv-lite-in var(--pv-dur-relayout) var(--pv-ease); }
 .pv-lite__step { display: block; min-width: 0; overflow: hidden; }
-.pv-lite__step > * { animation: pv-lite-step 220ms ease; }
+.pv-lite__step > * { animation: pv-lite-step var(--pv-dur-relayout) var(--pv-ease); }
 @keyframes pv-lite-row-in { from { grid-template-rows: 0fr; padding-bottom: 0; } }
 @keyframes pv-lite-step { from { opacity: 0; } }
 @keyframes pv-lite-in { from { opacity: 0; transform: translateY(8px); } }
 /* the box: 600px while it's used or Claude works, a small pill otherwise */
-.pv-lite__box { width: 600px; max-width: 100%; pointer-events: auto; transition: width 220ms var(--pv-ease); }
+.pv-lite__box { width: 600px; max-width: 100%; pointer-events: auto; transition: width var(--pv-dur-relayout) var(--pv-ease); }
 .pv-lite__box[data-small] { width: 324px; }
-.pv-lite__pill { transition: padding 220ms var(--pv-ease); min-height: 54px; padding: 8px; }
+.pv-lite__pill { transition: padding var(--pv-dur-relayout) var(--pv-ease); min-height: 54px; padding: 8px; }
 .pv-lite__box[data-small] .pv-lite__pill { min-height: 42px; padding: 2px 4px; cursor: text; }
 /* (an empty box is sized by its placeholder: it stays on one line) */
 .pv-lite__box[data-small] textarea { white-space: nowrap; overflow: hidden; max-height: 36px; cursor: text; }

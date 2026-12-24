@@ -9,6 +9,6 @@
 .pv-afile { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--chakra-colors-bg-subtle); }
 .pv-afile img, .pv-afile video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .pv-afile audio { width: min(560px, 100%); }
-.pv-afile pre { align-self: stretch; flex: 1; margin: 0; overflow: auto; font: 12px/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg); }
+.pv-afile pre { align-self: stretch; flex: 1; margin: 0; overflow: auto; font: calc(12px * var(--pv-text-scale, 1))/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg); }
 .pv-achip__thumb { width: 20px; height: 20px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
 .pv-asent__thumb { display: block; max-height: 96px; max-width: 160px; object-fit: cover; }

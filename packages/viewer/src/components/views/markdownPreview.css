@@ -1,6 +1,6 @@
 /* the Markdown preview: the app's text, GitHub-like proportions */
 .pv-mdprev { height: 100%; overflow: auto; background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); }
-.pv-mdprev__body { max-width: 860px; padding: 20px 28px 48px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.pv-mdprev__body { max-width: 860px; padding: 20px 28px 48px; font-size: calc(14px * var(--pv-text-scale, 1)); line-height: 1.6; overflow-wrap: anywhere; }
 .pv-mdprev__empty { padding: 20px 28px; color: var(--chakra-colors-fg-muted); font-style: italic; }
 .pv-mdprev__body > :first-child { margin-top: 0; }
 .pv-mdprev__body h1, .pv-mdprev__body h2, .pv-mdprev__body h3, .pv-mdprev__body h4, .pv-mdprev__body h5, .pv-mdprev__body h6 { margin: 1.4em 0 0.6em; line-height: 1.25; font-weight: 600; }

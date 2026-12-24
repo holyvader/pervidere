@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe("menu host", () => {
-  test("openMenu opens at the pointer and stops the event (no panel behind opens its own)", () => {
+  test("IDE-3 openMenu opens at the pointer and stops the event (no panel behind opens its own)", () => {
     const e = fakeEvent();
     openMenu(e as never, [{ type: "item", value: "a", label: "A", onSelect: () => {} }], "Title");
     expect(e.prevented && e.stopped).toBe(true);
@@ -62,13 +62,13 @@ describe("menu host", () => {
     closeMenu();
     expect(useMenuHost.getState().at).toBeUndefined();
   });
-  test("nothing opens for no entries, but the event is still stopped", () => {
+  test("IDE-3 nothing opens for no entries, but the event is still stopped", () => {
     const e = fakeEvent();
     menuOn(() => [])(e as never);
     expect(e.stopped).toBe(true);
     expect(useMenuHost.getState().at).toBeUndefined();
   });
-  test("inside a dialog the menu renders in the dialog", () => {
+  test("IDE-3 inside a dialog the menu renders in the dialog", () => {
     const dialog = { tag: "dialog" };
     const target = { closest: (sel: string) => (sel.includes("[role=dialog]") ? dialog : null) };
     expect(dialogOf(target as never)).toBe(dialog as never);

@@ -66,7 +66,7 @@ describe("backends (F3.10, A10, A15)", () => {
 });
 
 describe("the endpoints (F3.1–F3.3, F3.7, F3.9)", () => {
-  test("F3.1 set, then listed as set; neither the answer nor the index holds the value", async () => {
+  test("SEC-1 F3.1 set, then listed as set; neither the answer nor the index holds the value", async () => {
     const { root, ctx } = setup();
     const r = await post(ctx, "/secrets/set", { id: "linear", integrity: await integrity(ctx, "linear"), name: "api-key", value: "lin_api_test" });
     expect(r).toEqual({ status: 200, body: { ok: true, backend: "fake" } });

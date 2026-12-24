@@ -1,6 +1,7 @@
 import { type Extension, Facet, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin, WidgetType } from "@codemirror/view";
 import { isTestFile, type TestFile, type TestNode, type TestResult } from "@pervidere/schema/tests";
+import { spinnerElement } from "@pervidere/design-system";
 import { openMenu } from "./menuHost.ts";
 import { codeUi } from "./codeUi.ts";
 import { canDebugPackage, canRunPackage, runNodes, showTests, useTests } from "./tests.ts";
@@ -44,6 +45,7 @@ class TestMarker extends GutterMarker {
     el.dataset.kind = this.m.node.kind;
     el.title = `${this.m.status === "running" ? "Running" : "Run"} ${this.m.node.titles.join(" › ")} (${STATUS_WORD[this.m.status]})`;
     el.textContent = this.m.status === "running" ? "" : this.m.status === "failed" || this.m.status === "error" ? "✗" : this.m.status === "skipped" || this.m.status === "todo" ? "⊘" : this.m.node.kind === "suite" ? "▶▶" : this.m.status === "notrun" ? "▷" : "▶";
+    if (this.m.status === "running") el.append(spinnerElement());
     return el;
   }
 }
@@ -222,7 +224,7 @@ export function testGutter(file: string): Extension {
 }
 
 const testTheme = EditorView.baseTheme({
-  ".cm-pvTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "10px", lineHeight: "1" },
+  ".cm-pvTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "calc(10px * var(--pv-text-scale, 1))", lineHeight: "1" },
   ".cm-pvTest": { borderRadius: "3px", padding: "1px", transition: "background var(--pv-dur-hover, 100ms)" },
   ".cm-pvTest:hover": { background: "var(--chakra-colors-bg-muted)" },
   ".cm-pvTest[data-st=passed]": { color: "var(--chakra-colors-tests-passed-fg)" },
@@ -231,8 +233,8 @@ const testTheme = EditorView.baseTheme({
   ".cm-pvTest[data-st=failed], .cm-pvTest[data-st=error]": { color: "var(--chakra-colors-tests-failed-fg)", fontWeight: "700" },
   ".cm-pvTest[data-st=skipped], .cm-pvTest[data-st=todo]": { color: "var(--chakra-colors-tests-skipped-fg)" },
   ".cm-pvTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },
-  ".cm-pvTest[data-st=running]": { width: "9px", height: "9px", border: "1.5px solid var(--chakra-colors-tests-running-fg)", borderTopColor: "transparent", borderRadius: "50%", animation: "pv-tests-spin 0.8s linear infinite", padding: "0" },
-  ".cm-pvTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "12px" },
+  ".cm-pvTest[data-st=running]": { display: "flex", color: "var(--chakra-colors-tests-running-fg)", padding: "0" },
+  ".cm-pvTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(12px * var(--pv-text-scale, 1))" },
   ".cm-pvTestFail__msg": { fontFamily: "var(--chakra-fonts-mono)", whiteSpace: "pre-wrap" },
   ".cm-pvTestFail__row": { display: "flex", gap: "10px", alignItems: "center", color: "var(--chakra-colors-fg-muted)", marginTop: "2px" },
   ".cm-pvTestFail__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },

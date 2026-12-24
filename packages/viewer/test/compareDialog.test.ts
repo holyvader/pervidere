@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { GitStatusFile, LoopGraph, Snapshot } from "@pervidere/schema";
 import { listedFiles, projectFiles } from "../src/lib/allChanges.ts";
 import { validateLoop } from "../src/lib/loopGraph.ts";
-import { REVIEW_MR_COMMENTS, reviewMr } from "../src/lib/loopTemplates.ts";
+import { REVIEW_MR_COMMENTS, reviewMr } from "../src/lib/reviewMrFlow.ts";
 import { parseSuggestions } from "../src/lib/review.ts";
 
 describe("All files", () => {

@@ -248,7 +248,7 @@ describe("arrangeLoop and words", () => {
     expect(nodeAria(g, g.nodes[0]!)).toBe("Step developer, role developer, start. Goes to reviewer always.");
     expect(nodeAria(g, g.nodes[2]!)).toBe("Checkpoint Owner checkpoint 1, waits for you. Goes to designer when approved.");
     expect(edgeAria(g, g.edges[0]!)).toBe("developer to reviewer, always");
-    expect(edgeAria(g, edge("idea-review", "inventor", "fail", 2))).toBe("idea-review to inventor, asks for changes, at most 2 times");
+    expect(edgeAria(g, edge("draft-review", "writer", "fail", 2))).toBe("draft-review to writer, asks for changes, at most 2 times");
   });
 });
 

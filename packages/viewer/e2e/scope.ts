@@ -1,7 +1,7 @@
 /**
  * "Save in" (project or user) for agents, skills and loops, end to end against the dev server with a
  * fake HOME: the Library form saves, moves and deletes an agent in ~/.claude; New flow saves a loop and
- * its template roles there; the loop editor moves a loop back to the project on Save.
+ * the loop editor moves a loop back to the project on Save.
  *
  *   PW_CHROMIUM_PATH=/opt/pw-browsers/chromium bun packages/viewer/e2e/scope.ts [screenshot dir]
  */
@@ -70,6 +70,8 @@ let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
+// the test's own commits would open What changed over the app
+await page.addInitScript(() => localStorage.setItem("pervidere.whatChanged", "false"));
 
 async function open() {
   await page.goto(url);
@@ -151,22 +153,19 @@ try {
   await lib().getByRole("button", { name: "Delete", exact: true }).click();
   check(await until(() => !existsSync(userAgent("old-one"))), "S3 the user agent is deleted");
 
-  // ── a loop and its template roles saved for the user ──
+  // ── a loop saved for the user ──
   await loopsTab();
   await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("everywhere");
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Review loop" });
   await panel().getByRole("radio", { name: "My user" }).click();
-  check(await panel().getByText(/Create these roles in ~\/\.claude\/agents/).isVisible(), "S4 template roles go where the loop goes");
   await shot("3-new-loop");
   await panel().getByRole("button", { name: "Create" }).click();
   await dialog().waitFor({ timeout: 15000 });
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
   check(await dialog().getByRole("radio", { name: "My user" }).isChecked(), "S4 the editor shows Save in: My user");
   await dialog().getByRole("button", { name: "Save", exact: true }).click();
   await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 });
   check(existsSync(userLoop("everywhere")) && !existsSync(projLoop("everywhere")), "S4 the loop is saved in ~/.claude/loops");
-  const rolesInHome = existsSync(join(home, ".claude", "agents")) ? readFileSync(userLoop("everywhere"), "utf8").match(/"agent": "([a-z-]+)"/g)!.map((m) => m.slice(10, -1)).filter((a) => a && existsSync(userAgent(a))) : [];
-  check(rolesInHome.length > 0, `S4 its roles are in ~/.claude/agents (${rolesInHome.join(", ")})`);
   await shot("4-editor-user");
 
   // ── moved to the project by the editor ──

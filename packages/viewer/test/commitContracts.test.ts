@@ -6,6 +6,8 @@ import { type AgentItem, type AgentState, guardHooks, useAgent } from "../src/li
 import { commitContracts } from "../src/lib/commitContracts.ts";
 import { useContracts } from "../src/lib/contracts.ts";
 import "../src/lib/contractsGuard.ts";
+import { failedCheck } from "../src/lib/contractsTurn.ts";
+import { feedBubbles } from "../src/lib/liteBubbles.ts";
 import type { FolderView, LineView } from "../src/lib/contractsView.ts";
 
 /* When the app speaks up about contracts by itself: in the Commit window, and when a turn's check couldn't run. */
@@ -51,6 +53,13 @@ describe("IDE-11 a check that can't start", () => {
     const { guard, items } = await begin();
     expect(guard).toBeUndefined();
     expect(items).toMatchObject([{ kind: "contracts", failed: { when: "before", why: expect.stringContaining("disk on fire") } }]);
+  });
+  test("in lite mode the warning stays through the reply, until you write again", () => {
+    const say = (text: string): AgentItem => ({ kind: "text", text });
+    const items: AgentItem[] = [{ kind: "user", text: "hi" }, failedCheck("before", "disk on fire"), say("Working on it"), say("All done"), { kind: "end", ok: true }];
+    const kept = (list: AgentItem[]) => feedBubbles({ conv: "c", seen: 0, bubbles: [] }, "c", list).bubbles.filter((b) => b.sticky && !b.leaving).map((b) => b.index);
+    expect(kept(items)).toEqual([1, 3]);
+    expect(kept([...items, { kind: "user", text: "ok" }])).toEqual([]);
   });
   test("silent in a project known to have none, and when you stopped it", async () => {
     globalThis.fetch = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;

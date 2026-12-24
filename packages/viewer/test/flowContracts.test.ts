@@ -7,7 +7,6 @@ import { type AgentItem, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { CONTRACTS_LABEL, currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";
 import { edgeAria, loopVersion, newLoop, nodeAria, secondLine, stepPrompt, validateLoop } from "../src/lib/loopGraph.ts";
-import { TEMPLATES } from "../src/lib/loopTemplates.ts";
 
 /* The contracts step of a flow: the app's own, its result picks the next step. */
 
@@ -38,11 +37,6 @@ describe("IDE-13 the contracts step in the editor", () => {
     expect(validateLoop(g, { contracts: true })).toEqual([]);
     expect(validateLoop(g, { contracts: false }).map((p) => p.message)).toEqual(["This project has no contracts yet: a folder gets one in the Contracts view."]);
     expect(validateLoop({ ...g, start: "contracts" }).map((p) => p.message)).toContain("The start can't be the contracts: nothing has changed yet.");
-  });
-  test("the template is ready to run", () => {
-    const g = TEMPLATES.find((t) => t.id === "contracts")!.make("mine", []);
-    expect(validateLoop(g, { agents: [], scripts: [], contracts: true })).toEqual([]);
-    expect(g.version).toBe(loopVersion(g));
   });
   test("the next step gets the start of a long list, where it says what to do", () => {
     const p = stepPrompt(flow(), dev as Extract<LoopNode, { kind: "agent" }>, { visit: 2, task: "t", taken: {}, notes: [], written: [], changed: [], prev: { label: "Contracts", kind: "contracts", outcome: "failed", text: `Fix these.${"x".repeat(9000)}` } });

@@ -11,6 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.33
+- Better: Flows are yours to design (#175)
+  New flow starts empty. The ready-made flows and the roles they created are gone from the app; flows and roles you saved stay as they are.
+  A step whose role is missing is still marked: pick another role, or add it in Agents & skills.
+- Fixed: In lite mode a click or right-click on a message goes where you pointed (#175)
+  The message box grew at the press and pushed the messages up, so the click landed on the line below.
+- Fixed: "Contracts not checked" stays on screen in lite mode until you write again (#175)
+  It faded a few seconds after the reply came.
+
 ## 0.8.32
 - New: Broken contracts are harder to miss (#174)
   The Commit window warns when a contract line is broken, or not tested since the code changed. It never stops the commit.

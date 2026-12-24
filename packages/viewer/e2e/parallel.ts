@@ -66,6 +66,8 @@ let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
+// the test's own commits would open What changed over the app
+await page.addInitScript(() => localStorage.setItem("pervidere.whatChanged", "false"));
 
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const api = async (path: string, body?: unknown) => {
@@ -268,6 +270,8 @@ try {
   check(clicked, "F3.8 a mouse click reaches the waiting Allow in a long conversation");
   r = await finish(from);
   check(r.texts(r.laneOf(r.blocks[0], "r1")?.items ?? []).includes("fake-bash allowed") && r.end === "Passed after 3 steps", `F3.8 Allow lets r1 finish (${r.end})`);
+  // what a finished step did is one row ("Ran echo…"): the answered card is inside
+  await panel().locator(`[id$="-r1-t"]`).last().getByRole("button", { name: /^Ran / }).first().click();
   const folded = await panel().locator(`[id$="-r1-t"]`).last().innerText();
   check(folded.includes("r1 · Bash: allowed") && !folded.includes("allowed by you"), `D11 the answered card folds to "r1 · Bash: allowed" (${folded.replace(/\s+/g, " ").slice(0, 120)})`);
 
@@ -288,7 +292,6 @@ try {
   await loopsTab();
   await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill("drawn");
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Empty" });
   await panel().getByRole("button", { name: "Create" }).click();
   const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
   await dialog().waitFor({ timeout: 15000 });

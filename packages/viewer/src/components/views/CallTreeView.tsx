@@ -14,7 +14,7 @@ import { pageComponent } from "../../lib/preview.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { pinsOf } from "../../lib/treeTabs.ts";
 import { StartTabs } from "./StartTabs.tsx";
-import { showDetails } from "./showDetails.ts";
+import { showDetails } from "../../lib/showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import "./views.css";
@@ -27,7 +27,7 @@ import { callPillMenu, copyCoverageLineItem, treeRowCoverageOwn } from "../cover
 import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage.ts";
 import { type CallCov, callLine } from "../../lib/coverageLens.ts";
 import { focusElement, type FocusRow, focusRows, noteAway, pickSite, useFocusFor } from "../../lib/coverageSplit.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { EndpointsSection } from "./EndpointsSection.tsx";
 import { routeOfFile } from "../../graph/routeEndpoints.ts";
 

@@ -2,7 +2,7 @@ import { Button, Spinner } from "@pervidere/design-system";
 import { IconWarning } from "@pervidere/design-system/icons";
 import { checkServer, lastProjectName, lastServerLog, useServerLink } from "../lib/serverLink.ts";
 import { serverDownEntries } from "./menus/serverDownMenu.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import "./serverDown.css";
 
 /**

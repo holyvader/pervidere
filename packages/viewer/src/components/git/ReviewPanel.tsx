@@ -8,7 +8,7 @@ import { type Comparison, setReviewOpen } from "../../lib/compareDialog.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { askClaude, reviewMrFlow, runFlowOn, suggestionsFor } from "../../lib/prClaude.ts";
 import { addDraft, clearDrafts, type DraftComment, requestOf, type ReviewEvent, writeReview } from "../../lib/review.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { reviewPanelEntries } from "./changesMenu.tsx";
 import "../review/review.css";
 

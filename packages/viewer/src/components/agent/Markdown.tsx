@@ -4,7 +4,7 @@ import { type ChatRemote, chatSegments, requestOfUrl } from "../../lib/chatLinks
 import { openChatLink, useProjectRemote } from "../../lib/chatRemote.ts";
 import { answerBubbles } from "../../lib/conversationGroups.ts";
 import { type Block, parseBlocks } from "../../lib/markdown.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { Mention } from "./Mention.tsx";
 import { TicketCode, TicketLink, TicketText } from "./TicketLink.tsx";

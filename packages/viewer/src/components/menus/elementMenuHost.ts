@@ -1,7 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { create } from "zustand";
 import { rememberMenuOrigin, restoreMenuOrigin } from "../../lib/focusReturn.ts";
-import { dialogOf } from "./menuHost.ts";
+import { dialogOf } from "../../lib/menuHost.ts";
 
 /**
  * One right-click menu for an element anywhere that has no menu of its own to hold (the details'

@@ -55,7 +55,7 @@ import { DEFAULT_LIMIT, setWhatsNewSource, useWhatsNew, WHATS_NEW_SOURCES, type 
 import { openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { canWelcome, canWhatsNew, openWhatsNew, setWelcomeOpens, showWelcome, useWelcomeOpens, WELCOME_OPTIONS } from "../../lib/welcome.ts";
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { parseTicketLinks, saveTicketLinks, TICKET_LINKS_KEY } from "../../lib/ticketLinks.ts";

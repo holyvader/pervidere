@@ -10,7 +10,7 @@ import { canDebugPackage, pickRow, pkgRowKey, runAll, runFiles, runNodes, setTes
 import { crumbs, dur, emptyCopy, fileView, filesOf, findNode, nodeStatus, packageOfFile, type RunCtx, sideBySide, snippet, STATUS_WORD } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { menuOn, openMenu } from "../menus/menuHost.ts";
+import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout, selectedTextAt } from "../menus/textMenu.tsx";
 import { RunLog } from "../scripts/RunLog.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";

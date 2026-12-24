@@ -21,7 +21,7 @@ import { CHANGE_LETTER } from "../../lib/diff.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
 import { I } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { Section } from "../Section.tsx";
 import { baseMenu, useBaseDelta } from "./baseMenu.tsx";
 import "./baseCompare.css";

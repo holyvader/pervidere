@@ -14,7 +14,7 @@ import {
 import type { EditorState, Extension } from "@codemirror/state";
 import { type EditorView, keymap, type Panel, runScopeHandlers, type ViewUpdate } from "@codemirror/view";
 import type { MenuEntry } from "@pervidere/design-system";
-import { openMenu } from "../components/menus/menuHost.ts";
+import { openMenu } from "./menuHost.ts";
 import { isMac, keyHint } from "./keymap.ts";
 import { session } from "./codeEditorSession.ts";
 import "./findPanel.css";

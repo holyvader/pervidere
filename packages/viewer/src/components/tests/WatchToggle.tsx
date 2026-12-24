@@ -1,7 +1,7 @@
 import { IconChevronDown, IconWatch } from "@pervidere/design-system/icons";
 import { toggleWatch, useTests } from "../../lib/tests.ts";
 import { watchLine, watchWhy } from "../../lib/testsWatch.ts";
-import { openMenu, openMenuBelow } from "../menus/menuHost.ts";
+import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { watchChipMenu } from "./testsMenu.tsx";
 import "./tests.css";
 

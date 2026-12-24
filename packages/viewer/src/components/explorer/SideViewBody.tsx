@@ -11,7 +11,7 @@ import { plainFileKey, type TreeNode } from "../../graph/tree.ts";
 import { relationFilterOf, useExplorer, diagramOpen } from "../../store.ts";
 import { withContents } from "../../graph/folder.ts";
 import { ChangesList } from "../ChangesList.tsx";
-import { followInView } from "../views/follow.ts";
+import { followInView } from "../../lib/follow.ts";
 import { fileNodeId, keepTab, openNodeInCode, openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
 import { useTreeReveal } from "../../lib/treeReveal.ts";
 import { hasCallTree } from "../../graph/callTree.ts";

@@ -21,11 +21,11 @@ import { ViewBody } from "./containers/viewHost.tsx";
 import { useFold } from "./containers/viewHostContext.ts";
 import { useExplorer, diagramOpen } from "../store.ts";
 import { SidebarTabs } from "./SidebarTabs.tsx";
-import { openLinked } from "./views/follow.ts";
+import { openLinked } from "../lib/follow.ts";
 import { Section } from "./Section.tsx";
 import { FolderCoverage } from "./coverage/DetailsCoverage.tsx";
 import { openElementMenu } from "./menus/elementMenuHost.ts";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { elementMenu, groups } from "./menus/elementMenu.tsx";
 

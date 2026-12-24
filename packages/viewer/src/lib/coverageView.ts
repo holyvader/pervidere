@@ -1,7 +1,6 @@
 import type { CoverageSummary, CoverageSummaryRow, CoverageCounts, Missing } from "@pervidere/schema/coverage";
 import { ANONYMOUS, lineRanges, pctText, pct } from "@pervidere/schema/coverage";
 import { ago } from "./coverage.ts";
-import type { SortKey } from "../components/coverage/coverageMenus.tsx";
 
 /*
  * The coverage views' pure helpers (What's missing items, the legend's notes, the run
@@ -59,6 +58,7 @@ export function runLabel(list: CoverageSummary[], now: number): string {
   return `${list[0]!.snapshot.scope.label} · ${ago(list[0]!.snapshot.at, now)}`;
 }
 
+export type SortKey = "file" | "statements" | "branches" | "functions" | "lines" | "missing";
 export type Sort = { key: SortKey; desc: boolean };
 export const SORT_KEY = "pervidere.coverageSort";
 export const DEFAULT_SORT: Sort = { key: "branches", desc: false };

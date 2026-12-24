@@ -10,7 +10,7 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { rowHeight, scrollToRow, useWindow } from "../../lib/useWindow.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, emptyLogMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
 import { GraphCell, UncommittedCell } from "./GraphCell.tsx";
 import { type LogColumns, logColumns, rowId, rowName } from "./gitLogView.ts";

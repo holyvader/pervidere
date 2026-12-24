@@ -3,7 +3,7 @@ import { IconTrash } from "@pervidere/design-system/icons";
 import type { PreviewLogin } from "@pervidere/schema";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { type LoginsBackend, saveLogin } from "../../lib/previewLogins.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /** Under the key button: a new login for the dev address shown, or a saved one's user name and password. */
 export function PreviewLoginDialog({ at, login, origin, root, backend, fills, onClose, onSaved, onDelete }: {

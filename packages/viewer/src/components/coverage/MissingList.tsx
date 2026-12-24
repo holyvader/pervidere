@@ -1,6 +1,6 @@
 import { type FileCoverage, missingIn, missingOf } from "@pervidere/schema/coverage";
 import { type KeyboardEvent, useMemo, useState } from "react";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { missingItemMenu } from "./coverageMenus.tsx";
 import { type MissingItem, missingItems } from "../../lib/coverageView.ts";

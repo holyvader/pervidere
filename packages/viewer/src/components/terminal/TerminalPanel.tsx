@@ -6,7 +6,7 @@ import { keyHint } from "../../lib/keymap.ts";
 import { hidePanel } from "../../lib/panel.ts";
 import { activeOf, closeTerminal, endedText, newTerminal, pickTerminal, startTerminals, takeFocusWish, terminalNames, terminalsOf, useTerminals } from "../../lib/terminal.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { type TerminalActions, terminalAreaMenu, terminalMenu, terminalTabMenu } from "./terminalMenus.tsx";
 import "../tabs.css";
 import "./terminal.css";

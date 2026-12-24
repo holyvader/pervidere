@@ -9,7 +9,7 @@ import { activityLabel, activitySummary, type ConversationEntry, filesByFolder, 
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu, backgroundMenu } from "./conversationMenu.tsx";
 

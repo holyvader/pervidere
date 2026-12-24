@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.29
+- Better: Pervidere's own code keeps to all five of its contracts (#171)
+  The 14 places where its logic reached into components are gone, so the rule has no known exceptions left.
+  Nothing should look or work differently.
+
 ## 0.8.28
 - New: Pervidere has contracts of its own (#170)
   Five rules say which part of its code may import which. Open Pervidere's own project and the Contracts view shows them.

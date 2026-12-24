@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { endDrag, moveViewTo, useViewLayout, viewInfo, whereIs } from "../../lib/viewContainers.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { CONTAINER_LABEL, CONTAINERS, type ContainerId } from "../../lib/viewLayout.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import "./containers.css";
 
 /*

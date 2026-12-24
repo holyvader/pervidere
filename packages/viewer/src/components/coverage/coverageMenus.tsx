@@ -11,8 +11,9 @@ import { diagramShown, useExplorer } from "../../store.ts";
 import { copyText, groups, I, later, revealInProjectTree } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { openInView } from "../views/follow.ts";
-import { askRunName } from "./runName.ts";
+import { openInView } from "../../lib/follow.ts";
+import type { SortKey } from "../../lib/coverageView.ts";
+import { askRunName } from "../../lib/runName.ts";
 import { useChangedLines } from "../../lib/coverageChanged.ts";
 import { closeCoverageSplit, openCoverageSplit, SPLIT_LABEL, splitOpen, type SplitView } from "../../lib/coverageSplit.ts";
 import { setCoverageSync } from "../../lib/coverage.ts";
@@ -25,7 +26,7 @@ function compareWithShown(info: CoverageSnapshotInfo) {
   const shown = shownSummaries().find((x) => x.snapshot.package === info.package)?.snapshot;
   if (shown && shown.id !== info.id) compareRuns(info, shown);
 }
-export { openMenuBelow } from "../menus/menuHost.ts";
+export { openMenuBelow } from "../../lib/menuHost.ts";
 import { canCoverPackage, openInCode, showSetup } from "../tests/testsMenu.tsx";
 
 /*
@@ -227,7 +228,6 @@ export function coverageRowMenu(row: CoverageSummaryRow, missingLines: number[],
   );
 }
 
-export type SortKey = "file" | "statements" | "branches" | "functions" | "lines" | "missing";
 export const SORT_LABEL: Record<SortKey, string> = { file: "File", statements: "Statements", branches: "Branches", functions: "Functions", lines: "Lines", missing: "Missing" };
 
 /** The table's header: Sort by ▸ · Reset sort. */

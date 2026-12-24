@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
-import { menuOn, openMenu } from "../menus/menuHost.ts";
+import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { watchChipMenu, alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
 import { StatusIcon } from "./StatusIcon.tsx";

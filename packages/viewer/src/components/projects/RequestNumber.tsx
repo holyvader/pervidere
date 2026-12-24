@@ -3,7 +3,7 @@ import type { HostRequestRow } from "@pervidere/schema";
 import { requestWord } from "../../lib/branchRequests.ts";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { requestNumberMenu } from "./requestMenu.tsx";
 import "./projects.css";
 

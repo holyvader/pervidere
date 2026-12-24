@@ -4,7 +4,7 @@ import { type MouseEvent as ReactMouseEvent, useMemo } from "react";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "../../lib/releaseNotes.ts";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
 import { DEFAULT_LIMIT, setAllExpanded, setWhatsNewSource, showAllItems, toggleItem, useWhatsNew, WHATS_NEW_SOURCES, whatsNewItems, type WhatsNewSource } from "../../lib/whatsNew.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { ChangeRow } from "../updates/ChangeRow.tsx";
 import { whatsNewAreaEntries } from "../updates/updatesMenus.tsx";
 import { openWelcomeSettings } from "./welcomeMenus.tsx";

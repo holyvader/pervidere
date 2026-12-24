@@ -10,7 +10,7 @@ import { read } from "../../lib/projects.ts";
 import { readWhatsNew, useWhatsNew } from "../../lib/whatsNew.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { NewsSection } from "../welcome/NewsSection.tsx";
 import { rowActions, tilde, usePanelContext } from "./panelRows.ts";
 import { Row } from "./ProjectsPanel.tsx";

@@ -1,9 +1,9 @@
-import { FOLDER_PREFIX } from "../../graph/drawn.ts";
-import { biggestRoot, placeHolds, rootHolding, stackRoots } from "../../graph/renderStack.ts";
-import { isStackView, relationFilterOf, useExplorer, type ViewMode, diagramShown } from "../../store.ts";
+import { FOLDER_PREFIX } from "../graph/drawn.ts";
+import { biggestRoot, placeHolds, rootHolding, stackRoots } from "../graph/renderStack.ts";
+import { isStackView, relationFilterOf, useExplorer, type ViewMode, diagramShown } from "../store.ts";
 import { showDetails } from "./showDetails.ts";
-import { isFileView } from "../../lib/viewModel.ts";
-import { codeBeside, openNodeInCode } from "../../lib/codeEditor.ts";
+import { isFileView } from "./viewModel.ts";
+import { codeBeside, openNodeInCode } from "./codeEditor.ts";
 
 /**
  * A tree row clicked while the render stack is the main view: go there in it. Already in the part

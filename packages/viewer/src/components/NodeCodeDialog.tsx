@@ -18,7 +18,7 @@ import { ElementTree } from "./picker/ElementTree.tsx";
 import { openCode } from "../lib/codeEditor.ts";
 import { keyHint } from "../lib/keymap.ts";
 import { copyText, groups } from "./menus/elementMenu.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { clampWidth, sashKeyWidth, treeSashMenu } from "../lib/sash.ts";
 import "./nodeCodeDialog.css";

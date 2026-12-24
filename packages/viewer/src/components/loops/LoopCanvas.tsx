@@ -7,7 +7,7 @@ import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords
 import { GroupNode, type GroupFlowNode } from "./GroupNode.tsx";
 import { LoopEdge, type LoopFlowEdge } from "./LoopEdge.tsx";
 import { StepNode, type StepFlowNode } from "./StepNode.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { edgeEntries, paneEntries, stepEntries } from "./loopMenu.tsx";
 
 /*

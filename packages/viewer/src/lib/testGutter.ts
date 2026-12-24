@@ -1,8 +1,8 @@
 import { type Extension, Facet, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin, WidgetType } from "@codemirror/view";
 import { isTestFile, type TestFile, type TestNode, type TestResult } from "@pervidere/schema/tests";
-import { openMenu } from "../components/menus/menuHost.ts";
-import { failureMenu, gutterMenu } from "../components/tests/testsMenu.tsx";
+import { openMenu } from "./menuHost.ts";
+import { codeUi } from "./codeUi.ts";
 import { canDebugPackage, canRunPackage, runNodes, showTests, useTests } from "./tests.ts";
 import { fileView, nodeStatus, nodesAtLines, type RunCtx, type Status, STATUS_WORD } from "./testsView.ts";
 
@@ -92,7 +92,7 @@ class FailureWidget extends WidgetType {
     el.append(row);
     el.addEventListener("contextmenu", (ev) => {
       const t = testFileOf(this.file);
-      if (t) openMenu(ev, () => failureMenu(t, this.f.result));
+      if (t) openMenu(ev, () => codeUi.testFailure(t, this.f.result));
     });
     return el;
   }
@@ -212,7 +212,7 @@ export function testGutter(file: string): Extension {
           const m = markAt(view, line.from);
           const tf = testFileOf(view.state.facet(fileOf));
           if (!m || !tf) return false;
-          openMenu(event as MouseEvent, () => gutterMenu(tf, m.node), m.node.title);
+          openMenu(event as MouseEvent, () => codeUi.testMarker(tf, m.node), m.node.title);
           return true;
         },
       },

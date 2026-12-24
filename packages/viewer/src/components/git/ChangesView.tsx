@@ -18,7 +18,7 @@ import { useAgent } from "../../lib/agent.ts";
 import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../../lib/changesList.ts";
 import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";

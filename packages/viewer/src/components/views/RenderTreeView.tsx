@@ -15,8 +15,8 @@ import { KIND_META, nodeIcon } from "../../lib/kinds.tsx";
 import { goBack, goForward } from "../../lib/selectionHistory.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
-import { showDetails } from "./showDetails.ts";
-import { followInView } from "./follow.ts";
+import { showDetails } from "../../lib/showDetails.ts";
+import { followInView } from "../../lib/follow.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { TREE_MAX, userBusy } from "../../lib/followClaude.ts";
 import { CodeActions } from "./ViewParts.tsx";
@@ -35,7 +35,7 @@ import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
 import { pillCoverage, stepRows, useRenderTreeCoverage } from "../coverage/treeCoverage.ts";
 import { entryCountText, pillText, rowRightText, STATE_WORD } from "../../lib/coverageLens.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { focusElement, type FocusRow, focusRows, noteAway, pickCondition, pickSite, siteToOpen, useFocusFor } from "../../lib/coverageSplit.ts";
 
 

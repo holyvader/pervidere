@@ -78,7 +78,7 @@ import { Watermark } from "./Watermark.tsx";
 import { showSideView } from "../../lib/sideViews.ts";
 import { checkSetup, closeWelcome, openWelcome, useWelcome, useWelcomeOpens, welcomeIn } from "../../lib/welcome.ts";
 import { isAway } from "../../lib/workspace.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { WelcomeView } from "../welcome/WelcomeView.tsx";
 import { welcomeTabEntries } from "../welcome/welcomeMenus.tsx";
 

@@ -8,7 +8,7 @@ import { dayMonth, shortSha } from "../../lib/gitLogModel.ts";
 import { branchAria, branchTip, counters, flowWords, groupKeys, treeRows, type TreeRow } from "../../lib/gitBranchesTree.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { rowHeight, useWindow } from "../../lib/useWindow.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { branchesEmptyMenu, branchMenu, groupMenu, headRowMenu, panelHooks, sashMenu, shaLinkMenu, showAllRowMenu, stripMenu, tagMenu } from "./gitLogMenus.tsx";
 import { RequestChip } from "./RefChips.tsx";
 import { BRANCHES_DEFAULT_W, BRANCHES_MIN_W } from "./gitLogView.ts";

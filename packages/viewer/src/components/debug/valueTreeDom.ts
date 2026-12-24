@@ -4,7 +4,7 @@ import type { LiveValue } from "@pervidere/schema";
 import { addWatch, hoverValue, loadRef } from "../../lib/debugger.ts";
 import { hoverExpression, hoverShows } from "../../lib/debugHover.ts";
 import { childrenOf, copyText, hiddenCount, preview } from "../../lib/liveValues.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import "./debug.css";
 
 /*

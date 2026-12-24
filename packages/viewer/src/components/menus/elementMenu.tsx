@@ -26,8 +26,8 @@ import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.t
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
 import { useExplorer, diagramShown, diagramOpen } from "../../store.ts";
-import { openInView } from "../views/follow.ts";
-import { showDetails } from "../views/showDetails.ts";
+import { openInView } from "../../lib/follow.ts";
+import { showDetails } from "../../lib/showDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { historyEntries } from "./historyMenu.tsx";
 import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompare.ts";

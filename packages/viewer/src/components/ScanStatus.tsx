@@ -5,7 +5,7 @@ import { cancelScan, dismissScan } from "../lib/scanJob.ts";
 import { retryRead } from "../lib/projects.ts";
 import { progressOf, scanOutcome, scanSteps, scanTitle } from "../lib/scanProgress.ts";
 import { type ScanState, useExplorer } from "../store.ts";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { scanMenuEntries } from "./menus/scanMenu.tsx";
 
 /*

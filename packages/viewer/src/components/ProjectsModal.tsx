@@ -4,7 +4,7 @@ import type { SnapshotList } from "../lib/api.ts";
 import { scannedFolders } from "../lib/folders.ts";
 import { shortPath } from "../lib/paths.ts";
 import { ensureProjectLabels, labelOf, useLabels } from "../lib/projectLabels.ts";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { manageRowEntries } from "./menus/projectMenu.tsx";
 import { removeProjects, viewKey } from "../lib/projects.ts";
 import { discardThreadsOf, threadsOfProjects } from "../lib/threads.ts";

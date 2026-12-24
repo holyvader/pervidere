@@ -6,7 +6,7 @@ import { clearFilter, clearFilters, clearGoTo, FAVORITES_KEY, goTo, goToCommit, 
 import { CALM, dateError, filterChips, type DatePreset, type GitLogFilters, hidesGraph, shortSha } from "../../lib/gitLogModel.ts";
 import { readSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { customDatesMenu, filterChipMenu, GRAPH_HIDDEN_TEXT, gotoRowMenu, graphHiddenMenu, onDialogMenu, pathOptionMenu } from "./gitLogMenus.tsx";
 import { branchFilterOptions, checkPath } from "./gitLogView.ts";
 

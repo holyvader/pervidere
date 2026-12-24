@@ -19,7 +19,8 @@ import { keyHint } from "../src/lib/keymap.ts";
 import { lensKeyOf } from "../src/lib/testsView.ts";
 import { RECOVERY } from "../src/components/errors/recovery.ts";
 import { useExplorer } from "../src/store.ts";
-import { renameRunMenu, runNameOk, useRenameRun } from "../src/components/coverage/runName.ts";
+import { renameRunMenu } from "../src/components/coverage/runNameMenu.ts";
+import { runNameOk, useRenameRun } from "../src/lib/runName.ts";
 import { withCoverage } from "../src/components/canvas/nodes.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 

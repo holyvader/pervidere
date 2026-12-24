@@ -6,7 +6,7 @@ import { useExplorer } from "../../store.ts";
 import { plural } from "../../lib/text.ts";
 import { CODE_BOX } from "./codeBox.ts";
 import { NodeChip } from "./Relations.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
 import { IconCopy } from "@pervidere/design-system/icons";
 import { routeEndpoints, summaryLine } from "../../graph/routeEndpoints.ts";

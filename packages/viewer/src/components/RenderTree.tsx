@@ -4,10 +4,10 @@ import { IconChevronDown, IconChevronRight } from "@pervidere/design-system/icon
 import { useState } from "react";
 import { CONDITION_LABEL, formatCondition } from "../lib/conditions.ts";
 import { useExplorer, diagramOpen } from "../store.ts";
-import { openLinked } from "./views/follow.ts";
+import { openLinked } from "../lib/follow.ts";
 import { countElements } from "../lib/renderTree.ts";
 import { SourceCode } from "./Code.tsx";
-import { openMenu } from "./menus/menuHost.ts";
+import { openMenu } from "../lib/menuHost.ts";
 import { copyText, elementMenu } from "./menus/elementMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { CoverageFileData } from "@pervidere/schema/coverage";

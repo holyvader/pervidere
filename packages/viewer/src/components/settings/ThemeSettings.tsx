@@ -45,7 +45,7 @@ import "../compare/baseCompare.css";
 import "./settings.css";
 import "../views/preview.css";
 import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */

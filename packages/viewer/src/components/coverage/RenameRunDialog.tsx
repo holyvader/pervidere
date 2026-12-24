@@ -2,10 +2,11 @@ import { Button, HStack, Input, Modal, Text, VStack } from "@pervidere/design-sy
 import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { useRef, useState } from "react";
 import { pinSnapshot } from "../../lib/coverage.ts";
-import { openMenu } from "../menus/menuHost.ts";
-import { closeRunName as close, RUN_NAME_MAX, renameRunMenu, runNameOk, useRenameRun } from "./runName.ts";
+import { openMenu } from "../../lib/menuHost.ts";
+import { closeRunName as close, RUN_NAME_MAX, runNameOk, useRenameRun } from "../../lib/runName.ts";
+import { renameRunMenu } from "./runNameMenu.ts";
 
-/** The prompt for a kept run's name (runName.ts). */
+/** The prompt for a kept run's name (lib/runName.ts). */
 export function RenameRunDialog() {
   const run = useRenameRun((s) => s.run);
   if (!run) return null;

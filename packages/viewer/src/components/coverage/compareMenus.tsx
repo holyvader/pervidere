@@ -13,7 +13,7 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInMainCode } from "../git/changesMenu.tsx";
 import { runFileTestsWithCoverage } from "./coverageMenus.tsx";
 import { runWords } from "./compareWith.tsx";
-import { askRunName } from "./runName.ts";
+import { askRunName } from "../../lib/runName.ts";
 
 /*
  * Comparing two coverage runs (F18): the ways in (Compare with ▸) and the window's menus, in

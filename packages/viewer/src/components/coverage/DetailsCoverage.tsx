@@ -8,7 +8,7 @@ import { coverageLine, elementCoverage, folderCov, isFileLike } from "../../lib/
 import { runFiles, useNow, useRunCtx, useTests } from "../../lib/tests.ts";
 import { fileView, packageOfFile, STATUS_WORD } from "../../lib/testsView.ts";
 import { Section } from "../Section.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { canCoverPackage, openInCode, popoverRowMenu } from "../tests/testsMenu.tsx";
 import { canDebugPackage, canRunPackage } from "../../lib/tests.ts";
 import { detailsCoverageMenu, detailsRowMenu, openWithLens, testsOf } from "./coverageMenus.tsx";

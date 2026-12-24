@@ -2,7 +2,7 @@ import { Box, chakra, Text, textPx } from "@pervidere/design-system";
 import { IconChevronRight } from "@pervidere/design-system/icons";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type { WhatsNewItem } from "../../lib/whatsNew.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { whatsNewRowEntries } from "./updatesMenus.tsx";
 
 /** One change of the app, its details folded: What's new on the Welcome tab (`flush`: a row of a card; `short`: without its version) and the update dialog. */

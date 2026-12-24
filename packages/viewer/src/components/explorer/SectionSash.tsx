@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import { resetSectionSizes, resizeSections, setSectionSizes, useSectionSizes, weightsOf } from "../../lib/sectionSizes.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /** ↑ / ↓ on the sash move it this far. */
 const STEP = 24;

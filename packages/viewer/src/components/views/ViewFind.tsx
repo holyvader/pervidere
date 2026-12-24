@@ -6,8 +6,8 @@ import { displayName } from "../../lib/displayName.ts";
 import { findRanges, isFindKey, paintRanges, OPEN_FIND } from "../../lib/findText.ts";
 import { relationFilterOf, useExplorer, diagramShown } from "../../store.ts";
 import { FindBar } from "../FindBar.tsx";
-import { followInView } from "./follow.ts";
-import { showDetails } from "./showDetails.ts";
+import { followInView } from "../../lib/follow.ts";
+import { showDetails } from "../../lib/showDetails.ts";
 
 /** Where each view writes an element's name: what's marked on the page. */
 const NAME_SCOPES = { diagram: ".react-flow__node .pv-name, .react-flow__node .pv-card__big", calls: ".pv-calls__name", tree: ".pv-rtree__name", code: ".pv-codev__name", preview: ".pv-preview__none" } as const;

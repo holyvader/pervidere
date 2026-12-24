@@ -3,7 +3,7 @@ import { IconSearch } from "@pervidere/design-system/icons";
 import { type ReactNode, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { eventKeys, filterEvents, type LogEvent, type LogKindFilter, logCounts, parseLog, signature } from "../../lib/logParse.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { selectedTextAt } from "../menus/textMenu.tsx";
 import { isClearKey, runLogMenu } from "../scripts/runLogMenu.tsx";
 import { LogEventRow } from "./LogEvents.tsx";

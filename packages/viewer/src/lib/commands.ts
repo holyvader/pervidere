@@ -1,4 +1,4 @@
-import { openAddElements } from "../components/picker/addElementsMenu.tsx";
+import { openAddElements } from "./addElements.ts";
 import { canWelcome, canWhatsNew, closeWelcome, openWhatsNew, showWelcome, welcomeInFront } from "./welcome.ts";
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
@@ -50,7 +50,8 @@ import { openAllChanges } from "./compareDialog.ts";
 import { openGitLog } from "./gitLog.ts";
 import { askNewBranch } from "./gitWrite.ts";
 import { menuHooks } from "./menuHooks.ts";
-import { debugCommands } from "../components/debug/editProps.tsx";
+import { askRunName } from "./runName.ts";
+import { debugCommands } from "./liveProps.ts";
 import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
 
 /**
@@ -109,7 +110,7 @@ export function contractsCommands(): Command[] {
 function keepCommand(): Command[] {
   const run = shownRun();
   if (!run || run.pinned) return [];
-  return [{ id: "coverage.keep", label: "Coverage: Keep this run as a baseline…", run: () => void import("../components/coverage/runName.ts").then((m) => m.askRunName(run)) }];
+  return [{ id: "coverage.keep", label: "Coverage: Keep this run as a baseline…", run: () => askRunName(run) }];
 }
 
 /** Coverage: … (F10, F12): Toggle always with a project; the others once a run is kept. */

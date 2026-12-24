@@ -1,7 +1,7 @@
 import { historyField, redo } from "@codemirror/commands";
 import { readDraft, serialize } from "./editorDrafts.ts";
 import { currentKeymap } from "./keymap.ts";
-import { debugHover } from "../components/debug/valueTreeDom.ts";
+import { codeUi } from "./codeUi.ts";
 import { completionStatus } from "@codemirror/autocomplete";
 import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { Compartment, type EditorState, type StateEffect, type Text, Transaction } from "@codemirror/state";
@@ -452,7 +452,7 @@ export const editorHooks: CodeHooks = {
     // (hints are drawn, not listed as problems; the checker's colours are drawn too)
     return { items: [...r.problems, ...(r.hints ?? [])], semantic: r.semantic ?? [] };
   },
-  debugHover,
+  debugHover: (file, state, pos) => codeUi.debugHover(file, state, pos),
   cssVariables: () => {
     const root = useExplorer.getState().snapshot?.rootDir;
     if (!root) return Promise.resolve([]);

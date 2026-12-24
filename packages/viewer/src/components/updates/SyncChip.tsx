@@ -1,7 +1,7 @@
 import { IconArrowUp } from "@pervidere/design-system/icons";
 import { chipLabel, dismissSync, openSyncNews, useSyncNews } from "../../lib/syncNews.ts";
 import { useUpdatesSettings } from "../../lib/updatesSettings.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { syncAreaEntries } from "./updatesMenus.tsx";
 import { openSettings, showInGitLog, showSyncOnDiagram } from "./syncActions.ts";
 

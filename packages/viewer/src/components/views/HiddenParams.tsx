@@ -4,7 +4,7 @@ import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isLocaleParam, routeParamNames } from "../../lib/preview.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /*
  * The live preview's hidden segments (route bar, right): route parameters a proxy or middleware fills

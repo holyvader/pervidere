@@ -1,7 +1,7 @@
 import { Button } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { canInitRepository, initRepository, useGitInit, workingTreeRoot } from "../../lib/gitInit.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { noRepoMenu } from "./gitInitMenus.tsx";
 
 /**

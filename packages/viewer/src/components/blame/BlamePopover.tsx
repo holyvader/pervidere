@@ -6,7 +6,7 @@ import { closeCommitDiff, closeCommitPopover, fullDate, loadOrigin, relativeDate
 import { useAiName } from "../../lib/agent.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { CommitChangesModal } from "../gitlog/CommitChangesModal.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { copyText } from "../menus/elementMenu.tsx";
 import { askAboutCommit, openBlameRequest, popoverMenu } from "./blameMenus.tsx";
 import "./blame.css";

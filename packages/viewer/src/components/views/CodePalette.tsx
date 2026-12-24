@@ -1,7 +1,7 @@
 import type { GraphNode } from "@pervidere/schema";
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
-import { openLinked } from "./follow.ts";
+import { openLinked } from "../../lib/follow.ts";
 import { fuzzyMatches, fuzzyScore, symbolScore, wordMatches, WORDS, wordScore } from "../../lib/fuzzy.ts";
 import { listCommands } from "../../lib/commands.ts";
 import { recentCommands, usedCommand } from "../../lib/recentCommands.ts";
@@ -10,7 +10,7 @@ import { hasCode } from "../../lib/nodeDiff.ts";
 import { fileQuery, insideProject, opensInCode, quickOpenFiles, quickOpenMarks } from "../../lib/codeFiles.ts";
 import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
 import { useProjectFiles } from "../../lib/projectFiles.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";

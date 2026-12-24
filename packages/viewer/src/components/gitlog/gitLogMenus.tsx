@@ -37,7 +37,7 @@ import { useExplorer } from "../../store.ts";
 import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 /*

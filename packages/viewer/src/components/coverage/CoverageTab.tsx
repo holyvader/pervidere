@@ -9,15 +9,15 @@ import { stateOfTotals } from "../../lib/coverageLens.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { runAll, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { ProviderCallout, RunPicker } from "./CoverageBar.tsx";
-import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, notMeasuredMenu, openWithLens, SORT_LABEL, type SortKey } from "./coverageMenus.tsx";
+import { coverageAreaMenu, coverageHeaderMenu, coverageRowMenu, metersMenu, notMeasuredMenu, openWithLens, SORT_LABEL } from "./coverageMenus.tsx";
 import { MissingList } from "./MissingList.tsx";
 import { compareWithEntries } from "./compareWith.tsx";
-import { openMenuBelow } from "../menus/menuHost.ts";
-import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows, topAndRest } from "../../lib/coverageView.ts";
+import { openMenuBelow } from "../../lib/menuHost.ts";
+import { DEFAULT_SORT, type Sort, SORT_KEY, sortRows, topAndRest, type SortKey } from "../../lib/coverageView.ts";
 import "./coverage.css";
 
 /*

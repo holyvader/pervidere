@@ -5,10 +5,10 @@ import { KIND_META } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
 import { ToolsBox } from "../StatusBar.tsx";
 import { PanelEnd, PanelLead } from "../views/RightDock.tsx";
-import { showDetails } from "../views/showDetails.ts";
+import { showDetails } from "../../lib/showDetails.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 
 /**
  * The diagram's strip and breadcrumb (its right panel, App.tsx): the panel's name, the diagram's

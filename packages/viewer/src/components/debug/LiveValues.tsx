@@ -6,8 +6,8 @@ import { labelHooks, renderReasons } from "../../lib/liveValues.ts";
 import { editableWhy, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { Section } from "../Section.tsx";
 import { groups } from "../menus/elementMenu.tsx";
-import { menuOn } from "../menus/menuHost.ts";
-import { editLiveProps, turnDebugOn } from "./editProps.tsx";
+import { menuOn } from "../../lib/menuHost.ts";
+import { editLiveProps, turnDebugOn } from "../../lib/liveProps.ts";
 import { ValueRow } from "./ValueTree.tsx";
 import "./debug.css";
 

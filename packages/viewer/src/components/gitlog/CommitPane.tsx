@@ -11,7 +11,7 @@ import { openRequestPage } from "../../lib/openPage.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CommitFiles } from "./CommitFiles.tsx";
 import { historyFile } from "../../lib/gitCommitFiles.ts";
 import { branchByName, branchMenu, commitHeaderMenu, headerMenu, hostLineMenu, multiSummaryMenu, requestChipMenu, shaLinkMenu, sashMenu, stripMenu } from "./gitLogMenus.tsx";

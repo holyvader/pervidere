@@ -6,7 +6,7 @@ import { ago, gitLabel, type ProviderCallout as Callout, setCoverageMode, showSn
 import { runAll, useNow, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText } from "../menus/elementMenu.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { CovGlyph } from "./CovGlyph.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { calloutMenu, coverageAreaMenu, coverageBarMenu, legendHelpMenu, legendKeyMenu, runAgain, runPickerRowMenu } from "./coverageMenus.tsx";
@@ -14,7 +14,7 @@ import { MissingList } from "./MissingList.tsx";
 import { LEGEND_KEYS, LEGEND_NOTES, LEGEND_UNMARKED, lensModes, runLabel } from "../../lib/coverageView.ts";
 import { totalPatch, useChangedFiles, useChangedLines } from "../../lib/coverageChanged.ts";
 import { SPLIT_LABEL } from "../../lib/coverageSplit.ts";
-import { followInView } from "../views/follow.ts";
+import { followInView } from "../../lib/follow.ts";
 import { openMenuBelow, sideBySideEntries } from "./coverageMenus.tsx";
 import { setCoverageSync } from "../../lib/coverage.ts";
 import { compareWithEntries } from "./compareWith.tsx";

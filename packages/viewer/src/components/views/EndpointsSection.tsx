@@ -4,9 +4,9 @@ import { usePersistentState } from "../../lib/settings.ts";
 import { showEndpoints, useEndpointsFocus } from "../../lib/showEndpoints.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
-import { openMenu } from "../menus/menuHost.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { endpointEntries, headlineEntries, stepOwnEntries, wayEntries } from "./endpointsMenu.tsx";
-import { showDetails } from "./showDetails.ts";
+import { showDetails } from "../../lib/showDetails.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
 import "./endpoints.css";
 

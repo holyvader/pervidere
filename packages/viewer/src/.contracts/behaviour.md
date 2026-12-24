@@ -14,3 +14,4 @@ IDE-10 an assistant can't pass a contract check by renaming, skipping or removin
 IDE-11 when the contracts can't be checked around an assistant's turn, the conversation says so
 IDE-12 the Commit window warns about broken contracts, and about lines not tested since the code changed; it doesn't stop the commit
 IDE-13 a flow's contracts step can't be edited: a broken line never counts as held, and a check that can't run stops the flow
+IDE-14 a flow runs by itself only after you turn it on on this computer; not once its file changed outside the app, and never because of what a flow did

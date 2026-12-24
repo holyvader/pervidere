@@ -1,4 +1,5 @@
-import type { LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import type { FlowEventKind, LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import { EVENTS } from "./flowEvents.ts";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
@@ -18,7 +19,8 @@ export interface Draft {
   /** Where the saved file is (absent: the project, or never saved): Save moves it when `scope` differs. */
   savedScope?: LibraryScope;
 }
-export type AddKind = LoopNode["kind"];
+/** What the toolbar and the canvas add: a kind of step, or an event by its own name. */
+export type AddKind = Exclude<LoopNode["kind"], "event"> | `event:${FlowEventKind}`;
 
 interface LoopEditorState {
   /** The dialog is open on this project's draft. */
@@ -66,9 +68,11 @@ interface LoopEditorState {
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
+/** The ways out a step can have: an event has no result, so just one. */
+export const whensOf = (n: LoopNode | undefined): LoopWhen[] => (n?.kind === "event" ? ["always"] : WHENS);
 /** The contracts step has nothing to edit, its name neither. */
 export const CONTRACTS_LABEL = "Contracts";
-const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel", contracts: "contracts" };
+const PREFIX: Record<Exclude<LoopNode["kind"], "event">, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel", contracts: "contracts" };
 /** A group's branches put back in their places inside the frame, by branch order (D4). */
 const placeBranches = (g: LoopGraph): LoopGraph => {
   const at = new Map<string, { x: number; y: number }>();
@@ -153,7 +157,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     addStep: (kind) => {
       let id: string | undefined;
       edit((g) => {
-        id = kind === "end" && !g.nodes.some((n) => n.id === "end") ? "end" : freeId(g, PREFIX[kind]);
+        const on = kind.startsWith("event:") ? (kind.slice(6) as FlowEventKind) : undefined;
+        id = kind === "end" && !g.nodes.some((n) => n.id === "end") ? "end" : freeId(g, on ? `on-${on}` : PREFIX[kind as keyof typeof PREFIX]);
         const last = [...g.nodes].reverse().find((n) => !isBranch(g, n.id));
         // past a group's frame, which can be bigger than a cell (a TB frame is taller), with a card's gap (N5)
         const size = last?.kind === "parallel" ? groupSize(branchesOf(g, last.id).length, g.layout) : undefined;
@@ -170,8 +175,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const branch = (bid: string): LoopNode => ({ id: bid, kind: "agent", label: bid, agent: "", instructions: "", readOnly: true, group: id!, x: 0, y: 0 });
           return placeBranches({ ...g, nodes: [...g.nodes, { ...base, kind, join: "all" }, branch(a), branch(b)] });
         }
-        const node: LoopNode = kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind };
-        const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script") ? id : g.start;
+        const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
+        const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script" || on) ? id : g.start;
         return { ...g, start, nodes: [...g.nodes, node] };
       });
       if (id) set({ selected: id, pane: "step" });
@@ -191,7 +196,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         const a = g.nodes.find((n) => n.id === from);
         // a group is connected, never a step inside it (P5)
         if (!a || a.kind === "end" || isBranch(g, from) || isBranch(g, to) || from === to || !g.nodes.some((n) => n.id === to) || g.edges.some((e) => e.from === from && e.to === to)) return undefined;
-        const free = WHENS.filter((w) => !g.edges.some((e) => e.from === from && e.when === w));
+        const free = whensOf(a).filter((w) => !g.edges.some((e) => e.from === from && e.when === w));
         const w = when ?? free[0];
         if (!w || !free.includes(w)) return undefined;
         return { ...g, edges: [...g.edges, { id: freeId(g, "c"), from, to, when: w }] };
@@ -220,7 +225,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       if (ok && gone.has(get().selected ?? "")) set({ selected: undefined });
       return ok;
     },
-    setStart: (id) => edit((g) => (g.nodes.some((n) => n.id === id && (n.kind === "agent" || n.kind === "script")) && !isBranch(g, id) ? { ...g, start: id } : undefined)),
+    setStart: (id) => edit((g) => (g.nodes.some((n) => n.id === id && (n.kind === "agent" || n.kind === "script" || n.kind === "event")) && !isBranch(g, id) ? { ...g, start: id } : undefined)),
     patchStep: (id, patch) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? (Object.fromEntries(Object.entries({ ...n, ...patch }).filter(([, v]) => v !== undefined)) as LoopNode) : n)) })),
     patchLoop: (patch) => edit((g) => Object.fromEntries(Object.entries({ ...g, ...patch }).filter(([, v]) => v !== undefined)) as unknown as LoopGraph),
     move: (id, x, y) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: Math.round(x), y: Math.round(y) } : n)) })),

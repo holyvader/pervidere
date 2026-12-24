@@ -91,7 +91,10 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
         fail(new ToolError(msg, typeof err.code === "number" ? err.code : undefined, `${String(stderr)}\n${String(stdout)}`));
       },
     );
-    if (input !== undefined) child.stdin?.end(input);
+    if (input === undefined) return;
+    // a CLI that ends before reading it breaks the pipe: its exit says why
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 

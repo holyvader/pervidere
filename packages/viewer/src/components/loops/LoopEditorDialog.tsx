@@ -1,11 +1,14 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconContracts, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
+import { flowSaved } from "../../lib/flowTriggers.ts";
+import { openMenuBelow } from "../../lib/menuHost.ts";
+import { eventEntries } from "./loopMenu.tsx";
 import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -74,8 +77,10 @@ export function LoopEditorDialog() {
   // one save at a time (S5); a saved loop whose file is gone is written again as new
   const save = async () => {
     const said = await useLoopEditor.getState().saveDraft((g, create, to, from) => useLoopFiles.getState().save(g, create, to, from));
-    if (said?.startsWith("Saved")) flash(said);
-    else if (said) ed.setNotice(said);
+    if (said?.startsWith("Saved")) {
+      flash(said);
+      void flowSaved(root, graph, scope, draft.savedScope);
+    } else if (said) ed.setNotice(said);
   };
   const status = notice ?? (running ? "Running in the Claude panel: changes apply to the next run." : "");
   return (
@@ -117,6 +122,12 @@ export function LoopEditorDialog() {
         }}
       >
         <Flex align="center" gap="2" h="40px" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize={textPx(12)}>
+          <Tooltip content="Add an event: the flow starts when it happens, or waits for it">
+            <Button size="xs" variant="ghost" aria-haspopup="menu" onClick={(e) => openMenuBelow(e.currentTarget, eventEntries(), "Add an event")}>
+              <IconPlus size={11} />
+              <IconEvent size={13} /> When…
+            </Button>
+          </Tooltip>
           <ToolGroup>
             {ADD.map((a) => (
               <Tooltip key={a.kind} content={a.tip}>

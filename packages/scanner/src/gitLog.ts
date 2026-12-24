@@ -715,7 +715,7 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr", "/branch-requests", "/blame", "/blame-origin"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr", "/branch-requests", "/moves", "/blame", "/blame-origin"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -756,6 +756,11 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
   if (sub === "/branch-requests") {
     const { gitBranchRequests } = await import("./gitMrs.ts");
     return answer(await gitBranchRequests(path));
+  }
+  // what a flow's event steps watch
+  if (sub === "/moves") {
+    const { gitMoves } = await import("./gitMoves.ts");
+    return answer(await gitMoves(path));
   }
   // Git blame in the Code view (GT2, gitBlame.ts)
   if (sub === "/blame") {

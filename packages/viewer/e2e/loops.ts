@@ -4,13 +4,13 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` runs just the events part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { chromium, type Locator } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5197);
@@ -197,8 +197,85 @@ async function readRun(from: number) {
 }
 const announced = () => panel().getByRole("status").filter({ hasText: /\S/ }).first().innerText().catch(() => "");
 
+/** A flow with events: drawn, turned on, started by a real commit, waiting for a real push. */
+async function eventsPart() {
+  await openPanel();
+  await newLoop("on-commit");
+  const when = dialog().getByRole("button", { name: "When…" });
+  await when.click();
+  const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
+  check(JSON.stringify(items) === JSON.stringify(["When you commit", "When you push", "When a PR / MR is opened", "When it's merged to main"]), `EV the four events (${items.join(", ")})`);
+  await shot("events-menu");
+  await page.getByRole("menuitem", { name: "When you commit" }).click();
+  check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
+  // the menu before it has to be gone, or its closing takes the new one along
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  await page.waitForTimeout(400);
+  const right = async (at: Locator) => {
+    await at.click({ button: "right" });
+    await page.locator('[role="dialog"] [role="menu"]').waitFor();
+    const l = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
+    await page.keyboard.press("Escape");
+    await page.locator("[role=menu]").last().waitFor({ state: "hidden" }).catch(() => {});
+    await page.waitForTimeout(400);
+    return l.join(", ");
+  };
+  for (const [where, at] of [["the card", dialog().locator('.pv-loop-step[data-kind="event"]')], ["its row", dialog().locator('[role=listitem][data-step^="on-commit"]')]] as const) {
+    const l = await right(at);
+    check(l === "Show, Set as start, Copy name, Remove step", `EV right-click on ${where} (${l})`);
+  }
+  await shot("events-editor");
+  await closeDialog();
+  const git2 = (...a: string[]) => execFileSync("git", a, { cwd: proj, encoding: "utf8", stdio: "pipe", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  execFileSync("git", ["init", "-q", "--bare", join(tmp, "hub.git")]);
+  git2("remote", "add", "origin", join(tmp, "hub.git"));
+  const V = (id: string, on: string, label: string) => ({ id, kind: "event", label, on, x: 0, y: 0 });
+  await putLoop("release", [V("c", "commit", "Commit"), A("notes"), V("p", "push", "Push"), A("tell"), E()], C([["c", "notes"], ["notes", "p"], ["p", "tell"], ["tell", "end"]]), { version: 5 });
+  await loopsTab();
+  const row = panel().getByRole("listitem", { name: "release" });
+  const turn = row.locator("input[type=checkbox]");
+  const on = () => row.locator("input[type=checkbox]").isChecked();
+  check((await row.innerText()).includes("When you commit") && !(await on()), "EV the list says when it starts; it's off");
+  git2("commit", "-q", "--allow-empty", "-m", "while off");
+  await page.waitForTimeout(6000);
+  check(!(await L<boolean>("L.loop.getState().running")), "EV off: a commit starts nothing");
+  await row.click({ button: "right", position: { x: 40, y: 12 } });
+  const l = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
+  check(l.includes("Turn on…"), `EV right-click on the row (${l.join(", ")})`);
+  await page.getByRole("menuitem", { name: /^Turn on/ }).click();
+  await row.getByText("Run release by itself?").waitFor();
+  await shot("events-turn-on");
+  await row.getByRole("button", { name: "Turn on", exact: true }).click();
+  await turn.waitFor({ state: "attached" });
+  check(await on(), "EV turned on after it said what that means");
+  check((await row.getByText("release", { exact: true }).boundingBox())!.width > 30, "EV its name is readable beside the switch");
+  await shot("events-list");
+  await page.waitForTimeout(5000);
+  const from = await L<number>("L.agent.getState().items.length");
+  git2("commit", "-q", "--allow-empty", "-m", "Pay faster");
+  const waits = await page.waitForFunction(() => (window as any).__pvLoops.agent.getState().items.some((i: any) => i.kind === "loop" && i.detail === "waiting for a push…"), null, { timeout: 30000 }).then(() => true, () => false);
+  let run = await readRun(from);
+  const told = await L<string>(`L.agent.getState().items.slice(${from}).find((i) => i.kind === "user")?.text ?? ""`);
+  check(waits && told.includes("This flow started by itself.") && told.includes("Pay faster"), `EV a commit in the terminal started the flow, and the step knows it (${run.dividers.join(" | ")})`);
+  await panel().getByRole("button", { name: "Back to the conversation" }).click().catch(() => {});
+  await shot("events-waiting");
+  git2("push", "-q", "-u", "origin", "HEAD");
+  await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 });
+  run = await readRun(from);
+  const last = await L<string>(`L.agent.getState().items.slice(${from}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
+  check(run.end === "Passed after 4 steps" && last.includes('From the previous step, "Push" (finished)'), `EV the push let it go on (${run.dividers.join(" | ")} → ${run.end})`);
+  await shot("events-done");
+  await page.waitForTimeout(9000);
+  check(!(await L<boolean>("L.loop.getState().running")), "EV and it didn't start again");
+  await loopsTab();
+  await turn.click({ force: true });
+  await page.waitForTimeout(200);
+  check(!(await on()), "EV the switch turns it off at once");
+}
+
 try {
   await open();
+  if (process.env.ONLY === "events") throw await eventsPart().then(() => "done", (e: Error) => e);
   // ── F2: the file API's gates (the dev server; the unit tests cover the rules) ───────────────────
   const evil = await api("agent/loops/save", { path: proj, create: true, graph: { version: 1, name: "evil", max: 1, layout: "LR", start: "", nodes: [], edges: [] } }, { Origin: "http://evil.example" });
   check(evil.status === 403 && !existsSync(loopFile("evil")), `F2.6 a save from another origin answers 403 and writes nothing (${evil.status})`);
@@ -714,11 +791,14 @@ try {
   check(r.dividers.filter((d) => d.startsWith("reviews · round")).length === 4 && laneOptions.length === 4 && laneOptions.every((o) => !o.resume), "F6.3 four reviews blocks; each fresh review has no resume");
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
+  await eventsPart();
 } catch (e) {
+  if (e !== "done") {
   failures++;
   console.error(`✖ stopped: ${(e as Error).stack ?? e}`);
   process.exitCode = 1;
   await shot("failure");
+  }
 }
 const unexpected = bad.filter((b) => !/\/api\/agent\/loops\/save/.test(b));
 if (errors.length) check(false, `console errors:\n${errors.join("\n")}`);

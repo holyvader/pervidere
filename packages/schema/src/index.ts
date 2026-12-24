@@ -745,6 +745,8 @@ export type LoopNode =
   | { id: string; kind: "human"; label: string; /** Shown on the card. */ instructions: string; x: number; y: number }
   /** The project's contracts, held against what the flow did. Nothing to set: its connections say what happens next. */
   | { id: string; kind: "contracts"; label: string; x: number; y: number }
+  /** Something that happens in the project. As the start it can run the flow by itself; later on the flow waits for it. Nothing to set. */
+  | { id: string; kind: "event"; label: string; on: FlowEventKind; x: number; y: number }
   | { id: string; kind: "end"; label: string; x: number; y: number }
   /** A parallel group: its branches (the agent steps naming it) run at once; `join` decides when it has pass / fail connections. */
   | { id: string; kind: "parallel"; label: string; join: "all" | "any"; x: number; y: number };
@@ -757,8 +759,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5;
   /** = the file name. */
   name: string;
   description?: string;
@@ -1184,6 +1186,29 @@ export interface HostRequestRow extends GitRequest {
   /** Comments (gh: the conversation's; GitLab: user notes). */
   comments?: number;
   createdAt?: string;
+}
+
+/** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
+export type FlowEventKind = "commit" | "push" | "request" | "merged";
+/** One entry of a ref's reflog: where it went, when (seconds), git's own note ("commit: …", "update by push"), the commit's subject. */
+export interface GitMove {
+  sha: string;
+  at: number;
+  what: string;
+  subject: string;
+}
+/** GET /api/git/moves?path=…: how HEAD and the branch's copy on the remote moved lately, newest first. */
+export interface GitMoves {
+  /** The server's clock when it was read (seconds). */
+  now: number;
+  branch?: string;
+  defaultBranch?: string;
+  remoteName?: string;
+  /** Local branches. */
+  branches: string[];
+  head: GitMove[];
+  remote: GitMove[];
+  error?: string;
 }
 
 /** GET /api/git/mrs?path=…: the open requests of the repository's origin, through gh / glab. */

@@ -13,3 +13,4 @@ IDE-9 a plugin's code runs shut away from the app's window
 IDE-10 an assistant can't pass a contract check by renaming, skipping or removing a test, or by editing the contract: an edited contract counts only once you accept it
 IDE-11 when the contracts can't be checked around an assistant's turn, the conversation says so
 IDE-12 the Commit window warns about broken contracts, and about lines not tested since the code changed; it doesn't stop the commit
+IDE-13 a flow's contracts step can't be edited: a broken line never counts as held, and a check that can't run stops the flow

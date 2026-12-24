@@ -1,11 +1,12 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconContracts, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
+import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -27,6 +28,7 @@ import "./loops.css";
 const ADD: { kind: AddKind; label: string; tip: string; icon: ReactNode }[] = [
   { kind: "agent", label: "Step", tip: "Add an agent step", icon: <IconAgent size={13} /> },
   { kind: "script", label: "Check", tip: "Add a check (a package.json script)", icon: <IconScripts size={13} /> },
+  { kind: "contracts", label: "Contracts", tip: "Add a contracts step: do the project's contracts still hold?", icon: <IconContracts size={13} /> },
   { kind: "human", label: "Checkpoint", tip: "Add a checkpoint: the flow waits for you", icon: <IconCheckpoint size={13} /> },
   { kind: "end", label: "End", tip: "Add an end step", icon: <IconEnd size={13} /> },
   { kind: "parallel", label: "Parallel group", tip: "Add a parallel group: 2 to 4 agents that run at once", icon: <IconParallel size={13} /> },
@@ -55,7 +57,9 @@ export function LoopEditorDialog() {
   }, [root]);
   const graph = draft?.graph;
   const agents = useMemo(() => (lib?.agents ?? []).filter((a) => !a.invalid), [lib]);
-  const problems = useMemo(() => (graph ? validateLoop(graph, { agents: lib ? agents.map((a) => a.name) : undefined, scripts: scripts ? Object.keys(scripts) : undefined }) : []), [graph, lib, agents, scripts]);
+  // undefined: not read yet
+  const contracts = useContracts((c) => (c.info ? c.info.folders.length > 0 : undefined));
+  const problems = useMemo(() => (graph ? validateLoop(graph, { agents: lib ? agents.map((a) => a.name) : undefined, scripts: scripts ? Object.keys(scripts) : undefined, contracts }) : []), [graph, lib, agents, scripts, contracts]);
   const info = useMemo(() => {
     const first = new Map<string, string>();
     for (const p of problems) if (p.level === "error" && p.node && !first.has(p.node)) first.set(p.node, p.message);

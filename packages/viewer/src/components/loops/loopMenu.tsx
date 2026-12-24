@@ -14,6 +14,7 @@ import { removeStepAndFocus } from "./removeStep.ts";
 export const ADD_LABELS: { kind: AddKind; label: string }[] = [
   { kind: "agent", label: "Step" },
   { kind: "script", label: "Check" },
+  { kind: "contracts", label: "Contracts" },
   { kind: "human", label: "Checkpoint" },
   { kind: "end", label: "End" },
   { kind: "parallel", label: "Parallel group" },
@@ -30,8 +31,8 @@ export function stepEntries(id: string): MenuEntry[] {
   const inGroup = !!groupOf(g, id);
   return groups(
     [
-      { type: "item", value: "edit", label: "Edit", onSelect: () => (ed.select(id), ed.setPane("step"), focusName()) },
-      ...(!inGroup && n.kind !== "end" ? [{ type: "item" as const, value: "start", label: "Set as start", disabled: g.start === id, onSelect: () => ed.setStart(id) }] : []),
+      { type: "item", value: "edit", label: n.kind === "contracts" ? "Show" : "Edit", onSelect: () => (ed.select(id), ed.setPane("step"), focusName()) },
+      ...(!inGroup && n.kind !== "end" && n.kind !== "contracts" ? [{ type: "item" as const, value: "start", label: "Set as start", disabled: g.start === id, onSelect: () => ed.setStart(id) }] : []),
       ...(n.kind === "parallel" ? [{ type: "item" as const, value: "branch", label: "Add branch", icon: <IconPlus size={I} />, onSelect: () => void ed.addBranch(id) }] : []),
     ],
     [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(n.label, "the name") }],

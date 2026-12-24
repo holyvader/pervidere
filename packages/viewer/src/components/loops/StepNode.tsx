@@ -1,4 +1,4 @@
-import { IconAgent, IconCheckpoint, IconEnd, IconParallel, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconCheckpoint, IconContracts, IconEnd, IconParallel, IconScripts } from "@pervidere/design-system/icons";
 import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
@@ -7,13 +7,13 @@ import { secondLine } from "../../lib/loopGraph.ts";
 /** A step's card on the loop canvas: kind icon, label, chips, its second and third lines, the problem mark. */
 export type StepFlowNode = Node<{ step: LoopNode; model?: string; missing?: boolean; problem?: string; start: boolean; layout: "LR" | "TB"; /** A parallel step: no handles, one access word (D5). */ branch?: boolean }, "step">;
 
-const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel };
+const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel, contracts: IconContracts };
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch } = data;
   const Icon = ICONS[step.kind];
   const lr = layout === "LR";
-  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : undefined;
+  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : step.kind === "contracts" ? "Built in" : undefined;
   const line2 = step.kind === "agent" && missing ? `missing role: ${step.agent}` : step.kind === "script" && missing ? `missing script: ${step.script}` : secondLine(step, data.model);
   return (
     <div className="pv-loop-step" data-kind={step.kind}>

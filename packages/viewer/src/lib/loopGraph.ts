@@ -33,6 +33,7 @@ const AGENT_RE = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 export type StepResult =
   | { kind: "agent"; ok: boolean; stopped?: boolean; verdict?: "pass" | "fail" }
   | { kind: "script"; code: number | null; stopped?: boolean }
+  | { kind: "contracts"; held: boolean; stopped?: boolean }
   | { kind: "human"; approved: boolean; stopped?: boolean }
   /** A parallel group ended: each branch's result, in branch order. */
   | { kind: "parallel"; branches: { id: string; ok: boolean; stopped?: boolean; verdict?: "pass" | "fail" }[]; /** A writer's changes clashed at the merge (the first, in branch order): the group fails. */ conflict?: { id: string; with: string; files: number } }
@@ -74,7 +75,7 @@ const isOpen = (e: LoopEdge, s: RunState) => e.max === undefined || (s.taken[e.i
 /** The first step of a run. */
 export function graphStart(g: LoopGraph): RunAction {
   const n = nodeOf(g, g.start);
-  if (!n || n.kind === "end" || n.kind === "human") return { kind: "end", phase: "stopped", at: g.start, reason: "no-route" };
+  if (!n || n.kind === "end" || n.kind === "human" || n.kind === "contracts") return { kind: "end", phase: "stopped", at: g.start, reason: "no-route" };
   return { kind: "run", node: n.id, visit: 1 };
 }
 
@@ -90,6 +91,7 @@ export function advance(s: RunState, a: RunAction, g?: LoopGraph): RunState {
 export function outcomeOf(g: LoopGraph, at: string, r: StepResult): "pass" | "fail" | "none" {
   if (r.kind === "script") return r.code === 0 ? "pass" : "fail";
   if (r.kind === "human") return r.approved ? "pass" : "fail";
+  if (r.kind === "contracts") return r.held ? "pass" : "fail";
   if (r.kind === "agent") {
     // a verdict counts only where one was asked for (a pass / fail connection): S2
     if (!asksVerdict(g, at)) return "none";
@@ -264,7 +266,7 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
     const lines = p.branches.map((b) => `- "${b.label}" (${b.outcome}): ${b.merge ? `${mergeLine(b.merge)} ` : ""}${b.file && g.handoff ? `Its result is in ${g.handoff}/${b.file}.` : (b.text ?? "").slice(-share)}`);
     blocks.push(`From the previous step, "${p.label}" (parallel: ${p.outcome}):\n${lines.join("\n")}`);
   } else if (p) {
-    const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : (p.text ?? "").slice(-PREV_TEXT_MAX);
+    const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : p.kind === "contracts" ? (p.text ?? "").slice(0, PREV_TEXT_MAX) : (p.text ?? "").slice(-PREV_TEXT_MAX);
     blocks.push(`From the previous step, "${p.label}" (${p.outcome}):\n${body}`);
   }
   if (asksVerdict(g, node.id)) blocks.push(verdictLine((node.verdict ?? DEFAULT_VERDICT).pass, (node.verdict ?? DEFAULT_VERDICT).fail));
@@ -283,12 +285,15 @@ export interface LoopProblem {
 export interface LoopContext {
   agents?: readonly string[];
   scripts?: readonly string[];
+  /** Whether the project has contracts. */
+  contracts?: boolean;
 }
 
 /** The words a condition is said in, by the kind of step it leaves. */
 export function whenWords(kind: LoopNode["kind"] | undefined, when: LoopWhen): string {
   if (when === "always") return "always";
   if (kind === "script") return when === "pass" ? "on pass" : "on fail";
+  if (kind === "contracts") return when === "pass" ? "if held" : "if broken";
   return when === "pass" ? "approves" : "asks for changes";
 }
 
@@ -316,6 +321,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
   const start = nodeOf(g, g.start);
   if (!start) err("No start step. Pick one with Start here.");
   else if (start.kind === "end" || start.kind === "human") err("The start can't be an end or a checkpoint.", start.id);
+  else if (start.kind === "contracts") err("The start can't be the contracts: nothing has changed yet.", start.id);
   else if (start.kind === "parallel" || (start.kind === "agent" && start.group)) err("The start can't be a parallel group or one of its steps.", start.id);
   const seen = new Set<string>();
   for (const n of g.nodes) {
@@ -350,6 +356,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
       if (count < 2) err("A parallel group needs at least 2 steps.", n.id);
       else if (count > GROUP_MAX) err(`At most ${GROUP_MAX} steps run in parallel.`, n.id);
     }
+    if (n.kind === "contracts" && ctx.contracts === false) err("This project has no contracts yet: a folder gets one in the Contracts view.", n.id);
     if (n.kind === "script") {
       if (!n.script || n.script.length > 200 || CONTROL.test(n.script)) err("Script: one line, up to 200 characters.", n.id);
       else if (ctx.scripts && !ctx.scripts.includes(n.script)) err(`Script "${n.script}" isn't in package.json.`, n.id);
@@ -464,8 +471,8 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
 export const newLoop = (name: string): LoopGraph => ({ version: 1, name, max: 5, layout: "LR", start: "", nodes: [], edges: [] });
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
-/** The version a graph is saved as: 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 => (g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 => (g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -477,6 +484,7 @@ export function secondLine(n: LoopNode, model?: string): string {
   if (n.kind === "agent") return n.agent ? (model ? `${n.agent} · ${model}` : n.agent) : "Default";
   if (n.kind === "script") return n.script;
   if (n.kind === "human") return "Waits for you";
+  if (n.kind === "contracts") return "Do they still hold?";
   if (n.kind === "parallel") return "Parallel group";
   return "End";
 }
@@ -499,7 +507,7 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
   }
   const grp = groupOf(g, n.id);
   if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
-  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : `End ${n.label}.`;
+  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }
 
@@ -509,7 +517,7 @@ export function armedChip(g: LoopGraph, mode: string): string {
   const pauses = g.nodes.filter((n) => n.kind === "human").length;
   const sizes = [...new Set(g.nodes.filter((n) => n.kind === "parallel").map((n) => branchesOf(g, n.id).length))];
   const par = sizes.length === 1 ? [`${sizes[0]} in parallel`] : sizes.length > 1 ? [`up to ${Math.max(...sizes)} in parallel`] : [];
-  return [`Flow: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+  return [`Flow: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(g.nodes.some((n) => n.kind === "contracts") ? ["checks the contracts"] : []), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
 }
 
 /** The Library's Loops row chips: steps (the server's count) and checkpoints, when any. */

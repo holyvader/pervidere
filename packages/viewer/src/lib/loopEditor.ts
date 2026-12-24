@@ -68,7 +68,9 @@ interface LoopEditorState {
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
-const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel" };
+/** The contracts step has nothing to edit, its name neither. */
+export const CONTRACTS_LABEL = "Contracts";
+const PREFIX: Record<AddKind, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel", contracts: "contracts" };
 /** A group's branches put back in their places inside the frame, by branch order (D4). */
 const placeBranches = (g: LoopGraph): LoopGraph => {
   const at = new Map<string, { x: number; y: number }>();
@@ -170,7 +172,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const branch = (bid: string): LoopNode => ({ id: bid, kind: "agent", label: bid, agent: "", instructions: "", readOnly: true, group: id!, x: 0, y: 0 });
           return placeBranches({ ...g, nodes: [...g.nodes, { ...base, kind, join: "all" }, branch(a), branch(b)] });
         }
-        const node: LoopNode = kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind };
+        const node: LoopNode = kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind };
         const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script") ? id : g.start;
         return { ...g, start, nodes: [...g.nodes, node] };
       });

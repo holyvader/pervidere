@@ -717,7 +717,7 @@ export interface SkillDef {
 
 /** When a connection is taken: always, or on the step's pass / fail outcome. */
 export type LoopWhen = "always" | "pass" | "fail";
-/** A step of a loop graph: an agent turn, a package.json script, a checkpoint (waits for the owner) or an end. */
+/** A step of a loop graph: an agent turn, a package.json script, a checkpoint (waits for the owner), the contracts or an end. */
 export type LoopNode =
   | {
       id: string;
@@ -743,6 +743,8 @@ export type LoopNode =
     }
   | { id: string; kind: "script"; label: string; script: string; x: number; y: number }
   | { id: string; kind: "human"; label: string; /** Shown on the card. */ instructions: string; x: number; y: number }
+  /** The project's contracts, held against what the flow did. Nothing to set: its connections say what happens next. */
+  | { id: string; kind: "contracts"; label: string; x: number; y: number }
   | { id: string; kind: "end"; label: string; x: number; y: number }
   /** A parallel group: its branches (the agent steps naming it) run at once; `join` decides when it has pass / fail connections. */
   | { id: string; kind: "parallel"; label: string; join: "all" | "any"; x: number; y: number };
@@ -755,8 +757,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy (the lowest version that can hold it). */
-  version: 1 | 2 | 3;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4;
   /** = the file name. */
   name: string;
   description?: string;

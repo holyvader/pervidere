@@ -95,7 +95,7 @@ describe("handleCall (F7.5)", () => {
 });
 
 describe("the sandbox's markup (F7.6, A4, A6)", () => {
-  test("the bootstrap holds the exact CSP, first in <head>, and no plugin text", () => {
+  test("IDE-9 the bootstrap holds the exact CSP, first in <head>, and no plugin text", () => {
     expect(CSP).toBe("default-src 'none'; script-src 'unsafe-inline'; worker-src blob:");
     expect(BOOTSTRAP).toContain(`<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>`);
     expect(BOOTSTRAP.indexOf("Content-Security-Policy")).toBeLessThan(BOOTSTRAP.indexOf("<script>"));
@@ -107,7 +107,7 @@ describe("the sandbox's markup (F7.6, A4, A6)", () => {
     expect(BOOTSTRAP).not.toContain("w.onmessage");
     expect(BOOTSTRAP).toContain("String(ev.message).slice(0, 200)");
   });
-  test("the iframe: sandbox exactly allow-scripts, hidden, no allow, no src", () => {
+  test("IDE-9 the iframe: sandbox exactly allow-scripts, hidden, no allow, no src", () => {
     const a = frameAttributes("word-count");
     expect(a.sandbox).toBe("allow-scripts");
     expect("hidden" in a).toBe(true);

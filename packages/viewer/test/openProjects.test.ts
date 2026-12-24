@@ -35,7 +35,7 @@ describe("project slots (F1.1)", () => {
     useExplorer.setState({ viewMode: "code", panels: { diagram: true, preview: false }, area: "editor" });
   });
 
-  test("F1.1.c / F1.1.g / A27: opening B through the load path keeps A's text, dirty flags and undo; back to A restores them", async () => {
+  test("IDE-1 F1.1.c / F1.1.g / A27: opening B through the load path keeps A's text, dirty flags and undo; back to A restores them", async () => {
     load(snap("/a", ["src/A.tsx", "src/B.tsx"]), "a.json");
     useExplorer.getState().addNodes(["src/A.tsx"]);
     useExplorer.getState().addNodes(["src/B.tsx"], { select: "src/B.tsx" });

@@ -90,7 +90,7 @@ describe("the read-only git guard", () => {
     expect((await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
   });
 
-  test("a comparison and a branch view run under it and leave the repository exactly as it was", async () => {
+  test("GIT-1 a comparison and a branch view run under it and leave the repository exactly as it was", async () => {
     const before = await fingerprint();
     const diff = await scanDiff(repo, { base: "main", head: "feature", treesDir: trees });
     expect(diff.diff?.files.map((f) => f.path)).toContain("src/Footer.tsx");

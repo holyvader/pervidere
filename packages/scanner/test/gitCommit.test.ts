@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe("input checks", () => {
-  test("paths stay inside the project and out of .git", () => {
+  test("FILE-2 paths stay inside the project and out of .git", () => {
     expect(pathProblem("src/a.ts")).toBeUndefined();
     expect(pathProblem("/etc/passwd")).toContain("relative");
     expect(pathProblem("../x")).toContain("outside");
@@ -61,7 +61,7 @@ describe("input checks", () => {
 });
 
 describe("commit", () => {
-  test("only the ticked files go in; another staged file stays staged and out", async () => {
+  test("GIT-2 only the ticked files go in; another staged file stays staged and out", async () => {
     writeFileSync(join(root, "a.ts"), "export const a = 2;\n");
     writeFileSync(join(root, "b.ts"), "export const b = 2;\n");
     writeFileSync(join(root, "src", "new.ts"), "export const n = 1;\n");
@@ -118,7 +118,7 @@ describe("push", () => {
     expect(run(remote, "log", "-1", "--format=%s", "main")).toBe("five");
   });
 
-  test("a rejected push says to pull first; it never forces", async () => {
+  test("GIT-3 a rejected push says to pull first; it never forces", async () => {
     await gitPush(ctx(), root, true);
     // someone else pushed meanwhile
     const other = join(tmp, `other${n}`);

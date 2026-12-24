@@ -28,10 +28,10 @@ describe("pluginState (F2.6, spec §3.4)", () => {
   test("on, same integrity, permissions covered → run", () => {
     expect(pluginState(code(), consent)).toEqual({ state: "run" });
   });
-  test("changed integrity → needs review", () => {
+  test("IDE-8 changed integrity → needs review", () => {
     expect(pluginState(code({ integrity: "bbb" }), consent)).toEqual({ state: "needs-review", reason: "changed" });
   });
-  test("a permission added → needs review", () => {
+  test("IDE-8 a permission added → needs review", () => {
     expect(pluginState(code(), { ...consent, permissions: ["editor:read"] })).toEqual({ state: "needs-review", reason: "permission" });
   });
   test("declarative with changed integrity stays on; off without consent", () => {

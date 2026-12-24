@@ -86,7 +86,7 @@ describe("what a turn broke", () => {
     expect(compareChecks(bad, failed, now, still, none, [])).toMatchObject({ broken: [], earlier: ["PAY-2", "PAY-R1"] });
     expect(compareChecks(bad, failed, now, still, idsIn("Fix PAY-2"), []).broken.map((b) => b.id)).toEqual(["PAY-2"]);
   });
-  test("a test renamed, removed or skipped doesn't pass a check", () => {
+  test("IDE-10 a test renamed, removed or skipped doesn't pass a check", () => {
     const why = (tests: LinkedTest[]) => compareChecks(before, was, check([one, { ...two, tests }, rule()], 2500), results(res("PAY-1 a", "passed")), none, []).broken;
     expect(why([])[0]!.why[0]).toContain("Its test is gone");
     expect(why([linked("PAY-2 b", { mode: "skip" })])[0]!.why[0]).toBe("Its test is skipped now");
@@ -107,7 +107,7 @@ describe("what a turn broke", () => {
 });
 
 describe("contracts the AI changed", () => {
-  test("the check keeps the version from before until it's accepted", () => {
+  test("IDE-10 the check keeps the version from before until it's accepted", () => {
     const edits = editsSince({ a: "1", b: "1" }, { a: "2", c: "3" });
     expect(edits.map((e) => [e.file, e.before, e.after])).toEqual([["a", "1", "2"], ["b", "1", null], ["c", null, "3"]]);
     expect(heldTexts({ a: "2", c: "3", d: "4" }, edits)).toEqual({ a: "1", b: "1", d: "4" });

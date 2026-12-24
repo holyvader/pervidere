@@ -13,7 +13,7 @@ mkdirSync(trash);
 mkdirSync(join(top, "outside"));
 writeFileSync(join(root, "package.json"), "{}\n");
 
-test("new file and folder (nested paths too); never over an existing one", () => {
+test("FILE-3 new file and folder (nested paths too); never over an existing one", () => {
   expect(fileAction(root, "new-file", "docs/notes.md")).toEqual({ ok: true, path: "docs/notes.md" });
   expect(readFileSync(join(root, "docs/notes.md"), "utf8")).toBe("");
   expect(fileAction(root, "new-folder", "a/b/c").ok).toBe(true);
@@ -21,7 +21,7 @@ test("new file and folder (nested paths too); never over an existing one", () =>
   expect(fileAction(root, "new-file", "package.json")).toEqual({ ok: false, error: "package.json already exists" });
 });
 
-test("rename / move a file or a folder; not into itself, not over another", () => {
+test("FILE-3 rename / move a file or a folder; not into itself, not over another", () => {
   writeFileSync(join(root, "src/x.json"), '{"x":1}');
   expect(fileAction(root, "rename", "src/x.json", "src/y.json").ok).toBe(true);
   expect(readFileSync(join(root, "src/y.json"), "utf8")).toBe('{"x":1}');
@@ -39,7 +39,7 @@ test("copy a file or a whole folder", () => {
   expect(existsSync(join(root, "notes/notes.md"))).toBe(true);
 });
 
-test("delete a file or a folder: to the Trash when there is one, else removed", () => {
+test("FILE-4 delete a file or a folder: to the Trash when there is one, else removed", () => {
   expect(fileAction(root, "delete", "notes copy", undefined, { trash })).toEqual({ ok: true, path: "notes copy", trashed: true });
   expect(existsSync(join(trash, "notes copy/notes.md"))).toBe(true);
   expect(fileAction(root, "delete", "src/y copy.json", undefined, { trash: join(top, "none") })).toEqual({ ok: true, path: "src/y copy.json", trashed: false });
@@ -47,7 +47,7 @@ test("delete a file or a folder: to the Trash when there is one, else removed", 
   expect(fileAction(root, "delete", "missing.txt").ok).toBe(false);
 });
 
-test("nothing outside the project, in .git, or through a link leading out", () => {
+test("FILE-2 nothing outside the project, in .git, or through a link leading out", () => {
   expect(fileAction(root, "new-file", "../evil.txt").ok).toBe(false);
   expect(fileAction(root, "new-file", "/etc/evil").ok).toBe(false);
   expect(fileAction(root, "new-file", ".git/hooks/pre-commit").ok).toBe(false);

@@ -103,7 +103,7 @@ describe("the diagram at the start (Bart, 2026-12-23)", () => {
     st().setPanel("diagram", false);
     writeSetting(diagramKey(s), last);
   });
-  test("a project opens with nothing on it; Undo brings the last diagram back", () => {
+  test("IDE-5 a project opens with nothing on it; Undo brings the last diagram back", () => {
     st().setSnapshot(snap(), "a.json");
     expect(st().visible).toEqual([]);
     expect(st().panels.diagram).toBe(false);

@@ -107,7 +107,7 @@ describe("the dialogs' rules", () => {
     expect(checkRefusal({ files: 2, dirty: [], clobber: [".env"] })?.code).toBe("clobber");
     expect(checkRefusal({ files: 2, dirty: [], clobber: [] })).toBeUndefined();
   });
-  test("F11.6 unsaved Code buffers: the switch is refused client-side with the files; no POST", async () => {
+  test("IDE-1 F11.6 unsaved Code buffers: the switch is refused client-side with the files; no POST", async () => {
     useCodeEditor.setState({ dirty: { "src/App.tsx": true } });
     askSwitch("feat");
     expect(switchRefusalNow()).toEqual({ code: "unsaved", text: "Save or close these files first:", files: ["src/App.tsx"] });

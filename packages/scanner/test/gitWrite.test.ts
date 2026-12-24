@@ -114,7 +114,7 @@ describe("POST /switch", () => {
     expect(g("status", "--porcelain", "--untracked-files=no")).toBe("");
   });
 
-  test("F11.5 a modified tracked file → 409 dirty; its content, mtime and HEAD unchanged", async () => {
+  test("GIT-4 F11.5 a modified tracked file → 409 dirty; its content, mtime and HEAD unchanged", async () => {
     const f = join(root, "README.md");
     writeFileSync(f, "my unsaved work\n");
     const m = statSync(f).mtimeMs;
@@ -126,7 +126,7 @@ describe("POST /switch", () => {
     expect(where()).toBe(w);
   });
 
-  test("A22 an ignored .env that the branch tracks → 409 clobber; content and mtime unchanged", async () => {
+  test("GIT-4 A22 an ignored .env that the branch tracks → 409 clobber; content and mtime unchanged", async () => {
     g("switch", "-q", "-c", "env/tracked");
     writeFileSync(join(root, ".env"), "TRACKED=1\n");
     g("add", "-f", ".env");
@@ -149,7 +149,7 @@ describe("POST /switch", () => {
     expect(hasRef("refs/heads/env/again")).toBe(false);
   });
 
-  test("A22 an ignored file where the branch needs a folder → 409 clobber; the file survives (code review B2)", async () => {
+  test("GIT-4 A22 an ignored file where the branch needs a folder → 409 clobber; the file survives (code review B2)", async () => {
     g("switch", "-q", "-c", "build/tracked");
     mkdirSync(join(root, "out"), { recursive: true });
     writeFileSync(join(root, "out", "x.js"), "built\n");
@@ -202,7 +202,7 @@ describe("POST /switch", () => {
     expect(g("rev-parse", "HEAD")).toBe(S.G2!);
   });
 
-  test("stash: true with uncommitted changes: stashed, then checked out; the stash holds the work", async () => {
+  test("GIT-4 stash: true with uncommitted changes: stashed, then checked out; the stash holds the work", async () => {
     const f = join(root, "README.md");
     writeFileSync(f, "my unsaved work\n");
     const r = await gitSwitch(ctx(), root, "origin/release/1.0", true);
@@ -214,7 +214,7 @@ describe("POST /switch", () => {
     expect(readFileSync(f, "utf8")).toBe("my unsaved work\n");
   });
 
-  test("stash: true but the switch fails: the changes are popped back as they were", async () => {
+  test("GIT-4 stash: true but the switch fails: the changes are popped back as they were", async () => {
     const f = join(root, "README.md");
     writeFileSync(f, "my unsaved work\n");
     const wt = join(tmp, "wt-stash");

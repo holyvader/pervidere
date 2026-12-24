@@ -55,10 +55,10 @@ describe("colour arithmetic", () => {
 });
 
 describe("built-in themes", () => {
-  test("every one reads: text, code colours and comments clear their thresholds", () => {
+  test("DS-R1 every one reads: text, code colours and comments clear their thresholds", () => {
     for (const t of themes.BUILT_IN_THEMES) expect([t.id, themes.themeWarnings(t.colors)]).toEqual([t.id, []]);
   });
-  test("derived quiet text still reads on panels (muted 7 : 1, subtle 4.5 : 1)", () => {
+  test("DS-R1 derived quiet text still reads on panels (muted 7 : 1, subtle 4.5 : 1)", () => {
     for (const t of themes.BUILT_IN_THEMES) {
       const tok = themes.themeTokens(t);
       expect(color.contrast(tok["fg.muted"]!, tok.bg!)).toBeGreaterThanOrEqual(7);
@@ -666,7 +666,7 @@ describe("test colours (Tests & coverage)", () => {
     }
   });
 
-  test("WCAG in every built-in theme: icons ≥ 3 : 1 on the panel and on their tint, text ≥ 4.5 : 1 on the tint", async () => {
+  test("DS-R1 WCAG in every built-in theme: icons ≥ 3 : 1 on the panel and on their tint, text ≥ 4.5 : 1 on the tint", async () => {
     const { DIFF_TONES } = await import("../../design-system/src/statusTones.ts");
     const hex = ([l, c, h]: readonly [number, number, number]) => color.oklch(l, c, h);
     for (const t of themes.BUILT_IN_THEMES) {

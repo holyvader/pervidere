@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("the cache stays out of the project", () => {
-  test("a scan writes nothing into it, and the next one uses the cache", async () => {
+  test("FILE-1 a scan writes nothing into it, and the next one uses the cache", async () => {
     const before = files();
     expect((await run()).stats.cacheHits).toBe(0);
     expect(files()).toEqual(before);
@@ -94,7 +94,7 @@ describe("the cache stays out of the project", () => {
     expect(cacheRoot({ XDG_CACHE_HOME: "/c" }, "linux", "/home/b")).toBe("/c/dev.pervidere.app/projects");
   });
 
-  test("the CLI without --out writes where the dev server reads, not into the project", () => {
+  test("FILE-1 the CLI without --out writes where the dev server reads, not into the project", () => {
     const before = files();
     const out = join(tmp, "dev-snapshots");
     execFileSync("bun", [resolve(import.meta.dir, "../src/cli.ts"), app, "--no-types"], { env: { ...process.env, PERVIDERE_SNAPSHOTS: out }, stdio: "ignore" });

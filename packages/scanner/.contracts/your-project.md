@@ -1,0 +1,14 @@
+# Your project and your repository
+
+What the app may do to your files. Reading is free; anything it writes is what you asked for.
+
+## Always
+GIT-1 looking at another branch or a comparison leaves the repository exactly as it was
+GIT-2 a commit takes only the files you ticked
+GIT-3 a push never forces
+GIT-4 switching a branch never loses work: it's refused, or your changes are put aside and kept
+GIT-5 reverting changes keeps a backup that brings them back
+FILE-1 reading a project writes nothing into it
+FILE-2 nothing outside the project, or in its .git folder, is created, moved or deleted
+FILE-3 a new, renamed or moved file never replaces another
+FILE-4 a deleted file goes to the Trash when the computer has one

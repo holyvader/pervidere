@@ -26,7 +26,7 @@ function setup(name: string) {
 const ended = (c: { once: (e: "exit", f: () => void) => unknown }) => new Promise<void>((ok) => c.once("exit", ok));
 const last = (d: string) => JSON.parse(readFileSync(join(d, "last.json"), "utf8")) as unknown;
 
-test("waits for the app to end, swaps it and opens the new one", async () => {
+test("UPD-1 waits for the app to end, swaps it and opens the new one", async () => {
   const s = setup("ok");
   const running = Bun.spawn(["sleep", "30"]);
   const swap = startSwap({ ...s, pid: running.pid });
@@ -42,7 +42,7 @@ test("waits for the app to end, swaps it and opens the new one", async () => {
   expect(last(s.updateDir)).toEqual({ version: "0.9.0", error: "" });
 });
 
-test("a missing update leaves the app as it was, opened, with the reason", async () => {
+test("UPD-2 a missing update leaves the app as it was, opened, with the reason", async () => {
   const s = setup("missing");
   rmSync(s.staged, { recursive: true });
   const gone = Bun.spawn(["true"]);
@@ -53,7 +53,7 @@ test("a missing update leaves the app as it was, opened, with the reason", async
   expect(last(s.updateDir)).toMatchObject({ version: "0.9.0", error: expect.stringContaining("macOS") });
 });
 
-test("only the bundle the updater unpacked is taken", () => {
+test("UPD-3 only the bundle the updater unpacked is taken", () => {
   const line = (o: unknown) => `PERVIDERE_INSTALL_UPDATE=${JSON.stringify(o)}`;
   const staged = "/data/update/staged/Pervidere.app";
   expect(parseInstall(line({ staged, version: "0.9.0" }), "/data/update")).toEqual({ staged, version: "0.9.0" });

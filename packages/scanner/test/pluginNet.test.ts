@@ -85,7 +85,7 @@ describe("IP ranges (§7.3 + A6)", () => {
   });
 });
 
-describe("URLs (F2.2)", () => {
+describe("SEC-2 URLs (F2.2)", () => {
   test.each([
     ["https://evil.test/x", "denied"],
     ["http://echo.test/", "denied"],
@@ -119,7 +119,7 @@ describe("the pipeline", () => {
     expect(echoed.headers["x-atlassian-token"]).toBe("no-check");
     expect(echoed.headers.accept).toBe("application/json");
   });
-  test("F2.3 private answers are blocked before transport", async () => {
+  test("SEC-2 F2.3 private answers are blocked before transport", async () => {
     for (const h of ["rebind.test", "private.test", "v6.test"]) {
       const w = world();
       const e = await pluginFetch(plugin, { url: `https://${h}/` }, w.deps, noSecret).catch((x) => x);
@@ -133,7 +133,7 @@ describe("the pipeline", () => {
     expect(w.calls.resolve).toEqual(["echo.test"]);
     expect(w.calls.transport).toEqual([{ host: "echo.test", address: "93.184.216.11" }]);
   });
-  test("F2.5 / A3 a redirect is never followed; evil.test sees nothing", async () => {
+  test("SEC-2 F2.5 / A3 a redirect is never followed; evil.test sees nothing", async () => {
     const w = world();
     expect(await codeOf(pluginFetch(plugin, { url: "https://hop.test/to-evil" }, w.deps, noSecret))).toBe("redirect");
     expect(await codeOf(pluginFetch(plugin, { url: "https://hop.test/to-echo" }, w.deps, noSecret))).toBe("redirect");
@@ -208,7 +208,7 @@ describe("secrets in the pipeline (F3.3–F3.6, A2, A5)", () => {
     expect(Date.now() - t).toBeLessThan(1000);
     expect(slow.log.map((e) => e.key)).toEqual(["slow"]);
   });
-  test("F3.4 a declared network host outside the secret's hosts → denied, nothing sent", async () => {
+  test("SEC-3 F3.4 a declared network host outside the secret's hosts → denied, nothing sent", async () => {
     const w = world();
     expect(await codeOf(pluginFetch(plugin, { url: "https://hop.test/x", secret: "token" }, w.deps, async () => "abc123"))).toBe("denied");
     expect(w.calls.transport).toEqual([]);
@@ -221,7 +221,7 @@ describe("secrets in the pipeline (F3.3–F3.6, A2, A5)", () => {
     const p2 = { ...plugin, manifest: { ...plugin.manifest, secrets: [{ ...decl, header: "X-Token" }] } };
     expect(await codeOf(pluginFetch(p2, { url: "https://echo.test/", secret: "token", headers: { "x-token": "mine" } }, world().deps, async () => "abcd"))).toBe("invalid");
   });
-  test("F3.6 / A5 echoed forms are scrubbed (raw, JSON, URL-encoded, base64) from body and headers", async () => {
+  test("SEC-3 F3.6 / A5 echoed forms are scrubbed (raw, JSON, URL-encoded, base64) from body and headers", async () => {
     const v = 'k"e y/+=1';
     const forms = secretForms(v, `Bearer ${v}`);
     const text = [v, JSON.stringify(v).slice(1, -1), encodeURIComponent(v), Buffer.from(v).toString("base64"), Buffer.from(v).toString("base64url"), Buffer.from(`Bearer ${v}`).toString("base64")].join(" | ");

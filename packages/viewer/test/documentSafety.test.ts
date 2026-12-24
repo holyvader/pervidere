@@ -17,7 +17,7 @@ test("drafts keep the common ancestor, including line endings, per project", () 
   expect(readDraft("/one", "a.ts")).toBeUndefined();
 });
 
-test("both directions of a tab move and closing the left group retain the unsaved state and undo stack", () => {
+test("IDE-1 both directions of a tab move and closing the left group retain the unsaved state and undo stack", () => {
   const root = "/move-test", file = "draft.ts";
   const key = documentKey(root, file);
   const old = useCodeEditor.getState();

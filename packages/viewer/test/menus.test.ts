@@ -50,7 +50,7 @@ describe("importStatement", () => {
 });
 
 describe("element menu", () => {
-  test("groups in the shared order: navigate, the view's own, relations, …, copy/reveal, Claude, destructive last", () => {
+  test("IDE-4 groups in the shared order: navigate, the view's own, relations, …, copy/reveal, Claude, destructive last", () => {
     const es = nodeMenuEntries("src/Button.tsx#Button");
     const l = labels(es);
     expect(l[0]).toBe("Show details");

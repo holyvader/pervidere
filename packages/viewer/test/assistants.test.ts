@@ -64,7 +64,7 @@ describe("what the app says", () => {
   const labels = (es: MenuEntry[]): unknown[] => es.map((e) => (e.type === "separator" ? "-" : e.type === "submenu" ? [e.label, labels(e.entries)] : e.label));
   const menu = [item("Open"), line, item("Ask Claude about this"), line, item("Copy"), { type: "submenu", value: "more", label: "More", entries: [item("Ask Claude to fix")] } satisfies MenuEntry, line, item("Write the message with Claude")];
 
-  test("menus name the assistant in use, and don't mention one with every assistant off", () => {
+  test("IDE-6 menus name the assistant in use, and don't mention one with every assistant off", () => {
     expect(menuFor(menu, "claude")).toBe(menu);
     expect(labels(menuFor(menu, "codex"))).toEqual(["Open", "-", "Ask Codex about this", "-", "Copy", ["More", ["Ask Codex to fix"]], "-", "Write the message with Codex"]);
     expect(labels(menuFor(menu, undefined))).toEqual(["Open", "-", "Copy"]);

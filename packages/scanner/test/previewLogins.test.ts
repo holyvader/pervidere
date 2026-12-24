@@ -25,7 +25,7 @@ const A = "http://localhost:3000";
 const save = (l: PreviewLogins, over: object = {}) => previewLoginsApi(l, { op: "save", origin: A, root: "/work/shop", username: "ada", password: "s3cret", ...over });
 type Listed = { logins: { id: string; username: string; project?: string }[] };
 
-test("saved per address: the password in the keychain only, never in an answer or on disk", async () => {
+test("SEC-1 saved per address: the password in the keychain only, never in an answer or on disk", async () => {
   const dir = folder();
   const k = keychain();
   const l = new PreviewLogins(osStore(k), dir);

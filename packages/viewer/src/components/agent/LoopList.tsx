@@ -1,22 +1,20 @@
-import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconPlay, IconTrash } from "@pervidere/design-system/icons";
 import type { LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
-import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
-import { armLoop, usableAgents } from "../../lib/agentLoop.ts";
+import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder } from "../../lib/agentLibrary.ts";
+import { armLoop } from "../../lib/agentLoop.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
-import { loopRowChips } from "../../lib/loopGraph.ts";
+import { loopRowChips, newLoop } from "../../lib/loopGraph.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
-import { createRoles, missingRoles, TEMPLATES, type TemplateId } from "../../lib/loopTemplates.ts";
-import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 
 /*
  * The Library's Loops tab: the project's `.claude/loops/*.json` and the user's `~/.claude/loops`
- * (Open, Run, Delete) and New loop… (a name, where to save it, a template, and consent for the
- * template's missing roles, created in the same place).
+ * (Open, Run, Delete) and New flow… (a name and where to save it). A new flow is empty: the user
+ * designs it.
  */
 
 export function LoopList() {
@@ -141,43 +139,22 @@ export function LoopList() {
 
 const NAME_HINT = "Lowercase letters, digits and dashes, starting with a letter or digit.";
 
-/** New flow…: a name, Start from, and (for a template) consent to create its missing roles. */
+/** New flow…: a name and where to save it; the editor opens on an empty flow. */
 export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
-  const lib = useLibrary((s) => s.lib);
-  const scripts = useScripts((s) => s.info?.scripts);
   const loops = useLoopFiles((s) => s.loops);
   const [name, setName] = useState("");
-  const [from, setFrom] = useState<TemplateId>("empty");
   const [scope, setScope] = useState<LibraryScope>("project");
-  const [consent, setConsent] = useState(true);
   const [nameError, setNameError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  // the roles on disk now decide which ones are missing, not a list read earlier
-  useEffect(() => {
-    if (root) void useLibrary.getState().load(root, true);
-  }, [root]);
-  const template = TEMPLATES.find((t) => t.id === from)!;
-  const preview = template.make(name || "x", Object.keys(scripts ?? {}));
-  const missing = missingRoles(preview, (lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name));
-  const create = async () => {
+  const create = () => {
     if (!root) return;
     if (!NAME_RE.test(name)) return setNameError(NAME_HINT);
     if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A flow named ${name} already exists in ${scopeFolder(scope)}/loops`);
-    setBusy(true);
-    const graph = template.make(name, Object.keys(useScripts.getState().info?.scripts ?? {}));
-    // read the roles again: what to create is decided by the files there now (A27)
-    if (consent) await useLibrary.getState().load(root, true);
-    const need = consent ? missingRoles(graph, usableAgents()) : [];
-    let failed: { name: string; message: string }[] = [];
-    if (need.length) failed = await createRoles(need, { scope, save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
-    setBusy(false);
-    useLoopEditor.getState().openLoop(root, graph, undefined, scope);
-    if (failed.length) useLoopEditor.setState({ roleErrors: failed });
+    useLoopEditor.getState().openLoop(root, newLoop(name), undefined, scope);
     onDone();
   };
   return (
-    <Flex as="form" direction="column" gap="3" px="4" py="3" onSubmit={(e) => (e.preventDefault(), void create())}>
+    <Flex as="form" direction="column" gap="3" px="4" py="3" onSubmit={(e) => (e.preventDefault(), create())}>
       <FormField label="Name" required error={nameError} hint={NAME_HINT}>
         <Input size="sm" fontFamily="mono" value={name} onChange={(e) => (setName(e.target.value.trim()), setNameError(undefined))} />
       </FormField>
@@ -186,18 +163,9 @@ export function NewLoopForm({ onDone }: { onDone: () => void }) {
           <SegmentedControl label="Save in" value={scope} onValueChange={(v) => (setScope(v as LibraryScope), setNameError(undefined))} options={SCOPE_OPTIONS} />
         </Flex>
       </FormField>
-      <FormField label="Start from" hint={template.summary}>
-        <Select size="sm" label="Start from" value={from} onValueChange={(v) => setFrom(v as TemplateId)} options={TEMPLATES.map((t) => ({ value: t.id, label: t.label }))} />
-      </FormField>
-      {missing.length > 0 && (
-        <Box>
-          <Checkbox checked={consent} onCheckedChange={setConsent}>Create these roles in {scopeFolder(scope)}/agents: {missing.join(", ")}</Checkbox>
-          <Text fontSize={textPx(11.5)} color="fg.muted" mt="1">A role that already exists is kept as it is.</Text>
-        </Box>
-      )}
       <Flex gap="2" justify="flex-end">
         <Button size="xs" variant="outline" onClick={onDone}>Cancel</Button>
-        <Button size="xs" colorPalette="accent" type="submit" loading={busy}>Create</Button>
+        <Button size="xs" colorPalette="accent" type="submit">Create</Button>
       </Flex>
     </Flex>
   );

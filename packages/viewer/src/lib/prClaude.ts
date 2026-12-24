@@ -3,7 +3,7 @@ import { useAgent } from "./agent.ts";
 import { armLoop, runGraph } from "./agentLoop.ts";
 import { fetchSource } from "./api.ts";
 import { closeCompareDialog, type Comparison, useCompareDialog } from "./compareDialog.ts";
-import { REVIEW_MR_COMMENTS, reviewMr } from "./loopTemplates.ts";
+import { REVIEW_MR_COMMENTS, reviewMr } from "./reviewMrFlow.ts";
 import { arrangeLoop } from "./loopGraph.ts";
 import { type LineComment, parseSuggestions } from "./review.ts";
 import { convOf, createThread } from "./threads.ts";

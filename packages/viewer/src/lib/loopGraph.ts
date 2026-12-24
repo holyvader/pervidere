@@ -489,7 +489,7 @@ export function secondLine(n: LoopNode, model?: string): string {
   return "End";
 }
 
-/** A connection's accessible name: `idea-review to inventor, asks for changes, at most 2 times`. */
+/** A connection's accessible name: `draft-review to writer, asks for changes, at most 2 times`. */
 export function edgeAria(g: LoopGraph, e: LoopEdge): string {
   const a = nodeOf(g, e.from);
   return `${a?.label ?? e.from} to ${nodeOf(g, e.to)?.label ?? e.to}, ${whenWords(a?.kind, e.when)}${e.max ? `, at most ${e.max} ${e.max === 1 ? "time" : "times"}` : ""}`;

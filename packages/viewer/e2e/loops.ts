@@ -1,13 +1,13 @@
 /**
  * Headless end-to-end test of loop graphs (the loop editor, the Library's Loops tab, runs in the Claude
- * panel, checkpoints, the two scenario templates) against the fake agent (PERVIDERE_FAKE_AGENT=1): no login.
+ * panel, checkpoints, two big flows) against the fake agent (PERVIDERE_FAKE_AGENT=1): no login.
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
  * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -68,6 +68,8 @@ let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
+// the test's own commits would open What changed over the app
+await page.addInitScript(() => localStorage.setItem("pervidere.whatChanged", "false"));
 
 /** Reads the loop handles (`__pvLoops`: editor, agent, loop stores) in the page. */
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
@@ -127,12 +129,10 @@ async function type(text: string) {
   await page.keyboard.type(text, { delay: 1 });
   await page.keyboard.press("Enter");
 }
-async function newLoop(name: string, from: string, consent?: boolean) {
+async function newLoop(name: string) {
   await loopsTab();
   await panel().getByRole("button", { name: "New flow" }).click();
   await panel().getByRole("textbox", { name: "Name" }).fill(name);
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: from });
-  if (consent === false) await panel().getByRole("checkbox").uncheck({ force: true });
   await panel().getByRole("button", { name: "Create" }).click();
   await dialog().waitFor({ timeout: 15000 });
 }
@@ -204,8 +204,8 @@ try {
   check(evil.status === 403 && !existsSync(loopFile("evil")), `F2.6 a save from another origin answers 403 and writes nothing (${evil.status})`);
   const big = await api("agent/loops/save", JSON.stringify({ path: proj, create: true, graph: { pad: "x".repeat(130 * 1024) } }));
   check(big.status === 413, `F2.7 a body over 128 KB answers 413 (${big.status})`);
-  const evilRole = await api("agent/library/save", { path: proj, kind: "agent", create: true, name: "inventor", description: "x", prompt: "x" }, { Origin: "http://evil.example" });
-  check(evilRole.status === 403 && !existsSync(agentFile("inventor")), `F11.8 a template role save from another origin answers 403 (${evilRole.status})`);
+  const evilRole = await api("agent/library/save", { path: proj, kind: "agent", create: true, name: "some-role", description: "x", prompt: "x" }, { Origin: "http://evil.example" });
+  check(evilRole.status === 403 && !existsSync(agentFile("some-role")), `F11.8 a role save from another origin answers 403 (${evilRole.status})`);
 
   // ── D6: the editor's keys never reach the main diagram behind it ───────────────────────────────
   {
@@ -213,6 +213,8 @@ try {
       const s = (window as any).__pv.getState();
       return { visible: [...s.visible] as string[], selection: [...s.selection] as string[], searchOpen: !!s.searchOpen };
     });
+    // the Diagram is a right panel, closed in a new project
+    await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
     await page.locator(".react-flow__pane").first().click({ position: { x: 40, y: 40 } });
     await page.keyboard.press("ControlOrMeta+p");
     await page.keyboard.type("page", { delay: 5 });
@@ -266,7 +268,7 @@ try {
   // ── F2.8, F3: a new loop drawn on the canvas ────────────────────────────────────────────────────
   await openPanel();
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");
-  await newLoop("dev-check", "Empty");
+  await newLoop("dev-check");
   check((await dialog().getByText("No steps").count()) > 0, "F3 an empty loop shows the empty state");
   for (const tip of ["Add an agent step", "Add an agent step", "Add a checkpoint: the flow waits for you", "Add an end step"]) await dialog().getByRole("button", { name: tip }).click();
   const cards = dialog().locator(".react-flow__node");
@@ -659,80 +661,57 @@ try {
   const cp = r.turns.find((t) => t.step === "c")?.prompt ?? "";
   check(existsSync(join(proj, ".handoff/t/a.md")) && existsSync(join(proj, ".handoff/t/b.md")) && ["Handoff folder: .handoff/t", '- a.md (by "a", round 1)', '- b.md (by "b", round 1)', "Its result is in .handoff/t/b.md."].every((s) => cp.includes(s)) && !cp.includes("SECRET-"), "F10.4 files written; c is told where they are, never their text");
 
-  // ── F7, F11: templates and their roles ──────────────────────────────────────────────────────────
-  await newLoop("dvt", "Developer → reviewer → tester");
+  // ── S5: two quick saves of a new flow: one is sent, "Saved", never "already exists" ─────────────
+  await newLoop("twice");
   g = await graph();
-  check(g.nodes.length === 4 && (await dialog().getByText("· unsaved").count()) > 0, "F7.2 Developer → reviewer → tester opens marked unsaved");
-  // S5: two quick saves of a new loop: one is sent, "Saved", never "already exists"
-  await dialog().locator("[role=listitem][data-step]").first().click();
+  check(g.nodes.length === 0 && (await dialog().getByText("· unsaved").count()) > 0, "a new flow opens empty, marked unsaved");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
   await page.keyboard.press("ControlOrMeta+s");
   await page.keyboard.press("ControlOrMeta+s");
   const twice = await statusText(/Saved|already exists|Couldn't/);
   await page.waitForTimeout(800);
   const after = await dialog().getByRole("status").innerText();
-  check(twice === "Saved" && !/already exists/.test(after) && existsSync(loopFile("dvt")) && (await dialog().getByText("· unsaved").count()) === 0, `S5 ⌘S twice on a new loop saves once ("${twice}", then "${after}")`);
-  await closeDialog();
-  const ROLES = ["inventor", "idea-reviewer", "designer", "developer", "code-reviewer", "tester", "implementation-reviewer", "pm", "business-reviewer", "performance-reviewer"];
-  for (const n of ROLES) if (existsSync(agentFile(n))) await deleteAgent(n);
-  check(ROLES.every((n) => !existsSync(agentFile(n))), "A26 no template role file before F11.6");
-  await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill("ideas");
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Idea pipeline" });
-  const roles7 = await panel().getByText(/^Create these roles in \.claude\/agents: inventor, idea-reviewer, designer, developer/).innerText({ timeout: 5000 }).catch((e: Error) => e.message.slice(0, 200));
-  check(roles7.endsWith("inventor, idea-reviewer, designer, developer, code-reviewer, tester, implementation-reviewer"), `F11.6 the checkbox lists the 7 roles (${roles7})`);
-  await panel().getByRole("button", { name: "Create" }).click();
-  await dialog().waitFor({ timeout: 20000 });
-  await page.waitForTimeout(500);
-  check(ROLES.slice(0, 7).every((n) => existsSync(agentFile(n))) && /model: fable/.test(readFileSync(agentFile("inventor"), "utf8")), `F11.6 the 7 role files exist; inventor has model: fable (${ROLES.slice(0, 7).filter((n) => !existsSync(agentFile(n))).join(",")} missing; ${await dialog().getByRole("alert").allInnerTexts()})`);
-  check((await dialog().locator(".react-flow__node").count()) === 14 && (await dialog().locator(".pv-loop-step__problem").count()) === 0, "F11.6 14 cards and no problem mark (A25)");
-  await saveDialog();
-  await closeDialog();
-  for (const n of ["developer", "tester"]) await deleteAgent(n);
-  check((await saveAgent("developer", "mine")).status === 200, "A26 the test's own developer saved");
-  await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill("rl");
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Review loop" });
-  const roles4 = await panel().getByText(/^Create these roles in \.claude\/agents: .*tester$/).innerText({ timeout: 5000 }).catch((e: Error) => e.message.slice(0, 200));
-  check(roles4.endsWith(": pm, business-reviewer, performance-reviewer, tester"), `F11.7 the checkbox lists 4 roles, not developer (${roles4})`);
-  const agentsBefore = readdirSync(join(proj, ".claude", "agents")).length;
-  await panel().getByRole("checkbox").uncheck({ force: true });
-  await panel().getByRole("button", { name: "Create" }).click();
-  await dialog().waitFor();
-  await page.waitForTimeout(500);
-  check(readdirSync(join(proj, ".claude", "agents")).length === agentsBefore && (await dialog().locator(".pv-loop-step__line[data-missing]").count()) === 5, "F11.7 unchecked: no file; 5 steps show a missing role");
-  await dialog().getByRole("button", { name: "Run", exact: true }).click();
-  await page.waitForTimeout(400);
-  check(/Can't run/.test(await statusText(/Can't run/)), "F11.7 Run is refused");
-  await dialog().getByRole("button", { name: "Create missing roles (4)" }).click();
-  await dialog().getByRole("button", { name: "Create", exact: true }).click();
-  await dialog().locator(".pv-loop-step__problem").first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-  check(["pm", "business-reviewer", "performance-reviewer", "tester"].every((n) => existsSync(agentFile(n))) && (await dialog().locator(".pv-loop-step__problem").count()) === 0 && readFileSync(agentFile("developer"), "utf8").includes("mine"), "F11.7 Create missing roles: files exist, marks gone, developer.md kept");
-  await saveDialog();
+  check(twice === "Saved" && !/already exists/.test(after) && existsSync(loopFile("twice")) && (await dialog().getByText("· unsaved").count()) === 0, `S5 ⌘S twice on a new loop saves once ("${twice}", then "${after}")`);
   await closeDialog();
 
-  // ── F12: both scenarios end to end ──────────────────────────────────────────────────────────────
+  // ── F12: two big flows end to end ───────────────────────────────────────────────────────────────
   const F12 = Date.now();
-  r = await runLoop("ideas", "Build it [[say VERDICT: APPROVED VERDICT: DONE]]", ["approve", "approve"]);
-  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "developer", "code-review", "checks", "open-pr"]) && r.end === "Passed after 11 steps" && r.dividers.includes("checks · all approved"), `F6.4 / F12.1 idea pipeline, happy path, the checks in parallel (${r.starts.join(", ")} → ${r.end})`);
-  const inv = r.turns.find((t) => t.step === "inventor")?.options;
-  const ir = r.turns.find((t) => t.step === "idea-review")?.options;
-  check(inv?.agent === "inventor" && inv?.model === "fable" && ir?.agent === "idea-reviewer" && ir?.model === "opus" && !ir?.resume, "F12.1 inventor runs on fable; idea-review on opus with no resume");
-  r = await runLoop("ideas", "Build it [[say VERDICT: NEEDS CHANGES turn=1]] [[say VERDICT: APPROVED VERDICT: DONE turn=2]]", ["approve", "changes:Make the card smaller", "approve"]);
-  const F113 = ["setup", "inventor", "idea-review", "inventor", "idea-review", "checkpoint-1", "designer", "checkpoint-2", "designer", "checkpoint-2", "developer", "code-review", "developer", "code-review", "checks", "fix", "checks", "open-pr"];
-  check(JSON.stringify(r.starts) === JSON.stringify(F113) && r.end === "Passed after 20 steps" && r.dividers.includes("checks · 2 of 2 asked for changes") && r.dividers.includes("checks · all approved"), `F6.5 / F12.2 idea pipeline with rounds (${r.starts.length} steps → ${r.end})`);
-  r = await runLoop("rl", "Polish the editor [[say VERDICT: DONE]] [[barrier 3 step=pm-review]] [[barrier 3 step=business-review]] [[barrier 3 step=performance-review]]");
+  await saveAgent("big-writer", "p", "fable");
+  await saveAgent("big-critic", "p", "opus");
+  const P = (id: string) => ({ id, kind: "parallel", label: id, join: "all", x: 0, y: 0 });
+  const words = { pass: "APPROVED", fail: "NEEDS CHANGES" };
+  const lane = (id: string, group: string) => A(id, "", { group, readOnly: true, fresh: true });
+  await putLoop(
+    "big",
+    [A("setup"), A("draft", "", { agent: "big-writer", fresh: true }), A("draft-review", "", { agent: "big-critic", fresh: true, verdict: words }), A("design"), H("look", "Look"), A("build"), A("code-review", "", { fresh: true, verdict: words }), P("checks"), lane("check-a", "checks"), lane("check-b", "checks"), A("fix"), A("finish"), E()],
+    C([["setup", "draft"], ["draft", "draft-review"], ["draft-review", "design", "pass"], ["draft-review", "draft", "fail", 2], ["design", "look"], ["look", "build", "pass"], ["look", "design", "fail"], ["build", "code-review"], ["code-review", "build", "fail", 2], ["code-review", "checks"], ["checks", "fix", "fail", 2], ["checks", "finish"], ["fix", "checks"], ["finish", "end"]]),
+    { version: 2 },
+  );
+  r = await runLoop("big", "Build it [[say VERDICT: APPROVED VERDICT: DONE]]", ["approve"]);
+  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "draft", "draft-review", "design", "look", "build", "code-review", "checks", "finish"]) && r.end === "Passed after 10 steps" && r.dividers.includes("checks · all approved"), `F12.1 a big flow, happy path, the checks in parallel (${r.starts.join(", ")} → ${r.end})`);
+  const wrote = r.turns.find((t) => t.step === "draft")?.options;
+  const judged = r.turns.find((t) => t.step === "draft-review")?.options;
+  check(wrote?.agent === "big-writer" && wrote?.model === "fable" && judged?.agent === "big-critic" && judged?.model === "opus" && !judged?.resume, "F12.1 each step runs on its role's model; a fresh one with no resume");
+  r = await runLoop("big", "Build it [[say VERDICT: NEEDS CHANGES turn=1]] [[say VERDICT: APPROVED VERDICT: DONE turn=2]]", ["changes:Make the card smaller", "approve"]);
+  const rounds = ["setup", "draft", "draft-review", "draft", "draft-review", "design", "look", "design", "look", "build", "code-review", "build", "code-review", "checks", "fix", "checks", "finish"];
+  check(JSON.stringify(r.starts) === JSON.stringify(rounds) && r.end === "Passed after 19 steps" && r.dividers.includes("checks · 2 of 2 asked for changes") && r.dividers.includes("checks · all approved"), `F12.2 the same flow with rounds (${r.starts.join(", ")} → ${r.end})`);
+  await putLoop(
+    "again",
+    [A("setup"), P("reviews"), lane("review-a", "reviews"), lane("review-b", "reviews"), lane("review-c", "reviews"), A("work"), A("judge", "", { fresh: true, verdict: { pass: "DONE", fail: "NOT DONE" } }), A("finish"), E()],
+    C([["setup", "reviews"], ["reviews", "work"], ["work", "judge"], ["judge", "reviews", "fail", 3], ["judge", "finish"], ["finish", "end"]]),
+    { version: 2 },
+  );
+  r = await runLoop("again", "Polish the editor [[say VERDICT: DONE]] [[barrier 3 step=review-a]] [[barrier 3 step=review-b]] [[barrier 3 step=review-c]]");
   const laneTexts = async (label: string) => L<string[][]>(`Object.values(L.agent.getState().lanes ?? {}).filter((l) => l.label === ${JSON.stringify(label)}).map((l) => l.items.filter((i) => i.kind === "text").map((i) => i.text))`);
-  const met = await Promise.all(["pm-review", "business-review", "performance-review"].map(async (b) => (await laneTexts(b)).at(-1)?.includes("fake-barrier met 3")));
-  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "reviews", "developer", "tester", "pm-verdict", "finish"]) && r.end === "Passed after 8 steps" && met.every(Boolean), `F6.2 / F12.3 review loop, happy path: the three reviews meet a barrier of 3 (${r.end})`);
-  r = await runLoop("rl", "Polish the editor [[say VERDICT: NOT DONE]]");
-  const devTurns = r.turns.filter((t) => t.step === "developer");
+  const met = await Promise.all(["review-a", "review-b", "review-c"].map(async (b) => (await laneTexts(b)).at(-1)?.includes("fake-barrier met 3")));
+  check(JSON.stringify(r.starts) === JSON.stringify(["setup", "reviews", "work", "judge", "finish"]) && r.end === "Passed after 7 steps" && met.every(Boolean), `F12.3 three reviews at once meet a barrier of 3 (${r.end})`);
+  r = await runLoop("again", "Polish the editor [[say VERDICT: NOT DONE]]");
+  const workTurns = r.turns.filter((t) => t.step === "work");
   const finishAt = r.dividers.indexOf("finish · round 1/5");
-  check(r.starts.filter((s) => s === "pm-verdict").length === 4 && devTurns.length === 4 && r.dividers[finishAt - 1] === "pm-verdict · round 4/5 · asked for changes" && r.end === "Passed after 26 steps", `F12.4 review loop at its cap (${r.end})`);
-  check(!devTurns[0]?.options.resume && !!devTurns[1]?.options.resume && r.turns.filter((t) => t.step === "pm-review").every((t) => !t.options.resume), "F12.4 developer round 2 resumes its own session");
-  const pmOptions = (await laneTexts("pm-review")).slice(-4).map((t) => JSON.parse(t.find((x) => x.startsWith("fake-options "))!.slice(13)));
-  check(r.dividers.filter((d) => d.startsWith("reviews · round")).length === 4 && pmOptions.length === 4 && pmOptions.every((o) => !o.resume), "F6.3 four reviews blocks; each pm-review turn has no resume");
+  check(r.starts.filter((s) => s === "judge").length === 4 && workTurns.length === 4 && r.dividers[finishAt - 1] === "judge · round 4/5 · asked for changes" && r.end === "Passed after 22 steps", `F12.4 the flow at its connection's limit (${r.end})`);
+  check(!workTurns[0]?.options.resume && !!workTurns[1]?.options.resume, "F12.4 a step's second round resumes its own session");
+  const laneOptions = (await laneTexts("review-a")).slice(-4).map((t) => JSON.parse(t.find((x) => x.startsWith("fake-options "))!.slice(13)));
+  check(r.dividers.filter((d) => d.startsWith("reviews · round")).length === 4 && laneOptions.length === 4 && laneOptions.every((o) => !o.resume), "F6.3 four reviews blocks; each fresh review has no resume");
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
 } catch (e) {

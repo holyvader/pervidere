@@ -6,7 +6,7 @@ import { type AgentItem, claudeSession, drainQueue, type Lane, laneKey, type Lan
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
-import { anyRunning, useThreads } from "./threads.ts";
+import { useThreads } from "./threads.ts";
 import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { loadContracts } from "./contracts.ts";
@@ -730,16 +730,6 @@ export async function runGraph(graph: LoopGraph, task: string) {
 
 /** The usable Library agents' names (what a step's role must be). */
 export const usableAgents = () => (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name);
-/** Claude works somewhere in the project: roles can't be written now (the server would answer 409). */
-export const busyForRoles = () => useAgent.getState().running || useLoop.getState().running || anyRunning();
-/** `busyForRoles` for a component: it re-renders when a turn or a loop starts or ends in any thread (N5). */
-export function useBusyForRoles(): boolean {
-  const turn = useAgent((s) => s.running);
-  const loop = useLoop((s) => s.running);
-  const thread = useThreads((s) => Object.values(s.byProject).some((p) => Object.values(p.conv).some((c) => c.running)));
-  return turn || loop || thread;
-}
-
 /** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
 export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) {
   const [, , info] = await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);

@@ -35,8 +35,6 @@ interface LoopEditorState {
   notice?: string;
   /** A group waiting for Remove to be confirmed (D8). */
   confirmRemove?: string;
-  /** Template roles that couldn't be created (A27), shown in the dialog. */
-  roleErrors?: { name: string; message: string }[];
   /** `scope`: where the loop's file is (or, new, where it will be saved). */
   openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) => void;
   /** Where the open loop is saved: the next Save writes (or moves) it there. */
@@ -141,7 +139,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       // the loop's unsaved draft comes back as it was (A2), whatever other loop was opened since (S4)
       const keep = d && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
       const fresh: Draft = { graph, ...(saved ? { saved: graphKey(saved), savedScope: scope } : {}), scope };
-      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, roleErrors: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: fresh } });
+      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: fresh } });
     },
     setScope: (scope) => {
       const { current, drafts } = get();

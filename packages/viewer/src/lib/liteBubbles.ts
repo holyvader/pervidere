@@ -57,7 +57,12 @@ export function feedBubbles(state: LiteFeed, conv: string, items: readonly Agent
   let bubbles = state.bubbles;
   const put = (index: number, side: LiteBubble["side"], sticky: boolean) => {
     // the conversation goes on (you wrote, or Claude says something new): what stayed is no longer the last word
-    bubbles = bubbles.map((b) => (b.sticky && b.index !== index ? { ...b, sticky: false } : b));
+    // (but "Contracts not checked" comes before the reply it warns about: it stays until you write)
+    const warns = (b: LiteBubble) => {
+      const it = items[b.index];
+      return side !== "you" && it?.kind === "contracts" && !!it.failed;
+    };
+    bubbles = bubbles.map((b) => (b.sticky && b.index !== index && !warns(b) ? { ...b, sticky: false } : b));
     const key = `${conv}:${index}`;
     const next: LiteBubble = { key, index, side, sticky };
     bubbles = bubbles.some((b) => b.key === key) ? bubbles.map((b) => (b.key === key ? next : b)) : [...bubbles, next].sort((a, b) => a.index - b.index);

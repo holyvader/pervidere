@@ -220,14 +220,33 @@ try {
   check(await page.locator(".pv-lite [data-contracts=broken]").isVisible(), "lite mode keeps what is still broken on screen");
   await page.waitForTimeout(500);
   await shot("08-lite");
-  await page.locator(".pv-lite [data-contracts=broken]").click({ button: "right", position: { x: 40, y: 20 } });
-  check(has(await labels(), "Show Contracts", "Copy the check"), "right-click on it there");
+  // its title: a broken line inside has a menu of its own
+  await page.locator(".pv-lite [data-contracts=broken]").getByText(/ broke$/).first().click({ button: "right" });
+  const lite = await labels();
+  check(has(lite, "Show Contracts", "Copy the check"), `right-click on it there (${lite.join(", ")})`);
+
+  // a click lands where the button went down: the box grows only after it
+  const pay2 = page.locator(".pv-lite [data-finding=PAY-2]");
+  // the menu gave the focus back to the card: out of it, so the box is small again
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.locator(".pv-lite__box[data-small]").waitFor();
+  await page.waitForTimeout(600);
+  const at = (await pay2.boundingBox())!;
+  await page.mouse.move(at.x + 60, at.y + 8);
+  await page.mouse.down();
+  const held = (await pay2.boundingBox())!;
+  await page.mouse.up();
+  await page.waitForFunction(() => (window as any).__pvContracts.store.getState().picked?.endsWith("#PAY-2"), null, { timeout: 5000 }).catch(() => {});
+  check(held.y === at.y && (await page.evaluate(() => (window as any).__pvContracts.store.getState().picked?.endsWith("#PAY-2"))), "a press doesn't move the card, and a click on PAY-2 shows PAY-2");
+  await page.evaluate(() => (window as any).__pv.getState().setTreeView("project"));
 
   // ── the check can't start ──
   await fresh();
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
   await page.route("**/api/contracts/check", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "not json" }));
   await send("Explain the payments once more");
+  // longer than a passing message stays in lite mode
+  await page.waitForTimeout(9000);
   check(!prompts[0]!.includes("PAY-11") && (await page.locator("[data-contracts=failed]").getByText("Contracts not checked").count()) === 1, "a check that can't start: the message goes, and the conversation says nobody watches the contracts");
   await shot("09-not-checked");
   await page.locator("[data-contracts=failed]").click({ button: "right", position: { x: 40, y: 20 } });
@@ -268,15 +287,15 @@ try {
     await flows();
     await ai.getByRole("button", { name: "New flow" }).click();
     await ai.getByRole("textbox", { name: "Name" }).fill("mine");
-    await ai.getByRole("combobox", { name: "Start from" }).selectOption({ label: "Developer → contracts" });
     await ai.getByRole("button", { name: "Create" }).click();
     const dlg = page.getByRole("dialog", { name: /^Flow: / });
-    await dlg.locator('[role=listitem][data-step="contracts"]').click();
+    check((await dlg.locator(".pv-loop-step").count()) === 0, "a new flow starts empty");
+    await dlg.getByRole("button", { name: "Add a contracts step: do the project's contracts still hold?" }).click();
     const form = dlg.getByRole("form", { name: "Step Contracts" });
     check((await form.locator("[data-loop-contracts]").isVisible()) && (await form.locator("[data-loop-step-name], textarea").count()) === 0 && (await form.getByRole("button", { name: "Start here" }).count()) === 0, "the contracts step explains itself and has nothing to edit");
     await shot("11-flow");
     const inDialog = page.locator('[role="dialog"] [role="menu"]');
-    for (const [where, at] of [["the step on the canvas", dlg.locator('.pv-loop-step[data-kind="contracts"]')], ["its row", dlg.locator('[role=listitem][data-step="contracts"]')]] as const) {
+    for (const [where, at] of [["the step on the canvas", dlg.locator('.pv-loop-step[data-kind="contracts"]')], ["its row", dlg.locator('[role=listitem][data-step="contracts-1"]')]] as const) {
       await at.click({ button: "right" });
       await inDialog.waitFor();
       const l = await labels();

@@ -1,14 +1,13 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconCheckpoint, IconContracts, IconEnd, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
-import { armLoop, usableAgents, useBusyForRoles, useLoop } from "../../lib/agentLoop.ts";
+import { armLoop, useLoop } from "../../lib/agentLoop.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
-import { createRoles, missingRoles } from "../../lib/loopTemplates.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
@@ -42,13 +41,10 @@ export function LoopEditorDialog() {
   const saving = useLoopEditor((s) => s.saving);
   const notice = useLoopEditor((s) => s.notice);
   const selected = useLoopEditor((s) => s.selected);
-  const roleErrors = useLoopEditor((s) => s.roleErrors);
   const confirmRemove = useLoopEditor((s) => s.confirmRemove);
   const running = useLoop((s) => s.running);
-  const busy = useBusyForRoles();
   const lib = useLibrary((s) => s.lib);
   const scripts = useScripts((s) => s.info?.scripts);
-  const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (!root) return;
     void useLibrary.getState().load(root, true);
@@ -71,7 +67,6 @@ export function LoopEditorDialog() {
   const unsaved = isUnsaved(draft);
   const scope: LibraryScope = draft.scope ?? "project";
   const moving = draft.saved !== undefined && (draft.savedScope ?? "project") !== scope;
-  const missing = lib ? missingRoles(graph, usableAgents()) : [];
   const flash = (text: string) => {
     ed.setNotice(text);
     setTimeout(() => useLoopEditor.getState().notice === text && useLoopEditor.getState().setNotice(undefined), 2000);
@@ -81,11 +76,6 @@ export function LoopEditorDialog() {
     const said = await useLoopEditor.getState().saveDraft((g, create, to, from) => useLoopFiles.getState().save(g, create, to, from));
     if (said?.startsWith("Saved")) flash(said);
     else if (said) ed.setNotice(said);
-  };
-  const createMissing = async () => {
-    setConfirm(false);
-    const failed = await createRoles(missing, { scope, save: (f) => useLibrary.getState().save(f), reload: async () => (await useLibrary.getState().load(root, true), usableAgents()) });
-    useLoopEditor.setState({ roleErrors: failed.length ? failed : undefined });
   };
   const status = notice ?? (running ? "Running in the Claude panel: changes apply to the next run." : "");
   return (
@@ -160,13 +150,6 @@ export function LoopEditorDialog() {
               <SegmentedControl label="Save in" value={scope} onValueChange={(v) => ed.setScope(v as LibraryScope)} options={SCOPE_OPTIONS} />
             </span>
           </Tooltip>
-          {missing.length > 0 && (
-            <Tooltip content={busy ? "Claude is working: create roles when it's done" : undefined}>
-              <Button size="xs" variant="outline" color="diff.changed.fg" disabled={busy} onClick={() => setConfirm(true)}>
-                Create missing roles ({missing.length})
-              </Button>
-            </Tooltip>
-          )}
           <Tooltip content={mac ? "Save (⌘S)" : "Save (Ctrl+S)"}>
             <Button size="xs" variant="outline" disabled={!unsaved || saving} onClick={() => void save()}>
               Save
@@ -176,21 +159,6 @@ export function LoopEditorDialog() {
             <IconPlay size={12} /> Run
           </Button>
         </Flex>
-        {confirm && (
-          <Box px="3" pt="2">
-            <Alert status="info">
-              <Flex align="center" gap="2">
-                <Text flex="1">Create these roles in {scopeFolder(scope)}/agents: {missing.join(", ")}. A role that already exists is kept as it is.</Text>
-                <Button size="xs" variant="outline" onClick={() => setConfirm(false)}>
-                  Cancel
-                </Button>
-                <Button size="xs" colorPalette="accent" disabled={busy} onClick={() => void createMissing()}>
-                  Create
-                </Button>
-              </Flex>
-            </Alert>
-          </Box>
-        )}
         {confirmRemove && graph.nodes.some((n) => n.id === confirmRemove) && (
           <Box px="3" pt="2" data-confirm-remove="">
             <Alert status="warning">
@@ -205,17 +173,6 @@ export function LoopEditorDialog() {
                   Remove
                 </Button>
               </Flex>
-            </Alert>
-          </Box>
-        )}
-        {roleErrors && (
-          <Box px="3" pt="2">
-            <Alert status="error" title="Some roles weren't created:">
-              {roleErrors.map((r) => (
-                <Text key={r.name}>
-                  {r.name}: {r.message}
-                </Text>
-              ))}
             </Alert>
           </Box>
         )}

@@ -61,6 +61,23 @@ function Lite() {
   const looping = useLoopHere();
   const busy = running || looping;
   const [focused, setFocused] = useState(false);
+  const pressing = useRef(false);
+  // a press on a bubble focuses it, and the box would grow and push the bubble away from under the pointer before
+  // the click or the menu gets its target: it grows once the button is up, if the focus is still here
+  const press = (e: React.PointerEvent) => {
+    const all = e.currentTarget.parentElement!;
+    pressing.current = true;
+    const up = () => {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setTimeout(() => {
+        pressing.current = false;
+        if (all.contains(document.activeElement)) setFocused(true);
+      });
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
   const [feed, setFeed] = useState<LiteFeed>(() => ({ conv, seen: items.length, bubbles: [] }));
   const [closed, setClosed] = useState<string>();
   const question = useMemo(() => openQuestion(items, lanes), [items, lanes]);
@@ -85,12 +102,12 @@ function Lite() {
     <div
       className="pv-lite__all"
       // focus in a bubble or a question counts too: the box stays full size while you're in any of it (Bart)
-      onFocus={() => setFocused(true)}
+      onFocus={() => !pressing.current && setFocused(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
       // Esc puts it to rest (the skills list takes its own first)
       onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), (document.activeElement as HTMLElement | null)?.blur())}
     >
-      <Box className="pv-lite__log" role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
+      <Box className="pv-lite__log" onPointerDownCapture={press} role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
         {next.bubbles.map((b) =>
           items[b.index] ? (
             <Row key={b.key} leaving={b.leaving}>

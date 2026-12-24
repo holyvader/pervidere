@@ -67,6 +67,8 @@ let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 await page.addInitScript(() => localStorage.getItem("pervidere.scanMerge") || localStorage.setItem("pervidere.scanMerge", "false"));
+// the test's own commits would open What changed over the app
+await page.addInitScript(() => localStorage.setItem("pervidere.whatChanged", "false"));
 
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const api = async (path: string, body?: unknown) => {
@@ -290,20 +292,8 @@ try {
   await page.keyboard.press("Escape");
   await dialog().waitFor({ state: "hidden" }).catch(() => {});
 
-  // ── F6.2: "Parallel developers" from New flow…, run with the fake ──────────────────────────────
-  await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill("pdevs");
-  await panel().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Parallel developers" });
-  const roles = await panel().getByText(/^Create these roles in \.claude\/agents: /).innerText({ timeout: 5000 }).catch(() => "");
-  check(roles.includes("resolver") && roles.includes("developer"), `F6.3 the consent line lists the resolver (${roles})`);
-  await panel().getByRole("button", { name: "Create" }).click();
-  await dialog().waitFor({ timeout: 20000 });
-  await page.waitForTimeout(500);
-  await dialog().getByRole("button", { name: "Save", exact: true }).click();
-  await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 });
-  await page.keyboard.press("Escape");
-  await dialog().waitFor({ state: "hidden" });
+  // ── F6.2: a planner, two writers, a resolver only for a clash, then a review ─────────────────────
+  await putLoop("pdevs", [A("planner"), G("build"), W("developer-a", "build"), W("developer-b", "build"), A("resolve"), A("code-review"), E()], C([["planner", "build"], ["build", "resolve", "fail", 2], ["build", "code-review"], ["resolve", "code-review"], ["code-review", "end"]]));
   from = await start("pdevs", "Split it [[put src/pa.txt from developer-a step=developer-a]] [[put src/pb.txt from developer-b step=developer-b]] [[say VERDICT: DONE step=code-review]]");
   r = await finish(from, 90000);
   check(file("src/pa.txt") === "from developer-a\n" && file("src/pb.txt") === "from developer-b\n" && r.end.startsWith("Passed"), `F6.2 both developers' files are in the project; the run passed (${r.end})`);

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.28
+- New: Pervidere has contracts of its own (#170)
+  Five rules say which part of its code may import which. Open Pervidere's own project and the Contracts view shows them.
+  Nothing changes in your projects.
+
 ## 0.8.27
 - New: Pervidere tells you when packages need installing (#169)
   When package.json or the lockfile asks for something else than what is installed, in the project or a subfolder, the status bar says how many and lists them by folder, each with Install.

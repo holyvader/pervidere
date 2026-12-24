@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.32
+- New: Broken contracts are harder to miss (#174)
+  The Commit window warns when a contract line is broken, or not tested since the code changed. It never stops the commit.
+  When the contracts can't be checked around an assistant's turn, the conversation says so instead of staying silent.
+
 ## 0.8.31
 - Better: Text size and your theme reach the whole app (#173)
   Tests, Coverage, the review and small labels follow Text size, so they're a little bigger on Medium. The bars wrap when their buttons don't fit.

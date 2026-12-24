@@ -473,6 +473,9 @@ Restart the server (a new port) with a fresh browser context to check that state
   - Broken by the turn = compared with the check from before it. Older breaks are named, not sent back, unless the message names the ID. A test that was removed, renamed or skipped counts as broken.
   - It checks against the contract texts from before the turn (`heldTexts`): one the assistant edited counts after Accept.
   - Linked tests are code the assistant may just have changed: ask first (a `permission` item with `local`), or "Always in this project" (`pervidere.contractsRunTests`). End-to-end tests never run by themselves. Flows and their lanes aren't checked.
+  - A check that couldn't start or finish leaves a "Contracts not checked" card (`failedCheck`), never silence; the message goes anyway. Silent only in a project known to have no contracts.
+- **In the Commit window** (`lib/commitContracts.ts` pure, `git/CommitContracts.tsx`): one line over the buttons when lines are broken, unread, or not tested since the code changed. It warns and never blocks. It's about the files on disk, unticked ones too.
+- **Outside the app**: `bun run contracts [--base <ref>]` (scanner/src/contractsCli.ts, `contractsReport` pure) and `.github/workflows/contracts.yml` on every pull request: fails on a broken import rule, a line nothing proves, a contract that can't be read or a failing linked test; changed contracts and changed tests behind them are warnings for a person. It skips `packages/fixtures`.
 - e2e: `bun run e2e:contracts-chat` (port 5255, `PART=1` / `PART=2` run at once on two ports) with the fake agent's `[[next …]]`; `bun run e2e:contracts` (port 5253): the sample shop with its real tests run by bun, and the mistakes the view is for.
 
 ## Coverage and the lens (lib/coverage.ts, lib/coverageLens.ts, lib/coverageGutter.ts, lib/coverageView.ts, components/coverage/)

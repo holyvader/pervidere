@@ -223,6 +223,34 @@ try {
   await page.locator(".pv-lite [data-contracts=broken]").click({ button: "right", position: { x: 40, y: 20 } });
   check(has(await labels(), "Show Contracts", "Copy the check"), "right-click on it there");
 
+  // ── the check can't start ──
+  await fresh();
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+  await page.route("**/api/contracts/check", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "not json" }));
+  await send("Explain the payments once more");
+  check(!prompts[0]!.includes("PAY-11") && (await page.locator("[data-contracts=failed]").getByText("Contracts not checked").count()) === 1, "a check that can't start: the message goes, and the conversation says nobody watches the contracts");
+  await shot("09-not-checked");
+  await page.locator("[data-contracts=failed]").click({ button: "right", position: { x: 40, y: 20 } });
+  check(has(await labels(), "Show Contracts", "Check all contracts now", "Copy the check"), "right-click on it");
+  await page.unroute("**/api/contracts/check");
+
+  // ── the Commit window ──
+  await fresh();
+  writeFileSync(join(proj, "src/ui/Peek.tsx"), 'export { Ledger } from "../payments/ledger.ts";\n');
+  await page.evaluate(() => (window as any).__pv.getState().setTreeView("diff"));
+  await page.locator('[data-action="scm-commit"]').click();
+  const warn = page.locator("[data-commit-contracts=broken]");
+  await warn.getByText(/PAY-R1/).waitFor();
+  check((await warn.innerText()).includes("PAY-R1"), `the Commit window names the broken line (${(await warn.innerText()).replace(/\n/g, " · ")})`);
+  await page.locator("[data-commit-message]").fill("Peek");
+  await page.waitForFunction(() => !(document.querySelector('[data-action="commit"]') as HTMLButtonElement).disabled, null, { timeout: 5000 });
+  check(true, "and doesn't stop the commit");
+  await shot("10-commit");
+  await warn.click({ button: "right", position: { x: 60, y: 8 } });
+  check((await page.locator('[role="dialog"] [role="menu"]').count()) === 1 && has(await labels(), "Show in Contracts", "Check again", "Copy", "Ask Codex to fix"), "right-click on it, inside the window");
+  await warn.getByRole("button", { name: "Show" }).click();
+  await page.waitForFunction(() => (window as any).__pvContracts.store.getState().picked?.endsWith("#PAY-R1"), null, { timeout: 5000 });
+  check((await page.locator("[data-commit-dialog]").count()) === 0, "Show leaves for the line in Contracts");
   }
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
   check(bad.length === 0, `no 4xx${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);

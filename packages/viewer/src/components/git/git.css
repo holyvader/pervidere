@@ -328,6 +328,13 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-commit__label { font-weight: 500; color: var(--chakra-colors-fg-muted); }
 .pv-commit__message { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); resize: vertical; min-height: 96px; }
 .pv-commit__hooks { display: flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-muted); cursor: pointer; width: fit-content; }
+/* contracts that are broken or not checked, over the buttons */
+.pv-commit__contracts { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 4px 8px; border-radius: 6px; background: var(--chakra-colors-contract-open-subtle); color: var(--chakra-colors-contract-open-fg); }
+.pv-commit__contracts[data-commit-contracts="broken"] { background: var(--chakra-colors-contract-broken-subtle); color: var(--chakra-colors-contract-broken-fg); }
+.pv-commit__contracts[data-commit-contracts="stale"] { background: none; padding: 0; color: var(--chakra-colors-fg-muted); }
+.pv-commit__contracts:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
+.pv-commit__contracts svg { flex-shrink: 0; }
+.pv-commit__contracts-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .pv-commit__foot { display: flex; flex-direction: column; gap: 8px; }
 .pv-commit__status { display: flex; align-items: flex-start; gap: 6px; min-height: 18px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
 .pv-commit__error { color: var(--chakra-colors-fg-error); }

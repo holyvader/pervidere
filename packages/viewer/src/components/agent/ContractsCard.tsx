@@ -114,14 +114,14 @@ function Edit({ e, readOnly }: { e: ContractEdit; readOnly?: boolean }) {
 /** `plain`: without its own frame (a lite bubble is one already). */
 export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; readOnly?: boolean; plain?: boolean }) {
   const title = checkTitle(item);
-  const tone = item.broken.length ? "broken" : item.unrun ? undefined : "held";
+  const tone = item.failed ? "open" : item.broken.length ? "broken" : item.unrun ? undefined : "held";
   return (
     <Box
       role="group"
       aria-label={`Contract check: ${title}`}
       tabIndex={0}
       data-menu=""
-      data-contracts={item.broken.length ? "broken" : item.unrun ? "open" : "held"}
+      data-contracts={item.failed ? "failed" : item.broken.length ? "broken" : item.unrun ? "open" : "held"}
       w="full"
       className="pv-cut pv-cut--lg"
       {...(plain ? {} : { borderWidth: "1px", borderColor: "border", bg: "bg.panel", px: "3", py: "3" })}

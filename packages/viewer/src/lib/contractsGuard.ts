@@ -5,8 +5,8 @@ import { codeShown, useExplorer } from "../store.ts";
 import { type AgentItem, type AgentState, type GuardTurn, guardHooks, localAsks, threadHooks, type TurnGuard, useAgent } from "./agent.ts";
 import { readNdjson } from "./api.ts";
 import { useCodeEditor } from "./codeEditor.ts";
-import { loadContracts, scopesFor } from "./contracts.ts";
-import { affectedLines, briefing, checksOf, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, MAX_ROUNDS, resultsOf, sendBackText, testsToRun } from "./contractsTurn.ts";
+import { loadContracts, scopesFor, useContracts } from "./contracts.ts";
+import { affectedLines, briefing, checksOf, compareChecks, type ContractEdit, type ContractsItem, editsSince, failedCheck, foldersFor, heldTexts, idsIn, MAX_ROUNDS, resultsOf, sendBackText, testsToRun } from "./contractsTurn.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { getJson, showStartedRun } from "./tests.ts";
 
@@ -186,7 +186,7 @@ async function start(t: GuardTurn): Promise<TurnGuard | undefined> {
           t.apply((s) => ({ items: [...s.items, { kind: "note", text: "You stopped it before the contracts were checked." }] }));
           return undefined;
         }
-        t.apply((s) => ({ items: [...s.items, { kind: "note", text: `The contracts couldn't be checked: ${(e as Error).message}` }] }));
+        t.apply((s) => ({ items: [...s.items, failedCheck("after", (e as Error).message)] }));
         return undefined;
       } finally {
         t.apply(() => ({ checking: undefined }));
@@ -194,8 +194,17 @@ async function start(t: GuardTurn): Promise<TurnGuard | undefined> {
     },
   };
 }
-// (a server without the route, a folder it doesn't know: the message goes as before)
-guardHooks.start = (t) => start(t).catch(() => undefined);
+/** The project is known to have no contracts: then there's nothing to miss. */
+const hasNone = (root: string) => {
+  const c = useContracts.getState();
+  return c.root === root && !!c.info && !c.info.folders.length;
+};
+/** A start that fails never holds the message back, but the conversation says the contracts aren't watched. */
+guardHooks.start = (t) =>
+  start(t).catch((e: Error) => {
+    if (!t.signal.aborted && !hasNone(t.key.root)) t.apply((s) => ({ items: [...s.items, failedCheck("before", e.message)] }));
+    return undefined;
+  });
 
 /** A contract the AI changed: from now on the checks use it. */
 export const acceptEdit = (file: string) => useAgent.setState((s: AgentState) => ({ items: patchEdit(s.items, file, { state: "accepted" }) }));

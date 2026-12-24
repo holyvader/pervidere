@@ -16,8 +16,6 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Tests, Coverage, the review and small labels follow Text size, so they're a little bigger on Medium. The bars wrap when their buttons don't fit.
   Themes can set the debugger's colours and Find's highlights. The paused bar follows dark and light.
   A running test shows the app's own loading icon.
-
-## 0.8.30
 - New: Pervidere's contracts also say how it behaves and how it looks (#172)
   Your repository and files, saved keys, updates, menus, colours, text and motion: 35 lines, each with tests behind it.
   Open Pervidere's own project and the Contracts view shows them. Nothing changes in your projects.

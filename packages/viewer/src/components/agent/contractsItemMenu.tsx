@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconCodeDiff, IconContracts, IconCopy, IconOpen, IconUndo } from "@pervidere/design-system/icons";
 import { aiName } from "../../lib/agent.ts";
-import { showContracts, useContracts } from "../../lib/contracts.ts";
+import { checkAll, showContracts, useContracts } from "../../lib/contracts.ts";
 import { acceptEdit, undoEdit } from "../../lib/contractsGuard.ts";
 import { checkAsText, type ContractEdit, type ContractsItem, sendBackText, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
 import { folderName } from "../../lib/contractsView.ts";
@@ -44,6 +44,7 @@ export const editMenu = (e: ContractEdit, readOnly: boolean): MenuEntry[] =>
 export const contractsItemMenu = (it: ContractsItem, readOnly: boolean): MenuEntry[] =>
   groups(
     [item("show", "Show Contracts", () => showContracts(it.broken[0] ? { folder: folderOf(it.broken[0].file) } : undefined), { icon: <IconContracts size={I} /> })],
+    !readOnly && !!it.failed && [item("check-now", "Check all contracts now", () => (showContracts(), void checkAll()), { icon: <IconCheck size={I} /> })],
     [item("copy", "Copy the check", () => copyText(checkAsText(it, aiName()), "the check"), { icon: <IconCopy size={I} /> })],
     !readOnly && it.broken.length > 0 && !it.sent && [item("ask", "Ask Claude to try again", () => askClaudeAbout(sendBackText(it.broken)), { icon: <IconAgent size={I} /> })],
   );

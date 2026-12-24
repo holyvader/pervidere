@@ -1,10 +1,13 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCodeDiff, IconCommit, IconCopy, IconOpen, IconPush, IconRescan, IconViewDiagram } from "@pervidere/design-system/icons";
+import { IconAgent, IconCodeDiff, IconCommit, IconContracts, IconCopy, IconOpen, IconPlay, IconPush, IconRescan, IconViewDiagram } from "@pervidere/design-system/icons";
 import type { GitStatusFile } from "@pervidere/schema";
 import type { ReactNode } from "react";
+import type { CommitContracts } from "../../lib/commitContracts.ts";
+import { askText } from "../../lib/contractsView.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*
  * The Commit dialog's right-click menus (CLAUDE.md: every surface has one), in the standing group
@@ -66,5 +69,16 @@ export function commitFolderMenu(dir: string, paths: string[], o: { tickAll: (on
   return groups(
     [it("tick-these", `Tick these ${n}`, () => o.tickAll(true, paths)), it("untick-these", "Untick these", () => o.tickAll(false, paths))],
     [it("copy-paths", "Copy paths", () => copyText(paths.join("\n"), `${n} paths`), { icon: <IconCopy size={I} /> }), ...(dir ? [it("copy-dir", "Copy folder path", () => copyText(dir, "the folder path"))] : [])],
+  );
+}
+
+/** The line about contracts: see them, test or read them again, copy, have the broken ones fixed. */
+export function commitContractsMenu(c: CommitContracts, a: { show: () => void; run: () => void; again: () => void; running: boolean }): MenuEntry[] {
+  const testable = c.lines.filter((l) => l.line.tests.length);
+  return groups(
+    [it("contracts-show", "Show in Contracts", a.show, { icon: <IconContracts size={I} /> })],
+    [...(testable.length ? [it("contracts-run", "Run their tests", a.run, { icon: <IconPlay size={I} />, disabled: a.running })] : []), it("contracts-again", "Check again", a.again, { icon: <IconRescan size={I} /> })],
+    [it("contracts-copy", "Copy", () => copyText([c.text, ...c.lines.map((l) => `${l.line.id} ${l.line.text}`)].join("\n"), "the text"), { icon: <IconCopy size={I} /> })],
+    c.kind === "broken" && [it("contracts-ask", "Ask Claude to fix", () => askClaudeAbout(c.lines.map(askText).join("\n\n")), { icon: <IconAgent size={I} /> })],
   );
 }

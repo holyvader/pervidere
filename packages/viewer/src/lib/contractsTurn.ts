@@ -50,7 +50,11 @@ export interface ContractsItem {
   /** Test files the turn changed that prove something: worth a look. */
   testFiles?: { file: string; ids: string[] }[];
   edits?: ContractEdit[];
+  /** The check couldn't run: before the turn (the contracts didn't go with the message either) or after it. */
+  failed?: { when: "before" | "after"; why: string };
 }
+/** A check that couldn't run, for the conversation: silence would read as "nothing is broken". */
+export const failedCheck = (when: "before" | "after", why: string): ContractsItem => ({ kind: "contracts", id: crypto.randomUUID(), round: 0, broken: [], earlier: [], rules: 0, tests: 0, open: [], failed: { when, why } });
 
 /** What went with a message: shown under it. */
 export interface SentContracts {
@@ -218,12 +222,14 @@ const some = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const list = (ids: readonly string[]) => (ids.length > 3 ? `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more` : ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : (ids[0] ?? ""));
 /** A check's one line. */
 export function checkTitle(it: ContractsItem): string {
+  if (it.failed) return "Contracts not checked";
   if (it.broken.length) return `${list(it.broken.map((b) => b.id))} broke`;
   if (it.unrun) return it.rules ? "The import rules hold" : "Contracts not checked";
   return it.round > 1 ? "Nothing is broken any more" : "Nothing is broken";
 }
 /** What it looked at, and what it leaves for the person. */
 export function checkNotes(it: ContractsItem, ai: string): string[] {
+  if (it.failed) return [it.failed.when === "before" ? `They couldn't be read, so ${ai} works without them and nothing is checked when it finishes.` : `Nobody knows yet whether ${ai}'s changes keep them.`, `Reason: ${it.failed.why}`];
   const did = [it.rules ? `${some(it.rules, "import rule")} checked` : "", it.tests ? `${some(it.tests, "test")} passed` : ""].filter(Boolean).join(", ");
   return [
     it.sent ? `Sent back to ${ai}, round ${it.round} of ${MAX_ROUNDS}` : it.broken.length ? (it.round > MAX_ROUNDS ? `Still broken after ${MAX_ROUNDS} rounds, so it's yours to look at` : it.round > 1 ? `${ai} changed nothing more, so it's yours to look at` : "") : "",

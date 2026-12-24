@@ -71,9 +71,10 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
             </Button>
           </Flex>
         )}
-        <FormField label="Name">
+        {node.kind === "contracts" && <ContractsStep />}
+        {node.kind !== "contracts" && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
-        </FormField>
+        </FormField>}
         {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} group={group} />}
         {node.kind === "parallel" && <GroupFields node={node} graph={graph} />}
         {node.kind === "script" && <ScriptField node={node} />}
@@ -84,7 +85,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
         {node.kind !== "end" && !group && <Connections graph={graph} node={node} />}
         <Flex gap="2" mt="1">
-          {!group && !isGroup && (
+          {!group && !isGroup && node.kind !== "contracts" && (
             <Button size="xs" variant="outline" disabled={node.kind === "end" || node.kind === "human" || graph.start === node.id} onClick={() => ed.setStart(node.id)}>
               Start here
             </Button>
@@ -108,6 +109,20 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
       </Flex>
     </>
+  );
+}
+
+/** The contracts step has nothing to set: what it does, and where its contracts are. Its connections are the flow's own. */
+function ContractsStep() {
+  return (
+    <Box data-loop-contracts="" fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text color="fg" fontWeight="medium">
+        Do the project's contracts still hold?
+      </Text>
+      <Text mt="1">It checks the import rules, and runs the tests of the lines this flow may have changed, against the contracts from before the flow. A line that was broken already counts only when your task names it.</Text>
+      <Text mt="1.5">The next step is told what broke. When the check can't run, the flow stops.</Text>
+      <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if held" and "if broken".</Text>
+    </Box>
   );
 }
 

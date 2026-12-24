@@ -94,13 +94,13 @@ let c: Awaited<ReturnType<typeof checks>>;
 const card = page.locator("[data-contracts]");
 
 try {
-  if (part === "2") await page.addInitScript((root) => localStorage.setItem("pervidere.contractsRunTests", JSON.stringify({ [root]: true })), proj);
+  if (part === "2" || part === "3") await page.addInitScript((root) => localStorage.setItem("pervidere.contractsRunTests", JSON.stringify({ [root]: true })), proj);
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent && (window as any).__pvContracts?.store.getState().info, null, { timeout: 30_000 });
   await agent("(a) => { a.getState().setMode('edit'); a.getState().setOpen(true); }");
   await page.locator("[data-ai-panel] textarea").waitFor();
 
-  if (part !== "2") {
+  if (part !== "2" && part !== "3") {
   // ── a message with nothing changed ──
   await send("What do the payments do? [[say They charge]]");
   check(prompts[0]!.includes("PAY-11") && prompts[0]!.includes("APP-R1") && !/\bORD-\d+ /.test(prompts[0]!.replace(/order ORD-7|for ORD-7/g, "")), "the message carries payments' contract and the project's rules, not orders'");
@@ -148,7 +148,7 @@ try {
   check(c.length === 2 && !c[1]!.sent, "an answer that changes nothing isn't sent back again");
 
   }
-  if (part !== "1") {
+  if (part !== "1" && part !== "3") {
   // ── the AI edits the contract, and the test ──
   await fresh();
   const RULES = "src/payments/.contracts/rules.md";
@@ -223,6 +223,89 @@ try {
   await page.locator(".pv-lite [data-contracts=broken]").click({ button: "right", position: { x: 40, y: 20 } });
   check(has(await labels(), "Show Contracts", "Copy the check"), "right-click on it there");
 
+  // ── the check can't start ──
+  await fresh();
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+  await page.route("**/api/contracts/check", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "not json" }));
+  await send("Explain the payments once more");
+  check(!prompts[0]!.includes("PAY-11") && (await page.locator("[data-contracts=failed]").getByText("Contracts not checked").count()) === 1, "a check that can't start: the message goes, and the conversation says nobody watches the contracts");
+  await shot("09-not-checked");
+  await page.locator("[data-contracts=failed]").click({ button: "right", position: { x: 40, y: 20 } });
+  check(has(await labels(), "Show Contracts", "Check all contracts now", "Copy the check"), "right-click on it");
+  await page.unroute("**/api/contracts/check");
+
+  // ── the Commit window ──
+  await fresh();
+  writeFileSync(join(proj, "src/ui/Peek.tsx"), 'export { Ledger } from "../payments/ledger.ts";\n');
+  await page.evaluate(() => (window as any).__pv.getState().setTreeView("diff"));
+  await page.locator('[data-action="scm-commit"]').click();
+  const warn = page.locator("[data-commit-contracts=broken]");
+  await warn.getByText(/PAY-R1/).waitFor();
+  check((await warn.innerText()).includes("PAY-R1"), `the Commit window names the broken line (${(await warn.innerText()).replace(/\n/g, " · ")})`);
+  await page.locator("[data-commit-message]").fill("Peek");
+  await page.waitForFunction(() => !(document.querySelector('[data-action="commit"]') as HTMLButtonElement).disabled, null, { timeout: 5000 });
+  check(true, "and doesn't stop the commit");
+  await shot("10-commit");
+  await warn.click({ button: "right", position: { x: 60, y: 8 } });
+  check((await page.locator('[role="dialog"] [role="menu"]').count()) === 1 && has(await labels(), "Show in Contracts", "Check again", "Copy", "Ask Codex to fix"), "right-click on it, inside the window");
+  await warn.getByRole("button", { name: "Show" }).click();
+  await page.waitForFunction(() => (window as any).__pvContracts.store.getState().picked?.endsWith("#PAY-R1"), null, { timeout: 5000 });
+  check((await page.locator("[data-commit-dialog]").count()) === 0, "Show leaves for the line in Contracts");
+  }
+  // ── a flow's contracts step ──
+  if (!part || part === "3") {
+    await fresh();
+    await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+    if (!part) await page.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Claude" });
+    const ai = page.locator("[data-ai-panel]");
+    const lib = ai.getByRole("region", { name: "Agents and skills" });
+    const flows = async () => {
+      if (!(await lib.isVisible().catch(() => false))) await ai.getByRole("button", { name: "Agents & skills" }).click();
+      await lib.getByRole("radio", { name: "Skills" }).click();
+      await lib.getByRole("radio", { name: "Flows" }).click();
+      await ai.getByRole("list", { name: "Flows" }).waitFor();
+    };
+    await flows();
+    await ai.getByRole("button", { name: "New flow" }).click();
+    await ai.getByRole("textbox", { name: "Name" }).fill("mine");
+    await ai.getByRole("combobox", { name: "Start from" }).selectOption({ label: "Developer → contracts" });
+    await ai.getByRole("button", { name: "Create" }).click();
+    const dlg = page.getByRole("dialog", { name: /^Flow: / });
+    await dlg.locator('[role=listitem][data-step="contracts"]').click();
+    const form = dlg.getByRole("form", { name: "Step Contracts" });
+    check((await form.locator("[data-loop-contracts]").isVisible()) && (await form.locator("[data-loop-step-name], textarea").count()) === 0 && (await form.getByRole("button", { name: "Start here" }).count()) === 0, "the contracts step explains itself and has nothing to edit");
+    await shot("11-flow");
+    const inDialog = page.locator('[role="dialog"] [role="menu"]');
+    for (const [where, at] of [["the step on the canvas", dlg.locator('.pv-loop-step[data-kind="contracts"]')], ["its row", dlg.locator('[role=listitem][data-step="contracts"]')]] as const) {
+      await at.click({ button: "right" });
+      await inDialog.waitFor();
+      const l = await labels();
+      check(has(l, "Show", "Copy name", "Remove step") && !has(l, "Edit") && !has(l, "Set as start"), `right-click on ${where} (${l.join(", ")})`);
+    }
+    await dlg.getByRole("button", { name: "Add a contracts step: do the project's contracts still hold?" }).click();
+    check((await dlg.locator('.pv-loop-step[data-kind="contracts"]').count()) === 2, "and the toolbar adds one");
+    await page.keyboard.press("Escape");
+    await dlg.waitFor({ state: "hidden" });
+
+    // the user's own flow around it: broken goes to one step, held to the end
+    const step = (id: string, instructions: string) => ({ id, kind: "agent", label: id, agent: "", instructions, x: 0, y: 0 });
+    const saved = await fetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 4, name: "keep", max: 3, layout: "LR", start: "build", nodes: [step("build", breakIt), { id: "contracts", kind: "contracts", label: "Contracts", x: 240, y: 0 }, step("repair", breakIt.replace("if (false) return running!", "if (running) return running")), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "build", to: "contracts", when: "always" }, { id: "b", from: "contracts", to: "repair", when: "fail" }, { id: "c", from: "contracts", to: "end", when: "pass" }, { id: "d", from: "repair", to: "contracts", when: "always" }] } }) });
+    check(saved.status === 200, `the flow is saved (${saved.status})`);
+    await flows();
+    prompts.length = 0;
+    await ai.getByRole("button", { name: "Run keep" }).click();
+    await ai.locator("textarea").first().fill("Faster payments");
+    await page.keyboard.press("Enter");
+    const running = () => page.evaluate(() => (window as any).__pvLoops.loop.getState().running as boolean);
+    for (let i = 0; i < 25 && !(await running()); i++) await page.waitForTimeout(100);
+    for (let i = 0; i < 400 && (await running()); i++) await page.waitForTimeout(150);
+    // every check of the run (`checks` has the last turn's)
+    c = await agent<typeof c>("(a) => a.getState().items.filter((i) => i.kind === 'contracts')");
+    const loops = await agent<string[]>("(a) => a.getState().items.filter((i) => i.kind === 'loop').map((i) => `${i.step ?? 'end'}: ${i.detail ?? i.phase}`)");
+    check(c.length === 2 && c[0]!.broken.length > 0 && !c[1]!.broken.length && c[1]!.tests > 0, `the step found what broke, then that it holds (${c.map((x) => x.broken.map((b) => b.id).join("+") || "held").join(", ")})`);
+    check(prompts.length === 2 && prompts[1]!.includes('From the previous step, "Contracts" (failed)') && prompts[1]!.includes(c[0]!.broken[0]!.id), "the step on its broken connection was told what to fix");
+    check(loops.at(-1) === "end: Passed after 4 steps", `and the flow passed (${loops.join(" | ")})`);
+    await shot("12-flow-run");
   }
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
   check(bad.length === 0, `no 4xx${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);

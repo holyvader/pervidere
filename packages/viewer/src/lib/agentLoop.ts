@@ -9,6 +9,8 @@ import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { anyRunning, useThreads } from "./threads.ts";
 import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
+import { loadContracts } from "./contracts.ts";
+import { type FlowCheck, flowContracts } from "./contractsGuard.ts";
 import { create } from "zustand";
 
 /*
@@ -409,6 +411,26 @@ export async function runGraph(graph: LoopGraph, task: string) {
     useAgent.setState({ loopAt: undefined });
     return false;
   }
+  // the contracts as they are before anything runs, when a step checks them
+  let contracts: Awaited<ReturnType<typeof flowContracts>>;
+  // Stop flow reaches the check too, until the run ends
+  const halt = new AbortController();
+  const offHalt = useLoop.subscribe((s) => s.stopRequested && halt.abort());
+  if (graph.nodes.some((n) => n.kind === "contracts")) {
+    let why = "this project has no contracts";
+    try {
+      contracts = await flowContracts({ key, text: task, refs: [], onScreen: false, signal: halt.signal, cur: a, apply: (fn) => threadHooks.update(key.root, key.thread, fn) });
+    } catch (e) {
+      why = `the contracts couldn't be read: ${(e as Error).message}`;
+    }
+    if (!contracts || halt.signal.aborted) {
+      offHalt();
+      add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${graph.name}": ${why}` });
+      useLoop.setState({ running: false, stopRequested: false });
+      useAgent.setState({ loopAt: undefined });
+      return false;
+    }
+  }
   const g: LoopGraph = structuredClone(graph);
   const models: Record<string, string> = {};
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
@@ -648,6 +670,16 @@ export async function runGraph(graph: LoopGraph, task: string) {
         r = { kind: "script", code: res.code, stopped: res.stopped || stopped() };
         if (res.code !== 0 && !r.stopped) divider(n, visit, "failed", `failed (exit ${res.code ?? "?"})`);
         prev = { label: n.label, kind: "script", outcome: res.code === 0 ? "passed" : "failed", text: res.log };
+      } else if (n.kind === "contracts") {
+        divider(n, visit, "check", "checking the contracts…");
+        const c = await contracts!.check().catch((e: Error): FlowCheck => ({ state: "unknown", why: e.message }));
+        r = { kind: "contracts", held: c.state === "held", stopped: stopped() };
+        if (c.state === "unknown" && !r.stopped) {
+          add({ kind: "loop", iteration: stepsTaken(g, state), max: g.max, phase: "stopped", detail: `Flow stopped: the contracts couldn't be checked. ${c.why}` });
+          return true;
+        }
+        if (c.state === "broken" && !r.stopped) divider(n, visit, "failed", `${c.ids.join(", ")} broken`);
+        prev = { label: n.label, kind: "contracts", outcome: c.state === "held" ? "passed" : "failed", text: c.state === "broken" ? c.text : "The project's contracts hold." };
       } else if (n.kind === "human") {
         const id = `cp-${Date.now().toString(36)}-${visit}`;
         divider(n, visit, "wait", "waiting for you");
@@ -685,6 +717,7 @@ export async function runGraph(graph: LoopGraph, task: string) {
     if (kept) add({ kind: "note", text: `Its work is kept on branch ${kept}. The other steps' changes are in the project.` });
     return true;
   } finally {
+    offHalt();
     threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
     const stopped = useLoop.getState().stopRequested;
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
@@ -709,8 +742,8 @@ export function useBusyForRoles(): boolean {
 
 /** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
 export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) {
-  await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root)]);
-  const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
+  const [, , info] = await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);
+  const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
   const ed = useLoopEditor.getState();
   if (problems.length) {
     if (ed.open !== root || currentGraph(ed)?.name !== graph.name) ed.openLoop(root, graph, saved, scope);

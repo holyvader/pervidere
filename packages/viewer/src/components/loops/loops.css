@@ -7,6 +7,7 @@
 .pv-loop-step { position: relative; width: 156px; height: 72px; box-sizing: border-box; padding: 8px 10px; background: var(--chakra-colors-card-bg); border: 1px solid var(--chakra-colors-card-border); border-radius: 8px; color: var(--chakra-colors-fg); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
 .pv-loop-step[data-kind="script"] { border-radius: 3px; }
 .pv-loop-step[data-kind="human"] { border-left: 3px solid var(--chakra-colors-diff-changed-solid); }
+.pv-loop-step[data-kind="contracts"] { border-style: double; border-width: 3px; }
 .pv-loop-step[data-kind="end"] { width: 112px; height: 40px; border-radius: 20px; justify-content: center; }
 .react-flow__node:hover .pv-loop-step { border-color: var(--chakra-colors-border-emphasized); background: var(--chakra-colors-card-bg-selected); }
 .react-flow__node.selected .pv-loop-step, .react-flow__node:focus-visible .pv-loop-step { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); background: var(--chakra-colors-card-bg-selected); }

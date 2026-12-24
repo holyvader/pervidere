@@ -173,6 +173,22 @@ function devReviewTest(name: string, scripts: readonly string[]): LoopGraph {
   };
 }
 
+/** The shortest flow around the contracts step: to run as it is, or to build on. */
+function keepContracts(name: string): LoopGraph {
+  return {
+    ...newLoop(name),
+    version: 4,
+    description: "The developer works until the project's contracts hold.",
+    start: "developer",
+    nodes: [agent("developer", "", "Do the task. Keep every line of the project's contracts true; from round 2, fix what the contracts step says is broken, in the code."), { id: "contracts", kind: "contracts", label: "Contracts", x: 0, y: 0 }, END],
+    edges: wire([
+      ["developer", "contracts"],
+      ["contracts", "developer", "fail"],
+      ["contracts", "done", "pass"],
+    ]),
+  };
+}
+
 /** Where the Review MR flow's steps write; its last step's comments.json comes back to the All changes window as drafts. */
 export const REVIEW_MR_HANDOFF = ".handoff/review-mr";
 export const REVIEW_MR_COMMENTS = `${REVIEW_MR_HANDOFF}/comments.json`;
@@ -215,13 +231,14 @@ export function reviewMr(name: string): LoopGraph {
   };
 }
 
-export type TemplateId = "empty" | "idea-pipeline" | "parallel-devs" | "review-loop" | "dev-review-test" | "review-mr";
+export type TemplateId = "empty" | "idea-pipeline" | "parallel-devs" | "review-loop" | "dev-review-test" | "contracts" | "review-mr";
 export const TEMPLATES: { id: TemplateId; label: string; summary: string; make: (name: string, scripts: readonly string[]) => LoopGraph }[] = [
   { id: "empty", label: "Empty", summary: "No steps yet: draw your own.", make: (name) => newLoop(name) },
   { id: "idea-pipeline", label: "Idea pipeline", summary: "12 steps, 2 checkpoints: inventor ↔ idea reviewer, designer, developer ↔ code reviewer, then tester and implementation reviewer in parallel, fix rounds, PR.", make: (n) => arrangeLoop(ideaPipeline(n)) },
   { id: "parallel-devs", label: "Parallel developers", summary: "7 steps: setup, a planner, two developers in parallel, each in its own copy, a resolver if their changes clash, then code review ↔ fix.", make: (n) => arrangeLoop(parallelDevelopers(n)) },
   { id: "review-loop", label: "Review loop", summary: "8 steps: setup, then PM, business and performance reviews in parallel, developer, tester, PM verdict; up to 4 iterations, then a PR.", make: (n) => arrangeLoop(reviewLoop(n)) },
   { id: "review-mr", label: "Review MR", summary: "5 steps: correctness, security and tests reviews of a pull request in parallel, then line comments you post from All changes.", make: (n) => arrangeLoop(reviewMr(n)) },
+  { id: "contracts", label: "Developer → contracts", summary: "2 steps: the developer works until the project's contracts hold.", make: (n) => arrangeLoop(keepContracts(n)) },
   { id: "dev-review-test", label: "Developer → reviewer → tester", summary: "3 steps: the developer, the built-in reviewer and your test script.", make: (n, s) => arrangeLoop(devReviewTest(n, s)) },
 ];
 

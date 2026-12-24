@@ -28,6 +28,7 @@ import { useExplorer, showCode } from "../../store.ts";
 import { diffRowMenu } from "../gitlog/gitLogMenus.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { ChangesCode } from "./ChangesCode.tsx";
+import { CommitContractsLine } from "./CommitContracts.tsx";
 import { type CommitMenuActions, commitFileMenu, commitFolderMenu, commitWindowMenu } from "./commitMenus.tsx";
 import "./git.css";
 
@@ -138,6 +139,7 @@ function CommitWindow() {
             <label className="pv-commit__hooks" title="Run the repository's pre-commit, commit-msg and pre-push hooks (husky, lint-staged…)">
               <input type="checkbox" className="pv-scm__check" checked={s.hooks} onChange={(e) => setHooks(e.target.checked)} /> Run git hooks
             </label>
+            <CommitContractsLine />
             <div className="pv-commit__foot">
               <div className="pv-commit__status" role="status" aria-live="polite" data-commit-status={s.phase}>
                 {busy ? (

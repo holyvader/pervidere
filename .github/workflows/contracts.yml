@@ -1,0 +1,34 @@
+# Holds every pull request against the project's contracts (.contracts folders): the import rules, a
+# proof for every line, and the tests linked to them. Contracts a pull request changes, and tests
+# behind them, are pointed out for a person to agree with. The same locally: bun run contracts
+name: Contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # what the pull request changed, and git tests that read history
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bun run contracts ${BASE:+--base "$BASE"}

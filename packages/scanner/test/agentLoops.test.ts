@@ -224,8 +224,17 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
-    expect(err(save({ ...graph(), version: 4 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 5 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
+  });
+  test("a contracts step: version 4, saved without settings, never the start", () => {
+    const g = graph();
+    const with4 = { ...g, version: 4, nodes: [...g.nodes, { id: "contracts", kind: "contracts", label: "Contracts", script: "rm", x: 0, y: 0 }] };
+    expect(err(save({ ...with4, version: 3 }))).toBe("version: 4 is needed for a contracts step");
+    expect(err(save({ ...with4, start: "contracts" }))).toBe("start: not the contracts step");
+    expect(save(with4).status).toBe(200);
+    expect(list().loops[0]!.graph).toMatchObject({ version: 4 });
+    expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "contracts", kind: "contracts", label: "Contracts", x: 0, y: 0 });
   });
   test("the structural rules: join, group, at most 4 branches, no connection at a branch, no branch start", () => {
     const g = grouped();

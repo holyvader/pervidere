@@ -12,6 +12,7 @@
     "dev": "bun --filter @pervidere/viewer dev",
     "build": "bun --filter @pervidere/viewer build",
     "test": "bun test packages/scanner packages/viewer/test packages/desktop/test",
+    "contracts": "bun packages/scanner/src/contractsCli.ts --skip packages/fixtures",
     "lint": "oxlint",
     "typecheck": "tsc -p packages/schema --noEmit && tsc -p packages/scanner --noEmit && tsc -p packages/design-system --noEmit && tsc -p packages/viewer --noEmit && tsc -p packages/server --noEmit",
     "desktop:dev": "bun --filter @pervidere/desktop dev",

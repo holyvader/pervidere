@@ -7,7 +7,7 @@ import { branchesOf, groupOf, secondLine } from "../../lib/loopGraph.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { stepEntries } from "./loopMenu.tsx";
 
-const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "group" };
+const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "group", contracts: "built in" };
 
 /** The steps as a list (the keyboard path, A10): one tab stop, ↑ / ↓ / Home / End select, Enter goes to the Name field. */
 export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<string, string> }) {

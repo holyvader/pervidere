@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { DEBUG_TONES, FIND_COLORS, FIND_CONTRAST } from "../../design-system/src/statusTones.ts";
 
 // a minimal localStorage and DOM (bun has neither): what the theme modules touch
 const store = new Map<string, string>();
@@ -620,8 +621,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.SHAPE_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS, ...themes.CONTRACT_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts", "Debugger"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.SHAPE_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS, ...themes.CONTRACT_COLOR_KEYS, ...themes.DEBUG_COLOR_KEYS, ...themes.FIND_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");
@@ -775,5 +776,38 @@ describe("Contracts colours", () => {
       expect(color.contrast(tok["contract.open.fg"]!, base.colors.background)).toBeGreaterThanOrEqual(4.5);
       expect(tok["contract.held.solid"]).toBeUndefined();
     }
+  });
+});
+
+describe("Debugger and Find colours", () => {
+  test("optional seeds with a default in every built-in theme, which writes none", () => {
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Debugger").map((f) => f.key)).toEqual([...themes.DEBUG_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Interface").map((f) => f.key)).toEqual(expect.arrayContaining([...themes.FIND_COLOR_KEYS]));
+    for (const base of themes.BUILT_IN_THEMES) {
+      const d = themes.optionalDefaults(base);
+      for (const k of [...themes.DEBUG_COLOR_KEYS, ...themes.FIND_COLOR_KEYS]) expect(d[k]).toMatch(/^#[0-9a-f]{6}$/i);
+      expect({ ...themes.debugTokens(base), ...themes.findTokens(base) }).toEqual({});
+    }
+  });
+
+  test("DS-R1 the debugger's marks show (≥ 3 : 1) and its words read (≥ 4.5 : 1) in every built-in theme; so does the current match", () => {
+    for (const base of themes.BUILT_IN_THEMES) {
+      const t = DEBUG_TONES[base.mode];
+      for (const tone of Object.values(t)) {
+        expect([base.id, color.contrast(color.oklch(...tone.solid), base.colors.background) >= 3]).toEqual([base.id, true]);
+        expect([base.id, color.contrast(color.oklch(...tone.fg), color.oklch(...tone.subtle)) >= 4.5]).toEqual([base.id, true]);
+      }
+    }
+    expect(color.contrast(FIND_CONTRAST, FIND_COLORS.findCurrent)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("a seed writes its tokens; the current match's text is whichever reads", () => {
+    const base = themes.BUILT_IN_THEMES[0]!;
+    const tok = themes.debugTokens({ ...base, colors: { ...base.colors, debugPaused: "#888888" } });
+    expect(tok["debug.paused.solid"]).toBe("#888888");
+    expect(color.contrast(tok["debug.paused.fg"]!, tok["debug.paused.subtle"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(tok["debug.breakpoint.solid"]).toBeUndefined();
+    const find = (findCurrent: string) => themes.findTokens({ colors: { ...base.colors, findCurrent } })["find.current.contrast"];
+    expect([find("#ffee00"), find("#5b1a8c")]).toEqual(["#0e1015", "#ffffff"]);
   });
 });

@@ -77,6 +77,13 @@ export {
   type ContractColorKey,
   contractDefaults,
   contractTokens,
+  DEBUG_COLOR_KEYS,
+  type DebugColorKey,
+  debugDefaults,
+  debugTokens,
+  FIND_COLOR_KEYS,
+  type FindColorKey,
+  findTokens,
   THEME_COLOR_GROUPS,
   type ThemeColorGroup,
   themeFile,
@@ -87,6 +94,7 @@ export {
   type ThemeState,
   useAppThemes,
 } from "./appThemes.ts";
+export { spinnerElement } from "./components/spinnerElement.ts";
 export { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 export { applyStoredDiagramPalette, DIAGRAM_PALETTES, setDiagramPalette, useDiagramPalette, type DiagramPaletteId } from "./diagramPalettes.ts";
 export { dur, EASE, MOTION, motionMs, type MotionKey } from "./motion.ts";

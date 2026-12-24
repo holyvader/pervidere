@@ -1,4 +1,4 @@
-import { type AppTheme, allThemes, codeColors, editorColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange } from "@pervidere/design-system";
+import { type AppTheme, allThemes, codeColors, editorColors, getThemeState, isHex, mix, normalizeHex, onAppThemeChange, optionalDefaults } from "@pervidere/design-system";
 import { useSyncExternalStore } from "react";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
@@ -149,7 +149,7 @@ export function editorVariables(theme: AppTheme): Record<string, string> {
     "--pv-ed-active": mix(c.code, c.text, theme.mode === "dark" ? 0.05 : 0.04),
     "--pv-ed-bracket": mix(c.code, c.text, 0.35),
     // the other occurrences of the word at the caret / the selection
-    "--pv-ed-match": mix(c.code, theme.mode === "dark" ? "#6f8cff" : "#3f5fe0", theme.mode === "dark" ? 0.22 : 0.14),
+    "--pv-ed-match": mix(c.code, c.accent ?? optionalDefaults(theme).accent, theme.mode === "dark" ? 0.22 : 0.14),
     "--pv-ed-keyword": c.keyword,
     "--pv-ed-type": c.type,
     "--pv-ed-name": c.name,

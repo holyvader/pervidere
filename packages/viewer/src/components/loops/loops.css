@@ -23,7 +23,7 @@
 .pv-loop-step__line[data-missing] { color: var(--chakra-colors-diff-removed-fg); }
 .pv-loop-step__excerpt { font-size: 11px; line-height: 16px; color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-loop-step__excerpt[data-empty] { font-style: italic; }
-.pv-loop-step__problem { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--chakra-colors-diff-removed-solid); color: white; font: 700 11px/16px var(--chakra-fonts-body); text-align: center; }
+.pv-loop-step__problem { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--chakra-colors-diff-removed-solid); color: var(--chakra-colors-bg); font: 700 11px/16px var(--chakra-fonts-body); text-align: center; }
 .pv-loop-step__stub { position: absolute; background: var(--chakra-colors-fg-muted); }
 .pv-loop-step__stub[data-dir="LR"] { left: -17px; top: 50%; width: 16px; height: 1.5px; }
 .pv-loop-step__stub[data-dir="TB"] { top: -17px; left: 50%; height: 16px; width: 1.5px; }

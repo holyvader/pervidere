@@ -7,7 +7,7 @@ Commands: `bun install` · `bun run test` · `bun run typecheck` · `bun run lin
 ## Standing rules
 
 - **The app is the IDE.** No "Open in editor" anywhere; everything opens inside the app.
-- **What the app must do and how it looks is in `.contracts/`** (the root, `packages/desktop`, `packages/scanner`, `packages/schema`, `packages/viewer/src` and its `lib`, `packages/design-system/src`). Read the ones above the code you change and keep every line true. A test whose name starts with a line's ID proves it: keep the ID. Exceptions counted in `packages/viewer/test/look.test.ts` only go down.
+- **What the app must do and how it looks is in `.contracts/`** (the root, `packages/desktop`, `packages/scanner`, `packages/schema`, `packages/viewer/src` and its `lib`, `packages/design-system/src`). Read the ones above the code you change and keep every line true. A test whose name starts with a line's ID proves it: keep the ID.
 - **Every UI surface has a right-click menu.** When you add or change anything the user can point at (a row, tab, card, chip, link, list item, tree, canvas, panel, dialog content or empty area), give it a context menu in the same change. Never leave right-click doing nothing or falling through to the browser's menu.
   - An element or file uses the shared element menu (`openElementMenu(e, id)` / `elementMenu`, see the frontend skill's "Context menus"). Anything else uses the design-system `ContextMenu` with the same group order: navigate · the place's own actions · copy and reveal · Ask Claude · destructive last. Shortcut labels come from `keyHint()`.
   - The menu holds the actions the place already offers (buttons, clicks, keys) plus Copy ▸ and Show in ▸ where they make sense.

@@ -1,3 +1,4 @@
+import { Spinner } from "@pervidere/design-system";
 import type { Status } from "../../lib/testsView.ts";
 import "./tests.css";
 
@@ -6,7 +7,7 @@ export function StatusIcon({ status, paused, stale }: { status: Status; paused?:
   const glyph = { passed: "✓", failed: "✗", skipped: "⊘", todo: "◌", notrun: "○", running: "", error: "!" }[status];
   return (
     <span className="pv-tests__st" data-st={status} data-paused={(paused && status === "running") || undefined} data-stale={stale || undefined} title={stale ? "Edited since this run" : undefined} aria-hidden>
-      {status === "running" ? (paused ? "‖" : <span className="pv-tests__spin" />) : glyph}
+      {status === "running" ? (paused ? "‖" : <Spinner size="xs" mono />) : glyph}
     </span>
   );
 }

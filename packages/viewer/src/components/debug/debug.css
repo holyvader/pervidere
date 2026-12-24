@@ -70,8 +70,8 @@
 .pv-dbg__grow { flex: 1; min-width: 0; }
 .pv-dbg__bpsite { flex: 1; }
 .pv-dbg__bpexpr { color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px * var(--pv-text-scale, 1)); }
-.pv-dbg__lpicon { color: #d6409f; flex-shrink: 0; align-self: center; }
-.pv-dbg__check { accent-color: #e5484d; margin: 0 2px 0 6px; flex-shrink: 0; }
+.pv-dbg__lpicon { color: var(--chakra-colors-debug-logpoint-solid); flex-shrink: 0; align-self: center; }
+.pv-dbg__check { accent-color: var(--chakra-colors-debug-breakpoint-solid); margin: 0 2px 0 6px; flex-shrink: 0; }
 .pv-dbg__muted { color: var(--chakra-colors-fg-subtle); }
 .pv-dbg__err { color: var(--chakra-colors-red-fg); overflow: hidden; text-overflow: ellipsis; }
 .pv-dbg__pad { padding: 6px 8px; margin: 0; }
@@ -84,8 +84,8 @@
 .pv-dbg__entry--warn { background: var(--chakra-colors-yellow-subtle); color: var(--chakra-colors-yellow-fg); }
 .pv-dbg__entry--error { background: var(--chakra-colors-red-subtle); color: var(--chakra-colors-red-fg); }
 .pv-dbg__entry--debug { color: var(--chakra-colors-fg-muted); }
-.pv-dbg__entry--lp { box-shadow: inset 2px 0 0 #d6409f; }
-.pv-dbg__lpbadge { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, #d6409f 16%, transparent); color: #c2298a; font: 600 calc(10px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-body); align-self: center; }
+.pv-dbg__entry--lp { box-shadow: inset 2px 0 0 var(--chakra-colors-debug-logpoint-solid); }
+.pv-dbg__lpbadge { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 0 5px; border-radius: 3px; background: var(--chakra-colors-debug-logpoint-subtle); color: var(--chakra-colors-debug-logpoint-fg); font: 600 calc(10px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-body); align-self: center; }
 .pv-dbg__args { display: flex; flex-wrap: wrap; gap: 0 8px; flex: 1; min-width: 0; align-items: baseline; }
 .pv-dbg__str { white-space: pre-wrap; word-break: break-word; }
 /* a formatted message: one run of text (%c styles, %s…) with its values inline */
@@ -112,10 +112,10 @@
 .pv-bpfield__hint { color: var(--chakra-colors-fg-subtle); font-size: calc(10.5px * var(--pv-text-scale, 1)); }
 
 /* The paused bar over the live preview (PreviewView) */
-.pv-pausedbar { position: absolute; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: 6px; background: #fdf2d5; color: #6b4a00; border: 1px solid #f5a623; box-shadow: var(--chakra-shadows-md); font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 500; white-space: nowrap; max-width: calc(100% - 16px); box-sizing: border-box; }
+.pv-pausedbar { position: absolute; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: 6px; background: var(--chakra-colors-debug-paused-subtle); color: var(--chakra-colors-debug-paused-fg); border: 1px solid var(--chakra-colors-debug-paused-solid); box-shadow: var(--chakra-shadows-md); font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 500; white-space: nowrap; max-width: calc(100% - 16px); box-sizing: border-box; }
 .pv-pausedbar__text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-pausedbar > :not(.pv-pausedbar__text) { flex-shrink: 0; }
-.pv-pausedbar button { color: #6b4a00; }
+.pv-pausedbar button { color: var(--chakra-colors-debug-paused-fg); }
 .pv-dbg__verbose { display: inline-flex; align-items: center; gap: 4px; color: var(--chakra-colors-fg-muted); font-size: calc(11px * var(--pv-text-scale, 1)); cursor: pointer; }
 /* the dev server's line (option C): Debug the server / runs with the debugger */
 .pv-dbg__server { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 5px 10px; border-bottom: 1px solid var(--chakra-colors-border-subtle); color: var(--chakra-colors-fg-muted); font-size: calc(11px * var(--pv-text-scale, 1)); }
@@ -125,7 +125,10 @@
 .pv-dbg__btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--chakra-colors-border); border-radius: 4px; background: var(--chakra-colors-bg-panel); color: var(--chakra-colors-fg); padding: 1px 7px; font: inherit; cursor: pointer; }
 .pv-dbg__btn:hover { background: var(--chakra-colors-bg-muted); }
 .pv-dbg__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.pv-dbg__srvbadge { flex-shrink: 0; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, #3e63dd 16%, transparent); color: #3451b2; font: 600 calc(10px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-body); align-self: center; }
+.pv-dbg__srvbadge { flex-shrink: 0; padding: 0 5px; border-radius: 3px; background: var(--chakra-colors-boundary-server-subtle); color: var(--chakra-colors-boundary-server-fg); font: 600 calc(10px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-body); align-self: center; }
 .pv-live__meta-top { display: flex; align-items: center; gap: 8px; min-height: 22px; }
 .pv-live__readonly { margin-top: 4px; padding: 3px 6px; border-left: 2px solid var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
 .pv-live__off { padding: 0 4px 6px; }
+/* the theme editor's Debugger sample */
+.pv-dbg-sample__bp { width: 9px; height: 9px; border-radius: 50%; background: var(--chakra-colors-debug-breakpoint-solid); }
+.pv-dbg-sample__paused { padding: 1px 8px; border-radius: 6px; background: var(--chakra-colors-debug-paused-subtle); color: var(--chakra-colors-debug-paused-fg); border: 1px solid var(--chakra-colors-debug-paused-solid); font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 500; }

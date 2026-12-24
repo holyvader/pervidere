@@ -6,7 +6,7 @@
 .pv-endpoints__title { font-weight: 600; color: var(--chakra-colors-fg); }
 .pv-endpoints__summary { color: var(--chakra-colors-fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-endpoints__fold { flex: 0 0 16px; display: inline-grid; place-items: center; color: var(--chakra-colors-fg-subtle); }
-.pv-endpoints__fold::before { content: ""; border-left: 4px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transition: transform 100ms; }
+.pv-endpoints__fold::before { content: ""; border-left: 4px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transition: transform var(--pv-dur-hover) var(--pv-ease); }
 .pv-endpoints__fold[data-open="true"]::before { transform: rotate(90deg); }
 .pv-endpoints__list { border-top: 1px solid var(--chakra-colors-border-muted); padding: 2px 0 4px; }
 .pv-endpoints__row { display: flex; align-items: center; gap: 8px; min-height: calc(24px * var(--pv-text-scale, 1)); padding: 0 10px 0 4px; cursor: pointer; user-select: none; }

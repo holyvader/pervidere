@@ -96,3 +96,18 @@ export const CONTRACT_TONES: Record<"light" | "dark", Record<ContractTone, { sol
   light: Object.fromEntries(Object.entries(contractHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<ContractTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
   dark: Object.fromEntries(Object.entries(contractHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<ContractTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
 };
+
+/**
+ * The debugger (Code's gutter, the Debug panel, the paused bar): a breakpoint (red 23), a logpoint (pink 346),
+ * where it's paused (amber 73; darker in light themes, where the bright one didn't show). No blue, hue 240–280 is
+ * selection's.
+ */
+export type DebugTone = "breakpoint" | "logpoint" | "paused";
+export const DEBUG_TONES: Record<"light" | "dark", Record<DebugTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
+  light: { breakpoint: { ...previewTone(23, false), solid: [0.626, 0.193, 23] }, logpoint: { ...previewTone(346, false), solid: [0.617, 0.208, 346] }, paused: previewTone(73, false) },
+  dark: { breakpoint: { ...previewTone(23, true), solid: [0.626, 0.193, 23] }, logpoint: { ...previewTone(346, true), solid: [0.617, 0.208, 346] }, paused: { ...previewTone(73, true), solid: [0.784, 0.159, 73] } },
+};
+
+/** Find in a view: every match (yellow, drawn see-through) and the current one (orange, with dark text), in both modes. */
+export const FIND_COLORS = { findMatch: "#facc15", findCurrent: "#f97316" } as const;
+export const FIND_CONTRAST = "#0e1015";

@@ -15,7 +15,7 @@ export function ProgressBar({ value, size = "xs", colorPalette = "component", la
   return (
     <Progress.Root value={value} max={100} size={size} colorPalette={colorPalette} width={width} aria-label={label} striped={value === null} animated={value === null}>
       <Progress.Track rounded="full">
-        <Progress.Range rounded="full" transition="width 0.2s ease-out" />
+        <Progress.Range rounded="full" transition="width var(--pv-dur-panel) var(--pv-ease)" />
       </Progress.Track>
     </Progress.Root>
   );

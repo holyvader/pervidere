@@ -30,12 +30,12 @@ export function RunMark({ run }: { run?: RunView }) {
   if (s === "running") return <Box as="span" w="7px" h="7px" rounded="full" flexShrink={0} bg="diff.added.solid" title="running" />;
   if (s === "stopped")
     return (
-      <Text as="span" fontFamily="mono" fontSize="11px" flexShrink={0} color="fg.subtle" title="stopped">
+      <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color="fg.subtle" title="stopped">
         ■
       </Text>
     );
   return (
-    <Text as="span" fontFamily="mono" fontSize="11px" flexShrink={0} color={s === "exited" ? "diff.added.fg" : "diff.removed.fg"} title={s === "exited" ? "done" : run.summary.signal ? `failed: ended by ${run.summary.signal}` : "failed"}>
+    <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color={s === "exited" ? "diff.added.fg" : "diff.removed.fg"} title={s === "exited" ? "done" : run.summary.signal ? `failed: ended by ${run.summary.signal}` : "failed"}>
       {s === "exited" ? "✓" : "✕"}
     </Text>
   );

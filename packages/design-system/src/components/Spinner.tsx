@@ -1,4 +1,4 @@
-import "./spinner.css";
+import { LINE } from "./spinnerElement.ts";
 
 /** Drawn px by size: `xs` beside text, `sm` in a small area, `md` and `lg` where a whole panel or screen loads. */
 const PX = { xs: 14, sm: 20, md: 28, lg: 48 } as const;
@@ -12,9 +12,6 @@ const FACETS: [name: string, fill: string, d: string][] = [
   ["right", "#00C9A7", "M4 -4 5 -5 5 5 4 4Z"],
   ["return", "#00C9A7", "M-4 4 -3 3 0 6 3 3 4 4 0 8Z"],
 ];
-
-/** The P as one line, from its foot round to where it closes (in a 24 box). */
-const LINE = "M4.55 22V7.7L12 3.4 19.45 7.7V16.3L12 20.6 7.1 17.8";
 
 export interface SpinnerProps {
   size?: keyof typeof PX;

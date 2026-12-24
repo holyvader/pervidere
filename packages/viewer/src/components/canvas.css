@@ -798,3 +798,5 @@ html[data-palette="tinted"] .pv-card:where(:not([data-kind="type"], [data-kind="
   outline-offset: 3px;
   border-radius: 6px;
 }
+/* chips the diagram shares with the panels keep the diagram's fixed size: Text size isn't for it */
+.react-flow__node :is(.pv-cov, .pv-base-letter) { --pv-text-scale: 1; }

@@ -19,7 +19,11 @@ const ON_KEY = "pervidere.notifyWaiting";
 export type NotifyPermission = NotificationPermission | "unsupported";
 const permissionNow = (): NotifyPermission => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
 
-export const useAttention = create<{ on: boolean; permission: NotifyPermission; calls: number }>(() => ({ on: readSetting(ON_KEY, true), permission: permissionNow(), calls: 0 }));
+export const useAttention = create<{ on: boolean; permission: NotifyPermission; calls: number; /** How often a pressed notification asked for the window (the desktop app shows a hidden one). */ raise: number }>(() => ({ on: readSetting(ON_KEY, true), permission: permissionNow(), calls: 0, raise: 0 }));
+const bringForward = () => {
+  window.focus();
+  useAttention.setState((s) => ({ raise: s.raise + 1 }));
+};
 
 /** The setting: in a browser, turning it on asks the browser's permission. */
 export async function setNotifyWaiting(on: boolean): Promise<void> {
@@ -77,7 +81,7 @@ function tell(root: string, thread: string, engine: Conversation["engine"], what
     const note = new Notification(`${nameOf(engine ?? "claude")} is waiting for you`, { body: `${labelOf(root)}${title ? ` · ${title}` : ""}\n${what.text}`, tag: what.id });
     note.onclick = () => {
       note.close();
-      window.focus();
+      bringForward();
       void showThread(root, thread);
     };
     return note;
@@ -95,7 +99,7 @@ export function tellApart(root: string, title: string, text: string, show: () =>
     const note = new Notification(title, { body: `${labelOf(root)}\n${sentence(text)}` });
     note.onclick = () => {
       note.close();
-      window.focus();
+      bringForward();
       void (async () => {
         if (screenKey()?.root !== root) await switchTo(root);
         show();

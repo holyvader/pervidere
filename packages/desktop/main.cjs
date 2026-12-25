@@ -2,13 +2,14 @@
 // built viewer, one Bun executable), waits for it to print its URL and points the window there. The
 // page talks to the sidecar over HTTP like it does to Vite in development — no Node or Electron API
 // is exposed to it (no preload, context isolation and the sandbox on).
-const { app, BrowserWindow, clipboard, dialog, Menu, shell } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, Menu, powerSaveBlocker, shell, Tray } = require("electron");
 const { spawn } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
 const legacy = require("./legacy.cjs");
 const update = require("./update.cjs");
+const background = require("./background.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -18,6 +19,7 @@ const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "
 // the app's built-in plugins (the assistants, Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
+const trayIcon = path.join(app.isPackaged ? res : __dirname, "tray", "trayTemplate.png");
 // projects, snapshots and settings (copied once from the folder of the app's old name: legacy.cjs); the
 // log is what users send when something breaks
 const dataDir = legacy.dataFolder(app.getPath("appData"));
@@ -198,10 +200,14 @@ function createWindow() {
   });
   win.once("ready-to-show", () => win.show());
   watchMenu(win);
+  win.on("close", (e) => closing(win, e));
+  win.on("show", () => stopBackground(win));
   win.webContents.on("context-menu", (_e, params) => nativeContextMenu(win, params));
   // the page asks before going away with unsaved files or running assistants (beforeunload): Electron
   // doesn't show the browser's prompt, so the app asks
   win.webContents.on("will-prevent-unload", (e) => {
+    // quit from the menu bar's icon: the question needs its window
+    if (!win.isVisible()) comeBack(win);
     const { unsaved, assistantRunning } = menuBarState.state ?? {};
     const message = unsaved && assistantRunning ? "Unsaved files and a running assistant" : unsaved ? "There are unsaved files" : assistantRunning ? "An assistant is still working" : "Leave Pervidere?";
     const detail = [
@@ -209,8 +215,9 @@ function createWindow() {
       assistantRunning || !unsaved ? "Closing the app stops running assistant turns. Conversations are kept." : "",
     ].filter(Boolean).join(" ");
     const choice = dialog.showMessageBoxSync(win, { type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, message, detail });
-    if (choice === 0) e.preventDefault();
-    else pendingUpdate = null;
+    if (choice === 0) return e.preventDefault();
+    pendingUpdate = null;
+    leaving = false;
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows
   // scanned projects' content, and any other scheme would hand a URL to another app
@@ -270,6 +277,76 @@ function nativeContextMenu(win, params) {
   }
   if (items.length && items[items.length - 1].type === "separator") items.pop();
   if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+}
+
+// ── flows with the window closed (background.cjs) ───────────────────────────────────────────────
+// Closing the window hides it while a flow is on and you want them to go on: the page keeps running
+// (no throttling, no App Nap), an icon in the menu bar says so. ⌘Q and the icon's Quit really quit.
+
+/** The app is quitting: windows close for good. */
+let leaving = false;
+/** While the window is hidden: the menu bar icon and the App Nap blocker. */
+let inBackground = null;
+/** The question is on screen: another press on the red button doesn't ask twice. */
+let asking = false;
+
+function closing(win, e) {
+  const bg = menuBarState.state?.background;
+  const what = background.onClose({ leaving, updating: !!pendingUpdate, bg });
+  if (what === "close") return;
+  e.preventDefault();
+  if (what === "hide") return goBackground(win);
+  if (asking) return;
+  asking = true;
+  const q = background.question(bg);
+  void dialog
+    .showMessageBox(win, { type: "question", message: q.message, detail: q.detail, buttons: q.buttons, defaultId: 0, cancelId: 2, checkboxLabel: q.checkboxLabel })
+    .then(({ response, checkboxChecked }) => {
+      if (response === 2) return;
+      if (checkboxChecked) runMenuCommand(`background:${response === 0 ? "keep" : "quit"}`);
+      if (response === 0) goBackground(win);
+      else app.quit();
+    })
+    .finally(() => (asking = false));
+}
+
+function goBackground(win) {
+  if (win.isDestroyed()) return;
+  // a full screen window leaves a black screen behind when it's hidden
+  if (win.isFullScreen()) {
+    win.once("leave-full-screen", () => goBackground(win));
+    return win.setFullScreen(false);
+  }
+  win.webContents.setBackgroundThrottling(false);
+  if (!inBackground) {
+    const tray = new Tray(trayIcon);
+    tray.setToolTip("Pervidere");
+    if (process.platform !== "darwin") tray.on("click", () => comeBack(win));
+    inBackground = { tray, awake: powerSaveBlocker.start("prevent-app-suspension") };
+  }
+  drawTray();
+  win.hide();
+}
+function stopBackground(win) {
+  if (!inBackground) return;
+  inBackground.tray.destroy();
+  powerSaveBlocker.stop(inBackground.awake);
+  inBackground = null;
+  if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
+}
+function comeBack(win) {
+  if (win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+function drawTray() {
+  if (!inBackground) return;
+  const items = background.trayTemplate(menuBarState.state?.background).map(({ action, ...it }) => ({
+    ...it,
+    ...(action === "open" ? { click: () => BrowserWindow.getAllWindows()[0] && comeBack(BrowserWindow.getAllWindows()[0]) } : action === "quit" ? { click: () => app.quit() } : {}),
+  }));
+  inBackground.tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
 // ── the menu bar (menu.cjs: the skeleton, the page's state sanitised, the template) ──────────────
@@ -344,8 +421,11 @@ async function pumpMenu(win) {
           if (app.dock) app.dock.bounce("informational");
           else win.flashFrame(true);
         }
+        // a notification pressed with the window hidden
+        if ((state?.background?.raise ?? 0) > (menuBarState.state?.background?.raise ?? 0) && !win.isVisible()) comeBack(win);
         menuBarState.state = state;
         applyMenu();
+        drawTray();
       },
       sleep,
     });
@@ -406,12 +486,18 @@ app.whenReady().then(() => {
   createWindow();
 });
 app.on("window-all-closed", () => app.quit());
+// the Dock icon pressed with the window hidden
+app.on("activate", () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win && !win.isVisible()) comeBack(win);
+});
 app.on("will-quit", () => {
   if (!pendingUpdate) return;
   update.startSwap({ pid: process.pid, app: bundle, updateDir, ...pendingUpdate });
   pendingUpdate = null;
 });
 app.on("before-quit", (e) => {
+  leaving = true;
   if (!sidecar || sidecar.exitCode !== null || app.isQuitting) return;
   // first ask it to stop the package.json scripts it runs (their own process groups), then kill it
   e.preventDefault();

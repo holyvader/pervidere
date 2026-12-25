@@ -184,6 +184,7 @@ const appCommands = (app: ElectronApplication) =>
   });
 
 try {
+  if (process.env.ONLY !== "background")
   // ── F1.11: on the loading page (a refused PERVIDERE_SIDECAR_URL) every app command is disabled ────────
   {
     const app = await launch("http://example.com:80");
@@ -203,6 +204,7 @@ try {
     apps.pop();
   }
 
+  if (process.env.ONLY !== "background")
   // ── review #1: a navigation that starts and is then refused (another site in the window:
   // will-navigate) never commits, so the page and its menu carry on. Its own window: Playwright keeps
   // its waits pending on a page it saw start navigating, so the checks here use evaluate only ──────
@@ -237,6 +239,65 @@ try {
     await app.close();
     apps.pop();
   }
+
+  // ── flows with the window closed (background.cjs): it hides, the flow still runs, Quit quits ─────
+  {
+    mkdirSync(join(appDir, ".claude/loops"), { recursive: true });
+    const flow = { version: 7, name: "tick", max: 5, layout: "LR", start: "s", nodes: [{ id: "s", kind: "event", label: "Schedule", on: "schedule", every: { every: "hours", hours: 1 }, x: 0, y: 0 }, { id: "look", kind: "agent", label: "look", agent: "", instructions: "[[say Still here.]]", x: 220, y: 0 }], edges: [{ id: "c1", from: "s", to: "look", when: "always" }] };
+    writeFileSync(join(appDir, ".claude/loops/tick.json"), JSON.stringify(flow));
+    const app = await launch(sidecar);
+    const page = await app.firstWindow();
+    await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
+    await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? null);
+    const closeWindow = () => app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows()[0]!.close());
+    // the question's answers, one after the other, and what it said
+    await app.evaluate(({ dialog, BrowserWindow }) => {
+      const g = globalThis as unknown as { __asked: string[]; __answers: { response: number; checkboxChecked: boolean }[]; __quits: number };
+      g.__asked = [];
+      g.__answers = [{ response: 2, checkboxChecked: false }, { response: 0, checkboxChecked: true }];
+      (dialog as unknown as { showMessageBox: (w: unknown, o: { detail: string }) => Promise<unknown> }).showMessageBox = async (_w, o) => (g.__asked.push(o.detail), g.__answers.shift());
+      void BrowserWindow;
+    });
+    const asked = () => app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked);
+    await page.getByRole("tab", { name: /^Flows/ }).click();
+    const row = page.locator(".pv-fl-side").getByRole("listitem", { name: "tick" });
+    await row.waitFor({ timeout: 15000 });
+    await row.locator("[data-part=control], label").last().click();
+    await page.getByRole("radio", { name: /^The project folder/ }).check();
+    await page.getByRole("button", { name: "Turn on", exact: true }).click();
+    await Bun.sleep(500);
+    await closeWindow();
+    await until("it asks before closing", async () => (await asked()).length === 1);
+    check((await visible()) === true && (await asked())[0]!.startsWith("1 flow is on in plain-app."), `BG the question says what goes on; Cancel leaves the window (${(await asked())[0]})`);
+    await closeWindow();
+    if (await until("the window hides", async () => (await visible()) === false)) ok("BG Keep Running hides the window, the app stays");
+    // its time comes with the window hidden: as if it was last looked at two hours ago
+    await page.evaluate(() => {
+      const k = "pervidere.flowsTimes";
+      const all = JSON.parse(localStorage.getItem(k)!) as Record<string, { on: number; seen: number }>;
+      localStorage.setItem(k, JSON.stringify(Object.fromEntries(Object.entries(all).map(([id, t]) => [id, { ...t, seen: Date.now() - 2 * 3_600_000 }]))));
+      location.reload();
+    });
+    type Run = { flow: string; state: string };
+    const runs = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("pervidere.flowRuns") ?? "{}") as Record<string, Run[]>).flat());
+    if (await until("the flow runs with the window hidden", async () => (await runs()).some((r) => r.flow === "tick" && r.state === "passed"), 40000)) ok("BG its time came with the window hidden: it ran to its end");
+    check((await visible()) === false, "BG and the window stayed hidden");
+    // the Dock icon, then closing again: no question any more
+    await app.evaluate(({ app }) => void app.emit("activate"));
+    if (await until("the window comes back", visible)) ok("BG the Dock icon brings the window back");
+    await until("the page is back", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    await closeWindow();
+    await until("it hides again", async () => (await visible()) === false);
+    check((await asked()).length === 2, "BG \"Don't ask again\" is kept");
+    // Quit with the window hidden
+    const gone = app.waitForEvent("close", { timeout: 10000 }).then(() => true, () => false);
+    await app.evaluate(({ app }) => void setTimeout(() => app.quit(), 0));
+    check(await gone, "BG Quit ends the app with the window hidden");
+    apps.pop();
+    rmSync(join(appDir, ".claude"), { recursive: true, force: true });
+  }
+  if (process.env.ONLY === "background") throw new Error("done");
 
   // ── the app on the sidecar ───────────────────────────────────────────────────────────────────
   const app = await launch(sidecar);
@@ -455,7 +516,7 @@ try {
   check(await closed, "F6.2 with no tab Ctrl+W closes the window (the app quits)");
   apps.pop();
 } catch (e) {
-  fail(`crashed: ${(e as Error).stack ?? e}`);
+  if ((e as Error).message !== "done") fail(`crashed: ${(e as Error).stack ?? e}`);
 } finally {
   await cleanup();
 }

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.37
+- New: Flows go on with the window closed (#179)
+  Close the window while a flow is on, and Pervidere asks whether to keep your flows running. It then stays in the menu bar.
+  The icon there says what runs and what comes next. Quit ends everything, and flows wait until you open the app again.
+  Settings › Assistants has the choice: ask, keep flows running, or quit.
+
 ## 0.8.36
 - New: Flows run without the chat, and on a schedule (#178)
   A Flows view in the left bar lists your flows and their runs: Run now needs nothing typed, and a run's questions are answered there with a press.

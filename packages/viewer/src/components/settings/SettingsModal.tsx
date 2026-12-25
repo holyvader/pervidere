@@ -39,6 +39,7 @@ import { readSetting, usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
 import { setNotifyWaiting, useAttention } from "../../lib/attention.ts";
+import { type CloseChoice, setCloseChoice, useBackground } from "../../lib/background.ts";
 import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
 import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersion, writeAi } from "../../lib/aiSettings.ts";
 import { screenKey } from "../../lib/threads.ts";
@@ -255,6 +256,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [ticketLinks, setTicketLinks] = useState(() => readSetting(TICKET_LINKS_KEY, ""));
   const changeTicketLinks = (v: string) => (saveTicketLinks(v), setTicketLinks(v));
   const notify = useAttention();
+  const { close: closeChoice, desktop } = useBackground();
   const allowBypass = useAgent((s) => s.allowBypass);
   const aiOn = useAssistants((s) => s.on);
   const guardOn = useGuardSettings((s) => s.on);
@@ -358,6 +360,18 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             switch: { checked: notify.on && notify.permission === "granted", onChange: (on: boolean) => void setNotifyWaiting(on) },
           },
         ]),
+    ...(desktop
+      ? [
+          {
+            id: "close-with-flows",
+            section: "Assistants" as const,
+            label: "When I close the window and a flow is on",
+            hint: "Kept running, Pervidere stays in the menu bar and flows go on. Quit (⌘Q) always ends them",
+            keywords: "flows background close window quit tray menu bar schedule keep running",
+            control: <Select value={closeChoice} onValueChange={(v) => setCloseChoice(v as CloseChoice)} options={[{ value: "ask", label: "Ask me" }, { value: "keep", label: "Keep flows running" }, { value: "quit", label: "Quit" }]} width="180px" size="xs" label="When I close the window and a flow is on" />,
+          },
+        ]
+      : []),
     {
       id: "allow-bypass",
       section: "Assistants",

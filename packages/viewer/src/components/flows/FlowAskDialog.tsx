@@ -49,7 +49,7 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
       onOpenChange={(o) => !o && close()}
       size="md"
       title={on ? `Let ${graph.name} run by itself?` : `Run ${graph.name}`}
-      description={on ? "On this computer, while Pervidere is open with this project." : "In the Flows view, apart from the chat."}
+      description={on ? "On this computer, while Pervidere runs with this project open." : "In the Flows view, apart from the chat."}
       onContextMenu={(e) => {
         e.preventDefault();
         useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: [{ type: "item", value: "copy", label: "Copy the flow's name", onSelect: () => copyText(graph.name, "the name") }], container: (e.target as HTMLElement).closest<HTMLElement>("[role=dialog]") });

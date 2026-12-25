@@ -44,7 +44,7 @@ import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { editorPrefs, useEditorPrefs } from "../../lib/editorPrefs.ts";
-import { codeExtensions, type DiffMark, diffAgainst, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
+import { codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
 import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
@@ -224,7 +224,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     if (!f) {
       // reading it (or it can't be read): an empty page meanwhile
       entry.skey = undefined;
-      if (view.state.doc.length || view.state.facet(EditorState.readOnly) === false) view.setState(EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }));
+      if (view.state.doc.length || view.state.facet(EditorState.readOnly) === false) view.setState(emptyPage());
       return;
     }
     entry.skey = skey;

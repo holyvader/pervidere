@@ -14,6 +14,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 ## 0.8.40
 - Fixed: Closing the app while the live preview stands on a breakpoint no longer hangs it (#182)
   The page is let go first, then the window closes. The same goes for Quit and for the preview's own window.
+- Fixed: No more "Field is not present in this state" when you type and switch files quickly (#182)
 
 ## 0.8.39
 - New: The live preview in a window of its own (#181)

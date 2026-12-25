@@ -500,6 +500,8 @@ async function flowsPart() {
   const state = (s: string) => page.waitForFunction((want) => { const w = window as any; return w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]?.[0]?.state === want; }, s, { timeout: 30000 }).then(() => true, () => false);
   check(await state("passed"), "RUN it ran to its end with nothing typed");
   await main.getByText("All good here.").waitFor({ timeout: 5000 });
+  // the copy goes just after the run's end
+  await main.getByText("It changed nothing, so the copy is gone.").waitFor({ timeout: 10000 }).catch(() => {});
   check((await main.innerText()).includes("It changed nothing, so the copy is gone.") && execFileSync("git", ["branch", "--list", "pervidere/look-*"], { cwd: proj, encoding: "utf8" }) === "", "RUN a copy nothing was changed in is gone");
   check((await chat()) === before && (await strip()) === threads, "RUN neither the conversation nor the thread strip knows of it");
   await shot("flows-passed");
@@ -673,7 +675,9 @@ try {
   await openPanel();
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("edit");
   await newLoop("dev-check");
-  check((await dialog().getByText("No steps").count()) > 0, "F3 an empty loop shows the empty state");
+  check(await dialog().getByRole("textbox", { name: "What should this flow do?" }).isVisible(), "F3 an empty flow asks what it should do");
+  await dialog().getByRole("button", { name: "Start with an empty flow" }).click();
+  check((await dialog().getByText("No steps").count()) > 0, "F3 or shows the empty canvas");
   for (const tip of ["Add an agent step", "Add an agent step", "Add a checkpoint: the flow waits for you", "Add an end step"]) await dialog().getByRole("button", { name: tip }).click();
   const cards = dialog().locator(".react-flow__node");
   await cards.nth(3).waitFor();

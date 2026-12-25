@@ -106,11 +106,7 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
     const old = dbg;
     dbg = next;
     // the page moves to another window: the sidecar hears the old one is gone, and attaches again when asked
-    try {
-      if (old && old.isAttached()) old.detach();
-    } catch {
-      /* its window is gone */
-    }
+    if (old) letGo(old);
     if (heard.has(next)) return;
     heard.add(next);
     next.on("message", (_e, method, params, sessionId) => next === dbg && write(sessionId ? { method, params, sessionId } : { method, params }));
@@ -131,6 +127,10 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
         continue;
       }
       if (typeof m.id !== "number" || typeof m.method !== "string") continue;
+      if (goneDebuggers.has(dbg)) {
+        write({ id: m.id, error: { message: "The preview's window is closing" } });
+        continue;
+      }
       try {
         if (!dbg.isAttached()) dbg.attach("1.3");
       } catch (e) {
@@ -143,6 +143,42 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
       );
     }
   });
+}
+
+/** Debuggers of windows that are closing: not attached again, as the page asks for right after it's let go. */
+const goneDebuggers = new WeakSet();
+/** Detaches a window's debugger: a page it stopped goes on. `closing`: for good. */
+function letGo(dbg, closing = false) {
+  if (closing) goneDebuggers.add(dbg);
+  try {
+    if (dbg.isAttached()) dbg.detach();
+  } catch {
+    /* its window is gone */
+  }
+}
+
+const debugged = (win) => {
+  try {
+    return !!win && !win.isDestroyed() && win.webContents.debugger.isAttached();
+  } catch {
+    return false;
+  }
+};
+/** A window's page let go of the debugger, and running again (each frame answers), or half a second later. */
+async function released(win) {
+  letGo(win.webContents.debugger, true);
+  await Promise.race([Promise.allSettled(win.webContents.mainFrame.framesInSubtree.map((f) => f.executeJavaScript("0"))), sleep(500)]);
+}
+/**
+ * A window destroyed while its page stands on a breakpoint hangs the whole app. So a close first lets
+ * the page go (the app's window: the preview's own window's page too), then comes again. True: it will.
+ */
+function closesLater(win, e) {
+  const held = (win === mainWindow ? [win, previewWin] : [win]).filter(debugged);
+  if (!held.length) return false;
+  e.preventDefault();
+  void Promise.all(held.map(released)).then(() => !win.isDestroyed() && win.close());
+  return true;
 }
 
 /** Points the debugger at the window the live preview is in (bridgeDebugger). */
@@ -251,6 +287,7 @@ function createWindow() {
     if (choice === 0) return e.preventDefault();
     pendingUpdate = null;
     leaving = false;
+    for (const w of [win, previewWin]) if (w && !w.isDestroyed()) goneDebuggers.delete(w.webContents.debugger);
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows
   // scanned projects' content, and any other scheme would hand a URL to another app
@@ -316,6 +353,10 @@ function watchPreviewWindow(win, child) {
     e.preventDefault();
     child.close();
   });
+  // on every way out (its button, Quit, the app bringing it back)
+  child.on("close", (e) => closesLater(child, e));
+  // …and the previewed app's "leave this page?" doesn't keep it open
+  wc.on("will-prevent-unload", (e) => e.preventDefault());
   let timer;
   const keep = () => {
     clearTimeout(timer);
@@ -393,7 +434,7 @@ let asking = false;
 function closing(win, e) {
   const bg = menuBarState.state?.background;
   const what = background.onClose({ leaving, updating: !!pendingUpdate, bg });
-  if (what === "close") return;
+  if (what === "close") return void closesLater(win, e);
   e.preventDefault();
   if (what === "hide") return goBackground(win);
   if (asking) return;

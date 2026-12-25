@@ -94,8 +94,12 @@ async function moveOut(page: Page): Promise<Page> {
   return w;
 }
 
+/** ONLY=quit runs just the closing part. */
+const all = process.env.ONLY !== "quit";
 try {
-  let page = await start();
+  let page: Page;
+  if (all) {
+  page = await start();
   await page.evaluate(([dir, target]) => localStorage.setItem(`pervidere.previewTarget:${dir}`, JSON.stringify(target)), [proj, `http://localhost:${appPort}`]);
   await page.reload();
   await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 });
@@ -237,6 +241,62 @@ try {
   await app!.evaluate(({ BrowserWindow }) => void setTimeout(() => BrowserWindow.getAllWindows().find((b) => !b.webContents.getURL().endsWith("/preview-window.html"))!.close(), 0));
   check(await gone, "PW16 closing the main window closes it too, and the app ends");
   app = undefined;
+  }
+
+  // ── closing the app while the page stands on a breakpoint ends it, wherever the preview is ──
+  // (REPEAT=5 goes round again: the hang this is about came one time in five)
+  const ways = [["in the main window", "close"], ["in its own window", "close"], ["in its own window", "quit"], ["in its own window", "window"]] as const;
+  for (const [where, how] of Array.from({ length: Number(process.env.REPEAT ?? 1) }, () => ways).flat()) {
+    page = await start();
+    // (another port is another origin: what the test wrote there before is gone)
+    await page.evaluate(([dir, target]) => localStorage.setItem(`pervidere.previewTarget:${dir}`, JSON.stringify(target)), [proj, `http://localhost:${appPort}`]);
+    await page.reload();
+    await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 });
+    if (!(await page.locator("iframe.pv-preview__frame").isVisible())) await page.getByRole("button", { name: /^Show the Live preview/ }).click().catch(() => {});
+    const at = where === "in its own window" ? await moveOut(page) : page;
+    const inside = await frameIn(at);
+    // (the breakpoint and Debug are kept: the first render may stop at once)
+    const stopped = () => at.locator(".pv-pausedbar").isVisible();
+    await until("the page draws or stops", async () => (await stopped()) || (await inside.locator("text=12 zł").isVisible({ timeout: 500 })), 20000);
+    await page.keyboard.press("Control+p");
+    await page.locator(".pv-quickopen").waitFor({ timeout: 5000 });
+    await page.keyboard.type("Price.tsx");
+    await Bun.sleep(400);
+    await page.keyboard.press("Enter");
+    await page.locator(".cm-pvBpGutter").first().waitFor({ timeout: 10000 });
+    if (!(await page.locator(".cm-pvBp[data-kind=bp]").count())) {
+      const line = (await page.locator(".cm-lineNumbers .cm-gutterElement").filter({ hasText: /^4$/ }).first().boundingBox())!;
+      const gutter = (await page.locator(".cm-pvBpGutter").first().boundingBox())!;
+      await page.mouse.click(gutter.x + gutter.width / 2, line.y + line.height / 2);
+    }
+    await at.evaluate(() => document.querySelector<HTMLElement>('[aria-label^="Debug:"][aria-pressed="false"]')?.click());
+    await Bun.sleep(2500);
+    // (the first click may only pick the component: Debug with nothing selected turns Inspect on)
+    for (let i = 0; i < 4 && !(await stopped()); i++) {
+      void inside.locator("p").click({ timeout: 1500 }).catch(() => {});
+      await Bun.sleep(1500);
+    }
+    if (!(await until(`the page stops ${where}`, stopped, 15000))) {
+      await shot(page, "not-stopped");
+      break;
+    }
+    if (how === "window") {
+      // its own red button: the preview comes back, and the app goes on
+      await app!.evaluate(({ BrowserWindow }) => void setTimeout(() => BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().endsWith("/preview-window.html"))!.close(), 0));
+      check((await until("the window goes", async () => (await count()) === 1)) && (await until("the preview is back", () => page.locator("iframe.pv-preview__frame").isVisible())), "PW17 closing the preview's window with the page on a breakpoint brings it back");
+      await app!.close();
+      app = undefined;
+      continue;
+    }
+    const pid = app!.process().pid!;
+    const alive = () => { try { return process.kill(pid, 0); } catch { return false; } };
+    const t = Date.now();
+    await app!.evaluate(({ app, BrowserWindow }, how) => void setTimeout(() => (how === "quit" ? app.quit() : BrowserWindow.getAllWindows().find((b) => !b.webContents.getURL().endsWith("/preview-window.html"))!.close()), 0), how);
+    while (alive() && Date.now() - t < 10000) await Bun.sleep(100);
+    check(!alive(), `PW17 ${how === "quit" ? "Quit" : "closing the app"} with the page on a breakpoint ends it, the preview ${where} (${Date.now() - t} ms)`);
+    if (alive()) app!.process().kill("SIGKILL");
+    app = undefined;
+  }
   check(!errors.length, `no errors on either page${errors.length ? `:\n${errors.join("\n")}` : ""}`);
 } catch (e) {
   failures++;

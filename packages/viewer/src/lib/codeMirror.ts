@@ -806,6 +806,12 @@ export function indentExtensions(indent: { tabs: boolean; width: number }): Exte
   return [EditorState.tabSize.of(indent.width), indentUnit.of(indent.tabs ? "\t" : " ".repeat(indent.width))];
 }
 
+/**
+ * What an editor shows until its file is read. With `autocompletion`: the completion's timers outlive a
+ * change of state (the library doesn't clear them) and look for its field in whatever is shown by then.
+ */
+export const emptyPage = () => EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false), autocompletion()] });
+
 /** Every extension of a file's state. */
 export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks, indent: { tabs: boolean; width: number } = { tabs: false, width: 2 }): Extension[] {
   const script = isScriptFile(file);

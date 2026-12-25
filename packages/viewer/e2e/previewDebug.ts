@@ -87,9 +87,10 @@ await waitFor(`${url}api/snapshots`);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 // the preview's page in a process of its own (as in Chrome and Electron; Playwright turns it off), and
-// a debugging port for the server's debugger
-const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--site-per-process", `--remote-debugging-port=${cdpPort}`] });
-const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2 });
+// a debugging port for the server's debugger; a Retina screen of its own, not Playwright's emulated one, which
+// loses the clicks on a page in another process
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--force-device-scale-factor=2", "--window-size=1500,900", "--site-per-process", `--remote-debugging-port=${cdpPort}`] });
+const ctx = await browser.newContext({ viewport: null });
 await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`pervidere.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
 const errors: string[] = [];

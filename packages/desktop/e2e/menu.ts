@@ -438,6 +438,8 @@ try {
   await page.keyboard.press("Escape");
   // a second file, then Back
   await click(app, ["Go", "Go to File…"]);
+  // (typed any sooner, it lands in the editor)
+  await palette.waitFor({ timeout: 5000 });
   await page.keyboard.type("App.tsx");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => document.querySelector(".pv-codev .pv-rtree__tab[aria-selected=true] .pv-codev__tab-name")?.textContent === "App.tsx", null, { timeout: 8000 }).catch(() => fail("App.tsx should open"));

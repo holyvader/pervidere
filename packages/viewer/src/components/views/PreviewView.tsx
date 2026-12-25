@@ -377,7 +377,7 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
     const to = frame.current?.contentWindow;
     if (!proxyOrigin.current || !to) return false;
     // (from the window the frame is in: the page takes messages from that one only)
-    const post = (own as Window & { pvPost?: (to: Window, msg: PreviewToPage, origin: string) => void }).pvPost;
+    const post = (frame.current?.ownerDocument.defaultView as Window & { pvPost?: (to: Window, msg: PreviewToPage, origin: string) => void }).pvPost;
     if (post) post(to, msg, proxyOrigin.current);
     else to.postMessage(msg, proxyOrigin.current);
     return true;

@@ -31,6 +31,13 @@ async function through(proxy: string, path = "/") {
   return { status: res.status, body: await res.text(), location: res.headers.get("location"), cookie: res.headers.get("set-cookie") };
 }
 
+/** Whether this machine has IPv6 at all (a container may not): without it nothing can listen on ::1. */
+const ipv6 = await new Promise<boolean>((ok) => {
+  const s = createServer();
+  s.once("error", () => ok(false));
+  s.listen(0, "::1", () => s.close(() => ok(true)));
+});
+
 describe("preview proxy targets", () => {
   test("addresses: this machine and private networks only", () => {
     expect(["127.0.0.1", "127.1.2.3", "::1", "::ffff:127.0.0.1"].map(devAddress)).toEqual(["loopback", "loopback", "loopback", "loopback"]);
@@ -43,7 +50,7 @@ describe("preview proxy targets", () => {
     expect(await startPreview("http://user@127.0.0.1:80", dir, VIEWER)).toHaveProperty("error");
   });
 
-  test("localhost reaches a dev server listening on ::1 only; redirects and cookies stay with the preview", async () => {
+  test.skipIf(!ipv6)("localhost reaches a dev server listening on ::1 only; redirects and cookies stay with the preview", async () => {
     const s = createServer();
     servers.push(s);
     let port = 0;

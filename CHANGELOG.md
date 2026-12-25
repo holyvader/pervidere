@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.42
+- New: A quick tour of Pervidere, done on your own project
+  Six things to try, each ticked when you do it: find anything, draw a diagram, pick a component on the running page, ask the assistant, contracts and flows.
+  Offered once on a first start. Any time: Help › Tour of Pervidere, or the Command Palette.
+  Skip a step or the whole tour whenever you like; it runs nothing by itself.
+
 ## 0.8.41
 - Better: The app's own tests pass in any time zone and on a machine without IPv6 (#183)
   Nothing changes in the app itself.

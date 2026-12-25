@@ -6,6 +6,7 @@ import { type AgentItem, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { useAssistants } from "../src/lib/assistants.ts";
 import { EVENT_GROUPS, EVENT_KINDS, EVENT_MS, EVENTS, type FlowEvent, gitEvents, hostEvents, hostSeen, watchEvents } from "../src/lib/flowEvents.ts";
+import { useFlowRuns } from "../src/lib/flowRuns.ts";
 import { flowId, flowSaved, startEvent, startFlowTriggers, turnFlowOff, turnFlowOn, useFlowTriggers } from "../src/lib/flowTriggers.ts";
 import { currentGraph, useLoopEditor, whensOf } from "../src/lib/loopEditor.ts";
 import { useLoopFiles } from "../src/lib/loopFiles.ts";
@@ -118,7 +119,9 @@ const until = async (f: () => boolean, ms = 9000) => {
   return f();
 };
 const commit = (n: number) => (state = { ...state, head: [mv(n, `commit: c${n}`), ...state.head] });
-const items = () => threadHooks.get(ROOT, "main").items;
+let made = 0;
+/** The conversation of the last run outside the chat, or Main's. */
+const items = () => threadHooks.get(ROOT, made ? `run${made}` : "main").items;
 const ended = () => items().some((it) => it.kind === "loop" && !it.step && (it as Extract<AgentItem, { kind: "loop" }>).phase === "passed");
 
 describe("events in a run", () => {
@@ -126,12 +129,14 @@ describe("events in a run", () => {
     EVENT_MS.git = 20;
     state = git([mv(1, "commit: old")]);
     sent = [];
+    made = 0;
+    useFlowRuns.setState({ runs: {}, place: {} });
     working = undefined;
     threadHooks.key = () => ({ root: ROOT, thread: "main" });
     threadHooks.update(ROOT, "main", () => ({ items: [], running: false, changed: [], sessionId: "mine" }));
     useLoop.setState({ running: false, stopRequested: false });
     useAssistants.setState({ on: ["claude"] });
-    globalThis.fetch = (async (u: string) => (u.startsWith("/api/git/moves") ? new Response(JSON.stringify(state)) : new Response("{}", { status: 404 }))) as unknown as typeof fetch;
+    globalThis.fetch = (async (u: string) => (u.startsWith("/api/git/moves") ? new Response(JSON.stringify(state)) : u === "/api/threads" ? new Response(JSON.stringify({ id: `run${++made}`, rootDir: ROOT, title: "notes", createdAt: "", isolated: false, flow: true })) : new Response("{}", { status: 404 }))) as unknown as typeof fetch;
     useAgent.setState({ send: async (text: string) => (sent.push(text), await working?.(), { ok: true, stopped: false, lastText: "done", sessionId: "flow" }) } as never);
   });
   afterEach(() => {
@@ -196,13 +201,13 @@ describe("events in a run", () => {
     expect(await until(ended)).toBe(true);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain("This flow started by itself. 1 commit on feature:");
-    // your conversation goes on in its own session
-    expect(threadHooks.get(ROOT, "main").sessionId).toBe("mine");
+    // in a conversation of its own: yours isn't touched
+    expect(threadHooks.get(ROOT, "main")).toMatchObject({ sessionId: "mine", items: [] });
     await new Promise((r) => setTimeout(r, 1600));
     expect(sent).toHaveLength(1);
     stop();
   });
-  test("IDE-14 it waits until the conversation is free, and a file changed outside the app turns it off", async () => {
+  test("IDE-14 in the project folder it waits until nobody works there, and a file changed outside the app turns it off", async () => {
     const stop = await follow(true);
     threadHooks.update(ROOT, "main", () => ({ running: true }));
     commit(2);
@@ -219,7 +224,7 @@ describe("events in a run", () => {
     await flowSaved(ROOT, { ...g, max: 7 }, "user", "project");
     expect(Object.keys(useFlowTriggers.getState().on)).toEqual([flowId(ROOT, "user", "notes")]);
     expect(startEvent(g)).toBe("commit");
-    await flowSaved(ROOT, { ...g, start: "a" }, "user");
+    await flowSaved(ROOT, { ...g, start: "a", nodes: g.nodes.slice(1), edges: g.edges.slice(1) }, "user");
     expect(useFlowTriggers.getState().on).toEqual({});
     turnFlowOff(ROOT, "user", "notes");
   });

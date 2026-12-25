@@ -34,11 +34,11 @@ export const findingMenu = (b: TurnFinding): MenuEntry[] =>
     [item("ask-finding", "Ask Claude to fix", () => askClaudeAbout(sendBackText([b])), { icon: <IconAgent size={I} /> })],
   );
 
-export const editMenu = (e: ContractEdit, readOnly: boolean): MenuEntry[] =>
+export const editMenu = (e: ContractEdit, id: string, readOnly: boolean): MenuEntry[] =>
   groups(
     [item("show-edit", e.before === null ? "Open the contract" : "Show the change", () => showEdit(e), { icon: <IconCodeDiff size={I} /> })],
     [pathCopySubmenu(e.file)],
-    e.state === "waiting" && !readOnly && [item("accept", "Accept", () => acceptEdit(e.file), { icon: <IconCheck size={I} /> }), item("undo", e.before === null ? "Delete it" : "Put it back", () => void undoEdit(e), { icon: <IconUndo size={I} /> })],
+    e.state === "waiting" && !readOnly && [item("accept", "Accept", () => acceptEdit(e.file, id), { icon: <IconCheck size={I} /> }), item("undo", e.before === null ? "Delete it" : "Put it back", () => void undoEdit(e, id), { icon: <IconUndo size={I} /> })],
   );
 
 export const contractsItemMenu = (it: ContractsItem, readOnly: boolean): MenuEntry[] =>

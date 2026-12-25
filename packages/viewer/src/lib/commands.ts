@@ -5,6 +5,8 @@ import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
 import { checkAll, showContracts, useContracts } from "./contracts.ts";
+import { runNow, showFlows } from "./flowRuns.ts";
+import { useLoopFiles } from "./loopFiles.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
@@ -104,6 +106,14 @@ export function contractsCommands(): Command[] {
     { id: "contracts.show", label: "Contracts: Show", run: () => showContracts() },
     ...(useContracts.getState().info?.folders.length ? [{ id: "contracts.checkAll", label: "Contracts: Check all", run: () => (showContracts(), void checkAll()) }] : []),
   ];
+}
+
+/** Flows: … (the view, and each flow of the project run now). */
+export function flowsCommands(): Command[] {
+  const root = useExplorer.getState().snapshot?.rootDir;
+  if (!root) return [];
+  const { loops, root: of } = useLoopFiles.getState();
+  return [{ id: "flows.show", label: "Flows: Show", run: () => showFlows() }, ...(of === root ? (loops ?? []) : []).flatMap((l) => ("graph" in l ? [{ id: `flows.run:${l.scope}:${l.name}`, label: `Flows: Run ${l.name} now`, run: () => void runNow(root, l.graph, l.scope ?? "project", l.graph) }] : []))];
 }
 
 /** "Coverage: Keep this run as a baseline…": the shown run, while it isn't kept yet. */
@@ -322,6 +332,7 @@ export function listCommands(): Command[] {
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
     ...testsCommands(),
     ...contractsCommands(),
+    ...flowsCommands(),
     ...coverageCommands(),
     ...debugCommands(),
     // ⌃⇧G flips between the project and a comparison when there's one (lib/workspace.ts)

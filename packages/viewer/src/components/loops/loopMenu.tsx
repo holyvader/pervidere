@@ -39,7 +39,7 @@ export function stepEntries(id: string): MenuEntry[] {
   const inGroup = !!groupOf(g, id);
   return groups(
     [
-      { type: "item", value: "edit", label: isFixed(n) ? "Show" : "Edit", onSelect: () => (ed.select(id), ed.setPane("step"), focusName()) },
+      { type: "item", value: "edit", label: isFixed(n) && !(n.kind === "event" && n.every) ? "Show" : "Edit", onSelect: () => (ed.select(id), ed.setPane("step"), focusName()) },
       ...(!inGroup && n.kind !== "end" && n.kind !== "contracts" ? [{ type: "item" as const, value: "start", label: "Set as start", disabled: g.start === id, onSelect: () => ed.setStart(id) }] : []),
       ...(n.kind === "parallel" ? [{ type: "item" as const, value: "branch", label: "Add branch", icon: <IconPlus size={I} />, onSelect: () => void ed.addBranch(id) }] : []),
     ],

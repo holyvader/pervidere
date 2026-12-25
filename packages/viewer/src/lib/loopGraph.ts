@@ -1,6 +1,7 @@
 import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS, whenWord } from "./flowEvents.ts";
-import type { FlowEventKind, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import { scheduleWords } from "./flowSchedule.ts";
+import { type FlowEventKind, flowStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*
@@ -363,6 +364,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
       else if (count > GROUP_MAX) err(`At most ${GROUP_MAX} steps run in parallel.`, n.id);
     }
     if (n.kind === "event" && outOf(g, n.id).some((e) => e.when !== "always")) err("An event has no result: use one connection, always.", n.id);
+    if (n.kind === "event" && n.on === "schedule" && g.edges.some((e) => e.to === n.id)) err("A schedule only starts a flow: nothing can lead to it.", n.id);
     if (n.kind === "contracts" && ctx.contracts === false) err("This project has no contracts yet: a folder gets one in the Contracts view.", n.id);
     if (n.kind === "script") {
       if (!n.script || n.script.length > 200 || CONTROL.test(n.script)) err("Script: one line, up to 200 characters.", n.id);
@@ -392,7 +394,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
   if (g.nodes.length > NODES_MAX) err(`At most ${NODES_MAX} steps.`);
   if (g.edges.length > EDGES_MAX) err(`At most ${EDGES_MAX} connections.`);
   if (start) {
-    const reached = new Set([start.id]);
+    const reached = new Set([start.id, ...flowStarts(g).map((n) => n.id)]);
     for (let grew = true; grew; ) {
       grew = false;
       for (const e of g.edges)
@@ -478,10 +480,12 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
 export const newLoop = (name: string): LoopGraph => ({ version: 1, name, max: 5, layout: "LR", start: "", nodes: [], edges: [] });
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
+/** The steps marked as a start: the one a run by hand begins with, and each that starts the flow by itself. */
+export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
 /** The version a graph is saved as: 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 | 5 | 6 => (g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -497,7 +501,7 @@ export function secondLine(n: LoopNode, model?: string): string {
   if (n.kind === "script") return n.script;
   if (n.kind === "human") return "Waits for you";
   if (n.kind === "contracts") return "Do they still hold?";
-  if (n.kind === "event") return EVENTS[n.on].when;
+  if (n.kind === "event") return n.every ? scheduleWords(n.every) : EVENTS[n.on].when;
   if (n.kind === "action") return ACTIONS[n.do].second;
   if (n.kind === "parallel") return "Parallel group";
   return "End";
@@ -511,7 +515,7 @@ export function edgeAria(g: LoopGraph, e: LoopEdge): string {
 /** A step's accessible name: `Step developer, role developer, start. Goes to reviewer always.` */
 export function nodeAria(g: LoopGraph, n: LoopNode): string {
   const goes = outOf(g, n.id).map((e) => `${nodeOf(g, e.to)?.label ?? e.to} ${n.kind === "human" ? (e.when === "pass" ? "when approved" : e.when === "fail" ? "when changes are asked" : "always") : whenWords(n.kind, e.when)}`);
-  const start = g.start === n.id ? ", start" : "";
+  const start = g.start === n.id || flowStarts(g).some((s) => s.id === n.id) ? ", start" : "";
   if (n.kind === "parallel") {
     const bs = branchesOf(g, n.id);
     const join = !asksVerdict(g, n.id) ? "Waits for all." : n.join === "any" ? "One approval is enough." : "All must approve.";
@@ -521,7 +525,7 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
   }
   const grp = groupOf(g, n.id);
   if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
-  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${whenWord(n.on)}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
+  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${n.every ? scheduleWords(n.every).toLowerCase() : whenWord(n.on)}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }
 
@@ -531,7 +535,7 @@ export function armedChip(g: LoopGraph, mode: string): string {
   const pauses = g.nodes.filter((n) => n.kind === "human").length;
   const sizes = [...new Set(g.nodes.filter((n) => n.kind === "parallel").map((n) => branchesOf(g, n.id).length))];
   const par = sizes.length === 1 ? [`${sizes[0]} in parallel`] : sizes.length > 1 ? [`up to ${Math.max(...sizes)} in parallel`] : [];
-  return [`Flow: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(g.nodes.some((n) => n.kind === "contracts") ? ["checks the contracts"] : []), ...g.nodes.flatMap((n) => (n.kind === "event" && n.id !== g.start ? [`waits: ${n.label}`] : n.kind === "action" ? [`does: ${n.label}`] : [])), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
+  return [`Flow: ${g.name}`, plural(stepsOf(g), "step"), `max ${g.max}`, ...par, ...(mode === "ask" || mode === "plan" ? ["edits accepted"] : []), ...(scripts.length ? [`runs ${scripts.join(", ")}`] : []), ...(g.nodes.some((n) => n.kind === "contracts") ? ["checks the contracts"] : []), ...g.nodes.flatMap((n) => (n.kind === "event" && !flowStarts(g).includes(n) ? [`waits: ${n.label}`] : n.kind === "action" ? [`does: ${n.label}`] : [])), ...(pauses ? [`pauses for you ×${pauses}`] : []), ...(g.handoff ? [`files in ${g.handoff}`] : [])].join(" · ");
 }
 
 /** The Library's Loops row chips: steps (the server's count) and checkpoints, when any. */

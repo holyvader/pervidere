@@ -1,4 +1,4 @@
-import { IconAgent, IconBranch, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconError, IconIssues, IconMerge, IconParallel, IconPullRequest, IconPush, IconScripts, IconTests, IconTicket, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconBranch, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconError, IconIssues, IconMerge, IconParallel, IconPullRequest, IconPush, IconSchedule, IconScripts, IconTests, IconTicket, IconWarning } from "@pervidere/design-system/icons";
 import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
@@ -8,13 +8,13 @@ import { isFixed, secondLine } from "../../lib/loopGraph.ts";
 export type StepFlowNode = Node<{ step: LoopNode; model?: string; missing?: boolean; problem?: string; start: boolean; layout: "LR" | "TB"; /** A parallel step: no handles, one access word (D5). */ branch?: boolean }, "step">;
 
 const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel, contracts: IconContracts };
-const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge, ciFailed: IconWarning, feedback: IconComment, reviewAsked: IconIssues, mainMoved: IconBranch, testsFailed: IconTests, contractBroken: IconContracts, appError: IconError, ticket: IconTicket };
+const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge, ciFailed: IconWarning, feedback: IconComment, reviewAsked: IconIssues, mainMoved: IconBranch, testsFailed: IconTests, contractBroken: IconContracts, appError: IconError, ticket: IconTicket, schedule: IconSchedule };
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch } = data;
   const Icon = step.kind === "event" ? EVENT_ICONS[step.on] : step.kind === "action" ? EVENT_ICONS[step.do] : ICONS[step.kind];
   const lr = layout === "LR";
-  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : isFixed(step) ? "Built in" : undefined;
+  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : step.kind === "event" && step.every ? "Starts the flow" : isFixed(step) ? "Built in" : undefined;
   const line2 = step.kind === "agent" && missing ? `missing role: ${step.agent}` : step.kind === "script" && missing ? `missing script: ${step.script}` : secondLine(step, data.model);
   return (
     <div className="pv-loop-step" data-kind={step.kind}>

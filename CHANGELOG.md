@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.36
+- New: Flows run without the chat, and on a schedule (#178)
+  A Flows view in the left bar lists your flows and their runs: Run now needs nothing typed, and a run's questions are answered there with a press.
+  "When… › On a schedule" starts a flow every few hours, every day, on weekdays or every week; one flow can have several starts.
+  You choose where each flow works: its own copy of the project, whose changes you take or leave after the run, or the project folder.
+
 ## 0.8.35
 - New: Flows that react to your PRs, tests, contracts, the running app and tickets (#177)
   "When…" in the flow editor has eight more events: CI failed, feedback on your PR or MR, a review asked of you, new commits on main,

@@ -205,6 +205,6 @@ describe("layout and words (F1.11)", () => {
     expect(nodeAria(g, g.nodes[2]!)).toBe("Step r1, role Default, in parallel group reviews, read only.");
     expect(armedChip(g, "edit")).toBe("Flow: t · 4 steps · max 5 · 3 in parallel");
     expect(loopVersion(g)).toBe(2);
-    expect(loopVersion({ nodes: [agent("a")] })).toBe(1);
+    expect(loopVersion({ nodes: [agent("a")], edges: [], start: "a" })).toBe(1);
   });
 });

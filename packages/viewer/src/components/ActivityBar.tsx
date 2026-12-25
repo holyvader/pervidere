@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Flex, textPx } from "@pervidere/design-system";
-import { IconContracts, IconDiff, IconFiles, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
+import { IconContracts, IconDiff, IconFiles, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
@@ -15,6 +15,8 @@ import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";
 import { useContractViews } from "../lib/contracts.ts";
+import { showFlows } from "../lib/flowRuns.ts";
+import { useRuns } from "./flows/useFlows.ts";
 import { useTests } from "../lib/tests.ts";
 import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
 import { viewDropProps } from "./containers/viewDrop.ts";
@@ -100,6 +102,7 @@ export function ActivityBar() {
             />
           )}
           <Item label={contractsBroken ? `Contracts, ${contractsBroken} broken` : "Contracts"} active={space === "contracts"} icon={<IconContracts />} badge={contractsBroken || undefined} badgeTone="contract" onClick={() => pickSideView("contracts", true)} />
+          <FlowsItem active={space === "flows"} />
           {pluginItems.some((it) => it.decl.tabs || here.has(treeViewOf(it.key))) && <Box w="16px" h="1px" bg="border" my="2" />}
           {pluginItems.filter((it) => it.decl.tabs || here.has(treeViewOf(it.key))).map((it) => {
             const tv = treeViewOf(it.key);
@@ -123,6 +126,13 @@ export function ActivityBar() {
       <Item label={`Settings (${MOD},)`} active={settingsOpen} icon={<IconSettings />} onClick={() => useExplorer.getState().setSettingsOpen(!settingsOpen)} />
     </Flex>
   );
+}
+
+/** Flows: the badge says a run waits for you, or a dot that one goes on. */
+function FlowsItem({ active }: { active: boolean }) {
+  const { runs, waiting } = useRuns();
+  const running = runs.some((r) => r.state === "running");
+  return <Item label={waiting.size ? "Flows, one needs you" : running ? "Flows, one is running" : "Flows"} active={active} icon={<IconFlows />} badge={waiting.size || (running ? true : undefined)} badgeTone={waiting.size ? undefined : "run"} onClick={() => (active ? pickSideView("flows", true) : showFlows())} />;
 }
 
 function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail" | "contract"; onClick: () => void; view?: string }) {

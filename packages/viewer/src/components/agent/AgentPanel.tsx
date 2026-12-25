@@ -474,6 +474,12 @@ function LaneItems({ items, who, linkOf, readOnly }: { items: AgentItem[]; who: 
   });
 }
 
+/** What an assistant did in one step of a flow's run (the Flows view). `link`: its files are the project's, so they open. */
+export function StepItems({ items, link }: { items: AgentItem[]; link: boolean }) {
+  const live = useLinkOf();
+  return <LaneItems items={items} who="" linkOf={link ? live : undefined} />;
+}
+
 const TOOL_ICONS: Record<string, ReactNode> = {
   Bash: <IconScripts size={13} />,
   Read: <IconFile size={13} />,

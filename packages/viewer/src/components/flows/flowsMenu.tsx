@@ -1,0 +1,63 @@
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCodeDiff, IconCopy, IconFlows, IconOpen, IconPlay, IconStop, IconTrash } from "@pervidere/design-system/icons";
+import type { LibraryScope, LoopGraph } from "@pervidere/schema";
+import { scopeFolder } from "../../lib/agentLibrary.ts";
+import { armLoop, stopLoop } from "../../lib/agentLoop.ts";
+import { openAllChanges } from "../../lib/compareDialog.ts";
+import { finishRun, type FlowRun, flowId, runNow, askPlace, showFlows, talkAbout } from "../../lib/flowRuns.ts";
+import { startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
+import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { openWorkspace } from "../../lib/threads.ts";
+import { copyText, groups, I } from "../menus/elementMenu.tsx";
+
+/** The right-click menus of the Flows view: a flow, a run. */
+
+export const isOn = (root: string, scope: LibraryScope, name: string) => !!useFlowTriggers.getState().on[flowId(root, scope, name)];
+/** On: asks where it works and says what that means; off: at once. */
+export function flipFlow(root: string, graph: LoopGraph, scope: LibraryScope) {
+  if (isOn(root, scope, graph.name)) turnFlowOff(root, scope, graph.name);
+  else askPlace({ root, graph, scope, on: true });
+}
+export const editFlow = (root: string, graph: LoopGraph, scope: LibraryScope) => useLoopEditor.getState().openLoop(root, graph, graph, scope);
+
+export const flowEntries = (root: string, graph: LoopGraph, scope: LibraryScope, remove?: () => void): MenuEntry[] =>
+  groups(
+    [
+      { type: "item", value: "open", label: "Open in the flow editor", icon: <IconOpen size={I} />, onSelect: () => editFlow(root, graph, scope) },
+      { type: "item", value: "run", label: "Run now", icon: <IconPlay size={I} />, onSelect: () => void runNow(root, graph, scope, graph) },
+      { type: "item", value: "run-with", label: "Run with a message…", onSelect: () => void armLoop(root, graph, graph, scope) },
+      ...(startEvent(graph) ? [{ type: "item" as const, value: "on", label: isOn(root, scope, graph.name) ? "Turn off" : "Turn on…", onSelect: () => flipFlow(root, graph, scope) }] : []),
+    ],
+    [
+      { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(graph.name, "the name") },
+      { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(scope)}/loops/${graph.name}.json`, "the path") },
+    ],
+    remove && [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={I} />, onSelect: remove }],
+  );
+
+/** `graph`: the run's flow, while it's still there. */
+export const runEntries = (root: string, r: FlowRun, graph: LoopGraph | undefined, discard?: () => void): MenuEntry[] => {
+  const waiting = r.changes === "waiting" && r.state !== "running";
+  return groups(
+    [
+      { type: "item", value: "show", label: "Show the run", icon: <IconFlows size={I} />, onSelect: () => showFlows(r.id) },
+      ...(graph ? [{ type: "item" as const, value: "open", label: "Open its flow", icon: <IconOpen size={I} />, onSelect: () => editFlow(root, graph, r.scope) }] : []),
+      ...(r.state === "running" ? [{ type: "item" as const, value: "stop", label: "Stop", icon: <IconStop size={I} />, onSelect: () => void stopLoop() }] : graph ? [{ type: "item" as const, value: "again", label: "Run now", icon: <IconPlay size={I} />, onSelect: () => void runNow(root, graph, r.scope, graph) }] : []),
+    ],
+    reviewEntries(root, r),
+    waiting && [
+      { type: "item", value: "take", label: "Take its changes", onSelect: () => void finishRun(root, r, "apply") },
+      { type: "item", value: "keep", label: "Keep them as a branch", onSelect: () => void finishRun(root, r, "keep") },
+      ...(discard ? [{ type: "item" as const, value: "discard", label: "Discard them…", onSelect: discard }] : []),
+    ],
+    [{ type: "item", value: "copy", label: "Copy how it went", icon: <IconCopy size={I} />, onSelect: () => copyText([r.flow, r.why, r.state, r.detail].filter(Boolean).join("\n"), "how it went") }],
+    r.state !== "running" && [{ type: "item", value: "ask", label: "Ask Claude about it", icon: <IconAgent size={I} />, onSelect: () => talkAbout(root, r) }],
+  );
+};
+/** Where its changes are looked at: its own copy as a project of its own, or the project's changes. */
+export const reviewEntries = (root: string, r: FlowRun): MenuEntry[] =>
+  r.where === "copy"
+    ? r.changes === "waiting" || r.state === "running"
+      ? [{ type: "item", value: "copy-open", label: "Open its copy", icon: <IconCodeDiff size={I} />, onSelect: () => void openWorkspace(root, r.id) }]
+      : []
+    : [{ type: "item", value: "review", label: "Review the project's changes", icon: <IconCodeDiff size={I} />, onSelect: openAllChanges }];

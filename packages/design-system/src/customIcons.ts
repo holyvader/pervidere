@@ -35,3 +35,13 @@ export const IconRenderTree = createLucideIcon({
   name: "render-tree",
   node: [...TAG, ["path", { d: "m8 14 4 3.5 4-3.5", key: "c1" }], ["path", { d: "m8 19 4 3.5 4-3.5", key: "c2" }]],
 });
+
+/** The Flows view: something that runs, again and again. */
+export const IconFlows = createLucideIcon({
+  name: "flows",
+  node: [
+    ["path", { d: "M20.25 12a8.25 8.25 0 1 1-2.4-5.85", key: "turn" }],
+    ["path", { d: "M18.3 2.4v4.2h-4.2", key: "head" }],
+    ["path", { d: "m10.2 8.85 4.8 3.15-4.8 3.15z", key: "play" }],
+  ],
+});

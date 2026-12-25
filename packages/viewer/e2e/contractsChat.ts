@@ -332,7 +332,8 @@ try {
     await flows();
     const guard = ai.getByRole("listitem", { name: "watchdog" });
     await guard.locator("input[type=checkbox]").click({ force: true });
-    await guard.getByRole("button", { name: "Turn on", exact: true }).click();
+    await page.getByRole("radio", { name: /^The project folder/ }).check();
+    await page.getByRole("button", { name: "Turn on", exact: true }).click();
     await page.waitForTimeout(1500);
     prompts.length = 0;
     writeFileSync(join(proj, "src/orders/shortcut.ts"), 'export { PaymentService } from "../payments/payment-service.ts";\n');

@@ -3,7 +3,7 @@ import { IconWarning } from "@pervidere/design-system/icons";
 import type { LoopGraph } from "@pervidere/schema";
 import { useMemo, useRef } from "react";
 import { stepRows, useLoopEditor } from "../../lib/loopEditor.ts";
-import { branchesOf, groupOf, secondLine } from "../../lib/loopGraph.ts";
+import { branchesOf, groupOf, secondLine, startIds } from "../../lib/loopGraph.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { stepEntries } from "./loopMenu.tsx";
 
@@ -14,6 +14,7 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
   const selected = useLoopEditor((s) => s.selected);
   const box = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => stepRows(graph), [graph]);
+  const starts = startIds(graph);
   const current = rows.findIndex((n) => n.id === selected);
   const go = (i: number) => {
     const n = rows[Math.max(0, Math.min(rows.length - 1, i))];
@@ -52,7 +53,7 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
           onContextMenu={(e) => (useLoopEditor.getState().select(n.id), openMenu(e, () => stepEntries(n.id), n.label))}
           tabIndex={i === Math.max(0, current) ? 0 : -1}
           aria-current={n.id === selected ? "true" : undefined}
-          aria-label={`${n.label}, ${grp ? `step in parallel group ${grp.label}` : KIND[n.kind]}${graph.start === n.id ? ", start" : ""}${problems.has(n.id) ? `, problem: ${problems.get(n.id)}` : ""}`}
+          aria-label={`${n.label}, ${grp ? `step in parallel group ${grp.label}` : KIND[n.kind]}${starts.has(n.id) ? ", start" : ""}${problems.has(n.id) ? `, problem: ${problems.get(n.id)}` : ""}`}
           aria-expanded={n.kind === "parallel" ? true : undefined}
           align="center"
           gap="2"
@@ -73,7 +74,7 @@ export function StepList({ graph, problems }: { graph: LoopGraph; problems: Map<
               {KIND[n.kind]} · {n.kind === "parallel" ? `${branchesOf(graph, n.id).length} in parallel` : secondLine(n)}
             </Text>
           </Text>
-          {graph.start === n.id && <Text fontSize={textPx(10.5)} color="fg.muted">Start</Text>}
+          {starts.has(n.id) && <Text fontSize={textPx(10.5)} color="fg.muted">Start</Text>}
           {problems.has(n.id) && <IconWarning size={12} color="var(--chakra-colors-diff-removed-fg)" />}
         </Flex>
         );

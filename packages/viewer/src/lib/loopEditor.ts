@@ -1,6 +1,7 @@
-import type { FlowActionKind, FlowEventKind, LibraryScope, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import { type FlowActionKind, type FlowEventKind, flowStarts, type LibraryScope, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS } from "./flowEvents.ts";
+import { DEFAULT_SCHEDULE } from "./flowSchedule.ts";
 import { create } from "zustand";
 import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
@@ -57,7 +58,7 @@ interface LoopEditorState {
   removeStep: (id: string) => boolean;
   setStart: (id: string) => void;
   patchStep: (id: string, patch: Partial<LoopNode>) => void;
-  patchLoop: (patch: Partial<Pick<LoopGraph, "description" | "max" | "handoff">>) => void;
+  patchLoop: (patch: Partial<Pick<LoopGraph, "description" | "max" | "handoff" | "limit">>) => void;
   move: (id: string, x: number, y: number) => void;
   arrange: () => void;
   setLayout: (layout: "LR" | "TB") => void;
@@ -177,8 +178,19 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const branch = (bid: string): LoopNode => ({ id: bid, kind: "agent", label: bid, agent: "", instructions: "", readOnly: true, group: id!, x: 0, y: 0 });
           return placeBranches({ ...g, nodes: [...g.nodes, { ...base, kind, join: "all" }, branch(a), branch(b)] });
         }
-        const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label } : act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
+        const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label, ...(on === "schedule" ? { every: DEFAULT_SCHEDULE } : {}) } : act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
         const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script" || on || act) ? id : g.start;
+        const first = g.nodes.find((n) => n.id === g.start);
+        if (on === "schedule" && first) {
+          // it can only start the flow: beside the start, leading where that one leads (or to it)
+          const goes = first.kind === "event" ? g.edges.find((e) => e.from === first.id)?.to : first.id;
+          const taken = new Set(flowStarts(g).map((n) => (g.layout === "LR" ? n.y : n.x)));
+          let off = g.layout === "LR" ? first.y : first.x;
+          while (taken.has(off) || off === (g.layout === "LR" ? first.y : first.x)) off += g.layout === "LR" ? CELL.h : CELL.w;
+          const back = first.kind === "event" ? 0 : g.layout === "LR" ? CELL.w : CELL.h;
+          const placed = { ...node, ...(g.layout === "LR" ? { x: first.x - back, y: back ? first.y : off } : { x: back ? first.x : off, y: first.y - back }) };
+          return { ...g, start: first.kind === "event" ? g.start : node.id, nodes: [...g.nodes, placed], edges: goes && !isBranch(g, goes) ? [...g.edges, { id: freeId(g, "c"), from: node.id, to: goes, when: "always" as const }] : g.edges };
+        }
         return { ...g, start, nodes: [...g.nodes, node] };
       });
       if (id) set({ selected: id, pane: "step" });

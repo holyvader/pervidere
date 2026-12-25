@@ -1,0 +1,104 @@
+import { Button, Flex, Modal, Text } from "@pervidere/design-system";
+import type { LoopGraph } from "@pervidere/schema";
+import { useState } from "react";
+import { flowId, type FlowPlace, runNow, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
+import { PLACES, startsWords } from "../../lib/flowRunView.ts";
+import { timeWords } from "../../lib/flowSchedule.ts";
+import { nextOf, turnFlowOn } from "../../lib/flowTriggers.ts";
+import { copyText } from "../menus/elementMenu.tsx";
+import { useMenuHost } from "../../lib/menuHost.ts";
+import "./flows.css";
+
+/**
+ * Asked before a flow runs outside the chat for the first time, and each time one is turned on: where it
+ * works. Nothing is picked for you.
+ */
+export function FlowAskDialog() {
+  const asking = useFlowRuns((s) => s.asking);
+  if (!asking) return null;
+  return <Ask key={`${flowId(asking.root, asking.scope, asking.graph.name)} ${asking.on ? 1 : 0}`} {...asking} />;
+}
+
+function facts(g: LoopGraph, on: boolean): [string, string][] {
+  const scripts = [...new Set(g.nodes.flatMap((n) => (n.kind === "script" ? [n.script] : [])))];
+  const asks = [g.nodes.some((n) => n.kind === "action" && n.do === "push") && "pushing", g.nodes.some((n) => n.kind === "action" && n.do === "request") && "opening a PR / MR", g.nodes.some((n) => n.kind === "human") && "its checkpoints"].filter(Boolean) as string[];
+  const next = on ? nextOf(g) : undefined;
+  return [
+    ...(on ? [["Starts", startsWords(g)] as [string, string]] : []),
+    ...(next ? [["First run", timeWords(next)] as [string, string]] : []),
+    ...(scripts.length ? [["Runs scripts", scripts.join(", ")] as [string, string]] : []),
+    ["Asks you before", [...asks, "running commands you haven't allowed"].join(", ")],
+    ...(on ? [["Tells you when", "it needs an answer or fails"] as [string, string]] : []),
+  ];
+}
+
+function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope: "project" | "user"; on?: true }) {
+  const id = flowId(root, scope, graph.name);
+  const [place, pick] = useState<FlowPlace | undefined>(() => useFlowRuns.getState().place[id]);
+  const close = () => useFlowRuns.setState({ asking: undefined });
+  const go = async () => {
+    if (!place) return;
+    close();
+    if (on) return turnFlowOn(root, scope, graph, place);
+    setPlace(id, place);
+    return runNow(root, graph, scope, graph);
+  };
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && close()}
+      size="md"
+      title={on ? `Let ${graph.name} run by itself?` : `Run ${graph.name}`}
+      description={on ? "On this computer, while Pervidere is open with this project." : "In the Flows view, apart from the chat."}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: [{ type: "item", value: "copy", label: "Copy the flow's name", onSelect: () => copyText(graph.name, "the name") }], container: (e.target as HTMLElement).closest<HTMLElement>("[role=dialog]") });
+      }}
+      footer={
+        <Flex gap="2" align="center" w="full" justify="flex-end">
+          {!place && (
+            <Text flex="1" color="fg.muted">
+              Choose where it works first.
+            </Text>
+          )}
+          <Button size="sm" variant="outline" onClick={close}>
+            Cancel
+          </Button>
+          <Button size="sm" colorPalette="accent" disabled={!place} onClick={() => void go()}>
+            {on ? "Turn on" : "Run"}
+          </Button>
+        </Flex>
+      }
+    >
+      <div className="pv-fl-ask" data-flow-ask={on ? "on" : "run"}>
+        <dl>
+          {facts(graph, !!on).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <PlaceChoice value={place} onChange={pick} />
+        <p className="pv-fl__quiet">Claude's edits are accepted without asking.{on ? " It turns off after 3 failed runs in a row, or when its file changes outside the app." : ""}</p>
+      </div>
+    </Modal>
+  );
+}
+
+export function PlaceChoice({ value, onChange }: { value: FlowPlace | undefined; onChange: (p: FlowPlace) => void }) {
+  return (
+    <fieldset className="pv-fl-place">
+      <legend>Where should it work?</legend>
+      {PLACES.map((p) => (
+        <label key={p.value} data-picked={value === p.value || undefined}>
+          <input type="radio" name="flow-place" checked={value === p.value} onChange={() => onChange(p.value)} />
+          <span>
+            <b>{p.label}</b>
+            <span>{p.text}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}

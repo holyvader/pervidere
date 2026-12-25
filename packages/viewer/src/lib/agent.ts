@@ -76,6 +76,8 @@ export const threadHooks = {
     const root = useExplorer.getState().snapshot?.rootDir;
     return root ? { root, thread: "main" } : undefined;
   },
+  /** The conversation holding an item (a flow's run is on screen in its own view): the one in the panel first. */
+  of: (_id: string): { root: string; thread: string } | undefined => threadHooks.key(),
   update: (_root: string, _thread: string, fn: (c: AgentState) => Partial<AgentState>) => useAgent.setState(fn),
   get: (_root: string, _thread: string): AgentState => useAgent.getState(),
   /** A turn ended (the thread's tab may become "done, not seen yet"). */

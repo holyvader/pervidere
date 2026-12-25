@@ -83,11 +83,11 @@ function Finding({ b }: { b: TurnFinding }) {
 }
 
 /** A contract the AI changed: accepted, or put back. */
-function Edit({ e, readOnly }: { e: ContractEdit; readOnly?: boolean }) {
+function Edit({ e, item, readOnly }: { e: ContractEdit; item: string; readOnly?: boolean }) {
   const what = e.before === null ? "wrote a new contract" : e.after === null ? "deleted a contract" : "changed a contract";
   const waiting = e.state === "waiting" && !readOnly;
   return (
-    <Box data-contract-edit={e.state} borderTopWidth="1px" borderColor="border.muted" pt="2.5" px="2" onContextMenu={(ev) => openMenu(ev, () => editMenu(e, !!readOnly), e.file)}>
+    <Box data-contract-edit={e.state} borderTopWidth="1px" borderColor="border.muted" pt="2.5" px="2" onContextMenu={(ev) => openMenu(ev, () => editMenu(e, item, !!readOnly), e.file)}>
       <Text css={{ overflowWrap: "anywhere" }}>
         {aiName()} {what}:{" "}
         <chakra.button type="button" data-menu="" fontFamily="mono" fontSize={textPx(12.5)} textDecoration="underline" textUnderlineOffset="2px" rounded="l1" textAlign="left" _focusVisible={FOCUS} onClick={() => showEdit(e)}>
@@ -99,10 +99,10 @@ function Edit({ e, readOnly }: { e: ContractEdit; readOnly?: boolean }) {
       </Text>
       {waiting && (
         <Flex gap="2" mt="2" wrap="wrap">
-          <Button size="xs" px="3.5" variant="subtle" onClick={() => acceptEdit(e.file)}>
+          <Button size="xs" px="3.5" variant="subtle" onClick={() => acceptEdit(e.file, item)}>
             Accept
           </Button>
-          <Button size="xs" px="3.5" variant="ghost" onClick={() => void undoEdit(e)}>
+          <Button size="xs" px="3.5" variant="ghost" onClick={() => void undoEdit(e, item)}>
             {e.before === null ? "Delete it" : "Put it back"}
           </Button>
         </Flex>
@@ -158,7 +158,7 @@ export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; 
         ))}
       </Box>
       {item.edits?.map((e) => (
-        <Edit key={e.file} e={e} readOnly={readOnly} />
+        <Edit item={item.id} key={e.file} e={e} readOnly={readOnly} />
       ))}
     </Box>
   );

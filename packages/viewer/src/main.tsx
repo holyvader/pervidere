@@ -41,7 +41,7 @@ void import("./lib/plugins.ts").then((m) => {
 // VITE_PERVIDERE_HANDLE=1 at build time: the same handle in a production build, for profiling it (e2e/zoomProfile.ts).
 if (import.meta.env.DEV || import.meta.env.VITE_PERVIDERE_HANDLE) (window as unknown as { __pv: typeof useExplorer }).__pv = useExplorer;
 // the loop editor, the conversation and the loop runner, for the loop e2e's assertions only
-if (import.meta.env.DEV) void Promise.all([import("./lib/loopEditor.ts"), import("./lib/agent.ts"), import("./lib/agentLoop.ts"), import("./lib/flowEvents.ts")]).then(([e, a, l, f]) => ((window as unknown as Record<string, unknown>).__pvLoops = { editor: e.useLoopEditor, agent: a.useAgent, loop: l.useLoop, eventMs: f.EVENT_MS }));
+if (import.meta.env.DEV) void Promise.all([import("./lib/loopEditor.ts"), import("./lib/agent.ts"), import("./lib/agentLoop.ts"), import("./lib/flowEvents.ts"), import("./lib/flowRuns.ts"), import("./lib/flowTriggers.ts"), import("./lib/threads.ts")]).then(([e, a, l, f, r, tr, th]) => ((window as unknown as Record<string, unknown>).__pvLoops = { editor: e.useLoopEditor, agent: a.useAgent, loop: l.useLoop, eventMs: f.EVENT_MS, runs: r.useFlowRuns, triggers: tr.useFlowTriggers, conv: th.convOf }));
 // (tests: a file of the project in the Code view, `__pvCode.openCode({ file, line, col })`; Code to the side, `__pvCode.openCodeToSide()`)
 if (import.meta.env.DEV) void import("./lib/codeEditor.ts").then((m) => ((window as unknown as { __pvCode: { openCode: typeof m.openCode; openCodeToSide: typeof m.openCodeToSide } }).__pvCode = { openCode: m.openCode, openCodeToSide: m.openCodeToSide }));
 // (tests: a status bar warning, `__pvWarn({ key, title, detail, file, source })`)

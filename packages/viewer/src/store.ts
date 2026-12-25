@@ -85,9 +85,9 @@ export interface ScanState {
   reason?: "outdated";
 }
 
-export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | "contracts" | "git" | `plugin:${string}` | "details" | "claude";
+export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | "contracts" | "flows" | "git" | `plugin:${string}` | "details" | "claude";
 /** A side view that brings a workspace over the main area: the Tests workspace, the Git workspace (GT1), or a plugin's `tabs` view. */
-export type SpaceView = "tests" | "contracts" | "git" | `plugin:${string}`;
+export type SpaceView = "tests" | "contracts" | "flows" | "git" | `plugin:${string}`;
 /** The workspace over the main area (design §18; Tests: D11): a `tabs` plugin view or Tests, and what to go back to. */
 export interface PluginSpace {
   /** `tests`, or `plugin:<pluginId>/<viewId>` */
@@ -96,7 +96,7 @@ export interface PluginSpace {
 }
 export const isPluginTreeView = (v: TreeView): v is `plugin:${string}` => v.startsWith("plugin:");
 /** A side view with a workspace of its own (A5: Tests is one, though it isn't a plugin's). */
-export const isSpaceView = (v: TreeView): v is SpaceView => v === "tests" || v === "contracts" || v === "git" || isPluginTreeView(v);
+export const isSpaceView = (v: TreeView): v is SpaceView => v === "tests" || v === "contracts" || v === "flows" || v === "git" || isPluginTreeView(v);
 /** What fills the middle: the diagram, or one entry point's render tree — as a stack (an icicle) or as a tree. */
 export type ViewMode = "diagram" | "calls" | "tree" | "code" | "preview";
 /** The views of an entry point's render tree: they share its places (Back / Forward, the details kept with each). */

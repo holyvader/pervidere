@@ -1,12 +1,15 @@
 import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
-import type { FlowActionKind, FlowEventKind, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import { type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
+import { flowId, type FlowPlace, LIMIT_DEFAULT, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
+import { capital, DAYS, nextRuns, SCHEDULE_HOURS, timeWords } from "../../lib/flowSchedule.ts";
+import { PLACES } from "../../lib/flowRunView.ts";
 import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
 import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -74,7 +77,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
         {node.kind === "contracts" && <ContractsStep />}
         {node.kind === "action" && <ActionStep kind={node.do} />}
-        {node.kind === "event" && <EventStep on={node.on} start={graph.start === node.id} />}
+        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
         {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>}
@@ -143,6 +146,67 @@ function EventStep({ on, start }: { on: FlowEventKind; start: boolean }) {
   );
 }
 
+const REPEATS: { value: FlowSchedule["every"]; label: string }[] = [
+  { value: "hours", label: "Every few hours" },
+  { value: "day", label: "Every day" },
+  { value: "weekdays", label: "Weekdays" },
+  { value: "week", label: "Every week" },
+];
+function withoutMissed(s: FlowSchedule): FlowSchedule {
+  const rest = { ...s };
+  delete rest.missed;
+  return rest;
+}
+/** A schedule: the one built-in step with something to set. */
+function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
+  const [now] = useState(() => new Date());
+  const missed = s.missed ? { missed: s.missed } : {};
+  const at = s.every === "hours" ? "09:00" : s.at;
+  const put = (every: FlowSchedule) => useLoopEditor.getState().patchStep(id, { every } as Partial<LoopNode>);
+  const repeat = (v: FlowSchedule["every"]) => put(v === "hours" ? { every: v, hours: 1, ...missed } : v === "week" ? { every: v, day: 1, at, ...missed } : { every: v, at, ...missed });
+  return (
+    <Flex direction="column" gap="2.5" data-loop-event="schedule">
+      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+        {EVENTS.schedule.about} Turn the flow on in Flows and it runs at these times, by this computer's clock.
+      </Text>
+      <FormField label="Repeats">
+        <Select size="sm" label="Repeats" value={s.every} onValueChange={(v) => repeat(v as FlowSchedule["every"])} options={REPEATS} />
+      </FormField>
+      {s.every === "hours" ? (
+        <FormField label="Every">
+          <Select size="sm" label="Every" value={String(s.hours)} onValueChange={(v) => put({ ...s, hours: Number(v) as 1 })} options={SCHEDULE_HOURS.map((h) => ({ value: String(h), label: h === 1 ? "hour" : `${h} hours` }))} />
+        </FormField>
+      ) : (
+        <Flex gap="2">
+          {s.every === "week" && (
+            <Box flex="1">
+              <FormField label="Day">
+                <Select size="sm" label="Day" value={String(s.day)} onValueChange={(v) => put({ ...s, day: Number(v) })} options={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ value: String(d), label: DAYS[d]! }))} />
+              </FormField>
+            </Box>
+          )}
+          <Box flex="1">
+            <FormField label="At">
+              <Input size="sm" type="time" aria-label="At" value={s.at} onChange={(e) => /^\d\d:\d\d$/.test(e.target.value) && put({ ...s, at: e.target.value })} />
+            </FormField>
+          </Box>
+        </Flex>
+      )}
+      <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(20)} data-next-runs="">
+        <Text fontWeight="medium">Next runs</Text>
+        {nextRuns(s, now, 3).map((d) => (
+          <Text key={d.getTime()} color="fg.muted">
+            {capital(timeWords(d, now))}
+          </Text>
+        ))}
+      </Box>
+      <FormField label="If Pervidere was closed then">
+        <Select size="sm" label="If Pervidere was closed then" value={s.missed ?? "run"} onValueChange={(v) => put(v === "skip" ? { ...s, missed: "skip" } : withoutMissed(s))} options={[{ value: "run", label: "Run once when it opens" }, { value: "skip", label: "Skip that run" }]} />
+      </FormField>
+    </Flex>
+  );
+}
+
 /** An action: what the app does, and when it asks. */
 function ActionStep({ kind }: { kind: FlowActionKind }) {
   return (
@@ -153,6 +217,20 @@ function ActionStep({ kind }: { kind: FlowActionKind }) {
       <Text mt="1">{ACTIONS[kind].about}</Text>
       <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if done", and "if not" for when it couldn't or you said no. The next step is told which, and why.</Text>
     </Box>
+  );
+}
+
+/** Where it works outside the chat: a choice of yours on this computer, not part of the file. */
+function PlaceField({ graph }: { graph: LoopGraph }) {
+  const root = useLoopEditor((s) => s.open);
+  const scope = useLoopEditor((s) => (s.current ? s.drafts[s.current]?.savedScope ?? s.drafts[s.current]?.scope : undefined));
+  const id = root && flowId(root, scope, graph.name);
+  const place = useFlowRuns((s) => (id ? s.place[id] : undefined));
+  if (!id) return null;
+  return (
+    <FormField label="Works in" hint={PLACES.find((p) => p.value === place)?.text ?? "Asked when you run it in the Flows view, or turn it on."}>
+      <Select size="sm" label="Works in" value={place ?? ""} onValueChange={(v) => setPlace(id, (v || undefined) as FlowPlace | undefined)} options={[{ value: "", label: "Not chosen yet" }, ...PLACES.map(({ value, label }) => ({ value, label }))]} />
+    </FormField>
   );
 }
 
@@ -168,6 +246,10 @@ function LoopForm({ graph }: { graph: LoopGraph }) {
         </FormField>
         <FormField label="Rounds per step" hint="How many times one step may run in a run.">
           <Select size="sm" label="Rounds per step" value={String(graph.max)} onValueChange={(v) => ed.patchLoop({ max: Number(v) })} options={ROUNDS} />
+        </FormField>
+        <PlaceField graph={graph} />
+        <FormField label="Stop a run after" hint="Of work in the Flows view: waiting for you or for something to happen doesn't count.">
+          <Select size="sm" label="Stop a run after" value={String(graph.limit ?? LIMIT_DEFAULT)} onValueChange={(v) => ed.patchLoop({ limit: Number(v) === LIMIT_DEFAULT ? undefined : Number(v) })} options={[...new Set([10, 30, 60, 120, 240, graph.limit ?? LIMIT_DEFAULT])].sort((a, b) => a - b).map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : m % 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours` }))} />
         </FormField>
         <FormField label="Handoff folder" hint="Steps write their files here. Empty: none.">
           <Input size="sm" fontFamily="mono" placeholder={`.handoff/${graph.name}`} value={graph.handoff ?? ""} onChange={(e) => ed.patchLoop({ handoff: e.target.value.trim() || undefined })} />

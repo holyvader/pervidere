@@ -17,3 +17,8 @@ IDE-13 a flow's contracts step can't be edited: a broken line never counts as he
 IDE-14 a flow runs by itself only after you turn it on on this computer; not once its file changed outside the app, and never because of what a flow did
 IDE-15 a flow never pushes or opens a pull / merge request without your yes, nor commits a file its own steps didn't change without it
 IDE-16 what other people write (a comment, a ticket, a log) reaches a flow quoted or fenced, never as its instructions
+IDE-17 a flow can run with nothing typed in the chat, and what it does and asks shows in the Flows view, not in your conversation
+IDE-18 where a flow works, its own copy or the project folder, is always your choice: nothing is picked for you
+IDE-19 a run outside the chat stops after its time of work; waiting for you or for something to happen doesn't count
+IDE-20 a schedule runs a flow once for each time that comes, and at most once for all the times the app was closed
+IDE-21 a flow that failed three times in a row, started by itself, is turned off

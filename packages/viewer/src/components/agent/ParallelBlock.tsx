@@ -239,7 +239,7 @@ function FinishCard({ item, lanes, root, onAnswered }: { item: Block; lanes: Rec
     setError(undefined);
     try {
       const r = await finishFork(root, item.fork, action);
-      const key = threadHooks.key();
+      const key = threadHooks.of(item.id);
       // the rows' merge words, the card gone, the note: one commit (D11)
       if (key)
         threadHooks.update(key.root, key.thread, (s) => ({

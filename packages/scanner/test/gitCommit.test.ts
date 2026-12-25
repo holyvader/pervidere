@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { git } from "../src/git.ts";
 import { changesText, cleanMessage, commitFailure, commitFilesOf, COMMIT_PROMPT, fakeMessage, gitCommit, gitCommitMessage, gitCommitRequest, gitPush, messageProblem, pathProblem, pathspecs, pushFailure } from "../src/gitCommit.ts";
 import type { GitWriteCtx } from "../src/gitWrite.ts";
+import { createThread } from "../src/threads.ts";
 
 /* The Changes panel's Commit dialog: commit only the ticked files, push, Claude's message. */
 
@@ -177,5 +178,26 @@ describe("commit message", () => {
   test("failures in words", () => {
     expect(commitFailure("Author identity unknown\n*** Please tell me who you are.")).toContain("user.name");
     expect(pushFailure("fatal: could not read Username for 'https://github.com': terminal prompts disabled", "origin")).toContain("couldn't sign in to origin");
+  });
+});
+
+describe("a flow's run in its own copy", () => {
+  test("its steps commit and push there, on its own branch; a thread of yours, or a finished run, is refused", async () => {
+    run(root, "push", "-q", "-u", "origin", "main");
+    const t = await createThread(ctx(), root, "nightly", true, true);
+    writeFileSync(join(t.dir!, "a.ts"), "export const a = 9;\n");
+    const c = await gitCommit(ctx(), t.dir!, [{ file: "a.ts" }], "By the flow", true);
+    expect(c.body).toMatchObject({ branch: t.branch!, files: 1 });
+    const p = await gitPush(ctx(), t.dir!, true);
+    expect(p.body).toMatchObject({ branch: t.branch!, created: true });
+    expect(run(remote, "log", "-1", "--format=%s", t.branch!)).toBe("By the flow");
+    // your checkout is as it was
+    expect(run(root, "rev-parse", "--abbrev-ref", "HEAD")).toBe("main");
+    expect(run(root, "status", "--porcelain")).toBe("");
+    const mine = await createThread(ctx(), root, "mine", true);
+    writeFileSync(join(mine.dir!, "a.ts"), "export const a = 8;\n");
+    expect((await gitCommit(ctx(), mine.dir!, [{ file: "a.ts" }], "x", true)).body).toMatchObject({ error: "Threads have their own branch: switch to Main first." });
+    // a project the app hasn't read
+    expect((await gitPush(ctx({ knownRoot: () => false }), t.dir!, true)).status).toBe(400);
   });
 });

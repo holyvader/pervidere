@@ -66,13 +66,13 @@ function Frame({ loading, done, esc, menu, title, children, ...data }: { loading
   );
   useEffect(() => {
     const el = card.current;
-    // (0: on screen without a press: a reload, the first start's question)
-    if (!el || !focus || focus === taken) return;
+    // (0: on screen without a press: a reload, the first start's question; no place yet: hidden, it can't take it)
+    if (!el || !place || !focus || focus === taken) return;
     taken = focus;
     const from = focusOrigin();
     if (from && !from.closest("[data-intro]")) rememberIntroOrigin(from);
     (el.querySelector<HTMLElement>("[data-intro-main]:not(:disabled)") ?? el).focus({ preventScroll: true });
-  }, [focus]);
+  }, [focus, place]);
   return (
     <section
       ref={ref}

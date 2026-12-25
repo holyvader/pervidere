@@ -13,6 +13,7 @@ import { projectRepoState, useGitInit } from "./gitInit.ts";
 import { useGitLog } from "./gitLog.ts";
 import { useBlame } from "./blame.ts";
 import { useGitStatus } from "./gitStatus.ts";
+import { openIntro } from "./intro.ts";
 import { keyHint, keymapWatchers } from "./keymap.ts";
 import { menuHooks } from "./menuHooks.ts";
 import { openFolderDialog } from "./openFolder.ts";
@@ -225,6 +226,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // Help
   "help.welcome": palette("help.welcome"),
   "help.whatsNew": { run: () => openWhatsNew(), enabled: canWhatsNew },
+  "help.tour": { run: () => openIntro(), enabled: () => true },
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
   "help.log": { run: () => void openServerLog().catch((e: Error) => st().notify(e.message)), enabled: () => true },
 };

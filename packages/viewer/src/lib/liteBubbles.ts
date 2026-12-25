@@ -1,6 +1,7 @@
 import { MOTION } from "@pervidere/design-system";
 import type { AgentItem, Lane } from "./agent.ts";
 import { answerBubbles } from "./conversationGroups.ts";
+import { FLOW_FENCE } from "./flowDraft.ts";
 import { type Block, parseBlocks } from "./markdown.ts";
 
 /*
@@ -120,7 +121,7 @@ export function shortAnswer(text: string): { blocks: Block[]; cut: boolean } {
   let left = SHORT;
   let cut = sections.length > 1;
   for (const b of first) {
-    if (blocks.length && (left <= 0 || b.kind === "code" || b.kind === "table")) {
+    if (blocks.length && (left <= 0 || (b.kind === "code" && b.lang !== FLOW_FENCE) || b.kind === "table")) {
       cut = true;
       break;
     }

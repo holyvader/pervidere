@@ -40,6 +40,7 @@ import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-att
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
+import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
 import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
@@ -1099,6 +1100,19 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = loopsRequest(path.slice("/api/agent/loops".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+    return json(r.body, r.status);
+  }
+  // A flow drawn or changed by an assistant for the flow editor (scanner/src/flowDraft.ts): nothing is saved
+  if (path === "/api/agent/flow-draft") {
+    const text = req.method === "POST" ? await readCapped(req, FLOW_DRAFT_BODY_MAX) : "";
+    if (text === null) return json({ error: "Request body too large" }, 413);
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = undefined;
+    }
+    const r = await flowDraftRequest(req.method, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, req.signal);
     return json(r.body, r.status);
   }
   // Discard: the files Claude changed in a conversation put back as they were (its baseline, in this server's memory)

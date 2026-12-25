@@ -24,6 +24,7 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[where]]                      `fake-where {cwd, worktree, branch, configRoot}` (no git process: `.git` read as a file)
  *   [[settings]]                   `fake-settings {model, permissionMode, effort, instructions}` (the user's settings as sent)
  *   [[say <text>]]                 Claude's text is <text> (the arguments joined by one space)
+ *   [[flow <name> [broken]]]       an answer that ends with a drawn flow (flowDraft.ts), or with one that can't be read
  *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
  *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
  *   [[next <directive>]]           obeyed on the session's next prompt instead (two of them: the next two, one each)
@@ -428,6 +429,9 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
       yield text((last = `fake-settings ${JSON.stringify(settingsOf(o))}`));
     } else if (d.name === "say") {
       yield text((last = d.args.join(" ")));
+    } else if (d.name === "flow") {
+      const { fakeFlow, flowBlock } = await import("./flowDraft.ts");
+      yield text((last = `I drew the flow.\n\n${d.args[1] === "broken" ? flowBlock({ name: d.args[0], nodes: "none" }) : flowBlock(fakeFlow(d.args[0] ?? "drawn"))}`));
     } else if (d.name === "echo") {
       yield text((last = echoPrompt(prompt)));
     } else if (d.name === "fail") {

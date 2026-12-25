@@ -98,6 +98,7 @@ import { useAssistants } from "./lib/assistants.ts";
 import { ClaudeLite } from "./components/agent/ClaudeLite.tsx";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
+import "./lib/flowDraw.ts";
 import "./lib/aiSettings.ts";
 import { onMenuKey } from "./lib/menuKey.ts";
 import { ElementMenuHost } from "./components/menus/ElementMenuHost.tsx";

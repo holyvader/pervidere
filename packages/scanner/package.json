@@ -38,6 +38,7 @@
     "./ports": "./src/ports.ts",
     "./agent-library": "./src/agentLibrary.ts",
     "./agent-loops": "./src/agentLoops.ts",
+    "./flow-draft": "./src/flowDraft.ts",
     "./fake-agent": "./src/fakeAgent.ts",
     "./branch-run": "./src/branchRun.ts",
     "./threads": "./src/threads.ts",

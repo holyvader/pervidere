@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.38
+- New: Say what a flow should do, and the assistant draws it (#180)
+  Ask for a flow in the chat and it opens in the flow editor. An empty flow asks what it should do, and a line under any flow changes it in your words.
+  It's always a draft: you save it, turn it on and run it. Changes to a flow are marked until you keep or undo them.
+  What the assistant decided because you didn't say is listed beside the steps.
+
 ## 0.8.37
 - New: Flows go on with the window closed (#179)
   Close the window while a flow is on, and Pervidere asks whether to keep your flows running. It then stays in the menu bar.

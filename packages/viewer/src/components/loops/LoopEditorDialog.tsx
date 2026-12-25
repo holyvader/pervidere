@@ -1,21 +1,24 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, useLoop } from "../../lib/agentLoop.ts";
 import { runNow } from "../../lib/flowRuns.ts";
-import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
+import { type AddKind, heldWords, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { flowSaved } from "../../lib/flowTriggers.ts";
 import { openMenuBelow } from "../../lib/menuHost.ts";
 import { actionEntries, eventEntries } from "./loopMenu.tsx";
 import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
+import { type FlowChange, flowChanges } from "../../lib/flowDraft.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
+import { useEngine } from "../../lib/agent.ts";
+import { DrawnInfo, FlowAsk, FlowStart } from "./FlowDraw.tsx";
 import { LoopCanvas } from "./LoopCanvas.tsx";
 import { StepInspector } from "./StepInspector.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";
@@ -36,6 +39,7 @@ const ADD: { kind: AddKind; label: string; tip: string; icon: ReactNode }[] = [
   { kind: "end", label: "End", tip: "Add an end step", icon: <IconEnd size={13} /> },
   { kind: "parallel", label: "Parallel group", tip: "Add a parallel group: 2 to 4 agents that run at once", icon: <IconParallel size={13} /> },
 ];
+const NONE: FlowChange[] = [];
 const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -56,6 +60,12 @@ export function LoopEditorDialog() {
     void useLoopFiles.getState().load(root);
   }, [root]);
   const graph = draft?.graph;
+  const before = draft?.before;
+  const changes = useMemo(() => (before && graph ? flowChanges(before, graph) : NONE), [before, graph]);
+  const engine = useEngine();
+  const current = useLoopEditor((s) => s.current);
+  // the empty flow you chose to fill by hand
+  const [byHand, setByHand] = useState<string>();
   const agents = useMemo(() => (lib?.agents ?? []).filter((a) => !a.invalid), [lib]);
   // undefined: not read yet
   const contracts = useContracts((c) => (c.info ? c.info.folders.length > 0 : undefined));
@@ -69,6 +79,7 @@ export function LoopEditorDialog() {
   if (!root || !graph) return null;
   const ed = useLoopEditor.getState();
   const unsaved = isUnsaved(draft);
+  const held = heldWords(draft);
   const scope: LibraryScope = draft.scope ?? "project";
   const moving = draft.saved !== undefined && (draft.savedScope ?? "project") !== scope;
   const flash = (text: string) => {
@@ -166,17 +177,17 @@ export function LoopEditorDialog() {
             </span>
           </Tooltip>
           <Tooltip content={mac ? "Save (⌘S)" : "Save (Ctrl+S)"}>
-            <Button size="xs" variant="outline" disabled={!unsaved || saving} onClick={() => void save()}>
+            <Button size="xs" variant="outline" disabled={!unsaved || saving || !!held} title={held} onClick={() => void save()}>
               Save
             </Button>
           </Tooltip>
           <Tooltip content="Run with a message: the Claude panel takes your words as the task">
-            <Button size="xs" variant="outline" px="2" aria-label="Run with a message" onClick={() => void armLoop(root, graph, undefined, scope)}>
+            <Button size="xs" variant="outline" px="2" aria-label="Run with a message" disabled={!!held} onClick={() => void armLoop(root, graph, undefined, scope)}>
               <IconComment size={13} />
             </Button>
           </Tooltip>
           <Tooltip content="Run it in the Flows view, with nothing to type">
-            <Button size="xs" colorPalette="accent" onClick={() => void runNow(root, graph, scope)}>
+            <Button size="xs" colorPalette="accent" disabled={!!held || !graph.nodes.length} onClick={() => void runNow(root, graph, scope)}>
               <IconPlay size={12} /> Run now
             </Button>
           </Tooltip>
@@ -200,15 +211,25 @@ export function LoopEditorDialog() {
         )}
         <ErrorBoundary area="Flow editor" kind="panel" recovery={RECOVERY.loops}>
           <Flex flex="1" minH="0">
-            <LoopCanvas graph={graph} info={info} />
+            <Flex direction="column" flex="1" minW="0">
+              {!graph.nodes.length && !draft.before && engine && (byHand !== current || draft.drawing !== undefined) ? (
+                <FlowStart key={current} draft={draft} byHand={() => setByHand(current)} />
+              ) : (
+                <>
+                  <LoopCanvas graph={graph} info={info} {...(draft.before ? { before: draft.before, changes } : {})} />
+                  <FlowAsk key={current} draft={draft} changes={changes} />
+                </>
+              )}
+            </Flex>
             <Flex direction="column" w="320px" flexShrink={0} bg="panel.bg" borderLeftWidth="1px" borderColor="border" minH="0">
               <PanelBar label="Steps">
                 <Text fontSize={textPx(11)} color="fg.muted">
                   {stepsOf(graph)}
                 </Text>
               </PanelBar>
-              <StepList graph={graph} problems={info.problems} />
+              <StepList graph={graph} problems={info.problems} changes={changes} />
               <Box flex="1" minH="0" overflowY="auto" borderTopWidth="1px" borderColor="border.muted">
+                {!graph.nodes.some((n) => n.id === selected) && <DrawnInfo draft={draft} changes={changes} />}
                 <StepInspector graph={graph} problems={problems} />
               </Box>
             </Flex>

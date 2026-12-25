@@ -27,3 +27,4 @@ IDE-23 the live preview can move to a window of its own and back: it shows the p
 IDE-24 the tour is offered once, at the app's first start; after that it opens only when you ask, and ends when you say
 IDE-25 a tour step is ticked by what you do while it is shown, never by what a project brings back when it opens or by an assistant
 IDE-26 the tour runs no script, changes no file and sends no message to an assistant: its buttons only show a place
+IDE-27 the keys that open a file, a symbol or a command work while you type to an assistant, and Esc goes back to your message

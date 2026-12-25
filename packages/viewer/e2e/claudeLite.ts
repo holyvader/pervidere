@@ -117,6 +117,9 @@ const idle = () => page.waitForFunction(() => !(window as any).__pvAgent.getStat
 async function pickers(where: string, shotName: string) {
   const palette = page.locator(".pv-codev__palette-input");
   const back = () => box().evaluate((el: HTMLTextAreaElement) => el === document.activeElement && el.selectionStart);
+  // off the button just pressed: a tooltip on screen takes the first Esc
+  await page.mouse.move(800, 400);
+  await page.locator('[data-scope="tooltip"][data-part="content"][data-state="open"]').first().waitFor({ state: "hidden" });
   await box().fill("half a thought");
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ControlOrMeta+p");
@@ -291,7 +294,7 @@ try {
   await box().click();
   await bar().getByRole("button", { name: "Open the full conversation" }).click();
   check((await seen(panel())) && !(await lite().isVisible()), "L12 back to the panel");
-  check(await panel().getByRole("log").getByText("All good.").isVisible(), "L12 …with the whole conversation");
+  check(await seen(panel().getByRole("log").getByText("All good."), 10000), "L12 …with the whole conversation");
 
   // the panel: what is new fades in once, what was there stays still
   const log = panel().getByRole("log");

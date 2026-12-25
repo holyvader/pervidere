@@ -7,7 +7,8 @@ import { openPalette, useCodeEditor } from "./codeEditor.ts";
 import { showContracts } from "./contracts.ts";
 import { showFlows } from "./flowRuns.ts";
 import { focusOrigin } from "./focusReturn.ts";
-import { didAsk, didDraw, didEnter, didFind, type IntroContext, type IntroRecord, type IntroStep, type IntroStepId, nextOpen, parseRecord, shouldOffer, shownStep, stateOf, stepsFor } from "./introSteps.ts";
+import { usePreviewDebug } from "./previewDebug.ts";
+import { cardNow, didAsk, didDraw, didEnter, didFind, type IntroContext, type IntroRecord, type IntroStep, type IntroStepId, nextOpen, parseRecord, shouldOffer, shownStep, stateOf, stepsFor } from "./introSteps.ts";
 import { isMac } from "./keymap.ts";
 import { canMovePreview } from "./previewWindow.ts";
 import { useScripts } from "./scripts.ts";
@@ -33,6 +34,8 @@ interface IntroStore {
   offer: boolean;
   /** Bumped when a press on the tour moves the focus into the card: to its main button, or its current row. */
   focus: number;
+  /** When "Open the Live preview" was pressed: if the card can only stand over the preview then, it folds (IntroCard.tsx). */
+  room?: number;
 }
 
 /** Read before What's new notes the version (App's effect): with neither, the app has never run here. */
@@ -55,8 +58,10 @@ function set(patch: Partial<IntroRecord>, focus = false) {
 
 export const INTRO_KEYS: IntroContext["keys"] = isMac ? { file: "⌘P", commands: "⇧⌘P", inspect: "⇧⌘C" } : { file: "Ctrl+P", commands: "Ctrl+Shift+P", inspect: "Ctrl+Shift+C" };
 export const anyScriptUp = (s = useScripts.getState()) => Object.values(s.runs).some((v) => scriptRun(v) === "up");
+/** The app runs: a script of the project's is up, or its page is in the live preview. */
+export const appRunning = () => anyScriptUp() || usePreviewDebug.getState().loaded;
 export const introSteps = (): IntroStep[] =>
-  stepsFor({ snapshot: useExplorer.getState().snapshot, assistantsOn: useAssistants.getState().on.length > 0, aiName: aiName(), desktop: canMovePreview(), serverUp: anyScriptUp(), canWelcome: canWelcome(), keys: INTRO_KEYS });
+  stepsFor({ snapshot: useExplorer.getState().snapshot, assistantsOn: useAssistants.getState().on.length > 0, aiName: aiName(), desktop: canMovePreview(), running: appRunning(), canWelcome: canWelcome(), keys: INTRO_KEYS });
 /** The step the card shows, open or folded. */
 export const introStep = (): IntroStep | undefined => (now().state === "on" ? shownStep(now(), introSteps()) : undefined);
 
@@ -109,6 +114,8 @@ export function closeIntro() {
 }
 export const goStep = (id: IntroStepId) => set({ face: "step", at: id }, true);
 export const showSteps = () => set({ face: "list" }, true);
+/** The end, once every step is done or skipped. */
+export const showEnd = () => cardNow(now(), introSteps()).finished && set({ face: "finish" }, true);
 /** On to the next step still to do, or to the end. */
 export function nextStep() {
   const next = nextOpen(now(), introSteps(), now().at);
@@ -121,7 +128,8 @@ export function skipStep(id: IntroStepId) {
   set({ skipped: [...new Set([...r.skipped, id])] });
   if (r.face === "step" && r.at === id) nextStep();
 }
-export const unskipStep = (id: IntroStepId) => set({ skipped: now().skipped.filter((x) => x !== id) });
+/** On its own face the keyboard goes to the step's button, so a second Enter doesn't skip it again. */
+export const unskipStep = (id: IntroStepId) => set({ skipped: now().skipped.filter((x) => x !== id) }, now().open && now().face === "step" && now().at === id);
 export function markStep(id: IntroStepId, done: boolean) {
   const r = now();
   const rest = r.done.filter((x) => x !== id);
@@ -149,6 +157,7 @@ const PLACES: Record<IntroStepId, () => void> = {
 export function showMe(id: IntroStepId) {
   if (!useExplorer.getState().snapshot) return;
   if (now().face !== "step" || now().at !== id) set({ face: "step", at: id });
+  if (id === "preview") useIntro.setState({ room: Date.now() });
   PLACES[id]();
 }
 

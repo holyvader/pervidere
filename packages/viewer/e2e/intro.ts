@@ -1,5 +1,5 @@
 /**
- * The Tour of Pervidere end to end, in Chromium against the Vite dev server on PORT (default 5619) with
+ * The Tour of Pervidere end to end, in Chromium against the Vite dev server on PORT (default 5619; the page previewed: PORT + 100) with
  * the fake agent, on a git copy of the next-app fixture. Steps: nothing by itself in a test browser; the
  * card from the palette with its menus (mouse and ⇧F10); the six steps, each by what you do (⌘P, Add
  * elements, a file's Ask…, the views), one skipped; a reload that ticks nothing; the end; fold, the chip,
@@ -10,6 +10,7 @@
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
@@ -24,6 +25,12 @@ const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSY
 const app = join(tmp, "web-shop");
 cpSync(join(repo, "packages/fixtures/next-app"), app, { recursive: true, filter: (src) => !src.includes(".explorer") });
 writeFileSync(join(app, "README.md"), "# web-shop\n\nThe shop.\n");
+// the page the live preview shows, started outside the app
+const pagePort = port + 100;
+const pageServer = createServer((_, r) => {
+  r.setHeader("content-type", "text/html");
+  r.end("<!doctype html><title>shop</title><h1>web-shop</h1><p>Spring catalogue</p>");
+}).listen(pagePort);
 const git = (...args: string[]) => execFileSync("git", args, { cwd: app, env: gitEnv, stdio: "ignore" });
 git("init", "-q", "-b", "main");
 git("add", ".");
@@ -119,14 +126,14 @@ const tour = (patch: object) => page.evaluate((p) => (window as any).__pvIntro.s
 type Box = { x: number; y: number; width: number; height: number };
 const over = (a: Box | null, b: Box | null) => !!a && !!b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 /** The card is inside the window and covers no message box; where it stands. */
-const place = async (want: string, what: string) => {
+const place = async (want: string | string[], what: string) => {
   await page.waitForTimeout(400);
   const at = await card.getAttribute("data-place");
   const box = (await card.boundingBox())!;
   const view = page.viewportSize()!;
-  check(at === want, `${what}: the card stands at "${want}"`, at);
+  check([want].flat().includes(at!), `${what}: the card stands at "${at}"`);
   check(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, `${what}: inside the window`, box);
-  for (const c of await page.locator(".pv-composer").all()) if (await c.isVisible()) check(!over(box, await c.boundingBox()), `${what}: it covers no message box`, [box, await c.boundingBox()]);
+  for (const c of await page.locator("[data-message-box]:not([inert] *)").all()) if (await c.isVisible()) check(!over(box, await c.boundingBox()), `${what}: it covers no message box`, [box, await c.boundingBox()]);
   check(!over(box, await page.locator(".pv-status").boundingBox()), `${what}: nor the status bar`);
   return box;
 };
@@ -141,7 +148,7 @@ try {
   check((await title()) === "Go to anything" && (await status()) === "Waiting for you", "Help: Tour of Pervidere opens the first step");
   check((await focused()) === "Go to File…", "…with the keyboard on its button", await focused());
   check((await chip.innerText()).trim() === "Tour 0/6" && (await chip.getAttribute("aria-expanded")) === "true", "the chip says how far");
-  const cardMenu = ["Show all steps", "Skip this step", "Hide the tour", "Start over", "End the tour"];
+  const cardMenu = ["Show all steps", "Go to File…", "Skip this step", "Hide the tour", "Start over", "End the tour"];
   check(same(await menuOf(card.locator("h2")), ...cardMenu), "the card's menu");
   await shot("01-card-menu");
   await closeMenu();
@@ -208,13 +215,51 @@ try {
   await shot("05-diagram-done");
   await button(/^Next/).click();
 
-  // ── 3: skipped here ──────────────────────────────────────────────────────────────────────────
+  // ── 3: the page is free to pick from ─────────────────────────────────────────────────────────
+  const preview = page.locator(".pv-preview");
+  /** The card stands off the preview, or is folded: never over it. */
+  const offPreview = async () => !(await card.count()) || !over(await card.boundingBox(), await preview.boundingBox());
+  await page.evaluate(([root, target]) => localStorage.setItem(`pervidere.previewTarget:${root}`, JSON.stringify(target)), [app, `http://localhost:${pagePort}`]);
   check((await card.innerText()).includes("Your app isn't running"), "nothing runs: the step says so");
+  await button("Open the Live preview").click();
+  await page.locator("iframe.pv-preview__frame").waitFor({ timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector(".pv-intro__hint"), null, { timeout: 15000 });
+  check(true, "its page in the preview: the app runs, whoever started it");
+  await page.waitForTimeout(400);
+  check((await card.isVisible()) && (await offPreview()), "the Diagram open above: the card leaves the preview free", [await card.getAttribute("data-place"), await card.boundingBox()]);
+  await shot("06a-preview-diagram");
+  await pv(`s.setPanel("diagram", false)`);
+  await page.waitForTimeout(400);
+  check((await card.isVisible()) && (await offPreview()), "the Diagram closed: still free", [await card.getAttribute("data-place"), await card.boundingBox()]);
+  await shot("06b-preview");
+  const stood = await card.getAttribute("data-place");
+  await pv(`s.setPanel("preview", false)`);
+  await page.waitForTimeout(400);
+  check((await card.getAttribute("data-place")) === stood, "the preview closed: the card doesn't jump back");
+  await pv(`s.setPanel("preview", true); s.setDockMax(true)`);
+  await page.waitForTimeout(400);
+  check((await card.isVisible()) && !(await offPreview()), "the preview over the whole area: the card stays until you ask for the page");
+  await button("Open the Live preview").click();
+  await card.waitFor({ state: "hidden" });
+  check(await chip.isVisible(), "…then it folds to its chip");
+  await shot("06c-preview-max");
+  await pv(`s.setDockMax(false); s.setPanel("preview", false); s.setPanel("diagram", true)`);
+  await chip.click();
+
+  // ── 3: skipped here ──────────────────────────────────────────────────────────────────────────
+  await page.reload();
+  await ready();
+  check((await card.innerText()).includes("Your app isn't running"), "no page and nothing running: the hint is there again");
   await shot("06-hint");
   await button("Welcome").click();
   check(await page.locator(".pv-welcome").isVisible(), "its link opens Welcome");
   await button("Skip").click();
   check((await title()) === "Ask Claude about a piece of code" && (await focused()) === "Open Claude", "Skip goes on", await focused());
+  await button("All steps").click();
+  await row("preview").click();
+  await button("Don't skip").click();
+  check((await focused()) === "Open the Live preview", "Don't skip: the keyboard goes to the step's button", await focused());
+  await button("Skip").click();
   await button("All steps").click();
   check((await row("preview").innerText()).includes("Skipped") && (await row("preview").getAttribute("data-state")) === "skipped", "the list says Skipped");
   check(same(await menuOf(row("preview")), "Open this step", "Open the Live preview", "Mark as done", "Don't skip this step"), "a skipped step's menu");
@@ -238,13 +283,37 @@ try {
   check(!over(box, await page.locator(".pv-bpanel").boundingBox()), "the card stands above the bottom panel");
   await shot("09-bottom-panel");
   await page.setViewportSize({ width: 1440, height: 520 });
-  await place("window", "a low window");
+  await place(["window", "beside"], "a low window");
   await shot("10-low-window");
   await page.setViewportSize({ width: 420, height: 800 });
-  await place("window", "420 px");
+  await place(["window", "beside"], "420 px");
   await shot("11-narrow");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press("Control+J");
+
+  // a message grown to many lines, at the desktop's least window
+  const long = Array.from({ length: 30 }, (_, i) => `line ${i} of a long message`).join("\n");
+  const write = async (text: string) => page.locator("[data-ai-box]").first().fill(text);
+  await pv(`s.setPanel("diagram", false)`);
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await page.waitForTimeout(400);
+  // (so small a window folds the sidebar: brought out again)
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+  await page.locator("[data-message-box]").first().waitFor();
+  await place(["window", "beside"], "1000 × 640");
+  await write(long);
+  await place("beside", "1000 × 640, a long message");
+  const kept = await card.boundingBox();
+  await write("short");
+  await page.waitForTimeout(400);
+  check(JSON.stringify(await card.boundingBox()) === JSON.stringify(kept), "…and it stays there when the message gets short");
+  await write(long);
+  await page.evaluate(() => document.documentElement.style.setProperty("--pv-text-scale", "1.32"));
+  await place("beside", "1000 × 640, a long message, Extra large text");
+  await shot("11a-long-message");
+  await page.evaluate(() => document.documentElement.style.setProperty("--pv-text-scale", "1.1"));
+  await write("");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await button(/^Next/).click();
 
   // ── 5, 6 and the end ─────────────────────────────────────────────────────────────────────────
@@ -258,8 +327,8 @@ try {
   check(await button("Finish").isVisible(), "the last one says Finish");
   await button("Finish").click();
   const end = await card.innerText();
-  check(end.includes("That's the tour.") && end.includes("5 of 6 done") && end.includes("5 done · 1 skipped"), "the end says how it went", end);
-  check(same(await menuOf(card.locator("h2")), "Show all steps", "Hide the tour", "Start over", "End the tour"), "the end's menu");
+  check(end.includes("That's the tour.") && end.includes("5 of 6 done") && end.includes("5 done · 1 skipped") && end.includes("Git in the activity bar, the Terminal and Debug in the bottom panel (Ctrl+J), every command in the Command Palette (Ctrl+Shift+P)."), "the end says how it went, and where more is", end);
+  check(same(await menuOf(card.locator("h2")), "Show all steps", "Hide the tour", "Start over", "Close", "End the tour"), "the end's menu");
   await closeMenu();
   await shot("13-finish");
   await button("Close").click();
@@ -268,7 +337,22 @@ try {
 
   // ── fold, the chip, ✕, start over ────────────────────────────────────────────────────────────
   await help();
-  check((await card.getAttribute("data-face")) === "list", "opened again with nothing left: the list");
+  check((await card.getAttribute("data-face")) === "list" && (await focused()) === "Finish", "opened again with nothing left: the list, with its Finish", await focused());
+  await button("Finish").click();
+  check((await title()) === "That's the tour.", "…which leads to the end");
+  await button("All steps").click();
+  await row("preview").click();
+  check(same(await menuOf(card.locator("h2")), "Show all steps", "Open the Live preview", "Finish", "Don't skip this step", "Hide the tour", "Start over", "End the tour") , "a skipped step opened again offers Finish too");
+  await closeMenu();
+  check(await button("Finish").isVisible(), "…as a button");
+  await button("All steps").click();
+  await menuOf(row("flows"));
+  await choose("Mark as not done");
+  check(!(await button("Finish").count()), "one left to do: no Finish");
+  await menuOf(row("flows"));
+  await choose("Skip this step");
+  check(await button("Finish").isVisible(), "the last one skipped in the list: Finish");
+  await shot("13a-list-finish");
   await menuOf(card.locator("header"), "mouse", { x: 200, y: 10 });
   await choose("Start over");
   check((await title()) === "Go to anything" && (await chip.innerText()).includes("0/6") && (await focused()) === "Go to File…", "Start over", await focused());
@@ -317,6 +401,14 @@ try {
   await page.waitForTimeout(600);
   await place("top", "lite mode with the diagram open");
   await shot("16-lite");
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await write(long);
+  await place("top", "lite mode, 1000 × 640, a long message");
+  check(await button("Skip").isVisible() && (await page.evaluate(() => { const b = [...document.querySelectorAll("[data-intro] button")].at(-1)!.getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-intro]"); })), "…with its buttons in reach");
+  await shot("16a-lite-long");
+  await write("");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("[data-ai-box]").first().focus();
   // (the message box keeps the palette's keys for itself: Esc leaves it)
   await page.keyboard.press("Escape");
   await palette("Claude: Lite Mode");
@@ -339,6 +431,20 @@ try {
   await shot("17-no-assistant");
   await flip();
   check((await title()) === "Ask Claude about a piece of code" && (await status()) === "Done", "on again: its steps are back as they were");
+
+  // ── a project without components ─────────────────────────────────────────────────────────────
+  await tour({ face: "list", at: "preview", done: [], skipped: [] });
+  await pv("window.__pvFull = s.snapshot; window.__pv.setState({ snapshot: { ...s.snapshot, nodes: Object.fromEntries(Object.entries(s.snapshot.nodes).filter(([, n]) => n.kind !== 'component')) } })");
+  await page.waitForTimeout(300);
+  check((await card.innerText()).includes("0 of 5 done") && (await chip.innerText()).includes("0/5") && (await row("flows").innerText()).startsWith("5"), "no components: the list, its numbers and the chip count five", await card.innerText());
+  await row("flows").click();
+  check(/step 5 of 5/i.test(await card.innerText()), "…and so does a step");
+  await button("All steps").click();
+  await row("preview").click();
+  check(/not in this project/i.test(await card.innerText()) && same(await menuOf(card.locator("h2")), "Show all steps", "Skip to the next", "-Skip this step", "Hide the tour", "Start over", "End the tour"), "the one it hasn't got says so, and its menu goes on");
+  await closeMenu();
+  await shot("17a-no-components");
+  await pv("window.__pv.setState({ snapshot: window.__pvFull })");
 
   // ── no project ───────────────────────────────────────────────────────────────────────────────
   await button("End the tour").click();
@@ -412,6 +518,7 @@ try {
   await shot("failed");
 } finally {
   await browser.close();
+  pageServer.close();
 }
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

@@ -1,18 +1,18 @@
 import { ActionIconButton, Button, Link, ProgressBar } from "@pervidere/design-system";
 import { IconCheck, IconChevronLeft, IconClose, IconMinus, IconSkip, IconTour, IconUnavailable } from "@pervidere/design-system/icons";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { useAssistants } from "../../lib/assistants.ts";
-import { useLite } from "../../lib/claudeLite.ts";
+import { type ReactNode, useEffect, useRef } from "react";
 import { focusOrigin } from "../../lib/focusReturn.ts";
-import { answerOffer, closeIntro, endIntro, foldIntro, goStep, INTRO_KEYS, nextStep, rememberIntroOrigin, showMe, showSteps, skipStep, toggleIntro, unskipStep, useIntro } from "../../lib/intro.ts";
-import { type IntroStep, nextOpen, placeCard, progress, shownStep, stateOf, type StepState, thingsToTry } from "../../lib/introSteps.ts";
+import { answerOffer, closeIntro, endIntro, foldIntro, goStep, INTRO_KEYS, nextStep, rememberIntroOrigin, showEnd, showMe, showSteps, skipStep, toggleIntro, unskipStep, useIntro } from "../../lib/intro.ts";
+import { type CardNow, cardNow, type IntroStep, moreText, nextOpen, numberOf, progress, stateOf, type StepState, thingsToTry } from "../../lib/introSteps.ts";
+import { keyHint } from "../../lib/keymap.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { usePanel } from "../../lib/panel.ts";
 import { canMovePreview } from "../../lib/previewWindow.ts";
 import { showWelcome } from "../../lib/welcome.ts";
+import { useTests } from "../../lib/tests.ts";
 import { isAway } from "../../lib/workspace.ts";
 import { useExplorer } from "../../store.ts";
-import { introCardEntries, introChipEntries, introOfferEntries, introStepEntries } from "./introMenus.tsx";
+import { introCardEntries, introChipEntries, introOfferEntries, introStepEntries, onwardLabel } from "./introMenus.tsx";
+import { useCardPlace } from "./useCardPlace.ts";
 import { useIntroSteps } from "./useIntroSteps.ts";
 import "./intro.css";
 
@@ -21,28 +21,6 @@ import "./intro.css";
  * chip in the status bar. The card is the first start's question, the list, one step, or the end. It
  * moves the focus only after a press on the tour itself; a tick changes neither what it shows nor where you are.
  */
-
-/** Where the card goes in the column it stands in, whose size it follows. */
-function usePlace(loading: boolean) {
-  const [size, setSize] = useState<{ colW: number; colH: number }>();
-  const ref = useCallback((el: HTMLElement | null) => {
-    const column = el?.parentElement;
-    if (!column) return;
-    const read = () => setSize((s) => (s?.colW === column.clientWidth && s.colH === column.clientHeight ? s : { colW: column.clientWidth, colH: column.clientHeight }));
-    read();
-    const seen = new ResizeObserver(read);
-    seen.observe(column);
-    return () => seen.disconnect();
-  }, []);
-  const project = useExplorer((s) => !!s.snapshot);
-  // a workspace covers the bottom panel
-  const space = useExplorer((s) => !!s.pluginSpace);
-  const panel = usePanel((s) => (s.open ? s.height : 0));
-  const lite = useLite((s) => s.on && !s.panel);
-  const aiOn = useAssistants((s) => s.on.length > 0);
-  const place = size && placeCard({ ...size, panelH: space || !project || loading ? 0 : panel, lite: lite && aiOn && project && !loading });
-  return { ref, place: place?.place, style: place ? { bottom: place.bottom, maxHeight: place.maxHeight } : { visibility: "hidden" as const } };
-}
 
 export function IntroCard({ loading }: { loading: boolean }) {
   const { state, open } = useIntro((s) => s.record);
@@ -53,36 +31,29 @@ export function IntroCard({ loading }: { loading: boolean }) {
 }
 
 /** The card's frame: its place, its menu, Esc, and the focus when a press asked for it. */
-function Frame({ loading, done, esc, menu, title, children, ...data }: { loading: boolean; done?: boolean; esc: () => void; menu: (e: React.MouseEvent) => void; title: string; children: ReactNode; "data-face": string; "data-intro-offer"?: string }) {
-  const { ref: placeRef, place, style } = usePlace(loading);
-  const focus = useIntro((s) => s.focus);
+function Frame({ loading, page = false, done, esc, menu, title, children, ...data }: { loading: boolean; /** The step is about the live preview's page. */ page?: boolean; done?: boolean; esc: () => void; menu: (e: React.MouseEvent) => void; title: string; children: ReactNode; "data-face": string; "data-intro-offer"?: string; "data-at"?: string }) {
   const card = useRef<HTMLElement>(null);
-  const ref = useCallback(
-    (el: HTMLElement | null) => {
-      card.current = el;
-      return placeRef(el);
-    },
-    [placeRef],
-  );
+  const { spot, style } = useCardPlace(card, { shows: `${data["data-face"]} ${data["data-at"] ?? ""}`, page, loading });
+  const focus = useIntro((s) => s.focus);
   useEffect(() => {
     const el = card.current;
     // (0: on screen without a press: a reload, the first start's question; no place yet: hidden, it can't take it)
-    if (!el || !place || !focus || focus === taken) return;
+    if (!el || !spot || !focus || focus === taken) return;
     taken = focus;
     const from = focusOrigin();
     if (from && !from.closest("[data-intro]")) rememberIntroOrigin(from);
     (el.querySelector<HTMLElement>("[data-intro-main]:not(:disabled)") ?? el).focus({ preventScroll: true });
-  }, [focus, place]);
+  }, [focus, spot]);
   return (
     <section
-      ref={ref}
+      ref={card}
       className="pv-intro pv-cut pv-cut--lg"
       role="region"
       aria-label={title}
       tabIndex={-1}
       data-intro=""
       data-menu=""
-      data-place={place}
+      data-place={spot}
       data-done={done || undefined}
       {...data}
       style={style}
@@ -107,6 +78,7 @@ let taken = 0;
 
 function Offer({ loading }: { loading: boolean }) {
   const steps = useIntroSteps();
+  const record = useIntro((s) => s.record);
   return (
     <Frame loading={loading} title="Tour of Pervidere" data-face="offer" data-intro-offer="" esc={() => answerOffer(false)} menu={(e) => openMenu(e, introOfferEntries)}>
       <div className="pv-intro__body pv-intro__body--offer">
@@ -114,7 +86,7 @@ function Offer({ loading }: { loading: boolean }) {
           <IconTour size={18} aria-hidden />
           <h2>New to Pervidere?</h2>
         </div>
-        <p className="pv-intro__text">{thingsToTry(steps)}, about five minutes. Stop whenever you like.</p>
+        <p className="pv-intro__text">{thingsToTry(record, steps)}, about five minutes. Stop whenever you like.</p>
         <div className="pv-intro__acts">
           <Button size="xs" colorPalette="accent" data-intro-main="" onClick={() => answerOffer(true)}>
             Start the tour
@@ -134,12 +106,10 @@ function Tour({ loading }: { loading: boolean }) {
   const steps = useIntroSteps();
   const project = useExplorer((s) => !!s.snapshot);
   const p = progress(record, steps);
-  const step = shownStep(record, steps);
-  // a step these assistants haven't got: the list
-  const face = step ? "step" : record.face === "finish" ? "finish" : "list";
-  const state = step && stateOf(record, step);
+  const c = cardNow(record, steps);
+  const { face, step, state } = c;
   return (
-    <Frame loading={loading} done={state === "done"} title="Tour of Pervidere" data-face={face} esc={foldIntro} menu={(e) => openMenu(e, () => introCardEntries({ face, step: step && { id: step.id, state: state! } }), "Tour of Pervidere")}>
+    <Frame loading={loading} page={step?.id === "preview"} data-at={step?.id} done={state === "done"} title="Tour of Pervidere" data-face={face} esc={foldIntro} menu={(e) => openMenu(e, () => introCardEntries(c, project), "Tour of Pervidere")}>
       <header className="pv-intro__head">
         {face === "list" ? (
           <span className="pv-intro__icon">
@@ -161,7 +131,7 @@ function Tour({ loading }: { loading: boolean }) {
       <div className="pv-intro__bar">
         <ProgressBar size="xs" colorPalette="accent" label="Tour progress" value={face === "finish" || !p.total ? 100 : (100 * p.done) / p.total} />
       </div>
-      {step ? <StepFace step={step} state={state!} steps={steps} project={project} /> : face === "finish" ? <Finish done={p.done} skipped={p.skipped} /> : <List steps={steps} project={project} />}
+      {step ? <StepFace step={step} c={c} n={numberOf(record, steps, step)} total={p.total} project={project} /> : face === "finish" ? <Finish done={p.done} skipped={p.skipped} /> : <List steps={steps} c={c} project={project} />}
     </Frame>
   );
 }
@@ -171,15 +141,17 @@ const OpenAProject = () => <p className="pv-intro__note">Open a project to start
 const MARKS: Record<Exclude<StepState, "todo">, ReactNode> = { done: <IconCheck size={12} strokeWidth={3} />, skipped: <IconSkip size={11} />, na: <IconUnavailable size={11} /> };
 const SAID: Record<StepState, string> = { todo: "to do", done: "done", skipped: "skipped", na: "not available here" };
 
-function List({ steps, project }: { steps: IntroStep[]; project: boolean }) {
+function List({ steps, c, project }: { steps: IntroStep[]; c: CardNow; project: boolean }) {
   const record = useIntro((s) => s.record);
   // the step it was on, or the first one left when these assistants haven't got that one
   const at = steps.find((s) => s.id === record.at) ?? nextOpen(record, steps) ?? steps[0];
+  const finish = onwardLabel(c);
   return (
     <div className="pv-intro__rows">
       {!project && <OpenAProject />}
-      {steps.map((s, i) => {
+      {steps.map((s) => {
         const state = stateOf(record, s);
+        const n = numberOf(record, steps, s);
         const current = s === at;
         return (
           <button
@@ -189,14 +161,14 @@ function List({ steps, project }: { steps: IntroStep[]; project: boolean }) {
             data-intro-step={s.id}
             data-state={state}
             data-menu=""
-            data-intro-main={current ? "" : undefined}
+            data-intro-main={current && !finish ? "" : undefined}
             aria-current={current ? "step" : undefined}
-            aria-label={`Step ${i + 1}, ${s.title}, ${SAID[state]}`}
+            aria-label={`${n ? `Step ${n}, ` : ""}${s.title}, ${SAID[state]}`}
             onClick={() => goStep(s.id)}
             onContextMenu={(e) => openMenu(e, () => introStepEntries(s, state, project), s.title)}
           >
             <span className="pv-intro__mark pv-hex" aria-hidden>
-              {state === "todo" ? i + 1 : <span key={state}>{MARKS[state]}</span>}
+              {state === "todo" ? n : <span key={state}>{MARKS[state]}</span>}
             </span>
             <span className="pv-intro__what">
               <b>{s.title}</b>
@@ -205,29 +177,37 @@ function List({ steps, project }: { steps: IntroStep[]; project: boolean }) {
           </button>
         );
       })}
+      {finish && (
+        <div className="pv-intro__acts">
+          <Button size="xs" colorPalette="accent" data-intro-main="" onClick={showEnd}>
+            {finish}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
 
-function StepFace({ step, state, steps, project }: { step: IntroStep; state: StepState; steps: IntroStep[]; project: boolean }) {
-  const record = useIntro((s) => s.record);
-  const next = nextOpen(record, steps, step.id);
+function StepFace({ step, c, n, total, project }: { step: IntroStep; c: CardNow; n?: number; total: number; project: boolean }) {
+  const { state } = c;
   const { hint } = step;
+  const onward = onwardLabel(c);
+  const go = c.next ? nextStep : showEnd;
   return (
     <div className="pv-intro__body" data-intro-step={step.id} data-state={state}>
       {!project && <OpenAProject />}
       <div className="pv-intro__eyebrow">
-        Step {steps.indexOf(step) + 1} of {steps.length}
+        {n ? `Step ${n} of ${total}` : "Not in this project"}
       </div>
       <h2>{step.title}</h2>
       <p className="pv-intro__text">{step.text}</p>
       {state === "na" ? (
         <>
           <p className="pv-intro__hint">{step.unavailable!.text}</p>
-          {next && (
+          {onward && (
             <div className="pv-intro__acts">
-              <Button size="xs" colorPalette="accent" data-intro-main="" onClick={nextStep}>
-                Skip to the next
+              <Button size="xs" colorPalette="accent" data-intro-main="" onClick={go}>
+                {onward}
               </Button>
             </div>
           )}
@@ -252,14 +232,19 @@ function StepFace({ step, state, steps, project }: { step: IntroStep; state: Ste
           </div>
           <div className="pv-intro__acts">
             {state === "done" ? (
-              <Button size="xs" className="pv-intro__next" colorPalette="accent" data-intro-main="" onClick={nextStep}>
-                {next ? `Next: ${next.title}` : "Finish"}
+              <Button size="xs" className="pv-intro__next" colorPalette="accent" data-intro-main="" onClick={go}>
+                {onward}
               </Button>
             ) : (
               <>
                 <Button size="xs" colorPalette="accent" data-intro-main="" disabled={!project} onClick={() => showMe(step.id)}>
                   {step.action}
                 </Button>
+                {onward && (
+                  <Button size="xs" variant="ghost" color="fg.muted" onClick={go}>
+                    {onward}
+                  </Button>
+                )}
                 <span className="pv-intro__gap" />
                 <Button size="xs" variant="ghost" color="fg.muted" data-intro-main={project ? undefined : ""} onClick={() => (state === "skipped" ? unskipStep(step.id) : skipStep(step.id))}>
                   {state === "skipped" ? "Don't skip" : "Skip"}
@@ -274,10 +259,11 @@ function StepFace({ step, state, steps, project }: { step: IntroStep; state: Ste
 }
 
 function Finish({ done, skipped }: { done: number; skipped: number }) {
+  const tests = useTests((s) => !!s.info?.packages.length);
   return (
     <div className="pv-intro__body">
       <h2>That's the tour.</h2>
-      <p className="pv-intro__text">More when you need it: Git, Tests, the Terminal and Debug are in the activity bar and in the Command Palette ({INTRO_KEYS.commands}).</p>
+      <p className="pv-intro__text">{moreText({ tests, panel: keyHint("panel"), commands: INTRO_KEYS.commands })}</p>
       <p className="pv-intro__small">{[done && `${done} done`, skipped && `${skipped} skipped`].filter(Boolean).join(" · ")}</p>
       <div className="pv-intro__acts">
         <Button size="xs" colorPalette="accent" data-intro-main="" onClick={closeIntro}>
@@ -297,8 +283,8 @@ function Chip() {
   const record = useIntro((s) => s.record);
   const steps = useIntroSteps();
   const p = progress(record, steps);
-  const step = shownStep(record, steps);
-  const shown = step && { id: step.id, state: stateOf(record, step) };
+  const { step, state } = cardNow(record, steps);
+  const shown = step && { id: step.id, state: state! };
   const done = shown?.state === "done";
   return (
     <button

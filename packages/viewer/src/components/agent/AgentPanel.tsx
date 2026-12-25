@@ -1103,7 +1103,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       </>
     );
   return (
-    <Box flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
+    <Box data-message-box="" flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
       <Announcer />
       <TasksStrip />
       {context}

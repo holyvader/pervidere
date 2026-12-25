@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { introCardEntries, introChipEntries, introOfferEntries, introStepEntries } from "../src/components/intro/introMenus.tsx";
+import { introCardEntries, introChipEntries, introOfferEntries, introStepEntries, onwardLabel } from "../src/components/intro/introMenus.tsx";
 import { rowEntries } from "../src/components/welcome/welcomeMenus.tsx";
 import { threadHooks, useAgent } from "../src/lib/agent.ts";
 import { refsOf } from "../src/lib/agentRefs.ts";
@@ -9,8 +9,8 @@ import { useAssistants } from "../src/lib/assistants.ts";
 import { openPalette, useCodeEditor } from "../src/lib/codeEditor.ts";
 import { showContracts } from "../src/lib/contracts.ts";
 import { showFlows } from "../src/lib/flowRuns.ts";
-import { answerOffer, closeIntro, endIntro, foldIntro, goStep, introDid, introStep, markStep, nextStep, openIntro, showMe, showSteps, skipStep, startOver, toggleIntro, unskipStep, useIntro } from "../src/lib/intro.ts";
-import { type IntroContext, type IntroRecord, introSummary, nextOpen, parseRecord, placeCard, progress, shouldOffer, STEP_IDS, stateOf, stepsFor, thingsToTry } from "../src/lib/introSteps.ts";
+import { answerOffer, closeIntro, endIntro, foldIntro, goStep, introDid, introStep, markStep, nextStep, openIntro, showEnd, showMe, showSteps, skipStep, startIntro, startOver, toggleIntro, unskipStep, useIntro } from "../src/lib/intro.ts";
+import { cardNow, type IntroContext, type IntroRecord, introSummary, moreText, nextOpen, numberOf, parseRecord, placeCard, progress, shouldOffer, STEP_IDS, stateOf, stepsFor, thingsToTry } from "../src/lib/introSteps.ts";
 import { useScripts } from "../src/lib/scripts.ts";
 import { restore, stash } from "../src/lib/workspace.ts";
 import { useExplorer } from "../src/store.ts";
@@ -24,7 +24,8 @@ const FILES = ["src/App.tsx", "src/Button.tsx", "src/Card.tsx"];
 const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : `${"disabled" in e && e.disabled ? "-" : ""}${String("label" in e ? e.label : "")}`));
 
 const KEYS = { file: "⌘P", commands: "⇧⌘P", inspect: "⇧⌘C" };
-const ctx = (over: Partial<IntroContext> = {}): IntroContext => ({ snapshot: snap(FILES), assistantsOn: true, aiName: "Claude", desktop: false, serverUp: false, canWelcome: true, keys: KEYS, ...over });
+const ctx = (over: Partial<IntroContext> = {}): IntroContext => ({ snapshot: snap(FILES), assistantsOn: true, aiName: "Claude", desktop: false, running: false, canWelcome: true, keys: KEYS, ...over });
+const NONE = { done: [], skipped: [] };
 const rec = (over: Partial<IntroRecord> = {}): IntroRecord => ({ v: 1, first: false, offered: true, state: "on", open: true, face: "step", at: "find", done: [], skipped: [], ...over });
 
 describe("what is kept", () => {
@@ -58,13 +59,13 @@ describe("the steps", () => {
     expect(s[3]).toMatchObject({ title: "Ask Codex about a piece of code", action: "Open Codex" });
     expect(s[5]!.text).toContain("Codex draws a draft. Nothing runs until you save it");
     expect(JSON.stringify(s)).not.toContain("Claude");
-    expect(thingsToTry(s)).toBe("Six things to try on this project");
+    expect(thingsToTry(NONE, s)).toBe("Six things to try on this project");
   });
   test("every assistant off: four, and none named", () => {
     const s = stepsFor(ctx({ assistantsOn: false, aiName: "Claude" }));
     expect(s.map((x) => x.id)).toEqual(["find", "diagram", "preview", "contracts"]);
     expect(JSON.stringify(s)).not.toMatch(/Claude|Codex|Gemini|assistant/i);
-    expect(thingsToTry(s)).toBe("Four things to try on this project");
+    expect(thingsToTry(NONE, s)).toBe("Four things to try on this project");
   });
   test("a folder without components, and an empty one, say why", () => {
     const why = (snapshot: Snapshot | undefined) => stepsFor(ctx({ snapshot })).map((x) => x.unavailable?.short);
@@ -76,7 +77,7 @@ describe("the steps", () => {
     const preview = (over: Partial<IntroContext>) => stepsFor(ctx(over))[2]!;
     expect(preview({}).hint).toEqual({ before: "Your app isn't running: start its dev server from ", link: "Welcome", after: " or the Scripts tab, or type its address in the preview." });
     expect(preview({ canWelcome: false }).hint!.link).toBeUndefined();
-    expect(preview({ serverUp: true }).hint).toBeUndefined();
+    expect(preview({ running: true }).hint).toBeUndefined();
     expect(preview({}).tip).toBeUndefined();
     expect(preview({ desktop: true }).tip).toContain("a window of its own");
   });
@@ -102,23 +103,105 @@ describe("the steps", () => {
   });
 });
 
-test("where the card goes", () => {
-  const at = (colW: number, colH: number, panelH = 0, lite = false) => placeCard({ colW, colH, panelH, lite });
-  expect(at(680, 838)).toEqual({ place: "corner", bottom: 12, maxHeight: 440 });
-  // above the bottom panel, and lower than it is tall when there's little room
-  expect(at(680, 838, 260)).toEqual({ place: "corner", bottom: 272, maxHeight: 440 });
-  expect(at(680, 640, 260)).toEqual({ place: "corner", bottom: 272, maxHeight: 356 });
-  // the lite message box: beside it when the column is wide, else at the top
-  expect(at(1320, 838, 0, true).place).toBe("corner");
-  expect(at(1319, 838, 0, true)).toEqual({ place: "top", maxHeight: 440 });
-  expect(at(1080, 500, 0, true)).toEqual({ place: "top", maxHeight: 338 });
-  // too narrow, too low, or no room at the top
-  expect(at(60, 738)).toEqual({ place: "window" });
-  expect(at(363, 838).place).toBe("window");
-  expect(at(364, 838).place).toBe("corner");
-  expect(at(680, 523, 260).place).toBe("window");
-  expect(at(680, 524, 260).place).toBe("corner");
-  expect(at(1080, 401, 0, true).place).toBe("window");
+describe("the same count everywhere", () => {
+  test("the question, the list, a step and Welcome count what the project has", () => {
+    const steps = stepsFor(ctx({ snapshot: snap(["src/a.ts"], {}, "function") }));
+    const r = rec({ state: "idle" });
+    expect(thingsToTry(r, steps)).toBe("Five things to try on this project");
+    expect(introSummary(r, steps)).toBe("Five things to try on this project");
+    expect(progress(r, steps).total).toBe(5);
+    expect(steps.map((s) => numberOf(r, steps, s))).toEqual([1, 2, undefined, 3, 4, 5]);
+    const empty = stepsFor(ctx({ snapshot: snap([]) }));
+    expect(thingsToTry(r, empty)).toBe("Four things to try on this project");
+    expect(empty.map((s) => numberOf(r, empty, s))).toEqual([1, undefined, undefined, 2, 3, 4]);
+  });
+});
+
+describe("what the card is about", () => {
+  const steps = stepsFor(ctx());
+  const all = [...STEP_IDS];
+  test("an end kept from elsewhere isn't one while steps are left", () => {
+    expect(cardNow(rec({ face: "finish", done: all }), steps)).toEqual({ face: "finish", finished: true });
+    expect(cardNow(rec({ face: "finish", done: all.slice(1) }), steps)).toEqual({ face: "list", finished: false });
+  });
+  test("with nothing left every face leads to the end", () => {
+    const left = { done: all.slice(1), skipped: ["find" as const] };
+    expect(onwardLabel(cardNow(rec({ ...left, face: "list" }), steps))).toBe("Finish");
+    expect(onwardLabel(cardNow(rec({ ...left, at: "find" }), steps))).toBe("Finish");
+    expect(onwardLabel(cardNow(rec({ ...left, at: "ask" }), steps))).toBe("Finish");
+    expect(onwardLabel(cardNow(rec({ ...left, face: "finish" }), steps))).toBeUndefined();
+    expect(onwardLabel(cardNow(rec({ done: all.slice(2), face: "list" }), steps))).toBeUndefined();
+    const plain = stepsFor(ctx({ snapshot: snap(["src/a.ts"], {}, "function") }));
+    expect(onwardLabel(cardNow(rec({ done: ["find", "diagram", "ask", "contracts", "flows"], at: "preview" }), plain))).toBe("Finish");
+  });
+  test("the end names only places that are there", () => {
+    const o = { tests: true, panel: "⌘J", commands: "⇧⌘P" };
+    expect(moreText(o)).toBe("More when you need it: Git and Tests in the activity bar, the Terminal and Debug in the bottom panel (⌘J), every command in the Command Palette (⇧⌘P).");
+    expect(moreText({ ...o, tests: false })).toContain("Git in the activity bar");
+    expect(moreText({ ...o, tests: false })).not.toContain("Tests");
+  });
+});
+
+describe("where the card goes", () => {
+  type Ask = Parameters<typeof placeCard>[0];
+  // a 1440 × 900 window, its main column between the Explorer and the right sidebar
+  const at = (over: Partial<Ask> = {}) => placeCard({ win: { w: 1440, h: 900 }, column: { x: 320, y: 38, w: 680, h: 838 }, panelH: 0, lite: false, card: { w: 340, h: 253 }, boxes: [], pages: [], ...over });
+  const col = (w: number, h: number) => ({ x: 320, y: 38, w, h });
+
+  test("its usual place", () => {
+    expect(at()).toEqual({ spot: "corner", x: 648, bottom: 12, maxHeight: 440, covers: false });
+    // above the bottom panel, and lower than it is tall when there's little room
+    expect(at({ panelH: 260 })).toMatchObject({ spot: "corner", bottom: 272, maxHeight: 440 });
+    expect(at({ panelH: 260, column: col(680, 640) })).toMatchObject({ bottom: 272, maxHeight: 356 });
+    // the lite message box: beside it when the column is wide, else at the top
+    expect(at({ lite: true, column: col(1320, 838) })!.spot).toBe("corner");
+    expect(at({ lite: true, column: col(1319, 838) })).toMatchObject({ spot: "top", maxHeight: 440 });
+    expect(at({ lite: true, column: col(1080, 500) })).toMatchObject({ spot: "top", maxHeight: 338 });
+    // too narrow, too low, or no room at the top
+    expect(at({ column: col(60, 738) })).toMatchObject({ spot: "window", x: 1088, maxHeight: 440 });
+    expect(at({ column: col(363, 838) })!.spot).toBe("window");
+    expect(at({ column: col(364, 838) })!.spot).toBe("corner");
+    expect(at({ panelH: 260, column: col(680, 523) })!.spot).toBe("window");
+    expect(at({ panelH: 260, column: col(680, 524) })!.spot).toBe("corner");
+    expect(at({ lite: true, column: col(1080, 401) })!.spot).toBe("window");
+  });
+
+  test("off the live preview: over the Diagram above it, else at the left; back only when it must", () => {
+    const column = col(1080, 838);
+    const card = { w: 340, h: 333 };
+    const under = { x: 961, y: 455, w: 439, h: 421 };
+    const whole = { x: 961, y: 38, w: 439, h: 838 };
+    expect(at({ column, card, pages: [under] })).toMatchObject({ spot: "top", covers: false });
+    expect(at({ column, card, pages: [whole] })).toMatchObject({ spot: "corner-left", x: 332, bottom: 12, covers: false });
+    // the usual place free again: it stays
+    expect(at({ column, card, current: "corner-left" })!.spot).toBe("corner-left");
+    // maximized: nowhere free, and it says so
+    expect(at({ column, card, pages: [column] })).toMatchObject({ spot: "corner", covers: true });
+    // the place that covers the least
+    expect(at({ column: col(640, 838), card, pages: [{ x: 640, y: 38, w: 320, h: 838 }] })).toMatchObject({ spot: "corner-left", covers: true });
+  });
+
+  test("never over a message box, however tall it grows", () => {
+    const over = (o: Partial<Ask>) => {
+      const p = at(o);
+      if (!p) return undefined;
+      const card = { w: 340, h: Math.min(o.card?.h ?? 253, p.maxHeight) };
+      const c = o.column ?? col(680, 838);
+      const y = p.bottom === undefined ? (p.spot === "window" || p.spot === "beside" ? 114 : c.y + 76) : c.y + c.h - p.bottom - card.h;
+      return o.boxes!.some((b) => p.x < b.x + b.w && b.x < p.x + card.w && y < b.y + b.h && b.y < y + card.h);
+    };
+    // the panel beside a narrow column, at 1000 × 640: over what is left of the column instead
+    const small: Partial<Ask> = { win: { w: 1000, h: 640 }, column: col(240, 578), card: { w: 340, h: 301 } };
+    for (let top = 610; top > 120; top -= 10) expect(over({ ...small, boxes: [{ x: 561, y: top, w: 439, h: 616 - top }] })).toBe(false);
+    expect(at({ ...small, boxes: [{ x: 561, y: 310, w: 439, h: 306 }] })).toMatchObject({ spot: "beside", x: 208 });
+    // (and it stays there while the box shrinks)
+    expect(at({ ...small, boxes: [{ x: 561, y: 560, w: 439, h: 56 }], current: "beside" })!.spot).toBe("beside");
+    // lite, across the column: cut short above the box, and gone when nothing is left of it
+    const lite: Partial<Ask> = { win: { w: 1000, h: 640 }, column: col(640, 578), lite: true };
+    expect(at({ ...lite, boxes: [{ x: 340, y: 330, w: 600, h: 270 }] })).toMatchObject({ spot: "top", maxHeight: 208 });
+    for (let top = 540; top > 60; top -= 10) expect(over({ ...lite, boxes: [{ x: 340, y: top, w: 600, h: 600 - top }] }) ?? false).toBe(false);
+    expect(at({ ...lite, boxes: [{ x: 340, y: 200, w: 600, h: 400 }] })).toBeUndefined();
+  });
 });
 
 // ── on the real stores ───────────────────────────────────────────────────────────────────────────
@@ -263,6 +346,18 @@ describe("what ticks a step", () => {
     const a = useAgent.getState();
     expect(ticks(() => a.attach(["src/App.tsx"]))).toBe(true);
     expect(ticks(() => a.attachLines("src/App.tsx", 1, 3))).toBe(true);
+    // attached already: asked about all the same; but nothing to attach isn't asking
+    const again = (f: () => void) => {
+      a.attach(["src/App.tsx"]);
+      a.attachLines("src/App.tsx", 1, 3);
+      show("ask");
+      f();
+      return record().done.includes("ask");
+    };
+    expect(again(() => a.attach(["src/App.tsx"]))).toBe(true);
+    expect(again(() => a.attachLines("src/App.tsx", 1, 3))).toBe(true);
+    expect(again(() => a.attach(["gone.ts"]))).toBe(false);
+    expect(again(() => a.detach("src/App.tsx"))).toBe(false);
     expect(ticks(() => a.insertText("@src/a.ts "))).toBe(true);
     expect(ticks(() => a.insertText("> quoted\n\n"))).toBe(true);
     expect(ticks(() => a.insertText("/skill "))).toBe(false);
@@ -320,6 +415,27 @@ describe("what you press", () => {
     startOver();
     expect(record()).toMatchObject({ at: "find", face: "step", done: [], skipped: [] });
   });
+  test("the last one settled in the list: the end is there; not before", () => {
+    openIntro();
+    for (const id of STEP_IDS.slice(1)) markStep(id, true);
+    showSteps();
+    showEnd();
+    expect(record().face).toBe("list");
+    skipStep("find");
+    expect(record().face).toBe("list");
+    showEnd();
+    expect(record().face).toBe("finish");
+  });
+  test("Don't skip gives the keyboard to the step's button, but not from the list", () => {
+    show("ask");
+    useIntro.setState({ record: rec({ at: "ask", skipped: ["ask", "find"] }) });
+    const focus = () => useIntro.getState().focus;
+    const was = focus();
+    unskipStep("find");
+    expect(focus()).toBe(was);
+    unskipStep("ask");
+    expect(focus()).toBe(was + 1);
+  });
   test("a done step skipped does nothing; a skipped one done isn't skipped", () => {
     show("find");
     markStep("find", true);
@@ -348,6 +464,37 @@ describe("what you press", () => {
     answerOffer(false);
     expect(useIntro.getState()).toMatchObject({ offer: false, record: { state: "idle", open: false } });
   });
+});
+
+test("IDE-24 the offer is stored as it is made, comes once, and an ended tour stays ended", async () => {
+  const kept = new Map<string, string>();
+  const was = globalThis.localStorage;
+  const stored = () => parseRecord(JSON.parse(kept.get("pervidere.intro") ?? "null"), true);
+  const open = async (rootDir: string) => {
+    st().setSnapshot(snap(FILES, { rootDir }), "p.json");
+    await turn();
+  };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+  try {
+    st().unloadSnapshot();
+    useIntro.setState({ record: rec({ first: true, offered: false, state: "idle", open: false }), offer: false });
+    startIntro();
+    expect(useIntro.getState().offer).toBe(false);
+    await open("/w/first");
+    expect(useIntro.getState().offer).toBe(true);
+    // on disk before any answer: closing the app now is an answer too
+    expect(stored()).toMatchObject({ first: true, offered: true, state: "idle" });
+    useIntro.setState({ offer: false });
+    await open("/w/second");
+    expect(useIntro.getState().offer).toBe(false);
+    openIntro();
+    endIntro();
+    await open("/w/first");
+    expect(useIntro.getState()).toMatchObject({ offer: false, record: { state: "ended", open: false } });
+    expect(stored().state).toBe("ended");
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: was });
+  }
 });
 
 test("IDE-26 Show me runs no script, changes no file and sends nothing", async () => {
@@ -385,13 +532,21 @@ test("IDE-26 Show me runs no script, changes no file and sends nothing", async (
 
 describe("right-click menus", () => {
   const step = stepsFor(ctx())[1]!;
-  test("the card", () => {
-    expect(labels(introCardEntries({ face: "step", step: { id: "find", state: "todo" } }))).toEqual(["Show all steps", "|", "Skip this step", "Hide the tour", "Start over", "|", "End the tour"]);
-    expect(labels(introCardEntries({ face: "step", step: { id: "find", state: "done" } }))[2]).toBe("-Skip this step");
-    expect(labels(introCardEntries({ face: "step", step: { id: "find", state: "na" } }))[2]).toBe("-Skip this step");
-    expect(labels(introCardEntries({ face: "step", step: { id: "find", state: "skipped" } }))[2]).toBe("Don't skip this step");
-    expect(labels(introCardEntries({ face: "list", step: undefined }))).toEqual(["-Show all steps", "|", "Hide the tour", "Start over", "|", "End the tour"]);
-    expect(labels(introCardEntries({ face: "finish", step: undefined }))).toEqual(["Show all steps", "|", "Hide the tour", "Start over", "|", "End the tour"]);
+  test("the card holds what its buttons do", () => {
+    const all = stepsFor(ctx());
+    const card = (r: Partial<IntroRecord>, project = true) => labels(introCardEntries(cardNow(rec(r), all), project));
+    const own = ["Hide the tour", "Start over", "|", "End the tour"];
+    expect(card({})).toEqual(["Show all steps", "Go to File…", "|", "Skip this step", ...own]);
+    expect(card({}, false)[1]).toBe("-Go to File…");
+    expect(card({ done: ["find"] })).toEqual(["Show all steps", "Next: Draw a part of the project", "|", "-Skip this step", ...own]);
+    expect(card({ skipped: ["find"] })).toEqual(["Show all steps", "Go to File…", "|", "Don't skip this step", ...own]);
+    expect(card({ done: [...STEP_IDS] })[1]).toBe("Finish");
+    expect(card({ done: STEP_IDS.slice(1), skipped: ["find"] })).toEqual(["Show all steps", "Go to File…", "Finish", "|", "Don't skip this step", ...own]);
+    expect(card({ face: "list" })).toEqual(["-Show all steps", "|", ...own]);
+    expect(card({ face: "list", done: [...STEP_IDS] })).toEqual(["-Show all steps", "Finish", "|", ...own]);
+    expect(card({ face: "finish", done: [...STEP_IDS] })).toEqual(["Show all steps", "|", "Hide the tour", "Start over", "|", "Close", "End the tour"]);
+    const plain = stepsFor(ctx({ snapshot: snap(["src/a.ts"], {}, "function") }));
+    expect(labels(introCardEntries(cardNow(rec({ at: "preview" }), plain), true))).toEqual(["Show all steps", "Skip to the next", "|", "-Skip this step", ...own]);
   });
   test("a step in the list", () => {
     expect(labels(introStepEntries(step, "todo", true))).toEqual(["Open this step", "Add elements…", "|", "Mark as done", "Skip this step"]);

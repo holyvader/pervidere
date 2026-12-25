@@ -70,8 +70,8 @@ export interface IntroContext {
   aiName: string;
   /** The desktop app, where the live preview can have a window of its own. */
   desktop: boolean;
-  /** One of the project's scripts is up. */
-  serverUp: boolean;
+  /** The app runs: one of the project's scripts is up, or the live preview has its page, whoever started it. */
+  running: boolean;
   canWelcome: boolean;
   keys: { file: string; commands: string; inspect: string };
 }
@@ -125,7 +125,7 @@ export function stepsFor(c: IntroContext): IntroStep[] {
       short: "From the page to its code",
       text: `Open the Live preview, turn on Inspect (${c.keys.inspect}) and click anything on the page: its details and its code open.`,
       action: "Open the Live preview",
-      ...(c.snapshot && !c.serverUp
+      ...(c.snapshot && !c.running
         ? { hint: { before: "Your app isn't running: start its dev server from ", ...(c.canWelcome ? { link: "Welcome", after: " or the Scripts tab, or type its address in the preview." } : { after: "the Scripts tab, or type its address in the preview." }) } }
         : {}),
       ...(c.desktop ? { tip: "The preview can move to a window of its own: Live preview: Move to a New Window in the palette." } : {}),
@@ -157,8 +157,11 @@ export function stepsFor(c: IntroContext): IntroStep[] {
 }
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
-/** "Six things to try on this project". */
-export const thingsToTry = (steps: readonly IntroStep[]) => `${NUMBERS[steps.length] ?? steps.length} things to try on this project`;
+/** "Six things to try on this project": as many as the list counts here. */
+export const thingsToTry = (r: Marks, steps: readonly IntroStep[]) => {
+  const { total } = progress(r, steps);
+  return `${NUMBERS[total] ?? total} things to try on this project`;
+};
 
 // ── How far it is ────────────────────────────────────────────────────────────────────────────────
 
@@ -174,6 +177,12 @@ export function progress(r: Marks, steps: readonly IntroStep[]): { done: number;
   return { done: n("done"), skipped: n("skipped"), total: steps.length - n("na"), finished: !n("todo") };
 }
 
+/** Its number among the steps this project has; none for one it hasn't got. */
+export function numberOf(r: Marks, steps: readonly IntroStep[], s: IntroStep): number | undefined {
+  const i = steps.filter((x) => stateOf(r, x) !== "na").indexOf(s);
+  return i < 0 ? undefined : i + 1;
+}
+
 /** The first step still to do after `at`, going round to the start; none when all are done or skipped. */
 export function nextOpen(r: Marks, steps: readonly IntroStep[], at?: IntroStepId): IntroStep | undefined {
   const i = steps.findIndex((s) => s.id === at);
@@ -184,11 +193,33 @@ export function nextOpen(r: Marks, steps: readonly IntroStep[], at?: IntroStepId
 export function introSummary(r: IntroRecord, steps: readonly IntroStep[]): string {
   const p = progress(r, steps);
   if (r.state === "done" || (p.finished && p.done > 0)) return "Done";
-  return r.state === "idle" && !p.done ? thingsToTry(steps) : `${p.done} of ${p.total} done`;
+  return r.state === "idle" && !p.done ? thingsToTry(r, steps) : `${p.done} of ${p.total} done`;
 }
 
 /** The step the card shows, if this project and these assistants have it. */
 export const shownStep = (r: Pick<IntroRecord, "face" | "at">, steps: readonly IntroStep[]): IntroStep | undefined => (r.face === "step" ? steps.find((s) => s.id === r.at) : undefined);
+
+/** What the card is about now: its face as this project and these assistants have it, and what its buttons lead to. */
+export interface CardNow {
+  face: IntroFace;
+  step?: IntroStep;
+  state?: StepState;
+  /** The next step still to do; none while there's nothing left. */
+  next?: IntroStep;
+  /** Every step is done or skipped: the end can be shown. */
+  finished: boolean;
+}
+export function cardNow(r: Pick<IntroRecord, "face" | "at" | "done" | "skipped">, steps: readonly IntroStep[]): CardNow {
+  const { finished } = progress(r, steps);
+  const step = shownStep(r, steps);
+  if (step) return { face: "step", step, state: stateOf(r, step), next: nextOpen(r, steps, step.id), finished };
+  // an end kept from another project, or from before an assistant was turned on, isn't one here
+  return { face: r.face === "finish" && finished ? "finish" : "list", finished };
+}
+
+/** The end's words: only places that are there. */
+export const moreText = (o: { tests: boolean; panel: string; commands: string }) =>
+  `More when you need it: ${o.tests ? "Git and Tests" : "Git"} in the activity bar, the Terminal and Debug in the bottom panel (${o.panel}), every command in the Command Palette (${o.commands}).`;
 
 // ── When a step is done ──────────────────────────────────────────────────────────────────────────
 
@@ -204,32 +235,82 @@ const PICKERS: readonly unknown[] = ["files", "recent", "project", "commands"];
 export const didFind = (now: Code, before: Code): boolean => before.palette === undefined && PICKERS.includes(now.palette);
 export const didDraw = (now: Explorer, before: Explorer): boolean => !!now.snapshot && now.snapshot === before.snapshot && now.visible.length > before.visible.length;
 export const didEnter = (view: "contracts" | "flows", now: Explorer, before: Explorer): boolean => !!now.snapshot && now.snapshot === before.snapshot && now.pluginSpace?.view === view && before.pluginSpace?.view !== view;
-/** Code attached (a queued message taken back brings its code too, but not the focus), or a file or a quote put in the box. */
+/** Code attached, also when it was already (`attach` gives the list anew; a queued message taken back does too, but not the focus), or a file or a quote put in the box. */
 export const didAsk = (now: Agent, before: Agent): boolean =>
-  (now.refs.length > before.refs.length && now.focusToken === before.focusToken + 1) || (!!now.insert && now.insert.n !== before.insert?.n && /^(?:@|> )/.test(now.insert.text));
+  (now.refs !== before.refs && now.refs.length > 0 && now.refs.length >= before.refs.length && now.focusToken === before.focusToken + 1) || (!!now.insert && now.insert.n !== before.insert?.n && /^(?:@|> )/.test(now.insert.text));
 
 // ── Where the card goes ──────────────────────────────────────────────────────────────────────────
 
-export interface CardPlace {
-  place: "corner" | "top" | "window";
-  /** Above the bottom panel (corner). */
-  bottom?: number;
-  /** None in `window`: the stylesheet has it, from the window's height. */
-  maxHeight?: number;
+/** In the window's own pixels. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
-/** The least height the card is worth showing at beside something else. */
+/** The main column's corners; in a column too small for the card, the window's top right, or over what is left of the column. */
+export type CardSpot = "corner" | "top" | "corner-left" | "top-left" | "window" | "beside";
+export interface CardPlace {
+  spot: CardSpot;
+  /** The card's left edge in the window (`beside`). */
+  x: number;
+  /** Above the bottom panel (the corners at the bottom). */
+  bottom?: number;
+  maxHeight: number;
+  /** It stands over the page to pick from: there was no better place. */
+  covers: boolean;
+}
+/** The least height the card is worth showing at beside something else, and the most it takes. */
 const LEAST = 240;
 const MOST = 440;
+const EDGE = 12;
+/** The room it keeps to a message box when it must be cut short for one, and what is too little to show. */
+const GAP = 8;
+const TOO_LOW = 96;
+
+const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const sharedAll = (a: Rect, all: readonly Rect[]) => all.reduce((n, b) => n + shared(a, b), 0);
+
 /**
- * In the main column's corner, above the bottom panel. With the lite message box there and no room
- * beside it: at the column's top, under both header rows. In a column too narrow or too low: at the
- * window's top right, away from every message box.
+ * Where the card stands. Its usual place: the column's bottom right, above the bottom panel; the top right
+ * while the lite message box is there with no room beside it; the window's top right when the column is too
+ * narrow or too low. `boxes` are the message boxes on screen, `pages` the live preview when it's what the
+ * step is about. It stays where it is (`current`) until one of them reaches it, then takes the first free
+ * place; with none free, the one that covers the least of the page, and never a message box: it is cut
+ * short above one, or not shown at all (undefined).
  */
-export function placeCard({ colW, colH, panelH, lite }: { colW: number; colH: number; panelH: number; lite: boolean }): CardPlace {
-  const free = colH - panelH;
-  const top = lite && colW < 1320;
-  const room = free - (top ? 162 : 24);
-  if (colW < 364 || room < LEAST) return { place: "window" };
-  const maxHeight = Math.min(MOST, room);
-  return top ? { place: "top", maxHeight } : { place: "corner", bottom: panelH + 12, maxHeight };
+export function placeCard(o: { win: { w: number; h: number }; column: Rect; panelH: number; lite: boolean; card: { w: number; h: number }; boxes: readonly Rect[]; pages: readonly Rect[]; current?: CardSpot }): CardPlace | undefined {
+  const { column, panelH, card } = o;
+  const free = column.h - panelH;
+  const right = column.x + column.w - EDGE - card.w;
+  const fixedH = Math.max(160, Math.min(MOST, o.win.h - 254));
+  const spots: Record<CardSpot, { x: number; room: number; top?: number }> = {
+    corner: { x: right, room: free - 24 },
+    top: { x: right, room: free - 162, top: column.y + 76 },
+    "corner-left": { x: column.x + EDGE, room: free - 24 },
+    "top-left": { x: column.x + EDGE, room: free - 162, top: column.y + 76 },
+    window: { x: o.win.w - EDGE - card.w, room: fixedH, top: 114 },
+    beside: { x: Math.max(EDGE, right), room: fixedH, top: 114 },
+  };
+  const inColumn: CardSpot[] = o.lite && column.w < 1320 ? ["top", "top-left", "corner", "corner-left"] : ["corner", "top", "corner-left", "top-left"];
+  const usable = column.w >= card.w + 2 * EDGE && spots[inColumn[0]!].room >= LEAST;
+  const order: CardSpot[] = usable ? inColumn.filter((s) => spots[s].room >= LEAST) : ["window", "beside"];
+  // where it is now comes first, so equal places never make it move
+  if (o.current && order.includes(o.current)) order.unshift(...order.splice(order.indexOf(o.current), 1));
+  const bottom = column.y + free - EDGE;
+  const all = order.map((spot) => {
+    const { x, top, room } = spots[spot];
+    const maxHeight = Math.min(MOST, room);
+    const h = Math.min(card.h, maxHeight);
+    const at: Rect = { x, y: top ?? bottom - h, w: card.w, h };
+    // cut short, as high as it can be without touching a message box
+    const beside = o.boxes.filter((b) => b.x < x + card.w && x < b.x + b.w);
+    const cut = Math.max(0, Math.min(h, ...beside.map((b) => (top === undefined ? bottom - (b.y + b.h + GAP) : b.y - GAP - top))));
+    return { place: { spot, x, ...(top === undefined ? { bottom: panelH + EDGE } : {}), maxHeight }, clear: !sharedAll(at, o.boxes), page: sharedAll(at, o.pages), cut };
+  });
+  const least = (list: typeof all) => list.reduce<(typeof all)[number] | undefined>((a, b) => (!a || b.page < a.page ? b : a), undefined);
+  const best = least(all.filter((c) => c.clear));
+  if (best) return { ...best.place, covers: best.page > 0 };
+  const cut = all.reduce((a, b) => (b.cut > a.cut ? b : a));
+  return cut.cut < TOO_LOW ? undefined : { ...cut.place, maxHeight: cut.cut, covers: cut.page > 0 };
 }

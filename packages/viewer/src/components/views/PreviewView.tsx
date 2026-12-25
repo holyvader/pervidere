@@ -526,7 +526,11 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
     if (!sameIds(d.onPage, shownIds) || !samePageNodes(d.pageNodes, nodes)) usePreviewDebug.setState({ onPage: shownIds, pageNodes: nodes });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isEmbed never changes for a mount
   }, [matched, page.items, shownIds]);
-  useEffect(() => () => void (!isEmbed && usePreviewDebug.setState({ onPage: [], pageNodes: {} })), [isEmbed]);
+  useEffect(() => () => void (!isEmbed && usePreviewDebug.setState({ onPage: [], pageNodes: {}, loaded: false })), [isEmbed]);
+  const loaded = !!proxyUrl && !!page.href;
+  useEffect(() => {
+    if (!isEmbed) usePreviewDebug.setState({ loaded });
+  }, [loaded, isEmbed]);
 
   // ── Debug: the page counts renders and sends the values of the element shown (its instances) ──
   // (kept while another view is shown: the details show the values beside the Render tree, the diagram…)

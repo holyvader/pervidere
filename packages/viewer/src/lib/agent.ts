@@ -1146,15 +1146,17 @@ export const useAgent = create<AgentState>((set, get) => ({
     const { snapshot } = useExplorer.getState();
     if (!snapshot) return;
     const have = new Set(get().refs.map((r) => r.id));
-    const add = refsOf(snapshot, ids).filter((r) => !have.has(r.id));
-    set((s) => ({ refs: [...s.refs, ...add], focusToken: s.focusToken + 1 }));
+    const found = refsOf(snapshot, ids);
+    const add = found.filter((r) => !have.has(r.id));
+    // (a new list also when it's all attached already, but not when there was nothing to attach: the tour's step tells by it)
+    set((s) => ({ refs: found.length ? [...s.refs, ...add] : s.refs, focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
     if (!add.length && !get().refs.length) useExplorer.getState().notify(`${aiName()} can't open that (a library, or a deleted file)`);
   },
 
   attachLines: (file, from, to) => {
     const ref = codeRef(file, from, to);
-    set((s) => ({ refs: s.refs.some((r) => r.id === ref.id) ? s.refs : [...s.refs, ref], focusToken: s.focusToken + 1 }));
+    set((s) => ({ refs: s.refs.some((r) => r.id === ref.id) ? [...s.refs] : [...s.refs, ref], focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
   },
 

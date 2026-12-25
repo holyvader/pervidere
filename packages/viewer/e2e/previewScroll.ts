@@ -131,6 +131,12 @@ await page.waitForTimeout(1200);
 check((await top()) === at, `the page stays where it was scrolled when the project is read again (${at} → ${await top()})`);
 
 // a component picked on the page (⌥-click): the page stays, though its first copy is far above
+// (with the tour on its preview step: this pick is what ticks it, a component selected in the app isn't)
+type Tour = { __pvIntro: { getState(): { record: { done: string[] } }; setState(f: (s: { record: object }) => object): void } };
+await page.evaluate(() => (window as unknown as Tour).__pvIntro.setState((s) => ({ record: { ...s.record, state: "on", open: false, face: "step", at: "preview", done: [] } })));
+const ticked = () => page.evaluate(() => (window as unknown as Tour).__pvIntro.getState().record.done.includes("preview"));
+await page.locator('[role="treeitem"]').filter({ hasText: "src" }).first().click();
+check(!(await ticked()), "a row clicked in the Explorer doesn't tick the tour's step");
 const m = await middle();
 await page.keyboard.down("Alt");
 await page.mouse.click(m.x, m.y);
@@ -138,6 +144,7 @@ await page.keyboard.up("Alt");
 await page.locator(".pv-crumbs__item[aria-current=true]", { hasText: "Row" }).waitFor({ timeout: 5000 }).catch(() => check(false, "⌥-click picks the row"));
 await page.waitForTimeout(1200);
 check((await top()) === at, `the page stays when a component on it is picked (${at} → ${await top()})`);
+check(await ticked(), "a component picked on the page ticks the tour's step");
 
 // one selected elsewhere, out of sight: the page goes to it
 await select("Title");

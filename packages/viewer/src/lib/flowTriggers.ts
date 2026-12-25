@@ -96,6 +96,8 @@ const flowsOn = (): Entry[] => {
   const { on } = useFlowTriggers.getState();
   return root && of === root ? (loops ?? []).flatMap((l) => ("graph" in l && on[flowId(root!, l.scope, l.name)] && startEvent(l.graph) ? [l] : [])) : [];
 };
+/** The flows that start by themselves in a project, while it is the one open. */
+export const flowsOnIn = (at: string): Entry[] => (at === root && claudeOn() ? flowsOn() : []);
 const claudeOn = () => useAssistants.getState().on.includes("claude");
 /** Follows the open project and what is on in it. */
 function follow() {

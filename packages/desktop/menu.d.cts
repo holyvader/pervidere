@@ -11,7 +11,18 @@ export interface MenuListItem {
   label: string;
   checked?: boolean;
 }
+/** Flows with the window closed (background.cjs). */
+export interface BackgroundState {
+  on: number;
+  close: "ask" | "keep" | "quit";
+  raise: number;
+  project?: string;
+  running?: string;
+  next?: string;
+  asks?: true;
+}
 export interface SanitizedMenuState {
+  background?: BackgroundState;
   unsaved?: boolean;
   assistantRunning?: boolean;
   calls?: number;

@@ -52,6 +52,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   one validity rule for `/fetch`'s hosts, `GET /secrets`, `isPluginLink` (`/api/open`) and the value; on a
   keychain platform error they are kept for the session only. `PERVIDERE_FAKE_NET=1` / `PERVIDERE_FAKE_KEYCHAIN=1`
   (exactly "1") switch both to fakes, also in the packaged app (the Plugins page says so).
+- **Flows with the window closed** (`background.cjs`, pure like `menu.cjs`; the page's side is viewer `lib/background.ts`, sent
+  with the menu's state): closing the window while a flow is on hides it instead, if the user chose so (asked the first time;
+  `pervidere.closeWithFlows`). Hidden: no throttling, an App Nap blocker, a menu bar icon (`tray/`, `trayTemplate.png` from
+  `tray.svg`) with what runs, Open and Quit. ⌘Q, the icon's Quit and an update always end the app (`leaving`, `pendingUpdate`).
+  e2e: `ONLY=background bun --cwd packages/desktop e2e`.
 - **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
   shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in

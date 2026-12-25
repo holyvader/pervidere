@@ -9,6 +9,8 @@
 // Electron to leave those keys to the page), except the menu-fired ⌘W of Close Tab.
 "use strict";
 
+const { sanitizeBackground } = require("./background.cjs");
+
 /** The page's state is untrusted: at most this many characters of JSON. */
 const MAX_STATE = 64 * 1024;
 const LABEL_MAX = 80;
@@ -370,6 +372,8 @@ function sanitizeState(raw) {
   if (o.unsaved === true) out.unsaved = true;
   if (o.assistantRunning === true) out.assistantRunning = true;
   if (Number.isSafeInteger(o.calls) && o.calls > 0) out.calls = o.calls;
+  const background = sanitizeBackground(o.background, cut);
+  if (background) out.background = background;
   const cmds = o.commands && typeof o.commands === "object" && !Array.isArray(o.commands) ? o.commands : {};
   for (const id of COMMAND_IDS) {
     const v = Object.prototype.hasOwnProperty.call(cmds, id) ? cmds[id] : undefined;

@@ -28,6 +28,7 @@ export {
   Box as IconModule,
   CodeXml as IconComponent, // "</>"
   Anchor as IconHook,
+  Zap as IconEvent,
   Zap as IconServerAction,
   FunctionSquare as IconFunction,
   Package as IconExternal,

@@ -1,12 +1,14 @@
 import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
-import type { LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import type { FlowActionKind, FlowEventKind, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
-import { reverseProblem, useLoopEditor } from "../../lib/loopEditor.ts";
-import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
+import { ACTIONS } from "../../lib/flowActionWords.ts";
+import { EVENTS } from "../../lib/flowEvents.ts";
+import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
+import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { EntryEditor } from "../agent/Library.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";
@@ -17,7 +19,6 @@ import { removeStepAndFocus } from "./removeStep.ts";
  * role pane (the Library's own form in place of the inspector, A9).
  */
 
-const WHENS: LoopWhen[] = ["always", "pass", "fail"];
 const LIMITS = [{ value: "", label: "No limit" }, ...Array.from({ length: LOOP_MAX }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))];
 const ROUNDS = Array.from({ length: LOOP_MAX }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
 const Label = ({ children }: { children: string }) => (
@@ -72,7 +73,9 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
           </Flex>
         )}
         {node.kind === "contracts" && <ContractsStep />}
-        {node.kind !== "contracts" && <FormField label="Name">
+        {node.kind === "action" && <ActionStep kind={node.do} />}
+        {node.kind === "event" && <EventStep on={node.on} start={graph.start === node.id} />}
+        {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>}
         {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={setRole} group={group} />}
@@ -122,6 +125,33 @@ function ContractsStep() {
       <Text mt="1">It checks the import rules, and runs the tests of the lines this flow may have changed, against the contracts from before the flow. A line that was broken already counts only when your task names it.</Text>
       <Text mt="1.5">The next step is told what broke. When the check can't run, the flow stops.</Text>
       <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if held" and "if broken".</Text>
+    </Box>
+  );
+}
+
+/** An event has nothing to set either: what it is, and what it does where it stands. */
+function EventStep({ on, start }: { on: FlowEventKind; start: boolean }) {
+  return (
+    <Box data-loop-event={on} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text color="fg" fontWeight="medium">
+        {EVENTS[on].when}
+      </Text>
+      <Text mt="1">{EVENTS[on].about}</Text>
+      <Text mt="1.5">{start ? "The flow starts here. Turn it on in the list of flows and it runs by itself each time this happens; what a flow does itself doesn't count." : "The flow waits here until it happens. If it already happened since the flow started, it goes right on."}</Text>
+      <Text mt="1.5">There is nothing to set here. The next step is told what happened.</Text>
+    </Box>
+  );
+}
+
+/** An action: what the app does, and when it asks. */
+function ActionStep({ kind }: { kind: FlowActionKind }) {
+  return (
+    <Box data-loop-action={kind} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text color="fg" fontWeight="medium">
+        {ACTIONS[kind].label}
+      </Text>
+      <Text mt="1">{ACTIONS[kind].about}</Text>
+      <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if done", and "if not" for when it couldn't or you said no. The next step is told which, and why.</Text>
     </Box>
   );
 }
@@ -349,7 +379,8 @@ function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
   const ed = useLoopEditor.getState();
   const out = graph.edges.filter((e) => e.from === node.id);
   const targets = graph.nodes.filter((n) => n.id !== node.id && !out.some((e) => e.to === n.id));
-  const free = WHENS.filter((w) => !out.some((e) => e.when === w));
+  const whens = whensOf(node);
+  const free = whens.filter((w) => !out.some((e) => e.when === w));
   const [to, setTo] = useState("");
   const [when, setWhen] = useState<LoopWhen | "">("");
   const pickTo = to && targets.some((n) => n.id === to) ? to : (targets[0]?.id ?? "");
@@ -365,7 +396,7 @@ function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
             <Text fontFamily="mono" flex="1" truncate title={label(e.to)}>
               → {label(e.to)}
             </Text>
-            <Select size="xs" width="92px" label={`When to ${label(e.to)}`} value={e.when} onValueChange={(v) => ed.setWhen(e.id, v as LoopWhen)} options={WHENS.map((w) => ({ value: w, label: whenWords(node.kind, w) + (w !== e.when && out.some((x) => x.when === w) ? " (used)" : ""), disabled: w !== e.when && out.some((x) => x.when === w) }))} />
+            <Select size="xs" width="92px" label={`When to ${label(e.to)}`} value={e.when} onValueChange={(v) => ed.setWhen(e.id, v as LoopWhen)} options={[...new Set([...whens, e.when])].map((w) => ({ value: w, label: whenWords(node.kind, w) + (w !== e.when && out.some((x) => x.when === w) ? " (used)" : ""), disabled: w !== e.when && out.some((x) => x.when === w) }))} />
             <Select size="xs" width="84px" label={`Limit to ${label(e.to)}`} value={e.max ? String(e.max) : ""} onValueChange={(v) => ed.setLimit(e.id, v ? Number(v) : undefined)} options={LIMITS} />
             <span title={why}>
               <ActionIconButton label={`Reverse: ${label(e.to)} → ${label(e.from)}`} icon={<IconRelations />} size="2xs" disabled={!!why} onClick={() => ed.reverse(e.id)} />

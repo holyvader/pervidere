@@ -1,4 +1,4 @@
-import { type AgentEngine, ENGINE_NAME, type GitBranchFlow, type GitCommitDetails, type GitLocate, type GitLogPage, type GitRefs, type GitResolve, type GitOverview, type GitRequestList, type GitStatus, type GitSynced, type GitTools, type GraphNode, type ProviderSetting, type NextNodeInfo, type NextRouteInfo, type ProjectChange, type RequestSource, type RouteInfo, type ScanEvent, type Snapshot, type SnapshotIndexEntry } from "@pervidere/schema";
+import { type AgentEngine, ENGINE_NAME, type GitBranchFlow, type GitCommitDetails, type GitLocate, type GitLogPage, type GitRefs, type GitResolve, type GitOverview, type GitRequestList, type GitStatus, type GitSynced, type GitTools, type GraphNode, type ProviderSetting, type NextNodeInfo, type NextRouteInfo, type ProjectChange, type RequestSource, type RouteInfo, type ScanEvent, type Snapshot, type SnapshotIndexEntry, type RequestPlan } from "@pervidere/schema";
 import { applyDiff } from "./diff.ts";
 import { noteAppGitWrite } from "./appGitWrites.ts";
 
@@ -284,6 +284,10 @@ export const pushBranch = (path: string, hooks: boolean) => postGit<{ branch: st
 /** The assistant's commit message for these files' changes (nothing in the repository changes). */
 export const generateCommitMessage = (path: string, files: CommitFileRef[], model?: string, engine: AgentEngine = "claude") =>
   postGit<{ message: string }>("commit-message", { path, files, ...(model ? { model } : {}), ...(engine === "claude" ? {} : { engine }) }, `${ENGINE_NAME[engine]} couldn't write a message`).then((r) => r.message);
+
+/** The pull / merge request the checked-out branch would get (nothing is written), then opening it as agreed. */
+export const planRequest = (path: string) => postGit<RequestPlan>("open-request", { path, check: true }, "Couldn't read what a request would hold");
+export const openRequest = (path: string, r: Pick<RequestPlan, "title" | "body" | "head" | "base">) => postGit<{ number: number; url?: string; existed?: boolean }>("open-request", { path, title: r.title, body: r.body, head: r.head, base: r.base }, "Couldn't open the request");
 
 /** Reverts files of a project folder to their last commit, with one backup (the Changes view's selection). */
 export async function revertFiles(path: string, files: { file: string; from?: string }[]): Promise<{ reverted: number; backup: string | null }> {

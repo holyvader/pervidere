@@ -141,7 +141,10 @@ export function git(cwd: string, args: string[], env?: Record<string, string>, t
       },
     );
     // `input` goes to its standard input (`cat-file --batch-check`); otherwise none
-    if (input !== undefined) child.stdin?.end(input);
+    if (input === undefined) return;
+    // a git that ends before reading it (a hook refused the commit) breaks the pipe: its exit says why, not the pipe
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 

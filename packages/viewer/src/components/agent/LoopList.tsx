@@ -1,9 +1,11 @@
-import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Switch, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconPlay, IconTrash } from "@pervidere/design-system/icons";
 import type { LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder } from "../../lib/agentLibrary.ts";
 import { armLoop } from "../../lib/agentLoop.ts";
+import { EVENTS } from "../../lib/flowEvents.ts";
+import { flowId, startEvent, turnFlowOff, turnFlowOn, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { loopRowChips, newLoop } from "../../lib/loopGraph.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
@@ -23,6 +25,8 @@ export function LoopList() {
   const error = useLoopFiles((s) => s.error);
   const [deleting, setDeleting] = useState<string>();
   const [err, setErr] = useState<string>();
+  const [turning, setTurning] = useState<string>();
+  const on = useFlowTriggers((s) => s.on);
   useEffect(() => {
     if (root) void useLoopFiles.getState().load(root, true);
   }, [root]);
@@ -40,7 +44,10 @@ export function LoopList() {
       .remove(name, scope)
       .then(
         () => {
-          if (root) useLoopEditor.getState().forget(root, name, scope);
+          if (root) {
+            useLoopEditor.getState().forget(root, name, scope);
+            turnFlowOff(root, scope, name);
+          }
           setDeleting(undefined);
         },
         (e: Error) => setErr(e.message),
@@ -50,6 +57,9 @@ export function LoopList() {
       {(loops ?? []).map((l) => {
         const scope = l.scope ?? "project";
         const id = `${scope}:${l.name}`;
+        const event = "graph" in l ? startEvent(l.graph) : undefined;
+        const isOn = !!root && !!event && !!on[flowId(root, scope, l.name)];
+        const flip = () => (isOn ? turnFlowOff(root!, scope, l.name) : setTurning(id));
         return (
         <Box
           key={id}
@@ -62,6 +72,7 @@ export function LoopList() {
           borderColor="border.muted"
           onContextMenu={(e) =>
             deleting !== id &&
+            turning !== id &&
             openMenu(
               e,
               () =>
@@ -70,6 +81,7 @@ export function LoopList() {
                     ? [
                         { type: "item", value: "open", label: "Open in the flow editor", onSelect: () => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope) },
                         { type: "item", value: "run", label: "Run", icon: <IconPlay size={14} />, onSelect: () => void armLoop(root, l.graph, l.graph, scope) },
+                        ...(event ? [{ type: "item" as const, value: "on", label: isOn ? "Turn off" : "Turn on…", hint: EVENTS[event].when, onSelect: flip }] : []),
                       ]
                     : [],
                   [
@@ -99,6 +111,21 @@ export function LoopList() {
                 </Button>
               </Flex>
             </Box>
+          ) : turning === id && event && "graph" in l ? (
+            <Box py="1" data-turn-on="">
+              <Text>Run {l.name} by itself?</Text>
+              <Text mt="0.5" mb="1.5" fontSize={textPx(12)} color="fg.muted">
+                {EVENTS[event].when}, Claude runs it in this project's Main conversation without asking you first, and its edits are accepted. Only on this computer, while Pervidere is open with this project.
+              </Text>
+              <Flex gap="2" justify="flex-end">
+                <Button size="2xs" variant="outline" onClick={() => setTurning(undefined)}>
+                  Cancel
+                </Button>
+                <Button size="2xs" colorPalette="accent" onClick={() => void turnFlowOn(root!, scope, l.graph).then(() => setTurning(undefined))}>
+                  Turn on
+                </Button>
+              </Flex>
+            </Box>
           ) : (
             <Flex align="center" gap="2">
               <Box flex="1" minW="0">
@@ -115,11 +142,12 @@ export function LoopList() {
                     ))}
                 </Flex>
                 <Text fontSize={textPx(11.5)} color={"invalid" in l ? "diff.removed.fg" : "fg.muted"} truncate>
-                  {"invalid" in l ? `Can't read this file: ${l.invalid}` : l.graph.description || "No description"}
+                  {"invalid" in l ? `Can't read this file: ${l.invalid}` : [event && EVENTS[event].when, l.graph.description || (event ? "" : "No description")].filter(Boolean).join(" · ")}
                 </Text>
               </Box>
               {"graph" in l && root && (
                 <>
+                  {event && <Switch size="sm" label={`Run ${l.name} by itself: ${EVENTS[event].when.toLowerCase()}`} checked={isOn} onCheckedChange={flip} />}
                   <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope)}>
                     Open
                   </Button>

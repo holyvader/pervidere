@@ -4,6 +4,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop } from "@pervidere/design-system/icons";
 import type { AgentLimit, SkillDef } from "@pervidere/schema";
 import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { answerCheckpoint } from "../../lib/agentLoop.ts";
 import { checkAsText } from "../../lib/contractsTurn.ts";
 import { limitsText } from "../../lib/planLimits.ts";
 import { fileNodeOf } from "../../lib/changedElements.ts";
@@ -77,6 +78,11 @@ export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
     const url = it.form?.url;
     if (url) out.push({ type: "item", value: "copy-link", label: "Copy link", icon: <IconCopy size={I} />, onSelect: () => copyText(url, "the link") });
     return out;
+  }
+  // a checkpoint's Request changes needs its comment, so only the card has it; an action's no doesn't
+  if (it.kind === "checkpoint" && it.state === "waiting" && !readOnly) {
+    out.push({ type: "item", value: "approve", label: it.yes ?? "Approve", icon: <IconCheck size={I} />, onSelect: () => answerCheckpoint(it.id, true, "") });
+    if (it.yes) out.push({ type: "item", value: "decline", label: "Don't", icon: <IconClose size={I} />, onSelect: () => answerCheckpoint(it.id, false, "") });
   }
   if (it.kind === "permission" && it.state === "waiting" && !readOnly) {
     out.push(

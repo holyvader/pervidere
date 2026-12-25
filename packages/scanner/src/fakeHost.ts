@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import type { HostTool } from "./hostCli.ts";
 
 /*
@@ -222,7 +222,7 @@ const glMrFull = (r: FakeRequest, host: string, repo: string) => ({
 const fakeDiff = (a = 0, d = 0) => ["@@ -1 +1 @@", ...Array.from({ length: d }, (_, i) => `-old ${i}`), ...Array.from({ length: a }, (_, i) => `+new ${i}`)].join("\n");
 
 /** `run(tool, args, …)` of the fake: the answer the real CLI would print, or its failure. */
-export async function fakeHostRun(tool: HostTool, args: readonly string[], timeoutMs: number, env: Record<string, string> = {}): Promise<string> {
+export async function fakeHostRun(tool: HostTool, args: readonly string[], timeoutMs: number, env: Record<string, string> = {}, input?: string): Promise<string> {
   const w = readWorld();
   const host = fakeCallHost(tool, args, env);
   const append = (file: string | undefined, line: unknown) => {
@@ -281,6 +281,15 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
   if (args[0] === "api") {
     const endpoint = args[args.length - 1] ?? "";
     if (args.includes("graphql")) return JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: "" }, nodes: [] } } } } });
+    // gh api --hostname H -X POST repos/<owner>/<repo>/pulls --input -   (glab: projects/<encoded>/merge_requests): written into the world
+    const post = args[args.indexOf("-X") + 1] === "POST" ? args[args.indexOf("-X") + 2] : undefined;
+    const opens = post && (tool === "gh" ? /^repos\/([\w.-]+\/[\w.-]+)\/pulls$/ : /^projects\/([^/]+)\/merge_requests$/).exec(post);
+    if (opens && input !== undefined && process.env.PERVIDERE_FAKE_HOST_FILE) {
+      const b = JSON.parse(input) as Record<string, string>;
+      const r: FakeRequest = { number: Math.max(0, ...requests.map((x) => x.number)) + 1, title: b.title!, body: b.body ?? b.description ?? "", author: w?.me?.[tool] ?? "me", sha: "0".repeat(40), headBranch: b.head ?? b.source_branch!, baseBranch: b.base ?? b.target_branch!, state: "open" };
+      writeFileSync(process.env.PERVIDERE_FAKE_HOST_FILE, JSON.stringify({ ...w, requests: [...requests, r] }));
+      return JSON.stringify(tool === "gh" ? ghPull(r, host, opens[1]!) : glabMr(r, host, decodeURIComponent(opens[1]!)));
+    }
     if (args.includes("-f") || args.includes("-F") || args.includes("--input")) return fail("unknown command (a field would make it a POST)");
     if (endpoint === "user") return JSON.stringify(tool === "gh" ? { login: w?.me?.gh ?? "me" } : { username: w?.me?.glab ?? "me" });
     const mr = tool === "glab" && /^projects\/([^/]+)\/merge_requests\/(\d+)(\/diffs|\/notes|\/changes)?(\?.*)?$/.exec(endpoint);

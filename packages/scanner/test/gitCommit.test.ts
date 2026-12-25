@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { git } from "../src/git.ts";
 import { changesText, cleanMessage, commitFailure, commitFilesOf, COMMIT_PROMPT, fakeMessage, gitCommit, gitCommitMessage, gitCommitRequest, gitPush, messageProblem, pathProblem, pathspecs, pushFailure } from "../src/gitCommit.ts";
 import type { GitWriteCtx } from "../src/gitWrite.ts";
 
@@ -96,6 +97,12 @@ describe("commit", () => {
     const off = await gitCommit(ctx(), root, [{ file: "a.ts" }], "without hooks", false);
     expect(off.status).toBe(200);
     expect(run(root, "log", "-1", "--format=%s")).toBe("without hooks");
+  });
+
+  test("a git that ends without reading its input is no crash: its own answer counts", async () => {
+    const input = "x".repeat(8 * 1024 * 1024);
+    expect((await git(root, ["rev-parse", "--is-inside-work-tree"], undefined, undefined, input)).trim()).toBe("true");
+    await expect(git(root, ["rev-parse", "--verify", "nope"], undefined, undefined, input)).rejects.toThrow(/nope|single revision/);
   });
 
   test("guards: a project the app hasn't read, Claude working there", async () => {

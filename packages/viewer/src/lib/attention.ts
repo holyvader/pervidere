@@ -35,7 +35,7 @@ const waits = (it: AgentItem) => (it.kind === "permission" || it.kind === "check
 export function waitingOn(c: Pick<Conversation, "items" | "lanes">, running: boolean, ran: boolean): { id: string; text: string } | undefined {
   const it = c.items.find(waits) ?? Object.values(c.lanes ?? {}).flatMap((l) => l.items).find(waits);
   if (it?.kind === "permission") return { id: it.id, text: sentence(it.local ? it.summary : asksText(it as PermissionItem).replace(/^asks: /, "")) };
-  if (it?.kind === "checkpoint") return { id: it.id, text: sentence(`${it.step}: approve it or ask for changes`) };
+  if (it?.kind === "checkpoint") return { id: it.id, text: sentence(it.yes ? it.text.split("\n")[0]! : `${it.step}: approve it or ask for changes`) };
   if (running || !ran) return undefined;
   const plan = c.items.findLast((x) => x.kind === "plan" || x.kind === "user");
   return plan?.kind === "plan" ? { id: plan.id, text: "The plan is ready to read" } : undefined;

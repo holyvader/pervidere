@@ -43,6 +43,7 @@ import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startPackages } from "./lib/packages.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
+import { startFlowTriggers } from "./lib/flowTriggers.ts";
 import { startSyncNews } from "./lib/syncNews.ts";
 import { startWhatsNew, whatsNewItems } from "./lib/whatsNew.ts";
 import { APP_VERSION, RELEASE_COMMITS, RELEASES } from "./lib/releaseNotes.ts";
@@ -272,6 +273,8 @@ export function App() {
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
   useEffect(() => startSyncNews(), []);
+  // flows you turned on run by themselves
+  useEffect(() => startFlowTriggers(), []);
   // the desktop app's own updates (the web version has none)
   useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m)), []);
   // What's new once per new version (Welcome opens with it), its first entry unfolded

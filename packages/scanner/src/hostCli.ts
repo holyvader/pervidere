@@ -72,7 +72,7 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
   const forHost = hostEnv(tool, host);
-  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs, forHost).catch((e: Error) => Promise.reject(new ToolError(e.message, 1, e.message)));
+  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs, forHost, input).catch((e: Error) => Promise.reject(new ToolError(e.message, 1, e.message)));
   return new Promise((ok, fail) => {
     const child = execFile(
       bin,
@@ -91,7 +91,10 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
         fail(new ToolError(msg, typeof err.code === "number" ? err.code : undefined, `${String(stderr)}\n${String(stdout)}`));
       },
     );
-    if (input !== undefined) child.stdin?.end(input);
+    if (input === undefined) return;
+    // a CLI that ends before reading it breaks the pipe: its exit says why
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 

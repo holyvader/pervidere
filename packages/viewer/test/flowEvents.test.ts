@@ -5,7 +5,7 @@ import { paneEntries, stepEntries } from "../src/components/loops/loopMenu.tsx";
 import { type AgentItem, threadHooks, useAgent } from "../src/lib/agent.ts";
 import { runGraph, useLoop } from "../src/lib/agentLoop.ts";
 import { useAssistants } from "../src/lib/assistants.ts";
-import { EVENT_KINDS, EVENT_MS, EVENTS, type FlowEvent, gitEvents, hostEvents, hostSeen, watchEvents } from "../src/lib/flowEvents.ts";
+import { EVENT_GROUPS, EVENT_KINDS, EVENT_MS, EVENTS, type FlowEvent, gitEvents, hostEvents, hostSeen, watchEvents } from "../src/lib/flowEvents.ts";
 import { flowId, flowSaved, startEvent, startFlowTriggers, turnFlowOff, turnFlowOn, useFlowTriggers } from "../src/lib/flowTriggers.ts";
 import { currentGraph, useLoopEditor, whensOf } from "../src/lib/loopEditor.ts";
 import { useLoopFiles } from "../src/lib/loopFiles.ts";
@@ -94,7 +94,8 @@ describe("event steps in the editor", () => {
     expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Remove step"]);
     const add = paneEntries(() => {})[0] as { entries: MenuEntry[] };
     expect(labels(add.entries).slice(-2)).toEqual(["When…", "Do…"]);
-    expect(labels((add.entries.at(-2) as { entries: MenuEntry[] }).entries)).toEqual(EVENT_KINDS.map((k) => EVENTS[k].when));
+    expect(labels((add.entries.at(-2) as { entries: MenuEntry[] }).entries)).toEqual(EVENT_GROUPS.flatMap((g, i) => [...(i ? ["|"] : []), ...g.map((k) => EVENTS[k].when)]));
+    expect(EVENT_GROUPS.flat().sort()).toEqual([...EVENT_KINDS].sort());
     ed().close();
   });
   test("version, words and problems", () => {

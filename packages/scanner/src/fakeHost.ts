@@ -38,8 +38,10 @@ interface FakeRequest {
   reviewers?: string[];
   body?: string;
   updatedAt?: string;
-  checks?: { name: string; state: "passed" | "failed" | "running" | "pending" | "canceled" | "skipped" }[];
-  comments?: { author: string; body: string; createdAt?: string }[];
+  checks?: { name: string; state: "passed" | "failed" | "running" | "pending" | "canceled" | "skipped"; /** Its job's number (its page is this repository's then), and its log. */ job?: number; log?: string }[];
+  /** `role`: the author's say in the repository (gh's authorAssociation; default MEMBER, on GitLab a member unless NONE). */
+  comments?: { author: string; body: string; createdAt?: string; role?: string }[];
+  reviews?: { author: string; body: string; state: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED"; role?: string }[];
   files?: { path: string; status: "added" | "modified" | "deleted" | "renamed"; from?: string; additions?: number; deletions?: number }[];
 }
 interface World {
@@ -193,8 +195,9 @@ const ghPr = (r: FakeRequest, host: string, repo: string) => ({
   updatedAt: r.updatedAt ?? "2026-01-10T10:00:00Z",
   createdAt: "2026-01-02T10:00:00Z",
   reviewRequests: (r.reviewers ?? []).map((login) => ({ __typename: "User", login })),
-  comments: (r.comments ?? []).map((c) => ({ author: { login: c.author }, body: c.body, createdAt: c.createdAt ?? "2026-01-09T10:00:00Z", url: `https://${host}/${repo}/pull/${r.number}#issuecomment-1` })),
-  statusCheckRollup: (r.checks ?? []).map((c) => ({ __typename: "CheckRun", name: c.name, ...GH_CHECK[c.state], detailsUrl: `https://ci.example.test/${encodeURIComponent(c.name)}` })),
+  comments: (r.comments ?? []).map((c, i) => ({ id: `IC_${i}`, authorAssociation: c.role ?? "MEMBER", author: { login: c.author }, body: c.body, createdAt: c.createdAt ?? "2026-01-09T10:00:00Z", url: `https://${host}/${repo}/pull/${r.number}#issuecomment-1` })),
+  reviews: (r.reviews ?? []).map((v, i) => ({ id: `PRR_${i}`, author: { login: v.author }, authorAssociation: v.role ?? "MEMBER", body: v.body, state: v.state, submittedAt: "2026-01-09T11:00:00Z" })),
+  statusCheckRollup: (r.checks ?? []).map((c) => ({ __typename: "CheckRun", name: c.name, ...GH_CHECK[c.state], detailsUrl: c.job ? `https://${host}/${repo}/actions/runs/1/job/${c.job}` : `https://ci.example.test/${encodeURIComponent(c.name)}` })),
   files: (r.files ?? []).map((f) => ({ path: f.path, additions: f.additions ?? 0, deletions: f.deletions ?? 0, changeType: GH_CHANGE[f.status] })),
   additions: (r.files ?? []).reduce((a, f) => a + (f.additions ?? 0), 0),
   deletions: (r.files ?? []).reduce((a, f) => a + (f.deletions ?? 0), 0),
@@ -300,13 +303,17 @@ export async function fakeHostRun(tool: HostTool, args: readonly string[], timeo
       const diffs = (r.files ?? []).map((f) => ({ old_path: f.from ?? f.path, new_path: f.path, new_file: f.status === "added", renamed_file: f.status === "renamed", deleted_file: f.status === "deleted", diff: fakeDiff(f.additions, f.deletions) }));
       if (mr[3] === "/diffs") return JSON.stringify(diffs);
       if (mr[3] === "/changes") return JSON.stringify({ changes: diffs });
-      if (mr[3] === "/notes") return JSON.stringify([{ id: 1, body: "assigned to @me", system: true, author: { username: r.author } }, ...(r.comments ?? []).map((c, i) => ({ id: 100 + i, body: c.body, system: false, author: { username: c.author }, created_at: c.createdAt ?? "2026-01-09T10:00:00Z" }))]);
+      if (mr[3] === "/notes") return JSON.stringify([{ id: 1, body: "assigned to @me", system: true, author: { username: r.author } }, ...(r.comments ?? []).map((c, i) => ({ id: 100 + i, body: c.body, system: false, author: { id: c.role === "NONE" ? 666 : 7, username: c.author }, created_at: c.createdAt ?? "2026-01-09T10:00:00Z" }))]);
       return JSON.stringify({ ...glMrFull(r, host, repo), head_pipeline: glPipeline(r) });
     }
+    const log = (tool === "gh" ? /^repos\/[\w.-]+\/[\w.-]+\/actions\/jobs\/(\d+)\/logs$/ : /^projects\/[^/]+\/jobs\/(\d+)\/trace$/).exec(endpoint);
+    if (log) return requests.flatMap((r) => r.checks ?? []).find((c) => c.job === Number(log[1]))?.log ?? fail("404 Not Found");
+    const member = tool === "glab" && /^projects\/[^/]+\/members\/all\/(\d+)$/.exec(endpoint);
+    if (member) return member[1] === "666" ? fail("404 Not found") : JSON.stringify({ id: Number(member[1]), access_level: 30 });
     const jobs = tool === "glab" && /^projects\/[^/]+\/pipelines\/(\d+)\/jobs(\?.*)?$/.exec(endpoint);
     if (jobs) {
       const r = requests.find((x) => 9000 + x.number === Number(jobs[1]));
-      return JSON.stringify((r?.checks ?? []).map((c) => ({ name: c.name, status: GL_STATUS[c.state], web_url: `https://ci.example.test/jobs/${encodeURIComponent(c.name)}` })));
+      return JSON.stringify((r?.checks ?? []).map((c) => ({ name: c.name, status: GL_STATUS[c.state], web_url: c.job ? `https://${host}/${decodeURIComponent(endpoint.split("/")[1]!)}/-/jobs/${c.job}` : `https://ci.example.test/jobs/${encodeURIComponent(c.name)}` })));
     }
     const gh = tool === "gh" && /^repos\/([\w.-]+\/[\w.-]+)\/commits\/([0-9a-f]{40,64})\/pulls$/.exec(endpoint);
     if (gh) {

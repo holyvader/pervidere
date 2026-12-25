@@ -761,8 +761,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   /** = the file name. */
   name: string;
   description?: string;
@@ -1191,7 +1191,58 @@ export interface HostRequestRow extends GitRequest {
 }
 
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
-export type FlowEventKind = "commit" | "push" | "request" | "merged";
+export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket";
+/** What someone else wrote on your request: a comment, a review, or one that asks for changes. */
+export interface RequestWord {
+  id: string;
+  what: "comment" | "review" | "changes";
+  by: string;
+  body: string;
+  url?: string;
+}
+/** An open request of yours (its CI, what others wrote), or one your review is asked on. */
+export interface RequestNews {
+  number: number;
+  provider: "github" | "gitlab";
+  title: string;
+  sha: string;
+  headBranch: string;
+  baseBranch: string;
+  url?: string;
+  author?: string;
+  mine: boolean;
+  asked: boolean;
+  ci?: HostCiState;
+  /** The failed checks' names. */
+  failed: string[];
+  /** By people with a say in the repository only, oldest first. */
+  words: RequestWord[];
+}
+/** GET /api/git/request-news?path=… */
+export interface RequestsNews {
+  requests: RequestNews[];
+  me?: string;
+  error?: string;
+  unavailable?: string;
+}
+/** GET /api/git/failed-logs?path=…&number=N: the end of each failed check's log, where it can be read. */
+export interface FailedCheckLogs {
+  checks: { name: string; url?: string; log?: string }[];
+  error?: string;
+}
+/** GET /api/git/remote-main?path=…&known=<sha>: the remote's main branch now; the rest when it isn't `known`. */
+export interface RemoteMain {
+  sha?: string;
+  main?: string;
+  remote?: string;
+  branch?: string;
+  /** Its commits the checked-out branch doesn't have, newest first (the first 20), and how many there are. */
+  commits?: { sha: string; subject: string }[];
+  total?: number;
+  /** Files a merge into the checked-out branch would conflict in. */
+  conflicts?: string[];
+  error?: string;
+}
 /** What a flow's action step does (viewer/src/lib/flowActions.ts). */
 export type FlowActionKind = "commit" | "push" | "request";
 /** POST /api/git/open-request {check: true}: the pull / merge request that would be opened. */
@@ -1639,6 +1690,8 @@ export interface PreviewLogin {
 }
 
 export type PreviewFromPage =
+  /** An error of the page: uncaught, a rejected promise, or what it wrote with console.error. */
+  | { pv: "preview"; type: "problem"; href: string; text: string; stack?: string }
   | { pv: "preview"; type: "ready"; href: string }
   /**
    * `react`: React's build in the page (`prod` has no names or call sites to match), `none` when no React reported in.

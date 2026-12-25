@@ -38,7 +38,9 @@ const fail = (status: number, error: string): Answer => ({ status, body: { error
 const CONTROL = /[\0-\x1f\x7f]/;
 // oxlint-disable-next-line no-control-regex -- control characters other than tab, newline and carriage return
 const INSTRUCTIONS_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/;
-const EVENT_KINDS: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
+/** The events a version 5 file can hold; the others came with 6. */
+const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
+const EVENT_KINDS: readonly FlowEventKind[] = [...EVENTS_V5, "ciFailed", "feedback", "reviewAsked", "mainMoved", "testsFailed", "contractBroken", "appError", "ticket"];
 const ACTION_KINDS: readonly FlowActionKind[] = ["commit", "push", "request"];
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
@@ -121,7 +123,7 @@ function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
 export function parseLoop(v: unknown): LoopGraph | string {
   if (!isObj(v)) return "graph: an object";
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5) return typeof v.version === "number" && v.version > 5 ? "made by a newer version of the app" : "version: 1 to 5";
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6) return typeof v.version === "number" && v.version > 6 ? "made by a newer version of the app" : "version: 1 to 6";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
   if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
   if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
@@ -155,6 +157,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   if (v.version < 3 && nodes.some((n) => n.kind === "agent" && n.tree)) return "version: 3 is needed for parallel steps that edit";
   if (v.version < 4 && nodes.some((n) => n.kind === "contracts")) return "version: 4 is needed for a contracts step";
   if (v.version < 5 && nodes.some((n) => n.kind === "event")) return "version: 5 is needed for an event step";
+  if (v.version < 6 && nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on))) return "version: 6 is needed for this event step";
   if (v.version < 5 && nodes.some((n) => n.kind === "action")) return "version: 5 is needed for an action step";
   if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "start: not the contracts step";
   return {
@@ -185,8 +188,8 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
   return undefined;
 }
 
-/** The version a graph is saved as: 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 | 5 => (g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 | 5 | 6 => (g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;

@@ -81,6 +81,34 @@ describe("the search through the plugins", () => {
     Object.assign(g, saved);
   });
 
+  test("a flow's ticket event: a new row in your list, not another filter's rows nor a search's", async () => {
+    const { startFlowSignals } = await import("../src/lib/flowSignals.ts");
+    const { appSignals } = await import("../src/lib/flowEvents.ts");
+    const { useExplorer } = await import("../src/store.ts");
+    startFlowSignals();
+    useExplorer.setState({ snapshot: { rootDir: "/t", nodes: {}, edges: [] } } as never);
+    const told: { title: string }[] = [];
+    const w = appSignals.watch!("/t", ["ticket"], (e) => told.push(e));
+    // the text of the ticket doesn't come: the event does without it
+    bridgeIo.sendOpen = (_id, _view, row, n) => (opens.push({ row, n }), false);
+    const jira = STATES["jira/issues"]!;
+    const put = (over: Partial<ViewState>) => usePluginViews.setState({ states: { ...STATES, "jira/issues": { ...jira, ...over } } });
+    const more = [...jira.rows, jiraRow("ACME-99", "Refund twice", "To do")];
+    put({ search: "refund", rows: [jiraRow("ACME-70", "Refund", "To do")] });
+    put({ filters: [{ ...me[0]!, value: "anyone" }], rows: [jiraRow("ACME-71", "Theirs", "To do")] });
+    put({ busy: true, rows: more });
+    expect(opens).toEqual([]);
+    put({ rows: more });
+    expect(opens.map((o) => o.row)).toEqual(["ACME-99"]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(told.map((e) => e.title)).toEqual(["ACME-99 is yours: Refund twice"]);
+    put({ rows: [...more] });
+    expect(opens).toHaveLength(1);
+    w.stop();
+    appSignals.watch = undefined;
+    useExplorer.setState({ snapshot: null } as never);
+    opens.length = 0;
+  });
   test("typed text goes to both, never into the views' own boxes; closing clears it", () => {
     expect(trackers().map((t) => t.name)).toEqual(["Jira", "Linear"]);
     openTicketPick({ onPick: () => {} });

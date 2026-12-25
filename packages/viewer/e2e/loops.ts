@@ -204,7 +204,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["When you commit", "When you push", "When a PR / MR is opened", "When it's merged to main"]), `EV the four events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -319,6 +319,30 @@ async function eventsPart() {
   await turn.click({ force: true });
   await page.waitForTimeout(200);
   check(!(await on()), "EV the switch turns it off at once");
+  // ── main moves on the remote: a flow waiting for it says what a merge would conflict in ──
+  await page.evaluate(() => ((window as any).__pvLoops.eventMs.host = 1500));
+  git2("push", "-q", "origin", "HEAD:main");
+  git2("--git-dir", join(tmp, "hub.git"), "symbolic-ref", "HEAD", "refs/heads/main");
+  git2("fetch", "-q");
+  git2("remote", "set-head", "origin", "main");
+  git2("switch", "-q", "-c", "feature");
+  writeFileSync(join(proj, "mine.txt"), "feature\n");
+  git2("commit", "-qam", "mine too");
+  execFileSync("git", ["clone", "-q", join(tmp, "hub.git"), join(tmp, "theirs")]);
+  const theirs = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: join(tmp, "theirs"), stdio: "pipe" });
+  await putLoop("sync", [A("first", "Start"), V("m", "mainMoved", "Main moved"), A("read", "Read it"), E()], C([["first", "m"], ["m", "read"], ["read", "end"]]), { version: 6 });
+  const mark2 = await L<number>("L.agent.getState().items.length");
+  await loopsTab();
+  await panel().getByRole("button", { name: "Run sync" }).click();
+  await panel().locator("textarea").first().fill("Watch main");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => (window as any).__pvLoops.agent.getState().items.some((i: any) => i.kind === "loop" && i.detail === "waiting for new commits on main…"), null, { timeout: 30000 });
+  writeFileSync(join(tmp, "theirs/mine.txt"), "theirs\n");
+  theirs("commit", "-qam", "Theirs first");
+  theirs("push", "-q");
+  await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 }).catch(() => {});
+  const mainText = await L<string>(`L.agent.getState().items.slice(${mark2}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
+  check(mainText.includes("Theirs first") && mainText.includes("Merging it into feature would conflict in:\n- mine.txt") && git2("log", "-1", "--format=%s").trim() === "mine too", `EV main moved: told with the conflict, nothing pulled (${mainText.slice(mainText.indexOf("From the previous")).replace(/\n/g, " ⏎ ")})`);
 }
 
 try {

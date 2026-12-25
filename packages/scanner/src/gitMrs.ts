@@ -13,7 +13,7 @@ import { ghState, glabState, type HostTool, hostProjectPath, remoteRepo, run, to
  */
 
 type Remote = { host: string; path: string };
-interface Target {
+export interface Target {
   root: string;
   remote: Remote;
   tool: HostTool;
@@ -25,7 +25,7 @@ const meCache = new Map<string, { at: number; me: string | undefined }>();
 const ME_TTL = 10 * 60_000;
 export const resetMe = () => meCache.clear();
 
-async function whoAmI(t: Target): Promise<string | undefined> {
+export async function whoAmI(t: Target): Promise<string | undefined> {
   const key = `${t.tool}@${t.remote.host}`;
   const hit = meCache.get(key);
   if (hit && Date.now() - hit.at < ME_TTL) return hit.me;
@@ -42,7 +42,7 @@ async function whoAmI(t: Target): Promise<string | undefined> {
 }
 
 /** The repository's host CLI, or why none can be asked. */
-async function target(path: string): Promise<Target | { unavailable: string; provider?: "github" | "gitlab"; host?: string }> {
+export async function target(path: string): Promise<Target | { unavailable: string; provider?: "github" | "gitlab"; host?: string }> {
   const info = await repoOf(folderOf(path)).catch(() => undefined);
   if (!info) return { unavailable: "Not in a git repository" };
   if (info.remote?.setting === "none") return { unavailable: PROVIDER_NONE };
@@ -61,7 +61,7 @@ async function target(path: string): Promise<Target | { unavailable: string; pro
 // ── CI words ────────────────────────────────────────────────────────────────────────────────────
 
 /** One check of gh's statusCheckRollup (a CheckRun: status + conclusion; a StatusContext: state). */
-interface GhCheck {
+export interface GhCheck {
   __typename?: string;
   name?: string;
   context?: string;
@@ -142,7 +142,7 @@ interface GhPrRow {
 }
 const GH_ROW_FIELDS = "number,title,author,headRefOid,headRefName,baseRefName,isDraft,url,updatedAt,createdAt,reviewRequests,comments,statusCheckRollup";
 
-const ghReviewers = (r: GhPrRow["reviewRequests"]) => (r ?? []).map((x) => (x.login ? x.login : x.slug ? `team:${x.slug}` : (x.name ?? ""))).filter(Boolean);
+export const ghReviewers = (r: GhPrRow["reviewRequests"]) => (r ?? []).map((x) => (x.login ? x.login : x.slug ? `team:${x.slug}` : (x.name ?? ""))).filter(Boolean);
 function ghRow(p: GhPrRow): HostRequestRow {
   const checks = Array.isArray(p.statusCheckRollup) ? p.statusCheckRollup : [];
   return {
@@ -333,7 +333,7 @@ async function detailGlab(t: Target, number: number): Promise<HostRequestDetail>
 
 // ── the routes' functions ───────────────────────────────────────────────────────────────────────
 
-const failure = (tool: HostTool, e: unknown) => {
+export const failure = (tool: HostTool, e: unknown) => {
   if (e instanceof SyntaxError) return `${tool} answered something unexpected`;
   const msg = (e as Error).message;
   return msg.startsWith(`${tool}`) ? msg : `${tool}: ${msg}`;

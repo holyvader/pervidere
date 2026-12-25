@@ -224,7 +224,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
-    expect(err(save({ ...graph(), version: 6 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 7 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("a contracts step: version 4, saved without settings, never the start", () => {
@@ -240,9 +240,11 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const g = graph();
     const ev = (on: string, version = 5) => ({ ...g, version, start: "e", nodes: [...g.nodes, { id: "e", kind: "event", label: "Push", on, script: "rm", x: 0, y: 0 }] });
     expect(err(save(ev("push", 4)))).toBe("version: 5 is needed for an event step");
-    expect(err(save(ev("reboot")))).toBe(`nodes[${g.nodes.length}].on: commit, push, request, merged`);
+    expect(err(save(ev("reboot")))).toBe(`nodes[${g.nodes.length}].on: commit, push, request, merged, ciFailed, feedback, reviewAsked, mainMoved, testsFailed, contractBroken, appError, ticket`);
+    expect(err(save(ev("ciFailed")))).toBe("version: 6 is needed for this event step");
     expect(save(ev("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "e", kind: "event", label: "Push", on: "push", x: 0, y: 0 });
+    expect(save({ ...ev("ciFailed", 6), name: "newer" }).status).toBe(200);
   });
   test("an action step: version 5, one of the three", () => {
     const g = graph();

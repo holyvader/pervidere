@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` runs just the events part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `flows`, `draw`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -361,6 +361,119 @@ async function eventsPart() {
 }
 
 /** The Flows view: a flow run with nothing typed, in its own copy; its question and its changes answered there; a schedule. */
+/** Flows an assistant draws: from the chat (it opens in the editor, unsaved) and in the editor (a new one, a change to keep or undo). */
+async function drawPart() {
+  if (!(await L<boolean>("!!L"))) await open();
+  const menu = () => page.getByRole("menu").last();
+  const items = async () => (await menu().waitFor(), (await menu().getByRole("menuitem").allInnerTexts()).map((t) => t.trim()));
+  // the menu is gone before the next press: another Escape would close the editor
+  const esc = async () => (await page.keyboard.press("Escape"), await page.waitForFunction(() => !document.querySelector("[role=menu]"), null, { timeout: 3000 }), await page.waitForTimeout(100));
+  const draft = () => L<any>("L.editor.getState().drafts[L.editor.getState().current]");
+  await openPanel();
+  await type("Make me a flow [[flow drawn]]");
+  await dialog().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(400);
+  const d = await draft();
+  check(d.graph.name === "drawn" && d.graph.nodes.length === 7 && d.saved === undefined && !d.before, "DR1 the chat's flow opens in the editor as an unsaved draft");
+  check(!existsSync(loopFile("drawn")), "DR1 nothing is written");
+  const notes = dialog().getByRole("group", { name: "Check before you save" });
+  check((await notes.getByRole("button").count()) === 2 && (await dialog().getByRole("group", { name: "You asked for" }).innerText()).includes("Make me a flow"), "DR2 what was decided for you, and what you asked");
+  await shot("draw-draft");
+  await notes.getByRole("button").first().click({ button: "right" });
+  check((await items()).join() === "Show step,Copy note", "DR2 a note's menu");
+  await esc();
+  await notes.getByRole("button").first().click();
+  check((await L<string>("L.editor.getState().selected")) === "when", "DR2 a note shows its step");
+  await closeDialog();
+  const card = panel().getByRole("group", { name: "Flow drawn" });
+  await card.scrollIntoViewIfNeeded();
+  check((await card.innerText()).includes("Not saved") && !(await panel().getByText('"nodes"').count()), "DR3 the chat has a card, not the JSON");
+  await shot("draw-chat");
+  await card.click({ button: "right", position: { x: 200, y: 14 } });
+  check((await items()).join() === "Open flow,Save flow,Copy name,Copy as JSON", "DR3 the card's menu");
+  await esc();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.locator('[data-flow-state="saved"]').waitFor({ timeout: 5000 });
+  check(existsSync(loopFile("drawn")) && !(await L<any>("Object.keys(L.triggers.getState().on).length")), "DR4 Save on the card writes it; it isn't turned on");
+  await card.getByRole("button", { name: "Open flow" }).click();
+  await dialog().waitFor();
+
+  // a change, in words
+  const line = () => dialog().getByRole("textbox", { name: "Tell Claude what to change" });
+  await line().fill("Only on Mondays, and let me look instead of the PR");
+  await dialog().getByRole("button", { name: "Change it" }).click();
+  const review = dialog().locator("[data-flow-review]");
+  await review.waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  const rows = await dialog().getByRole("group", { name: "What changed" }).getByRole("button").allInnerTexts();
+  check(rows.length === 3 && rows[0]!.includes("Weekdays at 07:00 → Every Monday at 07:00") && rows.some((r) => r.includes("Removed")) && rows.some((r) => r.includes("New")), `DR5 the changes are listed (${rows.length})`);
+  check((await dialog().locator('.pv-loop-step[data-change="removed"]').count()) === 1 && (await dialog().locator('.pv-loop-step[data-change="added"]').count()) === 1 && (await dialog().locator('.pv-loop-step[data-change="changed"]').count()) === 1, "DR5 and marked on the canvas");
+  check((await dialog().getByRole("button", { name: "Save", exact: true }).isDisabled()) && (await dialog().getByRole("button", { name: "Run now" }).isDisabled()), "DR5 nothing saves or runs before you decide");
+  await shot("draw-change");
+  await review.click({ button: "right", position: { x: 300, y: 8 } });
+  check((await items()).join() === "Keep changes,Undo changes,Copy changes", "DR5 the bar's menu");
+  await esc();
+  await dialog().locator('.pv-loop-step[data-change="removed"]').click({ button: "right" });
+  check((await items()).join() === "Keep changes,Undo changes,Copy change", "DR5 a removed step's menu");
+  await esc();
+  await dialog().getByRole("group", { name: "What changed" }).getByRole("button").first().click({ button: "right" });
+  check((await items())[0] === "Show step", "DR5 a change's menu");
+  await esc();
+  await dialog().getByRole("group", { name: "You asked for" }).click({ button: "right" });
+  check((await items()).join() === "Copy request", "DR5 the request's menu");
+  await esc();
+  await review.getByRole("button", { name: "Undo" }).click();
+  check((await graph()).nodes.some((n: any) => n.do === "request") && !(await draft()).before, "DR6 Undo brings the flow back");
+  await line().fill("[[slow]] Only on Mondays");
+  await dialog().getByRole("button", { name: "Change it" }).click();
+  await dialog().getByRole("button", { name: "Stop" }).click();
+  await line().waitFor({ timeout: 5000 });
+  check(!(await draft()).before && (await draft()).drawing === undefined, "DR6 Stop leaves the flow as it was");
+  await line().fill("[[never]] Only on Mondays");
+  await dialog().getByRole("button", { name: "Change it" }).click();
+  check(/can't be used/.test(await dialog().getByRole("alert").innerText({ timeout: 5000 })) && (await line().inputValue()).includes("[[never]]"), "DR6 an unusable answer is said, and your words stay");
+  await line().fill("[[bad]] Only on Mondays");
+  await dialog().getByRole("button", { name: "Change it" }).click();
+  await review.waitFor({ timeout: 10000 });
+  await review.getByRole("button", { name: "Keep changes" }).click();
+  await saveDialog();
+  check(readFileSync(loopFile("drawn"), "utf8").includes('"look"'), "DR7 asked again after a bad answer; kept, then saved");
+  await closeDialog();
+  check((await card.locator("[data-flow-state]").getAttribute("data-flow-state")) !== "new", "DR7 the card knows the flow is saved");
+
+  // a new flow from the editor
+  await newLoop("by-words");
+  const ask = dialog().getByRole("textbox", { name: "What should this flow do?" });
+  await dialog().getByText("Claude draws the steps").click({ button: "right" });
+  check((await items()).join() === "Start with an empty flow", "DR8 an empty flow's menu");
+  await esc();
+  await ask.fill("Update the packages every weekday");
+  await shot("draw-start");
+  await dialog().getByRole("button", { name: "Draw it" }).click();
+  await dialog().locator(".pv-loop-step").first().waitFor({ timeout: 10000 });
+  const g = await graph();
+  check(g.name === "by-words" && g.nodes.length === 7 && !(await draft()).before && !existsSync(loopFile("by-words")), "DR8 an empty flow drawn from words, unsaved");
+  await closeDialog();
+  await newLoop("by-hand");
+  await dialog().getByRole("button", { name: "Start with an empty flow" }).click();
+  check(await dialog().getByText("No steps", { exact: true }).isVisible(), "DR9 or filled by hand");
+
+  // an unsaved flow is open: the chat's new one waits on its card
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await L('void L.agent.getState().send("Another [[flow second]]")');
+  check((await statusText(/drew "second"/)) !== "" && (await graph()).name === "by-hand", "DR10 an unsaved flow stays open; the new one waits in the chat");
+  await closeDialog();
+  if (!(await box().isVisible())) await panel().getByRole("button", { name: "Agents & skills" }).click();
+  await idle();
+  await type("Broken [[flow third broken]]");
+  await panel().getByRole("group", { name: "A flow that can't be used" }).waitFor({ timeout: 10000 });
+  await idle();
+  check(!(await dialog().isVisible()), "DR11 a flow that can't be read is said, and opens nothing");
+  await panel().getByRole("group", { name: "A flow that can't be used" }).click({ button: "right", position: { x: 5, y: 5 } });
+  check((await items()).join() === "Ask Claude to draw it again", "DR11 its menu");
+  await esc();
+}
+
 async function flowsPart() {
   await openPanel();
   const chat = () => L<number>("L.agent.getState().items.length");
@@ -488,6 +601,7 @@ async function flowsPart() {
 try {
   await open();
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
+  if (process.env.ONLY === "draw") throw await drawPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "events") throw await eventsPart().then(() => "done", (e: Error) => e);
   // ── F2: the file API's gates (the dev server; the unit tests cover the rules) ───────────────────
   const evil = await api("agent/loops/save", { path: proj, create: true, graph: { version: 1, name: "evil", max: 1, layout: "LR", start: "", nodes: [], edges: [] } }, { Origin: "http://evil.example" });
@@ -1006,6 +1120,7 @@ try {
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
   await eventsPart();
   await flowsPart();
+  await drawPart();
 } catch (e) {
   if (e !== "done") {
   failures++;

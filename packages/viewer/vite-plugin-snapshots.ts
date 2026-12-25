@@ -25,6 +25,7 @@ import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
+import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
@@ -124,6 +125,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/agent/permission {id, allow, message?} / stop {} / discard {path, baseline, files?, snapshot?} → { restored, refresh?: {file, diff} }
  *   GET /api/agent/library?path= → AgentLibrary; POST /api/agent/library/save | delete (agentLibrary.ts)
  *   GET /api/agent/loops?path= → LoopList; POST /api/agent/loops/save | delete (agentLoops.ts; 413 over LOOPS_BODY_MAX)
+ *   POST /api/agent/flow-draft {path, ask, graph, …} → {text}: a flow drawn by an assistant (flowDraft.ts)
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
  *                    (scanner/src/threads.ts; bodies capped at 64 KB); POST /api/threads/fork, /fork/finish, GET /forks?path=
@@ -794,6 +796,19 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             }
           }
           const r = loopsRequest(url.pathname.slice("/loops".length), req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+          return json(res, r.status, r.body);
+        }
+        // a flow drawn or changed by an assistant for the flow editor (scanner/src/flowDraft.ts)
+        if (url.pathname === "/flow-draft") {
+          let body: unknown;
+          try {
+            body = req.method === "POST" ? JSON.parse(await readBody(req, FLOW_DRAFT_BODY_MAX)) : undefined;
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+          }
+          const gone = new AbortController();
+          res.on("close", () => gone.abort());
+          const r = await flowDraftRequest(req.method, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, gone.signal);
           return json(res, r.status, r.body);
         }
         // an image or file sent with a message, shown again in the conversation (agentAttachments.ts)

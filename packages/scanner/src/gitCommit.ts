@@ -250,48 +250,18 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
   if (fakeAgentOn()) return { status: 200, body: { message: fakeMessage(list) } };
   const changes = await changesText(r.root, list);
   if (!changes.trim()) return err(400, "invalid", "Those files have no changes to describe.");
-  const other = engine === "codex" || engine === "gemini" ? engine : undefined;
-  const name = ENGINE_NAME[other ?? "claude"];
-  const { engineQuery, findClaude } = await import("./agent.ts");
-  const { claudeEnv, findEngine } = await import("./engines.ts");
-  const { claude, error } = other ? await findEngine(other).then((s) => ({ claude: s.path, error: s.error })) : findClaude();
-  if (!claude) return err(503, "no_claude", error ?? "Claude Code not found");
-  // another assistant answers in its read-only mode (it has no way to go without tools)
-  const query = other ? engineQuery(other, { path: claude, mode: "ask", log: () => {} }) : (await import("@anthropic-ai/claude-agent-sdk")).query;
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 120_000);
-  let text = "";
-  let failed: string | undefined;
-  try {
-    const prompt = COMMIT_PROMPT(await recentSubjects(r.repo), changes);
-    for await (const m of query({
-      prompt,
-      options: {
-        cwd: r.root,
-        pathToClaudeCodeExecutable: claude,
-        ...(other ? {} : { env: await claudeEnv(claude) }),
-        abortController: abort,
-        // a plain answer: no tools, one turn, nothing kept as a session
-        tools: [],
-        maxTurns: 1,
-        persistSession: false,
-        systemPrompt: "You write concise, accurate git commit messages from diffs. You answer with the commit message only.",
-        ...(typeof model === "string" ? { model } : {}),
-      },
-    })) {
-      if (m.type === "result") {
-        if (m.subtype === "success") text = m.result;
-        else failed = `${name} couldn't write a message this time.`;
-      }
-    }
-  } catch (e) {
-    failed = abort.signal.aborted ? `${name} took too long to answer.` : `${name} couldn't write a message: ${short(e).slice(0, 200)}`;
-  } finally {
-    clearTimeout(timer);
-  }
-  if (failed && !text) return err(502, "claude_failed", failed);
+  const { askOnce } = await import("./askOnce.ts");
+  const text = await askOnce({
+    root: r.root,
+    prompt: COMMIT_PROMPT(await recentSubjects(r.repo), changes),
+    system: "You write concise, accurate git commit messages from diffs. You answer with the commit message only.",
+    engine: engine as AgentEngine,
+    ...(typeof model === "string" ? { model } : {}),
+    what: "write a message",
+  });
+  if (typeof text !== "string") return text;
   const message = cleanMessage(text);
-  if (!message) return err(502, "claude_failed", `${name} answered with an empty message.`);
+  if (!message) return err(502, "claude_failed", `${ENGINE_NAME[engine as AgentEngine]} answered with an empty message.`);
   return { status: 200, body: { message } };
 }
 

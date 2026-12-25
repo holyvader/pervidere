@@ -22,3 +22,4 @@ IDE-18 where a flow works, its own copy or the project folder, is always your ch
 IDE-19 a run outside the chat stops after its time of work; waiting for you or for something to happen doesn't count
 IDE-20 a schedule runs a flow once for each time that comes, and at most once for all the times the app was closed
 IDE-21 a flow that failed three times in a row, started by itself, is turned off
+IDE-22 a flow an assistant draws is only a draft: you save it, turn it on and run it, and its changes to a flow that has steps count only once you keep them

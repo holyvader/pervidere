@@ -57,3 +57,13 @@
 .react-flow__node.selected .pv-loop-group, .react-flow__node:focus-visible .pv-loop-group { border: 1.5px solid var(--sel); box-shadow: 0 0 0 3px var(--sel-ring); }
 .react-flow__node:focus-visible:not(.selected) .pv-loop-group { border-style: dashed; }
 .react-flow__node.dragging .pv-loop-group { box-shadow: var(--chakra-shadows-node-dragging); }
+
+/* Changes an assistant made, waiting for Keep or Undo (FlowDraw.tsx). */
+.pv-loop-step[data-change="added"], .pv-loop-group[data-change="added"] { border-color: var(--chakra-colors-diff-added-solid); background: var(--chakra-colors-diff-added-subtle); }
+.pv-loop-step[data-change="changed"], .pv-loop-group[data-change="changed"] { border-color: var(--chakra-colors-diff-changed-solid); background: var(--chakra-colors-diff-changed-subtle); }
+.pv-loop-step[data-change="removed"], .pv-loop-group[data-change="removed"] { border: 1px dashed var(--chakra-colors-diff-removed-solid); background: transparent; }
+.pv-loop-step[data-change="removed"] .pv-loop-step__name { text-decoration: line-through; }
+.pv-loop-step__mark { flex-shrink: 0; font-size: 10.5px; font-weight: 500; }
+.pv-loop-step__mark[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-loop-step__mark[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-loop-step__mark[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); }

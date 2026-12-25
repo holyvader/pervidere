@@ -3,6 +3,7 @@ import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS } from "./flowEvents.ts";
 import { DEFAULT_SCHEDULE } from "./flowSchedule.ts";
 import { create } from "zustand";
+import { type FlowNote, sameFlow } from "./flowDraft.ts";
 import { LoopFileError } from "./loopFiles.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
 
@@ -20,7 +21,15 @@ export interface Draft {
   scope?: LibraryScope;
   /** Where the saved file is (absent: the project, or never saved): Save moves it when `scope` differs. */
   savedScope?: LibraryScope;
+  /** An assistant drew it: who, what it was asked, and what it decided by itself. */
+  drawn?: { by: string; asked: string; notes: FlowNote[]; /** The block in a conversation it came from, as written. */ from?: string };
+  /** An assistant works on it now, on these words: nothing else changes it meanwhile. */
+  drawing?: string;
+  /** Its changes wait for Keep or Undo: the graph from before them. */
+  before?: LoopGraph;
 }
+/** Why the open flow can't be edited, saved or run right now. */
+export const heldWords = (d: Draft | undefined): string | undefined => (d?.drawing !== undefined ? "The flow is being drawn: stop that first." : d?.before ? "Keep or undo the changes first." : undefined);
 /** What the toolbar and the canvas add: a kind of step, or an event or an action by its own name. */
 export type AddKind = Exclude<LoopNode["kind"], "event" | "action"> | `event:${FlowEventKind}` | `do:${FlowActionKind}`;
 
@@ -65,6 +74,12 @@ interface LoopEditorState {
   markSaved: (graph: LoopGraph) => void;
   /** Saves the open draft through `save` (useLoopFiles' save): "Saved", why not, or undefined when nothing was sent. */
   saveDraft: (save: (graph: LoopGraph, create: boolean, scope: LibraryScope, from?: LibraryScope) => Promise<void>) => Promise<string | undefined>;
+  /** An assistant's flow into a draft (the open one, or `key`): an empty flow just gets it, any other waits for Keep or Undo. False: nothing changes in it. */
+  putDrawn: (graph: LoopGraph, drawn: NonNullable<Draft["drawn"]>, key?: string) => boolean;
+  /** `asked`: an assistant starts on this draft; undefined: it's done or stopped. */
+  setDrawing: (key: string, asked: string | undefined) => void;
+  keepChanges: () => void;
+  undoChanges: () => void;
   /** Drops a loop's draft (its file was deleted from the Library). */
   forget: (root: string, name: string, scope?: LibraryScope) => void;
 }
@@ -130,6 +145,11 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     const { current, drafts } = get();
     const d = current ? drafts[current] : undefined;
     if (!current || !d) return false;
+    const held = heldWords(d);
+    if (held) {
+      set({ notice: held });
+      return false;
+    }
     const next = fn(d.graph);
     if (!next) return false;
     set({ drafts: { ...drafts, [current]: { ...d, graph: next } } });
@@ -229,7 +249,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
     removeConnection: (id) => edit((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) })),
     removeStep: (id) => {
       const g = currentGraph(get());
-      if (g && g.start === id && g.nodes.length > 1) {
+      const { current, drafts } = get();
+      if (g && !heldWords(current ? drafts[current] : undefined) && g.start === id && g.nodes.length > 1) {
         set({ notice: "Pick another start first (Start here), then remove this step." });
         return false;
       }
@@ -253,6 +274,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       const { current, drafts, saving } = get();
       const d = current ? drafts[current] : undefined;
       if (saving || !current || !d || !isUnsaved(d)) return undefined;
+      const held = heldWords(d);
+      if (held) return held;
       const graph = d.graph;
       set({ saving: true });
       try {
@@ -271,7 +294,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const root = get().open ?? current.slice(0, current.indexOf("\n"));
           const key = draftKey(root, graph.name, scope);
           const { [current]: _old, ...rest } = get().drafts;
-          set({ drafts: { ...rest, [key]: { graph: now.graph, saved: graphKey(graph), scope: now.scope ?? scope, savedScope: scope } }, ...(get().current === current ? { current: key } : {}) });
+          set({ drafts: { ...rest, [key]: { graph: now.graph, saved: graphKey(graph), scope: now.scope ?? scope, savedScope: scope, ...(now.drawn ? { drawn: { ...now.drawn, notes: [] } } : {}), ...(now.drawing !== undefined ? { drawing: now.drawing } : {}), ...(now.before ? { before: now.before } : {}) } }, ...(get().current === current ? { current: key } : {}) });
         }
         return scope !== (from ?? scope) ? `Saved in ${scope === "user" ? "~/.claude/loops" : ".claude/loops"}` : "Saved";
       } catch (e) {
@@ -279,6 +302,40 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       } finally {
         set({ saving: false });
       }
+    },
+    putDrawn: (graph, drawn, at) => {
+      const { drafts, current } = get();
+      const key = at ?? current;
+      const d = key ? drafts[key] : undefined;
+      if (!key || !d) return false;
+      const { drawing: _done, ...rest } = d;
+      // a second change before the first was kept: both are undone together
+      const from = d.before ?? d.graph;
+      const fresh = !from.nodes.length;
+      const same = !fresh && sameFlow(from, graph);
+      const { before: _was, ...clean } = rest;
+      set({ drafts: { ...drafts, [key]: same ? { ...clean, graph: from } : { ...clean, graph, drawn, ...(fresh ? {} : { before: from }) } }, ...(key === current ? { selected: undefined, pane: "step" as const, notice: undefined } : {}) });
+      return !same;
+    },
+    setDrawing: (key, asked) => {
+      const d = get().drafts[key];
+      if (!d) return;
+      const { drawing: _was, ...rest } = d;
+      set({ drafts: { ...get().drafts, [key]: asked === undefined ? rest : { ...rest, drawing: asked } } });
+    },
+    keepChanges: () => {
+      const { current, drafts } = get();
+      const d = current ? drafts[current] : undefined;
+      if (!current || !d?.before) return;
+      const { before: _was, ...rest } = d;
+      set({ drafts: { ...drafts, [current]: rest }, notice: undefined });
+    },
+    undoChanges: () => {
+      const { current, drafts } = get();
+      const d = current ? drafts[current] : undefined;
+      if (!current || !d?.before) return;
+      const { before, drawn: _drawn, ...rest } = d;
+      set({ drafts: { ...drafts, [current]: { ...rest, graph: before } }, selected: undefined, notice: undefined });
     },
     forget: (root, name, scope) => {
       const key = draftKey(root, name, scope);

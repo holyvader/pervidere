@@ -139,7 +139,7 @@ async function newLoop(name: string) {
 const closeDialog = async () => (await page.keyboard.press("Escape"), await dialog().waitFor({ state: "hidden" }));
 const saveDialog = async () => (await dialog().getByRole("button", { name: "Save", exact: true }).click(), await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 }));
 const selectStep = (id: string) => dialog().locator(`[role=listitem][data-step="${id}"]`).click();
-const inspector = () => dialog().getByRole("form");
+const inspector = () => dialog().getByRole("form", { name: /^(Step|Group) / });
 /** The dialog's status line once it matches (it is set after a request answers), or "". */
 const statusText = (re: RegExp) => dialog().getByRole("status").filter({ hasText: re }).innerText({ timeout: 5000 }).catch(() => "");
 

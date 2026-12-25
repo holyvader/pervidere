@@ -275,6 +275,8 @@ try {
   if (!part || part === "3") {
     await fresh();
     await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+    // the part before left lite mode on
+    if (!part) await page.getByRole("button", { name: "Open the full conversation" }).click();
     if (!part) await page.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Claude" });
     const ai = page.locator("[data-ai-panel]");
     const lib = ai.getByRole("region", { name: "Agents and skills" });

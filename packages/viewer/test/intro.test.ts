@@ -225,7 +225,8 @@ afterEach(() => useIntro.setState({ record: rec({ state: "idle", open: false }) 
 afterAll(() => {
   useAssistants.setState({ on: before.on });
   st().leavePluginSpace();
-  if (before.snapshot) st().setSnapshot(before.snapshot, before.name ?? "");
+  // as another file left it: maybe a part of a snapshot, too little for setSnapshot
+  useExplorer.setState({ snapshot: before.snapshot, snapshotName: before.name });
 });
 
 describe("what ticks a step", () => {

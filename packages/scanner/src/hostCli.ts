@@ -72,7 +72,7 @@ export function run(tool: HostTool, args: string[], cwd: string, timeoutMs = 20_
   const bin = toolPath(tool);
   if (!bin) return Promise.reject(new ToolError(`${tool} isn't installed`));
   const forHost = hostEnv(tool, host);
-  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs, forHost).catch((e: Error) => Promise.reject(new ToolError(e.message, 1, e.message)));
+  if (fakeHostOn()) return fakeHostRun(tool, args, timeoutMs, forHost, input).catch((e: Error) => Promise.reject(new ToolError(e.message, 1, e.message)));
   return new Promise((ok, fail) => {
     const child = execFile(
       bin,

@@ -244,6 +244,14 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     expect(save(ev("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "e", kind: "event", label: "Push", on: "push", x: 0, y: 0 });
   });
+  test("an action step: version 5, one of the three", () => {
+    const g = graph();
+    const ac = (d: string, version = 5) => ({ ...g, version, nodes: [...g.nodes, { id: "a", kind: "action", label: "Push", do: d, force: true, x: 0, y: 0 }] });
+    expect(err(save(ac("push", 4)))).toBe("version: 5 is needed for an action step");
+    expect(err(save(ac("force-push")))).toBe(`nodes[${g.nodes.length}].do: commit, push, request`);
+    expect(save(ac("push")).status).toBe(200);
+    expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "a", kind: "action", label: "Push", do: "push", x: 0, y: 0 });
+  });
   test("the structural rules: join, group, at most 4 branches, no connection at a branch, no branch start", () => {
     const g = grouped();
     const node = (i: number, patch: object) => ({ ...g, nodes: g.nodes.map((n, j) => (j === i ? { ...n, ...patch } : n)) });

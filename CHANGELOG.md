@@ -16,6 +16,9 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   "When…" in the flow editor adds a built-in step: a commit, a push, a pull or merge request opened, or one merged to main.
   As the first step it can start the flow by itself: turn the flow on in the list of flows. Later in a flow, the flow waits for it.
   It's off until you turn it on, on this computer only; what a flow does itself never starts one.
+- New: Flows that commit, push and open a pull or merge request (#176)
+  "Do…" in the flow editor adds the step; connect "if done" and "if not" to what comes next.
+  A push and a request always ask you first. A commit asks when it would take a file the flow didn't change itself.
 - Fixed: A commit refused by a git hook always says why (#176)
   Sometimes the app's server hit an error of its own instead.
 

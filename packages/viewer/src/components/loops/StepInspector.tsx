@@ -1,10 +1,11 @@
 import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
-import type { FlowEventKind, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import type { FlowActionKind, FlowEventKind, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
+import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
 import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
 import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
@@ -72,6 +73,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
           </Flex>
         )}
         {node.kind === "contracts" && <ContractsStep />}
+        {node.kind === "action" && <ActionStep kind={node.do} />}
         {node.kind === "event" && <EventStep on={node.on} start={graph.start === node.id} />}
         {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
@@ -137,6 +139,19 @@ function EventStep({ on, start }: { on: FlowEventKind; start: boolean }) {
       <Text mt="1">{EVENTS[on].about}</Text>
       <Text mt="1.5">{start ? "The flow starts here. Turn it on in the list of flows and it runs by itself each time this happens; what a flow does itself doesn't count." : "The flow waits here until it happens. If it already happened since the flow started, it goes right on."}</Text>
       <Text mt="1.5">There is nothing to set here. The next step is told what happened.</Text>
+    </Box>
+  );
+}
+
+/** An action: what the app does, and when it asks. */
+function ActionStep({ kind }: { kind: FlowActionKind }) {
+  return (
+    <Box data-loop-action={kind} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text color="fg" fontWeight="medium">
+        {ACTIONS[kind].label}
+      </Text>
+      <Text mt="1">{ACTIONS[kind].about}</Text>
+      <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if done", and "if not" for when it couldn't or you said no. The next step is told which, and why.</Text>
     </Box>
   );
 }

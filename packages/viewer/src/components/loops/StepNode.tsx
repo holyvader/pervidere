@@ -12,7 +12,7 @@ const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullReque
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch } = data;
-  const Icon = step.kind === "event" ? EVENT_ICONS[step.on] : ICONS[step.kind];
+  const Icon = step.kind === "event" ? EVENT_ICONS[step.on] : step.kind === "action" ? EVENT_ICONS[step.do] : ICONS[step.kind];
   const lr = layout === "LR";
   const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : isFixed(step) ? "Built in" : undefined;
   const line2 = step.kind === "agent" && missing ? `missing role: ${step.agent}` : step.kind === "script" && missing ? `missing script: ${step.script}` : secondLine(step, data.model);

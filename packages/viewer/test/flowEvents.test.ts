@@ -93,8 +93,8 @@ describe("event steps in the editor", () => {
     expect(whensOf(currentGraph(ed())!.nodes[0])).toEqual(["always"]);
     expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Remove step"]);
     const add = paneEntries(() => {})[0] as { entries: MenuEntry[] };
-    expect(labels(add.entries).at(-1)).toBe("When…");
-    expect(labels((add.entries.at(-1) as { entries: MenuEntry[] }).entries)).toEqual(EVENT_KINDS.map((k) => EVENTS[k].when));
+    expect(labels(add.entries).slice(-2)).toEqual(["When…", "Do…"]);
+    expect(labels((add.entries.at(-2) as { entries: MenuEntry[] }).entries)).toEqual(EVENT_KINDS.map((k) => EVENTS[k].when));
     ed().close();
   });
   test("version, words and problems", () => {

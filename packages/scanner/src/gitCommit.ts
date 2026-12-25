@@ -22,7 +22,7 @@ import { NOHOOKS } from "./threads.ts";
  * with `-u`; a rejection says to pull first.
  */
 
-export const GIT_COMMIT_ROUTES = new Set(["/commit-files", "/push", "/commit-message"]);
+export const GIT_COMMIT_ROUTES = new Set(["/commit-files", "/push", "/commit-message", "/open-request"]);
 /** A thousand paths and a long message fit. */
 export const GIT_COMMIT_BODY_MAX = 512 * 1024;
 export const COMMIT_FILES_MAX = 5000;
@@ -295,7 +295,7 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
   return { status: 200, body: { message } };
 }
 
-/** The three routes (POST JSON; the server caps the body at GIT_COMMIT_BODY_MAX); null for another route. */
+/** The four routes (POST JSON; the server caps the body at GIT_COMMIT_BODY_MAX); null for another route. */
 export async function gitCommitRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: GitWriteCtx): Promise<Answer | null> {
   if (!GIT_COMMIT_ROUTES.has(sub)) return null;
   if (method !== "POST") return err(405, "invalid", "POST only");
@@ -304,5 +304,9 @@ export async function gitCommitRequest(sub: string, method: string | undefined, 
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
   if (sub === "/commit-files") return gitCommit(ctx, b.path, b.files, b.message, b.hooks);
   if (sub === "/push") return gitPush(ctx, b.path, b.hooks);
+  if (sub === "/open-request") {
+    const { gitOpenRequest } = await import("./gitRequestOpen.ts");
+    return gitOpenRequest(ctx, b);
+  }
   return gitCommitMessage(ctx, b.path, b.files, b.model, b.engine);
 }

@@ -1,6 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCopy, IconPlus, IconTrash } from "@pervidere/design-system/icons";
 import type { LoopWhen } from "@pervidere/schema";
+import { ACTION_KINDS, ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENT_KINDS, EVENTS } from "../../lib/flowEvents.ts";
 import { type AddKind, currentGraph, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
 import { groupOf, isFixed } from "../../lib/loopGraph.ts";
@@ -25,6 +26,9 @@ const focusName = () => requestAnimationFrame(() => document.querySelector<HTMLI
 
 /** The events a flow can start on or wait for (the toolbar's When, the canvas menu's Add ▸ When). */
 export const eventEntries = (): MenuEntry[] => EVENT_KINDS.map((k) => ({ type: "item" as const, value: `add:event:${k}`, label: EVENTS[k].when, onSelect: () => void useLoopEditor.getState().addStep(`event:${k}`) }));
+
+/** What the app can do in git as a step (the toolbar's Do, the canvas menu's Add ▸ Do). */
+export const actionEntries = (): MenuEntry[] => ACTION_KINDS.map((k) => ({ type: "item" as const, value: `add:do:${k}`, label: ACTIONS[k].label, onSelect: () => void useLoopEditor.getState().addStep(`do:${k}`) }));
 
 /** A step's menu: edit, start, add a branch (a group), copy, remove. */
 export function stepEntries(id: string): MenuEntry[] {
@@ -64,7 +68,7 @@ export function paneEntries(fit: () => void): MenuEntry[] {
   const ed = useLoopEditor.getState();
   const layout = currentGraph(ed)?.layout ?? "LR";
   return groups(
-    [{ type: "submenu", value: "add", label: "Add", icon: <IconPlus size={I} />, entries: [...ADD_LABELS.map((a) => ({ type: "item" as const, value: `add:${a.kind}`, label: a.label, onSelect: () => void (ed.addStep(a.kind) && focusName()) })), { type: "submenu" as const, value: "add:event", label: "When…", entries: eventEntries() }] }],
+    [{ type: "submenu", value: "add", label: "Add", icon: <IconPlus size={I} />, entries: [...ADD_LABELS.map((a) => ({ type: "item" as const, value: `add:${a.kind}`, label: a.label, onSelect: () => void (ed.addStep(a.kind) && focusName()) })), { type: "submenu" as const, value: "add:event", label: "When…", entries: eventEntries() }, { type: "submenu" as const, value: "add:do", label: "Do…", entries: actionEntries() }] }],
     [
       { type: "item", value: "arrange", label: "Arrange", onSelect: () => ed.arrange() },
       { type: "item", value: "layout", label: layout === "LR" ? "Lay out top to bottom" : "Lay out left to right", onSelect: () => ed.setLayout(layout === "LR" ? "TB" : "LR") },

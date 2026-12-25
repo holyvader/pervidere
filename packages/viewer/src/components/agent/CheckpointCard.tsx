@@ -19,7 +19,7 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
         <Flex align="center" gap="1.5" color={item.state === "approved" ? "diff.added.fg" : item.state === "changes" ? "diff.changed.fg" : "fg.muted"}>
           {item.state === "approved" ? <IconCheck size={13} /> : item.state === "changes" ? <IconUndo size={13} /> : null}
           <Text>
-            {item.step}: {item.state === "approved" ? "approved" : item.state === "changes" ? "changes requested" : "Not answered: the flow ended"}
+            {item.step}: {item.state === "approved" ? "approved" : item.state === "changes" ? (item.yes ? "you said no" : "changes requested") : "Not answered: the flow ended"}
           </Text>
         </Flex>
         {item.reply && (
@@ -41,15 +41,15 @@ export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { 
       <Text mb="2" whiteSpace="pre-wrap">
         {item.text}
       </Text>
-      <FormField label="Comment (needed to request changes)" hint={`${text.length.toLocaleString("en-US")} / 4,000`}>
+      <FormField label={item.yes ? "Comment (optional)" : "Comment (needed to request changes)"} hint={`${text.length.toLocaleString("en-US")} / 4,000`}>
         <Textarea ref={box} size="sm" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
       </FormField>
       <Flex gap="2" justify="flex-end" mt="2">
-        <Button size="xs" variant="outline" disabled={!text.trim()} onClick={() => answerCheckpoint(item.id, false, text)}>
-          Request changes
+        <Button size="xs" variant="outline" disabled={!item.yes && !text.trim()} onClick={() => answerCheckpoint(item.id, false, text)}>
+          {item.yes ? "Don't" : "Request changes"}
         </Button>
         <Button size="xs" colorPalette="accent" onClick={() => answerCheckpoint(item.id, true, text)}>
-          Approve
+          {item.yes ?? "Approve"}
         </Button>
       </Flex>
     </Box>

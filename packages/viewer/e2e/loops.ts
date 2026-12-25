@@ -224,7 +224,23 @@ async function eventsPart() {
     const l = await right(at);
     check(l === "Show, Set as start, Copy name, Remove step", `EV right-click on ${where} (${l})`);
   }
+  await dialog().getByRole("button", { name: "Do…" }).click();
+  const acts = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
+  await page.getByRole("menuitem", { name: "Push branch" }).click();
+  check(acts.join() === "Commit changes,Push branch,Open PR / MR" && (await inspector().locator('[data-loop-action="push"]').isVisible()), `DO the three actions (${acts.join(", ")})`);
+  await page.waitForTimeout(400);
   await shot("events-editor");
+  const run0 = (await dialog().getByRole("button", { name: "Run", exact: true }).boundingBox())!;
+  const box0 = (await dialog().boundingBox())!;
+  check(run0.x + run0.width <= box0.x + box0.width, "EV Run is inside the window with every tool in the bar");
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await page.waitForTimeout(300);
+  const run1 = (await dialog().getByRole("button", { name: "Run", exact: true }).boundingBox())!;
+  const box1 = (await dialog().boundingBox())!;
+  check(run1.x + run1.width <= box1.x + box1.width, "EV and in a narrow one");
+  await shot("events-narrow");
+  await page.setViewportSize({ width: 1600, height: 950 });
+
   await closeDialog();
   const git2 = (...a: string[]) => execFileSync("git", a, { cwd: proj, encoding: "utf8", stdio: "pipe", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
   execFileSync("git", ["init", "-q", "--bare", join(tmp, "hub.git")]);
@@ -267,6 +283,38 @@ async function eventsPart() {
   await shot("events-done");
   await page.waitForTimeout(9000);
   check(!(await L<boolean>("L.loop.getState().running")), "EV and it didn't start again");
+  // ── actions: the flow commits by itself what is its own, asks about the rest and before a push ──
+  const D = (id: string, d: string, label: string) => ({ id, kind: "action", label, do: d, x: 0, y: 0 });
+  await putLoop("ship", [A("dev", "Do it"), D("c", "commit", "Commit changes"), D("p", "push", "Push branch"), D("r", "request", "Open PR / MR"), A("why", "Say why"), E()], C([["dev", "c"], ["c", "p", "pass"], ["p", "r", "pass"], ["r", "end", "pass"], ["r", "why", "fail"], ["why", "end"]]), { version: 5 });
+  // the flows saved so far would fill the question's list
+  writeFileSync(join(proj, ".git/info/exclude"), ".claude/\n");
+  writeFileSync(join(proj, "mine.txt"), "yours\n");
+  const mark = await L<number>("L.agent.getState().items.length");
+  await loopsTab();
+  await panel().getByRole("button", { name: "Run ship" }).click();
+  await panel().locator("textarea").first().fill("Ship it");
+  await page.keyboard.press("Enter");
+  const card = (name: string) => panel().getByRole("article", { name: `Checkpoint ${name}` });
+  await card("Commit changes").getByRole("button", { name: "Commit", exact: true }).waitFor({ timeout: 30000 });
+  const before = git2("rev-parse", "HEAD");
+  check((await card("Commit changes").innerText()).includes("mine.txt (not changed by this flow's steps)"), "DO a file of yours is named, and the commit waits for a yes");
+  await shot("actions-commit");
+  await card("Commit changes").click({ button: "right", position: { x: 30, y: 12 } });
+  const cardMenu = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
+  check(cardMenu.slice(0, 2).join() === "Commit,Don't", `DO right-click on the question (${cardMenu.join(", ")})`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await card("Commit changes").getByRole("button", { name: "Commit", exact: true }).click();
+  await card("Push branch").getByRole("button", { name: "Push", exact: true }).waitFor({ timeout: 30000 });
+  const mid = git2("rev-parse", "HEAD");
+  check(mid !== before && git2("status", "--porcelain", "mine.txt") === "" && git2("rev-parse", "@{u}") !== mid, "DO it's committed, and not pushed before the yes");
+  await shot("actions-push");
+  await card("Push branch").getByRole("button", { name: "Push", exact: true }).click();
+  await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 });
+  run = await readRun(mark);
+  const whyText = await L<string>(`L.agent.getState().items.slice(${mark}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
+  check(git2("rev-parse", "@{u}") === mid && whyText.includes('"Open PR / MR" (failed)'), `DO pushed; with no host the request isn't done and says why (${run.dividers.join(" | ")} → ${run.end})`);
+  await shot("actions-done");
   await loopsTab();
   await turn.click({ force: true });
   await page.waitForTimeout(200);
@@ -800,7 +848,7 @@ try {
   await shot("failure");
   }
 }
-const unexpected = bad.filter((b) => !/\/api\/agent\/loops\/save/.test(b));
+const unexpected = bad.filter((b) => !/\/api\/agent\/loops\/save|^400 POST .*\/api\/git\/open-request$/.test(b));
 if (errors.length) check(false, `console errors:\n${errors.join("\n")}`);
 check(!unexpected.length, `no unexpected 4xx / 5xx${unexpected.length ? `:\n${unexpected.join("\n")}` : ""}`);
 await browser.close();

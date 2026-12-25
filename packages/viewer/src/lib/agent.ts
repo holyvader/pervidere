@@ -296,7 +296,7 @@ export type AgentItem =
   /** A loop's step, drawn as a divider (`step`: a loop graph's step label). */
   | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string; step?: string; /** A parallel group's closing divider: `<step> · <detail>`. */ close?: boolean; /** A8: files changed outside the handoff folder during the group. */ outside?: string[] }
   /** A loop graph's checkpoint: waits for the owner's Approve / Request changes (components/agent/CheckpointCard.tsx). */
-  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string }
+  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string; /** An action asks before it does it: the word of its button. */ yes?: string }
   /** A loop graph's parallel group (components/agent/ParallelBlock.tsx): one row per branch, each lane's transcript in `lanes` (`<id>/<branch>`). `outside`: project files changed outside the handoff folder meanwhile (A8). */
   | {
       kind: "parallel";

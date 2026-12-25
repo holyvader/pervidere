@@ -10,6 +10,8 @@ import { useThreads } from "./threads.ts";
 import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { useScripts } from "./scripts.ts";
 import { loadContracts } from "./contracts.ts";
+import { ACTIONS } from "./flowActionWords.ts";
+import { startActions } from "./flowActions.ts";
 import { EVENTS, type EventWatch, type FlowEvent, watchEvents } from "./flowEvents.ts";
 import { type FlowCheck, flowContracts } from "./contractsGuard.ts";
 import { create } from "zustand";
@@ -442,6 +444,8 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
     events = watchEvents(threadHooks.cwdOf(key.root, key.thread), awaited, (e) => (seen.push(e), heard?.()));
     await events.ready;
   }
+  // what was changed before the flow is yours: its Commit asks before taking any of it
+  const actions = g.nodes.some((n) => n.kind === "action") ? await startActions(threadHooks.cwdOf(key.root, key.thread), () => a().changed) : undefined;
   const models: Record<string, string> = {};
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
   const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine: "claude", target: key });
@@ -458,6 +462,21 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
   const divider = (n: LoopNode, visit: number, phase: LoopPhase, detail?: string) => {
     useAgent.setState({ loopRun: { iteration: visit, max: g.max, phase, step: n.label } });
     add({ kind: "loop", iteration: visit, max: g.max, phase, step: n.label, ...(detail ? { detail } : {}) });
+  };
+  /** A card with a question for the owner; resolves with the answer (Stop flow answers too). `yes`: an action's own button. */
+  const askOwner = async (n: LoopNode, visit: number, words: string, yes?: string) => {
+    const id = `cp-${Date.now().toString(36)}-${visit}`;
+    add({ kind: "checkpoint", id, step: n.label, text: words, state: "waiting", ...(yes ? { yes } : {}) });
+    const answer = await new Promise<{ approved?: boolean; text?: string; stopped?: boolean }>((ok) => {
+      waiting = ok;
+      useLoop.setState({ checkpoint: id });
+      if (stopped()) ok({ stopped: true });
+    });
+    waiting = undefined;
+    useLoop.setState({ checkpoint: undefined });
+    const text = answer.text ?? "";
+    threadHooks.update(key.root, key.thread, (s) => ({ items: s.items.map((it) => (it.kind === "checkpoint" && it.id === id ? { ...it, state: answer.stopped ? "skipped" : answer.approved ? "approved" : "changes", ...(text ? { reply: text } : {}) } : it)) }));
+    return answer;
   };
   /** A parallel group: its branches start together (a pool as big as the app's limit), each its own lane. */
   const runGroup = async (grp: Extract<LoopNode, { kind: "parallel" }>, visit: number, at: { written: PromptCtx["written"]; prev: PromptCtx["prev"]; notes: PromptCtx["notes"]; taken: Record<string, number> }) => {
@@ -711,19 +730,20 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
         }
         r = { kind: "event", stopped: stopped() };
         prev = e ? { label: n.label, kind: "event", outcome: "finished", text: e.text } : undefined;
+      } else if (n.kind === "action") {
+        divider(n, visit, "check", ACTIONS[n.do].doing);
+        const done = await actions!.run(n.do, async (words, yes) => {
+          useAgent.setState({ loopRun: { iteration: visit, max: g.max, phase: "wait", step: n.label } });
+          const answer = await askOwner(n, visit, words, yes);
+          return answer.stopped ? undefined : { yes: !!answer.approved, text: answer.text ?? "" };
+        }, halt.signal);
+        r = { kind: "action", ok: done.ok, stopped: stopped() };
+        if (!r.stopped) divider(n, visit, done.ok ? "approved" : "failed", done.title);
+        prev = { label: n.label, kind: "action", outcome: done.ok ? "passed" : "failed", text: done.text };
       } else if (n.kind === "human") {
-        const id = `cp-${Date.now().toString(36)}-${visit}`;
         divider(n, visit, "wait", "waiting for you");
-        add({ kind: "checkpoint", id, step: n.label, text: n.instructions, state: "waiting" });
-        const answer = await new Promise<{ approved?: boolean; text?: string; stopped?: boolean }>((ok) => {
-          waiting = ok;
-          useLoop.setState({ checkpoint: id });
-          if (stopped()) ok({ stopped: true });
-        });
-        waiting = undefined;
-        useLoop.setState({ checkpoint: undefined });
+        const answer = await askOwner(n, visit, n.instructions);
         const text = answer.text ?? "";
-        threadHooks.update(key.root, key.thread, (s) => ({ items: s.items.map((it) => (it.kind === "checkpoint" && it.id === id ? { ...it, state: answer.stopped ? "skipped" : answer.approved ? "approved" : "changes", ...(text ? { reply: text } : {}) } : it)) }));
         r = { kind: "human", approved: !!answer.approved, stopped: !!answer.stopped || stopped() };
         if (!r.stopped) {
           divider(n, visit, answer.approved ? "approved" : "failed", answer.approved ? "approved" : "asked for changes");

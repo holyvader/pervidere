@@ -1,5 +1,5 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconPlus, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
@@ -8,7 +8,7 @@ import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts"
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { flowSaved } from "../../lib/flowTriggers.ts";
 import { openMenuBelow } from "../../lib/menuHost.ts";
-import { eventEntries } from "./loopMenu.tsx";
+import { actionEntries, eventEntries } from "./loopMenu.tsx";
 import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -121,19 +121,22 @@ export function LoopEditorDialog() {
           }
         }}
       >
-        <Flex align="center" gap="2" h="40px" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize={textPx(12)}>
+        <Flex align="center" gap="2" rowGap="1" wrap="wrap" minH="40px" py="1" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize={textPx(12)}>
           <Tooltip content="Add an event: the flow starts when it happens, or waits for it">
             <Button size="xs" variant="ghost" aria-haspopup="menu" onClick={(e) => openMenuBelow(e.currentTarget, eventEntries(), "Add an event")}>
-              <IconPlus size={11} />
               <IconEvent size={13} /> When…
+            </Button>
+          </Tooltip>
+          <Tooltip content="Add an action the app does itself: commit, push, open a PR / MR">
+            <Button size="xs" variant="ghost" aria-haspopup="menu" onClick={(e) => openMenuBelow(e.currentTarget, actionEntries(), "Add an action")}>
+              <IconCommit size={13} /> Do…
             </Button>
           </Tooltip>
           <ToolGroup>
             {ADD.map((a) => (
               <Tooltip key={a.kind} content={a.tip}>
                 <Button size="xs" variant="ghost" aria-label={a.tip} onClick={() => ed.addStep(a.kind) && requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-loop-step-name]")?.focus())}>
-                  <IconPlus size={11} />
-                  {a.icon} {a.label}
+                      {a.icon} {a.label}
                 </Button>
               </Tooltip>
             ))}

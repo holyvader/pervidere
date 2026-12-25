@@ -16,12 +16,22 @@ describe("parseLog on a Next dev server's output", () => {
   });
   test("an ECS line: level, time, message, error type and message, its stack, the other fields flattened", () => {
     const j = events[0] as JsonEvent;
-    expect(j).toMatchObject({ time: "08:58:19.260", message: "[CustomerAccountApiService] Failed to fetch bookings", errorType: "SyntaxError" });
+    expect(j).toMatchObject({ message: "[CustomerAccountApiService] Failed to fetch bookings", errorType: "SyntaxError" });
     expect(j.errorMessage).toContain("is not valid JSON");
     expect(j.frames.map((f) => f.internal)).toEqual([false, true, true, true, true]);
     expect(j.fields).toContainEqual(["tenant.id", "shop-pl"]);
     expect(j.fields).toContainEqual(["trace.id", null]);
     expect(j.fields).toContainEqual(["ecs.version", "8.10.0"]);
+  });
+  test("its time is this computer's, whatever its zone", () => {
+    const zone = process.env.TZ;
+    try {
+      const at = (tz: string) => ((process.env.TZ = tz), (parseLog(NEXT_DEV_OUTPUT)[0] as JsonEvent).time);
+      expect([at("UTC"), at("Europe/Warsaw"), at("America/New_York")]).toEqual(["08:58:19.260", "09:58:19.260", "03:58:19.260"]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
   test("a Next request: status, time, the timing split, each fetch with its cache reason", () => {
     const r = events[2] as RequestEvent;

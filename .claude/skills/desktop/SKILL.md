@@ -63,6 +63,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   open it (`isPreviewWindow` checks the referrer), one at a time. Code drawn in it uses `useOwnWindow()` instead of `window` / `document`, never
   `instanceof HTMLElement` (another realm), and posts to the frame with that window's `pvPost`. `debugPreviewIn` moves the debugger with it; the
   place is kept in `<userData>/preview-window.json`. e2e: `bun packages/desktop/e2e/previewWindow.ts` (starts the sidecar from source through `PERVIDERE_SIDECAR_BIN`).
+  A window destroyed while its page stands on a breakpoint hangs the app: `closesLater` lets the debugger go, waits for the page, then closes (`ONLY=quit REPEAT=4`).
 - **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
   shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in

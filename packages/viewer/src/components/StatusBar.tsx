@@ -16,6 +16,7 @@ import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
+import { IntroStatusItem } from "./intro/IntroCard.tsx";
 import { ScanStatus } from "./ScanStatus.tsx";
 import { PreviewOutStatusItem } from "./views/PreviewOutStatusItem.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
@@ -81,6 +82,7 @@ export function StatusBar() {
       <WarningsChip />
       <SyncChip />
       <AppUpdateChip />
+      <IntroStatusItem />
       {aiOn && <ClaudeActivity />}
       <ParkedChip />
       {!inSpace && <Box className="pv-status__divider" />}

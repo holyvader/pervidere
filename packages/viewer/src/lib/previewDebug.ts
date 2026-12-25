@@ -26,6 +26,8 @@ interface PreviewDebugState {
   watched: number[];
   /** The same, whether Debug is on or not (the details offer to turn it on). */
   onPage: number[];
+  /** A page of your app is in the live preview. */
+  loaded: boolean;
   /** The elements on the live preview's page now (empty while it's closed); "server" when every instance is a server component. */
   pageNodes: Record<string, OnPage>;
   /** Edit props asked for (a menu, the details' button, the palette): the modal opens once its values are in. */
@@ -44,6 +46,7 @@ export const usePreviewDebug = create<PreviewDebugState>((set) => ({
   on: readSetting<boolean>("pervidere.previewDebug", false),
   watched: [],
   onPage: [],
+  loaded: false,
   pageNodes: {},
   values: {},
   rendersByNode: {},

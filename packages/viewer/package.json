@@ -25,6 +25,7 @@
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:clone": "bun e2e/clone.ts",
     "e2e:welcome": "bun e2e/welcome.ts",
+    "e2e:intro": "bun e2e/intro.ts",
     "e2e:packages": "bun e2e/packages.ts",
     "e2e:tickets": "bun e2e/attachTicket.ts",
     "e2e:logins": "bun e2e/previewLogins.ts",

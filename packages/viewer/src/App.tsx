@@ -97,6 +97,8 @@ import "./lib/assistantWiring.ts";
 import { useAiName } from "./lib/agent.ts";
 import { useAssistants } from "./lib/assistants.ts";
 import { ClaudeLite } from "./components/agent/ClaudeLite.tsx";
+import { IntroCard } from "./components/intro/IntroCard.tsx";
+import { startIntro } from "./lib/intro.ts";
 import "./lib/codeFollow.ts";
 import "./lib/threads.ts";
 import "./lib/flowDraw.ts";
@@ -218,6 +220,7 @@ export function App() {
           // before the first project opens: the ones read before this version aren't new checkouts (lib/welcome.ts)
           seedKnown(l.snapshots.map((x) => x.rootDir));
           startWelcome();
+          startIntro();
           setList(l);
           rememberServerLog(l.logFile);
           // The project opened last time (what was last read of it, and its diagram), else the newest.
@@ -611,6 +614,10 @@ export function App() {
               <ClaudeLite />
             </ErrorBoundary>
           )}
+          {/* the Tour of Pervidere, in every view and with no project too: in this column, so it never covers a sidebar */}
+          <ErrorBoundary area="Tour" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.intro}>
+            <IntroCard loading={loading} />
+          </ErrorBoundary>
           </Box>
           {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}
           <RightSidebar />

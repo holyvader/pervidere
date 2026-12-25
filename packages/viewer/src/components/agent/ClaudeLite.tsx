@@ -158,6 +158,7 @@ function Lite() {
       </Box>
       <Box
         className="pv-lite__box"
+        data-message-box=""
         data-small={small || undefined}
         {...{ [LITE_ATTR]: "" }}
         // a right-click on the pill at rest opens its menu, not the box

@@ -1,6 +1,6 @@
 import { Button, Link, Spinner } from "@pervidere/design-system";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconBranch, IconCheck, IconChevronDown, IconCommit, IconFile, IconFolder, IconFolderTree, IconPlay, IconRoute, IconRouteChain, IconStar, IconTicket, IconViewDiagram, IconWorktree } from "@pervidere/design-system/icons";
+import { IconAgent, IconBranch, IconCheck, IconChevronDown, IconCommit, IconFile, IconFolder, IconFolderTree, IconPlay, IconRoute, IconRouteChain, IconStar, IconTicket, IconTour, IconViewDiagram, IconWorktree } from "@pervidere/design-system/icons";
 import type { GraphNode, SetupInfo, Snapshot } from "@pervidere/schema";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -9,6 +9,8 @@ import { useAssistants } from "../../lib/assistants.ts";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { openAppRoot } from "../../lib/commands.ts";
 import { busiestRoute } from "../../lib/fileViews.ts";
+import { openIntro, useIntro } from "../../lib/intro.ts";
+import { introSummary } from "../../lib/introSteps.ts";
 import { setMarkdownMode } from "../../lib/markdownPreview.ts";
 import { branchIssue, issueUrl, openTicket, sideViewItem, usePluginUi } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
@@ -27,6 +29,7 @@ import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { newWorktree, tilde } from "../projects/panelRows.ts";
 import { PackagesList } from "../packages/PackagesList.tsx";
 import { packagesActions } from "../packages/packagesMenus.tsx";
+import { useIntroSteps } from "../intro/useIntroSteps.ts";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { NewsSection, NewsRange } from "./NewsSection.tsx";
 import { fileRowEntries, opensEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
@@ -348,9 +351,12 @@ function LookAround({ snapshot, setup, ai, news }: { snapshot: Snapshot; setup?:
   const layout = useMemo(() => rootLayout(snapshot)?.name, [snapshot]);
   const worktree = setup?.kind === "worktree";
   const diagram = () => useExplorer.getState().setPanel("diagram", true);
+  const intro = useIntro((s) => s.record);
+  const introSteps = useIntroSteps();
   const tour = () => ask("Give me a short tour of this project: what the app does, how it is organised and which files to read first.\n");
   return (
     <Section title="Look around">
+      <Row icon={<IconTour size={16} />} title="Tour of Pervidere" sub={introSummary(intro, introSteps)} onOpen={openIntro} menu={() => rowEntries("Open the tour", openIntro)} />
       {!news && <Row icon={<IconStar size={16} />} title="What's new in Pervidere" sub={APP_VERSION} onOpen={openWhatsNew} menu={() => rowEntries("Show What's new", openWhatsNew)} />}
       {worktree && setup.readme && <Readme file={setup.readme} ai={ai} />}
       <Row icon={<IconFolderTree size={16} />} title="Render tree" sub={layout ? `From ${layout}` : "The whole app, from its entry"} keys={`${MOD}2`} onOpen={openAppRoot} menu={() => rowEntries("Open the Render tree", openAppRoot)} />

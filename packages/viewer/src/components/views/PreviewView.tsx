@@ -1,5 +1,5 @@
-import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner } from "@pervidere/design-system";
-import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
+import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner, useOwnWindow } from "@pervidere/design-system";
+import { IconBack, IconMoveBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
 import { motionMs } from "@pervidere/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@pervidere/schema";
@@ -31,6 +31,8 @@ import { PanelEnd } from "./RightDock.tsx";
 import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { usePanel } from "../../lib/pane.ts";
 import { previewBarEntries } from "../../lib/fileViewMenus.ts";
+import { bringPreviewBack, windowInUse } from "../../lib/previewWindow.ts";
+import { previewOutEntries } from "../../lib/previewWindowMenu.tsx";
 import { Watermark } from "./Watermark.tsx";
 
 /** How to pick a component on the page (the status bar's keys). */
@@ -99,7 +101,8 @@ function previewMenu(id: string, screenshot: MenuEntry, instance?: number): Menu
 /** Puts a PNG on the clipboard as soon as it's made (handed over now, while the click still counts). */
 function copyPng(png: Promise<Blob>): Promise<boolean> {
   try {
-    return navigator.clipboard.write([new ClipboardItem({ "image/png": png })]).then(
+    const own = windowInUse() as Window & typeof globalThis;
+    return own.navigator.clipboard.write([new own.ClipboardItem({ "image/png": png })]).then(
       () => true,
       () => false,
     );
@@ -151,7 +154,7 @@ function ShotToast({ shot, onClose, onHold }: { shot: ShotResult; onClose: () =>
  * Kept mounted once opened (App.tsx), hidden while another view is shown, so the page in the frame
  * keeps its state (where it is, what was typed, its scroll) across view switches. `active`: on screen.
  */
-export function PreviewView({ active = true }: { active?: boolean }) {
+export function PreviewView({ active = true, detached }: { active?: boolean; /** In its own window (PreviewWindow.tsx). */ detached?: boolean }) {
   const snapshot = useExplorer((s) => s.snapshot);
   // compare with master (lib/baseCompare.ts): the base branch running beside this one
   const side = useBaseCompare((s) => s.previewSide && !!s.base);
@@ -160,7 +163,7 @@ export function PreviewView({ active = true }: { active?: boolean }) {
   return (
     <div className="pv-base-preview" data-side={side || undefined} style={side && !active ? { display: "none" } : undefined}>
       <div className="pv-base-preview__pane">
-        <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} />
+        <Preview key={snapshot.rootDir} snapshot={snapshot} active={active} detached={detached} />
       </div>
       {/* on the right, so the view tabs stay where they are */}
       {side ? (
@@ -278,7 +281,9 @@ export function EmbeddedPreview({ snapshot, embed, active = true }: { snapshot: 
   return <Preview snapshot={snapshot} active={active} embed={embed} />;
 }
 
-function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: boolean; embed?: PreviewEmbed }) {
+function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; active: boolean; embed?: PreviewEmbed; detached?: boolean }) {
+  // the window it is drawn in: the page talks to that one
+  const own = useOwnWindow();
   const root = snapshot.rootDir;
   // in the right dock: its panel (the address bar row holds the panel's close and menu)
   const panel = usePanel();
@@ -371,7 +376,10 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   const send = (msg: PreviewToPage): boolean => {
     const to = frame.current?.contentWindow;
     if (!proxyOrigin.current || !to) return false;
-    to.postMessage(msg, proxyOrigin.current);
+    // (from the window the frame is in: the page takes messages from that one only)
+    const post = (frame.current?.ownerDocument.defaultView as Window & { pvPost?: (to: Window, msg: PreviewToPage, origin: string) => void }).pvPost;
+    if (post) post(to, msg, proxyOrigin.current);
+    else to.postMessage(msg, proxyOrigin.current);
     return true;
   };
 
@@ -407,9 +415,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         setInspect((on) => !on);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, proxyUrl, isEmbed]);
+    own.addEventListener("keydown", onKey);
+    return () => own.removeEventListener("keydown", onKey);
+  }, [active, proxyUrl, isEmbed, own]);
   const proxyOrigin = useRef<string>(undefined);
   const targetRef = useRef(target);
   useEffect(() => {
@@ -478,9 +486,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         debugReqs.current.delete(m.req);
       }
     };
-    addEventListener("message", onMessage);
-    return () => removeEventListener("message", onMessage);
-  }, []);
+    own.addEventListener("message", onMessage);
+    return () => own.removeEventListener("message", onMessage);
+  }, [own]);
 
   const matched = useMemo(() => matchItems(snapshot, page.items, page.href, routeCtx), [snapshot, page, routeCtx]);
   useEffect(() => {
@@ -784,7 +792,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
   return (
     <div className="pv-view pv-preview" style={active ? undefined : { display: "none" }} inert={!active} aria-hidden={!active || undefined}>
       {/* the view's part of the status bar: what's on screen, and its changes */}
-      {active && !embed && (
+      {active && !embed && !detached && (
       <StatusSlot side="left">
         <StatusText icon={<IconViewPreview size={13} aria-hidden />}>
           {proxyUrl ? `${onScreen} project component${onScreen === 1 ? "" : "s"} on screen` : "Not connected to a dev server"}
@@ -798,7 +806,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         )}
       </StatusSlot>
       )}
-      {active && !embed && (
+      {active && !embed && !detached && (
         <StatusSlot side="right">
           <StatusKeys area="preview" title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
         </StatusSlot>
@@ -810,7 +818,7 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         tabIndex={-1}
         onContextMenu={(e) => {
           if (e.defaultPrevented || embed) return;
-          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ pv: "preview", type: "history", go: by }), reload: () => go(path), panel: panel ? dockPanelMenu(panel) : [] }), "Live preview");
+          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ pv: "preview", type: "history", go: by }), reload: () => go(path), panel: detached ? previewOutEntries().slice(1) : panel ? dockPanelMenu(panel) : [] }), "Live preview");
         }}
       >
         {/* a browser's: back, forward, reload, then one address field (origin chip + path) */}
@@ -936,6 +944,10 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         {embed?.close ? (
           <span className="pv-preview__end">
             <ActionIconButton label={embed.close.label} icon={<IconClose />} size="2xs" onClick={embed.close.run} />
+          </span>
+        ) : detached ? (
+          <span className="pv-preview__end">
+            <ActionIconButton label="Bring it back into the main window" icon={<IconMoveBack />} size="2xs" onClick={bringPreviewBack} />
           </span>
         ) : (
           !embed && panel && (

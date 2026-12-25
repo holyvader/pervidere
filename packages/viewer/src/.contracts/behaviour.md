@@ -23,3 +23,4 @@ IDE-19 a run outside the chat stops after its time of work; waiting for you or f
 IDE-20 a schedule runs a flow once for each time that comes, and at most once for all the times the app was closed
 IDE-21 a flow that failed three times in a row, started by itself, is turned off
 IDE-22 a flow an assistant draws is only a draft: you save it, turn it on and run it, and its changes to a flow that has steps count only once you keep them
+IDE-23 the live preview can move to a window of its own and back: it shows the page it was on, and closing that window brings it back

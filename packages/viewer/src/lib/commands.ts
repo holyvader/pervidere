@@ -27,6 +27,7 @@ import { hidePanel, showPanel, togglePanel, usePanel } from "./panel.ts";
 import { setGitTab, showGitLog, showGitSpace } from "./gitSpace.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { focusExplorer, showSideView } from "./sideViews.ts";
+import { bringPreviewBack, canMovePreview, movePreviewOut } from "./previewWindow.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import { canFlip, flipWorkspace, isAway } from "./workspace.ts";
 import { relationFilterOf, detailsShown, useExplorer } from "../store.ts";
@@ -325,6 +326,7 @@ export function listCommands(): Command[] {
       } else useExplorer.getState().setPanel(v.value as PanelId);
     },
   }));
+  if (canMovePreview()) out.push(st.previewOut ? { id: "preview.window", label: "Live preview: Bring Back", run: bringPreviewBack } : { id: "preview.window", label: "Live preview: Move to a New Window", run: () => void movePreviewOut() });
   out.push(
     // the whole app's render tree (the old All tab): its entry file in the Render tree
     { id: "view.appRoot", label: "View: Open App Root in the Render Tree", run: openAppRoot },

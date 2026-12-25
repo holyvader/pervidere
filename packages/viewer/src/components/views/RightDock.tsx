@@ -1,10 +1,11 @@
 import { ContextMenu } from "@pervidere/design-system";
-import { IconClose, IconMaximize, IconMinimize } from "@pervidere/design-system/icons";
+import { IconClose, IconMoveOut, IconMaximize, IconMinimize } from "@pervidere/design-system/icons";
 import { useRef, useState, type ReactNode } from "react";
 import { keyOf, viewOf } from "../../lib/fileViewMenus.ts";
 import { keyboardFocus, PanelContext, readDockSplit, usePanel, writeDockSplit } from "../../lib/pane.ts";
 import { PANEL_WIDTH, type PanelId } from "../../lib/viewModel.ts";
 import { columnsIn, useExplorer } from "../../store.ts";
+import { canMovePreview, movePreviewOut } from "../../lib/previewWindow.ts";
 import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { ToolIcon } from "../StatusBar.tsx";
 
@@ -51,6 +52,7 @@ export function PanelClose({ id }: { id: PanelId }) {
   return (
     <>
       <ToolIcon label={max ? "Restore the editor beside" : `Maximize ${viewOf(id).label}`} icon={max ? <IconMinimize /> : <IconMaximize />} onClick={() => useExplorer.getState().setDockMax(!max)} />
+      {id === "preview" && canMovePreview() && <ToolIcon label="Move the Live preview to a new window" icon={<IconMoveOut />} onClick={() => void movePreviewOut()} />}
       <ToolIcon label={`Hide ${viewOf(id).label} (${keyOf(id)})`} icon={<IconClose />} onClick={() => useExplorer.getState().setPanel(id, false)} />
     </>
   );

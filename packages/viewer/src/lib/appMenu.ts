@@ -24,7 +24,7 @@ import { openServerLog } from "./revealFile.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
 import { useTests } from "./tests.ts";
 import { MOD } from "./views.tsx";
-import { detailsShown, useExplorer } from "../store.ts";
+import { detailsShown, previewShown, useExplorer } from "../store.ts";
 import { useAppUpdate } from "./appUpdate.ts";
 import { useAttention } from "./attention.ts";
 import { type BackgroundState, backgroundState, setCloseChoice, useBackground } from "./background.ts";
@@ -62,6 +62,8 @@ export interface MenuState {
   assistantRunning: boolean;
   /** How often an assistant began to wait while the app was behind (lib/attention.ts): the Dock icon bounces when it grows. */
   calls: number;
+  /** The live preview's own window comes to the front when it grows (lib/previewWindow.ts). */
+  previewRaise: number;
   /** Flows with the window closed (lib/background.ts). */
   background: BackgroundState;
   version: number;
@@ -144,7 +146,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "view.tree": palette("view.tree", { checked: () => st().viewMode === "tree" }),
   "view.calls": palette("view.calls", { checked: () => st().viewMode === "calls" }),
   "view.diagram": palette("view.diagram", { checked: () => !!st().panels.diagram }),
-  "view.preview": palette("view.preview", { checked: () => !!st().panels.preview }),
+  "view.preview": palette("view.preview", { checked: () => previewShown(st()) }),
+  "preview.window": palette("preview.window", { checked: () => st().previewOut }),
   "view.appRoot": palette("view.appRoot"),
   "side.explorer": palette("side.explorer"),
   "side.changes": palette("side.changes"),
@@ -310,7 +313,7 @@ export function menuState(): Omit<MenuState, "version"> {
     const caretKeys = new Set(["go.declaration", "go.typeDefinition", "go.implementation", "go.usages", "go.callHierarchy", "edit.rename", "edit.format"].map((id) => commands[id]?.keys).filter(Boolean));
     for (const [id, s] of Object.entries(commands)) if (s.keys && caretKeys.has(s.keys) && !(id.startsWith("go.") || id.startsWith("edit."))) delete s.keys;
   }
-  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), calls: useAttention.getState().calls, background: backgroundState(), commands, lists: menuLists() };
+  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), calls: useAttention.getState().calls, previewRaise: st().previewRaise, background: backgroundState(), commands, lists: menuLists() };
 }
 
 /** Runs a menu command or list entry; anything else does nothing (and never throws). */

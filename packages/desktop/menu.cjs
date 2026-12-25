@@ -101,6 +101,7 @@ const SKELETON = [
       SEP,
       c("view.diagram", "Diagram", "checkbox"),
       c("view.preview", "Live Preview", "checkbox"),
+      c("preview.window", "Live Preview in Its Own Window", "checkbox"),
       c("view.appRoot", "Open App Root in the Render Tree"),
       SEP,
       c("side.explorer", "Explorer"),
@@ -372,6 +373,7 @@ function sanitizeState(raw) {
   if (o.unsaved === true) out.unsaved = true;
   if (o.assistantRunning === true) out.assistantRunning = true;
   if (Number.isSafeInteger(o.calls) && o.calls > 0) out.calls = o.calls;
+  if (Number.isSafeInteger(o.previewRaise) && o.previewRaise > 0) out.previewRaise = o.previewRaise;
   const background = sanitizeBackground(o.background, cut);
   if (background) out.background = background;
   const cmds = o.commands && typeof o.commands === "object" && !Array.isArray(o.commands) ? o.commands : {};

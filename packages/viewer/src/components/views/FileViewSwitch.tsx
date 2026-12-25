@@ -74,10 +74,11 @@ export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string 
 /** The Diagram and Live preview toggles at the right of the tab strip. */
 export function PanelToggles() {
   const panels = useExplorer((s) => s.panels);
+  const out = useExplorer((s) => s.previewOut);
   return (
     <>
       <ToolIcon label={`${panels.diagram ? "Hide" : "Show"} the Diagram (${keyOf("diagram")})`} icon={<IconViewDiagram />} pressed={panels.diagram} onClick={() => useExplorer.getState().setPanel("diagram")} />
-      <ToolIcon label={`${panels.preview ? "Hide" : "Show"} the Live preview (${keyOf("preview")})`} icon={<IconViewPreview />} pressed={panels.preview} onClick={() => useExplorer.getState().setPanel("preview")} />
+      <ToolIcon label={out ? `Show the Live preview's window (${keyOf("preview")})` : `${panels.preview ? "Hide" : "Show"} the Live preview (${keyOf("preview")})`} icon={<IconViewPreview />} pressed={panels.preview || out} onClick={() => useExplorer.getState().setPanel("preview")} />
     </>
   );
 }

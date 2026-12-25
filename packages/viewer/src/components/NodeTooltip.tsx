@@ -2,7 +2,7 @@ import type { GraphNode, ParamDef, Snapshot } from "@pervidere/schema";
 import { otherProps, ownProps } from "../lib/props.ts";
 import { createContext, type CSSProperties, type ReactNode, useContext, useState } from "react";
 import { createPortal } from "react-dom";
-import { tokenVar } from "@pervidere/design-system";
+import { tokenVar, useOwnWindow } from "@pervidere/design-system";
 import type { GraphIndex } from "../graph/relations.ts";
 import { cacheLabel, fileNote, KIND_META, renderingLabel } from "../lib/kinds.tsx";
 import { DefinitionCode, SourceCode, TypeCode, type TokenRenderer } from "./Code.tsx";
@@ -147,16 +147,17 @@ function SignatureLine({ n }: { n: GraphNode }) {
 /** The hovered type's declaration, next to its name (portalled: the tooltip is transformed, so `fixed` inside it isn't the viewport's). */
 function TypeCard({ target, at }: { target: GraphNode; at: DOMRect }) {
   const width = 420;
-  const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
-  const below = at.bottom + 6 + 220 < window.innerHeight;
+  const own = useOwnWindow();
+  const left = Math.max(8, Math.min(at.left, own.innerWidth - width - 8));
+  const below = at.bottom + 6 + 220 < own.innerHeight;
   return createPortal(
-    <div className="pv-typecard" style={{ left, ...(below ? { top: at.bottom + 6 } : { bottom: window.innerHeight - at.top + 6 }), maxWidth: width }}>
+    <div className="pv-typecard" style={{ left, ...(below ? { top: at.bottom + 6 } : { bottom: own.innerHeight - at.top + 6 }), maxWidth: width }}>
       <div className="pv-typecard__head">
         {target.kind === "type" ? `${target.typeKind ?? "type"} · ${target.filePath}` : target.kind === "external" ? `from ${target.name}` : `${KIND_META[target.kind].label.toLowerCase()} · ${target.filePath}`} — click to go to it
       </div>
       {target.typeText ? <DefinitionCode text={target.typeText} width={56} maxLines={16} /> : <span className="pv-tok--type">{target.name}</span>}
     </div>,
-    document.body,
+    own.document.body,
   );
 }
 
@@ -498,6 +499,7 @@ function TipCoverage({ id }: { id: string }) {
 }
 
 function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onPointerEnter, onPointerLeave }: NodeTooltipProps & { n: GraphNode }) {
+  const own = useOwnWindow();
   if (!tip || !snapshot || !index) return null;
   const meta = KIND_META[n.kind];
   const Icon = meta.icon;
@@ -505,10 +507,10 @@ function TooltipBox({ tip, snapshot, index, n, diffCode = false, onOpenDiff, onP
   const { rect } = tip;
   const diff = showsTipDiff(snapshot, n, diffCode);
   const half = diff ? HALF_DIFF : HALF;
-  const centre = Math.min(Math.max(rect.left + rect.width / 2, half), window.innerWidth - half);
+  const centre = Math.min(Math.max(rect.left + rect.width / 2, half), own.innerWidth - half);
   // the diff column is tall: it goes where there's more room, and its lines scroll within that
   const roomAbove = rect.top - GAP - TOP;
-  const roomBelow = window.innerHeight - rect.bottom - GAP - 8;
+  const roomBelow = own.innerHeight - rect.bottom - GAP - 8;
   const above = diff ? roomAbove >= roomBelow : rect.top - TOP >= ROOM_ABOVE;
   const path = `${n.filePath}${n.loc && n.kind !== "module" && n.kind !== "external" ? `:${n.loc.line}` : ""}`;
   const titleBlock = (

@@ -15,6 +15,7 @@
       "name": "@pervidere/design-system",
       "dependencies": {
         "@chakra-ui/react": "^3.37.0",
+        "@emotion/cache": "^11.14.0",
         "@emotion/react": "^11.14.0",
         "@fontsource-variable/ibm-plex-sans": "^5.3.0",
         "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -33,7 +34,7 @@
     },
     "packages/desktop": {
       "name": "@pervidere/desktop",
-      "version": "0.8.38",
+      "version": "0.8.39",
       "devDependencies": {
         "@electron/packager": "^20.3.1",
         "appdmg": "^0.6.6",

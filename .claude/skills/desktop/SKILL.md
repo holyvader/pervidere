@@ -57,6 +57,12 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `pervidere.closeWithFlows`). Hidden: no throttling, an App Nap blocker, a menu bar icon (`tray/`, `trayTemplate.png` from
   `tray.svg`) with what runs, Open and Quit. ⌘Q, the icon's Quit and an update always end the app (`leaving`, `pendingUpdate`).
   e2e: `ONLY=background bun --cwd packages/desktop e2e`.
+- **The live preview's own window** (`previewWindow.cjs`, pure; the page's side is viewer `lib/previewWindow.ts` + `components/views/PreviewWindow.tsx`):
+  the one window besides the main one (`mainWindow`; never `getAllWindows()[0]`). The page opens `/preview-window.html` by name and draws the preview in it
+  through a portal inside `DesignSystemWindow` (own emotion cache and Ark environment; `mirrorLook` copies the CSS and the theme). Only the app's own frame may
+  open it (`isPreviewWindow` checks the referrer), one at a time. Code drawn in it uses `useOwnWindow()` instead of `window` / `document`, never
+  `instanceof HTMLElement` (another realm), and posts to the frame with that window's `pvPost`. `debugPreviewIn` moves the debugger with it; the
+  place is kept in `<userData>/preview-window.json`. e2e: `bun packages/desktop/e2e/previewWindow.ts` (starts the sidecar from source through `PERVIDERE_SIDECAR_BIN`).
 - **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
   shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in

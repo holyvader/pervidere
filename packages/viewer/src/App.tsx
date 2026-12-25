@@ -22,6 +22,7 @@ import { SettingsModal } from "./components/settings/SettingsModal.tsx";
 import { isFileView } from "./lib/viewModel.ts";
 import { CodeView } from "./components/views/CodeView.tsx";
 import { PreviewView } from "./components/views/PreviewView.tsx";
+import { PreviewWindowHost } from "./components/views/PreviewWindow.tsx";
 import { RightDock } from "./components/views/RightDock.tsx";
 import { keyboardFocus } from "./lib/pane.ts";
 import { BottomPanel } from "./components/panel/BottomPanel.tsx";
@@ -155,7 +156,8 @@ export function App() {
   const diagramOpen = useExplorer((s) => s.panels.diagram);
   const [previewOpenedIn, setPreviewOpenedIn] = useState<string>();
   if (previewShown && previewRoot && previewOpenedIn !== previewRoot) setPreviewOpenedIn(previewRoot);
-  const previewOpened = previewShown || (!!previewRoot && previewOpenedIn === previewRoot);
+  const previewOut = useExplorer((s) => s.previewOut);
+  const previewOpened = !previewOut && (previewShown || (!!previewRoot && previewOpenedIn === previewRoot));
   const { setSnapshot, setSearchOpen } = useExplorer.getState();
   const [list, setList] = useState<SnapshotList>();
   const [loading, setLoading] = useState(false);
@@ -629,6 +631,7 @@ export function App() {
       <EditPropsHost />
       <BaseCompareHost />
       <MenuHost />
+      <PreviewWindowHost />
       <DropZones />
       <BlameHost />
       <CloneDialog />

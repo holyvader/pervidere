@@ -1,4 +1,6 @@
 /* Live preview (PreviewView.tsx): a bar over the app's page in a frame. The marks are drawn inside the page (scanner/src/preview/hook.ts). */
+/* its own window (PreviewWindow.tsx) */
+.pv-preview-window { position: fixed; inset: 0; background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); overflow: hidden; }
 .pv-preview__bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; overflow: hidden; font-size: calc(12px * var(--pv-text-scale, 1)); }
 /* L2: the room left on the row (its right-click is the panel's menu), then the panel's close, kept in sight over the tools when the row is narrow */
 .pv-preview__fill { flex: 1 1 0; min-width: 0; align-self: stretch; }

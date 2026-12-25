@@ -71,11 +71,11 @@ function frames(video: HTMLVideoElement, n: number, max: number): Promise<void> 
   });
 }
 
-/** This window as a video (the desktop app's own frame, or the tab a browser was told to share). */
-async function captureWindow(): Promise<{ video: HTMLVideoElement; stop: () => void }> {
-  if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("this browser can't capture the page");
-  const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { displaySurface: "browser", frameRate: 30, width: { ideal: Math.round(innerWidth * devicePixelRatio) }, height: { ideal: Math.round(innerHeight * devicePixelRatio) } },
+/** That window as a video (the desktop app's own frame, or the tab a browser was told to share). */
+async function captureWindow(w: Window): Promise<{ video: HTMLVideoElement; stop: () => void }> {
+  if (!w.navigator.mediaDevices?.getDisplayMedia) throw new Error("this browser can't capture the page");
+  const stream = await w.navigator.mediaDevices.getDisplayMedia({
+    video: { displaySurface: "browser", frameRate: 30, width: { ideal: Math.round(w.innerWidth * w.devicePixelRatio) }, height: { ideal: Math.round(w.innerHeight * w.devicePixelRatio) } },
     audio: false,
     // Chrome: offer this tab only, no other tab, window or screen
     preferCurrentTab: true,
@@ -89,7 +89,7 @@ async function captureWindow(): Promise<{ video: HTMLVideoElement; stop: () => v
     stop();
     throw new Error("share this tab, not a window or a screen");
   }
-  const video = document.createElement("video");
+  const video = w.document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.srcObject = stream;
@@ -110,7 +110,9 @@ async function captureWindow(): Promise<{ video: HTMLVideoElement; stop: () => v
  * components' marks) the only ones drawn. `settleMs`: time for the viewer's menu to fade first.
  */
 export async function takeShot(page: ShotPage, what: "view" | "page" | "ids", opts: { ids?: number[]; outline?: PreviewMark[]; settleMs: number }): Promise<Shot> {
-  const cap = await captureWindow();
+  // the window the page is in: the app's, or the preview's own
+  const w = page.frame()?.ownerDocument.defaultView ?? window;
+  const cap = await captureWindow(w);
   let begun = false;
   try {
     await sleep(opts.settleMs);
@@ -120,8 +122,8 @@ export async function takeShot(page: ShotPage, what: "view" | "page" | "ids", op
     if (!region) throw new Error(what === "ids" ? "it isn't on the page any more" : "the page has nothing to show");
     const { video } = cap;
     // the picture's pixels per CSS px: the screen's (a capture a pixel off the window's size is that, stretched)
-    const measured = video.videoWidth / innerWidth;
-    const scale = Math.abs(measured - devicePixelRatio) / devicePixelRatio < 0.02 ? devicePixelRatio : measured;
+    const measured = video.videoWidth / w.innerWidth;
+    const scale = Math.abs(measured - w.devicePixelRatio) / w.devicePixelRatio < 0.02 ? w.devicePixelRatio : measured;
     const maxH = MAX_SHOT_PX / scale;
     const cut = region.h > maxH && what !== "view";
     /**
@@ -132,9 +134,9 @@ export async function takeShot(page: ShotPage, what: "view" | "page" | "ids", op
       const frame = page.frame();
       if (!frame) throw new Error("the page was closed");
       const box = frame.getBoundingClientRect();
-      const sy = video.videoHeight / innerHeight;
+      const sy = video.videoHeight / w.innerHeight;
       const top = box.top + frame.clientTop;
-      const bottom = Math.min(top + frame.clientHeight, innerHeight);
+      const bottom = Math.min(top + frame.clientHeight, w.innerHeight);
       // on whole picture pixels of the page too, so slices meet without a blended row; two pixels in
       // from each edge, as a capture a pixel narrower than the window (the desktop app's, at an odd
       // width) is scaled and blends its edge rows. `end`: the bottom as far as it goes (the page's last slice)
@@ -155,8 +157,8 @@ export async function takeShot(page: ShotPage, what: "view" | "page" | "ids", op
       if (!frame) throw new Error("the page was closed");
       const box = frame.getBoundingClientRect();
       // the capture's pixels per CSS px (the window may have resized since it started)
-      const sx = video.videoWidth / innerWidth;
-      const sy = video.videoHeight / innerHeight;
+      const sx = video.videoWidth / w.innerWidth;
+      const sy = video.videoHeight / w.innerHeight;
       const left = box.left + frame.clientLeft + (r.x - scroll.x);
       const top = box.top + frame.clientTop + (slice.from - scroll.y);
       const dy = Math.round((slice.from - r.y) * scale);

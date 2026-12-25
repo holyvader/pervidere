@@ -25,10 +25,12 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   contractBroken: { label: "Contract broken", when: "When a contract line breaks", waiting: "waiting for a contract line to break…", about: "A line of the project's contracts broke: an import against a rule, or a linked test that failed. Import rules are checked as files change; tests when they run." },
   appError: { label: "App error", when: "When the running app reports an error", waiting: "waiting for an error of the app…", about: "An error in the output of the dev server shown in Scripts, or in the page open in Preview. The same error counts once until it has been quiet for 10 minutes." },
   ticket: { label: "Ticket assigned", when: "When a ticket is assigned to you", waiting: "waiting for a ticket…", about: "A new ticket in your list in the Jira or Linear plugin. The plugin has to be on and connected, and its list filtered to you (Assignee: Me, as it starts). Looked at every two minutes." },
+  schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 /** The menus' groups: git here, the host, the app. */
 export const EVENT_GROUPS: FlowEventKind[][] = [
+  ["schedule"],
   ["commit", "push", "merged", "mainMoved"],
   ["request", "ciFailed", "feedback", "reviewAsked"],
   ["testsFailed", "contractBroken", "appError", "ticket"],
@@ -45,6 +47,8 @@ export interface FlowEvent {
   title: string;
   /** What the assistant is told. */
   text: string;
+  /** The start it is about, when a flow has more than one of its kind (a schedule). */
+  node?: string;
 }
 
 const short = (sha: string) => sha.slice(0, 9);

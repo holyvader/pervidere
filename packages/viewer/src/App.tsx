@@ -66,6 +66,8 @@ import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { startContracts } from "./lib/contracts.ts";
 import "./lib/contractsGuard.ts";
 import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
+import { FlowsWorkspace } from "./components/flows/FlowsWorkspace.tsx";
+import { FlowAskDialog } from "./components/flows/FlowAskDialog.tsx";
 import { runInContext, startTests } from "./lib/tests.ts";
 import { lensKeyOf, testKeyOf } from "./lib/testsView.ts";
 import { NoProjectView } from "./components/projects/NoProjectView.tsx";
@@ -131,11 +133,14 @@ export function App() {
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "git";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "flows" && pluginSpace.view !== "git";
   const inTests = pluginSpace?.view === "tests";
   const inContracts = pluginSpace?.view === "contracts";
   const [contractsMounted, setContractsMounted] = useState(false);
   if (inContracts && !contractsMounted) setContractsMounted(true);
+  const inFlows = pluginSpace?.view === "flows";
+  const [flowsMounted, setFlowsMounted] = useState(false);
+  if (inFlows && !flowsMounted) setFlowsMounted(true);
   // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
   const inGit = pluginSpace?.view === "git";
   const [gitMounted, setGitMounted] = useState(false);
@@ -579,6 +584,15 @@ export function App() {
               {inContracts && <Notice />}
             </Box>
           )}
+          {snapshot && !loading && flowsMounted && (
+            // the Flows view: a run outside the chat, over the main column like Contracts
+            <Box position="absolute" inset="0" display="flex" style={inFlows ? undefined : { visibility: "hidden" }} inert={!inFlows || undefined} aria-hidden={inFlows ? undefined : true}>
+              <ErrorBoundary area="Flows" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.loops}>
+                <FlowsWorkspace />
+              </ErrorBoundary>
+              {inFlows && <Notice />}
+            </Box>
+          )}
           {snapshot && !loading && gitMounted && (
             // the Git workspace (GT1): over the main column like Tests, kept once shown (its scroll, panes, selection)
             <Box className="pv-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
@@ -624,6 +638,7 @@ export function App() {
       {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's command center */}
       <QuickOpen />
       <LoopEditorDialog />
+      <FlowAskDialog />
       <ConfirmExpansion />
       <DeleteFileDialog />
       <FileActionDialog />

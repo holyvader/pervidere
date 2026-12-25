@@ -1,5 +1,5 @@
 import { asksText } from "./questions.ts";
-import type { LibraryScope, LoopGraph, LoopNode } from "@pervidere/schema";
+import { flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useAssistants } from "./assistants.ts";
 import { type AgentItem, claudeSession, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
@@ -128,6 +128,8 @@ interface LoopStore {
   checkpoint?: string;
   /** A loop runs. */
   running: boolean;
+  /** It waits for something to happen: no work goes on. */
+  idle?: boolean;
   stopRequested: boolean;
 }
 
@@ -166,6 +168,38 @@ export async function runCheckScript(script: string): Promise<{ code: number | n
   } finally {
     checking = undefined;
   }
+}
+
+/** Runs a script in a folder of its own (a flow's run outside the chat), apart from the Scripts panel: its exit code and output. */
+export async function runScriptIn(dir: string, script: string, signal: AbortSignal): Promise<{ code: number | null; log: string; stopped: boolean }> {
+  const post = async (sub: string, body: unknown) => (await (await fetch(`/api/scripts/${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json()) as RunSummary | { error: string };
+  const run = await post("run", { path: dir, script });
+  if ("error" in run) return { code: null, log: `${run.error}\n`, stopped: false };
+  const stop = () => void post("stop", { id: run.id }).catch(() => {});
+  if (signal.aborted) stop();
+  signal.addEventListener("abort", stop, { once: true });
+  let log = "";
+  let end: RunSummary | undefined;
+  try {
+    const res = await fetch(`/api/scripts/log?id=${encodeURIComponent(run.id)}&from=0`);
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop()!;
+      for (const l of lines) {
+        if (!l) continue;
+        const e = JSON.parse(l) as RunEvent | { type: "missing" };
+        if (e.type === "out") log = (log + e.text).slice(-400_000);
+        else if (e.type === "exit") end = e.run;
+      }
+    }
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+  return { code: end?.exitCode ?? null, log, stopped: signal.aborted || end?.status === "stopped" };
 }
 
 /** One loop at a time, app-wide (S1): a loop started while another runs is refused with a note in this thread. */
@@ -379,8 +413,14 @@ export const outsideText = (paths: string[]) => `Changed outside the handoff fol
 /** A model the servers accept (scanner/src/agent.ts). */
 const MODEL_RE = /^\w[\w.[\]-]{0,99}$/;
 
-/** Runs a loop graph (A6 sessions, A14 validation first, a frozen copy of the graph and the roles' models). `by`: what started it by itself, and where it runs. */
-export async function runGraph(graph: LoopGraph, task: string, by?: { event: FlowEvent; key: { root: string; thread: string } }) {
+/** A run outside the chat (lib/flowRuns.ts): its own conversation, what started it (none: you did), and what its folder needs first (why not, if it can't). */
+export interface OwnRun {
+  key: { root: string; thread: string };
+  event?: FlowEvent;
+  prepare?: (signal: AbortSignal) => Promise<string | undefined>;
+}
+/** Runs a loop graph (A6 sessions, A14 validation first, a frozen copy of the graph and the roles' models). `by`: outside the chat. */
+export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   const key = by?.key ?? threadHooks.key();
   if (!key) return;
   const a = () => threadHooks.get(key.root, key.thread);
@@ -419,6 +459,14 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
   // Stop flow reaches the check too, until the run ends
   const halt = new AbortController();
   const offHalt = useLoop.subscribe((s) => s.stopRequested && halt.abort());
+  const unready = await by?.prepare?.(halt.signal).catch((e: Error) => e.message);
+  if (unready || halt.signal.aborted) {
+    offHalt();
+    add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${graph.name}": ${unready}` });
+    useLoop.setState({ running: false, stopRequested: false });
+    useAgent.setState({ loopAt: undefined });
+    return false;
+  }
   if (graph.nodes.some((n) => n.kind === "contracts")) {
     let why = "this project has no contracts";
     try {
@@ -435,12 +483,16 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
     }
   }
   const g: LoopGraph = structuredClone(graph);
+  // of its starts, the one that happened
+  const from = by?.event && flowStarts(g).find((n) => (by.event!.node ? n.id === by.event!.node : n.on === by.event!.on));
+  if (from) g.start = from.id;
+  const entered = (id: string) => g.edges.some((e) => e.to === id);
   // what later steps wait for counts from here: a step before them may already have done it
-  const awaited = g.nodes.flatMap((n) => (n.kind === "event" ? [n.on] : []));
+  const awaited = g.nodes.flatMap((n) => (n.kind === "event" && entered(n.id) ? [n.on] : []));
   const seen: FlowEvent[] = [];
   let heard: (() => void) | undefined;
   let events: EventWatch | undefined;
-  if (g.nodes.some((n) => n.kind === "event" && (n.id !== g.start || g.edges.some((e) => e.to === n.id)))) {
+  if (awaited.length) {
     events = watchEvents(threadHooks.cwdOf(key.root, key.thread), awaited, (e) => (seen.push(e), heard?.()));
     await events.ready;
   }
@@ -696,7 +748,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
         prev = { label: n.label, kind: "agent", outcome: verdict === "pass" ? "passed" : fails ? "failed" : "finished", text: out.lastText ?? "", ...(file ? { file } : {}) };
       } else if (n.kind === "script") {
         divider(n, visit, "check", `checking ${n.script}…`);
-        const res = await runCheckScript(n.script);
+        const res = by ? await runScriptIn(threadHooks.cwdOf(key.root, key.thread), n.script, halt.signal) : await runCheckScript(n.script);
         r = { kind: "script", code: res.code, stopped: res.stopped || stopped() };
         if (res.code !== 0 && !r.stopped) divider(n, visit, "failed", `failed (exit ${res.code ?? "?"})`);
         prev = { label: n.label, kind: "script", outcome: res.code === 0 ? "passed" : "failed", text: res.log };
@@ -721,11 +773,13 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
             const i = seen.findIndex((x) => x.on === n.on);
             if (i >= 0) e = seen.splice(i, 1)[0];
             if (e || halt.signal.aborted) break;
+            useLoop.setState({ idle: true });
             await new Promise<void>((ok) => {
               heard = ok;
               halt.signal.addEventListener("abort", () => ok(), { once: true });
             });
           }
+          useLoop.setState({ idle: false });
           if (e) divider(n, visit, "approved", e.title);
         }
         r = { kind: "event", stopped: stopped() };
@@ -773,7 +827,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
     threadHooks.update(key.root, key.thread, () => ({ sessionId: home }));
     const stopped = useLoop.getState().stopRequested;
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
-    useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined });
+    useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined, idle: false });
     setTimeout(() => drainQueue(key, stopped), 0);
     waiting = undefined;
     bound = undefined;
@@ -782,8 +836,8 @@ export async function runGraph(graph: LoopGraph, task: string, by?: { event: Flo
 
 /** The usable Library agents' names (what a step's role must be). */
 export const usableAgents = () => (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name);
-/** Run (dialog or Library row): with problems, the editor opens on the first one; else the loop is armed and the composer focused. */
-export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) {
+/** Whether a flow can run now: with problems, the editor opens on the first one. */
+export async function canRun(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope, chat = false) {
   const [, , info] = await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);
   const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
   const ed = useLoopEditor.getState();
@@ -792,9 +846,15 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph,
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
-    useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
+    if (chat) useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
     return false;
   }
+  return true;
+}
+/** Run with a message: the flow is armed and the composer focused. */
+export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) {
+  if (!(await canRun(root, graph, saved, scope, true))) return false;
+  const ed = useLoopEditor.getState();
   useLoop.getState().armGraph(graph);
   ed.close();
   const a = useAgent.getState();

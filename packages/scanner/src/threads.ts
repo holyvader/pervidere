@@ -42,6 +42,9 @@ export interface ThreadsCtx {
 }
 
 export const MAX_THREADS = 12;
+/** Copies of flow runs that wait for an answer (take, keep or discard), and the runs kept in the records. */
+export const MAX_FLOW_COPIES = 12;
+const FLOW_RUNS_KEPT = 50;
 export const THREAD_ID = /^[a-z0-9]{4,32}$/;
 const MARKER = THREAD_MARKERS[0];
 export const NOHOOKS = ["-c", "core.hooksPath=/dev/null"];
@@ -237,22 +240,29 @@ export class HttpError extends Error {
   }
 }
 
-export async function createThread(ctx: ThreadsCtx, path: string, title: string, isolated: boolean): Promise<ThreadRecord> {
+export async function createThread(ctx: ThreadsCtx, path: string, title: string, isolated: boolean, flow = false): Promise<ThreadRecord> {
   if (!validTitle(title)) throw new HttpError(400, "title must be 1–120 characters without control characters");
   const rootDir = real(path);
   if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) throw new HttpError(400, `Not a folder: ${path}`);
   if (resolveThread(ctx, rootDir)) throw new HttpError(400, "A thread's own folder can't have threads of its own");
   if (resolveLaneTree(ctx, rootDir)) throw new HttpError(400, "This folder is a parallel step's own copy");
   if (ctx.knownRoot && !ctx.knownRoot(rootDir)) throw new HttpError(400, `Not a project the app has read: ${path}`);
-  const full = (l: ThreadRecord[]) => l.filter((t) => !t.archived).length >= MAX_THREADS;
-  const limit = () => new HttpError(409, `At most ${MAX_THREADS} threads per project: finish one first`);
+  // a flow's runs have a limit of their own: only the copies that wait for the user count
+  const full = (l: ThreadRecord[]) => (flow ? isolated && l.filter((t) => t.flow && t.isolated && !t.archived).length >= MAX_FLOW_COPIES : l.filter((t) => !t.archived && !t.flow).length >= MAX_THREADS);
+  const limit = () => new HttpError(409, flow ? `${MAX_FLOW_COPIES} runs of flows wait with changes in their own copies: take or discard some first` : `At most ${MAX_THREADS} threads per project: finish one first`);
+  /** The oldest runs with nothing left to decide leave the records. */
+  const prune = (l: ThreadRecord[]) => {
+    const over = flow ? l.filter((t) => t.flow && (!t.isolated || (t.archived && t.archived !== "lost"))).slice(0, -FLOW_RUNS_KEPT) : [];
+    for (const t of over) l.splice(l.indexOf(t), 1);
+  };
   if (full(readRecords(ctx, rootDir))) throw limit();
   const createdAt = new Date().toISOString();
   if (!isolated) {
-    const rec: ThreadRecord = { id: newId(), rootDir, title: title.trim(), createdAt, isolated: false };
+    const rec: ThreadRecord = { id: newId(), rootDir, title: title.trim(), createdAt, isolated: false, ...(flow ? { flow: true as const } : {}) };
     await withRecords(ctx, rootDir, (l) => {
       if (full(l)) throw limit();
       l.push(rec);
+      prune(l);
     });
     return rec;
   }
@@ -303,10 +313,11 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
         /* not there */
       }
     }
-    const rec: ThreadRecord = { id, rootDir, title: title.trim(), createdAt, isolated: true, dir, tree, branch, base, tip: base };
+    const rec: ThreadRecord = { id, rootDir, title: title.trim(), createdAt, isolated: true, dir, tree, branch, base, tip: base, ...(flow ? { flow: true as const } : {}) };
     await withRecords(ctx, rootDir, (l) => {
       if (full(l)) throw limit();
       l.push(rec);
+      prune(l);
     }).catch(async (e) => {
       await removeTree(ctx, folder).catch(() => false);
       await git(repo, [...NOHOOKS, "update-ref", "-d", `refs/heads/${branch}`, base]).catch(() => {});
@@ -393,8 +404,8 @@ export const finishingIn = (root: string) => {
 /** Tests: mark a thread as being finished (or not). */
 export const markFinishing = (root: string, id: string, on: boolean) => void (on ? finishing.add(`${real(root)}\n${id}`) : finishing.delete(`${real(root)}\n${id}`));
 
-/** Apply (as uncommitted changes in the checkout), Keep as branch, or Discard (A13, A26). */
-export async function finishThread(ctx: ThreadsCtx, path: string, id: string, action: "apply" | "keep" | "discard"): Promise<{ ok: true; note?: string }> {
+/** Apply (as uncommitted changes in the checkout), Keep as branch, or Discard (A13, A26). `tidy`: Discard, but only a copy nothing was changed in; else it stays (`kept`). */
+export async function finishThread(ctx: ThreadsCtx, path: string, id: string, action: "apply" | "keep" | "discard" | "tidy"): Promise<{ ok: true; note?: string; kept?: true }> {
   const root = real(path);
   const k = `${root}\n${id}`;
   if (finishing.has(k)) throw new HttpError(409, "This thread is being finished already");
@@ -403,6 +414,15 @@ export async function finishThread(ctx: ThreadsCtx, path: string, id: string, ac
   if (openForkOf(ctx, root, id)) throw new HttpError(409, FORK_OPEN_TEXT);
   finishing.add(k);
   try {
+    // a flow's own commit step isn't a turn: what is committed in its copy is the run's
+    if (readRecords(ctx, root).find((t) => t.id === id)?.flow) await updateTip(ctx, root, id);
+    if (action === "tidy") {
+      const rec = readRecords(ctx, root).find((t) => t.id === id);
+      if (!rec?.tree || !rec.base || !existsSync(rec.tree)) return { ok: true, kept: true };
+      const { head, result } = await captureTree(rec.tree, rec.title);
+      if (head !== rec.base || result !== head) return { ok: true, kept: true };
+      return await finishOnce(ctx, root, id, "discard");
+    }
     return await finishOnce(ctx, root, id, action);
   } finally {
     finishing.delete(k);
@@ -577,10 +597,10 @@ export async function threadsRequest(subPath: string, method: string, query: URL
     if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
     if (typeof b.path !== "string" || !b.path) return { status: 400, body: { error: "path is required" } };
-    if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true) };
+    if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true) };
     if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a thread id" } };
     if (sub === "/finish") {
-      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard") return { status: 400, body: { error: "action must be apply, keep or discard" } };
+      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard or tidy" } };
       return { status: 200, body: await finishThread(ctx, b.path, b.id, b.action) };
     }
     return { status: 404, body: { error: "not found" } };

@@ -46,7 +46,7 @@ const sentence = (s: string) => {
 };
 
 /** Whether the app is behind something else (another app, tab or a minimised window). */
-const inBackground = () => document.hidden || !document.hasFocus();
+const inBackground = () => typeof document !== "undefined" && (document.hidden || !document.hasFocus());
 
 /** What each thread waited for when last looked at, with its notification if one was shown. */
 const seen = new Map<string, { id?: string; note?: Notification; running: boolean }>();
@@ -86,12 +86,37 @@ function tell(root: string, thread: string, engine: Conversation["engine"], what
   }
 }
 
+/** Something ended while the app isn't in front (a flow's run that failed): the same notification, with its own words. */
+export function tellApart(root: string, title: string, text: string, show: () => void): void {
+  if (!inBackground() || !useAttention.getState().on) return;
+  useAttention.setState((s) => ({ calls: s.calls + 1 }));
+  if (permissionNow() !== "granted") return;
+  try {
+    const note = new Notification(title, { body: `${labelOf(root)}\n${sentence(text)}` });
+    note.onclick = () => {
+      note.close();
+      window.focus();
+      void (async () => {
+        if (screenKey()?.root !== root) await switchTo(root);
+        show();
+      })();
+    };
+  } catch {
+    // a browser that shows them only from a service worker
+  }
+}
+
 /** Brings a thread's conversation on screen, opening its project if another one is. */
 async function showThread(root: string, thread: string) {
   const here = () => {
     const k = screenKey();
     return k?.root === root && k.thread === thread;
   };
+  // a flow's run outside the chat is in the Flows view
+  if (useThreads.getState().byProject[root]?.list.find((t) => t.id === thread)?.flow) {
+    if (screenKey()?.root !== root) await switchTo(root);
+    return void (await import("./flowRuns.ts")).showFlows(thread);
+  }
   if (!here()) {
     if (screenKey()?.root !== root) await switchTo(root);
     if (!here()) selectThread(thread);

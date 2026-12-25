@@ -116,7 +116,7 @@ describe("contracts the AI changed", () => {
     const e: ContractEdit = { file: "a", before: "1", after: "2", state: "waiting" };
     const items = useAgent.getState().items;
     useAgent.setState({ items: [item({ edits: [e] })] });
-    acceptEdit("a");
+    acceptEdit("a", (useAgent.getState().items[0] as ContractsItem).id);
     expect((useAgent.getState().items[0] as ContractsItem).edits![0]!.state).toBe("accepted");
     useAgent.setState({ items });
   });
@@ -170,9 +170,9 @@ describe("menus", () => {
     expect(labels(contractsItemMenu(item({ broken: [finding], sent: true }), false))).not.toContain("Ask Claude to try again");
     expect(labels(findingMenu(finding))).toEqual(["Show in Contracts", "Open in the contract", "|", "Copy the text", "Copy", "|", "Ask Claude to fix"]);
     const e: ContractEdit = { file: "a/.contracts/c.md", before: "1", after: "2", state: "waiting" };
-    expect(labels(editMenu(e, false))).toEqual(["Show the change", "|", "Copy", "|", "Accept", "Put it back"]);
-    expect(labels(editMenu({ ...e, before: null }, false))).toEqual(["Open the contract", "|", "Copy", "|", "Accept", "Delete it"]);
-    expect(labels(editMenu({ ...e, state: "accepted" }, false))).toEqual(["Show the change", "|", "Copy"]);
+    expect(labels(editMenu(e, "c1", false))).toEqual(["Show the change", "|", "Copy", "|", "Accept", "Put it back"]);
+    expect(labels(editMenu({ ...e, before: null }, "c1", false))).toEqual(["Open the contract", "|", "Copy", "|", "Accept", "Delete it"]);
+    expect(labels(editMenu({ ...e, state: "accepted" }, "c1", false))).toEqual(["Show the change", "|", "Copy"]);
     expect(labels(sentMenu({ folders: ["src/pay", ""], lines: 3, tokens: 9 }))).toEqual(["Show the contract of src/pay", "Show the contract of Whole project", "|", "Copy"]);
   });
   test("the question before running tests", () => {

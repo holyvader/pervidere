@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { ScriptsChips } from "./scripts/ScriptsChips.tsx";
+import { FlowsStatusItem } from "./flows/FlowsStatusItem.tsx";
 import { ContractsStatusItem } from "./contracts/ContractsStatusItem.tsx";
 import { TestsStatusItem } from "./tests/TestsStatusItem.tsx";
 import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
@@ -72,6 +73,7 @@ export function StatusBar() {
       <ScriptsChips />
       <TestsStatusItem />
       <ContractsStatusItem />
+      <FlowsStatusItem />
       <CoverageStatusItem />
       <ProblemsChip />
       <WarningsChip />

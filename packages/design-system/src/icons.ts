@@ -29,6 +29,7 @@ export {
   CodeXml as IconComponent, // "</>"
   Anchor as IconHook,
   Zap as IconEvent,
+  CalendarClock as IconSchedule,
   Zap as IconServerAction,
   FunctionSquare as IconFunction,
   Package as IconExternal,
@@ -177,4 +178,4 @@ export {
   Clock3 as IconQueued,
 } from "lucide-react";
 export type { LucideIcon as Icon } from "lucide-react";
-export { IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";
+export { IconFlows, IconRenderedBy, IconRenders, IconRenderTree } from "./customIcons.ts";

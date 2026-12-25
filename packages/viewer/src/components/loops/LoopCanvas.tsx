@@ -3,7 +3,7 @@ import type { LoopGraph } from "@pervidere/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Connection, MarkerType, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
-import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords } from "../../lib/loopGraph.ts";
+import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords, startIds } from "../../lib/loopGraph.ts";
 import { GroupNode, type GroupFlowNode } from "./GroupNode.tsx";
 import { LoopEdge, type LoopFlowEdge } from "./LoopEdge.tsx";
 import { StepNode, type StepFlowNode } from "./StepNode.tsx";
@@ -44,7 +44,7 @@ function Canvas({ graph, info }: { graph: LoopGraph; info: CanvasInfo }) {
           ...common,
           type: "step",
           ...(grp ? { parentId: grp.id, extent: "parent" as const, draggable: false } : {}),
-          data: { step: n, layout: graph.layout, start: graph.start === n.id, ...(grp ? { branch: true } : {}), ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...problem },
+          data: { step: n, layout: graph.layout, start: startIds(graph).has(n.id), ...(grp ? { branch: true } : {}), ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...problem },
         };
       }),
     [graph, selected, info],

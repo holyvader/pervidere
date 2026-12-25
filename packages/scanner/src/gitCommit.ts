@@ -111,11 +111,11 @@ export async function gitCommit(ctx: GitWriteCtx, path: unknown, files: unknown,
   const bad = messageProblem(message);
   if (bad) return err(400, "invalid", bad);
   if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", "hooks must be true or false");
-  const w = await writable(ctx, path);
+  const w = await writable(ctx, path, true);
   if (isAnswer(w)) return w;
   return withRepoLock(w.repo, async () => {
     // the guards again inside the lock: a write that waited may find Claude or a merge there now
-    const r = await writable(ctx, path);
+    const r = await writable(ctx, path, true);
     if (isAnswer(r)) return r;
     const specs = pathspecs(list);
     const noHooks = hooks === false ? NOHOOKS : [];
@@ -148,7 +148,7 @@ async function pushRemote(repo: string, branch: string): Promise<string | undefi
 /** POST /api/git/push: the current branch to its upstream; one without an upstream is published with `-u`. Never forced. */
 export async function gitPush(ctx: GitWriteCtx, path: unknown, hooks: unknown): Promise<Answer> {
   if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", "hooks must be true or false");
-  const w = await writable(ctx, path);
+  const w = await writable(ctx, path, true);
   if (isAnswer(w)) return w;
   return withRepoLock(w.repo, async () => {
     const branch = await currentBranch(w.repo);
@@ -244,7 +244,7 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
   if (!AGENT_ENGINES.includes(engine as AgentEngine)) return err(400, "invalid", "engine must be claude, codex or gemini");
   if (model !== undefined && (typeof model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(model))) return err(400, "invalid", "model must be a model name");
   const { repoFor } = await import("./gitBranch.ts");
-  const r = await repoFor(ctx, path);
+  const r = await repoFor(ctx, path, true);
   if (isAnswer(r)) return r;
   const { fakeAgentOn } = await import("./fakeAgent.ts");
   if (fakeAgentOn()) return { status: 200, body: { message: fakeMessage(list) } };

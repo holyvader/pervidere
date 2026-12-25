@@ -236,11 +236,16 @@ guardHooks.start = (t) =>
   });
 
 /** A contract the AI changed: from now on the checks use it. */
-export const acceptEdit = (file: string) => useAgent.setState((s: AgentState) => ({ items: patchEdit(s.items, file, { state: "accepted" }) }));
+export function acceptEdit(file: string, item: string) {
+  const key = threadHooks.of(item);
+  const accept = (s: AgentState) => ({ items: patchEdit(s.items, file, { state: "accepted" }) });
+  if (key) threadHooks.update(key.root, key.thread, accept);
+  else useAgent.setState(accept);
+}
 
 /** Puts a contract back as it was before the AI changed it. */
-export async function undoEdit(e: ContractEdit) {
-  const key = threadHooks.key();
+export async function undoEdit(e: ContractEdit, item: string) {
+  const key = threadHooks.of(item);
   if (!key) return;
   try {
     await post("/api/contracts/restore", { path: threadHooks.cwdOf(key.root, key.thread), file: e.file, text: e.before, now: e.after });

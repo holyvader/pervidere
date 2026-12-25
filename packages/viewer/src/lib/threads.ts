@@ -173,6 +173,13 @@ useAgent.subscribe((s, p) => {
 });
 
 threadHooks.key = () => screenKey();
+threadHooks.of = (id) => {
+  const has = (c: { items: readonly AgentItem[] }) => c.items.some((it) => "id" in it && it.id === id);
+  const here = screenKey();
+  if (!here || has(useAgent.getState())) return here;
+  for (const [root, p] of Object.entries(useThreads.getState().byProject)) for (const [thread, c] of Object.entries(p.conv)) if (has(c)) return { root, thread };
+  return here;
+};
 threadHooks.update = (root, thread, fn) => updateConv(root, thread, fn as unknown as (c: Stashed) => Partial<Stashed>);
 threadHooks.get = (root, thread) => (same(useThreads.getState().shown, { root, thread }) ? useAgent.getState() : ({ ...useAgent.getState(), ...(convOf(root, thread) ?? blank(root, thread)) } as AgentState));
 threadHooks.ended = noteTurnEnd;
@@ -214,6 +221,15 @@ export async function createThread(title: string, isolated: boolean): Promise<Th
   if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't create the thread (${res.status})`);
   patchProject(key.root, (p) => ({ list: [...p.list, data] }));
   selectThread(data.id);
+  return data;
+}
+
+/** The conversation of a flow's run outside the chat (lib/flowRuns.ts): made without showing it. */
+export async function createFlowThread(root: string, title: string, isolated: boolean): Promise<ThreadRecord> {
+  const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, title, isolated, flow: true }) });
+  const data = (await res.json()) as ThreadRecord & { error?: string };
+  if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't start the run (${res.status})`);
+  patchProject(root, (p) => ({ list: [...p.list, data] }));
   return data;
 }
 
@@ -317,10 +333,10 @@ if (typeof window !== "undefined") for (const ev of ["pagehide", "beforeunload"]
 
 // ── Derived: every thread's state, the tabs' dots, busy roots, leaving with turns running ─────────
 
-/** Each thread of a project with its state (the strip and the summary). */
-export function threadsWithState(root: string): { rec: ThreadRecord; state: ThreadState; seen: boolean }[] {
+/** Each thread of a project with its state (the strip and the summary). A flow's run is among them only while the panel shows it, or with `flows`. */
+export function threadsWithState(root: string, flows = false): { rec: ThreadRecord; state: ThreadState; seen: boolean }[] {
   const p = useThreads.getState().byProject[root];
-  const list = (p?.list.length ? p.list : [{ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false } as ThreadRecord]).filter((t) => !t.archived || t.archived === "lost");
+  const list = (p?.list.length ? p.list : [{ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false } as ThreadRecord]).filter((t) => (!t.archived || t.archived === "lost" || t.id === p?.active) && (flows || !t.flow || t.id === p?.active));
   return list.map((rec) => {
     const c = convOf(root, rec.id);
     const state = c ? threadState(c, isWorking(c)) : "idle";
@@ -333,7 +349,7 @@ export function anyRunning(): boolean {
   if (useAgent.getState().running) return true;
   return Object.values(useThreads.getState().byProject).some((p) => Object.values(p.conv).some((c) => c.running));
 }
-busyRoots.get = () => new Set(Object.entries(useThreads.getState().byProject).filter(([root]) => threadsWithState(root).some((t) => t.state === "working" || convOf(root, t.rec.id)?.running)).map(([r]) => r));
+busyRoots.get = () => new Set(Object.entries(useThreads.getState().byProject).filter(([root]) => threadsWithState(root, true).some((t) => t.state === "working" || convOf(root, t.rec.id)?.running)).map(([r]) => r));
 
 /** Since when each thread (`root|id`) has needed the user: the summary's click picks the longest waiting (D11). */
 const needsSince = new Map<string, number>();
@@ -373,16 +389,16 @@ function tabStates() {
   const out: Record<string, "needs-input" | "working" | undefined> = {};
   const waiting = new Set<string>();
   for (const root of Object.keys(useThreads.getState().byProject)) {
-    for (const t of threadsWithState(root)) {
+    for (const t of threadsWithState(root, true)) {
       if (t.state !== "needs-input") continue;
       const k = `${root}|${t.rec.id}`;
       waiting.add(k);
       if (!needsSince.has(k)) needsSince.set(k, Date.now());
     }
-    const states = threadsWithState(root).map((t) => t.state);
+    const states = threadsWithState(root, true).map((t) => t.state);
     const s = states.includes("needs-input") ? "needs-input" : states.includes("working") ? "working" : undefined;
     out[root] = s;
-    for (const t of useThreads.getState().byProject[root]!.list) if (t.dir) out[t.dir] = s;
+    for (const t of useThreads.getState().byProject[root]!.list) if (t.dir && !t.flow) out[t.dir] = s;
   }
   for (const k of needsSince.keys()) if (!waiting.has(k)) needsSince.delete(k);
   return out;

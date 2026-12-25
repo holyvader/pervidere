@@ -1,9 +1,10 @@
 import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
-import { IconAgent, IconArrowDown, IconCheckpoint, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowDown, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { LibraryScope } from "@pervidere/schema";
 import { SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
 import { armLoop, useLoop } from "../../lib/agentLoop.ts";
+import { runNow } from "../../lib/flowRuns.ts";
 import { type AddKind, isUnsaved, useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { flowSaved } from "../../lib/flowTriggers.ts";
@@ -82,7 +83,7 @@ export function LoopEditorDialog() {
       void flowSaved(root, graph, scope, draft.savedScope);
     } else if (said) ed.setNotice(said);
   };
-  const status = notice ?? (running ? "Running in the Claude panel: changes apply to the next run." : "");
+  const status = notice ?? (running ? "A flow is running: changes apply to the next run." : "");
   return (
     <Modal
       open
@@ -169,9 +170,16 @@ export function LoopEditorDialog() {
               Save
             </Button>
           </Tooltip>
-          <Button size="xs" colorPalette="accent" onClick={() => void armLoop(root, graph)}>
-            <IconPlay size={12} /> Run
-          </Button>
+          <Tooltip content="Run with a message: the Claude panel takes your words as the task">
+            <Button size="xs" variant="outline" px="2" aria-label="Run with a message" onClick={() => void armLoop(root, graph, undefined, scope)}>
+              <IconComment size={13} />
+            </Button>
+          </Tooltip>
+          <Tooltip content="Run it in the Flows view, with nothing to type">
+            <Button size="xs" colorPalette="accent" onClick={() => void runNow(root, graph, scope)}>
+              <IconPlay size={12} /> Run now
+            </Button>
+          </Tooltip>
         </Flex>
         {confirmRemove && graph.nodes.some((n) => n.id === confirmRemove) && (
           <Box px="3" pt="2" data-confirm-remove="">

@@ -34,7 +34,7 @@ interface Where {
 }
 
 async function plan(ctx: GitWriteCtx, path: unknown): Promise<Where | Answer> {
-  const at = await repoFor(ctx, path);
+  const at = await repoFor(ctx, path, true);
   if (isAnswer(at)) return at;
   const info = await repoOf(at.repo);
   if (!info?.branch) return err(400, "detached", "Not on a branch (detached HEAD): there's nothing to open a request for.");

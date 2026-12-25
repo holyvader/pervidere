@@ -177,8 +177,17 @@ async function runLoop(name: string, task: string, answers: string[] = [], opts:
   await idle();
   return { ...(await readRun(from)), from };
 }
-async function readRun(from: number) {
-  const items = await L<any[]>(`L.agent.getState().items.slice(${from})`);
+/** The items of the newest run outside the chat. */
+const RUN_ITEMS = `((L.conv(window.__pv.getState().snapshot.rootDir, L.runs.getState().runs[window.__pv.getState().snapshot.rootDir]?.[0]?.id) ?? { items: [] }).items)`;
+const waitItem = async (detail: string, ms = 30000) => {
+  for (let i = 0; i < ms / 200; i++) {
+    if (await L<boolean>(`${RUN_ITEMS}.some((i) => i.kind === "loop" && i.detail === ${JSON.stringify(detail)})`)) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+};
+async function readRun(from: number, apart = false) {
+  const items = await L<any[]>(apart ? RUN_ITEMS : `L.agent.getState().items.slice(${from})`);
   const dividers: string[] = [];
   const turns: Turn[] = [];
   let end = "";
@@ -204,7 +213,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -230,12 +239,12 @@ async function eventsPart() {
   check(acts.join() === "Commit changes,Push branch,Open PR / MR" && (await inspector().locator('[data-loop-action="push"]').isVisible()), `DO the three actions (${acts.join(", ")})`);
   await page.waitForTimeout(400);
   await shot("events-editor");
-  const run0 = (await dialog().getByRole("button", { name: "Run", exact: true }).boundingBox())!;
+  const run0 = (await dialog().getByRole("button", { name: "Run now" }).boundingBox())!;
   const box0 = (await dialog().boundingBox())!;
   check(run0.x + run0.width <= box0.x + box0.width, "EV Run is inside the window with every tool in the bar");
   await page.setViewportSize({ width: 1180, height: 800 });
   await page.waitForTimeout(300);
-  const run1 = (await dialog().getByRole("button", { name: "Run", exact: true }).boundingBox())!;
+  const run1 = (await dialog().getByRole("button", { name: "Run now" }).boundingBox())!;
   const box1 = (await dialog().boundingBox())!;
   check(run1.x + run1.width <= box1.x + box1.width, "EV and in a narrow one");
   await shot("events-narrow");
@@ -259,26 +268,32 @@ async function eventsPart() {
   const l = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
   check(l.includes("Turn on…"), `EV right-click on the row (${l.join(", ")})`);
   await page.getByRole("menuitem", { name: /^Turn on/ }).click();
-  await row.getByText("Run release by itself?").waitFor();
+  const ask = page.getByRole("dialog", { name: "Let release run by itself?" });
+  await ask.waitFor();
+  const askText = await ask.innerText();
+  check(askText.includes("When you commit") && (await ask.getByRole("button", { name: "Turn on", exact: true }).isDisabled()), "EV it says what that means, and waits for where it should work");
   await shot("events-turn-on");
-  await row.getByRole("button", { name: "Turn on", exact: true }).click();
+  await ask.getByRole("radio", { name: /^The project folder/ }).check();
+  await ask.getByRole("button", { name: "Turn on", exact: true }).click();
+  await ask.waitFor({ state: "hidden" });
   await turn.waitFor({ state: "attached" });
   check(await on(), "EV turned on after it said what that means");
   check((await row.getByText("release", { exact: true }).boundingBox())!.width > 30, "EV its name is readable beside the switch");
   await shot("events-list");
   await page.waitForTimeout(5000);
-  const from = await L<number>("L.agent.getState().items.length");
+  const chatBefore = await L<number>("L.agent.getState().items.length");
   git2("commit", "-q", "--allow-empty", "-m", "Pay faster");
-  const waits = await page.waitForFunction(() => (window as any).__pvLoops.agent.getState().items.some((i: any) => i.kind === "loop" && i.detail === "waiting for a push…"), null, { timeout: 30000 }).then(() => true, () => false);
-  let run = await readRun(from);
-  const told = await L<string>(`L.agent.getState().items.slice(${from}).find((i) => i.kind === "user")?.text ?? ""`);
+  const waits = await waitItem("waiting for a push…");
+  let run = await readRun(0, true);
+  const told = await L<string>(`${RUN_ITEMS}.find((i) => i.kind === "user")?.text ?? ""`);
   check(waits && told.includes("This flow started by itself.") && told.includes("Pay faster"), `EV a commit in the terminal started the flow, and the step knows it (${run.dividers.join(" | ")})`);
   await panel().getByRole("button", { name: "Back to the conversation" }).click().catch(() => {});
   await shot("events-waiting");
   git2("push", "-q", "-u", "origin", "HEAD");
   await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 });
-  run = await readRun(from);
-  const last = await L<string>(`L.agent.getState().items.slice(${from}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
+  run = await readRun(0, true);
+  check((await L<number>("L.agent.getState().items.length")) === chatBefore, "RUN nothing of it is in the conversation");
+  const last = await L<string>(`${RUN_ITEMS}.filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
   check(run.end === "Passed after 4 steps" && last.includes('From the previous step, "Push" (finished)'), `EV the push let it go on (${run.dividers.join(" | ")} → ${run.end})`);
   await shot("events-done");
   await page.waitForTimeout(9000);
@@ -345,8 +360,134 @@ async function eventsPart() {
   check(mainText.includes("Theirs first") && mainText.includes("Merging it into feature would conflict in:\n- mine.txt") && git2("log", "-1", "--format=%s").trim() === "mine too", `EV main moved: told with the conflict, nothing pulled (${mainText.slice(mainText.indexOf("From the previous")).replace(/\n/g, " ⏎ ")})`);
 }
 
+/** The Flows view: a flow run with nothing typed, in its own copy; its question and its changes answered there; a schedule. */
+async function flowsPart() {
+  await openPanel();
+  const chat = () => L<number>("L.agent.getState().items.length");
+  const before = await chat();
+  const strip = () => panel().locator("[data-ai-threads] [role=tab]").count();
+  const threads = await strip();
+  await putLoop("look", [A("read", "[[say All good here.]]"), E()], C([["read", "end"]]));
+  await putLoop("fix", [A("work", "[[write new-note.txt]]\n[[say Wrote it.]]"), { id: "keep", kind: "action", label: "Commit changes", do: "commit", x: 0, y: 0 }, H("check", "Is the note right?"), E()], C([["work", "keep"], ["keep", "check", "pass"], ["check", "end", "pass"]]), { version: 5 });
+  const view = page.getByRole("tab", { name: /^Flows/ });
+  await view.click();
+  const side = page.locator(".pv-fl-side");
+  const main = page.locator(".pv-fl").last();
+  await side.getByRole("list", { name: "Flows" }).waitFor();
+  const row = (n: string) => side.getByRole("listitem", { name: n, exact: true });
+  await row("look").waitFor();
+  // ── run now: asked once where it works ──
+  await row("look").getByRole("button", { name: "Run look now" }).click();
+  const ask = page.getByRole("dialog", { name: "Run look" });
+  await ask.waitFor();
+  check((await ask.getByRole("radio", { checked: true }).count()) === 0 && (await ask.getByRole("button", { name: "Run", exact: true }).isDisabled()), "RUN where it works is asked, with nothing picked");
+  await shot("flows-ask");
+  await ask.getByRole("radio", { name: /^Its own copy/ }).check();
+  await ask.getByRole("button", { name: "Run", exact: true }).click();
+  const state = (s: string) => page.waitForFunction((want) => { const w = window as any; return w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]?.[0]?.state === want; }, s, { timeout: 30000 }).then(() => true, () => false);
+  check(await state("passed"), "RUN it ran to its end with nothing typed");
+  await main.getByText("All good here.").waitFor({ timeout: 5000 });
+  check((await main.innerText()).includes("It changed nothing, so the copy is gone.") && execFileSync("git", ["branch", "--list", "pervidere/look-*"], { cwd: proj, encoding: "utf8" }) === "", "RUN a copy nothing was changed in is gone");
+  check((await chat()) === before && (await strip()) === threads, "RUN neither the conversation nor the thread strip knows of it");
+  await shot("flows-passed");
+  // ── a question and changes, answered in the view ──
+  await row("fix").getByRole("button", { name: "Run fix now" }).click();
+  await page.getByRole("dialog", { name: "Run fix" }).getByRole("radio", { name: /^Its own copy/ }).check();
+  await page.getByRole("dialog", { name: "Run fix" }).getByRole("button", { name: "Run", exact: true }).click();
+  const card = main.getByRole("article", { name: "Checkpoint check" });
+  await card.getByRole("button", { name: "Approve" }).waitFor({ timeout: 30000 });
+  await page.waitForTimeout(400);
+  check((await row("fix").innerText()).includes("Needs you") && (await page.getByRole("tab", { name: "Flows, one needs you" }).count()) === 1 && (await page.getByRole("button", { name: "Flows · 1 needs you" }).count()) === 1, "RUN a question shows on the flow, the activity bar and the status bar");
+  await shot("flows-asks");
+  const right = async (at: Locator, position?: { x: number; y: number }) => {
+    await at.click({ button: "right", ...(position ? { position } : {}) });
+    const l = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    return l.join(", ");
+  };
+  const m1 = await right(row("look"), { x: 40, y: 14 });
+  check(m1 === "Open in the flow editor, Run now, Run with a message…, Copy name, Copy file path, Delete…", `RUN right-click on a flow (${m1})`);
+  const m2 = await right(side.getByRole("option").first());
+  check(m2.startsWith("Show the run, Open its flow, Stop"), `RUN right-click on a run (${m2})`);
+  const m3 = await right(main.getByRole("heading", { name: "Run of fix" }));
+  check(m3.startsWith("Show the run"), `RUN right-click on the run's page (${m3})`);
+  await side.locator('[role=option]').first().focus();
+  await page.keyboard.press("Shift+F10");
+  check((await page.locator("[role=menu]").last().locator("[role=menuitem]").count()) > 3, "RUN Shift+F10 opens a run's menu");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await card.getByRole("button", { name: "Approve" }).click();
+  check(await state("passed"), "RUN answered with a press, it went on to its end");
+  const take = main.getByRole("group", { name: "Its changes" });
+  await take.waitFor({ timeout: 10000 });
+  const log = execFileSync("git", ["log", "--branches=pervidere/fix-*", "-1", "--format=%s|%D"], { cwd: proj, encoding: "utf8" });
+  check(/^.+\|pervidere\/fix-/.test(log), `RUN its Commit step committed on the copy's own branch (${log.trim()})`);
+  check(!existsSync(join(proj, "new-note.txt")), "RUN what it wrote is not in the project yet");
+  await shot("flows-take");
+  await take.getByRole("button", { name: "Take the changes" }).click();
+  await take.waitFor({ state: "hidden", timeout: 20000 });
+  check(existsSync(join(proj, "new-note.txt")) && (await main.innerText()).includes("You took its changes."), "RUN taken, it is");
+  // ── a schedule: drawn, turned on, run when its time comes ──
+  await openPanel();
+  await newLoop("nightly");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await dialog().getByRole("button", { name: "When…" }).click();
+  await page.getByRole("menuitem", { name: "On a schedule" }).click();
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  const g = await graph();
+  check(g.start === "on-schedule-1" && g.edges.length === 1 && g.edges[0].to === "step-1", "SCH a schedule goes before the first step, connected to it");
+  const next = () => inspector().locator("[data-next-runs]").innerText();
+  const weekdays = await next();
+  await inspector().getByRole("combobox", { name: "Repeats" }).selectOption({ label: "Every few hours" });
+  const hours = await next();
+  await inspector().getByRole("combobox", { name: "Repeats" }).selectOption({ label: "Every day" });
+  await inspector().getByLabel("At", { exact: true }).last().fill("06:30");
+  check(weekdays.includes("09:00") && hours !== weekdays && (await next()).includes("06:30") && (await graph()).nodes.at(-1).every.at === "06:30", `SCH its times are set and the next ones shown (${(await next()).replace(/\n/g, " · ")})`);
+  await page.waitForTimeout(300);
+  await shot("schedule-editor");
+  await saveDialog();
+  await dialog().locator(".react-flow__pane").click({ position: { x: 20, y: 300 } });
+  check((await dialog().getByRole("combobox", { name: "Works in" }).count()) === 1 && (await dialog().getByRole("combobox", { name: "Stop a run after" }).count()) === 1, "SCH the flow's own fields: where it works, its time");
+  await shot("schedule-flow");
+  await closeDialog();
+  check(JSON.parse(readFileSync(loopFile("nightly"), "utf8")).version === 7, "SCH the file is version 7");
+  if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+  await row("nightly").waitFor();
+  await row("nightly").locator("label, [data-part=control]").last().click();
+  const on = page.getByRole("dialog", { name: "Let nightly run by itself?" });
+  await on.getByRole("radio", { name: /^Its own copy/ }).check();
+  await shot("schedule-turn-on");
+  await on.getByRole("button", { name: "Turn on", exact: true }).click();
+  await on.waitFor({ state: "hidden" });
+  check(/Every day at 06:30[\s\S]*Next: /.test(await row("nightly").innerText()), `SCH on, it says when it runs next (${(await row("nightly").innerText()).replace(/\n/g, " · ")})`);
+  const count = await L<number>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir].length");
+  // as if it was last looked at two days ago
+  await page.evaluate(() => { const t = (window as any).__pvLoops.triggers; const s = t.getState().times; t.setState({ times: Object.fromEntries(Object.entries(s).map(([k, v]: any) => [k, k.endsWith(":nightly") ? { ...v, seen: Date.now() - 2 * 86_400_000 } : v])) }); });
+  await page.waitForFunction((n) => { const w = window as any; const r = w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]; return r.length === n + 1 && r[0].state !== "running"; }, count, { timeout: 30000 }).catch(() => {});
+  const runs = await L<any[]>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir]");
+  check(runs.length === count + 1 && runs[0].flow === "nightly" && runs[0].state === "passed" && !runs[0].byHand, `SCH its time came: it ran once by itself (${runs[0].why})`);
+  await page.waitForTimeout(6000);
+  check((await L<number>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir].length")) === count + 1, "SCH and only once for the two times that went by");
+  await shot("schedule-ran");
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.waitForTimeout(400);
+  await shot("flows-narrow");
+  await page.setViewportSize({ width: 1600, height: 950 });
+  // ── a reload keeps the runs, and what they said ──
+  await open();
+  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await side.locator("[role=option]", { hasText: "look" }).last().click();
+  await main.getByText("All good here.").waitFor({ timeout: 10000 }).catch(() => {});
+  check((await main.innerText()).includes("All good here."), "RUN after a reload an older run is still readable");
+  await row("nightly").locator("label, [data-part=control]").last().click();
+  await page.getByRole("tab", { name: /^Flows/ }).click();
+  check(!(await side.isVisible()), "RUN the Flows item again leaves the view");
+}
+
 try {
   await open();
+  if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "events") throw await eventsPart().then(() => "done", (e: Error) => e);
   // ── F2: the file API's gates (the dev server; the unit tests cover the rules) ───────────────────
   const evil = await api("agent/loops/save", { path: proj, create: true, graph: { version: 1, name: "evil", max: 1, layout: "LR", start: "", nodes: [], edges: [] } }, { Origin: "http://evil.example" });
@@ -664,7 +805,7 @@ try {
   await page.waitForTimeout(400);
   await selectStep("work");
   check((await inspector().getByRole("combobox", { name: "Role" }).locator("option:checked").innerText()) === "helper (missing)" && (await dialog().locator('.react-flow__node[data-id="work"] .pv-loop-step__problem').count()) === 1, "F4.6 a deleted role: \"missing\" in the select and a problem mark");
-  await dialog().getByRole("button", { name: "Run", exact: true }).click();
+  await dialog().getByRole("button", { name: "Run with a message" }).click();
   await page.waitForTimeout(400);
   check(/Can't run: /.test(await statusText(/Can't run/)) && (await L<any[]>("L.agent.getState().items")).some((i) => i.kind === "note" && /step "work": Missing role "helper"/.test(i.text)), "F4.6 Run is refused with a note naming the step");
   // F4.5 Edit role disabled while a turn runs
@@ -864,6 +1005,7 @@ try {
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
   await eventsPart();
+  await flowsPart();
 } catch (e) {
   if (e !== "done") {
   failures++;

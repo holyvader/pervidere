@@ -745,8 +745,8 @@ export type LoopNode =
   | { id: string; kind: "human"; label: string; /** Shown on the card. */ instructions: string; x: number; y: number }
   /** The project's contracts, held against what the flow did. Nothing to set: its connections say what happens next. */
   | { id: string; kind: "contracts"; label: string; x: number; y: number }
-  /** Something that happens in the project. As the start it can run the flow by itself; later on the flow waits for it. Nothing to set. */
-  | { id: string; kind: "event"; label: string; on: FlowEventKind; x: number; y: number }
+  /** Something that happens in the project. As a start it can run the flow by itself; later on the flow waits for it. Nothing to set, but a schedule's times (`every`, only with "schedule"). */
+  | { id: string; kind: "event"; label: string; on: FlowEventKind; every?: FlowSchedule; x: number; y: number }
   /** Something the app does in git itself: done, or not (refused, declined, failed). Nothing to set. */
   | { id: string; kind: "action"; label: string; do: FlowActionKind; x: number; y: number }
   | { id: string; kind: "end"; label: string; x: number; y: number }
@@ -761,8 +761,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5 | 6;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** = the file name. */
   name: string;
   description?: string;
@@ -772,8 +772,16 @@ export interface LoopGraph {
   start: string;
   /** A project-relative folder the steps write their files in (named in prompts only). */
   handoff?: string;
+  /** Minutes of work after which a run outside the chat stops (absent: 30). Waiting doesn't count. */
+  limit?: number;
   nodes: LoopNode[];
   edges: LoopEdge[];
+}
+/** The event steps a flow starts on: its start, and every other event nothing leads to that leads somewhere (scanner/src/agentLoops.ts and viewer lib/loopGraph.ts). */
+export function flowStarts(g: Pick<LoopGraph, "nodes" | "edges" | "start">): Extract<LoopNode, { kind: "event" }>[] {
+  const events = g.nodes.filter((n): n is Extract<LoopNode, { kind: "event" }> => n.kind === "event");
+  const first = events.filter((n) => n.id === g.start);
+  return [...first, ...events.filter((n) => n.id !== g.start && !g.edges.some((e) => e.to === n.id) && g.edges.some((e) => e.from === n.id))];
 }
 /** Where a loop, agent or skill is saved: the project's `.claude` or the user's `~/.claude` (every project). */
 export type LibraryScope = "project" | "user";
@@ -1191,7 +1199,9 @@ export interface HostRequestRow extends GitRequest {
 }
 
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
-export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket";
+export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule";
+/** When a schedule starts a flow, in this computer's time. `missed`: what happens when the app was closed then (absent: one run when it opens). */
+export type FlowSchedule = ({ every: "hours"; hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 } | { every: "day"; at: string } | { every: "weekdays"; at: string } | { every: "week"; /** 0 = Sunday. */ day: number; at: string }) & { missed?: "skip" };
 /** What someone else wrote on your request: a comment, a review, or one that asks for changes. */
 export interface RequestWord {
   id: string;
@@ -1970,6 +1980,8 @@ export interface ThreadRecord {
   /** The branch's tip as the app last set it (compare-and-swap for Keep / Discard). */
   tip?: string;
   archived?: "applied" | "kept" | "discarded" | "lost";
+  /** A flow's run outside the chat: shown in the Flows view, not among the threads, with a limit of its own. */
+  flow?: true;
 }
 
 // ── Clone a repository from the user's GitHub / GitLab logins (G2) ──────────────────────────────

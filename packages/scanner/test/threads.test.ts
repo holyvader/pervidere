@@ -313,6 +313,44 @@ describe("threads: worktrees (F2.1)", () => {
     expect(more.every((s) => s === 409)).toBe(true);
     expect(readRecords(ctx, r).length).toBe(12);
   });
+
+  test("a flow's runs: a limit of their own, only the copies that wait count, the oldest runs leave the records", async () => {
+    const r = repo("flowruns");
+    for (let i = 0; i < 12; i++) await createThread(ctx, r, `t${i}`, false);
+    for (let i = 0; i < 53; i++) await createThread(ctx, r, `run ${i}`, false, true);
+    const flows = readRecords(ctx, r).filter((t) => t.flow);
+    expect(flows).toHaveLength(50);
+    expect(flows[0]!.title).toBe("run 3");
+    expect(readRecords(ctx, r).filter((t) => !t.flow)).toHaveLength(12);
+    const copies = [];
+    for (let i = 0; i < 12; i++) copies.push(await createThread(ctx, r, `copy ${i}`, true, true));
+    expect(createThread(ctx, r, "one more", true, true)).rejects.toThrow("12 runs of flows wait with changes");
+    await finishThread(ctx, r, copies[0]!.id, "discard");
+    expect((await createThread(ctx, r, "one more", true, true)).flow).toBe(true);
+  });
+
+  test("tidy lets a flow's copy go only when nothing was changed in it; what the flow committed is its own", async () => {
+    const r = repo("tidy");
+    const clean = await createThread(ctx, r, "clean", true, true);
+    expect(await finishThread(ctx, r, clean.id, "tidy")).toEqual({ ok: true });
+    expect(existsSync(clean.tree!)).toBe(false);
+    const edited = await createThread(ctx, r, "edited", true, true);
+    writeFileSync(join(edited.tree!, "new.txt"), "x\n");
+    expect(await finishThread(ctx, r, edited.id, "tidy")).toEqual({ ok: true, kept: true });
+    expect(existsSync(join(edited.tree!, "new.txt"))).toBe(true);
+    // the flow's Commit step isn't a turn of Claude's: the branch is still the app's
+    const done = await createThread(ctx, r, "done", true, true);
+    writeFileSync(join(done.tree!, "c.txt"), "c\n");
+    git(done.tree!, "add", "-A");
+    git(done.tree!, "commit", "-qm", "by the flow");
+    expect(await finishThread(ctx, r, done.id, "tidy")).toEqual({ ok: true, kept: true });
+    expect(await finishThread(ctx, r, done.id, "keep")).toEqual({ ok: true });
+    expect(git(r, "log", "-1", "--format=%s", done.branch!)).toBe("by the flow");
+    const gone = await createThread(ctx, r, "gone", true, true);
+    git(gone.tree!, "commit", "-q", "--allow-empty", "-m", "by the flow");
+    expect(await finishThread(ctx, r, gone.id, "discard")).toEqual({ ok: true });
+    expect(() => git(r, "rev-parse", "--verify", "--quiet", `refs/heads/${gone.branch}`)).toThrow();
+  });
 });
 
 describe("request fields (F3.1.b)", () => {

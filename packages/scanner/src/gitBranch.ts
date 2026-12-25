@@ -4,7 +4,7 @@ import { ISSUE_KEYS, PROVIDER_KEYS } from "@pervidere/schema/legacy";
 import { type BranchIssue, branchNameProblem, hasControlChar, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, pluginBranchError } from "@pervidere/schema/plugins";
 import { git } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
-import { NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
+import { findThread, NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
 
 /*
  * A plugin's "Create branch" (spec F5, review A7, design §17): a NEW branch at HEAD, switched to
@@ -74,13 +74,16 @@ export async function readBranchIssues(root: string): Promise<Record<string, Bra
   return out;
 }
 
-/** The project's repo, refusing what a plugin may never touch (A7). Also the Git panel's writes (gitWrite.ts). */
-export async function repoFor(ctx: ThreadsCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
+/** The project's repo, refusing what a plugin may never touch (A7). Also the Git panel's writes (gitWrite.ts). `flows`: the copy a flow's run works in is fine too (its commit, push and request steps). */
+export async function repoFor(ctx: ThreadsCtx, path: unknown, flows = false): Promise<{ root: string; repo: string } | Answer> {
   if (typeof path !== "string" || !path) return err(400, "invalid", "path is required");
   const root = real(path);
   if (!existsSync(root) || !statSync(root).isDirectory()) return err(400, "invalid", `Not a folder: ${path}`);
-  if (resolveThread(ctx, root) || resolveLaneTree(ctx, root)) return err(400, "thread", "Threads have their own branch: switch to Main first.");
-  if (ctx.knownRoot && !ctx.knownRoot(root)) return err(400, "invalid", `Not a project the app has read: ${path}`);
+  const thread = resolveThread(ctx, root);
+  const rec = flows && thread ? findThread(ctx, thread.rootDir, thread.id) : undefined;
+  const copy = rec?.flow && !rec.archived && !!rec.dir && real(rec.dir) === root ? rec : undefined;
+  if ((thread && !copy) || resolveLaneTree(ctx, root)) return err(400, "thread", "Threads have their own branch: switch to Main first.");
+  if (ctx.knownRoot && !ctx.knownRoot(copy?.rootDir ?? root)) return err(400, "invalid", `Not a project the app has read: ${path}`);
   try {
     return { root, repo: real((await git(root, ["rev-parse", "--show-toplevel"])).trim()) };
   } catch {

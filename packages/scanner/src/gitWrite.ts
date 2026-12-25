@@ -173,8 +173,8 @@ async function runSwitch(repo: string, branch: string): Promise<Answer | undefin
 }
 
 /** The shared guards: the repo (A7's refusals), Claude, a scan, an operation in progress. */
-export async function writable(ctx: GitWriteCtx, path: unknown): Promise<{ root: string; repo: string } | Answer> {
-  const r = await repoFor(ctx, path);
+export async function writable(ctx: GitWriteCtx, path: unknown, flows = false): Promise<{ root: string; repo: string } | Answer> {
+  const r = await repoFor(ctx, path, flows);
   if (isAnswer(r)) return r;
   // anywhere in the repository: a monorepo opened as two projects shares one checkout (code review S5)
   if (ctx.workingIn?.(r.root) || ctx.workingIn?.(r.repo)) return err(409, "busy", "Claude is working in this project: try again when it's done.");

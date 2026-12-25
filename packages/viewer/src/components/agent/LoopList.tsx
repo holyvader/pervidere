@@ -4,7 +4,7 @@ import type { LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder } from "../../lib/agentLibrary.ts";
 import { armLoop } from "../../lib/agentLoop.ts";
-import { EVENTS } from "../../lib/flowEvents.ts";
+import { EVENTS, whenWord } from "../../lib/flowEvents.ts";
 import { flowId, startEvent, turnFlowOff, turnFlowOn, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { loopRowChips, newLoop } from "../../lib/loopGraph.ts";
@@ -147,7 +147,7 @@ export function LoopList() {
               </Box>
               {"graph" in l && root && (
                 <>
-                  {event && <Switch size="sm" label={`Run ${l.name} by itself: ${EVENTS[event].when.toLowerCase()}`} checked={isOn} onCheckedChange={flip} />}
+                  {event && <Switch size="sm" label={`Run ${l.name} by itself: ${whenWord(event)}`} checked={isOn} onCheckedChange={flip} />}
                   <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope)}>
                     Open
                   </Button>

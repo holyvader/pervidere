@@ -1,4 +1,4 @@
-import { IconAgent, IconCheckpoint, IconCommit, IconContracts, IconEnd, IconMerge, IconParallel, IconPullRequest, IconPush, IconScripts } from "@pervidere/design-system/icons";
+import { IconAgent, IconBranch, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconError, IconIssues, IconMerge, IconParallel, IconPullRequest, IconPush, IconScripts, IconTests, IconTicket, IconWarning } from "@pervidere/design-system/icons";
 import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
@@ -8,7 +8,7 @@ import { isFixed, secondLine } from "../../lib/loopGraph.ts";
 export type StepFlowNode = Node<{ step: LoopNode; model?: string; missing?: boolean; problem?: string; start: boolean; layout: "LR" | "TB"; /** A parallel step: no handles, one access word (D5). */ branch?: boolean }, "step">;
 
 const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel, contracts: IconContracts };
-const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge };
+const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge, ciFailed: IconWarning, feedback: IconComment, reviewAsked: IconIssues, mainMoved: IconBranch, testsFailed: IconTests, contractBroken: IconContracts, appError: IconError, ticket: IconTicket };
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch } = data;

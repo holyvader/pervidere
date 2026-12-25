@@ -325,6 +325,21 @@ try {
     check(prompts.length === 2 && prompts[1]!.includes('From the previous step, "Contracts" (failed)') && prompts[1]!.includes(c[0]!.broken[0]!.id), "the step on its broken connection was told what to fix");
     check(loops.at(-1) === "end: Passed after 4 steps", `and the flow passed (${loops.join(" | ")})`);
     await shot("12-flow-run");
+
+    // a flow that starts when a contract line breaks: by a file changed outside the app
+    const w = await fetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 6, name: "watchdog", max: 3, layout: "LR", start: "broke", nodes: [{ id: "broke", kind: "event", label: "Contract broken", on: "contractBroken", x: 0, y: 0 }, step("look", "Say what broke"), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "broke", to: "look", when: "always" }, { id: "b", from: "look", to: "end", when: "always" }] } }) });
+    check(w.status === 200, `the watching flow is saved (${w.status})`);
+    await flows();
+    const guard = ai.getByRole("listitem", { name: "watchdog" });
+    await guard.locator("input[type=checkbox]").click({ force: true });
+    await guard.getByRole("button", { name: "Turn on", exact: true }).click();
+    await page.waitForTimeout(1500);
+    prompts.length = 0;
+    writeFileSync(join(proj, "src/orders/shortcut.ts"), 'export { PaymentService } from "../payments/payment-service.ts";\n');
+    for (let i = 0; i < 200 && !prompts.length; i++) await page.waitForTimeout(150);
+    check(!!prompts[0]?.includes("This flow started by itself.") && /src\/orders\/shortcut\.ts:\d+ imports src\/payments\/payment-service\.ts/.test(prompts[0]), `an import against a rule started the flow, which knows where (${(prompts[0] ?? "").slice(0, 400).replace(/\n/g, " ⏎ ")})`);
+    for (let i = 0; i < 100 && (await running()); i++) await page.waitForTimeout(150);
+    rmSync(join(proj, "src/orders/shortcut.ts"));
   }
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
   check(bad.length === 0, `no 4xx${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""}`);

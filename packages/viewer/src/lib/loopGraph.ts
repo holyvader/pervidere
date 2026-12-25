@@ -1,6 +1,6 @@
 import { ACTIONS } from "./flowActionWords.ts";
-import { EVENTS } from "./flowEvents.ts";
-import type { LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
+import { EVENTS, whenWord } from "./flowEvents.ts";
+import type { FlowEventKind, LoopEdge, LoopGraph, LoopNode, LoopWhen } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*
@@ -478,8 +478,10 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
 export const newLoop = (name: string): LoopGraph => ({ version: 1, name, max: 5, layout: "LR", start: "", nodes: [], edges: [] });
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
-/** The version a graph is saved as: 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 | 5 => (g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
+const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
+/** The version a graph is saved as: 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes">): 1 | 2 | 3 | 4 | 5 | 6 => (g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -519,7 +521,7 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
   }
   const grp = groupOf(g, n.id);
   if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
-  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${EVENTS[n.on].when.toLowerCase()}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
+  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${whenWord(n.on)}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }
 

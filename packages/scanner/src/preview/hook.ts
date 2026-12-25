@@ -86,6 +86,33 @@ export function pvPreviewHook(viewers: string[]): void {
     for (const origin of viewers) window.parent.postMessage({ pv: "preview", ...msg }, origin);
   };
 
+  // ── the page's errors (a flow's "App error" step): at most 20 in 10 s ──
+  let said: number[] = [];
+  const problem = (text: string, stack?: unknown) => {
+    const now = Date.now();
+    said = said.filter((t) => now - t < 10_000);
+    if (!text || said.length >= 20) return;
+    said.push(now);
+    post({ type: "problem", href: location.href, text: text.slice(0, 4000), ...(typeof stack === "string" ? { stack: stack.slice(0, 4000) } : {}) });
+  };
+  const errorText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+  addEventListener("error", (e: any) => {
+    // an image or a script that didn't load has no message
+    if (e.message) problem(e.error ? errorText(e.error) : e.message, e.error?.stack);
+  });
+  addEventListener("unhandledrejection", (e: any) => problem(errorText(e.reason), e.reason?.stack));
+  const logError = console.error;
+  console.error = function (this: unknown, ...args: unknown[]) {
+    try {
+      const rest = args.slice(1);
+      const head = typeof args[0] === "string" ? args[0].replace(/%[sdioOc]/g, (m) => (rest.length ? (m === "%c" ? (rest.shift(), "") : errorText(rest.shift())) : m)) : args.length ? errorText(args[0]) : "";
+      problem([head, ...rest.map(errorText)].join(" "), args.find((a): a is Error => a instanceof Error)?.stack);
+    } catch {
+      /* a value that can't be written as text: the console still gets it */
+    }
+    return logError.apply(this, args);
+  };
+
   // ── React's DevTools hook ────────────────────────────────────────────────────────────────────────
   const onCommit = (root: any) => {
     roots.add(root);

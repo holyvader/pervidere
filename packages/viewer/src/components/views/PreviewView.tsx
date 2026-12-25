@@ -3,6 +3,7 @@ import { IconBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect,
 import { motionMs } from "@pervidere/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@pervidere/schema";
+import { pageProblems } from "../../lib/pageProblems.ts";
 import { pageNodesOf, rendersByNode, sameCounts, sameIds, samePageNodes, usePreviewDebug } from "../../lib/previewDebug.ts";
 import { debugCommand, setDebugPreview, shortSite, useDebugger } from "../../lib/debugger.ts";
 import { type ShotAnswer, type ShotPage, shotName, takeShot } from "../../lib/previewShot.ts";
@@ -458,6 +459,9 @@ function Preview({ snapshot, active, embed }: { snapshot: Snapshot; active: bool
         const r = frame.current.getBoundingClientRect();
         pickedOnPage.current = nodeId;
         if (nodeId) setMenu({ id: nodeId, inst: m.id, at: { x: r.left + m.x, y: r.top + m.y } });
+      } else if (m.type === "problem") {
+        // a flow may wait for it (lib/flowSignals.ts); the page decides what it says, so only text is taken
+        if (typeof m.text === "string") for (const hear of pageProblems) hear({ href: String(m.href), text: m.text, ...(typeof m.stack === "string" ? { stack: m.stack } : {}) });
       } else if (m.type === "shot") {
         shotReqs.current.get(m.req)?.(m);
         shotReqs.current.delete(m.req);

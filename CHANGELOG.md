@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.35
+- New: Flows that react to your PRs, tests, contracts, the running app and tickets (#177)
+  "When…" in the flow editor has eight more events: CI failed, feedback on your PR or MR, a review asked of you, new commits on main,
+  passing tests that fail, a contract line that breaks, an error of the running app, and a ticket assigned to you.
+  The next step gets what it needs: the end of the CI log, the comments, the files that would conflict, the error with its stack.
+
 ## 0.8.34
 - New: Flows that react to git (#176)
   "When…" in the flow editor adds a built-in step: a commit, a push, a pull or merge request opened, or one merged to main.

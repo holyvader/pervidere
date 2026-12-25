@@ -715,7 +715,7 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const answer = (r: unknown): Answer => (r && typeof r === "object" && "status" in r && (r as { status: number }).status === 400 ? bad((r as unknown as { error: string }).error) : { status: 200, body: r });
 
 /** The read routes this module answers (paths under /api/git). */
-export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr", "/branch-requests", "/moves", "/blame", "/blame-origin"]);
+export const GIT_LOG_ROUTES = new Set(["/refs", "/log", "/commit", "/resolve", "/locate", "/branch-flow", "/commit-requests", "/ancestor", "/synced", "/mrs", "/mr", "/branch-requests", "/moves", "/request-news", "/failed-logs", "/remote-main", "/blame", "/blame-origin"]);
 
 /**
  * GET /api/git/<sub> of the Git panel, for both servers (one function: they can't drift). Null when
@@ -761,6 +761,16 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
   if (sub === "/moves") {
     const { gitMoves } = await import("./gitMoves.ts");
     return answer(await gitMoves(path));
+  }
+  if (sub === "/request-news" || sub === "/failed-logs" || sub === "/remote-main") {
+    const news = await import("./gitNews.ts");
+    if (sub === "/request-news") return answer(await news.gitRequestNews(path));
+    if (sub === "/failed-logs") {
+      const n = Number(sp.get("number"));
+      return Number.isInteger(n) && n > 0 ? answer(await news.gitFailedLogs(path, n)) : { status: 400, body: { error: "number is required" } };
+    }
+    const known = sp.get("known");
+    return answer(await news.gitRemoteMain(path, known && /^[0-9a-f]{40,64}$/.test(known) ? known : undefined));
   }
   // Git blame in the Code view (GT2, gitBlame.ts)
   if (sub === "/blame") {

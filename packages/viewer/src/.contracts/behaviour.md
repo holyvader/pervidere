@@ -16,3 +16,4 @@ IDE-12 the Commit window warns about broken contracts, and about lines not teste
 IDE-13 a flow's contracts step can't be edited: a broken line never counts as held, and a check that can't run stops the flow
 IDE-14 a flow runs by itself only after you turn it on on this computer; not once its file changed outside the app, and never because of what a flow did
 IDE-15 a flow never pushes or opens a pull / merge request without your yes, nor commits a file its own steps didn't change without it
+IDE-16 what other people write (a comment, a ticket, a log) reaches a flow quoted or fenced, never as its instructions

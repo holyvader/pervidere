@@ -109,6 +109,27 @@ const frame = (await (await page.waitForSelector("iframe.pv-preview__frame", { t
 await frame.waitForSelector("input", { timeout: 20_000 });
 await page.waitForTimeout(1500);
 
+// the page's errors reach the app (a flow's "App error" step): written, thrown, and a promise nobody awaited
+await page.evaluate(async () => {
+  const at = "/src/lib/pageProblems.ts";
+  const m = (await import(at)) as { pageProblems: Set<(p: { text: string }) => void> };
+  (window as unknown as { __heard: string[] }).__heard = [];
+  m.pageProblems.add((p) => (window as unknown as { __heard: string[] }).__heard.push(p.text));
+});
+const quietFrom = errors.length;
+await (await (await page.waitForSelector("iframe.pv-preview__frame")).contentFrame())!.evaluate(() => {
+  console.error("Bad %s", "seat", new Error("boom"));
+  setTimeout(() => {
+    throw new TypeError("thrown");
+  });
+  void Promise.reject(new Error("nobody waits"));
+});
+await page.waitForTimeout(800);
+const heard = await page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+errors.splice(quietFrom);
+if (["Bad seat Error: boom", "TypeError: thrown", "Error: nobody waits"].some((t) => !heard.includes(t))) await fail(`the page's errors: ${JSON.stringify(heard)}`);
+step("the page's errors reach the app");
+
 // Debug on, nothing selected: the hint; the next click on the page picks (Inspect turned on)
 await page.getByRole("button", { name: /^Debug:/ }).click();
 if (!(await page.getByText(/^Debug is on:/).isVisible())) await fail("no hint with Debug on and nothing selected");

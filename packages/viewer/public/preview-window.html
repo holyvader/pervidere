@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- The live preview's own window (viewer lib/previewWindow.ts): empty, the app draws in it. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Live preview</title>
+    <script>
+      // a message's sender is the window whose code sends it, and the previewed page listens only to the one around it
+      window.pvPost = (to, message, origin) => to.postMessage(message, origin);
+    </script>
+  </head>
+  <body></body>
+</html>

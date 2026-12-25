@@ -20,17 +20,19 @@ function openAt(target: Element, x: number, y: number) {
 
 export function onMenuKey(e: KeyboardEvent) {
   if (!((e.key === "F10" && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) || e.key === "ContextMenu")) return;
-  const active = document.activeElement;
+  const doc = ((e.target as Node | null)?.ownerDocument ?? document) as Document;
+  const active = doc.activeElement;
   // a menu already open handles its own keys
   if (active?.closest("[role=menu]")) return;
   const inEditor = active?.closest(".cm-editor");
-  if (active && active !== document.body && (inEditor || active.closest("[role=treeitem], [role=tab], [data-menu], .react-flow__node"))) {
+  if (active && active !== doc.body && (inEditor || active.closest("[role=treeitem], [role=tab], [data-menu], .react-flow__node"))) {
     const r = inEditor ? caretRect(active) : active.getBoundingClientRect();
     if (!r) return;
     e.preventDefault();
-    openAt(inEditor ? (document.elementFromPoint(r.left + 1, r.top + r.height / 2) ?? active) : active, inEditor ? r.left + 1 : r.left + Math.min(24, r.width / 2), inEditor ? r.bottom : r.top + r.height / 2);
+    openAt(inEditor ? (doc.elementFromPoint(r.left + 1, r.top + r.height / 2) ?? active) : active, inEditor ? r.left + 1 : r.left + Math.min(24, r.width / 2), inEditor ? r.bottom : r.top + r.height / 2);
     return;
   }
+  if (doc !== document) return;
   const st = useExplorer.getState();
   if (!diagramShown(st) || !st.selectedId) return;
   const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(st.selectedId)}"]`);

@@ -1,6 +1,7 @@
 import { Box, Menu, Portal, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { useOwnWindow } from "../mirrorLook.ts";
 import { filterMenuEntries } from "./menuEntriesFilter.ts";
 
 export type MenuEntry =
@@ -59,16 +60,17 @@ export function ContextMenu({ at, onClose, entries, title, container }: ContextM
     close.current = onClose;
   });
   const open = !!at;
+  const own = useOwnWindow();
   useEffect(() => {
     if (!open) return;
     const onBlur = () => close.current();
-    window.addEventListener("blur", onBlur);
+    own.addEventListener("blur", onBlur);
     // (a menu opened some other way than a right-click / ⇧F10 has nothing to go back to)
     const back = Date.now() - focusBefore.at < 1000 ? focusBefore.el : null;
     openNow++;
     return () => {
       openNow--;
-      window.removeEventListener("blur", onBlur);
+      own.removeEventListener("blur", onBlur);
       // once the menu has gone (it fades out holding focus, then focus falls to nothing), and only
       // then: a dialog an entry opened, or another menu, keeps the focus it took
       if (!back) return;
@@ -81,7 +83,7 @@ export function ContextMenu({ at, onClose, entries, title, container }: ContextM
       };
       setTimeout(tick, 30);
     };
-  }, [open]);
+  }, [open, own]);
   return (
     <Menu.Root
       open={!!at}

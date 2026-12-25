@@ -25,6 +25,7 @@ import { hasCode } from "../../lib/nodeDiff.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
+import { windowInUse } from "../../lib/previewWindow.ts";
 import { useExplorer, diagramShown, diagramOpen } from "../../store.ts";
 import { openInView } from "../../lib/follow.ts";
 import { showDetails } from "../../lib/showDetails.ts";
@@ -205,8 +206,8 @@ export function importStatement(n: GraphNode): string | undefined {
 
 /** Copies text, and says so. */
 export function copyText(text: string, what: string) {
-  void navigator.clipboard
-    ?.writeText(text)
+  void windowInUse()
+    .navigator.clipboard?.writeText(text)
     .then(() => useExplorer.getState().notify(`Copied ${what}`))
     .catch(() => useExplorer.getState().notify(`Couldn't copy ${what}`));
 }

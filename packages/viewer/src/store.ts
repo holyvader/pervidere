@@ -188,6 +188,10 @@ interface ExplorerState {
   setFileView: (view: FileView, side?: GroupSide) => void;
   /** Opens or closes a right panel (toggles when `open` is left out). */
   setPanel: (id: PanelId, open?: boolean) => void;
+  /** The live preview is in a window of its own (lib/previewWindow.ts), not in the right dock. */
+  previewOut: boolean;
+  /** Grows each time that window should come to the front (the desktop shell does it, lib/appMenu.ts). */
+  previewRaise: number;
   setPanelWidth: (width: number) => void;
   /** The right panels over the whole editor area, until a file is opened or they close. */
   dockMax: boolean;
@@ -496,16 +500,21 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     },
     setPanel: (id, open) => {
       const st = get();
+      // in its own window: showing it raises that window, and nothing hides it there
+      if (id === "preview" && st.previewOut) return open === false ? undefined : previewWindowHooks.show();
       // a panel opened from anywhere leaves the plugin workspace (design §18), as a view did
       if (open !== false) st.leavePluginSpace();
       const on = open ?? !st.panels[id];
       if (on === st.panels[id]) return;
       const panels = { ...st.panels, [id]: on };
-      writeSetting(KEYS.panels, panels);
+      // (out in its window it counts as open: the next start has it back in the dock)
+      writeSetting(KEYS.panels, st.previewOut ? { ...panels, preview: true } : panels);
       // a panel opened is where the work goes; closed, the work goes back to the editor
       // (the last thing opened wins the room: a details panel kept open in a narrow window yields to it)
       set({ panels, area: on ? id : st.area === id ? "editor" : st.area, ...(on ? { detailsForced: false } : {}), ...(!panels.diagram && !panels.preview ? { dockMax: false } : {}) });
     },
+    previewOut: false,
+    previewRaise: 0,
     dockMax: false,
     setDockMax: (dockMax) => get().dockMax !== dockMax && set({ dockMax }),
     setPanelWidth: (width) => {
@@ -1155,7 +1164,9 @@ export const saveSidebarWidth = (width: number) => writeSetting(KEYS.sidebar, wi
 /** The right sidebar is unfolded: open, and with room for it (or asked for anyway). */
 export const detailsShown = (s: ColumnState) => s.detailsOpen && columnsIn(s).sidebar;
 /** The live preview is on screen (its panel on the right). */
-export const previewShown = (s: ShownState) => s.panels.preview;
+export const previewShown = (s: ShownState & { previewOut?: boolean }) => s.panels.preview || !!s.previewOut;
+/** lib/previewWindow.ts fills this in. */
+export const previewWindowHooks = { show: () => {} };
 /** The focused editor group's view of its file. */
 export const focusedFileView = (s: ShownState): FileView => s.viewMode;
 /** Puts the code itself in front: the editor worked in, its focused group in Code ("Open in Code", a file's link). */

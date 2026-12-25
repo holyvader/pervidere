@@ -1,4 +1,4 @@
-import { ActionIconButton, SegmentedControl } from "@pervidere/design-system";
+import { ActionIconButton, SegmentedControl, useOwnWindow } from "@pervidere/design-system";
 import { IconChevronDown, IconMonitor, IconPhone, IconResponsive, IconRotate } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { clampSize, type FrameSize, phoneById } from "../../lib/previewAddress.ts";
@@ -99,7 +99,7 @@ function ResponsiveFields({ frame }: { frame: FrameMenuContext }) {
     );
   };
   return (
-    <span className="pv-addr__resp" data-menu="" tabIndex={-1} title="The frame's size in CSS px" onContextMenu={(e) => !(e.target instanceof HTMLInputElement) && openMenu(e, () => responsiveMenu(frame), "Responsive")}>
+    <span className="pv-addr__resp" data-menu="" tabIndex={-1} title="The frame's size in CSS px" onContextMenu={(e) => (e.target as Element).tagName !== "INPUT" && openMenu(e, () => responsiveMenu(frame), "Responsive")}>
       {field("width")}
       <span aria-hidden>×</span>
       {field("height")}
@@ -114,6 +114,7 @@ function ResponsiveFields({ frame }: { frame: FrameMenuContext }) {
  */
 export function ResponsiveHandles({ frame, pane, scale = 1 }: { frame: FrameMenuContext; pane?: { width: number; height: number }; scale?: number }) {
   const [drag, setDrag] = useState<{ axis: "x" | "y" | "xy"; x: number; y: number; from: { width: number; height: number }; scale: number }>();
+  const own = useOwnWindow();
   const live = useRef(frame);
   useEffect(() => {
     live.current = frame;
@@ -127,15 +128,15 @@ export function ResponsiveHandles({ frame, pane, scale = 1 }: { frame: FrameMenu
       live.current.setResponsive(clampSize({ width: drag.from.width + dx, height: drag.from.height + dy }));
     };
     const up = () => setDrag(undefined);
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    own.addEventListener("pointermove", move);
+    own.addEventListener("pointerup", up);
+    own.addEventListener("pointercancel", up);
     return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      own.removeEventListener("pointermove", move);
+      own.removeEventListener("pointerup", up);
+      own.removeEventListener("pointercancel", up);
     };
-  }, [drag]);
+  }, [drag, own]);
   const start = (axis: "x" | "y" | "xy") => (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();

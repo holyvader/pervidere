@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.39
+- New: The live preview in a window of its own (#181)
+  Move it out with the new button in the preview's bar, and put it on another screen or in full screen. Picking components, menus, Debug and screenshots work there too.
+  Bring it back from its bar or the status bar, or just close the window. It opens again where you left it.
+  The page loads again on each move, at the address it was on.
+
 ## 0.8.38
 - New: Say what a flow should do, and the assistant draws it (#180)
   Ask for a flow in the chat and it opens in the flow editor. An empty flow asks what it should do, and a line under any flow changes it in your words.

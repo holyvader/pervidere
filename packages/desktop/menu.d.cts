@@ -26,6 +26,7 @@ export interface SanitizedMenuState {
   unsaved?: boolean;
   assistantRunning?: boolean;
   calls?: number;
+  previewRaise?: number;
   version: number;
   commands: Record<string, MenuCommandState>;
   lists: Record<string, MenuListItem[]>;

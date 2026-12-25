@@ -1,5 +1,7 @@
 export * from "./primitives.ts";
 export { DesignSystemProvider } from "./provider.tsx";
+export { DesignSystemWindow } from "./ownWindow.tsx";
+export { mirrorLook, useOwnWindow } from "./mirrorLook.ts";
 export { applyStoredTextSize, getTextSize, setTextSize, TEXT_SIZES, textPx, useTextSize, type TextSize } from "./textSize.ts";
 export { applyStoredColorMode, getColorMode, setColorMode, useColorMode, type ColorMode } from "./colorMode.ts";
 export {

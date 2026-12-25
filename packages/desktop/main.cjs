@@ -2,19 +2,21 @@
 // built viewer, one Bun executable), waits for it to print its URL and points the window there. The
 // page talks to the sidecar over HTTP like it does to Vite in development — no Node or Electron API
 // is exposed to it (no preload, context isolation and the sandbox on).
-const { app, BrowserWindow, clipboard, dialog, Menu, powerSaveBlocker, shell, Tray } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, Menu, powerSaveBlocker, screen, shell, Tray } = require("electron");
 const { spawn } = require("node:child_process");
-const { mkdirSync } = require("node:fs");
+const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const menuBar = require("./menu.cjs");
 const legacy = require("./legacy.cjs");
 const update = require("./update.cjs");
 const background = require("./background.cjs");
+const preview = require("./previewWindow.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
 const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binaries");
-const serverBin = path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
+// (from source only, tests: another program in its place, with the same arguments and pipes)
+const serverBin = (!app.isPackaged && process.env.PERVIDERE_SIDECAR_BIN) || path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
 // the app's built-in plugins (the assistants, Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
@@ -34,6 +36,11 @@ const isWebLink = (url) => {
     return false;
   }
 };
+/** The app's window. @type {import("electron").BrowserWindow | null} */
+let mainWindow = null;
+/** The live preview's own window, while it has one (previewWindow.cjs). @type {import("electron").BrowserWindow | null} */
+let previewWin = null;
+const previewPlace = path.join(app.getPath("userData"), "preview-window.json");
 /** The sidecar's origin (http://127.0.0.1:<port>), once it has printed it. */
 let sidecarOrigin = null;
 /** The sidecar's pages or the bundled loading page: not another server on the loopback address (a previewed app's proxy, a dev server). */
@@ -82,17 +89,34 @@ function showFailure(win, reason, details) {
 
 /**
  * The sidecar's debugger for the live preview (breakpoints, stepping): it speaks the Chrome
- * DevTools Protocol as JSON lines on a pipe, and this relays them to the window's own debugger.
+ * DevTools Protocol as JSON lines on a pipe, and this relays them to the debugger of the window the
+ * preview is in (`debugPreviewIn`: the app's, or its own).
  * Attached on the first command; the preview runs on another site, so it's a frame of its own
  * and pausing it leaves the app running.
  */
 function bridgeDebugger(win, fromSidecar, toSidecar) {
-  const dbg = win.webContents.debugger;
+  let dbg;
   const write = (m) => {
     if (!toSidecar.destroyed) toSidecar.write(JSON.stringify(m) + "\n");
   };
-  dbg.on("message", (_e, method, params, sessionId) => write(sessionId ? { method, params, sessionId } : { method, params }));
-  dbg.on("detach", (_e, why) => write({ method: "pervidere.detached", params: { why } }));
+  const heard = new WeakSet();
+  debugPreviewIn = (at) => {
+    const next = at.webContents.debugger;
+    if (next === dbg) return;
+    const old = dbg;
+    dbg = next;
+    // the page moves to another window: the sidecar hears the old one is gone, and attaches again when asked
+    try {
+      if (old && old.isAttached()) old.detach();
+    } catch {
+      /* its window is gone */
+    }
+    if (heard.has(next)) return;
+    heard.add(next);
+    next.on("message", (_e, method, params, sessionId) => next === dbg && write(sessionId ? { method, params, sessionId } : { method, params }));
+    next.on("detach", (_e, why) => write({ method: "pervidere.detached", params: { why } }));
+  };
+  debugPreviewIn(win);
   let buf = "";
   fromSidecar.setEncoding("utf8");
   fromSidecar.on("data", (chunk) => {
@@ -120,6 +144,9 @@ function bridgeDebugger(win, fromSidecar, toSidecar) {
     }
   });
 }
+
+/** Points the debugger at the window the live preview is in (bridgeDebugger). */
+let debugPreviewIn = (_win) => {};
 
 function start(win) {
   // from source only (tests, a sidecar started by hand): a loopback sidecar that's already running
@@ -198,6 +225,12 @@ function createWindow() {
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
+  mainWindow = win;
+  // the live preview's window is a part of this one: it never stays alone
+  win.on("closed", () => {
+    mainWindow = null;
+    if (previewWin && !previewWin.isDestroyed()) previewWin.destroy();
+  });
   win.once("ready-to-show", () => win.show());
   watchMenu(win);
   win.on("close", (e) => closing(win, e));
@@ -221,10 +254,14 @@ function createWindow() {
   });
   // links to other sites open in the browser, not in the app — web links only: the page shows
   // scanned projects' content, and any other scheme would hand a URL to another app
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isWebLink(url)) void shell.openExternal(url);
+  // …but for the live preview's own window, which the app draws in
+  win.webContents.setWindowOpenHandler((asked) => {
+    if (preview.isPreviewWindow(asked, sidecarOrigin, !!previewWin)) return { action: "allow", overrideBrowserWindowOptions: previewWindowOptions(win) };
+    // that page is the app's own: never a tab of the browser
+    if (isWebLink(asked.url) && !isOwnPage(asked.url)) void shell.openExternal(asked.url);
     return { action: "deny" };
   });
+  win.webContents.on("did-create-window", (child) => watchPreviewWindow(win, child));
   // the window itself stays on the sidecar (127.0.0.1) and the loading page
   win.webContents.on("will-navigate", (e, url) => {
     if (!isOwnPage(url)) e.preventDefault();
@@ -236,6 +273,69 @@ function createWindow() {
   });
   void win.loadFile(loadingPage);
   start(win);
+}
+
+// ── the live preview's own window (previewWindow.cjs; the page draws it: viewer lib/previewWindow.ts) ──
+
+function previewWindowOptions(win) {
+  let saved;
+  try {
+    saved = preview.savedPlace(readFileSync(previewPlace, "utf8"));
+  } catch {
+    /* the first time */
+  }
+  return {
+    ...preview.placeOf(saved, screen.getAllDisplays().map((d) => d.workArea), screen.getDisplayMatching(win.getBounds()).workArea),
+    minWidth: preview.MIN.width,
+    minHeight: preview.MIN.height,
+    title: "Live preview",
+    backgroundColor: "#111214",
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
+  };
+}
+
+function watchPreviewWindow(win, child) {
+  previewWin = child;
+  debugPreviewIn(child);
+  const wc = child.webContents;
+  wc.on("context-menu", (_e, params) => nativeContextMenu(child, params));
+  wc.setWindowOpenHandler(({ url }) => {
+    if (isWebLink(url) && !isOwnPage(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  // it stays on its one empty page (the frame in it goes where the app goes)
+  // (its first load comes through here too)
+  wc.on("will-navigate", (e, url) => {
+    if (url !== sidecarOrigin + preview.PAGE || wc.getURL().endsWith(preview.PAGE)) e.preventDefault();
+  });
+  wc.on("will-redirect", (e) => e.isMainFrame && e.preventDefault());
+  // the app's shortcuts reach the main window through the menu; this one closes the window it's pressed in
+  wc.on("before-input-event", (e, input) => {
+    if (!preview.isCloseKey(input, process.platform)) return;
+    e.preventDefault();
+    child.close();
+  });
+  let timer;
+  const keep = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (child.isDestroyed()) return;
+      try {
+        // (the place it goes back to from full screen)
+        writeFileSync(previewPlace, JSON.stringify(child.getNormalBounds()));
+      } catch {
+        /* the next one opens in the middle */
+      }
+    }, 300);
+  };
+  child.on("move", keep);
+  child.on("resize", keep);
+  child.on("closed", () => {
+    clearTimeout(timer);
+    if (previewWin === child) previewWin = null;
+    if (!win.isDestroyed()) debugPreviewIn(win);
+  });
 }
 
 /**
@@ -325,6 +425,7 @@ function goBackground(win) {
     inBackground = { tray, awake: powerSaveBlocker.start("prevent-app-suspension") };
   }
   drawTray();
+  if (previewWin && !previewWin.isDestroyed()) previewWin.hide();
   win.hide();
 }
 function stopBackground(win) {
@@ -337,6 +438,7 @@ function stopBackground(win) {
 function comeBack(win) {
   if (win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
+  if (previewWin && !previewWin.isDestroyed()) previewWin.showInactive();
   win.show();
   win.focus();
 }
@@ -344,7 +446,7 @@ function drawTray() {
   if (!inBackground) return;
   const items = background.trayTemplate(menuBarState.state?.background).map(({ action, ...it }) => ({
     ...it,
-    ...(action === "open" ? { click: () => BrowserWindow.getAllWindows()[0] && comeBack(BrowserWindow.getAllWindows()[0]) } : action === "quit" ? { click: () => app.quit() } : {}),
+    ...(action === "open" ? { click: () => mainWindow && comeBack(mainWindow) } : action === "quit" ? { click: () => app.quit() } : {}),
   }));
   inBackground.tray.setContextMenu(Menu.buildFromTemplate(items));
 }
@@ -367,7 +469,7 @@ function menuTalks(win) {
 
 /** A click on an app command: the page runs it (an unknown id does nothing there). */
 function runMenuCommand(command) {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = mainWindow;
   if (menuTalks(win)) void win.webContents.executeJavaScript(`window.__pvMenu&&window.__pvMenu.run(${JSON.stringify(command)})`, true).catch(() => {});
   // the marks show only what the page reports (Electron flips a checkbox / radio on click)
   const menu = Menu.getApplicationMenu();
@@ -423,6 +525,11 @@ async function pumpMenu(win) {
         }
         // a notification pressed with the window hidden
         if ((state?.background?.raise ?? 0) > (menuBarState.state?.background?.raise ?? 0) && !win.isVisible()) comeBack(win);
+        if ((state?.previewRaise ?? 0) > (menuBarState.state?.previewRaise ?? 0) && previewWin && !previewWin.isDestroyed()) {
+          if (previewWin.isMinimized()) previewWin.restore();
+          previewWin.show();
+          previewWin.focus();
+        }
         menuBarState.state = state;
         applyMenu();
         drawTray();
@@ -456,7 +563,7 @@ function watchMenu(win) {
 }
 
 app.setName("Pervidere");
-// no <webview> tags (they could turn Node back on) and no other windows, whichever page asks
+// no <webview> tags (they could turn Node back on), whichever page asks
 app.on("web-contents-created", (_e, contents) => {
   contents.on("will-attach-webview", (e) => e.preventDefault());
 });
@@ -488,7 +595,7 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => app.quit());
 // the Dock icon pressed with the window hidden
 app.on("activate", () => {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = mainWindow;
   if (win && !win.isVisible()) comeBack(win);
 });
 app.on("will-quit", () => {

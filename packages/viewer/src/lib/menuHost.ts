@@ -16,7 +16,11 @@ export interface MenuState {
   title?: ReactNode;
   /** The dialog the right-click was in, if any: the menu renders inside it. */
   container?: HTMLElement | null;
+  /** The document it opens in: the live preview may have a window of its own. */
+  doc?: Document;
 }
+/** The document an event happened in. */
+export const docOf = (target: EventTarget | null): Document | undefined => (target as Node | null)?.ownerDocument ?? undefined;
 
 export const useMenuHost = create<MenuState>(() => ({ entries: [] }));
 
@@ -36,7 +40,7 @@ export function openMenu(e: ReactMouseEvent | MouseEvent, entries: MenuEntry[] |
   const list = typeof entries === "function" ? entries() : entries;
   if (!list.length) return;
   rememberMenuOrigin(e.target);
-  useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: list, title, container: dialogOf(e.target) });
+  useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: list, title, container: dialogOf(e.target), doc: docOf(e.target) });
 }
 
 /** Opens `entries` under a button (a dropdown such as the Coverage bar's Side by side ▾), from the mouse or the keyboard. */
@@ -44,13 +48,13 @@ export function openMenuBelow(el: HTMLElement, entries: MenuEntry[], title?: Rea
   if (!entries.length) return;
   const r = el.getBoundingClientRect();
   rememberMenuOrigin(el);
-  useMenuHost.setState({ at: { x: r.left, y: r.bottom + 2 }, entries, title, container: dialogOf(el) });
+  useMenuHost.setState({ at: { x: r.left, y: r.bottom + 2 }, entries, title, container: dialogOf(el), doc: el.ownerDocument });
 }
 
 /** Closes the menu; the focus goes back where it was opened from when it would fall to <body> (test report m4). */
 export const closeMenu = () => {
   const wasOpen = !!useMenuHost.getState().at;
-  useMenuHost.setState({ at: undefined, entries: [], title: undefined, container: undefined });
+  useMenuHost.setState({ at: undefined, entries: [], title: undefined, container: undefined, doc: undefined });
   if (wasOpen) restoreMenuOrigin();
 };
 

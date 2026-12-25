@@ -17,6 +17,7 @@ import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { ScanStatus } from "./ScanStatus.tsx";
+import { PreviewOutStatusItem } from "./views/PreviewOutStatusItem.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
 import { useExplorer } from "../store.ts";
 import "./statusBar.css";
@@ -74,6 +75,7 @@ export function StatusBar() {
       <TestsStatusItem />
       <ContractsStatusItem />
       <FlowsStatusItem />
+      <PreviewOutStatusItem />
       <CoverageStatusItem />
       <ProblemsChip />
       <WarningsChip />

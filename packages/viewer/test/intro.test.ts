@@ -351,8 +351,12 @@ describe("what you press", () => {
 });
 
 test("IDE-26 Show me runs no script, changes no file and sends nothing", async () => {
-  const run = spyOn(useScripts.getState(), "run");
-  const send = spyOn(useAgent.getState(), "send");
+  // (set in the stores, not spied on: a store's next state would carry the spy along)
+  const { run } = useScripts.getState();
+  const { send } = useAgent.getState();
+  const called: string[] = [];
+  useScripts.setState({ run: (async () => void called.push("run")) as unknown as typeof run });
+  useAgent.setState({ send: (async () => void called.push("send")) as unknown as typeof send });
   const asked: string[] = [];
   const fetched = spyOn(globalThis, "fetch").mockImplementation((async (url: unknown, init?: RequestInit) => {
     asked.push(`${init?.method ?? "GET"} ${String(url)}`);
@@ -367,12 +371,11 @@ test("IDE-26 Show me runs no script, changes no file and sends nothing", async (
     expect(useCodeEditor.getState().palette).toBe("files");
     expect(st().panels).toMatchObject({ diagram: true, preview: true });
     expect(st().pluginSpace?.view).toBe("flows");
-    expect(run).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
+    expect(called).toEqual([]);
     expect(asked.filter((a) => !a.startsWith("GET "))).toEqual([]);
   } finally {
-    run.mockRestore();
-    send.mockRestore();
+    useScripts.setState({ run });
+    useAgent.setState({ send });
     fetched.mockRestore();
     st().setSearchOpen(false);
     st().setPanel("diagram", false);

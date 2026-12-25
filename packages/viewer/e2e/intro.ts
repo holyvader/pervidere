@@ -335,7 +335,7 @@ try {
   };
   await flip();
   const four = await card.innerText();
-  check((await card.locator("button[data-intro-step]").count()) === 4 && four.includes("0 of 4 done") && !/Claude|Codex|Gemini/.test(four), "every assistant off: four steps, none of them named", four);
+  check((await card.locator("button[data-intro-step]").count()) === 4 && four.includes("0 of 4 done") && (await card.locator("[aria-current=step]").count()) === 1 && !/Claude|Codex|Gemini/.test(four), "every assistant off: four steps, none of them named", four);
   await shot("17-no-assistant");
   await flip();
   check((await title()) === "Ask Claude about a piece of code" && (await status()) === "Done", "on again: its steps are back as they were");

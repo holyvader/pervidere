@@ -173,12 +173,14 @@ const SAID: Record<StepState, string> = { todo: "to do", done: "done", skipped: 
 
 function List({ steps, project }: { steps: IntroStep[]; project: boolean }) {
   const record = useIntro((s) => s.record);
+  // the step it was on, or the first one left when these assistants haven't got that one
+  const at = steps.find((s) => s.id === record.at) ?? nextOpen(record, steps) ?? steps[0];
   return (
     <div className="pv-intro__rows">
       {!project && <OpenAProject />}
       {steps.map((s, i) => {
         const state = stateOf(record, s);
-        const current = record.at ? record.at === s.id : i === 0;
+        const current = s === at;
         return (
           <button
             key={s.id}

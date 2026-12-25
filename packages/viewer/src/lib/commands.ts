@@ -1,5 +1,6 @@
 import { openAddElements } from "./addElements.ts";
 import { canWelcome, canWhatsNew, closeWelcome, openWhatsNew, showWelcome, welcomeInFront } from "./welcome.ts";
+import { openIntro } from "./intro.ts";
 import { useChangedLines } from "./coverageChanged.ts";
 import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
@@ -355,6 +356,7 @@ export function listCommands(): Command[] {
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => showWelcome() }] : []),
     ...(canWhatsNew() ? [{ id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() }] : []),
+    { id: "help.tour", label: "Help: Tour of Pervidere", run: () => openIntro() },
     ...(useAppUpdate.getState().state.supported ? [{ id: "app.checkUpdates", label: "Help: Check for Updates…", run: () => openAppUpdate() }] : []),
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),
     { id: "panel.scripts", label: "View: Scripts", run: () => (usePanel.getState().open && usePanel.getState().tab === "scripts" ? hidePanel() : showPanel("scripts")) },

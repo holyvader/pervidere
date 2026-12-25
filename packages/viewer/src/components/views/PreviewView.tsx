@@ -25,6 +25,7 @@ import { copyText } from "../menus/elementMenu.tsx";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
+import { introDid } from "../../lib/intro.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 import { PanelEnd } from "./RightDock.tsx";
@@ -454,7 +455,10 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
       else if (m.type === "pick") {
         const nodeId = matchedRef.current.get(m.id);
         pickedOnPage.current = nodeId;
-        if (nodeId) pickRef.current(nodeId);
+        if (nodeId) {
+          pickRef.current(nodeId);
+          introDid("preview");
+        }
         // one pick, as a browser's element picker: then the app takes clicks again (⌥-click picks any time)
         afterPick.current();
       } else if (m.type === "hover") {

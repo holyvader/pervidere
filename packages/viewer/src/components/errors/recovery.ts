@@ -14,7 +14,7 @@ const rescan = async () => {
 
 export const starts = (...prefixes: string[]) => (key: string) => prefixes.some((p) => key === p || key.startsWith(p.endsWith(":") || p.endsWith(".") ? p : `${p}:`));
 
-export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" | "files" | "details" | "agent" | "panel" | "gitlog" | "loops" | "tests" | "contracts" | "projects", Recovery> = {
+export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" | "files" | "details" | "agent" | "panel" | "gitlog" | "loops" | "tests" | "contracts" | "projects" | "intro", Recovery> = {
   diagram: { rescan, reset: { label: "Reset the diagram", keys: starts("pervidere.diagram:", "pervidere.layoutMode", "pervidere.relationGroups"), what: "each project's diagram (what's on it, where) and its layout" } },
   tree: { rescan, reset: { label: "Reset the trees", keys: starts("pervidere.treePins", "pervidere.routes"), what: "the Render and Call trees' pinned starts and route tabs" } },
   calls: { rescan, reset: { label: "Reset the trees", keys: starts("pervidere.treePins", "pervidere.routes"), what: "the Render and Call trees' pinned starts and route tabs" } },
@@ -30,5 +30,6 @@ export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" 
   contracts: {},
   tests: { reset: { label: "Reset Tests", keys: starts("pervidere.testsFilter", "pervidere.testsOpen:", "pervidere.testsPicked:", "pervidere.testsTab", "pervidere.testsSpace:", "pervidere.coverageMode", "pervidere.coverageLast", "pervidere.coverageSort"), what: "the Tests workspace's filter, open rows, pick and tab, whether it's open, and the coverage lens and table sort, for every project" } },
   projects: { reset: { label: "Reset the Projects panel", keys: starts("pervidere.projectsCollapsed"), what: "which repositories are folded in the Projects panel" } },
+  intro: { reset: { label: "Reset the tour", keys: starts("pervidere.intro"), what: "how far you are in the Tour of Pervidere" } },
   agent: { reset: { label: "Reset the Claude panel", keys: starts("pervidere.agentOpen", "pervidere.agentWidth"), what: "the Claude panel's width and whether it's open" } },
 };

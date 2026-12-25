@@ -24,3 +24,6 @@ IDE-20 a schedule runs a flow once for each time that comes, and at most once fo
 IDE-21 a flow that failed three times in a row, started by itself, is turned off
 IDE-22 a flow an assistant draws is only a draft: you save it, turn it on and run it, and its changes to a flow that has steps count only once you keep them
 IDE-23 the live preview can move to a window of its own and back: it shows the page it was on, and closing that window brings it back
+IDE-24 the tour is offered once, at the app's first start; after that it opens only when you ask, and ends when you say
+IDE-25 a tour step is ticked by what you do while it is shown, never by what a project brings back when it opens or by an assistant
+IDE-26 the tour runs no script, changes no file and sends no message to an assistant: its buttons only show a place

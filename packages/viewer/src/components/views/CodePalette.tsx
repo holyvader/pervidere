@@ -62,14 +62,15 @@ interface Item {
  * ↑ ↓ Enter, Esc closes. What's picked is shown in the view you're in (`reach`): the Code view opens
  * it at its line; the others show the element there (`openLinked`). A line is code: it opens Code.
  */
-export function CodePalette({ file }: { file: string | undefined }) {
+/** `onEscape`: Esc closes it; the focus goes back first (QuickOpen.tsx). */
+export function CodePalette({ file, onEscape }: { file: string | undefined; onEscape: () => void }) {
   const palette = useCodeEditor((s) => s.palette);
   // a new picker each time one opens: nothing typed in the last one carries over
   // ⇧⌘P: quick open with `>` typed (VS Code's), so erasing it goes back to files
-  return palette ? <Picker key={palette} palette={palette === "commands" ? "files" : palette} initial={palette === "commands" ? ">" : ""} file={file} /> : null;
+  return palette ? <Picker key={palette} palette={palette === "commands" ? "files" : palette} initial={palette === "commands" ? ">" : ""} file={file} onEscape={onEscape} /> : null;
 }
 
-function Picker({ file, palette: opened, initial }: { file: string | undefined; palette: "files" | "line" | "symbols" | "project" | "recent"; initial: string }) {
+function Picker({ file, palette: opened, initial, onEscape }: { file: string | undefined; onEscape: () => void; palette: "files" | "line" | "symbols" | "project" | "recent"; initial: string }) {
   const tabs = useCodeEditor((s) => s.tabs);
   const recent = useCodeEditor((s) => s.recent);
   const shown = useCodeEditor((s) => s.active);
@@ -239,7 +240,10 @@ function Picker({ file, palette: opened, initial }: { file: string | undefined; 
         onChange={(e) => (setQuery(e.target.value), setAt(0))}
         onBlur={() => openPalette(undefined)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") openPalette(undefined);
+          if (e.key === "Escape") {
+            onEscape();
+            openPalette(undefined);
+          }
           // (⌘E again: the next one, as in IDEs)
           else if (e.key === "ArrowDown" || (opened === "recent" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e")) setAt((e.key === "ArrowDown" ? Math.min : wrap)(pick + 1, items.length - 1));
           else if (e.key === "ArrowUp") setAt(Math.max(pick - 1, 0));

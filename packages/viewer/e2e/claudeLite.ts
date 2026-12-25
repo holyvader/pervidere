@@ -113,6 +113,27 @@ async function type(text: string) {
   await page.keyboard.press("Enter");
 }
 const idle = () => page.waitForFunction(() => !(window as any).__pvAgent.getState().running, null, { timeout: 20000 });
+/** IDE-27: the pickers from the message box, with the caret in the middle of what's written there. */
+async function pickers(where: string, shotName: string) {
+  const palette = page.locator(".pv-codev__palette-input");
+  const back = () => box().evaluate((el: HTMLTextAreaElement) => el === document.activeElement && el.selectionStart);
+  await box().fill("half a thought");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ControlOrMeta+p");
+  check((await seen(palette)) && (await palette.inputValue()) === "", `K1 ${where}: ⌘P opens the files`);
+  await page.keyboard.type("layout");
+  await shot(shotName);
+  await page.keyboard.press("Escape");
+  check((await gone(palette)) && (await back()) === 11, `K1 ${where}: Esc goes back to the message, the caret where it was (${await back()})`);
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  check((await seen(palette)) && (await palette.inputValue()) === ">", `K1 ${where}: ⇧⌘P opens the commands`);
+  await page.keyboard.type("help: what");
+  await page.keyboard.press("Enter");
+  await gone(palette);
+  check((await box().inputValue()) === "half a thought" && !(await page.evaluate(() => (window as any).__pvAgent.getState().items.length)), `K1 ${where}: a command runs, the message stays and nothing is sent`);
+  await page.keyboard.press("Escape");
+  await box().click();
+}
 const away = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 try {
@@ -121,10 +142,11 @@ try {
   await page.waitForTimeout(2500);
   await page.getByRole("button", { name: /^Claude \(/ }).click();
   await box().click();
-  await page.keyboard.type("half a thought");
+  await pickers("the panel", "picker-panel");
   await panel().getByRole("button", { name: "Lite", exact: true }).click();
   check((await seen(lite())) && !(await panel().isVisible()), "L1 Lite puts the panel away and shows the floating box");
   check((await box().inputValue()) === "half a thought", "L1 …with what was written");
+  await pickers("lite", "picker-lite");
   await box().fill("");
   const full = await measure();
   check(full.w === 600 && full.h === 54 && full.gap === 16, `L2 focused: 600 × 54, 16 px from the bottom (${JSON.stringify(full)})`);

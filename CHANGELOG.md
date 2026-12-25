@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.43
-- Fixed: The keys that open a file or a command work while you type to the assistant
+- Fixed: The keys that open a file or a command work while you type to the assistant (#185)
   ⌘P, ⇧⌘P, ⌘E, ⌘T and ⇧⌘O open their lists from the message box too. Before, nothing opened and what you typed next went into the message.
   Esc goes back to your message, with the cursor where it was.
 

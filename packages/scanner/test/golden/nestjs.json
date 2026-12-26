@@ -143,6 +143,36 @@
     "member": "remove"
    }
   },
+  "route:DELETE /api/v1/posts/:id": {
+   "id": "route:DELETE /api/v1/posts/:id",
+   "kind": "route",
+   "name": "DELETE /api/v1/posts/:id",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 15,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/v1/posts/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.controller.ts#PostsController",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard",
+     "middleware 3": "src/guards.ts#OwnerGuard"
+    },
+    "methods": [
+     "DELETE"
+    ],
+    "member": "remove"
+   }
+  },
   "route:FIELD PostEntity.author": {
    "id": "route:FIELD PostEntity.author",
    "kind": "route",
@@ -287,7 +317,7 @@
    "name": "PATCH /api/v1/posts/:id",
    "filePath": "src/posts/posts.controller.ts",
    "loc": {
-    "line": 15,
+    "line": 18,
     "col": 3
    },
    "route": {
@@ -941,8 +971,8 @@
     "line": 1,
     "col": 1
    },
-   "hash": "39k0otira9ie1",
-   "lines": 16,
+   "hash": "3j2h2535e05kj",
+   "lines": 19,
    "moduleType": "server"
   },
   "src/posts/posts.controller.ts#PostsController": {
@@ -954,8 +984,8 @@
     "line": 5,
     "col": 14
    },
-   "endLine": 16,
-   "hash": "rw59l160oypd",
+   "endLine": 19,
+   "hash": "1kjnw8ozvv8er",
    "moduleId": "src/posts/posts.controller.ts",
    "exported": true,
    "exportNames": [
@@ -1027,7 +1057,7 @@
      "endLine": 12
     },
     {
-     "name": "update",
+     "name": "remove",
      "isAsync": false,
      "params": [
       {
@@ -1042,6 +1072,23 @@
       "col": 3
      },
      "endLine": 15
+    },
+    {
+     "name": "update",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 18,
+      "col": 3
+     },
+     "endLine": 18
     }
    ],
    "typeRefs": {
@@ -1074,9 +1121,14 @@
      "line": 13
     },
     {
-     "name": "Patch",
+     "name": "Delete",
      "lib": "ext:@nestjs/common",
      "line": 14
+    },
+    {
+     "name": "Patch",
+     "lib": "ext:@nestjs/common",
+     "line": 17
     }
    ],
    "moduleType": "server"
@@ -1205,8 +1257,8 @@
     "line": 1,
     "col": 1
    },
-   "hash": "mt9jtkf7j26k",
-   "lines": 9,
+   "hash": "2d5srxdlqzwxv",
+   "lines": 10,
    "moduleType": "server"
   },
   "src/posts/posts.service.ts#PostsService": {
@@ -1218,8 +1270,8 @@
     "line": 4,
     "col": 14
    },
-   "endLine": 9,
-   "hash": "37699afnyywu0",
+   "endLine": 10,
+   "hash": "a0g5pel14ny5",
    "moduleId": "src/posts/posts.service.ts",
    "exported": true,
    "exportNames": [
@@ -1274,6 +1326,23 @@
      "endLine": 7
     },
     {
+     "name": "delete",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "endLine": 8
+    },
+    {
      "name": "rename",
      "isAsync": false,
      "params": [
@@ -1291,10 +1360,10 @@
       }
      ],
      "loc": {
-      "line": 8,
+      "line": 9,
       "col": 3
      },
-     "endLine": 8
+     "endLine": 9
     }
    ],
    "moduleType": "server"
@@ -2035,6 +2104,7 @@
    "specifiers": [
     "Body",
     "Controller",
+    "Delete",
     "Get",
     "Param",
     "Patch",
@@ -2091,9 +2161,15 @@
      "col": 51
     },
     {
+     "member": "delete",
+     "in": "remove",
+     "line": 15,
+     "col": 44
+    },
+    {
      "member": "rename",
      "in": "update",
-     "line": 15,
+     "line": 18,
      "col": 44
     }
    ]
@@ -2218,7 +2294,7 @@
     {
      "member": "rename",
      "in": "rename",
-     "line": 8,
+     "line": 9,
      "col": 46
     }
    ]
@@ -2331,6 +2407,11 @@
   },
   {
    "from": "route:POST /api/v1/posts",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:DELETE /api/v1/posts/:id",
    "to": "src/posts/posts.controller.ts",
    "kind": "routeFile"
   },

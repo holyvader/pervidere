@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.61
-- New: A server's endpoint shows who asks it from other repositories
+- New: A server's endpoint shows who asks it from other repositories (#203)
   Under an endpoint's Call tree, Asked from lists the pages and endpoints of your other projects that send
   requests to it. Compare shows which endpoints your changes reach, and who asks them. It covers projects
   you've opened in Pervidere whose list of backends names this one.

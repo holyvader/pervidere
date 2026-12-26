@@ -219,6 +219,11 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
         if (entry && d.kind !== "component") visit(d, [routeStep, { id: d.id, via: "handler" }], entry.side, entry.when);
       }
     }
+    // a route object's own (`loader: usersLoader`): they run in the browser
+    for (const role of ["loader", "action"] as const) {
+      const d = r.files[role] ? s.nodes[r.files[role]!] : undefined;
+      if (d) visit(d, [routeStep, { id: d.id, via: "handler" }], "client", role === "loader" ? "load" : "event");
+    }
   } else if (route) {
     // not a route (a component, a file): its own tree
     visit(route, [{ id: route.id, via: "renders" }], route.moduleType === "server" ? "server" : "client", "load");

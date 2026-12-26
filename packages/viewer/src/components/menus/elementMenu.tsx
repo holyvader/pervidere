@@ -141,6 +141,8 @@ export function navigateGroup(id: string): MenuEntry[] {
   const out: MenuEntry[] = [];
   if (node.kind !== "external") out.push({ type: "item", value: "details", label: "Show details", icon: <IconSelect size={I} />, onSelect: () => reveal(id) });
   if (hasCode(node)) out.push({ type: "item", value: "code", label: node.kind === "module" ? "Show file code" : "Show code", icon: <IconCode size={I} />, onSelect: later(() => st.showCode(id)) });
+  // a route written in code: the line it's written on
+  if (node.kind === "route" && node.loc) out.push({ type: "item", value: "code", label: "Show code", icon: <IconCode size={I} />, onSelect: later(() => openInView(id, "code")) });
   if (file && hasCode(file)) out.push({ type: "item", value: "file-code", label: "Show file code", icon: <IconFile size={I} />, hint: file.name, onSelect: later(() => st.showCode(file.id)) });
   if (comparing && hasCode(node) && changeOf(s, id)) out.push({ type: "item", value: "diff", label: "Show diff", icon: <IconCodeDiff size={I} />, onSelect: later(() => st.showCodeDiff(id)) });
   if (comparing && file && hasCode(file) && changeOf(s, file.id))

@@ -1,0 +1,896 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "expo",
+ "frameworks": [
+  {
+   "id": "expo-router",
+   "name": "Expo Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/_layout.tsx": {
+   "id": "app/_layout.tsx",
+   "kind": "module",
+   "name": "_layout.tsx",
+   "filePath": "app/_layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vqc4bjvl4zzu",
+   "lines": 2,
+   "role": "layout",
+   "moduleType": "client"
+  },
+  "app/_layout.tsx#Root": {
+   "id": "app/_layout.tsx#Root",
+   "kind": "component",
+   "name": "Root",
+   "filePath": "app/_layout.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "9ndcrnqreiwt",
+   "moduleId": "app/_layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "1pb5piunbjc4f"
+   },
+   "renderTree": [
+    {
+     "tag": "Stack",
+     "native": false,
+     "targetId": "ext:expo-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/(tabs)/_layout.tsx": {
+   "id": "app/(tabs)/_layout.tsx",
+   "kind": "module",
+   "name": "_layout.tsx",
+   "filePath": "app/(tabs)/_layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2twcc9yyxaa19",
+   "lines": 2,
+   "role": "layout",
+   "moduleType": "client"
+  },
+  "app/(tabs)/_layout.tsx#TabsLayout": {
+   "id": "app/(tabs)/_layout.tsx#TabsLayout",
+   "kind": "component",
+   "name": "TabsLayout",
+   "filePath": "app/(tabs)/_layout.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "wulc3j5bhaw4",
+   "moduleId": "app/(tabs)/_layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [],
+    "returnHash": "30aaw5urdklcz"
+   },
+   "renderTree": [
+    {
+     "tag": "Tabs",
+     "native": false,
+     "targetId": "ext:expo-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 47
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/(tabs)/index.tsx": {
+   "id": "app/(tabs)/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "app/(tabs)/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2t5kaoqz58gpf",
+   "lines": 3,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/(tabs)/index.tsx#go": {
+   "id": "app/(tabs)/index.tsx#go",
+   "kind": "function",
+   "name": "go",
+   "filePath": "app/(tabs)/index.tsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "1as01na7cqj2s",
+   "moduleId": "app/(tabs)/index.tsx",
+   "exported": true,
+   "exportNames": [
+    "go"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "router.push",
+     "lib": "ext:expo-router",
+     "line": 3
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "push",
+     "href": "/settings",
+     "route": "route:/(tabs)/settings"
+    }
+   ]
+  },
+  "app/(tabs)/index.tsx#Home": {
+   "id": "app/(tabs)/index.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "app/(tabs)/index.tsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "1lgpq5jeoh4xr",
+   "moduleId": "app/(tabs)/index.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "cozon335jsiz"
+   },
+   "renderTree": [
+    {
+     "tag": "Fragment",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 41
+     },
+     "children": [
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:expo-router",
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/users/7\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 43
+       },
+       "children": []
+      },
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:expo-router",
+       "props": [
+        {
+         "name": "href",
+         "value": "{ pathname: \"/docs/[...rest]\" }"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 77
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users/7",
+     "route": "route:/users/[id]"
+    },
+    {
+     "via": "link",
+     "href": "/docs/[...rest]",
+     "route": "route:/docs/[...rest]"
+    }
+   ]
+  },
+  "app/(tabs)/settings.tsx": {
+   "id": "app/(tabs)/settings.tsx",
+   "kind": "module",
+   "name": "settings.tsx",
+   "filePath": "app/(tabs)/settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "idvnwdam4m81",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/(tabs)/settings.tsx#Settings": {
+   "id": "app/(tabs)/settings.tsx#Settings",
+   "kind": "function",
+   "name": "Settings",
+   "filePath": "app/(tabs)/settings.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "rvxsswiozfzy",
+   "moduleId": "app/(tabs)/settings.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "app/(tabs)/settings.web.tsx": {
+   "id": "app/(tabs)/settings.web.tsx",
+   "kind": "module",
+   "name": "settings.web.tsx",
+   "filePath": "app/(tabs)/settings.web.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "70y2svkoekss",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/(tabs)/settings.web.tsx#WebSettings": {
+   "id": "app/(tabs)/settings.web.tsx#WebSettings",
+   "kind": "function",
+   "name": "WebSettings",
+   "filePath": "app/(tabs)/settings.web.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2d26iwxrzdb2v",
+   "moduleId": "app/(tabs)/settings.web.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "app/+html.tsx": {
+   "id": "app/+html.tsx",
+   "kind": "module",
+   "name": "+html.tsx",
+   "filePath": "app/+html.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1x8jem8rhbkq1",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/+html.tsx#Html": {
+   "id": "app/+html.tsx#Html",
+   "kind": "function",
+   "name": "Html",
+   "filePath": "app/+html.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "9pno25reg9df",
+   "moduleId": "app/+html.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "app/+not-found.tsx": {
+   "id": "app/+not-found.tsx",
+   "kind": "module",
+   "name": "+not-found.tsx",
+   "filePath": "app/+not-found.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2yvizi1kt0rz0",
+   "lines": 1,
+   "role": "not-found",
+   "moduleType": "client"
+  },
+  "app/+not-found.tsx#Lost": {
+   "id": "app/+not-found.tsx#Lost",
+   "kind": "function",
+   "name": "Lost",
+   "filePath": "app/+not-found.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "yab961k70qe7",
+   "moduleId": "app/+not-found.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "not-found",
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "app/api/hello+api.ts": {
+   "id": "app/api/hello+api.ts",
+   "kind": "module",
+   "name": "hello+api.ts",
+   "filePath": "app/api/hello+api.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2b9akrsivp1gc",
+   "lines": 3,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "app/api/hello+api.ts#GET": {
+   "id": "app/api/hello+api.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "app/api/hello+api.ts",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "12x4h8px9ogqp",
+   "moduleId": "app/api/hello+api.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "p55m618fmc0j"
+   },
+   "moduleType": "server"
+  },
+  "app/api/hello+api.ts#POST": {
+   "id": "app/api/hello+api.ts#POST",
+   "kind": "function",
+   "name": "POST",
+   "filePath": "app/api/hello+api.ts",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "22cd77eks9muq",
+   "moduleId": "app/api/hello+api.ts",
+   "exported": true,
+   "exportNames": [
+    "POST"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3jsock8776e4g"
+   },
+   "moduleType": "server"
+  },
+  "app/docs/[...rest].tsx": {
+   "id": "app/docs/[...rest].tsx",
+   "kind": "module",
+   "name": "[...rest].tsx",
+   "filePath": "app/docs/[...rest].tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "19qvrvuourr8a",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/docs/[...rest].tsx#Docs": {
+   "id": "app/docs/[...rest].tsx#Docs",
+   "kind": "function",
+   "name": "Docs",
+   "filePath": "app/docs/[...rest].tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "3ptllzujnh5jx",
+   "moduleId": "app/docs/[...rest].tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "app/users/[id].tsx": {
+   "id": "app/users/[id].tsx",
+   "kind": "module",
+   "name": "[id].tsx",
+   "filePath": "app/users/[id].tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "25ebk9kcctvld",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/users/[id].tsx#User": {
+   "id": "app/users/[id].tsx#User",
+   "kind": "function",
+   "name": "User",
+   "filePath": "app/users/[id].tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "9sl54lm6dba5",
+   "moduleId": "app/users/[id].tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "3ly0sy5i6gj3n"
+   },
+   "moduleType": "client"
+  },
+  "ext:expo-router": {
+   "id": "ext:expo-router",
+   "kind": "external",
+   "name": "expo-router",
+   "filePath": "expo-router"
+  },
+  "lib/secret.ts": {
+   "id": "lib/secret.ts",
+   "kind": "module",
+   "name": "secret.ts",
+   "filePath": "lib/secret.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3iyfsjw4lumiu",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "route:/_layout": {
+   "id": "route:/_layout",
+   "kind": "route",
+   "name": "root",
+   "filePath": "app/_layout.tsx",
+   "route": {
+    "router": "expo",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/_layout.tsx",
+     "not-found": "app/+not-found.tsx"
+    }
+   }
+  },
+  "route:/(tabs)/_layout": {
+   "id": "route:/(tabs)/_layout",
+   "kind": "route",
+   "name": "/ (tabs)",
+   "filePath": "app/(tabs)/_layout.tsx",
+   "route": {
+    "router": "expo",
+    "url": "/",
+    "segment": "(tabs)",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/(tabs)/_layout.tsx"
+    },
+    "parent": "route:/_layout"
+   }
+  },
+  "route:/(tabs)/index": {
+   "id": "route:/(tabs)/index",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app/(tabs)/index.tsx",
+   "route": {
+    "router": "expo",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/(tabs)/index.tsx"
+    },
+    "parent": "route:/(tabs)/_layout"
+   }
+  },
+  "route:/(tabs)/settings": {
+   "id": "route:/(tabs)/settings",
+   "kind": "route",
+   "name": "/settings",
+   "filePath": "app/(tabs)/settings.tsx",
+   "route": {
+    "router": "expo",
+    "url": "/settings",
+    "segment": "settings",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/(tabs)/settings.tsx"
+    },
+    "parent": "route:/(tabs)/_layout"
+   }
+  },
+  "route:/api/hello+api": {
+   "id": "route:/api/hello+api",
+   "kind": "route",
+   "name": "/api/hello",
+   "filePath": "app/api/hello+api.ts",
+   "route": {
+    "router": "expo",
+    "url": "/api/hello",
+    "segment": "hello",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "app/api/hello+api.ts"
+    },
+    "methods": [
+     "GET",
+     "POST"
+    ]
+   }
+  },
+  "route:/docs/[...rest]": {
+   "id": "route:/docs/[...rest]",
+   "kind": "route",
+   "name": "/docs/[...rest]",
+   "filePath": "app/docs/[...rest].tsx",
+   "route": {
+    "router": "expo",
+    "url": "/docs/[...rest]",
+    "segment": "[...rest]",
+    "segmentKind": "catchAll",
+    "params": [
+     "rest"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/docs/[...rest].tsx"
+    },
+    "parent": "route:/_layout"
+   }
+  },
+  "route:/users/[id]": {
+   "id": "route:/users/[id]",
+   "kind": "route",
+   "name": "/users/[id]",
+   "filePath": "app/users/[id].tsx",
+   "route": {
+    "router": "expo",
+    "url": "/users/[id]",
+    "segment": "[id]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/users/[id].tsx"
+    },
+    "parent": "route:/_layout"
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/(tabs)/_layout.tsx",
+   "to": "ext:expo-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Tabs"
+   ]
+  },
+  {
+   "from": "app/(tabs)/_layout.tsx",
+   "to": "app/(tabs)/_layout.tsx#TabsLayout",
+   "kind": "declares"
+  },
+  {
+   "from": "app/(tabs)/_layout.tsx#TabsLayout",
+   "to": "ext:expo-router",
+   "kind": "renders",
+   "specifiers": [
+    "Tabs"
+   ]
+  },
+  {
+   "from": "app/(tabs)/index.tsx",
+   "to": "ext:expo-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Link",
+    "router"
+   ]
+  },
+  {
+   "from": "app/(tabs)/index.tsx",
+   "to": "app/(tabs)/index.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "app/(tabs)/index.tsx#Home",
+   "to": "ext:expo-router",
+   "kind": "renders",
+   "specifiers": [
+    "Link"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "app/(tabs)/index.tsx",
+   "to": "app/(tabs)/index.tsx#go",
+   "kind": "declares"
+  },
+  {
+   "from": "app/(tabs)/settings.tsx",
+   "to": "app/(tabs)/settings.tsx#Settings",
+   "kind": "declares"
+  },
+  {
+   "from": "app/(tabs)/settings.web.tsx",
+   "to": "app/(tabs)/settings.web.tsx#WebSettings",
+   "kind": "declares"
+  },
+  {
+   "from": "app/+html.tsx",
+   "to": "app/+html.tsx#Html",
+   "kind": "declares"
+  },
+  {
+   "from": "app/+not-found.tsx",
+   "to": "app/+not-found.tsx#Lost",
+   "kind": "declares"
+  },
+  {
+   "from": "app/_layout.tsx",
+   "to": "ext:expo-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Stack"
+   ]
+  },
+  {
+   "from": "app/_layout.tsx",
+   "to": "app/_layout.tsx#Root",
+   "kind": "declares"
+  },
+  {
+   "from": "app/_layout.tsx#Root",
+   "to": "ext:expo-router",
+   "kind": "renders",
+   "specifiers": [
+    "Stack"
+   ]
+  },
+  {
+   "from": "app/api/hello+api.ts",
+   "to": "lib/secret.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "secret"
+   ]
+  },
+  {
+   "from": "app/api/hello+api.ts",
+   "to": "app/api/hello+api.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/hello+api.ts#GET",
+   "to": "lib/secret.ts",
+   "kind": "invokes",
+   "line": 2
+  },
+  {
+   "from": "app/api/hello+api.ts",
+   "to": "app/api/hello+api.ts#POST",
+   "kind": "declares"
+  },
+  {
+   "from": "app/docs/[...rest].tsx",
+   "to": "app/docs/[...rest].tsx#Docs",
+   "kind": "declares"
+  },
+  {
+   "from": "app/users/[id].tsx",
+   "to": "app/users/[id].tsx#User",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/_layout",
+   "to": "route:/(tabs)/_layout",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/(tabs)/_layout",
+   "to": "app/(tabs)/_layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_layout",
+   "to": "app/_layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/(tabs)/_layout",
+   "to": "route:/(tabs)/index",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/(tabs)/index",
+   "to": "app/(tabs)/index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/(tabs)/_layout",
+   "to": "route:/(tabs)/settings",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/(tabs)/settings",
+   "to": "app/(tabs)/settings.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/hello+api",
+   "to": "app/api/hello+api.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_layout",
+   "to": "route:/docs/[...rest]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/docs/[...rest]",
+   "to": "app/docs/[...rest].tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_layout",
+   "to": "route:/users/[id]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/[id]",
+   "to": "app/users/[id].tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "app/(tabs)/index.tsx#Home",
+   "to": "route:/users/[id]",
+   "kind": "navigates",
+   "href": "/users/7",
+   "via": "link"
+  },
+  {
+   "from": "app/(tabs)/index.tsx#Home",
+   "to": "route:/docs/[...rest]",
+   "kind": "navigates",
+   "href": "/docs/[...rest]",
+   "via": "link"
+  },
+  {
+   "from": "app/(tabs)/index.tsx#go",
+   "to": "route:/(tabs)/settings",
+   "kind": "navigates",
+   "href": "/settings",
+   "via": "push"
+  }
+ ]
+}

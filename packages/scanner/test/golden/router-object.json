@@ -1,0 +1,1673 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react-router-code",
+   "name": "React Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:react-dom/client": {
+   "id": "ext:react-dom/client",
+   "kind": "external",
+   "name": "react-dom/client",
+   "filePath": "react-dom/client"
+  },
+  "ext:react-router": {
+   "id": "ext:react-router",
+   "kind": "external",
+   "name": "react-router",
+   "filePath": "react-router"
+  },
+  "ext:react-router/dom": {
+   "id": "ext:react-router/dom",
+   "kind": "external",
+   "name": "react-router/dom",
+   "filePath": "react-router/dom"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 11,
+    "col": 3
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/Shell.tsx#Shell",
+     "error": "src/Shell.tsx#Broken"
+    },
+    "wrapper": "src/Auth.tsx#Auth"
+   }
+  },
+  "route:/ (index)": {
+   "id": "route:/ (index)",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 16,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/Home.tsx#Home"
+    },
+    "parent": "route:/"
+   }
+  },
+  "route:/ (layout)": {
+   "id": "route:/ (layout)",
+   "kind": "route",
+   "name": "/ (layout)",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 21,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "layout",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {},
+    "parent": "route:/"
+   }
+  },
+  "route:/*": {
+   "id": "route:/*",
+   "kind": "route",
+   "name": "/*",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 24,
+    "col": 3
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/Shell.tsx#Broken"
+    }
+   }
+  },
+  "route:/admin (index)": {
+   "id": "route:/admin (index)",
+   "kind": "route",
+   "name": "/admin",
+   "filePath": "src/admin/Admin.tsx",
+   "loc": {
+    "line": 4,
+    "col": 42
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/admin",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/admin/Reports.tsx#Reports"
+    },
+    "parent": "route:/admin/*",
+    "in": "src/admin/Admin.tsx#Admin"
+   }
+  },
+  "route:/admin/*": {
+   "id": "route:/admin/*",
+   "kind": "route",
+   "name": "/admin/*",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 20,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/admin/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "segment",
+    "files": {
+     "layout": "src/admin/Admin.tsx#Admin"
+    },
+    "parent": "route:/"
+   }
+  },
+  "route:/admin/logs": {
+   "id": "route:/admin/logs",
+   "kind": "route",
+   "name": "/admin/logs",
+   "filePath": "src/admin/Admin.tsx",
+   "loc": {
+    "line": 4,
+    "col": 79
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/admin/logs",
+    "segment": "logs",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/admin/Admin.tsx#Logs"
+    },
+    "parent": "route:/admin/*",
+    "in": "src/admin/Admin.tsx#Admin"
+   }
+  },
+  "route:/more": {
+   "id": "route:/more",
+   "kind": "route",
+   "name": "/more",
+   "filePath": "src/more.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/more",
+    "segment": "more",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/admin/Reports.tsx#Reports"
+    },
+    "parent": "route:/ (layout)"
+   }
+  },
+  "route:/old": {
+   "id": "route:/old",
+   "kind": "route",
+   "name": "/old",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 19,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/old",
+    "segment": "old",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {},
+    "parent": "route:/"
+   }
+  },
+  "route:/reports": {
+   "id": "route:/reports",
+   "kind": "route",
+   "name": "/reports",
+   "filePath": "src/admin/routes.tsx",
+   "loc": {
+    "line": 2,
+    "col": 29
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/reports",
+    "segment": "reports",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/admin/Reports.tsx#Reports"
+    },
+    "parent": "route:/ (layout)"
+   }
+  },
+  "route:/users": {
+   "id": "route:/users",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 17,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/Users.tsx#Component",
+     "error": "src/Users.tsx#ErrorBoundary",
+     "loader": "src/api.ts#usersLoader"
+    },
+    "parent": "route:/"
+   }
+  },
+  "route:/users/:id": {
+   "id": "route:/users/:id",
+   "kind": "route",
+   "name": "/users/:id",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 18,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/User.tsx#UserPage"
+    },
+    "parent": "route:/"
+   }
+  },
+  "src/admin/Admin.tsx": {
+   "id": "src/admin/Admin.tsx",
+   "kind": "module",
+   "name": "Admin.tsx",
+   "filePath": "src/admin/Admin.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2kzus52o9crvg",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/admin/Admin.tsx#Admin": {
+   "id": "src/admin/Admin.tsx#Admin",
+   "kind": "component",
+   "name": "Admin",
+   "filePath": "src/admin/Admin.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "2hwhm08wctxwy",
+   "moduleId": "src/admin/Admin.tsx",
+   "exported": true,
+   "exportNames": [
+    "Admin"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "34fwzlfh0c4ct"
+   },
+   "renderTree": [
+    {
+     "tag": "Routes",
+     "native": false,
+     "targetId": "ext:react-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 34
+     },
+     "children": [
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "index",
+         "value": "true"
+        },
+        {
+         "name": "element",
+         "value": "<Reports />"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 42
+       },
+       "children": [
+        {
+         "tag": "Reports",
+         "native": false,
+         "targetId": "src/admin/Reports.tsx#Reports",
+         "props": [],
+         "conditions": [
+          {
+           "kind": "prop",
+           "expr": "element"
+          }
+         ],
+         "loc": {
+          "line": 4,
+          "col": 64
+         },
+         "children": []
+        }
+       ]
+      },
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "path",
+         "value": "\"logs\""
+        },
+        {
+         "name": "element",
+         "value": "<Logs />"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 79
+       },
+       "children": [
+        {
+         "tag": "Logs",
+         "native": false,
+         "targetId": "src/admin/Admin.tsx#Logs",
+         "props": [],
+         "conditions": [
+          {
+           "kind": "prop",
+           "expr": "element"
+          }
+         ],
+         "loc": {
+          "line": 4,
+          "col": 107
+         },
+         "children": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/admin/Admin.tsx#Logs": {
+   "id": "src/admin/Admin.tsx#Logs",
+   "kind": "component",
+   "name": "Logs",
+   "filePath": "src/admin/Admin.tsx",
+   "loc": {
+    "line": 3,
+    "col": 7
+   },
+   "endLine": 3,
+   "hash": "8a0muaqtw3sg",
+   "moduleId": "src/admin/Admin.tsx",
+   "exported": false,
+   "signature": {
+    "params": [],
+    "returnHash": "a3k79jniqm0k"
+   },
+   "renderTree": [
+    {
+     "tag": "pre",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 20
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/admin/Reports.tsx": {
+   "id": "src/admin/Reports.tsx",
+   "kind": "module",
+   "name": "Reports.tsx",
+   "filePath": "src/admin/Reports.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "q924qjyvcggw",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/admin/Reports.tsx#Reports": {
+   "id": "src/admin/Reports.tsx#Reports",
+   "kind": "component",
+   "name": "Reports",
+   "filePath": "src/admin/Reports.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "27s66ai2lik4x",
+   "moduleId": "src/admin/Reports.tsx",
+   "exported": true,
+   "exportNames": [
+    "Reports"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 36
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/admin/routes.tsx": {
+   "id": "src/admin/routes.tsx",
+   "kind": "module",
+   "name": "routes.tsx",
+   "filePath": "src/admin/routes.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3i6fujenu7j7x",
+   "lines": 2,
+   "renderTree": [
+    {
+     "tag": "Reports",
+     "native": false,
+     "targetId": "src/admin/Reports.tsx#Reports",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 57
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/api.ts": {
+   "id": "src/api.ts",
+   "kind": "module",
+   "name": "api.ts",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "nt6x983we2dj",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/api.ts#usersLoader": {
+   "id": "src/api.ts#usersLoader",
+   "kind": "function",
+   "name": "usersLoader",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "16jxby2pi6e1i",
+   "moduleId": "src/api.ts",
+   "exported": true,
+   "exportNames": [
+    "usersLoader"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "1cdkkx3dftoa"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/users",
+     "line": 1
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/users",
+     "route": "route:/*"
+    }
+   ]
+  },
+  "src/Auth.tsx": {
+   "id": "src/Auth.tsx",
+   "kind": "module",
+   "name": "Auth.tsx",
+   "filePath": "src/Auth.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1a0wajqzuetjn",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/Auth.tsx#Auth": {
+   "id": "src/Auth.tsx#Auth",
+   "kind": "component",
+   "name": "Auth",
+   "filePath": "src/Auth.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "1nahe122mc3vr",
+   "moduleId": "src/Auth.tsx",
+   "exported": true,
+   "exportNames": [
+    "Auth"
+   ],
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "38qlqvfu7kxer"
+   },
+   "renderTree": [
+    {
+     "tag": "Fragment",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 68
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 71
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Home.tsx": {
+   "id": "src/Home.tsx",
+   "kind": "module",
+   "name": "Home.tsx",
+   "filePath": "src/Home.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "41jdbeextoo2",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/Home.tsx#Home": {
+   "id": "src/Home.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/Home.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "vvs4mx80058z",
+   "moduleId": "src/Home.tsx",
+   "exported": true,
+   "exportNames": [
+    "Home"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2jf8zqsl0dovx"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useNavigate",
+     "targetId": "ext:react-router",
+     "args": [],
+     "assignedTo": "navigate",
+     "loc": {
+      "line": 2,
+      "col": 43
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Fragment",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 65
+     },
+     "children": [
+      {
+       "tag": "Link",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "to",
+         "value": "\"/users/7\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 67
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => navigate(\"/reports\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 99
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users/7",
+     "route": "route:/users/:id"
+    },
+    {
+     "via": "push",
+     "href": "/reports",
+     "route": "route:/reports"
+    }
+   ]
+  },
+  "src/main.tsx": {
+   "id": "src/main.tsx",
+   "kind": "module",
+   "name": "main.tsx",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "17puxbhjl9fae",
+   "lines": 4,
+   "renderTree": [
+    {
+     "tag": "RouterProvider",
+     "native": false,
+     "targetId": "ext:react-router/dom",
+     "props": [
+      {
+       "name": "router",
+       "value": "router"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/more.tsx": {
+   "id": "src/more.tsx",
+   "kind": "module",
+   "name": "more.tsx",
+   "filePath": "src/more.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3e6xf72jv2866",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/paths.ts": {
+   "id": "src/paths.ts",
+   "kind": "module",
+   "name": "paths.ts",
+   "filePath": "src/paths.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "24wm64c54csc2",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/router.tsx": {
+   "id": "src/router.tsx",
+   "kind": "module",
+   "name": "router.tsx",
+   "filePath": "src/router.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "xspislo7x1w7",
+   "lines": 25,
+   "renderTree": [
+    {
+     "tag": "Auth",
+     "native": false,
+     "targetId": "src/Auth.tsx#Auth",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 13,
+      "col": 14
+     },
+     "children": [
+      {
+       "tag": "Shell",
+       "native": false,
+       "targetId": "src/Shell.tsx#Shell",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 13,
+        "col": 20
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "tag": "Broken",
+     "native": false,
+     "targetId": "src/Shell.tsx#Broken",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 14,
+      "col": 19
+     },
+     "children": []
+    },
+    {
+     "tag": "Home",
+     "native": false,
+     "targetId": "src/Home.tsx#Home",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 16,
+      "col": 31
+     },
+     "children": []
+    },
+    {
+     "tag": "Navigate",
+     "native": false,
+     "targetId": "ext:react-router",
+     "props": [
+      {
+       "name": "to",
+       "value": "\"/users\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 19,
+      "col": 31
+     },
+     "children": []
+    },
+    {
+     "tag": "Admin",
+     "native": false,
+     "targetId": "src/admin/Admin.tsx#Admin",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 20,
+      "col": 35
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Shell.tsx": {
+   "id": "src/Shell.tsx",
+   "kind": "module",
+   "name": "Shell.tsx",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3t9o7w62xhnvi",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/Shell.tsx#Broken": {
+   "id": "src/Shell.tsx#Broken",
+   "kind": "component",
+   "name": "Broken",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "1n7vy09p5kjrt",
+   "moduleId": "src/Shell.tsx",
+   "exported": true,
+   "exportNames": [
+    "Broken"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2205u3mkqflrd"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 35
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Shell.tsx#Shell": {
+   "id": "src/Shell.tsx#Shell",
+   "kind": "component",
+   "name": "Shell",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "2lcqrql70adfm",
+   "moduleId": "src/Shell.tsx",
+   "exported": true,
+   "exportNames": [
+    "Shell"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "l89d3pf7xl9"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 34
+     },
+     "children": [
+      {
+       "tag": "NavLink",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [
+        {
+         "name": "to",
+         "value": "\"/users\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 40
+       },
+       "children": []
+      },
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 76
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users",
+     "route": "route:/users"
+    }
+   ]
+  },
+  "src/User.tsx": {
+   "id": "src/User.tsx",
+   "kind": "module",
+   "name": "User.tsx",
+   "filePath": "src/User.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3r3p33bvx2yhr",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/User.tsx#UserPage": {
+   "id": "src/User.tsx#UserPage",
+   "kind": "component",
+   "name": "UserPage",
+   "filePath": "src/User.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2pkifa0qjypwq",
+   "moduleId": "src/User.tsx",
+   "exported": true,
+   "exportNames": [
+    "UserPage"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 37
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Users.tsx": {
+   "id": "src/Users.tsx",
+   "kind": "module",
+   "name": "Users.tsx",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ft02huio5ixf",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/Users.tsx#Component": {
+   "id": "src/Users.tsx#Component",
+   "kind": "component",
+   "name": "Component",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2u0n055hmjs6s",
+   "moduleId": "src/Users.tsx",
+   "exported": true,
+   "exportNames": [
+    "Component"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1beq433unnxjc"
+   },
+   "renderTree": [
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 38
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Users.tsx#ErrorBoundary": {
+   "id": "src/Users.tsx#ErrorBoundary",
+   "kind": "component",
+   "name": "ErrorBoundary",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "2j61q7w9w5q4o",
+   "moduleId": "src/Users.tsx",
+   "exported": true,
+   "exportNames": [
+    "ErrorBoundary"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/Auth.tsx",
+   "to": "src/Auth.tsx#Auth",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Home.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Link",
+    "useNavigate"
+   ]
+  },
+  {
+   "from": "src/Home.tsx",
+   "to": "src/Home.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Home.tsx#Home",
+   "to": "ext:react-router",
+   "kind": "usesHook",
+   "specifiers": [
+    "useNavigate"
+   ],
+   "line": 2,
+   "col": 43
+  },
+  {
+   "from": "src/Home.tsx#Home",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Link"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "NavLink",
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "NavLink",
+    "Outlet"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "src/Shell.tsx#Broken",
+   "kind": "declares"
+  },
+  {
+   "from": "src/User.tsx",
+   "to": "src/User.tsx#UserPage",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Users.tsx#Component",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Users.tsx#ErrorBoundary",
+   "kind": "declares"
+  },
+  {
+   "from": "src/admin/Admin.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Route",
+    "Routes"
+   ]
+  },
+  {
+   "from": "src/admin/Admin.tsx",
+   "to": "src/admin/Reports.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Reports"
+   ]
+  },
+  {
+   "from": "src/admin/Admin.tsx",
+   "to": "src/admin/Admin.tsx#Logs",
+   "kind": "declares"
+  },
+  {
+   "from": "src/admin/Admin.tsx",
+   "to": "src/admin/Admin.tsx#Admin",
+   "kind": "declares"
+  },
+  {
+   "from": "src/admin/Admin.tsx#Admin",
+   "to": "ext:react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Routes",
+    "Route"
+   ],
+   "variants": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/admin/Admin.tsx#Admin",
+   "to": "src/admin/Reports.tsx#Reports",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "prop",
+     "expr": "element"
+    }
+   ]
+  },
+  {
+   "from": "src/admin/Admin.tsx#Admin",
+   "to": "src/admin/Admin.tsx#Logs",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "prop",
+     "expr": "element"
+    }
+   ]
+  },
+  {
+   "from": "src/admin/Reports.tsx",
+   "to": "src/admin/Reports.tsx#Reports",
+   "kind": "declares"
+  },
+  {
+   "from": "src/admin/routes.tsx",
+   "to": "src/admin/Reports.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Reports"
+   ]
+  },
+  {
+   "from": "src/admin/routes.tsx",
+   "to": "src/admin/Reports.tsx#Reports",
+   "kind": "renders"
+  },
+  {
+   "from": "src/api.ts",
+   "to": "src/api.ts#usersLoader",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-dom/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoot"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-router/dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "RouterProvider"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/router.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "router"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/router.tsx",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-router/dom",
+   "kind": "renders"
+  },
+  {
+   "from": "src/more.tsx",
+   "to": "src/admin/Reports.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Reports"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "ext:react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createBrowserRouter",
+    "Navigate"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/paths.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "paths"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/admin/routes.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "adminRoutes"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/more.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as more"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Shell.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Shell",
+    "Broken"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Auth.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Auth"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Home.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Home"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/admin/Admin.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Admin"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "usersLoader"
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Users.tsx",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/User.tsx",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/api.ts#usersLoader",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Shell.tsx#Broken",
+   "kind": "renders",
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Auth.tsx#Auth",
+   "kind": "renders"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "renders"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/Home.tsx#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "ext:react-router",
+   "kind": "renders"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/admin/Admin.tsx#Admin",
+   "kind": "renders"
+  },
+  {
+   "from": "route:/",
+   "to": "src/Shell.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/ (index)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/ (index)",
+   "to": "src/Home.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/users",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users",
+   "to": "src/Users.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/users/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/:id",
+   "to": "src/User.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/old",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/old",
+   "to": "src/router.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/admin/*",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/admin/*",
+   "to": "src/admin/Admin.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/ (layout)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/ (layout)",
+   "to": "src/router.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/ (layout)",
+   "to": "route:/reports",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/reports",
+   "to": "src/admin/Reports.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/ (layout)",
+   "to": "route:/more",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/more",
+   "to": "src/admin/Reports.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/*",
+   "to": "src/Shell.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/admin/*",
+   "to": "route:/admin (index)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/admin (index)",
+   "to": "src/admin/Reports.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/admin/*",
+   "to": "route:/admin/logs",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/admin/logs",
+   "to": "src/admin/Admin.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/Home.tsx#Home",
+   "to": "route:/users/:id",
+   "kind": "navigates",
+   "href": "/users/7",
+   "via": "link"
+  },
+  {
+   "from": "src/Home.tsx#Home",
+   "to": "route:/reports",
+   "kind": "navigates",
+   "href": "/reports",
+   "via": "push"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "route:/users",
+   "kind": "navigates",
+   "href": "/users",
+   "via": "link"
+  },
+  {
+   "from": "src/api.ts#usersLoader",
+   "to": "route:/*",
+   "kind": "fetches",
+   "href": "/api/users",
+   "via": "fetch"
+  }
+ ]
+}

@@ -45,6 +45,13 @@ export const dataExtract: ExtractHooks = {
     visit(name, init, 0);
     return false;
   },
+  exportedDecl(decl, out) {
+    // `export function draftsPath() { return "/drafts"; }`: the text it stands for
+    const only = decl?.type === "FunctionDeclaration" && decl.id && !decl.async && decl.body?.body.length === 1 ? decl.body.body[0] : undefined;
+    if (only?.type !== "ReturnStatement" || !isText(unwrap(only.argument))) return;
+    const v = urlReader()(only.argument);
+    if (v.startsWith("/")) (out.consts ??= {})[decl.id.name] = v;
+  },
   declBody(body, fn, decl, { src }) {
     const data = dataCallsIn(body, src, decl, fn?.params);
     if (data.apiCalls.length) decl.apiCalls = data.apiCalls;
@@ -84,7 +91,8 @@ const SAME_FUNCTION = /^(String|Number|encodeURIComponent|encodeURI)$/;
  * `new URL(path, base)`, `url.toString()`, `url.href`, `new Request(url)`.
  */
 function urlReader(lookup: Lookup = () => undefined) {
-  const bare = (t: string) => t.replace(/[?#].*$/, "");
+  // (`/:lang?/about`: an optional parameter of a route, not a query)
+  const bare = (t: string) => t.replace(/#.*$/, "").replace(/(?:(?<!:\w+)\?|\?(?!\/|$)).*$/, "");
   const read = (e: N, depth: number): string => {
     const x = unwrap(e);
     if (!x || depth > 12) return "[…]";

@@ -89,7 +89,7 @@ function sitesIn(s: Snapshot, file: string | undefined, owner: string | undefine
 /**
  * A route pattern holding a pathname: Next.js (`/blog/[slug]`, `/docs/[...all]`, `/[[...opt]]`),
  * TanStack Router (`/docs/$id`, `/files/$`) or React Router (`/concerts/:city`, `/files/*`, an optional
- * `:lang?` or `edit?`).
+ * `:lang?` or `edit?`; a parameter in a segment, `@:name`).
  */
 export function routeMatches(pattern: string, pathname: string): boolean {
   const want = pattern.split("/").filter(Boolean);
@@ -107,6 +107,12 @@ export function routeMatches(pattern: string, pathname: string): boolean {
       return from(i + 1, j + 1);
     }
     if (j >= have.length) return false;
+    // `/@:username`: the segment's own text around its parameter
+    const around = /^[^:]+:\w+/.test(w) ? w.split(/:\w+/) : undefined;
+    if (around) {
+      const h = decodeURIComponent(have[j]!);
+      return h.length > around.join("").length && h.startsWith(around[0]!) && h.endsWith(around.at(-1)!) && from(i + 1, j + 1);
+    }
     if (!(/^\[.+\]$/.test(w) || /^\$/.test(w) || /^:/.test(w)) && decodeURIComponent(have[j]!) !== w) return false;
     return from(i + 1, j + 1);
   };
@@ -441,8 +447,8 @@ export function routeLabel(s: Snapshot, route: GraphNode): string {
     const rest = own.startsWith(above) ? own.slice(above.length).replace(/^\/+/, "") : own;
     return rest || (route.name.endsWith("/") ? "index" : route.name);
   }
-  // React Router: its URL below its parent's, an index route as "index", a pathless one by its name
-  if (r.router === "react-router") {
+  // React Router, wouter, Expo: its URL below its parent's, an index route as "index", a pathless one by its name
+  if (r.router === "react-router" || r.router === "wouter" || r.router === "expo") {
     const above = parent?.route?.url ?? "/";
     const rest = (r.url.startsWith(above) ? r.url.slice(above.length) : r.url).replace(/^\/+/, "");
     return rest || (r.segmentKind === "group" ? r.segment || route.name : "index");

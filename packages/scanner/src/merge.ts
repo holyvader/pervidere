@@ -52,8 +52,17 @@ export function mergeSingleExportModules(nodes: Record<NodeId, GraphNode>, edges
     const jsx = n.renderTree?.length;
     const hooks = n.hooksUsed?.some((h) => h.targetId && renamed.has(h.targetId));
     // a TanStack route's files are components (a Next route's are modules, never renamed)
-    const routeFiles = n.route && Object.values(n.route.files).some((v) => v && renamed.has(v));
-    if (routeFiles) out[id] = { ...n, route: { ...n.route!, files: Object.fromEntries(Object.entries(n.route!.files).map(([k, v]) => [k, v && to(v)])), wrapper: n.route!.wrapper && to(n.route!.wrapper) } };
+    const info = n.route;
+    if (info && [...Object.values(info.files), info.wrapper, info.in].some((v) => v && renamed.has(v)))
+      out[id] = {
+        ...n,
+        route: {
+          ...info,
+          files: Object.fromEntries(Object.entries(info.files).map(([k, v]) => [k, v && to(v)])),
+          wrapper: info.wrapper && to(info.wrapper),
+          ...(info.in ? { in: to(info.in) } : {}),
+        },
+      };
     if (!refs && !jsx && !hooks) continue;
     out[id] = {
       ...out[id]!,

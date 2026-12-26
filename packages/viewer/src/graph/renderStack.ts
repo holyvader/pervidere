@@ -462,11 +462,16 @@ export function renderForest(s: Snapshot, index: GraphIndex, filter: LibraryFilt
       truncated ||= st.truncated;
       return st.tree;
     };
-    const roots = stackRoots(s, index, filter);
+    // routes written in code: a router object's show in its <RouterProvider />; the ones in a component's
+    // JSX are in that component's tree already, so the app reads from its entry files as any other
+    const inCode = Object.values(s.nodes).filter((n) => n.kind === "route" && n.loc && n.route && n.route.router !== "tanstack");
+    const roots = inCode.length ? componentRoots(s, index, filter) : stackRoots(s, index, filter);
     const isRoute = (id: string) => s.nodes[id]?.kind === "route";
     let entries: StackNode[];
     const tanstack = Object.values(s.nodes).filter((n) => n.kind === "route" && n.route?.router === "tanstack");
-    if (tanstack.length) return tanstackForest(s, index, filter, tanstack);
+    if (tanstack.length) return routerForest(s, index, filter, tanstack);
+    const objects = inCode.filter((n) => !topOf(s, n).route?.in);
+    if (objects.length) return routerForest(s, index, filter, objects);
     if (roots.some((r) => isRoute(r.id))) {
       // a route: its row, its stack under it
       entries = roots.map((r) => {
@@ -519,14 +524,25 @@ export function treeFileChanges(s: Snapshot, top: StackNode): FileChanges | unde
 /** A library element's tag that a router fills: TanStack's (any router package's) `<RouterProvider />` and `<Outlet />`. */
 const routerTag = (s: Snapshot, libraryId: string, tag: string) => (tag === "RouterProvider" || tag === "Outlet") && /router/i.test(s.nodes[libraryId]?.name ?? "");
 
+/** The route a route is nested in at the top (itself: nothing around it). */
+function topOf(s: Snapshot, route: GraphNode): GraphNode {
+  let cur = route;
+  for (let i = 0; i < 40; i++) {
+    const up = cur.route?.parent ? s.nodes[cur.route.parent] : undefined;
+    if (!up) break;
+    cur = up;
+  }
+  return cur;
+}
+
 /**
- * TanStack Router's app as one tree: the entry files (`main.tsx`) with the root route under their
+ * A router's app as one tree (TanStack Router, React Router's router object): the entry files (`main.tsx`) with the root route under their
  * `<RouterProvider />`, each route's row over its component (a higher-order one around it), and the
  * routes under it inside that component's `<Outlet />` — where they render — else straight under the
  * row; its pending / error / not-found components beside, badged by role. No `<RouterProvider />`
  * found: the root routes are entry points themselves. `rest` as for any app.
  */
-function tanstackForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, routes: GraphNode[]): RenderForest {
+function routerForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, routes: GraphNode[]): RenderForest {
   let truncated = false;
   const cut: string[] = [];
   const grownWith = (id: string, owner: string, slots?: StackOptions["slots"]) => {

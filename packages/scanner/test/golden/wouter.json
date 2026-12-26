@@ -1,0 +1,839 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "wouter",
+   "name": "wouter"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "ext:wouter": {
+   "id": "ext:wouter",
+   "kind": "external",
+   "name": "wouter",
+   "filePath": "wouter"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 11,
+    "col": 9
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Home"
+    },
+    "in": "src/App.tsx#App"
+   }
+  },
+  "route:/*": {
+   "id": "route:/*",
+   "kind": "route",
+   "name": "/*",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 15,
+    "col": 9
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Lost"
+    },
+    "in": "src/App.tsx#App"
+   }
+  },
+  "route:/about": {
+   "id": "route:/about",
+   "kind": "route",
+   "name": "/about",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 12,
+    "col": 9
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/about",
+    "segment": "about",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/About.tsx#About"
+    },
+    "in": "src/App.tsx#App"
+   }
+  },
+  "route:/app": {
+   "id": "route:/app",
+   "kind": "route",
+   "name": "/app",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 14,
+    "col": 9
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/app",
+    "segment": "app",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {},
+    "in": "src/App.tsx#App"
+   }
+  },
+  "route:/app/settings": {
+   "id": "route:/app/settings",
+   "kind": "route",
+   "name": "/app/settings",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 14,
+    "col": 33
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/app/settings",
+    "segment": "settings",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Settings"
+    },
+    "parent": "route:/app",
+    "in": "src/App.tsx#App"
+   }
+  },
+  "route:/items/:id": {
+   "id": "route:/items/:id",
+   "kind": "route",
+   "name": "/items/:id",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 13,
+    "col": 9
+   },
+   "route": {
+    "router": "wouter",
+    "url": "/items/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Item"
+    },
+    "in": "src/App.tsx#App"
+   }
+  },
+  "src/About.tsx": {
+   "id": "src/About.tsx",
+   "kind": "module",
+   "name": "About.tsx",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "6u60rz31k55m",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/About.tsx#About": {
+   "id": "src/About.tsx#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2lo5lc9wi66n0",
+   "moduleId": "src/About.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/App.tsx": {
+   "id": "src/App.tsx",
+   "kind": "module",
+   "name": "App.tsx",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1ld3zr4xuepvj",
+   "lines": 19,
+   "moduleType": "client"
+  },
+  "src/App.tsx#App": {
+   "id": "src/App.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/App.tsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 19,
+   "hash": "27sv2nvg7d12u",
+   "moduleId": "src/App.tsx",
+   "exported": true,
+   "exportNames": [
+    "App"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2lsgxsrk341ff"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useLocation",
+     "targetId": "ext:wouter",
+     "args": [],
+     "assignedTo": "[, setLocation]",
+     "loc": {
+      "line": 6,
+      "col": 27
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Fragment",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => setLocation(\"/about\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 9,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "Switch",
+       "native": false,
+       "targetId": "ext:wouter",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 10,
+        "col": 7
+       },
+       "children": [
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:wouter",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/\""
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 11,
+          "col": 9
+         },
+         "children": [
+          {
+           "tag": "Home",
+           "native": false,
+           "targetId": "src/pages.tsx#Home",
+           "props": [],
+           "conditions": [],
+           "loc": {
+            "line": 11,
+            "col": 25
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:wouter",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/about\""
+          },
+          {
+           "name": "component",
+           "value": "About"
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 12,
+          "col": 9
+         },
+         "children": []
+        },
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:wouter",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/items/:id\""
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 13,
+          "col": 9
+         },
+         "children": [
+          {
+           "tag": "Item",
+           "native": false,
+           "targetId": "src/pages.tsx#Item",
+           "props": [
+            {
+             "name": "id",
+             "value": "params.id"
+            }
+           ],
+           "conditions": [
+            {
+             "kind": "render-prop",
+             "expr": "(params) => …",
+             "at": {
+              "line": 13,
+              "col": 35
+             }
+            }
+           ],
+           "loc": {
+            "line": 13,
+            "col": 47
+           },
+           "children": []
+          }
+         ]
+        },
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:wouter",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/app\""
+          },
+          {
+           "name": "nest",
+           "value": "true"
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 14,
+          "col": 9
+         },
+         "children": [
+          {
+           "tag": "Route",
+           "native": false,
+           "targetId": "ext:wouter",
+           "props": [
+            {
+             "name": "path",
+             "value": "\"/settings\""
+            }
+           ],
+           "conditions": [],
+           "loc": {
+            "line": 14,
+            "col": 33
+           },
+           "children": [
+            {
+             "tag": "Settings",
+             "native": false,
+             "targetId": "src/pages.tsx#Settings",
+             "props": [],
+             "conditions": [],
+             "loc": {
+              "line": 14,
+              "col": 57
+             },
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:wouter",
+         "props": [],
+         "conditions": [],
+         "loc": {
+          "line": 15,
+          "col": 9
+         },
+         "children": [
+          {
+           "tag": "Lost",
+           "native": false,
+           "targetId": "src/pages.tsx#Lost",
+           "props": [],
+           "conditions": [],
+           "loc": {
+            "line": 15,
+            "col": 16
+           },
+           "children": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "push",
+     "href": "/about",
+     "route": "route:/about"
+    }
+   ]
+  },
+  "src/pages.tsx": {
+   "id": "src/pages.tsx",
+   "kind": "module",
+   "name": "pages.tsx",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1iphoufem5qje",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Home": {
+   "id": "src/pages.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "24jkoamvcqad6",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Home"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Item": {
+   "id": "src/pages.tsx#Item",
+   "kind": "component",
+   "name": "Item",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "3yqzggzrknu2",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Item"
+   ],
+   "props": [
+    {
+     "name": "id",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ id }",
+      "type": "{ id: string }",
+      "written": "{ id: string }",
+      "optional": false
+     }
+    ],
+    "returnHash": "1x04i9lokpvsy"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 55
+     },
+     "children": [
+      {
+       "tag": "{id}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 59
+       },
+       "children": [],
+       "slot": "id"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Lost": {
+   "id": "src/pages.tsx#Lost",
+   "kind": "component",
+   "name": "Lost",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "rt5oi25bqn5p",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Lost"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Settings": {
+   "id": "src/pages.tsx#Settings",
+   "kind": "component",
+   "name": "Settings",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "3x9vdwfz3o7g",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Settings"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 37
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/About.tsx",
+   "to": "src/About.tsx#About",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "lazy"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "ext:wouter",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Route",
+    "Switch",
+    "useLocation"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/pages.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Home",
+    "Item",
+    "Settings",
+    "Lost"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/About.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as About"
+   ]
+  },
+  {
+   "from": "src/App.tsx",
+   "to": "src/App.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:wouter",
+   "kind": "usesHook",
+   "specifiers": [
+    "useLocation"
+   ],
+   "line": 6,
+   "col": 27
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/About.tsx#About",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "ext:wouter",
+   "kind": "renders",
+   "specifiers": [
+    "Switch",
+    "Route"
+   ],
+   "variants": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/pages.tsx#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/pages.tsx#Item",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "render-prop",
+     "expr": "(params) => …"
+    }
+   ]
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/pages.tsx#Settings",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "src/pages.tsx#Lost",
+   "kind": "renders"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Settings",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Lost",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Item",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/",
+   "to": "src/pages.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/about",
+   "to": "src/About.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/items/:id",
+   "to": "src/pages.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/app",
+   "to": "src/App.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/app",
+   "to": "route:/app/settings",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/app/settings",
+   "to": "src/pages.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/*",
+   "to": "src/pages.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/App.tsx#App",
+   "to": "route:/about",
+   "kind": "navigates",
+   "href": "/about",
+   "via": "push"
+  }
+ ]
+}

@@ -505,7 +505,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     };
   }
 
-  const ctx: GraphContext = { files, project: info, nodes, edges, addEdge, rel, moduleId, declId, resolveRef, roleOf: (p) => roleOf(p, info) };
+  const ctx: GraphContext = { files, project: info, nodes, edges, addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, roleOf: (p) => roleOf(p, info) };
   runGraphPasses(ctx);
   return { nodes, edges };
 }

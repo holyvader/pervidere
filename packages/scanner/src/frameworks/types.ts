@@ -54,6 +54,12 @@ export interface GraphContext {
   declId(absPath: string, local: string): NodeId;
   /** A local binding of a file (`Foo`, `ns.member`) → the node it stands for. */
   resolveRef(f: FileExtract, local: string, member?: string): RefTarget | undefined;
+  /** Where a constant is written: its file and name there, through imports and re-exports. */
+  originOf(f: FileExtract, local: string): { f: FileExtract; local: string } | undefined;
+  /** What a file exports under a name → its node (the file itself when it isn't a declaration). */
+  exportOf(absPath: string, name: string): NodeId | undefined;
+  /** A text's `{name}`s filled in with the string constants they name; the others stay. */
+  textOf(f: FileExtract, text: string): string;
   /** The role a file plays for the active frameworks (page, layout, middleware…). */
   roleOf(absPath: string): FileRole | undefined;
 }
@@ -69,7 +75,7 @@ export interface FrameworkAdapter<F extends Record<string, unknown> = Record<str
   /** Whether the snapshot lists it in `frameworks` (default yes): an adapter active everywhere lists itself only where the project declares it. */
   listed?(features: F): boolean;
   /** The snapshot's `framework` label, when this adapter is the first active one that has one. */
-  label?(features: F): Framework;
+  label?(features: F): Framework | undefined;
   /** Snapshot-level fields it owns (`next: { cacheComponents }`). */
   snapshot?(features: F): Partial<Pick<Snapshot, "next">>;
   /** The role a file plays (page, layout, middleware…). The first active adapter that answers wins. */

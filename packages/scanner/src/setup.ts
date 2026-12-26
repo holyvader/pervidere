@@ -90,6 +90,7 @@ export const devScriptOf = (scripts: Record<string, unknown> | undefined) => ["d
 const STACK: [string, string][] = [
   ["next", "Next.js"],
   ["@remix-run/react", "Remix"],
+  ["expo", "Expo"],
   ["react-router", "React Router"],
   ["@tanstack/react-start", "TanStack Start"],
   ["vite", "Vite"],

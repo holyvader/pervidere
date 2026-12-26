@@ -648,7 +648,8 @@ export async function peekDeclaration(pos: CodePos, name: string) {
 
 /** A graph node's place: its file, at its declaration's line (a file from the top). */
 export function nodePos(n: GraphNode): CodePos | undefined {
-  if (!opensInCode(n) || !n.filePath) return undefined;
+  // (a route written in code has a line of its own; one that's a folder or a file doesn't)
+  if (!(opensInCode(n) || (n.kind === "route" && n.loc)) || !n.filePath) return undefined;
   return { file: n.filePath, line: n.kind === "module" ? 1 : (n.loc?.line ?? 1), col: n.kind === "module" || !n.loc ? undefined : n.loc.col - 1 };
 }
 

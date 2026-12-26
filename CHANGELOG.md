@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.46
-- New: Routes written in code: React Router, wouter, TanStack Router and Expo Router
+- New: Routes written in code: React Router, wouter, TanStack Router and Expo Router (#188)
   The Routes list, render tree and call tree know createBrowserRouter, useRoutes, <Routes>, <Switch>, wouter's <Route>, createRoute and Expo's app folder, whichever file a list of routes is in.
   A route opens at the line it's written on, and its loader counts as its request.
   Fixed: TanStack Router's page at / no longer holds every other route.

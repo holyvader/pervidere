@@ -1,5 +1,7 @@
 import type { DbArg, DbColumn, DeclExtract, FileExtract, RawDbCall } from "../../extract/types.ts";
 import { isFunction, memberName, type N, runsOnEvent, type SourceText, unwrap, walk } from "../../extract/util.ts";
+import { modelStatements, moduleModel } from "./activeModels.ts";
+import { databaseTypes, sqlCallsIn, typeShapes } from "./kysely.ts";
 import { entityOf, modelCallsIn, moduleRepository, repositoryFields, repositoryType } from "./models.ts";
 import type { ExtractHooks } from "../extract.ts";
 
@@ -18,11 +20,20 @@ export const databaseExtract: ExtractHooks = {
   moduleVar(name, init, out, { src }) {
     const x = unwrap(init);
     moduleRepository(name, init, out);
+    moduleModel(name, init, out, src);
     if (x?.type === "CallExpression") {
       table(name, x, out, src);
       relations(x, out);
     } else if (x?.type === "ObjectExpression" && looksLikeArgs(x)) (out.dbArgs ??= {})[name] = argOf(x);
     return false;
+  },
+  program(program, out, { src }) {
+    for (const s of program.body) if (s.type === "ExportDefaultDeclaration") moduleModel("default", s.declaration, out, src);
+    modelStatements(program, out, src);
+    const types = databaseTypes(src.text);
+    if (types.length) out.databaseTypes = types;
+    // (few files say what a database holds)
+    if (types.length || /["']kysely["']/.test(src.text) || /\b(interface|type) (DB|\w*Database|\w*Tables?)\b/.test(src.text)) for (const s of program.body) typeShapes(s, out, src);
   },
   classDecl(cls, decl, { src }) {
     const entity = entityOf(cls, src);
@@ -39,6 +50,8 @@ export const databaseExtract: ExtractHooks = {
     if (calls.length) decl.modelCalls = calls;
   },
   declBody(body, fn, decl, { src }) {
+    const sql = sqlCallsIn(body, src);
+    if (sql.length) decl.sqlCalls = sql;
     if (body.type !== "ClassBody") {
       const models = modelCallsIn(body, fn?.params, new Map(), new Map(), src);
       if (models.length) decl.modelCalls = models;

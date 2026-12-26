@@ -1,0 +1,686 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "tables": [
+  {
+   "id": "model:Team",
+   "name": "Team",
+   "via": "sequelize",
+   "file": "src/team.ts",
+   "line": 3,
+   "fields": [
+    {
+     "name": "id",
+     "type": "number",
+     "line": 3
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "line": 3
+    },
+    {
+     "name": "members",
+     "type": "Member[]",
+     "line": 3,
+     "relation": "model:Member"
+    }
+   ]
+  },
+  {
+   "id": "model:Member",
+   "name": "Member",
+   "via": "sequelize",
+   "file": "src/team.ts",
+   "line": 5,
+   "fields": [
+    {
+     "name": "id",
+     "type": "number",
+     "line": 5
+    },
+    {
+     "name": "email",
+     "type": "string",
+     "line": 5
+    },
+    {
+     "name": "teamId",
+     "type": "number",
+     "line": 5
+    },
+    {
+     "name": "team",
+     "type": "Team",
+     "line": 5,
+     "relation": "model:Team"
+    }
+   ]
+  },
+  {
+   "id": "model:tag",
+   "name": "tag",
+   "via": "sequelize",
+   "file": "src/models.ts",
+   "line": 3,
+   "fields": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "line": 3
+    },
+    {
+     "name": "label",
+     "type": "STRING",
+     "line": 3
+    }
+   ]
+  },
+  {
+   "id": "model:Post",
+   "name": "Post",
+   "via": "sequelize",
+   "file": "src/models.ts",
+   "line": 5,
+   "fields": [
+    {
+     "name": "id",
+     "type": "INTEGER",
+     "line": 5
+    },
+    {
+     "name": "title",
+     "type": "STRING",
+     "line": 5
+    },
+    {
+     "name": "views",
+     "type": "INTEGER",
+     "line": 5
+    },
+    {
+     "name": "tags",
+     "type": "tag",
+     "line": 6,
+     "relation": "model:tag"
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:sequelize": {
+   "id": "ext:sequelize",
+   "kind": "external",
+   "name": "sequelize",
+   "filePath": "sequelize"
+  },
+  "ext:sequelize-typescript": {
+   "id": "ext:sequelize-typescript",
+   "kind": "external",
+   "name": "sequelize-typescript",
+   "filePath": "sequelize-typescript"
+  },
+  "src/db.ts": {
+   "id": "src/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "src/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2f9i10fnzuszy",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/models.ts": {
+   "id": "src/models.ts",
+   "kind": "module",
+   "name": "models.ts",
+   "filePath": "src/models.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "46gx7h9s0xi5",
+   "lines": 6,
+   "moduleType": "client"
+  },
+  "src/models.ts#Post": {
+   "id": "src/models.ts#Post",
+   "kind": "function",
+   "name": "Post",
+   "filePath": "src/models.ts",
+   "loc": {
+    "line": 4,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "2ww8j8m56xed4",
+   "moduleId": "src/models.ts",
+   "exported": true,
+   "exportNames": [
+    "Post"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client"
+  },
+  "src/service.ts": {
+   "id": "src/service.ts",
+   "kind": "module",
+   "name": "service.ts",
+   "filePath": "src/service.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "j9qb6wa4kh64",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/service.ts#join": {
+   "id": "src/service.ts#join",
+   "kind": "function",
+   "name": "join",
+   "filePath": "src/service.ts",
+   "loc": {
+    "line": 6,
+    "col": 23
+   },
+   "endLine": 10,
+   "hash": "2za4ktsfp4xmx",
+   "moduleId": "src/service.ts",
+   "exported": true,
+   "exportNames": [
+    "join"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "sequelize",
+     "op": "findByPk",
+     "table": "model:Member",
+     "name": "Member",
+     "line": 7,
+     "col": 31,
+     "reads": [
+      {
+       "table": "model:Member",
+       "fields": [
+        "id",
+        "email",
+        "teamId"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:Member",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "sequelize",
+     "op": "update",
+     "table": "model:Member",
+     "name": "Member",
+     "line": 8,
+     "col": 16,
+     "writes": [
+      {
+       "table": "model:Member",
+       "fields": [
+        "teamId"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "sequelize",
+     "op": "destroy",
+     "table": "model:Member",
+     "name": "Member",
+     "line": 9,
+     "col": 16,
+     "writes": [
+      {
+       "table": "model:Member",
+       "fields": [
+        "id",
+        "email",
+        "teamId"
+       ],
+       "all": true
+      }
+     ]
+    }
+   ]
+  },
+  "src/service.ts#members": {
+   "id": "src/service.ts#members",
+   "kind": "function",
+   "name": "members",
+   "filePath": "src/service.ts",
+   "loc": {
+    "line": 4,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "w9l7i8v6uxyr",
+   "moduleId": "src/service.ts",
+   "exported": true,
+   "exportNames": [
+    "members"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2533177po1q80"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "sequelize",
+     "op": "findAndCountAll",
+     "table": "model:Member",
+     "name": "Member",
+     "line": 4,
+     "col": 37,
+     "reads": [
+      {
+       "table": "model:Member",
+       "fields": [
+        "id",
+        "email",
+        "teamId"
+       ],
+       "all": true
+      },
+      {
+       "table": "model:Team",
+       "fields": [
+        "id",
+        "name"
+       ],
+       "relation": "team",
+       "all": true
+      }
+     ]
+    }
+   ]
+  },
+  "src/service.ts#posts": {
+   "id": "src/service.ts#posts",
+   "kind": "function",
+   "name": "posts",
+   "filePath": "src/service.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "2zl606mun8lqj",
+   "moduleId": "src/service.ts",
+   "exported": true,
+   "exportNames": [
+    "posts"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1iv8nbp1kwx13"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "sequelize",
+     "op": "findAll",
+     "table": "model:Post",
+     "name": "Post",
+     "line": 3,
+     "col": 33,
+     "reads": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "title"
+       ]
+      },
+      {
+       "table": "model:tag",
+       "fields": [
+        "label"
+       ],
+       "relation": "tags"
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "views",
+        "title"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/service.ts#rename": {
+   "id": "src/service.ts#rename",
+   "kind": "function",
+   "name": "rename",
+   "filePath": "src/service.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "lcktnjbgm97b",
+   "moduleId": "src/service.ts",
+   "exported": true,
+   "exportNames": [
+    "rename"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "2kou6sdlsyq1n"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "sequelize",
+     "op": "update",
+     "table": "model:Post",
+     "name": "Post",
+     "line": 5,
+     "col": 44,
+     "writes": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "title"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/team.ts": {
+   "id": "src/team.ts",
+   "kind": "module",
+   "name": "team.ts",
+   "filePath": "src/team.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "24z7ob9cixory",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/team.ts#Member": {
+   "id": "src/team.ts#Member",
+   "kind": "function",
+   "name": "Member",
+   "filePath": "src/team.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "3t626gthcdjp2",
+   "moduleId": "src/team.ts",
+   "exported": true,
+   "exportNames": [
+    "Member"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "BelongsTo",
+     "lib": "ext:sequelize-typescript",
+     "line": 5
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/team.ts#Team": {
+   "id": "src/team.ts#Team",
+   "kind": "function",
+   "name": "Team",
+   "filePath": "src/team.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "13k79ibdw11l2",
+   "moduleId": "src/team.ts",
+   "exported": true,
+   "exportNames": [
+    "Team"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "HasMany",
+     "lib": "ext:sequelize-typescript",
+     "line": 3
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/db.ts",
+   "to": "ext:sequelize",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Sequelize"
+   ]
+  },
+  {
+   "from": "src/models.ts",
+   "to": "ext:sequelize",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "DataTypes",
+    "Model"
+   ]
+  },
+  {
+   "from": "src/models.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "sequelize"
+   ]
+  },
+  {
+   "from": "src/models.ts",
+   "to": "src/models.ts#Post",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/models.ts",
+   "to": "src/models.ts#Post",
+   "kind": "declares"
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/models.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Post",
+    "Tag"
+   ]
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/team.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Member",
+    "Team"
+   ]
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/service.ts#posts",
+   "kind": "declares"
+  },
+  {
+   "from": "src/service.ts#posts",
+   "to": "src/models.ts#Post",
+   "kind": "invokes",
+   "line": 3,
+   "col": 28,
+   "calls": [
+    {
+     "line": 3,
+     "col": 28
+    }
+   ]
+  },
+  {
+   "from": "src/service.ts#posts",
+   "to": "src/models.ts",
+   "kind": "invokes",
+   "line": 3
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/service.ts#members",
+   "kind": "declares"
+  },
+  {
+   "from": "src/service.ts#members",
+   "to": "src/team.ts#Member",
+   "kind": "invokes",
+   "line": 4,
+   "col": 30,
+   "calls": [
+    {
+     "line": 4,
+     "col": 30
+    }
+   ]
+  },
+  {
+   "from": "src/service.ts#members",
+   "to": "src/team.ts#Team",
+   "kind": "invokes",
+   "line": 4
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/service.ts#rename",
+   "kind": "declares"
+  },
+  {
+   "from": "src/service.ts#rename",
+   "to": "src/models.ts#Post",
+   "kind": "invokes",
+   "line": 5,
+   "col": 39,
+   "calls": [
+    {
+     "line": 5,
+     "col": 39
+    }
+   ]
+  },
+  {
+   "from": "src/service.ts",
+   "to": "src/service.ts#join",
+   "kind": "declares"
+  },
+  {
+   "from": "src/service.ts#join",
+   "to": "src/team.ts#Member",
+   "kind": "invokes",
+   "line": 7,
+   "col": 24,
+   "calls": [
+    {
+     "line": 7,
+     "col": 24
+    }
+   ]
+  },
+  {
+   "from": "src/team.ts",
+   "to": "ext:sequelize-typescript",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "BelongsTo",
+    "Column",
+    "HasMany",
+    "Model",
+    "Table"
+   ]
+  },
+  {
+   "from": "src/team.ts",
+   "to": "src/team.ts#Team",
+   "kind": "declares"
+  },
+  {
+   "from": "src/team.ts",
+   "to": "src/team.ts#Member",
+   "kind": "declares"
+  }
+ ]
+}

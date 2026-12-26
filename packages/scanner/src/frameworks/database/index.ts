@@ -1,7 +1,8 @@
 import type { DbCall, DbFields, DbTable, NodeId } from "@pervidere/schema";
-import type { DbArg, DbColumn, FileExtract, RawDbCall, RawModelCall } from "../../extract/types.ts";
+import type { DbArg, DbColumn, FileExtract, RawDbCall, RawModelCall, RawSqlCall } from "../../extract/types.ts";
 import type { FrameworkAdapter, GraphContext } from "../types.ts";
 import { modelCall, modelTables } from "./modelCalls.ts";
+import { sqlCall, sqlTables } from "./kysely.ts";
 import { prismaTables } from "./prismaSchema.ts";
 
 /**
@@ -41,18 +42,20 @@ export class Touched {
 
 function addDbCalls(ctx: GraphContext) {
   const { files, nodes } = ctx;
-  const raw: { id: NodeId; f: FileExtract; calls: RawDbCall[]; models: RawModelCall[]; local: string }[] = [];
-  for (const f of files.values()) for (const d of f.decls) if (d.dbCalls?.length || d.modelCalls?.length) raw.push({ id: ctx.declId(f.absPath, d.local), f, calls: d.dbCalls ?? [], models: d.modelCalls ?? [], local: d.local });
+  const raw: { id: NodeId; f: FileExtract; calls: RawDbCall[]; models: RawModelCall[]; sql: RawSqlCall[]; local: string }[] = [];
+  for (const f of files.values()) for (const d of f.decls) if (d.dbCalls?.length || d.modelCalls?.length || d.sqlCalls?.length) raw.push({ id: ctx.declId(f.absPath, d.local), f, calls: d.dbCalls ?? [], models: d.modelCalls ?? [], sql: d.sqlCalls ?? [], local: d.local });
   if (!raw.length) return;
   const prisma = raw.some((r) => r.calls.some((c) => c.via === "prisma")) ? new Map(prismaTables(ctx.project.rootDir).map((t) => [t.name, t])) : new Map<string, DbTable>();
   const drizzle = drizzleTables(ctx);
   const models = modelTables(ctx);
+  const sql = raw.some((r) => r.sql.length) ? sqlTables(ctx) : new Map<string, DbTable>();
   const used = new Set<string>();
-  for (const { id, f, calls, models: onModels, local } of raw) {
+  for (const { id, f, calls, models: onModels, sql: onTables, local } of raw) {
     const node = nodes[id];
     if (!node) continue;
     const out = calls.flatMap((c) => (c.via === "prisma" ? prismaCall(ctx, f, c, prisma) : drizzleCall(ctx, f, c, drizzle)) ?? []);
     if (models.byClass.size) for (const c of onModels) out.push(...[modelCall(ctx, f, c, models, { f, local })].filter((x) => !!x));
+    out.push(...onTables.flatMap((c) => sqlCall(ctx, f, c, sql) ?? []));
     out.sort((a, b) => a.line - b.line);
     if (!out.length) continue;
     node.dbCalls = out;
@@ -62,7 +65,7 @@ function addDbCalls(ctx: GraphContext) {
     if (!node.apiCalls?.length) delete node.apiCalls;
     if (node.libraryCalls) {
       const roots = new Set([...calls, ...onModels].map((c) => c.root.split(".")[0]!));
-      node.libraryCalls = node.libraryCalls.filter((l) => !/^(drizzle-orm|@prisma\/client|typeorm|@mikro-orm\/\w+)(\/|$)/.test(nodes[l.lib]?.name ?? "") && !(roots.has(l.name.split(".")[0]!) && l.line !== undefined && lines.has(l.line)));
+      node.libraryCalls = node.libraryCalls.filter((l) => !/^(drizzle-orm|@prisma\/client|typeorm|mongoose|sequelize(-typescript)?|kysely|@mikro-orm\/\w+)(\/|$)/.test(nodes[l.lib]?.name ?? "") && !(roots.has(l.name.split(".")[0]!) && l.line !== undefined && lines.has(l.line)));
       if (!node.libraryCalls.length) delete node.libraryCalls;
     }
     for (const c of out) for (const x of [...(c.reads ?? []), ...(c.writes ?? []), ...(c.filters ?? [])]) used.add(x.table);
@@ -70,6 +73,7 @@ function addDbCalls(ctx: GraphContext) {
   // every table of a schema something asks for: the unused ones say as much as the used
   if ([...used].some((t) => t.startsWith("prisma:"))) ctx.tables.push(...prisma.values());
   if ([...used].some((t) => t.startsWith("model:"))) ctx.tables.push(...[...models.byClass.values()].map(({ hidden: _h, eager: _e, keys: _k, ...t }) => t));
+  if ([...used].some((t) => t.startsWith("kysely:"))) ctx.tables.push(...sql.values());
   if ([...used].some((t) => t.startsWith("drizzle:"))) ctx.tables.push(...new Set(drizzle.byConst.values()));
 }
 

@@ -1,0 +1,769 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "tables": [
+  {
+   "id": "model:Post",
+   "name": "Post",
+   "via": "mongoose",
+   "file": "models/post.js",
+   "line": 2,
+   "fields": [
+    {
+     "name": "_id",
+     "type": "ObjectId",
+     "line": 2
+    },
+    {
+     "name": "title",
+     "type": "String",
+     "line": 2
+    },
+    {
+     "name": "author",
+     "type": "ObjectId",
+     "line": 2,
+     "relation": "model:User"
+    }
+   ]
+  },
+  {
+   "id": "model:User",
+   "name": "User",
+   "via": "mongoose",
+   "file": "models/user.js",
+   "line": 2,
+   "fields": [
+    {
+     "name": "_id",
+     "type": "ObjectId",
+     "line": 2
+    },
+    {
+     "name": "name",
+     "type": "String",
+     "line": 3
+    },
+    {
+     "name": "password",
+     "type": "String",
+     "line": 4
+    },
+    {
+     "name": "tags",
+     "type": "String[]",
+     "line": 5
+    },
+    {
+     "name": "createdAt",
+     "type": "Date",
+     "line": 2
+    },
+    {
+     "name": "updatedAt",
+     "type": "Date",
+     "line": 2
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:mongoose": {
+   "id": "ext:mongoose",
+   "kind": "external",
+   "name": "mongoose",
+   "filePath": "mongoose"
+  },
+  "models/index.js": {
+   "id": "models/index.js",
+   "kind": "module",
+   "name": "index.js",
+   "filePath": "models/index.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3tf31ax539do0",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "models/post.js": {
+   "id": "models/post.js",
+   "kind": "module",
+   "name": "post.js",
+   "filePath": "models/post.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1kfm7o50swfb9",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "models/user.js": {
+   "id": "models/user.js",
+   "kind": "module",
+   "name": "user.js",
+   "filePath": "models/user.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "xuqx79m2s9ik",
+   "lines": 8,
+   "moduleType": "client"
+  },
+  "service.js": {
+   "id": "service.js",
+   "kind": "module",
+   "name": "service.js",
+   "filePath": "service.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "26p14ox9rc58w",
+   "lines": 13,
+   "moduleType": "client"
+  },
+  "service.js#add": {
+   "id": "service.js#add",
+   "kind": "function",
+   "name": "add",
+   "filePath": "service.js",
+   "loc": {
+    "line": 6,
+    "col": 7
+   },
+   "endLine": 6,
+   "hash": "1rbagmaz2ndl5",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "add"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "name",
+      "optional": false
+     }
+    ],
+    "returnHash": "dxm1ocqm2mmg"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "create",
+     "table": "model:User",
+     "name": "User",
+     "line": 6,
+     "col": 28,
+     "writes": [
+      {
+       "table": "model:User",
+       "fields": [
+        "name",
+        "password"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#drop": {
+   "id": "service.js#drop",
+   "kind": "function",
+   "name": "drop",
+   "filePath": "service.js",
+   "loc": {
+    "line": 12,
+    "col": 7
+   },
+   "endLine": 12,
+   "hash": "rx1vgkd7k480",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "drop"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3l0s23sa0gnsh"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "deleteMany",
+     "table": "model:Post",
+     "name": "Post",
+     "line": 12,
+     "col": 25,
+     "writes": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "_id",
+        "title",
+        "author"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "title"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#list": {
+   "id": "service.js#list",
+   "kind": "function",
+   "name": "list",
+   "filePath": "service.js",
+   "loc": {
+    "line": 2,
+    "col": 7
+   },
+   "endLine": 2,
+   "hash": "75sugs8yxlsq",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "list"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "q",
+      "optional": false
+     }
+    ],
+    "returnHash": "2dut33xyrxwuq"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "find",
+     "table": "model:Post",
+     "name": "Post",
+     "line": 2,
+     "col": 26,
+     "reads": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "title",
+        "author"
+       ]
+      },
+      {
+       "table": "model:User",
+       "fields": [
+        "name"
+       ],
+       "relation": "author"
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:Post",
+       "fields": [
+        "title",
+        "author"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#one": {
+   "id": "service.js#one",
+   "kind": "function",
+   "name": "one",
+   "filePath": "service.js",
+   "loc": {
+    "line": 3,
+    "col": 7
+   },
+   "endLine": 3,
+   "hash": "19zl7j143amqd",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "one"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     }
+    ],
+    "returnHash": "32mzvx8h47mb8"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "findById",
+     "table": "model:User",
+     "name": "User",
+     "line": 3,
+     "col": 26,
+     "reads": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id",
+        "name",
+        "createdAt",
+        "updatedAt"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#rename": {
+   "id": "service.js#rename",
+   "kind": "function",
+   "name": "rename",
+   "filePath": "service.js",
+   "loc": {
+    "line": 5,
+    "col": 7
+   },
+   "endLine": 5,
+   "hash": "u3r8zhuumuwx",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "rename"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     },
+     {
+      "name": "name",
+      "optional": false
+     }
+    ],
+    "returnHash": "16u728gu36n2k"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "findByIdAndUpdate",
+     "table": "model:User",
+     "name": "User",
+     "line": 5,
+     "col": 35,
+     "reads": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id",
+        "name",
+        "tags",
+        "createdAt",
+        "updatedAt"
+       ],
+       "all": true
+      }
+     ],
+     "writes": [
+      {
+       "table": "model:User",
+       "fields": [
+        "name",
+        "tags"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#secret": {
+   "id": "service.js#secret",
+   "kind": "function",
+   "name": "secret",
+   "filePath": "service.js",
+   "loc": {
+    "line": 4,
+    "col": 7
+   },
+   "endLine": 4,
+   "hash": "25d75kzwq8wix",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "secret"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     }
+    ],
+    "returnHash": "3quxlxq118sae"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "findOne",
+     "table": "model:User",
+     "name": "User",
+     "line": 4,
+     "col": 29,
+     "reads": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id",
+        "name",
+        "tags",
+        "createdAt",
+        "updatedAt",
+        "password"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:User",
+       "fields": [
+        "name"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "service.js#touch": {
+   "id": "service.js#touch",
+   "kind": "function",
+   "name": "touch",
+   "filePath": "service.js",
+   "loc": {
+    "line": 7,
+    "col": 16
+   },
+   "endLine": 11,
+   "hash": "3aekfdcx11o4o",
+   "moduleId": "service.js",
+   "exported": true,
+   "exportNames": [
+    "touch"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "mongoose",
+     "op": "findById",
+     "table": "model:User",
+     "name": "User",
+     "line": 8,
+     "col": 27,
+     "reads": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id",
+        "name",
+        "tags",
+        "createdAt",
+        "updatedAt"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:User",
+       "fields": [
+        "_id"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "mongoose",
+     "op": "save",
+     "table": "model:User",
+     "name": "User",
+     "line": 10,
+     "col": 14,
+     "writes": [
+      {
+       "table": "model:User",
+       "fields": [
+        "name"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "edges": [
+  {
+   "from": "models/index.js",
+   "to": "models/user.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as require(./user)"
+   ]
+  },
+  {
+   "from": "models/index.js",
+   "to": "models/post.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as require(./post)"
+   ]
+  },
+  {
+   "from": "models/post.js",
+   "to": "ext:mongoose",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Schema",
+    "model"
+   ]
+  },
+  {
+   "from": "models/user.js",
+   "to": "ext:mongoose",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as mongoose"
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "models/index.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Post",
+    "User"
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#list",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#one",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#secret",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#rename",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#add",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#touch",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#drop",
+   "kind": "invokes"
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#list",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#list",
+   "to": "models/post.js",
+   "kind": "invokes",
+   "line": 2,
+   "col": 21,
+   "calls": [
+    {
+     "line": 2,
+     "col": 21
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#one",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#one",
+   "to": "models/user.js",
+   "kind": "invokes",
+   "line": 3,
+   "col": 21,
+   "calls": [
+    {
+     "line": 3,
+     "col": 21
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#secret",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#secret",
+   "to": "models/user.js",
+   "kind": "invokes",
+   "line": 4,
+   "col": 24,
+   "calls": [
+    {
+     "line": 4,
+     "col": 24
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#rename",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#rename",
+   "to": "models/user.js",
+   "kind": "invokes",
+   "line": 5,
+   "col": 30,
+   "calls": [
+    {
+     "line": 5,
+     "col": 30
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#add",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#add",
+   "to": "models/user.js",
+   "kind": "invokes",
+   "line": 6,
+   "col": 23,
+   "calls": [
+    {
+     "line": 6,
+     "col": 23
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#touch",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#touch",
+   "to": "models/user.js",
+   "kind": "invokes",
+   "line": 8,
+   "col": 22,
+   "calls": [
+    {
+     "line": 8,
+     "col": 22
+    }
+   ]
+  },
+  {
+   "from": "service.js",
+   "to": "service.js#drop",
+   "kind": "declares"
+  },
+  {
+   "from": "service.js#drop",
+   "to": "models/post.js",
+   "kind": "invokes",
+   "line": 12,
+   "col": 20,
+   "calls": [
+    {
+     "line": 12,
+     "col": 20
+    }
+   ]
+  }
+ ]
+}

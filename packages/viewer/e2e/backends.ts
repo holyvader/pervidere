@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
-import { API, BILLING, WEB } from "./backendsFixture.ts";
+import { API, BILLING, SEARCH, WEB } from "./backendsFixture.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5634);
@@ -30,6 +30,7 @@ const put = (name: string, files: Record<string, string>, remote: string) => {
 const web = put("shop-web", WEB, "git@github.com:acme/shop-web.git");
 const api = put("shop-api", API, "https://github.com/acme/shop-api.git");
 const billing = put("billing-api", BILLING, "git@github.com:acme/billing-api.git");
+put("search", SEARCH, "git@github.com:acme/search.git");
 const snapshots = join(tmp, "snapshots");
 mkdirSync(snapshots, { recursive: true });
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), web, "--no-types", "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
@@ -75,6 +76,8 @@ async function menuOf(target: Locator, how: "mouse" | "keyboard" = "mouse"): Pro
     await page.keyboard.press("Shift+F10");
   }
   await menu.waitFor({ state: "visible", timeout: 3000 });
+  // (it takes the keyboard a moment later: an Escape before that closes what is under it)
+  await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"), null, { timeout: 3000 });
   return (await menu.locator("[role=menuitem]").allInnerTexts()).map((t) => t.trim().split("\n")[0]!.trim());
 }
 
@@ -221,6 +224,36 @@ try {
   await pick.click();
   await page.locator('[data-endpoint="GET /v2/orders/:id"]').first().waitFor({ timeout: 8000 });
   check(readFileSync(join(web, ".pervidere/backends.json"), "utf8").includes('"GET /v2/orders/:id"'), "the pick is kept in the project's file");
+  // a server in Python: from its OpenAPI file
+  const similar = row("GET {SEARCH}/similar/{slug}");
+  await similar.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: /Say which backend/ }).click();
+  await dialog.locator("[data-backend-form]").waitFor();
+  await dialog.getByLabel("Repository", { exact: false }).first().fill("git@github.com:acme/search.git");
+  await dialog.getByRole("button", { name: "Choose folder…" }).click();
+  await dialog.locator("[data-clone-chooser]").getByRole("button", { name: /^search/ }).click();
+  await dialog.locator("[data-clone-chooser]").getByText(/\/search$/).first().waitFor();
+  await dialog.getByRole("button", { name: "Use this folder" }).click();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.locator('[data-backend-row="search"]').waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await similar.getByText("→ search").waitFor({ timeout: 5000 });
+  await similar.click();
+  const author = page.locator('[data-field="author"]').first();
+  await author.waitFor({ timeout: 15000 });
+  check(/openapi\.yaml/.test(await text(page.locator('[data-endpoint="GET /similar/:slug"]').first())) && /score ?: number/.test(await text(page.locator('[data-field="score"]').first())), "a server in Python: its endpoint and the fields it answers with, from OpenAPI", await text(page.locator('[data-field="score"]').first()));
+  await author.click();
+  await page.locator('[data-field="name"]').first().waitFor({ timeout: 3000 });
+  const fieldMenu = await menuOf(author, "keyboard");
+  check(has(fieldMenu, ["Hide its fields", "Copy with its fields", "Ask Claude"]), "a field's menu (⇧F10)", fieldMenu);
+  await page.keyboard.press("Escape");
+  await shot("backends-openapi");
+  await page.locator('[data-endpoint="GET /similar/:slug"]').first().click();
+  await page.locator('[data-backend-code="docs/openapi.yaml"] .cm-activeLine', { hasText: "get:" }).waitFor({ timeout: 8000 });
+  ok("the OpenAPI file opens at the endpoint");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
   // the page's Endpoints section
   const section = page.getByRole("region", { name: "Endpoints" });
   const route = page.locator('[data-xsection="routes"] [role=treeitem]', { hasText: ":slug" }).last();

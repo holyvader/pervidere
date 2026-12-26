@@ -6,7 +6,7 @@ import type { Backend } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { restAfter, startsOf } from "../../graph/backendMatch.ts";
 import { fetchSource } from "../../lib/api.ts";
-import { type BackendCode, checkFolder, cloneBackend, closeBackends, folderOf, loadBackends, openBackendCode, readBackend, repoIdOf, saveBackends, setFolder, useBackends } from "../../lib/backends.ts";
+import { type BackendCode, checkFolder, cloneBackend, closeBackends, folderOf, loadBackends, openBackendCode, readBackend, readDirOf, repoIdOf, saveBackends, setFolder, useBackends } from "../../lib/backends.ts";
 import { folderNameOf } from "../../lib/cloneRepo.ts";
 import { type CodeHooks, codeExtensions, offsetOf } from "../../lib/codeMirror.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
@@ -176,6 +176,7 @@ function BackendForm({ root, backend, answers, choose, onBack }: { root: string;
   const [name, setName] = useState(backend?.name ?? "");
   const [named, setNamed] = useState(!!backend);
   const [folder, setFolderIn] = useState(backend?.folder ?? "");
+  const [openapi, setOpenapi] = useState(backend?.openapi ?? "");
   const [branch, setBranch] = useState(backend?.branch ?? "");
   const known = useBackends((s) => (backend ? folderOf(root, backend, s) : undefined));
   const [dir, setDir] = useState<string>();
@@ -196,6 +197,8 @@ function BackendForm({ root, backend, answers, choose, onBack }: { root: string;
   else delete next.branch;
   if (folder.trim()) next.folder = folder.trim();
   else delete next.folder;
+  if (openapi.trim()) next.openapi = openapi.trim();
+  else delete next.openapi;
   const ready = !!next.name && !!next.git && !!chosen.length;
   const save = async () => {
     if (!ready || busy) return;
@@ -213,7 +216,7 @@ function BackendForm({ root, backend, answers, choose, onBack }: { root: string;
       if (error) return setProblem(error);
       if (top) setFolder(next, top);
       const at = top ?? folderOf(root, next);
-      if (at && useBackends.getState().repos[at]) void readBackend(at, next, true);
+      if (at && useBackends.getState().repos[readDirOf(at, next)]) void readBackend(at, next, true);
       onBack();
     } catch (e) {
       setProblem((e as Error).message);
@@ -254,6 +257,9 @@ function BackendForm({ root, backend, answers, choose, onBack }: { root: string;
           </FormField>
         </Box>
       </Flex>
+      <FormField label="OpenAPI file" hint="Only for a server in another language than JavaScript or TypeScript: its endpoints and fields come from this file. openapi.json, swagger.yaml and the like are found without it">
+        <Input size="sm" fontFamily="mono" value={openapi} onChange={(e) => setOpenapi(e.target.value)} placeholder="docs/openapi.yaml" />
+      </FormField>
       <FormField label="Answers addresses that start with" hint="Several with commas between them" required>
         <Input size="sm" fontFamily="mono" value={chosen.length > 1 || says.includes("\n") ? says.replaceAll("\n", ", ") : says} onChange={(e) => setSays(e.target.value)} placeholder="{API_URL}, https://api.shop.pl, /api" />
       </FormField>

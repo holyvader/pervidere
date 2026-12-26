@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
-import type { ApiCall, Backend, BackendCaller, DbCall, GraphNode } from "@pervidere/schema";
+import type { ApiCall, ApiField, Backend, BackendCaller, DbCall, GraphNode } from "@pervidere/schema";
 import { type EndpointRef, endpointKey, requestKey } from "../../graph/backendMatch.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
@@ -158,3 +158,9 @@ export const outsideCallEntries = (c: BackendCaller, name: string, request: stri
 /** An endpoint the comparison's changes reach. */
 export const reachedEntries = (name: string, open: boolean, toggle: () => void): MenuEntry[] =>
   groups([item("toggle", open ? "Hide who asks it" : "Show who asks it", toggle)], [item("copy", "Copy the endpoint", () => copyText(name, "the endpoint"), { icon: <IconCopy size={I} /> })], [item("ask", "Ask Claude about it", () => askClaudeAbout(`${name}, which these changes reach`), { icon: <IconAgent size={I} /> })]);
+/** A field of what an endpoint takes or answers, from its OpenAPI file. */
+export function fieldEntries(f: ApiField, fold?: { open: boolean; toggle: () => void }): MenuEntry[] {
+  const lines = (x: ApiField, d: number): string[] => [`${"  ".repeat(d)}${x.name}${x.optional ? "?" : ""}${x.type ? `: ${x.type}` : ""}`, ...(x.fields ?? []).flatMap((y) => lines(y, d + 1))];
+  const all = lines(f, 0).join("\n");
+  return groups(fold && [item("toggle", fold.open ? "Hide its fields" : "Show its fields", fold.toggle)], [item("copy", f.fields?.length ? "Copy with its fields" : "Copy the field", () => copyText(all, "the fields"), { icon: <IconCopy size={I} /> })], [item("ask", "Ask Claude about it", () => askClaudeAbout(all), { icon: <IconAgent size={I} /> })]);
+}

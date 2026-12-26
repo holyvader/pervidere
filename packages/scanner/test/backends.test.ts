@@ -26,7 +26,7 @@ beforeAll(() => {
   web = repo("web");
   api = repo("api", "https://github.com/Acme/shop-api");
   mkdirSync(join(api, "apps/api"), { recursive: true });
-  ctx = { roots: () => [web, api], knownRoot: (d) => d === web, read: async (d) => (read.push(d), { rootDir: d } as Snapshot) };
+  ctx = { roots: () => [web, api], knownRoot: (d) => d === web, read: async (d) => (read.push(d), { rootDir: d, nodes: {}, edges: [] } as unknown as Snapshot) };
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const save = (backends: unknown, more = {}) => backendsRequest("/save", "POST", new URLSearchParams(), "application/json", { path: web, backends, ...more }, ctx);
@@ -83,7 +83,7 @@ describe("the backends file", () => {
   test("a list changed meanwhile isn't written over; entries are checked", async () => {
     await save([shop]);
     expect((await save([], { was: [] })).status).toBe(409);
-    for (const bad of [{ ...shop, answers: [] }, { ...shop, folder: "../x" }, { ...shop, folder: "/etc" }, { ...shop, git: "--upload-pack=x" }, { ...shop, name: "" }]) expect((await save([bad])).status).toBe(400);
+    for (const bad of [{ ...shop, answers: [] }, { ...shop, folder: "../x" }, { ...shop, folder: "/etc" }, { ...shop, openapi: "https://x.pl/openapi.json" }, { ...shop, openapi: "../o.json" }, { ...shop, git: "--upload-pack=x" }, { ...shop, name: "" }]) expect((await save([bad])).status).toBe(400);
     expect((await save([shop, shop])).status).toBe(400);
   });
   test("BFILE-5 a folder counts only as a copy of that repository", async () => {

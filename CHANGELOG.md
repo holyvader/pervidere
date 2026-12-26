@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.54
-- New: database fields for Mongoose, Sequelize and Kysely
+- New: database fields for Mongoose, Sequelize and Kysely (#196)
   Schemas and models are tables: the Call tree shows the fields each query reads, writes and looks up by, as with Prisma, Drizzle and TypeORM.
   Included models, populated references, aliases and joins count; a changed document's save says what was changed.
 

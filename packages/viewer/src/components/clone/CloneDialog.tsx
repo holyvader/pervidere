@@ -314,7 +314,7 @@ function CloneDialogBody() {
 }
 
 /** The folder picker's listing (GET /api/fs, as Open folder uses) in the dialog: folders only, then "Use this folder". */
-function FolderChooser({ start, onPick, onClose }: { start: string; onPick: (dir: string) => void; onClose: () => void }) {
+export function FolderChooser({ start, onPick, onClose, use = "Clone into this folder" }: { start: string; onPick: (dir: string) => void; onClose: () => void; use?: string }) {
   const [listing, setListing] = useState<FsListing>();
   const [err, setErr] = useState<string>();
   const go = (dir?: string) =>
@@ -332,7 +332,7 @@ function FolderChooser({ start, onPick, onClose }: { start: string; onPick: (dir
       e,
       [
         { type: "item", value: "open", label: "Open", onSelect: () => void go(dir) },
-        { type: "item", value: "use", label: "Clone into this folder", onSelect: () => onPick(dir) },
+        { type: "item", value: "use", label: use, onSelect: () => onPick(dir) },
       ],
       tilde(dir),
     );

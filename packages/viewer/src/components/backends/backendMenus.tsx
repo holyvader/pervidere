@@ -1,0 +1,142 @@
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
+import type { ApiCall, Backend, DbCall, GraphNode } from "@pervidere/schema";
+import { type EndpointRef, endpointKey, requestKey } from "../../graph/backendMatch.ts";
+import { callWords } from "../../graph/dbUse.ts";
+import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
+import { read } from "../../lib/projects.ts";
+import { useExplorer } from "../../store.ts";
+import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { askClaudeAbout } from "../menus/textMenu.tsx";
+import type { Answer, At } from "./useAnswer.ts";
+
+/*
+ * Right-click menus of what leads into a backend's repository, in the standing order: navigate · the place's own ·
+ * copy · Ask Claude · destructive last. Pure builders: tested in test/backends.test.ts.
+ */
+
+const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect: later(onSelect), ...extra });
+
+export const openAsProject = (dir: string) => void read(dir, {});
+const at = (file: string, line?: number) => `${file.split("/").pop()}${line ? `:${line}` : ""}`;
+
+/** Opens a place where a row is: the project's in Code, a backend's read-only. */
+export function openPlace(where: At, file: string | undefined, line?: number) {
+  const n = file ? where.snapshot.nodes[file] : undefined;
+  if (!n) return;
+  const hop = where.chain.at(-1);
+  if (hop) openBackendCode({ root: where.snapshot.rootDir, name: hop.name, ...(hop.branch ? { branch: hop.branch } : {}), file: n.filePath, ...(line ? { line } : {}) });
+  else useExplorer.getState().showCode(n.id, line);
+}
+
+/** Keeps which endpoint answers a request in the project's file. */
+export async function pickEndpoint(root: string, a: Answer, method: string, e: EndpointRef | undefined): Promise<void> {
+  const error = await saveBackends(root, (list) =>
+    list.map((b) => {
+      if (b.name !== a.backend.name) return b;
+      const { picks = {}, ...rest } = b;
+      const { [requestKey(method, a.address)]: _old, ...others } = picks;
+      const next = e ? { ...others, [requestKey(method, a.address)]: endpointKey(e) } : others;
+      return { ...rest, ...(Object.keys(next).length ? { picks: next } : {}) };
+    }),
+  );
+  if (error) useExplorer.getState().notify(error);
+}
+
+/** A request: Open the call · what its backend offers · Copy ▸ · Ask Claude. */
+export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, address: string, owner: string): MenuEntry[] {
+  const own = !where.chain.length;
+  const text = `${call.method} ${address}`;
+  const n = where.snapshot.nodes[owner];
+  return groups(
+    [item("open", "Open the call", () => openPlace(where, owner, call.line), { icon: <IconFile size={I} />, ...(n ? { hint: at(n.filePath, call.line) } : {}) })],
+    a
+      ? [
+          ...(a.dir ? [item("as-project", `Open ${a.backend.name} as a project`, () => openAsProject(readDirOf(a.dir!, a.backend)), { icon: <IconFolderOpen size={I} /> }), item("again", `Read ${a.backend.name} again`, () => void readBackend(a.dir!, a.backend, true), { icon: <IconRescan size={I} /> })] : [item("clone", `Clone ${a.backend.name}…`, () => cloneBackend(a.backend), { icon: <IconDownload size={I} /> })]),
+          ...(own && a.match?.kind === "one" && a.match.picked ? [item("unpick", "Forget the endpoint picked for it", () => void pickEndpoint(where.root, a, call.method, undefined))] : []),
+          ...(own ? [item("edit", "Change this backend…", () => openBackends(where.root, { edit: a.backend.name }), { icon: <IconEdit size={I} /> })] : []),
+        ]
+      : own
+        ? [item("add", "Say which backend answers it…", () => openBackends(where.root, { add: { answers: address } }), { icon: <IconServer size={I} /> })]
+        : [],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [item("copy-address", "Address", () => copyText(address, "the address")), item("copy-request", "Method and address", () => copyText(text, "the request"))],
+      },
+    ],
+    [item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** A function of a backend, or its endpoint: Open the code, read-only · Copy ▸ · Ask Claude. */
+export function backendNodeEntries(where: At, n: GraphNode, name: string, line?: number, call?: { from: string; line: number }): MenuEntry[] {
+  const hop = where.chain.at(-1)!;
+  const place = `${n.filePath}${line ? `:${line}` : ""}`;
+  const from = call ? where.snapshot.nodes[call.from] : undefined;
+  return groups(
+    [
+      item("open", "Open its code, read-only", () => openPlace(where, n.id, line), { icon: <IconFile size={I} />, hint: at(n.filePath, line) }),
+      ...(from ? [item("open-call", "Open the call, read-only", () => openPlace(where, from.id, call!.line), { hint: at(from.filePath, call!.line) })] : []),
+    ],
+    [item("as-project", `Open ${hop.name} as a project`, () => openAsProject(hop.dir), { icon: <IconFolderOpen size={I} /> })],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy-name", "Name", () => copyText(name, "the name")), item("copy-path", "Path in the repository", () => copyText(place, "the path"))] }],
+    [item("ask", "Ask Claude about it", () => askClaudeAbout(`${name} in ${hop.name}${hop.branch ? ` (${hop.branch})` : ""}, ${hop.dir}: ${place}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** A backend's call to its database. */
+export function backendDbEntries(where: At, call: DbCall, owner: string): MenuEntry[] {
+  const hop = where.chain.at(-1)!;
+  const n = where.snapshot.nodes[owner];
+  const words = `${call.name}.${call.op}: ${callWords(call)}`;
+  return groups(
+    [item("open", "Open the call, read-only", () => openPlace(where, owner, call.line), { icon: <IconFile size={I} />, ...(n ? { hint: at(n.filePath, call.line) } : {}) })],
+    [item("copy", "Copy what it does", () => copyText(words, "what the call does"), { icon: <IconCopy size={I} /> })],
+    [item("ask", "Ask Claude about this call", () => askClaudeAbout(`${hop.name}, ${n?.filePath ?? owner}:${call.line}\n${words}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** An endpoint that could be the one: Use it · Copy. */
+export const candidateEntries = (e: EndpointRef, use: (() => void) | undefined): MenuEntry[] =>
+  groups(use && [item("use", "This one answers it", use)], [item("copy", "Copy the endpoint", () => copyText(endpointKey(e), "the endpoint"), { icon: <IconCopy size={I} /> })]);
+
+/** A backend's row in the dialog. */
+export function backendEntries(b: Backend, dir: string | undefined, branch: string | undefined, act: { edit: () => void; remove: () => void; choose: () => void; clone: () => void; forget?: () => void }): MenuEntry[] {
+  return groups(
+    dir ? [item("as-project", "Open as a project", () => (closeBackends(), openAsProject(readDirOf(dir, b))), { icon: <IconFolderOpen size={I} /> })] : [],
+    [
+      item("edit", "Change…", act.edit, { icon: <IconEdit size={I} /> }),
+      ...(dir ? [] : [item("clone", "Clone…", act.clone, { icon: <IconDownload size={I} /> })]),
+      item("choose", dir ? "Use another folder…" : "Choose its folder…", act.choose, { icon: <IconFolderOpen size={I} /> }),
+      ...(act.forget ? [item("forget", "Forget its folder", act.forget)] : []),
+    ],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [
+          item("copy-git", "Repository address", () => copyText(b.git, "the address")),
+          ...(dir ? [item("copy-dir", "Folder", () => copyText(dir, "the folder"))] : []),
+          ...(branch ? [item("copy-branch", "Branch", () => copyText(branch, "the branch"), { icon: <IconBranch size={I} /> })] : []),
+        ],
+      },
+    ],
+    [item("ask", "Ask Claude about this backend", () => askClaudeAbout(`The backend ${b.name} (${repoIdOf(b.git)}) answers ${b.answers.join(", ")}${dir ? `; its copy is in ${dir}` : ""}`), { icon: <IconAgent size={I} /> })],
+    [item("remove", "Remove from this project…", act.remove, { icon: <IconTrash size={I} /> })],
+  );
+}
+
+/** The dialog's own area, and the code dialog's. */
+export const dialogEntries = (add: () => void, again: () => void): MenuEntry[] => groups([item("add", "Add a backend…", add, { icon: <IconPlus size={I} /> }), item("again", "Read the list again", again, { icon: <IconRescan size={I} /> })]);
+export const backendCodeEntries = (selected: string, place: string, dir: string, name: string): MenuEntry[] =>
+  groups(
+    [item("as-project", `Open ${name} as a project`, () => openAsProject(dir), { icon: <IconOpen size={I} /> })],
+    [...(selected ? [item("copy-sel", "Copy", () => copyText(selected, "the selection"), { icon: <IconCopy size={I} /> })] : []), item("copy-path", "Copy the path", () => copyText(place, "the path"))],
+    [item("ask", selected ? "Ask Claude about selection" : "Ask Claude about this file", () => askClaudeAbout(selected ? `${name}, ${place}\n${selected}` : `${name}: ${dir}/${place}`), { icon: <IconAgent size={I} /> })],
+  );

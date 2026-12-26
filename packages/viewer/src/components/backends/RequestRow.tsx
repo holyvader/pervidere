@@ -1,0 +1,292 @@
+import type { ApiCall } from "@pervidere/schema";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
+import { type CallRow, callTree } from "../../graph/callTree.ts";
+import { callWords } from "../../graph/dbUse.ts";
+import { runsFor } from "../../graph/served.ts";
+import { cloneBackend, openBackends, readBackend, readDirOf } from "../../lib/backends.ts";
+import { displayName } from "../../lib/displayName.ts";
+import { openMenu } from "../../lib/menuHost.ts";
+import { CallName, CallSignature, CloseBrace, IndentGuides, signatureText, Tok } from "../views/callParts.tsx";
+import { backendDbEntries, backendNodeEntries, candidateEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
+import { type Answer, type At, type Hop, useAnswer } from "./useAnswer.ts";
+import "./backends.css";
+
+/*
+ * A request in the call tree. When the project says which repository answers it, it unfolds there: the endpoint,
+ * what it calls, the tables and fields it reads and writes. The repository is read when the first request into it
+ * unfolds. Its code opens read-only.
+ */
+
+/** Levels of a backend open at first, under its endpoint. */
+const OPEN_DEPTH = 2;
+
+/** The gutter's line number: opens that line. */
+function LineNo({ at, from, line }: { at: At; from?: string; line?: number }) {
+  const n = from ? at.snapshot.nodes[from] : undefined;
+  if (!n || !line) return <span className="pv-calls__ln" />;
+  return (
+    <button type="button" className="pv-calls__ln" title={`${n.filePath}:${line} — open the code here${at.chain.length ? ", read-only" : ""}`} aria-label={`Open ${n.filePath} at line ${line}`} onClick={(e) => (e.stopPropagation(), openPlace(at, n.id, line))}>
+      {line}
+    </button>
+  );
+}
+
+const Fold = ({ open, toggle }: { open?: boolean; toggle?: () => void }) => (
+  <span
+    className="pv-calls__fold"
+    aria-hidden
+    data-open={open}
+    onClick={(e) => {
+      if (!toggle) return;
+      e.stopPropagation();
+      toggle();
+    }}
+  />
+);
+
+function foldKeys(e: KeyboardEvent, open: boolean, toggle: (() => void) | undefined, act?: () => void) {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    (act ?? toggle)?.();
+  } else if (toggle && ((e.key === "ArrowRight" && !open) || (e.key === "ArrowLeft" && open))) {
+    e.preventDefault();
+    toggle();
+  }
+}
+
+export function RequestRow({ at, call, path, owner, level, indent, number }: { at: At; call: ApiCall; path?: string; owner: string; level: number; indent: number; number?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const a = useAnswer(at, call, path, open);
+  const toggle = () => setOpen(!open);
+  const shown = path ?? call.path;
+  const by = call.via === "fetch" ? "fetch" : `${call.client ?? call.via}${call.via === "trpc" ? " · tRPC" : ""}`;
+  return (
+    <>
+      <div
+        role="treeitem"
+        aria-level={level}
+        aria-expanded={a ? open : undefined}
+        aria-label={`${call.method} ${shown}${a ? `, answered by ${a.backend.name}` : ""}`}
+        tabIndex={0}
+        data-menu=""
+        data-request={`${call.method} ${shown}`}
+        className="pv-rtree__row pv-calls__row"
+        title={a ? `${a.address}\nAnswered by ${a.backend.name}: ${open ? "hide" : "show"} what happens there` : `${call.base ? `${call.base} + ${shown}\n` : ""}A request to a server. Right-click to say which repository answers it`}
+        onClick={a ? toggle : undefined}
+        onKeyDown={(e) => foldKeys(e, open, a && toggle)}
+        onContextMenu={(e) => openMenu(e, requestEntries(at, call, a, a?.address ?? shown, owner), `${call.method} ${shown}`)}
+      >
+        {number ?? <LineNo at={at} from={owner} line={call.line} />}
+        <Fold open={a ? open : undefined} toggle={a && toggle} />
+        <span className="pv-calls__src">
+          <IndentGuides depth={indent} />
+          <Tok k="kw">{`${call.method} `}</Tok>
+          <Tok k="str">{`'${shown}'`}</Tok>
+          <Tok k="punct">{a && open ? " {" : ";"}</Tok>
+          {a && (
+            <span className="pv-backend__repo" data-missing={a.dir ? undefined : ""}>
+              → {a.backend.name}
+            </span>
+          )}
+          <Tok k="cmt">{`  // ${by}${a ? "" : " · API, ends here"}`}</Tok>
+        </span>
+      </div>
+      {a && open && (
+        <>
+          <Answered at={at} call={call} a={a} level={level + 1} indent={indent + 1} />
+          <CloseBrace indent={indent} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** A sentence in the tree, with what can be done about it. */
+function Says({ indent, children, tone }: { indent: number; children: ReactNode; tone?: "bad" }) {
+  return (
+    <div className="pv-calls__row" role="presentation">
+      <span className="pv-calls__ln" />
+      <span className="pv-calls__fold" />
+      <span className="pv-calls__src">
+        <IndentGuides depth={indent} />
+        <span className="pv-backend__says" data-tone={tone}>
+          {children}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+export const hopOf = (a: Answer, endpoint: string): Hop => ({ name: a.backend.name, dir: readDirOf(a.dir!, a.backend), ...(a.repo?.branch ? { branch: a.repo.branch } : {}), endpoint });
+
+/** Why there's no endpoint to show, with what helps; undefined: there is one. */
+export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { text: ReactNode; tone?: "bad" } | undefined {
+  const { name } = a.backend;
+  const own = !at.chain.length;
+  const act = (label: string, run: () => void) => (
+    <button type="button" className="pv-backend__act" onClick={(e) => (e.stopPropagation(), run())}>
+      {label}
+    </button>
+  );
+  if (!a.dir)
+    return {
+      text: (
+        <>
+          {name} isn't on this computer. {act("Clone it…", () => cloneBackend(a.backend))} {own && act("Choose its folder…", () => openBackends(at.root, { edit: name }))}
+        </>
+      ),
+    };
+  if (a.repo?.state === "failed")
+    return {
+      tone: "bad",
+      text: (
+        <>
+          {name} couldn't be read: {a.repo.error} {act("Try again", () => void readBackend(a.dir!, a.backend, true))} {own && act("Change this backend…", () => openBackends(at.root, { edit: name }))}
+        </>
+      ),
+    };
+  if (!a.match) return { text: `Reading ${name}…` };
+  const where = `${name}${a.repo?.branch ? ` on ${a.repo.branch}` : ""}`;
+  if (a.match.kind === "none")
+    return {
+      text: (
+        <>
+          No endpoint of {where} answers {call.method} {a.rest || "/"}. {act("Read it again", () => void readBackend(a.dir!, a.backend, true))}
+        </>
+      ),
+    };
+  if (a.match.kind === "several")
+    return {
+      text: (
+        <>
+          It can't be told which endpoint of {where} answers. {own ? "Pick it, and the choice is kept in the project:" : "It could be:"}
+          {a.match.endpoints.slice(0, 12).map((e: EndpointRef) => {
+            const use = own ? () => void pickEndpoint(at.root, a, call.method, e) : undefined;
+            return (
+              <button key={endpointKey(e)} type="button" className="pv-backend__act" data-mono="" data-menu="" disabled={!use} onClick={(x) => (x.stopPropagation(), use?.())} onContextMenu={(x) => openMenu(x, candidateEntries(e, use), endpointKey(e))}>
+                {endpointKey(e)}
+              </button>
+            );
+          })}
+          {a.match.endpoints.length > 12 && ` and ${a.match.endpoints.length - 12} more`}
+        </>
+      ),
+    };
+  return undefined;
+}
+
+function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: Answer; level: number; indent: number }) {
+  const says = answerSays(at, call, a);
+  if (says || a.match?.kind !== "one") return <Says indent={indent} tone={says?.tone}>{says?.text}</Says>;
+  const { endpoint } = a.match;
+  const s = a.repo!.snapshot!;
+  const n = s.nodes[endpoint.id]!;
+  const hop = hopOf(a, endpoint.id);
+  // it comes back to where it's been: shown once
+  const again = at.chain.some((h) => h.dir === hop.dir && h.endpoint === hop.endpoint);
+  const inside: At = { root: s.rootDir, snapshot: s, index: a.repo!.index!, chain: [...at.chain, hop] };
+  const file = n.loc ? n : n.route!.files.route ? s.nodes[n.route!.files.route] : n;
+  const line = n.loc?.line;
+  const name = endpointKey(endpoint);
+  const runs = again ? [] : runsFor(s, n);
+  return (
+    <>
+      <div
+        role="treeitem"
+        aria-level={level}
+        tabIndex={0}
+        data-menu=""
+        data-endpoint={name}
+        className="pv-rtree__row pv-calls__row"
+        title={`${hop.name}, ${file?.filePath ?? n.filePath} — open its code, read-only`}
+        onClick={() => openPlace(inside, file?.id, line)}
+        onKeyDown={(e) => foldKeys(e, false, undefined, () => openPlace(inside, file?.id, line))}
+        onContextMenu={(e) => openMenu(e, backendNodeEntries(inside, file ?? n, name, line), name)}
+      >
+        <LineNo at={inside} from={file?.id} line={line} />
+        <Fold />
+        <span className="pv-calls__src">
+          <IndentGuides depth={indent} />
+          <Tok k="kw">{`${endpoint.method} `}</Tok>
+          <Tok k="str">{endpoint.url}</Tok>
+          <Tok k="cmt">{`  // ${hop.name}${hop.branch ? ` · ${hop.branch}` : ""} · ${(file ?? n).filePath.split("/").pop()}`}</Tok>
+        </span>
+      </div>
+      {again && <Says indent={indent}>It's the endpoint above again: the requests go round in a circle.</Says>}
+      {!again && !runs.length && <Says indent={indent}>Its handler isn't {hop.name}'s own code.</Says>}
+      {runs.map((x, i) => {
+        const to = s.nodes[x.id];
+        const at0 = (x.member && to?.functions?.find((f) => f.name === x.member)?.loc.line) || to?.loc?.line;
+        const row: CallRow = { kind: "el", id: x.id, via: "call", kids: callTree(s, inside.index, x.id, x.member).rows, ...(x.member ? { member: x.member } : {}), ...(at0 ? { site: { from: x.id, line: at0 } } : {}) };
+        return to ? <BackendRow key={i} at={inside} row={row} level={level} indent={indent} depth={0} /> : null;
+      })}
+    </>
+  );
+}
+
+/** A row of a backend's call tree, and what's under it. */
+function BackendRow({ at, row, level, indent, depth }: { at: At; row: CallRow; level: number; indent: number; depth: number }) {
+  const [open, setOpen] = useState(depth < OPEN_DEPTH);
+  const s = at.snapshot;
+  if (row.kind === "api") return <RequestRow at={at} call={row.call} path={row.path} owner={row.owner} level={level} indent={indent} />;
+  if (row.kind === "db")
+    return (
+      <div role="treeitem" aria-level={level} tabIndex={0} data-menu="" className="pv-rtree__row pv-calls__row" title={`A call to the database\n${row.call.name}.${row.call.op}: ${callWords(row.call)}`} onClick={() => openPlace(at, row.owner, row.call.line)} onKeyDown={(e) => foldKeys(e, false, undefined, () => openPlace(at, row.owner, row.call.line))} onContextMenu={(e) => openMenu(e, backendDbEntries(at, row.call, row.owner), `${row.call.name}.${row.call.op}`)}>
+        <LineNo at={at} from={row.owner} line={row.call.line} />
+        <Fold />
+        <span className="pv-calls__src">
+          <IndentGuides depth={indent} />
+          <Tok k="type">{row.call.name}</Tok>
+          <Tok k="punct">.</Tok>
+          <Tok k="fn">{row.call.op}</Tok>
+          <Tok k="punct">();</Tok>
+          <Tok k="cmt">{`  // ${callWords(row.call)}`}</Tok>
+        </span>
+      </div>
+    );
+  // (a library's call, a context: the backend's own code is what's asked about)
+  if (row.kind !== "el") return null;
+  const n = s.nodes[row.id];
+  if (!n) return null;
+  const kids = row.kids.filter((k) => k.kind === "el" || k.kind === "api" || k.kind === "db");
+  const toggle = kids.length ? () => setOpen(!open) : undefined;
+  const name = row.member ? `${displayName(n)}.${row.member}` : displayName(n);
+  const line = (row.member && n.functions?.find((f) => f.name === row.member)?.loc.line) || n.loc?.line;
+  const go = () => openPlace(at, n.id, line);
+  return (
+    <>
+      <div
+        role="treeitem"
+        aria-level={level}
+        aria-expanded={toggle ? open : undefined}
+        tabIndex={0}
+        data-menu=""
+        className="pv-rtree__row pv-calls__row"
+        title={`${signatureText(n, row.member)}${n.filePath} — open its code, read-only`}
+        onClick={go}
+        onKeyDown={(e) => foldKeys(e, open, toggle, go)}
+        onContextMenu={(e) => openMenu(e, backendNodeEntries(at, n, name, line, row.site), name)}
+      >
+        <LineNo at={at} from={row.site?.from} line={row.site?.line} />
+        <Fold open={toggle ? open : undefined} toggle={toggle} />
+        <span className="pv-calls__src">
+          <IndentGuides depth={indent} />
+          <CallName name={name} />
+          <CallSignature owner={n} member={row.member} />
+          <Tok k="punct">{toggle ? (open ? " {" : " {…}") : ";"}</Tok>
+          <Tok k="cmt">{`  // ${n.filePath.split("/").pop()}`}</Tok>
+        </span>
+      </div>
+      {toggle && open && (
+        <>
+          {kids.map((k, i) => (
+            <BackendRow key={i} at={at} row={k} level={level + 1} indent={indent + 1} depth={depth + 1} />
+          ))}
+          <CloseBrace indent={indent} />
+        </>
+      )}
+    </>
+  );
+}

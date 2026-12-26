@@ -25,6 +25,7 @@
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:code-routes": "bun e2e/codeRoutes.ts",
     "e2e:database": "bun e2e/database.ts",
+    "e2e:backends": "bun e2e/backends.ts",
     "e2e:served": "bun e2e/served.ts",
     "e2e:clone": "bun e2e/clone.ts",
     "e2e:welcome": "bun e2e/welcome.ts",

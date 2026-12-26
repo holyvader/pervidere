@@ -113,6 +113,12 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         follow tab (lib/codeFollow.ts, imported once in App.tsx). The status bar's ClaudeActivity
                         pill holds what Claude is doing and the Follow Claude toggle (`pervidere.agentFollow`). User input
                         outside the Claude panel and status bar pauses automatic moves for 3 s (`userBusy`).
+src/components/backends/ a request that goes on into another repository: RequestRow (the call tree's request rows, and what's
+                        under them in the backend), BackendAnswer (the Endpoints section), BackendsDialog (add / change / remove,
+                        and the read-only code dialog), backendMenus. `.pervidere/backends.json` says which repository answers which
+                        addresses (scanner/src/backends.ts → /api/backends on both servers); the copy's folder is only a setting
+                        (`pervidere.backendFolders`). lib/backends.ts reads a repository when a request into it opens;
+                        graph/backendMatch.ts (pure) finds the endpoint and never guesses. e2e/backends.ts (`bun run e2e:backends`)
 src/components/picker/  adding: AddElements (the diagram's tree picker: Space, the header's +, a right-click on empty space), ElementTree
 src/store.ts            zustand store (single source of UI state)
 src/graph/              pure graph logic (drawn graph, relations, square layout by relations, placement engine, library filter), no React; tests in test/

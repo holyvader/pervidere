@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { codeRequest } from "../scanner/src/codeNav.ts";
@@ -23,6 +24,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
+import { BACKENDS_BODY_MAX, backendsRequest } from "../scanner/src/backends.ts";
 import { MCP_BODY_MAX, mcpRequest } from "../scanner/src/mcp/servers.ts";
 import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
@@ -913,6 +915,47 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           return json(res, r.status, r.body);
         } catch (e) {
           return json(res, 500, { error: String((e as Error).message ?? e).slice(0, 200) });
+        }
+      });
+      // the project's backends in other repositories (scanner/src/backends.ts): list, check a folder, save, read one
+      server.middlewares.use("/api/backends", async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        let body: unknown;
+        if (req.method === "POST") {
+          try {
+            body = JSON.parse(await readBody(req, BACKENDS_BODY_MAX));
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+            body = undefined;
+          }
+        }
+        // (the scanner needs Bun: read by its CLI into a folder of its own)
+        const read = async (d: string) => {
+          const out = mkdtempSync(join(tmpdir(), "pv-backend-"));
+          try {
+            await new Promise<void>((ok, no) => {
+              const child = spawn(bun, [cli, d, "--out", out, "--no-types", "--no-merge"], { cwd: repoRoot });
+              let err = "";
+              child.stderr.on("data", (x) => (err += x));
+              child.on("error", no);
+              child.on("close", (code) => (code ? no(new Error(err.trim().slice(-300) || "The repository couldn't be read")) : ok()));
+            });
+            const file = readdirSync(out).find((f) => f.endsWith(".json") && f !== "index.json");
+            if (!file) throw new Error("The repository couldn't be read");
+            return JSON.parse(readFileSync(join(out, file), "utf8"));
+          } finally {
+            rmSync(out, { recursive: true, force: true });
+          }
+        };
+        try {
+          const r = await backendsRequest(url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body, {
+            roots: () => [...new Set(listIndex().flatMap((e) => ("rootDir" in e && typeof e.rootDir === "string" ? [e.rootDir] : [])))],
+            knownRoot: (d) => isIndexedRoot(listIndex(), d),
+            read,
+          });
+          return json(res, r.status, r.body);
+        } catch (e) {
+          return json(res, 500, { error: String((e as Error).message ?? e).slice(0, 300) });
         }
       });
       // Claude threads (scanner/src/threads.ts): the same routes as the desktop app's server

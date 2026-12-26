@@ -36,6 +36,9 @@ import { routeEndpoints, routeOfFile } from "../../graph/routeEndpoints.ts";
 import { runsFor, servedIn, servedName } from "../../graph/served.ts";
 import { useServedPick } from "../../lib/showEndpoints.ts";
 import { ServedSection } from "./ServedSection.tsx";
+import { CallName, CallSignature, CloseBrace, IndentGuides, KeyText, signatureText, Tok } from "./callParts.tsx";
+import { RequestRow } from "../backends/RequestRow.tsx";
+import { useBackendsOf } from "../backends/useAnswer.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
@@ -81,8 +84,8 @@ interface Flat {
 
 /**
  * The toolbar's View → Call tree: what the selected component, hook or function calls — hooks,
- * functions, server actions — down to its API calls, where it stops (the API may be another repo,
- * another language). Every call is shown. An invalidation lists the queries it refreshes and who reads them. Below: who
+ * functions, server actions — down to its API calls, which go on into the backend's repository when
+ * the project says which one answers (components/backends). Every call is shown. An invalidation lists the queries it refreshes and who reads them. Below: who
  * calls it. Selecting something outside the tree starts it there; a double-click on a row too.
  */
 export function CallTreeView({ file }: { file?: string } = {}) {
@@ -90,6 +93,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const index = useExplorer((s) => s.index);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const [picked, setRoot] = useState<string>();
+  useBackendsOf(snapshot?.rootDir, snapshot);
   // a file's view (design: per-file views): the tree starts at the file (each declaration that calls),
   // or at its one declaration when the file has nothing else that calls (so Callers works there too);
   // a pick elsewhere only shows its details
@@ -575,18 +579,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               </span>
             );
             if (row.kind === "api")
-              return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" title="A call to an API — another service, maybe another repo or language: the call tree stops here">
-                  {lineNo(row.owner, row.call.line)}
-                  {fold}
-                  {src(
-                    <>
-                      <Tok k="kw">{row.call.method}</Tok> <Tok k="str">{`'${row.path ?? row.call.path}'`}</Tok>
-                    </>,
-                    `${row.call.via === "fetch" ? "fetch" : `${row.call.client ?? row.call.via}${row.call.via === "trpc" ? " · tRPC" : ""}`} · API, ends here`,
-                  )}
-                </div>
-              );
+              return <RequestRow key={f.key} at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} />;
             if (row.kind === "db")
               return (
                 <div
@@ -803,105 +796,11 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         </StatusSlot>
       )}
       <StatusSlot side="right">
-        <StatusKeys area="editor" title="Call tree keys" shortcuts={CALL_KEYS} note="API calls end the tree: the API may be another repo or language." />
+        <StatusKeys area="editor" title="Call tree keys" shortcuts={CALL_KEYS} note="A request goes on into its backend once you say which repository answers it." />
       </StatusSlot>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu?.entries ?? []} title={menu?.title} />
     </div>
   );
-}
-
-/**
- * A call's parameters after its name: `(id, opts?)`. Types stay out of the row (long ones made the
- * tree noisy and wide): the whole signature is in the row's tooltip, see `signatureText`.
- */
-function CallSignature({ owner, member }: { owner: GraphNode; member?: string }) {
-  const fn = signatureOf(owner, member);
-  if (!fn) return <Tok k="punct">()</Tok>;
-  return (
-    <span className="pv-calls__sig">
-      <Tok k="punct">(</Tok>
-      {fn.params.map((p, i) => (
-        <span key={p.name + i}>
-          {i > 0 && <Tok k="punct">, </Tok>}
-          <Tok k="var">
-            {p.name}
-            {p.optional ? "?" : ""}
-          </Tok>
-        </span>
-      ))}
-      <Tok k="punct">)</Tok>
-    </span>
-  );
-}
-
-/** A piece of code in the editor's colours for the language (`--pv-ed-*`, else the app's syntax tokens). */
-function Tok({ k, children }: { k: "kw" | "fn" | "type" | "var" | "prop" | "str" | "punct" | "cmt"; children: ReactNode }) {
-  return <span className={`pv-calls__tok pv-calls__tok--${k}`}>{children}</span>;
-}
-
-/** `Foo.bar` as code: the class (or object) as a type, the call as a function. */
-function CallName({ name }: { name: string }) {
-  const dot = name.lastIndexOf(".");
-  if (dot <= 0) return <Tok k="fn">{name}</Tok>;
-  return (
-    <>
-      <Tok k="type">{name.slice(0, dot)}</Tok>
-      <Tok k="punct">.</Tok>
-      <Tok k="fn">{name.slice(dot + 1)}</Tok>
-    </>
-  );
-}
-
-/** A query key, `['todos', {userId}]`, as code. */
-function KeyText({ k }: { k: string[] }) {
-  return (
-    <>
-      <Tok k="punct">[</Tok>
-      {k.map((part, i) => (
-        <span key={i}>
-          {i > 0 && <Tok k="punct">, </Tok>}
-          {part.startsWith("{") ? <Tok k="var">{part}</Tok> : <Tok k="str">{`'${part}'`}</Tok>}
-        </span>
-      ))}
-      <Tok k="punct">]</Tok>
-    </>
-  );
-}
-
-/** The editor's indent guides: one per level, 2 characters apart. */
-function IndentGuides({ depth }: { depth: number }) {
-  return (
-    <span className="pv-calls__indent" style={{ width: `${depth * 2}ch` }} aria-hidden>
-      {Array.from({ length: depth }, (_, i) => (
-        <span key={i} className="pv-calls__guide" style={{ left: `${i * 2}ch` }} />
-      ))}
-    </span>
-  );
-}
-
-/** A block's closing `}`: not a call, so not a row of the tree (nothing to select). */
-function CloseBrace({ indent }: { indent: number }) {
-  return (
-    <div className="pv-calls__row pv-calls__brace" role="presentation" aria-hidden>
-      <span className="pv-calls__ln" />
-      <span className="pv-calls__fold" />
-      <span className="pv-calls__src">
-        <IndentGuides depth={indent} />
-        <Tok k="punct">{"}"}</Tok>
-      </span>
-    </div>
-  );
-}
-
-/** The typed signature for a row's tooltip, `name(id: string, opts?: Query): User`, plus a line break; "" without one. */
-function signatureText(owner: GraphNode, member?: string): string {
-  const fn = signatureOf(owner, member);
-  if (!fn) return "";
-  const params = fn.params.map((p) => {
-    const type = p.type ?? p.written;
-    return `${p.name}${p.optional ? "?" : ""}${type ? `: ${type}` : ""}`;
-  });
-  return `${member ?? displayName(owner)}(${params.join(", ")})${fn.returnType ? `: ${fn.returnType}` : ""}\n`;
 }
 
 /** The comparison's calls and hooks: by name (new and changed ones, on their lines), and the ones gone. */

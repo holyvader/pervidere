@@ -6,8 +6,10 @@ import { useExplorer, useRelationFilter } from "../../store.ts";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { endpointEntries, headlineEntries, stepOwnEntries, wayEntries } from "./endpointsMenu.tsx";
+import { type At, useBackendsOf } from "../backends/useAnswer.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
+import { BackendAnswer, BackendChip, backendEntriesOf } from "../backends/BackendAnswer.tsx";
 import "./endpoints.css";
 
 
@@ -59,7 +61,10 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
     if (focus.route === routeId && focus.seq) box.current?.scrollIntoView({ block: "start" });
   }, [focus.seq, focus.route, routeId]);
 
-  if (!snapshot || !data) return null;
+  useBackendsOf(snapshot?.rootDir, snapshot);
+
+  if (!snapshot || !data || !index) return null;
+  const at: At = { root: snapshot.rootDir, snapshot, index, chain: [] };
   const toggle = (key: string) => {
     const next = new Set(keys);
     if (next.has(key)) next.delete(key);
@@ -210,7 +215,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
                   data-key={ep.key}
                   onClick={() => toggle(ep.key)}
                   onKeyDown={(e) => rowKey(e, ep.key)}
-                  onContextMenu={(e) => openMenu(e, endpointEntries(snapshot, data, ep, actionsFor(ep)), `${ep.method} ${ep.url}`)}
+                  onContextMenu={(e) => openMenu(e, [...endpointEntries(snapshot, data, ep, actionsFor(ep)), { type: "separator" }, ...backendEntriesOf(at, ep)], `${ep.method} ${ep.url}`)}
                   title={`${ep.method} ${ep.url}${ep.client ? ` · ${ep.client}` : ""} — ${ep.sites.length} call site${ep.sites.length === 1 ? "" : "s"}; click for the calls`}
                 >
                   <span className="pv-endpoints__fold" data-open={isOpen} aria-hidden />
@@ -218,11 +223,13 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
                     {ep.method}
                   </span>
                   <span className="pv-endpoints__url">{ep.url}</span>
+                  <BackendChip at={at} ep={ep} />
                   <span className="pv-endpoints__from" title={groups.map((g) => stepLabel(snapshot, g.start)).join(", ")}>
                     {fromLabel(snapshot, groups)}
                   </span>
                   {marks(ep.side, ep.when)}
                 </div>
+                {isOpen && <BackendAnswer at={at} ep={ep} />}
                 {isOpen && <div className="pv-endpoints__sites">{groups.map((g) => groupOf(ep, g))}</div>}
                 {routes && (
                   <div className="pv-endpoints__usages" role="group" aria-label="Routes calling it">

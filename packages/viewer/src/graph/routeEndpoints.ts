@@ -45,6 +45,8 @@ export interface Endpoint {
   url: string;
   via: ApiCall["via"];
   client?: string;
+  /** What the client puts before it (ApiCall.base). */
+  base?: string;
   sites: EndpointSite[];
   /** Where it runs: server, client, or both (some sites each). */
   side: Side | "both";
@@ -196,7 +198,7 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
     const url = templateOf(leaf.path ?? leaf.call.path);
     const key = endpointKey(leaf.call.method, url);
     let ep = byKey.get(key);
-    if (!ep) byKey.set(key, (ep = { key, method: leaf.call.method.toUpperCase(), url, via: leaf.call.via, ...(leaf.call.client ? { client: leaf.call.client } : {}), sites: [], side, when }));
+    if (!ep) byKey.set(key, (ep = { key, method: leaf.call.method.toUpperCase(), url, via: leaf.call.via, ...(leaf.call.client ? { client: leaf.call.client } : {}), ...(leaf.call.base ? { base: leaf.call.base } : {}), sites: [], side, when }));
     const siteSide: Side = leaf.server ? "server" : side;
     const siteWhen: When = leaf.event || when === "event" ? "event" : "load";
     // the start element's step points at its first call (or the API call it makes itself)

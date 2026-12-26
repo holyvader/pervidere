@@ -1,0 +1,145 @@
+import type { ApiCall, Backend, GraphNode, Snapshot } from "@pervidere/schema";
+import { templateOf } from "./routeEndpoints.ts";
+
+/*
+ * Which backend answers a request, and with which endpoint. The project says what its addresses start with
+ * (`.pervidere/backends.json`, `answers`); what's left of the address is looked up among the backend's
+ * endpoints. Nothing is guessed: several that fit are all given back. Pure: tested in test/backendMatch.test.ts.
+ */
+
+/** A request's whole address: the client's base before the path, unless the path brings its own. */
+export function addressOf(call: Pick<ApiCall, "base" | "path" | "via">, written = call.path): string {
+  if (call.via === "trpc") return written;
+  const path = templateOf(written);
+  if (!call.base || /^[a-z][a-z\d+.-]*:\/\//i.test(path) || /^\{[A-Z_$][A-Z0-9_$.]*\}/.test(path)) return path;
+  return `${call.base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
+/** What a request is kept under in the file: `GET {API_URL}/articles/{slug}`. */
+export const requestKey = (method: string, address: string) => `${method.toUpperCase()} ${address}`;
+
+/** What follows `start` in an address; undefined: it doesn't start with it (`/api` isn't the start of `/apiary`). */
+export function restAfter(address: string, start: string): string | undefined {
+  const s = start.trim().replace(/\/+$/, "");
+  // (`/`: any address without a server's name)
+  if (!s) return start.trim() && address.startsWith("/") ? address : undefined;
+  if (!address.toLowerCase().startsWith(s.toLowerCase())) return undefined;
+  const rest = address.slice(s.length);
+  return !rest || /^[/{[?]/.test(rest) || s.endsWith("}") ? rest : undefined;
+}
+
+export interface Answering {
+  backend: Backend;
+  /** The part of `answers` that matched. */
+  start: string;
+  rest: string;
+}
+
+/** The backend a request goes to: the one with the longest start that fits. */
+export function backendFor(backends: readonly Backend[], call: Pick<ApiCall, "via">, address: string): Answering | undefined {
+  let best: Answering | undefined;
+  for (const backend of backends)
+    for (const start of backend.answers) {
+      const rest = restAfter(address, start);
+      if (rest !== undefined && (!best || start.length > best.start.length)) best = { backend, start, rest };
+    }
+  // (a tRPC procedure has no address: the only backend, if there's one)
+  if (!best && call.via === "trpc" && backends.length === 1) return { backend: backends[0]!, start: "", rest: address };
+  return best;
+}
+
+const segsOf = (path: string) => path.replace(/[?#].*$/, "").split("/").filter(Boolean);
+const open = (seg: string) => /[{[]/.test(seg);
+const param = (seg: string) => /^[:*[{]/.test(seg);
+const isRest = (seg: string) => /^(\*|\[\[?\.\.\.|:\w+\*)/.test(seg);
+
+export interface EndpointRef {
+  id: string;
+  method: string;
+  url: string;
+}
+const cache = new WeakMap<Snapshot, EndpointRef[]>();
+/** Every endpoint a server has, a method each. */
+export function endpointsOf(s: Snapshot): EndpointRef[] {
+  let list = cache.get(s);
+  if (!list) {
+    const answers = (n: GraphNode) => n.kind === "route" && n.route?.kind === "api" && n.route.router !== "electron";
+    list = Object.values(s.nodes).flatMap((n) => (answers(n) ? (n.route!.methods?.length ? n.route!.methods : ["ALL"]).map((m) => ({ id: n.id, method: m.toUpperCase(), url: n.route!.url })) : []));
+    cache.set(s, list);
+  }
+  return list;
+}
+export const endpointKey = (e: EndpointRef) => `${e.method} ${e.url}`;
+
+/** Whether an endpoint's path takes the request's; `loose`: a part only known at run time may be any word of it. */
+function fits(endpoint: string[], asked: string[], loose: boolean): boolean {
+  for (let i = 0; i < endpoint.length; i++) {
+    const e = endpoint[i]!;
+    if (isRest(e)) return asked.length > i || e.startsWith("[[");
+    const a = asked[i];
+    if (a === undefined) return false;
+    if (e.toLowerCase() === a.toLowerCase() || param(e)) continue;
+    if (!loose || !open(a)) return false;
+  }
+  return endpoint.length === asked.length;
+}
+
+export type Match = { kind: "one"; endpoint: EndpointRef; picked?: true } | { kind: "several"; endpoints: EndpointRef[] } | { kind: "none" };
+
+/** The endpoint that answers `method rest`. A pick kept in the project's file comes first. */
+export function matchEndpoint(s: Snapshot, call: Pick<ApiCall, "method" | "via" | "path">, a: Answering, address: string): Match {
+  const all = endpointsOf(s);
+  const method = call.method.toUpperCase();
+  const pick = a.backend.picks?.[requestKey(method, address)];
+  const picked = pick ? all.find((e) => endpointKey(e) === pick) : undefined;
+  if (picked) return { kind: "one", endpoint: picked, picked: true };
+  const ok = all.filter((e) => e.method === method || e.method === "ALL");
+  if (call.via === "trpc") {
+    const one = ok.find((e) => e.url === call.path);
+    return one ? { kind: "one", endpoint: one } : { kind: "none" };
+  }
+  const starts = segsOf(a.start.replace(/^[a-z][a-z\d+.-]*:\/\/[^/]+/i, "").replace(/^\{[^}]*\}/, ""));
+  const rest = segsOf(a.rest);
+  // its path as the server has it: without what the address starts with (a proxy takes it off), or with it
+  const paths = starts.length ? [[...starts, ...rest], rest] : [rest];
+  const settle = (list: EndpointRef[]): Match | undefined => {
+    if (!list.length) return undefined;
+    // `/articles/feed` before `/articles/:slug`, as a server would choose
+    const free = (e: EndpointRef) => segsOf(e.url).filter(param).length + (segsOf(e.url).some(isRest) ? 10 : 0) + (e.method === "ALL" ? 0.5 : 0);
+    const least = Math.min(...list.map(free));
+    const best = list.filter((e) => free(e) === least);
+    return best.length === 1 ? { kind: "one", endpoint: best[0]! } : { kind: "several", endpoints: best };
+  };
+  for (const p of paths) {
+    const m = settle(ok.filter((e) => fits(segsOf(e.url), p, false)));
+    if (m) return m;
+  }
+  // behind an address that stands for more than the server's name: the end of an endpoint's path
+  if (rest.some((x) => !open(x))) {
+    const ends = ok.filter((e) => {
+      const segs = segsOf(e.url);
+      const extra = segs.length - rest.length;
+      return extra > 0 && extra < 4 && !segs.slice(0, extra).some(param) && fits(segs.slice(extra), rest, false);
+    });
+    const m = settle(ends);
+    if (m) return m;
+  }
+  // a part of it is only known when the code runs: these could be it, none is chosen
+  const loose = rest.some(open) ? ok.filter((e) => paths.some((p) => fits(segsOf(e.url), p, true))) : [];
+  return loose.length ? { kind: "several", endpoints: loose } : { kind: "none" };
+}
+
+/** What the project's request addresses start with, the most used first: what a new backend could answer. */
+export function startsOf(s: Snapshot): { start: string; requests: number }[] {
+  const out = new Map<string, number>();
+  for (const n of Object.values(s.nodes))
+    for (const c of n.apiCalls ?? []) {
+      if (c.via === "trpc") continue;
+      const address = addressOf(c);
+      const start = /^[a-z][a-z\d+.-]*:\/\/[^/{]+/i.exec(address)?.[0] ?? /^\{[^}]*\}/.exec(address)?.[0] ?? (/^\/api(?=\/|$)/.test(address) ? "/api" : address.startsWith("/") ? "/" : undefined);
+      // (`{url}`: a function's own parameter, whatever its callers give)
+      if (!start || /^\{(url|path|endpoint|uri|route|href|input|request|resource)\}$/i.test(start)) continue;
+      out.set(start, (out.get(start) ?? 0) + 1);
+    }
+  return [...out].map(([start, requests]) => ({ start, requests })).sort((a, b) => b.requests - a.requests || a.start.localeCompare(b.start));
+}

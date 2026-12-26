@@ -1,0 +1,197 @@
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, resolve, sep } from "node:path";
+import type { Backend, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
+import { git, readOnlyGit } from "./git.ts";
+
+/*
+ * The project's backends in other repositories: `.pervidere/backends.json`, kept in git with the project
+ * (/api/backends on both servers). The file says which repositories and which addresses they answer; where a
+ * copy is on this computer is the app's own setting, never written here. The file may come with a cloned
+ * repository, so nothing in it is fetched, cloned or run by itself.
+ */
+
+export const BACKENDS_FILE = ".pervidere/backends.json";
+export const BACKENDS_BODY_MAX = 256 * 1024;
+const MOST = 50;
+
+interface Answer {
+  status: number;
+  body: unknown;
+}
+const fail = (status: number, error: string): Answer => ({ status, body: { error } });
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown, max = 500): v is string => typeof v === "string" && !!v.trim() && v.length <= max && !/[\0\r\n]/.test(v);
+
+/** A repository's address without how it's reached: `git@github.com:acme/shop.git` and `https://github.com/acme/shop` are one. */
+export function repoIdOf(url: string): string {
+  const u = url.trim().replace(/[/\\]+$/, "").replace(/\.git$/i, "");
+  const m = /^[a-z][a-z\d+.-]*:\/\/(?:[^@/]*@)?([^/:]+)(?::\d+)?\/(.+)$/i.exec(u) ?? /^(?:[^@/\s]+@)?([^/:\s]{2,}):(?!\/\/)(.+)$/.exec(u);
+  return m ? `${m[1]!.toLowerCase()}/${m[2]!.replace(/^\/+/, "").toLowerCase()}` : u;
+}
+
+/** What's wrong with an entry, in words; undefined: nothing. */
+function problemOf(b: unknown): string | undefined {
+  if (!isObj(b)) return "it isn't an object";
+  if (!text(b.name, 100)) return "it has no name";
+  if (!text(b.git) || /^-/.test(b.git) || /^ext::/i.test(b.git)) return `${b.name}: "git" must be the repository's address`;
+  if (/^[a-z][a-z\d+.-]*:\/\/[^@/]*:[^@/]*@/i.test(b.git) || /^https?:\/\/[^@/]+@/i.test(b.git)) return `${b.name}: the address has a sign-in in it. This file goes into git: leave the password or token out`;
+  if (b.branch !== undefined && !text(b.branch)) return `${b.name}: "branch" must be a name`;
+  if (b.folder !== undefined && (!text(b.folder) || isAbsolute(b.folder) || /^[a-z]:/i.test(b.folder) || b.folder.split(/[\\/]/).includes(".."))) return `${b.name}: "folder" must be a folder in the repository`;
+  if (!Array.isArray(b.answers) || !b.answers.length || !b.answers.every((a) => text(a))) return `${b.name}: "answers" must list what its addresses start with`;
+  if (b.picks !== undefined && !(isObj(b.picks) && Object.values(b.picks).every((v) => typeof v === "string"))) return `${b.name}: "picks" must be endpoints by request`;
+  return undefined;
+}
+
+function parse(raw: string): { backends: Backend[]; rest: Record<string, unknown> } | string {
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch (e) {
+    return (e as Error).message;
+  }
+  if (!isObj(v) || !Array.isArray(v.backends)) return `it has no list of "backends"`;
+  if (v.backends.length > MOST) return `more than ${MOST} backends`;
+  for (const b of v.backends) {
+    const p = problemOf(b);
+    if (p) return p;
+  }
+  const names = v.backends.map((b) => (b as Backend).name);
+  const twice = names.find((n, i) => names.indexOf(n) !== i);
+  if (twice) return `two backends are named ${twice}`;
+  const { backends, ...rest } = v;
+  return { backends: backends as Backend[], rest };
+}
+
+/** The file's text, or why it isn't read: a link could lead out of the project. */
+function fileOf(root: string): { raw?: string; error?: string } {
+  const dir = join(root, ".pervidere");
+  const file = join(root, BACKENDS_FILE);
+  for (const p of [dir, file]) {
+    const st = lstatSync(p, { throwIfNoEntry: false });
+    if (!st) return {};
+    if (st.isSymbolicLink() || (p === dir ? !st.isDirectory() : !st.isFile())) return { error: "it's a link or not a regular file" };
+    if (p === file && st.size > BACKENDS_BODY_MAX) return { error: "it's too large" };
+  }
+  try {
+    return { raw: readFileSync(file, "utf8") };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** The project's backends, as its file lists them. */
+export function readBackends(root: string): { backends: Backend[]; rest: Record<string, unknown>; error?: string } {
+  const { raw, error } = fileOf(root);
+  if (error) return { backends: [], rest: {}, error };
+  if (raw === undefined) return { backends: [], rest: {} };
+  const p = parse(raw);
+  return typeof p === "string" ? { backends: [], rest: {}, error: p } : p;
+}
+
+const remoteOf = (dir: string) => readOnlyGit("a backend", () => git(dir, ["config", "--get", "remote.origin.url"])).then((s) => s.trim(), () => "");
+const branchOf = (dir: string) =>
+  readOnlyGit("a backend", () => git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"])).then(
+    (s) => s.trim() || undefined,
+    // (no branch: at a commit)
+    () => readOnlyGit("a backend", () => git(dir, ["rev-parse", "--short", "HEAD"])).then((s) => s.trim() || undefined, () => undefined),
+  );
+const topOf = (dir: string) => readOnlyGit("a backend", () => git(dir, ["rev-parse", "--show-toplevel"])).then((s) => realpathSync(s.trim()), () => undefined);
+
+/** Whether a folder on this computer is the backend's repository, and the branch it's on. */
+export async function checkFolder(dir: string, url: string, folder?: string): Promise<BackendFolder> {
+  if (!isAbsolute(dir) || !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return { ok: false, error: "The folder isn't there" };
+  const top = await topOf(dir);
+  if (!top) return { ok: false, error: "This folder isn't a git repository" };
+  const remote = await remoteOf(top);
+  if (!remote || repoIdOf(remote) !== repoIdOf(url)) return { ok: false, error: remote ? `This folder is another repository: ${repoIdOf(remote)}` : "This folder's repository has no origin, so it can't be told which it is" };
+  if (folder && !statSync(join(top, folder), { throwIfNoEntry: false })?.isDirectory()) return { ok: false, error: `The repository has no folder ${folder}` };
+  const branch = await branchOf(top);
+  return { ok: true, dir: top, ...(branch ? { branch } : {}) };
+}
+
+export interface BackendsContext {
+  /** Folders of the projects opened in the app: a backend among them needs no asking. */
+  roots: () => string[];
+  /** A project a write may go to. */
+  knownRoot?: (dir: string) => boolean;
+  /** Reads a repository the way a project is read, without types. */
+  read: (dir: string) => Promise<Snapshot>;
+}
+
+/** Backends among the projects the app has opened, by name. */
+async function knownCopies(backends: Backend[], roots: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!backends.length) return out;
+  const wanted = new Map(backends.map((b) => [repoIdOf(b.git), b.name]));
+  const seen = new Set<string>();
+  await Promise.all(
+    roots.map(async (r) => {
+      if (!existsSync(r)) return;
+      const top = await topOf(r);
+      if (!top || seen.has(top)) return;
+      seen.add(top);
+      const url = await remoteOf(top);
+      const name = url ? wanted.get(repoIdOf(url)) : undefined;
+      if (name) out[name] ??= top;
+    }),
+  );
+  return out;
+}
+
+const reading = new Map<string, Promise<BackendRead>>();
+
+/** /api/backends: list (GET), /check (GET), /save and /read (POST, JSON). */
+export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {
+  const op = sub.replace(/^\/+|\/+$/g, "");
+  if (op === "" || op === "check") {
+    if (method !== "GET") return fail(405, "GET only");
+    if (op === "check") return { status: 200, body: await checkFolder(q.get("dir") ?? "", q.get("git") ?? "", q.get("folder") || undefined) };
+    const root = q.get("path");
+    if (!root) return fail(400, "path is required");
+    const { backends, error } = readBackends(resolve(root));
+    const list: BackendList = { backends, ...(error ? { error } : {}), known: await knownCopies(backends, ctx.roots()) };
+    return { status: 200, body: list };
+  }
+  if (op !== "save" && op !== "read") return fail(404, "not found");
+  if (method !== "POST") return fail(405, "POST only");
+  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!isObj(body)) return fail(400, "Invalid JSON body");
+  if (op === "read") {
+    if (typeof body.dir !== "string" || !isAbsolute(body.dir) || !statSync(body.dir, { throwIfNoEntry: false })?.isDirectory()) return fail(404, "The folder isn't there any more");
+    if (body.folder !== undefined && problemOf({ name: "x", git: "x", answers: ["/"], folder: body.folder })) return fail(400, "folder must be a folder in the repository");
+    const top = realpathSync(body.dir);
+    const wanted = body.folder ? join(top, body.folder as string) : top;
+    if (!existsSync(wanted)) return fail(404, `The repository has no folder ${body.folder as string}`);
+    // (a link in the repository could lead out of it)
+    const dir = realpathSync(wanted);
+    if (dir !== top && !dir.startsWith(top + sep)) return fail(400, "folder must be a folder in the repository");
+    let job = reading.get(dir);
+    if (!job) {
+      job = Promise.all([ctx.read(dir), branchOf(dir)]).then(([snapshot, branch]) => ({ snapshot, ...(branch ? { branch } : {}) }));
+      reading.set(dir, job);
+      const over = () => reading.delete(dir);
+      job.then(over, over);
+    }
+    try {
+      return { status: 200, body: await job };
+    } catch (e) {
+      return fail(500, (e as Error).message);
+    }
+  }
+  if (typeof body.path !== "string" || !body.path) return fail(400, "path is required");
+  const root = resolve(body.path);
+  if (!existsSync(root) || (ctx.knownRoot && !ctx.knownRoot(root))) return fail(400, "Not an open project");
+  if (!Array.isArray(body.backends)) return fail(400, "backends must be a list");
+  const old = readBackends(root);
+  if (old.error) return fail(409, `${BACKENDS_FILE} can't be read, so it isn't written over: ${old.error}`);
+  // (changed by someone else since it was shown: a teammate's pull, an editor)
+  if (body.was !== undefined && JSON.stringify(body.was) !== JSON.stringify(old.backends)) return fail(409, "The list changed since you opened it. Look at it again, then save");
+  const out = parse(JSON.stringify({ ...old.rest, backends: body.backends }));
+  if (typeof out === "string") return fail(400, out);
+  const dir = join(root, ".pervidere");
+  mkdirSync(dir, { recursive: true });
+  const file = join(root, BACKENDS_FILE);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ ...out.rest, backends: out.backends }, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
+  return { status: 200, body: { backends: out.backends } };
+}

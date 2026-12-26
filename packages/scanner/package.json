@@ -39,6 +39,7 @@
     "./debugger/cdp": "./src/debugger/cdp.ts",
     "./ports": "./src/ports.ts",
     "./agent-library": "./src/agentLibrary.ts",
+    "./backends": "./src/backends.ts",
     "./mcp": "./src/mcp/servers.ts",
     "./agent-loops": "./src/agentLoops.ts",
     "./flow-draft": "./src/flowDraft.ts",

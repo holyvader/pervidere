@@ -44,6 +44,7 @@ import { openPluginsPage, pluginCommands } from "./plugins.ts";
 import { openAppUpdate, useAppUpdate } from "./appUpdate.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@pervidere/schema";
+import { openBackends } from "./backends.ts";
 import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
@@ -347,6 +348,7 @@ export function listCommands(): Command[] {
       : [{ id: "side.changes", label: "View: Changes", keys: isMac ? "⌃⇧G" : "Ctrl+Shift+G", run: () => showSideView("diff") }]),
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
+    ...(st.snapshot ? [{ id: "project.backends", label: "Project: Backends in Other Repositories…", run: () => openBackends(st.snapshot!.rootDir) }] : []),
     { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: keyHint("sidebarToggle"), run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: useAssistants.getState().on.length ? `View: Toggle the Right Sidebar (Details · ${aiName()})` : "View: Toggle the Right Sidebar", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },

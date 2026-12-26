@@ -2233,3 +2233,45 @@ export interface AppUpdateState {
   /** What went wrong last: the check, the download, or the replacement on the previous quit. */
   error?: string;
 }
+
+/**
+ * A backend of the project, in another repository: an entry of `.pervidere/backends.json`, kept in git with
+ * the project. Where the repository is on this computer is never in it.
+ */
+export interface Backend {
+  name: string;
+  /** The repository's address (no password or token in it). */
+  git: string;
+  /** The branch it's usually on; the copy on disk is what's read, whatever its branch. */
+  branch?: string;
+  /** The server's folder in its repository. */
+  folder?: string;
+  /** What the addresses of the requests it answers start with: `{API_URL}`, `https://api.shop.pl`, `/api`. */
+  answers: string[];
+  /** The endpoint picked for a request that several could answer: `GET {API_URL}/x` → `GET /v1/x`. */
+  picks?: Record<string, string>;
+}
+
+/** GET /api/backends?path= */
+export interface BackendList {
+  backends: Backend[];
+  /** The file can't be read as it is: nothing is written over it. */
+  error?: string;
+  /** Copies on this computer the app knows already (projects opened in it), by the backend's name. */
+  known: Record<string, string>;
+}
+
+/** GET /api/backends/check?dir=&git=&folder= : whether a folder is that repository. */
+export interface BackendFolder {
+  ok: boolean;
+  error?: string;
+  /** The repository's own folder, when a folder inside it was picked. */
+  dir?: string;
+  branch?: string;
+}
+
+/** POST /api/backends/read {dir, folder} */
+export interface BackendRead {
+  snapshot: Snapshot;
+  branch?: string;
+}

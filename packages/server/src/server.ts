@@ -16,6 +16,7 @@ import { closeCodeNav, codeRequest } from "@pervidere/scanner/code-nav";
 import { followTerminals, stopAllTerminals, terminalRequest } from "@pervidere/scanner/terminal";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@pervidere/scanner/scripts";
 import { runScanJob, type ScanEvent } from "@pervidere/scanner/job";
+import { scan } from "@pervidere/scanner/scan";
 import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
@@ -39,6 +40,7 @@ import { prepareBranchRun, removeBranchRun } from "@pervidere/scanner/branch-run
 import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
+import { BACKENDS_BODY_MAX, backendsRequest } from "@pervidere/scanner/backends";
 import { MCP_BODY_MAX, mcpRequest } from "@pervidere/scanner/mcp";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
@@ -1101,6 +1103,25 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = await mcpRequest(path.slice("/api/mcp".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body);
+    return json(r.body, r.status);
+  }
+  // The project's backends in other repositories (scanner/src/backends.ts): list, check a folder, save, read one
+  if (path === "/api/backends" || path.startsWith("/api/backends/")) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, BACKENDS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await backendsRequest(path.slice("/api/backends".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, {
+      roots: () => [...new Set(listIndex().flatMap((e) => ("rootDir" in e && typeof e.rootDir === "string" ? [e.rootDir] : [])))],
+      knownRoot: (d) => isIndexedRoot(listIndex(), d),
+      read: (d) => scan(d, { types: false, mergeSingleExport: false, onWarn: (m) => log(`warn: ${m}`) }),
+    });
     return json(r.body, r.status);
   }
   // Loop graphs saved in the project (scanner/src/agentLoops.ts): list, save, delete; bodies capped (413)

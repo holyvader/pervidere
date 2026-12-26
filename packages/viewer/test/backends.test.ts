@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { ApiCall, Backend, GraphNode, Snapshot } from "@pervidere/schema";
+import { addressOf, backendFor } from "../src/graph/backendMatch.ts";
+import { buildIndex } from "../src/graph/relations.ts";
+import { backendEntries, backendNodeEntries, openPlace, requestEntries } from "../src/components/backends/backendMenus.tsx";
+import type { Answer, At } from "../src/components/backends/useAnswer.ts";
+import { folderOf, loadBackends, readBackend, setFolder, useBackends } from "../src/lib/backends.ts";
+
+const shop: Backend = { name: "shop-api", git: "git@github.com:acme/shop-api.git", answers: ["{API_URL}"], folder: "apps/api" };
+const handler = { id: "src/a.ts#one", kind: "function", name: "one", filePath: "src/a.ts", loc: { line: 3 } } as unknown as GraphNode;
+const snap = (rootDir: string) => ({ rootDir, schemaVersion: 4, nodes: { [handler.id]: handler }, edges: [], stats: {} }) as unknown as Snapshot;
+const at = (chain: At["chain"] = []): At => ({ root: "/web", snapshot: snap(chain.length ? "/api/apps/api" : "/web"), index: buildIndex(snap("/web")), chain });
+const call: ApiCall = { via: "fetch", method: "GET", path: "{API_URL}/x", line: 3 };
+const labels = (l: MenuEntry[]) => l.flatMap((e) => (e.type === "item" || e.type === "submenu" ? [String(e.label)] : []));
+const hop = { name: "shop-api", dir: "/api/apps/api", branch: "main", endpoint: "e" };
+const answer: Answer = { ...backendFor([shop], call, call.path)!, address: call.path };
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  useBackends.setState({ lists: {}, repos: {}, folders: {}, code: undefined });
+});
+
+describe("backends in the app", () => {
+  test("BACK-3 listing them reads none; opening a request does, once", async () => {
+    const asked: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      asked.push(url.split("?")[0]!);
+      return Response.json(url.includes("/read") ? { snapshot: snap("/api/apps/api"), branch: "main" } : { backends: [shop], known: { "shop-api": "/api" } });
+    }) as unknown as typeof fetch;
+    await loadBackends("/web");
+    expect(asked).toEqual(["/api/backends"]);
+    const dir = folderOf("/web", shop)!;
+    expect(dir).toBe("/api");
+    await Promise.all([readBackend(dir, shop), readBackend(dir, shop)]);
+    await readBackend(dir, shop);
+    expect(asked.filter((x) => x.endsWith("/read"))).toHaveLength(1);
+    expect(useBackends.getState().repos["/api/apps/api"]).toMatchObject({ state: "ready", branch: "main" });
+  });
+  test("the folder picked on this computer comes before one the app found", () => {
+    useBackends.setState({ lists: { "/web": { backends: [shop], known: { "shop-api": "/api" } } } });
+    setFolder(shop, "/mine");
+    expect(folderOf("/web", { ...shop, git: "https://github.com/acme/shop-api" })).toBe("/mine");
+    setFolder(shop, undefined);
+    expect(folderOf("/web", shop)).toBe("/api");
+  });
+  test("BACK-4 a backend's code opens read-only, with its name and branch", () => {
+    openPlace(at([hop]), handler.id, 3);
+    expect(useBackends.getState().code).toEqual({ root: "/api/apps/api", name: "shop-api", branch: "main", file: "src/a.ts", line: 3 });
+    const menu = labels(backendNodeEntries(at([hop]), handler, "one", 3));
+    expect(menu).toEqual(["Open its code, read-only", "Open shop-api as a project", "Copy", "Ask Claude about it"]);
+  });
+  test("BACK-5 no backend answers it: nothing is matched, and the menu asks which one does", () => {
+    expect(backendFor([], call, addressOf(call))).toBeUndefined();
+    expect(backendFor([shop], { via: "fetch" }, "https://api.stripe.com/v1")).toBeUndefined();
+    expect(labels(requestEntries(at(), call, undefined, call.path, handler.id))).toEqual(["Open the call", "Say which backend answers it…", "Copy", "Ask Claude about this request"]);
+  });
+  test("a request's menu with a backend, here and gone; inside a backend its file isn't changed", () => {
+    expect(labels(requestEntries(at(), call, { ...answer, dir: "/api" }, call.path, handler.id))).toEqual(["Open the call", "Open shop-api as a project", "Read shop-api again", "Change this backend…", "Copy", "Ask Claude about this request"]);
+    expect(labels(requestEntries(at(), call, answer, call.path, handler.id))).toContain("Clone shop-api…");
+    expect(labels(requestEntries(at([hop]), call, answer, call.path, handler.id))).not.toContain("Change this backend…");
+  });
+  test("a backend's row in the dialog: removing comes last", () => {
+    const act = { edit: () => {}, remove: () => {}, choose: () => {}, clone: () => {} };
+    expect(labels(backendEntries(shop, undefined, undefined, act))).toEqual(["Change…", "Clone…", "Choose its folder…", "Copy", "Ask Claude about this backend", "Remove from this project…"]);
+    expect(labels(backendEntries(shop, "/api", "main", { ...act, forget: () => {} }))).toEqual(["Open as a project", "Change…", "Use another folder…", "Forget its folder", "Copy", "Ask Claude about this backend", "Remove from this project…"]);
+  });
+});

@@ -32,6 +32,6 @@
 .pv-clone__chooser { border: 1px solid var(--chakra-colors-border); border-radius: 6px; overflow: hidden; }
 .pv-clone__dirs { max-height: 180px; overflow-y: auto; padding: 3px; }
 .pv-clone__dir { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 8px; border-radius: 4px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); cursor: pointer; }
-.pv-clone__dir > svg:last-child { margin-left: auto; color: var(--chakra-colors-fg-subtle); }
+.pv-clone__dir > svg:last-child:not(:first-child) { margin-left: auto; color: var(--chakra-colors-fg-subtle); }
 .pv-clone__dir:hover { background: var(--chakra-colors-bg-subtle); }
 .pv-clone__dir:focus-visible { box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }

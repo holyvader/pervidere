@@ -1,0 +1,16 @@
+/* A request that goes on into another repository (RequestRow.tsx), and the Backends dialog. */
+.pv-backend__repo { all: unset; align-self: center; margin-left: 8px; padding: 0 7px; border-radius: 9px; cursor: pointer; font: 600 calc(11px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-body); white-space: nowrap; color: var(--chakra-colors-boundary-server-fg); background: var(--chakra-colors-boundary-server-subtle); }
+.pv-backend__repo:hover { text-decoration: underline; }
+.pv-backend__repo:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-backend__repo[data-missing] { background: transparent; box-shadow: inset 0 0 0 1px var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); }
+/* what stands in for the endpoint until it's there: reading, not on this computer, several could be it */
+.pv-backend__says { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 12px 4px 0; font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); white-space: normal; }
+.pv-backend__says[data-tone="bad"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-backend__act { all: unset; padding: 0 7px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-emphasized); }
+.pv-backend__act:hover { text-decoration: underline; }
+.pv-backend__act:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-backend__act[data-mono] { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-backend__in { padding: 3px 10px 6px 28px; display: flex; flex-direction: column; gap: 2px; }
+.pv-backend__in .pv-backend__says { padding: 0; }
+.pv-backend__table { font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
+.pv-backend__table span { color: var(--chakra-colors-fg-muted); }

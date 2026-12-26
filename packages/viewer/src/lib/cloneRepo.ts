@@ -48,6 +48,8 @@ interface CloneState {
   /** Chosen protocol, else the host CLI's. */
   protocol?: CloneProtocol;
   job?: CloneJob;
+  /** What to do with the copy, instead of opening it as a project (a backend of this one). */
+  then?: (dir: string) => void;
 }
 
 export const useClone = create<CloneState>(() => ({ open: false, loading: false, query: "", host: "all", source: "list", url: "", parent: "", folderName: "", nameTouched: false }));
@@ -118,11 +120,12 @@ export async function loadCloneRepos(refresh = false): Promise<void> {
 }
 
 /** Opens the dialog (a URL prefilled: the "Paste URL" tab). */
-export function openCloneDialog(url?: string) {
+export function openCloneDialog(url?: string, then?: (dir: string) => void) {
   const s = useClone.getState();
   if (s.open) return;
   useClone.setState({
     open: true,
+    then,
     source: url ? "url" : s.source,
     url: url ?? s.url,
     parent: readCloneParent() || s.listing?.defaultParent || s.parent,
@@ -181,7 +184,12 @@ export async function startCloneNow(): Promise<void> {
   if (abort === mine) abort = undefined;
   if (done) {
     writeCloneParent(s.parent);
-    useClone.setState({ job: undefined, open: false, selected: undefined, url: "", folderName: "", nameTouched: false });
+    const { then } = useClone.getState();
+    useClone.setState({ job: undefined, open: false, then: undefined, selected: undefined, url: "", folderName: "", nameTouched: false });
+    if (then) {
+      useExplorer.getState().notify(`Cloned ${s.folderName.trim()}`);
+      return then(done);
+    }
     useExplorer.getState().notify(`Cloned ${s.folderName.trim()}: opening it`);
     markCloned(done);
     await read(done, {});

@@ -1,0 +1,518 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "tables": [
+  {
+   "id": "kysely:person",
+   "name": "person",
+   "via": "kysely",
+   "file": "src/schema.ts",
+   "line": 2,
+   "fields": [
+    {
+     "name": "id",
+     "type": "number",
+     "line": 2
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "line": 2
+    },
+    {
+     "name": "team_id",
+     "type": "number",
+     "line": 2
+    }
+   ]
+  },
+  {
+   "id": "kysely:team",
+   "name": "team",
+   "via": "kysely",
+   "file": "src/schema.ts",
+   "line": 3,
+   "fields": []
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:kysely": {
+   "id": "ext:kysely",
+   "kind": "external",
+   "name": "kysely",
+   "filePath": "kysely"
+  },
+  "src/db.ts": {
+   "id": "src/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "src/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "gagg0tj3yf6q",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/people.ts": {
+   "id": "src/people.ts",
+   "kind": "module",
+   "name": "people.ts",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "35td8rly61lw1",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/people.ts#add": {
+   "id": "src/people.ts#add",
+   "kind": "function",
+   "name": "add",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 8,
+    "col": 14
+   },
+   "endLine": 8,
+   "hash": "342wg2xkgrtf3",
+   "moduleId": "src/people.ts",
+   "exported": true,
+   "exportNames": [
+    "add"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "name",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "1b8akjjkcsnf0"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "kysely",
+     "op": "insertInto",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 8,
+     "col": 41,
+     "reads": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id"
+       ]
+      }
+     ],
+     "writes": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "name",
+        "team_id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/people.ts#drop": {
+   "id": "src/people.ts#drop",
+   "kind": "function",
+   "name": "drop",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 10,
+    "col": 14
+   },
+   "endLine": 10,
+   "hash": "qxdog79e79tk",
+   "moduleId": "src/people.ts",
+   "exported": true,
+   "exportNames": [
+    "drop"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2z9ajs9albzh"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "kysely",
+     "op": "deleteFrom",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 10,
+     "col": 86,
+     "writes": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id",
+        "name",
+        "team_id"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "kysely",
+     "op": "selectFrom",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 10,
+     "col": 51,
+     "reads": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/people.ts#find": {
+   "id": "src/people.ts#find",
+   "kind": "function",
+   "name": "find",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 7,
+   "hash": "3i4hbr2ipx0u8",
+   "moduleId": "src/people.ts",
+   "exported": true,
+   "exportNames": [
+    "find"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "q",
+      "type": "string",
+      "written": "string",
+      "optional": true
+     }
+    ],
+    "returnHash": "128cw7h3fwh3h"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "kysely",
+     "op": "selectFrom",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 4,
+     "col": 18,
+     "reads": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id",
+        "name",
+        "team_id"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "name"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/people.ts#list": {
+   "id": "src/people.ts#list",
+   "kind": "function",
+   "name": "list",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "20pbm0lrzgzwg",
+   "moduleId": "src/people.ts",
+   "exported": true,
+   "exportNames": [
+    "list"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2wipyltib0p3p"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "kysely",
+     "op": "selectFrom",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 2,
+     "col": 30,
+     "reads": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "name"
+       ]
+      },
+      {
+       "table": "kysely:team",
+       "fields": [
+        "id"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "kysely:team",
+       "fields": [
+        "id"
+       ]
+      },
+      {
+       "table": "kysely:person",
+       "fields": [
+        "team_id",
+        "name",
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/people.ts#rename": {
+   "id": "src/people.ts#rename",
+   "kind": "function",
+   "name": "rename",
+   "filePath": "src/people.ts",
+   "loc": {
+    "line": 9,
+    "col": 14
+   },
+   "endLine": 9,
+   "hash": "2adtetgt2cnth",
+   "moduleId": "src/people.ts",
+   "exported": true,
+   "exportNames": [
+    "rename"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "2tw0x9yf3cpsy"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "kysely",
+     "op": "updateTable",
+     "table": "kysely:person",
+     "name": "person",
+     "line": 9,
+     "col": 42,
+     "writes": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "name"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "kysely:person",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/schema.ts": {
+   "id": "src/schema.ts",
+   "kind": "module",
+   "name": "schema.ts",
+   "filePath": "src/schema.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1aa27ed9fcmfh",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/schema.ts#DB": {
+   "id": "src/schema.ts#DB",
+   "kind": "type",
+   "name": "DB",
+   "filePath": "src/schema.ts",
+   "loc": {
+    "line": 3,
+    "col": 18
+   },
+   "endLine": 3,
+   "hash": "1i6p1x46jkdh9",
+   "moduleId": "src/schema.ts",
+   "exported": true,
+   "exportNames": [
+    "DB"
+   ],
+   "typeText": "interface DB { person: PersonTable; team: { id: number } }",
+   "typeKind": "interface",
+   "typeRefs": {
+    "PersonTable": "src/schema.ts#PersonTable"
+   },
+   "moduleType": "client"
+  },
+  "src/schema.ts#PersonTable": {
+   "id": "src/schema.ts#PersonTable",
+   "kind": "type",
+   "name": "PersonTable",
+   "filePath": "src/schema.ts",
+   "loc": {
+    "line": 2,
+    "col": 18
+   },
+   "endLine": 2,
+   "hash": "2kycez5otkae7",
+   "moduleId": "src/schema.ts",
+   "exported": true,
+   "exportNames": [
+    "PersonTable"
+   ],
+   "typeText": "interface PersonTable { id: Generated<number>; name: string; team_id: number }",
+   "typeKind": "interface",
+   "typeRefs": {
+    "Generated": "ext:kysely"
+   },
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/db.ts",
+   "to": "ext:kysely",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Kysely"
+   ]
+  },
+  {
+   "from": "src/db.ts",
+   "to": "src/schema.ts",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "DB"
+   ]
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "db"
+   ]
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/people.ts#list",
+   "kind": "declares"
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/people.ts#find",
+   "kind": "declares"
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/people.ts#add",
+   "kind": "declares"
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/people.ts#rename",
+   "kind": "declares"
+  },
+  {
+   "from": "src/people.ts",
+   "to": "src/people.ts#drop",
+   "kind": "declares"
+  },
+  {
+   "from": "src/schema.ts",
+   "to": "ext:kysely",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Generated"
+   ]
+  },
+  {
+   "from": "src/schema.ts",
+   "to": "src/schema.ts#PersonTable",
+   "kind": "declares"
+  },
+  {
+   "from": "src/schema.ts",
+   "to": "src/schema.ts#DB",
+   "kind": "declares"
+  },
+  {
+   "from": "src/schema.ts#DB",
+   "to": "src/schema.ts#PersonTable",
+   "kind": "usesType"
+  }
+ ]
+}

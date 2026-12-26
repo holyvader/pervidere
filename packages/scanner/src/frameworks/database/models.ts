@@ -1,5 +1,6 @@
 import type { DbArg, FileExtract, RawEntity, RawModelCall } from "../../extract/types.ts";
 import { isFunction, memberName, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
+import { MODEL_OP, mongooseCall, sequelizeCall } from "./activeModels.ts";
 import { argOf } from "./extract.ts";
 
 /**
@@ -8,8 +9,8 @@ import { argOf } from "./extract.ts";
  * `manager.save(User, …)`, `User.findOne()` and query builders are its calls. What a call is made on
  * is kept by name (a class, a repository's constant): the graph finds the table (modelCalls.ts).
  */
-const COLUMN = /^(Column|PrimaryColumn|PrimaryGeneratedColumn|CreateDateColumn|UpdateDateColumn|DeleteDateColumn|VersionColumn|ObjectIdColumn|ViewColumn|TreeLevelColumn|VirtualColumn|Property|PrimaryKey|SerializedPrimaryKey|Enum|Embedded|Formula)$/;
-const RELATION = /^(OneToOne|OneToMany|ManyToOne|ManyToMany|TreeParent|TreeChildren)$/;
+const COLUMN = /^(Column|PrimaryColumn|PrimaryGeneratedColumn|CreateDateColumn|UpdateDateColumn|DeleteDateColumn|VersionColumn|ObjectIdColumn|ViewColumn|TreeLevelColumn|VirtualColumn|Property|PrimaryKey|SerializedPrimaryKey|Enum|Embedded|Formula|Prop|ForeignKeyColumn|ForeignKey)$/;
+const RELATION = /^(OneToOne|OneToMany|ManyToOne|ManyToMany|TreeParent|TreeChildren|BelongsTo|HasMany|HasOne|BelongsToMany)$/;
 const REPOSITORY = /^(Repository|TreeRepository|MongoRepository|EntityRepository|SqlEntityRepository|BaseRepository)$/;
 const MANAGER = /(^|\.)(manager|entityManager|em|dataSource|\w*DataSource|connection|queryRunner|transactionalEntityManager|orm)(\(\))?$/i;
 /** `find` and the like: with options; `…By`: with a `where` alone. */
@@ -23,7 +24,8 @@ const OPTIONS = /^(where|select|relations|order|orderBy|take|skip|limit|offset|c
 
 export function entityOf(cls: N, src: SourceText): RawEntity | undefined {
   const decorator = (n: N, name: RegExp): N | undefined => (n.decorators ?? []).map((d: N) => unwrap(d.expression)).find((x: N) => x?.type === "CallExpression" && name.test(unwrap(x.callee)?.name ?? ""));
-  const own = decorator(cls, /^(Entity|ViewEntity|ChildEntity)$/);
+  const own = decorator(cls, cls.superClass ? /^(Entity|ViewEntity|ChildEntity|Schema|Table)$/ : /^(Entity|ViewEntity|ChildEntity|Schema)$/) ?? ((cls.decorators ?? []).some((d: N) => unwrap(d.expression)?.type === "Identifier" && unwrap(d.expression).name === "Table" && cls.superClass) ? { callee: { name: "Table" }, arguments: [] } : undefined);
+  const lib = ({ Schema: "mongoose", Table: "sequelize" } as const)[unwrap(own?.callee)?.name as "Schema" | "Table"];
   const fields: RawEntity["fields"] = [];
   for (const m of cls.body?.body ?? []) {
     if (m.type !== "PropertyDefinition" && m.type !== "AccessorProperty") continue;
@@ -40,16 +42,23 @@ export function entityOf(cls: N, src: SourceText): RawEntity | undefined {
       if (to) fields.push({ name, type: written ?? to, line, to, ...(relation.arguments.some((a: N) => isTrue(prop(a, "eager"))) ? { eager: true } : {}), ...(/ToOne$|Parent$/.test(kind) ? { key: true } : {}) });
       continue;
     }
-    const column = decorator(m, COLUMN);
+    const column = decorator(m, COLUMN) ?? ((m.decorators ?? []).some((d: N) => unwrap(d.expression)?.type === "Identifier" && COLUMN.test(unwrap(d.expression).name)) ? { arguments: [] } : undefined);
     if (!column) continue;
+    const ref = prop(column.arguments[0], "ref") ?? prop(unwrap(column.arguments[0])?.elements?.[0], "ref");
     const text = unwrap(column.arguments[0]);
     const type = written ?? (text?.type === "Literal" ? String(text.value) : "column");
-    fields.push({ name, type, line, ...(column.arguments.some((a: N) => prop(a, "select")?.value === false) ? { hidden: true } : {}) });
+    const refName = ref?.type === "Literal" ? String(ref.value) : ref?.type === "Identifier" ? ref.name : ref?.type === "MemberExpression" ? named(ref.object) : undefined;
+    fields.push({ name, type, line, ...(refName ? { to: `name:${refName}`, key: true as const } : {}), ...(column.arguments.some((a: N) => prop(a, "select")?.value === false) ? { hidden: true } : {}) });
   }
   if (!own && !fields.length) return undefined;
+  if (lib === "mongoose") {
+    const line = src.loc(cls.start).line;
+    fields.unshift({ name: "_id", type: "ObjectId", line });
+    if (isTrue(prop(own.arguments[0], "timestamps"))) fields.push({ name: "createdAt", type: "Date", line }, { name: "updatedAt", type: "Date", line });
+  }
   const arg = unwrap(own?.arguments[0]);
   const table = arg?.type === "Literal" ? String(arg.value) : (prop(arg, "name") ?? prop(arg, "tableName"))?.value;
-  return { ...(own ? { table: typeof table === "string" ? table : cls.id?.name } : {}), fields, line: src.loc((cls.id ?? cls).start).line };
+  return { ...(lib ? { via: lib } : {}), ...(own ? { table: typeof table === "string" ? table : cls.id?.name } : {}), fields, line: src.loc((cls.id ?? cls).start).line };
 }
 
 const prop = (o: N, key: string): N => {
@@ -98,9 +107,9 @@ const texts = (e: N): string[] => {
 export function repositoryFields(cls: N): Map<string, string> {
   const out = new Map<string, string>();
   const read = (holder: N, target: N) => {
-    const injected = (holder.decorators ?? []).map((d: N) => unwrap(d.expression)).find((x: N) => /^InjectRepository$/.test(unwrap(x?.callee)?.name ?? ""));
+    const injected = (holder.decorators ?? []).map((d: N) => unwrap(d.expression)).find((x: N) => /^Inject(Repository|Model)$/.test(unwrap(x?.callee)?.name ?? ""));
     const name = memberName(target?.key ?? target);
-    const entity = repositoryType(target?.typeAnnotation) ?? named(injected?.arguments[0]) ?? repositoryMade(holder.value);
+    const entity = repositoryType(target?.typeAnnotation) ?? named(injected?.arguments[0]) ?? named(unwrap(injected?.arguments[0])?.object) ?? repositoryMade(holder.value);
     if (name && entity) out.set(`this.${name}`, entity);
   };
   for (const m of cls.body?.body ?? []) {
@@ -182,7 +191,7 @@ export function modelCallsIn(body: N, params: N[] | undefined, fields: ReadonlyM
     if (x?.type === "Identifier" && depth < 4) {
       const s = set.get(x.name);
       const init = vars.get(x.name);
-      const made = init && init !== x && /^(ObjectExpression|CallExpression|NewExpression)$/.test(init.type) ? (init.type === "NewExpression" ? {} : saved(init, depth + 1)) : undefined;
+      const made = init && init !== x && /^(ObjectExpression|CallExpression|NewExpression)$/.test(init.type) ? (init.type === "NewExpression" ? (unwrap(init.arguments[0]) ? saved(init.arguments[0], depth + 1) : {}) : saved(init, depth + 1)) : undefined;
       if (!s && !made) return { more: true };
       const names = [...(s?.names ?? []), ...(made?.names ?? [])];
       return { ...(made?.sets ? { sets: made.sets } : {}), ...(names.length ? { names } : {}), ...(s?.more || (made?.more && !names.length) || (!names.length && !made?.sets) ? { more: true as const } : {}) };
@@ -223,6 +232,18 @@ export function modelCallsIn(body: N, params: N[] | undefined, fields: ReadonlyM
       return;
     }
 
+    // Mongoose's and Sequelize's: a thing's own `user.save()`, `user.update({…})`, `user.destroy()`
+    const own = named(callee.object);
+    if (own && /^(save|update|destroy|remove|deleteOne|reload)$/.test(op)) {
+      const model = modelBehind(vars.get(own));
+      if (model) {
+        const w = op === "save" ? saved(callee.object) : saved(first);
+        for (const lib of ["mongoose", "sequelize"] as const)
+          out.push({ op, root: own, target: model, sure: false, ...at(n), for: lib, kind: op === "save" || op === "update" ? "write" : op === "reload" ? "read" : "remove", ...(/^(save|update)$/.test(op) ? { ...(w.sets !== undefined ? { sets: w.sets } : {}), ...(w.names?.length ? { setNames: w.names } : {}), ...(w.more ? { setMore: true as const } : {}) } : {}) });
+        return;
+      }
+    }
+
     let repo = on(callee.object);
     let args: N[] = n.arguments;
     // `manager.find(User, { … })`
@@ -237,6 +258,14 @@ export function modelCallsIn(body: N, params: N[] | undefined, fields: ReadonlyM
       repo = { target: entity, sure: true };
     }
     if (!repo || isFunction(unwrap(args[0]))) return;
+    if (MODEL_OP.test(op) && !isFunction(first)) {
+      const base = { op, root: chainText(callee.object), target: repo.target, sure: repo.sure, ...at(n) };
+      const tools = { arg, saved };
+      const m = mongooseCall(base, n.arguments, chainAbove(n, anc), tools);
+      const s = sequelizeCall(base, n.arguments, tools);
+      if (m) out.push(m);
+      if (s) out.push(s);
+    }
     // (`cache.delete(key)`, `list.find(…)`: only a class or a constant the graph knows is a table)
     const base = { op, root: chainText(callee.object), target: repo.target, sure: repo.sure, ...at(n) };
     const [a, b] = args;
@@ -257,6 +286,17 @@ export function modelCallsIn(body: N, params: N[] | undefined, fields: ReadonlyM
   });
   return out.map(({ alias: _alias, ...c }: RawModelCall & { alias?: unknown }) => c);
 
+  /** The model a variable's thing is of: `new User(…)`, `await User.findOne(…)`. */
+  function modelBehind(init: N | undefined): string | undefined {
+    if (init?.type === "NewExpression") return named(init.callee) ?? repos.get(chainText(init.callee));
+    let x = init;
+    let op: string | undefined;
+    while (x?.type === "CallExpression" && unwrap(x.callee)?.type === "MemberExpression") {
+      op = memberName(unwrap(x.callee).property);
+      x = unwrap(unwrap(x.callee).object);
+    }
+    return op && /^(find|create|build)/.test(op) ? (named(x) ?? repos.get(chainText(x))) : undefined;
+  }
   function rootOf(n: N): string | undefined {
     let x = n;
     while (x?.type === "CallExpression" || x?.type === "MemberExpression") x = unwrap(x.type === "CallExpression" ? x.callee : x.object);

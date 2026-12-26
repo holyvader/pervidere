@@ -140,6 +140,7 @@ export interface DeclExtract {
   /** `extends Repository<User>`: User. */
   repositoryOf?: string;
   modelCalls?: RawModelCall[];
+  sqlCalls?: RawSqlCall[];
   /** A class's fields that are instances: field → class (`repo` → `UserRepository`), and the token asked for when the type says nothing (`@Inject("USERS")`). */
   fields?: Record<string, string>;
   injects?: Record<string, string>;
@@ -205,6 +206,13 @@ export interface FileExtract {
   /** Drizzle's tables by the constant's name, and relations: table → relation → other table. */
   tables?: Record<string, RawTable>;
   tableRelations?: { of: string; relations: Record<string, string> }[];
+  /** Mongoose's schemas, Mongoose's and Sequelize's models by the constant's (or class's) name, and how models are related. */
+  schemas?: Record<string, Pick<RawEntity, "fields" | "line">>;
+  models?: Record<string, RawModel>;
+  associations?: { of: string; to: string; as: string; line: number }[];
+  /** Kysely: the types that list a database's tables, and interfaces as fields. */
+  databaseTypes?: string[];
+  shapes?: Record<string, Pick<RawEntity, "fields" | "line">>;
   /** `export const users = dataSource.getRepository(User)`: users → User. */
   repositories?: Record<string, string>;
   /** Constants that read as a query's part (`const userSelect = { id: true }`). */
@@ -274,13 +282,53 @@ export interface RawDbCall {
 
 /** A class that is a table (TypeORM's `@Entity()`), or that a table's class extends (no `table`). */
 export interface RawEntity {
+  /** Whose, when not TypeORM's. */
+  via?: "mongoose" | "sequelize";
   table?: string;
   line: number;
   /** `to`: a relation's class; `key`: kept as a key in this table; `hidden`: not read unless asked for. */
   fields: { name: string; type: string; line: number; to?: string; eager?: true; key?: true; hidden?: true }[];
 }
 /** A call on a table's class or its repository, as written. Paths are from the main table, through relations (`author.name`). */
+/** A model that is a constant (Mongoose, Sequelize): its fields, or the schema that has them. */
+export interface RawModel {
+  name: string;
+  via: "mongoose" | "sequelize";
+  line: number;
+  schema?: string;
+  fields?: RawEntity["fields"];
+}
+export interface RawInclude {
+  model?: string;
+  as?: string;
+  selects?: string[];
+  includes?: RawInclude[];
+}
+/** A query that names its tables and columns as text (Kysely): `tables`, by the name the query gives them, the main one first. */
+export interface RawSqlCall {
+  op: string;
+  kind: "read" | "write" | "remove";
+  tables: Record<string, string>;
+  reads?: string[];
+  /** Tables read whole ("": all of the query's). */
+  all?: string[];
+  filters?: string[];
+  sets?: DbArg;
+  /** Names the query makes itself (`with("recent", …)`). */
+  derived?: string[];
+  more?: true;
+  line: number;
+  col: number;
+  event?: true;
+}
 export interface RawModelCall {
+  /** The library it's read for, when not TypeORM. */
+  for?: "mongoose" | "sequelize";
+  /** Fields left out; a relation's fields picked (`author.name`); models read along (Sequelize); a write that hands the row back. */
+  omits?: string[];
+  populated?: string[];
+  includes?: RawInclude[];
+  rows?: true;
   op: string;
   root: string;
   /** The class or the constant it's made on, by its name in the file (`this`: the class around it). */

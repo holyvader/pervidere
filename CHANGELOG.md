@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.54
+- New: database fields for Mongoose, Sequelize and Kysely
+  Schemas and models are tables: the Call tree shows the fields each query reads, writes and looks up by, as with Prisma, Drizzle and TypeORM.
+  Included models, populated references, aliases and joins count; a changed document's save says what was changed.
+
 ## 0.8.53
 - New: Electron: from a button in the window to the main process and back (#195)
   Every IPC channel shows as a route, with the function that answers it.

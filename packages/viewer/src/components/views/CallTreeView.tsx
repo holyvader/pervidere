@@ -38,6 +38,7 @@ import { useServedPick } from "../../lib/showEndpoints.ts";
 import { ServedSection } from "./ServedSection.tsx";
 import { CallName, CallSignature, CloseBrace, IndentGuides, KeyText, signatureText, Tok } from "./callParts.tsx";
 import { RequestRow } from "../backends/RequestRow.tsx";
+import { OutsideCallers } from "../backends/OutsideCallers.tsx";
 import { useBackendsOf } from "../backends/useAnswer.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
@@ -507,6 +508,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         {file && served.length > 1 && <ServedSection file={file} routes={served} picked={endpoint} />}
         {endpoint && routeEndpoints(snapshot, index, endpoint, filter).endpoints.length > 0 && <EndpointsSection routeId={endpoint} />}
         {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
+        {/* a server's endpoint: who asks it from another repository */}
+        {(endpoint || (endpointsRoute && snapshot.nodes[endpointsRoute]?.route?.kind === "api")) && <OutsideCallers id={(endpoint ?? endpointsRoute)!} />}
         {/* the tables and fields it reads and writes */}
         {dir === "callees" && <DatabaseSection id={endpoint ?? endpointsRoute ?? rootNode.id} />}
         {dir === "callees" && (

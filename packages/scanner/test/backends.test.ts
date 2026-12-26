@@ -72,6 +72,14 @@ describe("the backends file", () => {
     expect(existsSync(join(tmp, "out/backends.json"))).toBe(false);
     rmSync(join(web, ".pervidere"));
   });
+  test("who names this repository: the projects opened in the app, each with its own list", async () => {
+    await save([{ ...shop, folder: "apps/api" }]);
+    const callers = async (path: string) => (await backendsRequest("/callers", "GET", new URLSearchParams({ path }), "", undefined, ctx)).body;
+    expect(await callers(join(api, "apps/api"))).toEqual({ callers: [{ name: "web", dir: web, backends: [{ ...shop, folder: "apps/api" }], as: "shop-api" }] });
+    expect(await callers(join(api, "apps"))).toEqual({ callers: [] });
+    expect(await callers(web)).toEqual({ callers: [] });
+    rmSync(join(web, ".pervidere"), { recursive: true });
+  });
   test("a list changed meanwhile isn't written over; entries are checked", async () => {
     await save([shop]);
     expect((await save([], { was: [] })).status).toBe(409);

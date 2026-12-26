@@ -1,4 +1,4 @@
-import type { Backend, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
+import type { Backend, BackendCaller, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { buildIndex, type GraphIndex } from "../graph/relations.ts";
 import { normalizeSnapshot } from "./api.ts";
@@ -48,12 +48,14 @@ interface BackendsState {
   /** What was read, by the folder read. */
   repos: Record<string, RepoState | undefined>;
   folders: Record<string, string>;
+  /** Who names a repository among the projects opened in the app, by its folder. */
+  callers: Record<string, BackendCaller[] | undefined>;
   /** The Backends dialog: of which repository, and what it opens on. */
   dialog?: { root: string; edit?: string; add?: { answers?: string } };
   code?: BackendCode;
 }
 
-export const useBackends = create<BackendsState>(() => ({ lists: {}, repos: {}, folders: readSetting<Record<string, string>>(FOLDERS_KEY, {}) }));
+export const useBackends = create<BackendsState>(() => ({ lists: {}, repos: {}, callers: {}, folders: readSetting<Record<string, string>>(FOLDERS_KEY, {}) }));
 const setList = (root: string, list: BackendsState["lists"][string]) => useBackends.setState((s) => ({ lists: { ...s.lists, [root]: list } }));
 const setRepo = (dir: string, repo: RepoState) => useBackends.setState((s) => ({ repos: { ...s.repos, [dir]: repo } }));
 
@@ -75,6 +77,14 @@ export function loadBackends(root: string): Promise<void> {
   listing.set(root, job);
   return job;
 }
+
+/** Finds the projects that name this repository; none of them is read yet. */
+export async function loadCallers(root: string): Promise<void> {
+  const callers = await ask<{ callers: BackendCaller[] }>(`/callers?path=${encodeURIComponent(root)}`).then((r) => r.callers, () => []);
+  useBackends.setState((s) => ({ callers: { ...s.callers, [root]: callers } }));
+}
+/** A project that calls, as something to read (readBackend). */
+export const asBackend = (c: BackendCaller): Backend => ({ name: c.name, git: "", answers: [] });
 
 /** Where a backend's copy is: the folder picked for it, else a project the app has opened. */
 export function folderOf(root: string, b: Backend, s: Pick<BackendsState, "folders" | "lists"> = useBackends.getState()): string | undefined {
@@ -129,7 +139,7 @@ export async function readBackend(dir: string, b: Backend, force = false): Promi
 }
 
 /** Another project is opened: what was read for the last one goes. */
-export const forgetBackends = () => useBackends.setState({ lists: {}, repos: {}, dialog: undefined, code: undefined });
+export const forgetBackends = () => useBackends.setState({ lists: {}, repos: {}, callers: {}, dialog: undefined, code: undefined });
 
 export const openBackends = (root: string, on: { edit?: string; add?: { answers?: string } } = {}) => {
   void loadBackends(root);

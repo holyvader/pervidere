@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
-import type { ApiCall, Backend, DbCall, GraphNode } from "@pervidere/schema";
+import type { ApiCall, Backend, BackendCaller, DbCall, GraphNode } from "@pervidere/schema";
 import { type EndpointRef, endpointKey, requestKey } from "../../graph/backendMatch.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
@@ -142,3 +142,19 @@ export const backendCodeEntries = (selected: string, place: string, dir: string,
 /** A repository in the trail over a backend's code. */
 export const crumbEntries = (name: string, go: () => void, dir?: string): MenuEntry[] =>
   groups([item("go", dir ? "Go to its endpoint" : "Back to the project", go), ...(dir ? [item("as-project", `Open ${name} as a project`, () => openAsProject(dir), { icon: <IconOpen size={I} /> })] : [])], [item("copy", "Copy its name", () => copyText(name, "the name"), { icon: <IconCopy size={I} /> })]);
+
+/** The section of who asks an endpoint from other repositories. */
+export const callersHeadEntries = (callers: BackendCaller[], open: boolean, toggle: () => void): MenuEntry[] =>
+  groups([item("toggle", open ? "Hide them" : "Show who asks", toggle)], [item("copy", "Copy the projects' names", () => copyText(callers.map((c) => c.name).join(", "), "the names"), { icon: <IconCopy size={I} /> })]);
+export const callerEntries = (c: BackendCaller, again: () => void): MenuEntry[] =>
+  groups([item("as-project", `Open ${c.name} as a project`, () => openAsProject(c.dir), { icon: <IconFolderOpen size={I} /> })], [item("again", `Read ${c.name} again`, again, { icon: <IconRescan size={I} /> })], [item("copy", "Copy its folder", () => copyText(c.dir, "the folder"), { icon: <IconCopy size={I} /> })]);
+export const outsideCallEntries = (c: BackendCaller, name: string, request: string, place: string | undefined, open: () => void): MenuEntry[] =>
+  groups(
+    [item("open", "Open its code, read-only", open, { icon: <IconFile size={I} />, disabled: !place, ...(place ? { hint: place.split("/").pop() } : {}) })],
+    [item("as-project", `Open ${c.name} as a project`, () => openAsProject(c.dir), { icon: <IconFolderOpen size={I} /> })],
+    [item("copy", "Copy who asks", () => copyText(`${c.name} ${name}: ${request}${place ? ` (${place})` : ""}`, "who asks"), { icon: <IconCopy size={I} /> })],
+    [item("ask", "Ask Claude about this request", () => askClaudeAbout(`${name} in ${c.name}${place ? `, ${c.dir}/${place}` : ""} asks ${request}`), { icon: <IconAgent size={I} /> })],
+  );
+/** An endpoint the comparison's changes reach. */
+export const reachedEntries = (name: string, open: boolean, toggle: () => void): MenuEntry[] =>
+  groups([item("toggle", open ? "Hide who asks it" : "Show who asks it", toggle)], [item("copy", "Copy the endpoint", () => copyText(name, "the endpoint"), { icon: <IconCopy size={I} /> })], [item("ask", "Ask Claude about it", () => askClaudeAbout(`${name}, which these changes reach`), { icon: <IconAgent size={I} /> })]);

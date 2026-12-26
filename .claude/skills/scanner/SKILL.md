@@ -71,7 +71,9 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
 **Component files** (`frameworks/componentFile.ts`): a `.vue` file is read as a script in place (everything else blanked, so
 offsets hold), reshaped into what the core knows (`<script setup>` → a function, an options object → a class) and then
 given its props and template (`finish`). `loadedFunctions` tells which of its functions run on load. They have no types
-(tsgo doesn't read them). A new kind of file is a new reader there plus `COMPONENT_EXT`. `vue/index.ts` links the tags no
+(tsgo doesn't read them). A `.svelte` file is read the same way
+(`svelte/`: SvelteKit's `+` files are a route per folder). A new kind of file is a new reader there plus `COMPONENT_EXT`.
+Aliases a framework gives without writing them (`$lib`, Nuxt's `~/`) are `conventionPath` in resolve.ts. `vue/index.ts` links the tags no
 script names, Nuxt's files and `autoImports`; `serverFile` marks the server's files in a browser app.
 
 **Templates** (`src/markup/`): `parse.ts` is our own small reader of tags, blocks and expressions for Angular, Vue and

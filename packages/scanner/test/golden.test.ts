@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 import { ANGULAR_FILES } from "./angularFixtures.ts";
+import { SVELTE_FILES } from "./svelteFixtures.ts";
 import { VUE_PROJECTS } from "./vueFixtures.ts";
 import { DB_PROJECTS } from "./databaseFixtures.ts";
 import { CODE_ROUTE_PROJECTS } from "./codeRoutesFixtures.ts";
@@ -106,6 +107,7 @@ export const GOLDEN_PROJECTS: Record<string, Record<string, string>> = {
   angular: ANGULAR_FILES,
   ...DB_PROJECTS,
   ...VUE_PROJECTS,
+  sveltekit: SVELTE_FILES,
 };
 
 /** What a scan holds, without what changes from run to run (times, folders) or by version (refresh.test checks scanVersion). */

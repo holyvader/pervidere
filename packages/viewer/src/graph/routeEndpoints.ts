@@ -1,4 +1,4 @@
-import type { ApiCall, DbCall, GraphNode, Snapshot } from "@pervidere/schema";
+import type { ApiCall, DbCall, RouteInfo, GraphNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { type CallRow, callTree } from "./callTree.ts";
 import type { LibraryFilter } from "./packages.ts";
@@ -160,7 +160,7 @@ export function routeOfFile(s: Snapshot | undefined, file: string | undefined): 
   if (!s || !file) return undefined;
   for (const n of Object.values(s.nodes)) {
     if (n.kind !== "route" || !n.route) continue;
-    for (const role of ["page", "route"] as const) {
+    for (const role of ["page", "route", "loader (server)", "loader"] as const) {
       const f = n.route.files[role];
       if (f && s.nodes[f]?.filePath === file) return n.id;
     }
@@ -246,10 +246,14 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
       }
     }
     // a route object's own (`loader: usersLoader`): they run in the browser
-    for (const role of ["loader", "action"] as const) {
-      const d = r.files[role] ? s.nodes[r.files[role]!] : undefined;
-      if (d) visit(d, [routeStep, { id: d.id, via: "handler" }], "client", role === "loader" ? "load" : "event");
-    }
+    // (SvelteKit's `load`: the server's where its file is; a layout's runs for every page in it)
+    const above: (RouteInfo | undefined)[] = [];
+    for (let up = r.parent; up && above.length < 40; up = s.nodes[up]?.route?.parent) above.push(s.nodes[up]?.route);
+    for (const [info, only] of [[r, /^(layout )?loader|^action$|^resolver/], ...above.map((x) => [x, /^layout loader|^loader$|^resolver/] as const)] as const)
+      for (const [role, id] of Object.entries(info?.files ?? {})) {
+        const d = id && only.test(role) ? s.nodes[id] : undefined;
+        if (d) visit(d, [routeStep, { id: d.id, via: "handler" }], d.moduleType === "server" ? "server" : "client", role === "action" ? "event" : "load");
+      }
   } else if (route) {
     // not a route (a component, a file): its own tree
     visit(route, [{ id: route.id, via: "renders" }], route.moduleType === "server" ? "server" : "client", "load");

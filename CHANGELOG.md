@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.50
+- New: Svelte and SvelteKit (#192)
+  Every .svelte file is a component with its props, snippets, slots and render tree, in Svelte 5 and in the older style.
+  SvelteKit's pages, layouts, load functions, form actions and +server endpoints are routes, with the database fields behind them.
+  Aliases like $lib and Nuxt's ~/ work before the app is built.
+  Fixed: a Vue tag named like an HTML one (Link, Title) is read as the component.
+
 ## 0.8.49
 - New: Vue and Nuxt (#191)
   Every .vue file is a component with its props, events and render tree, with <script setup> or an options object. Pinia stores and their actions are followed.

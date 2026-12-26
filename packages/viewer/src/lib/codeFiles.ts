@@ -12,8 +12,8 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 export const isMarkdownFile = (file: string) => /\.(?:md|mdx|markdown)$/i.test(file);
-/** A page, a component's template (Angular's), or a file that is a component (Vue's). */
-export const isTemplateFile = (file: string) => /\.(?:html?|vue)$/i.test(file);
+/** A page, a component's template (Angular's), or a file that is a component (Vue's, Svelte's). */
+export const isTemplateFile = (file: string) => /\.(?:html?|vue|svelte)$/i.test(file);
 /** An SVG: text (edited as XML) with a picture preview beside it. */
 export const isSvgFile = (file: string) => /\.svg$/i.test(file);
 /** A picture the browser shows (not SVG, which is text): the Code view shows it instead of its bytes. */

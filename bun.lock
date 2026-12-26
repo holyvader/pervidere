@@ -34,7 +34,7 @@
     },
     "packages/desktop": {
       "name": "@pervidere/desktop",
-      "version": "0.8.49",
+      "version": "0.8.50",
       "devDependencies": {
         "@electron/packager": "^20.3.1",
         "appdmg": "^0.6.6",
@@ -107,6 +107,7 @@
         "@lezer/highlight": "^1.2.5",
         "@pervidere/design-system": "workspace:*",
         "@pervidere/schema": "workspace:*",
+        "@replit/codemirror-lang-svelte": "^6.0.0",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/xterm": "^6.0.0",
         "@xyflow/react": "^12.12.0",
@@ -455,6 +456,8 @@
     "@pervidere/server": ["@pervidere/server@workspace:packages/server"],
 
     "@pervidere/viewer": ["@pervidere/viewer@workspace:packages/viewer"],
+
+    "@replit/codemirror-lang-svelte": ["@replit/codemirror-lang-svelte@6.0.0", "", { "peerDependencies": { "@codemirror/autocomplete": "^6.0.0", "@codemirror/lang-css": "^6.0.1", "@codemirror/lang-html": "^6.2.0", "@codemirror/lang-javascript": "^6.1.1", "@codemirror/language": "^6.0.0", "@codemirror/state": "^6.0.0", "@codemirror/view": "^6.0.0", "@lezer/common": "^1.0.0", "@lezer/highlight": "^1.0.0", "@lezer/javascript": "^1.2.0", "@lezer/lr": "^1.0.0" } }, "sha512-U2OqqgMM6jKelL0GNWbAmqlu1S078zZNoBqlJBW+retTc5M4Mha6/Y2cf4SVg6ddgloJvmcSpt4hHrVoM4ePRA=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.2.16", "", { "os": "android", "cpu": "arm" }, "sha512-ia3DwAs0OsMGS7+IConptSiyk9pEXkOx/AbJ2n/lAGxH3QkWQus1t8d7gnAT38FCU2sQu8lUbeR6AiZFv4JxaA=="],
 

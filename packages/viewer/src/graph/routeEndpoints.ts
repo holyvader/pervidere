@@ -1,4 +1,4 @@
-import type { ApiCall, GraphNode, Snapshot } from "@pervidere/schema";
+import type { ApiCall, DbCall, GraphNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { type CallRow, callTree } from "./callTree.ts";
 import type { LibraryFilter } from "./packages.ts";
@@ -51,8 +51,18 @@ export interface Endpoint {
   when: When;
 }
 
+/** A call to the database a route (or an element) reaches, and the first way there. */
+export interface DbTouch {
+  call: DbCall;
+  owner: string;
+  path: PathStep[];
+  when: When;
+}
+
 export interface RouteEndpoints {
   route: string;
+  /** Its calls to the database (graph/dbUse.ts says them by table). */
+  db: DbTouch[];
   endpoints: Endpoint[];
   /** Endpoints fired on load / only on events; run on the server / in the browser (an endpoint called from both counts in both). */
   load: number;
@@ -84,7 +94,8 @@ export function endpointKey(method: string, url: string): string {
 const isMutationCall = (c: ApiCall) => c.method === "MUTATION";
 
 interface Leaf {
-  call: ApiCall;
+  call: ApiCall | DbCall;
+  db?: true;
   path?: string;
   owner: string;
   /** The steps from the start element (excluded) to the owner. */
@@ -107,6 +118,9 @@ function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, 
         // (the owner's own step points at the API call's line)
         const last = steps.length ? { ...steps[steps.length - 1]!, line: row.call.line } : undefined;
         out.push({ call: row.call, ...(row.path ? { path: row.path } : {}), owner: row.owner, steps: last ? [...steps.slice(0, -1), last] : [], server, event: event || !!row.call.event || isMutationCall(row.call), startLine: startLine ?? row.call.line });
+      } else if (row.kind === "db") {
+        const last = steps.length ? { ...steps[steps.length - 1]!, line: row.call.line } : undefined;
+        out.push({ call: row.call, db: true, owner: row.owner, steps: last ? [...steps.slice(0, -1), last] : [], server: true, event: event || !!row.call.event, startLine: startLine ?? row.call.line });
       } else if (row.kind === "el") {
         const action = row.via === "action" || s.nodes[row.id]?.kind === "serverAction";
         // the caller's step points at this call's line
@@ -164,7 +178,19 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
   const byKey = new Map<string, Endpoint>();
   const memo = new Map<string, Leaf[]>();
   const routeStep: PathStep = { id: routeId, via: "route" };
+  const db = new Map<DbCall, DbTouch>();
   const add = (leaf: Leaf, prefix: PathStep[], side: Side, when: When) => {
+    if (leaf.db) {
+      const call = leaf.call as DbCall;
+      const known = db.get(call);
+      const touch: When = leaf.event || when === "event" ? "event" : "load";
+      if (known && touch === "load") known.when = "load";
+      if (!known) db.set(call, { call, owner: leaf.owner, path: [...prefix, ...leaf.steps], when: touch });
+      return;
+    }
+    addApi(leaf as Leaf & { call: ApiCall }, prefix, side, when);
+  };
+  const addApi = (leaf: Leaf & { call: ApiCall }, prefix: PathStep[], side: Side, when: When) => {
     const url = templateOf(leaf.path ?? leaf.call.path);
     const key = endpointKey(leaf.call.method, url);
     let ep = byKey.get(key);
@@ -241,6 +267,7 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
   return {
     route: routeId,
     endpoints,
+    db: [...db.values()],
     load: endpoints.filter((e) => e.when === "load").length,
     event: endpoints.filter((e) => e.when === "event").length,
     server: endpoints.filter((e) => e.side !== "client").length,

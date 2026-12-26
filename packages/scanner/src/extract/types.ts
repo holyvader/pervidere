@@ -133,6 +133,7 @@ export interface DeclExtract {
   typeParams?: TypeParam[];
   /** Interfaces: their `extends` clauses, as written. */
   extends?: string[];
+  dbCalls?: RawDbCall[];
   angular?: AngularClass;
   /** Request-time APIs it calls (`cookies()`, `headers()`, `searchParams`, `fetch … no-store`, plain `fetch()`…). */
   dynamicApis?: string[];
@@ -193,6 +194,11 @@ export interface FileExtract {
    * file-named routes of its folder there.
    */
   routeConfig?: RouteConfigEntry[];
+  /** Drizzle's tables by the constant's name, and relations: table → relation → other table. */
+  tables?: Record<string, RawTable>;
+  tableRelations?: { of: string; relations: Record<string, string> }[];
+  /** Constants that read as a query's part (`const userSelect = { id: true }`). */
+  dbArgs?: Record<string, DbArg>;
   /** A file that is a template (Angular's `.html`), read by whoever names it. */
   template?: TemplateExtract;
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
@@ -217,6 +223,40 @@ export interface FileExtract {
   errors: string[];
   /** Key of the inputs used for type info (own stamp + direct deps); set by the types pass. */
   typesKey?: string;
+}
+
+/** A value of a query's arguments as written: `true`, an object, a name to look up, or something only known when it runs. */
+export type DbArg = true | false | "?" | { ref: string } | { o: Record<string, DbArg>; spread?: DbArg[] } | { list: DbArg[] };
+/** A name's member (`users.id`): maybe a table's column. */
+export interface DbColumn {
+  of: string;
+  field?: string;
+}
+
+/** A database call as written, before the graph finds its table. */
+export interface RawDbCall {
+  via: "prisma" | "drizzle";
+  op: string;
+  /** What it's called on (`prisma`, `this.prisma`, `db`, `tx`). */
+  root: string;
+  /** Prisma: the model's property (`article`); Drizzle: the table's name in the file, or `query.<name>`'s. */
+  target?: string;
+  args?: DbArg;
+  /** Drizzle: columns picked, written, looked for; tables joined. */
+  picks?: DbColumn[];
+  sets?: DbArg;
+  where?: DbColumn[];
+  joins?: string[];
+  line: number;
+  col: number;
+  event?: true;
+}
+
+/** Drizzle: `pgTable("users", { id: serial("id") })`. */
+export interface RawTable {
+  name: string;
+  line: number;
+  fields: { name: string; type: string; line: number }[];
 }
 
 /** A template read on its own (framework adapters): its elements, before anyone says which are components, and what its code calls. */

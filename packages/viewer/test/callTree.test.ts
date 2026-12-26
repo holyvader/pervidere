@@ -75,6 +75,7 @@ const id = (name: string) => `src/users.tsx#${name}`;
 const text = (rows: CallRow[], depth = 0): string[] =>
   rows.flatMap((r) => {
     const pad = "  ".repeat(depth);
+    if (r.kind === "db") return [`${pad}db ${r.call.name}.${r.call.op}`];
     if (r.kind === "el") return [`${pad}${s.nodes[r.id]!.name}`, ...text(r.kids, depth + 1)];
     if (r.kind === "api") return [`${pad}${r.call.method} ${r.call.path}`];
     if (r.kind === "invalidates") return [`${pad}invalidates ${r.key.join("/")}`, ...text(r.kids, depth + 1)];

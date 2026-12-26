@@ -58,7 +58,9 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   a template, inline or `templateUrl`, is read once per file into a `TemplateExtract` (tree + `uses`: what its code calls) and
   linked in the graph pass: selectors → `renderTree` targets and `renders` edges, `field.method()` → `invokes` with
   `EdgeCall.file`; `JsxNode.file` when the template is another file; the router's lists go through code-routes/),
-  `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
+  `database/` (always active, unlisted: `extract.ts` keeps a query as written, `DeclExtract.dbCalls`; `index.ts` finds its
+  table and fields from `schema.prisma` (read from disk, the monorepo's too) or Drizzle's tables → `GraphNode.dbCalls`,
+  `Snapshot.tables`; what only the run knows is `more` / `unknown`, never dropped), `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
   HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`.
 - Schema v3: a file's role is `role` (`FileRole`; v2 `nextRole`, upgraded by the viewer's `normalizeSnapshot`), the snapshot lists its adapters in `frameworks` (`{ id, name }`), `frameworkName(label)` gives a label in words.
 - Schema v4: Next.js-only details live under `next`: `GraphNode.next` (`NextNodeInfo`: dynamicApis, cache, invalidates, middleware matchers; set only when the Next adapter is active) and `RouteInfo.next` (`NextRouteInfo`: rendering, middleware). v3 had them top-level; `normalizeSnapshot` moves them. A new framework puts its own details under its own key the same way.

@@ -515,9 +515,9 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     }
     return byFrom.get(id) ?? [];
   };
-  const ctx: GraphContext = { files, project: info, nodes, edges, addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
+  const ctx: GraphContext = { files, project: info, nodes, edges, tables: [], addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
   runGraphPasses(ctx);
-  return { nodes, edges };
+  return { nodes, edges, tables: ctx.tables };
 }
 
 export type { Condition };

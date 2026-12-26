@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.48
+- New: The database tables and fields behind every route (Prisma and Drizzle)
+  A route's Call tree starts with a Database section: each table, its fields, and which are read, written or looked up by.
+  Right-click a table or a field for the other routes and calls that use it, or to open it in the schema.
+  A query without a select counts as reading every field. What can't be told from the code is said.
+
 ## 0.8.47
 - New: Angular (#189)
   Components, directives and pipes with their templates, written inline or in an .html file: the render tree follows @if, @for, *ngIf and *ngFor.

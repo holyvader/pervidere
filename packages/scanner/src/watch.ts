@@ -19,6 +19,7 @@ const SETTINGS = /(^|[\\/])(package\.json|tsconfig[^\\/]*\.json|jsconfig\.json|n
 export function affectsScan(rel: string): boolean {
   if (SKIP_DIR.test(rel)) return false;
   if (SETTINGS.test(rel)) return true;
+  if (/\.prisma$/.test(rel)) return true;
   if (TEMPLATE.test(rel)) return !/(^|\/)index\.html$/.test(rel);
   return SOURCE.test(rel) && !SKIP_FILE.test(rel) && !/\.config\./.test(rel);
 }

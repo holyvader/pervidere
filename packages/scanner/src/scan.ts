@@ -62,6 +62,7 @@ function toSnapshot(scan: Omit<StructureScan, "snapshot">, createdAt: string, ty
     framework: scan.info.framework,
     frameworks: frameworkInfos(scan.info),
     next: snapshotFields(scan.info).next,
+    ...(graph.tables.length ? { tables: graph.tables } : {}),
     stats: {
       files: scan.files.size,
       durationMs: Math.round(performance.now() - scan.t0),

@@ -2,7 +2,7 @@ import type { GraphNode } from "@pervidere/schema";
 import { Box, CodeToken, Eyebrow, Flex, Stack, TagChip, Text, Wrap } from "@pervidere/design-system";
 import { useMemo } from "react";
 import { duration, renderingLabel } from "../../lib/kinds.tsx";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, useRelationFilter } from "../../store.ts";
 import { plural } from "../../lib/text.ts";
 import { CODE_BOX } from "./codeBox.ts";
 import { NodeChip } from "./Relations.tsx";
@@ -10,6 +10,8 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
 import { IconCopy } from "@pervidere/design-system/icons";
 import { routeEndpoints, summaryLine } from "../../graph/routeEndpoints.ts";
+import { dbSummary, dbUse } from "../../graph/dbUse.ts";
+import { routeDatabaseEntries } from "../views/databaseMenu.tsx";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
 import { routeRequestsEntries } from "../views/endpointsMenu.tsx";
 
@@ -93,6 +95,7 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
         </Box>
       )}
       <RouteRequests node={node} />
+      <RouteDatabase node={node} />
       <Box>
         <Eyebrow>Files</Eyebrow>
         <Wrap gap="1.5" mt="1.5">
@@ -124,6 +127,25 @@ function RouteRequests({ node }: { node: GraphNode }) {
         onContextMenu={(e) => openMenu(e, () => routeRequestsEntries(snapshot, data, () => showEndpoints(node.id)), "Backend requests")}
       >
         {summaryLine(data)}
+      </button>
+    </Box>
+  );
+}
+
+/** What a page or API route does with the database: how many tables; a click shows them (its Call tree's Database section). */
+function RouteDatabase({ node }: { node: GraphNode }) {
+  const snapshot = useExplorer((s) => s.snapshot);
+  const index = useExplorer((s) => s.index);
+  const filter = useRelationFilter({ allGroups: true }).libraries;
+  const r = node.route!;
+  const use = useMemo(() => (snapshot && index && (r.kind === "page" || r.kind === "api") ? dbUse(snapshot, index, node.id, filter) : undefined), [snapshot, index, node.id, r, filter]);
+  if (!use?.calls) return null;
+  const show = () => showEndpoints(node.id);
+  return (
+    <Box>
+      <Eyebrow>Database</Eyebrow>
+      <button type="button" className="pv-route-reqs" data-menu="" title="Show the tables and fields it reads and writes" onClick={show} onContextMenu={(e) => openMenu(e, () => routeDatabaseEntries(use, show), "Database")}>
+        {dbSummary(use)}
       </button>
     </Box>
   );

@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.47
-- New: Angular
+- New: Angular (#189)
   Components, directives and pipes with their templates, written inline or in an .html file: the render tree follows @if, @for, *ngIf and *ngFor.
   Routes with their guards, loadChildren and modules, services through inject() or the constructor, and which requests run on load or on a click.
   Templates are coloured in Code. Picking a component in Live preview still works for React only.

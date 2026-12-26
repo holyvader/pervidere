@@ -26,7 +26,7 @@ export const reactRouterExtract: ExtractHooks = {
       const callee = unwrap(n.callee);
       const name = callee?.type === "MemberExpression" ? callee.property?.name : callee?.name;
       const arg = n.arguments?.[0];
-      if (callee?.type === "Identifier" && name === "navigate") add("push", pathOf(arg));
+      if (callee?.type === "Identifier" && (name === "navigate" || name === "goto" || name === "navigateTo")) add("push", pathOf(arg));
       else if (name === "redirectDocument") add("redirect", pathOf(arg));
       else if (callee?.type === "MemberExpression" && /fetcher/i.test(unwrap(callee.object)?.name ?? "")) {
         if (name === "load") add("fetch", pathOf(arg));

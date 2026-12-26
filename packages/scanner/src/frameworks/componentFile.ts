@@ -2,10 +2,11 @@ import { basename, dirname } from "node:path";
 import type { PropDef } from "@pervidere/schema";
 import type { DeclExtract, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
+import { svelteFile } from "./svelte/file.ts";
 import { vueFile } from "./vue/file.ts";
 
 /*
- * Files that are one component each (`.vue`): their script is read as any other, in its place in the
+ * Files that are one component each (`.vue`, `.svelte`): their script is read as any other, in its place in the
  * file, after being given the shape the core knows (a function or a class); then their template adds
  * what it renders and calls. One reader per kind of file.
  */
@@ -29,7 +30,10 @@ export interface ComponentTools {
   propsOfType(type: N): PropDef[] | undefined;
 }
 
-const READERS: { ext: RegExp; read: (text: string, name: string) => ComponentFile }[] = [{ ext: /\.vue$/, read: vueFile }];
+const READERS: { ext: RegExp; read: (text: string, name: string) => ComponentFile }[] = [
+  { ext: /\.vue$/, read: vueFile },
+  { ext: /\.svelte$/, read: svelteFile },
+];
 
 export function componentFileOf(absPath: string, text: string): ComponentFile | undefined {
   const r = READERS.find((x) => x.ext.test(absPath));

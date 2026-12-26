@@ -280,16 +280,15 @@ export function parseMarkup(text: string, dialect: Dialect, start = 0, end = tex
         k = e + 1;
       } else k = attribute(el, k);
     }
-    const lower = tag.toLowerCase();
-    // what this one closes by itself
-    for (let s = stack.at(-1); s?.type === "element" && CLOSED_BY[s.tag]?.includes(lower); s = stack.at(-1)) closeTo(stack.length - 1, at);
+    // what this one closes by itself (by its exact name: `<Link>`, `<Title>` are components)
+    for (let s = stack.at(-1); s?.type === "element" && CLOSED_BY[s.tag]?.includes(tag); s = stack.at(-1)) closeTo(stack.length - 1, at);
     add(el);
-    if (self || VOID.has(lower)) {
+    if (self || VOID.has(tag)) {
       el.end = k;
       return k;
     }
-    if (RAW.has(lower) && !(lower === "title" && stack.some((s) => s.type === "element" && s.tag === "svg"))) {
-      const close = new RegExp(`</${lower}\\s*>`, "gi");
+    if (RAW.has(tag) && !(tag === "title" && stack.some((s) => s.type === "element" && s.tag === "svg"))) {
+      const close = new RegExp(`</${tag}\\s*>`, "gi");
       close.lastIndex = k;
       const m = close.exec(text);
       el.end = m && m.index < end ? close.lastIndex : end;

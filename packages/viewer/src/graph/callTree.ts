@@ -34,7 +34,7 @@ export type CallRow =
 const CALLS: Record<string, "hook" | "call" | "action"> = { usesHook: "hook", invokes: "call", invokesAction: "action" };
 const MAX_DEPTH = 14;
 /** The framework's own: every component uses them, they'd only crowd the tree. */
-const COMMON_LIBS = /^(vue|@angular\/core|react|react-dom|react-dom\/client|react\/jsx-runtime)$/;
+const COMMON_LIBS = /^(vue|svelte|@angular\/core|react|react-dom|react-dom\/client|react\/jsx-runtime)$/;
 const COMMON_HOOKS = new Set(["useState", "useEffect", "useLayoutEffect", "useInsertionEffect", "useMemo", "useCallback", "useRef", "useReducer", "useContext", "useId", "useTransition", "useDeferredValue", "useImperativeHandle", "useSyncExternalStore", "useDebugValue", "useOptimistic", "useActionState", "useFormStatus", "use"]);
 const MAX_ROWS = 3000;
 

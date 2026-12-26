@@ -1,0 +1,1537 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "sveltekit",
+ "frameworks": [
+  {
+   "id": "svelte",
+   "name": "Svelte"
+  }
+ ],
+ "tables": [
+  {
+   "id": "prisma:Item",
+   "name": "Item",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 1,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 2
+    },
+    {
+     "name": "name",
+     "type": "String",
+     "line": 3
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@prisma/client": {
+   "id": "ext:@prisma/client",
+   "kind": "external",
+   "name": "@prisma/client",
+   "filePath": "@prisma/client"
+  },
+  "ext:$app/navigation": {
+   "id": "ext:$app/navigation",
+   "kind": "external",
+   "name": "$app/navigation",
+   "filePath": "$app/navigation"
+  },
+  "ext:svelte": {
+   "id": "ext:svelte",
+   "kind": "external",
+   "name": "svelte",
+   "filePath": "svelte"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/routes/+page.svelte",
+   "route": {
+    "router": "sveltekit",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/+page.svelte",
+     "layout": "src/routes/+layout.svelte",
+     "error": "src/routes/+error.svelte",
+     "layout loader (server)": "src/routes/+layout.server.ts#load"
+    }
+   }
+  },
+  "route:/(shop)/items": {
+   "id": "route:/(shop)/items",
+   "kind": "route",
+   "name": "/items",
+   "filePath": "src/routes/(shop)/items/+page.svelte",
+   "route": {
+    "router": "sveltekit",
+    "url": "/items",
+    "segment": "items",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/(shop)/items/+page.svelte",
+     "loader (server)": "src/routes/(shop)/items/+page.server.ts#load",
+     "action": "src/routes/(shop)/items/+page.server.ts#actions"
+    },
+    "parent": "route:/"
+   }
+  },
+  "route:/(shop)/items/[id=integer]": {
+   "id": "route:/(shop)/items/[id=integer]",
+   "kind": "route",
+   "name": "/items/[id]",
+   "filePath": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "route": {
+    "router": "sveltekit",
+    "url": "/items/[id]",
+    "segment": "[id=integer]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/(shop)/items/[id=integer]/+page.svelte"
+    },
+    "parent": "route:/(shop)/items"
+   }
+  },
+  "route:/api/items": {
+   "id": "route:/api/items",
+   "kind": "route",
+   "name": "/api/items",
+   "filePath": "src/routes/api/items/+server.ts",
+   "route": {
+    "router": "sveltekit",
+    "url": "/api/items",
+    "segment": "items",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/api/items/+server.ts"
+    },
+    "methods": [
+     "GET"
+    ],
+    "parent": "route:/"
+   }
+  },
+  "route:/api/items/[id]": {
+   "id": "route:/api/items/[id]",
+   "kind": "route",
+   "name": "/api/items/[id]",
+   "filePath": "src/routes/api/items/[id]/+server.ts",
+   "route": {
+    "router": "sveltekit",
+    "url": "/api/items/[id]",
+    "segment": "[id]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/api/items/[id]/+server.ts"
+    },
+    "methods": [
+     "DELETE"
+    ],
+    "parent": "route:/api/items"
+   }
+  },
+  "src/lib/api.ts": {
+   "id": "src/lib/api.ts",
+   "kind": "module",
+   "name": "api.ts",
+   "filePath": "src/lib/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3gwi5ssgcdrkc",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/lib/api.ts#label": {
+   "id": "src/lib/api.ts#label",
+   "kind": "function",
+   "name": "label",
+   "filePath": "src/lib/api.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "1fxgwjle1dwpu",
+   "moduleId": "src/lib/api.ts",
+   "exported": true,
+   "exportNames": [
+    "label"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "s",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "nvxhlytazqqp"
+   },
+   "moduleType": "client"
+  },
+  "src/lib/api.ts#remove": {
+   "id": "src/lib/api.ts#remove",
+   "kind": "function",
+   "name": "remove",
+   "filePath": "src/lib/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "3ssfndv1zuxzp",
+   "moduleId": "src/lib/api.ts",
+   "exported": true,
+   "exportNames": [
+    "remove"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "2enu6hc7edo7h"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "DELETE",
+     "path": "/api/items/{id}",
+     "line": 1
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/items/[…]",
+     "route": "route:/api/items/[id]"
+    }
+   ]
+  },
+  "src/lib/Card.svelte": {
+   "id": "src/lib/Card.svelte",
+   "kind": "module",
+   "name": "Card.svelte",
+   "filePath": "src/lib/Card.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "hywks2cr0n5t",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/lib/Card.svelte#Card": {
+   "id": "src/lib/Card.svelte#Card",
+   "kind": "component",
+   "name": "Card",
+   "filePath": "src/lib/Card.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 10,
+   "hash": "hywks2cr0n5t",
+   "moduleId": "src/lib/Card.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "title",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    },
+    {
+     "name": "wide",
+     "type": "boolean",
+     "optional": true,
+     "written": "boolean",
+     "default": "false"
+    },
+    {
+     "name": "header",
+     "type": "Snippet",
+     "optional": true,
+     "written": "Snippet"
+    },
+    {
+     "name": "children",
+     "type": "Snippet",
+     "optional": false,
+     "written": "Snippet"
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "article",
+     "native": true,
+     "props": [
+      {
+       "name": "class:wide"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 7,
+      "col": 1
+     },
+     "children": [
+      {
+       "tag": "{@render header}",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "if",
+         "expr": "header",
+         "at": {
+          "line": 8,
+          "col": 3
+         },
+         "side": 0
+        }
+       ],
+       "loc": {
+        "line": 8,
+        "col": 15
+       },
+       "children": [],
+       "slot": "header"
+      },
+      {
+       "tag": "h2",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "if",
+         "expr": "!(header)",
+         "at": {
+          "line": 8,
+          "col": 33
+         },
+         "side": 1
+        }
+       ],
+       "loc": {
+        "line": 8,
+        "col": 40
+       },
+       "children": []
+      },
+      {
+       "tag": "{@render children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 9,
+        "col": 3
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/lib/Card.svelte#Props": {
+   "id": "src/lib/Card.svelte#Props",
+   "kind": "type",
+   "name": "Props",
+   "filePath": "src/lib/Card.svelte",
+   "loc": {
+    "line": 3,
+    "col": 13
+   },
+   "endLine": 3,
+   "hash": "5io5o47b00br",
+   "moduleId": "src/lib/Card.svelte",
+   "exported": false,
+   "typeText": "interface Props { title: string; wide?: boolean; header?: Snippet; children: Snippet }",
+   "typeKind": "interface",
+   "typeRefs": {
+    "Snippet": "ext:svelte"
+   },
+   "moduleType": "client"
+  },
+  "src/lib/Old.svelte": {
+   "id": "src/lib/Old.svelte",
+   "kind": "module",
+   "name": "Old.svelte",
+   "filePath": "src/lib/Old.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "10b4qkklmsl90",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/lib/Old.svelte#Old": {
+   "id": "src/lib/Old.svelte#Old",
+   "kind": "component",
+   "name": "Old",
+   "filePath": "src/lib/Old.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 5,
+   "hash": "10b4qkklmsl90",
+   "moduleId": "src/lib/Old.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "size",
+     "optional": true,
+     "default": "\"md\""
+    },
+    {
+     "name": "name",
+     "optional": false
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 1
+     },
+     "children": [
+      {
+       "tag": "slot[icon]",
+       "native": true,
+       "props": [
+        {
+         "name": "name",
+         "value": "\"icon\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 5,
+        "col": 6
+       },
+       "children": [],
+       "slot": "icon"
+      },
+      {
+       "tag": "slot",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 5,
+        "col": 26
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/lib/server/db.ts": {
+   "id": "src/lib/server/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "src/lib/server/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1jhc6eh3uhvgb",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "src/routes/(shop)/items/[id=integer]/+page.svelte": {
+   "id": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "kind": "module",
+   "name": "+page.svelte",
+   "filePath": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "257rlf67exb3s",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/(shop)/items/[id=integer]/+page.svelte#Page": {
+   "id": "src/routes/(shop)/items/[id=integer]/+page.svelte#Page",
+   "kind": "component",
+   "name": "Page",
+   "filePath": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "257rlf67exb3s",
+   "moduleId": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 1
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/(shop)/items/+page.server.ts": {
+   "id": "src/routes/(shop)/items/+page.server.ts",
+   "kind": "module",
+   "name": "+page.server.ts",
+   "filePath": "src/routes/(shop)/items/+page.server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1wp78nckjbk4r",
+   "lines": 5,
+   "moduleType": "server"
+  },
+  "src/routes/(shop)/items/+page.server.ts#actions": {
+   "id": "src/routes/(shop)/items/+page.server.ts#actions",
+   "kind": "function",
+   "name": "actions",
+   "filePath": "src/routes/(shop)/items/+page.server.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "2rwhiy4xb960e",
+   "moduleId": "src/routes/(shop)/items/+page.server.ts",
+   "exported": true,
+   "exportNames": [
+    "actions"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "add",
+     "isAsync": true,
+     "params": [],
+     "loc": {
+      "line": 4,
+      "col": 3
+     },
+     "endLine": 4
+    }
+   ],
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "create",
+     "table": "prisma:Item",
+     "name": "item",
+     "line": 4,
+     "col": 28,
+     "reads": [
+      {
+       "table": "prisma:Item",
+       "fields": [
+        "id",
+        "name"
+       ],
+       "all": true
+      }
+     ],
+     "writes": [
+      {
+       "table": "prisma:Item",
+       "fields": [
+        "name"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/routes/(shop)/items/+page.server.ts#load": {
+   "id": "src/routes/(shop)/items/+page.server.ts#load",
+   "kind": "function",
+   "name": "load",
+   "filePath": "src/routes/(shop)/items/+page.server.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "3f4fi6170ml81",
+   "moduleId": "src/routes/(shop)/items/+page.server.ts",
+   "exported": true,
+   "exportNames": [
+    "load"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "34m3ujk7y7mj1"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Item",
+     "name": "item",
+     "line": 2,
+     "col": 49,
+     "reads": [
+      {
+       "table": "prisma:Item",
+       "fields": [
+        "id",
+        "name"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/routes/(shop)/items/+page.svelte": {
+   "id": "src/routes/(shop)/items/+page.svelte",
+   "kind": "module",
+   "name": "+page.svelte",
+   "filePath": "src/routes/(shop)/items/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "28sp6fp7gcxy6",
+   "lines": 31,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/(shop)/items/+page.svelte#Page": {
+   "id": "src/routes/(shop)/items/+page.svelte#Page",
+   "kind": "component",
+   "name": "Page",
+   "filePath": "src/routes/(shop)/items/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 31,
+   "hash": "28sp6fp7gcxy6",
+   "moduleId": "src/routes/(shop)/items/+page.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "props": [
+    {
+     "name": "data",
+     "type": "{ items: { id: number; name: string }[] }",
+     "optional": false,
+     "written": "{ items: { id: number; name: string }[] }"
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "refresh",
+     "isAsync": true,
+     "params": [],
+     "loc": {
+      "line": 13,
+      "col": 18
+     }
+    },
+    {
+     "name": "drop",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 14,
+      "col": 12
+     }
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/items",
+     "line": 13
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "goto",
+     "lib": "ext:$app/navigation",
+     "line": 14
+    },
+    {
+     "name": "onMount",
+     "lib": "ext:svelte",
+     "line": 15
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Card",
+     "native": false,
+     "targetId": "src/lib/Card.svelte#Card",
+     "props": [
+      {
+       "name": "title",
+       "value": "label(name)"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "map",
+       "expr": "data.items",
+       "at": {
+        "line": 18,
+        "col": 1
+       }
+      }
+     ],
+     "loc": {
+      "line": 19,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "b",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "prop",
+         "expr": "header"
+        }
+       ],
+       "loc": {
+        "line": 20,
+        "col": 24
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onclick",
+         "value": "() => drop(id)"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 21,
+        "col": 5
+       },
+       "children": []
+      },
+      {
+       "tag": "a",
+       "native": true,
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/items/{id}\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 22,
+        "col": 5
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!(data.items).length",
+       "at": {
+        "line": 24,
+        "col": 1
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 25,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "i",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "suspense",
+       "expr": "waiting for refresh()"
+      }
+     ],
+     "loc": {
+      "line": 28,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "Old",
+     "native": false,
+     "targetId": "src/lib/Old.svelte#Old",
+     "props": [
+      {
+       "name": "name",
+       "value": "\"x\""
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "suspense",
+       "expr": "refresh()"
+      }
+     ],
+     "loc": {
+      "line": 30,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "b",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "prop",
+         "expr": "icon"
+        }
+       ],
+       "loc": {
+        "line": 30,
+        "col": 17
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/items",
+     "route": "route:/api/items"
+    },
+    {
+     "via": "link",
+     "href": "/items/[…]",
+     "route": "route:/(shop)/items/[id=integer]"
+    }
+   ]
+  },
+  "src/routes/+error.svelte": {
+   "id": "src/routes/+error.svelte",
+   "kind": "module",
+   "name": "+error.svelte",
+   "filePath": "src/routes/+error.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2nbjms6j3ek4m",
+   "lines": 1,
+   "role": "error",
+   "moduleType": "client"
+  },
+  "src/routes/+error.svelte#Error": {
+   "id": "src/routes/+error.svelte#Error",
+   "kind": "component",
+   "name": "Error",
+   "filePath": "src/routes/+error.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "2nbjms6j3ek4m",
+   "moduleId": "src/routes/+error.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "error",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 1
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/+layout.server.ts": {
+   "id": "src/routes/+layout.server.ts",
+   "kind": "module",
+   "name": "+layout.server.ts",
+   "filePath": "src/routes/+layout.server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ge77rsbbg9re",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "src/routes/+layout.server.ts#load": {
+   "id": "src/routes/+layout.server.ts#load",
+   "kind": "function",
+   "name": "load",
+   "filePath": "src/routes/+layout.server.ts",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "3qiz2u0z4nkwt",
+   "moduleId": "src/routes/+layout.server.ts",
+   "exported": true,
+   "exportNames": [
+    "load"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "384yneewwyvct"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://id.example.com/me",
+     "line": 1
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/routes/+layout.svelte": {
+   "id": "src/routes/+layout.svelte",
+   "kind": "module",
+   "name": "+layout.svelte",
+   "filePath": "src/routes/+layout.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2grhjvjtwr1us",
+   "lines": 5,
+   "role": "layout",
+   "moduleType": "client"
+  },
+  "src/routes/+layout.svelte#Layout": {
+   "id": "src/routes/+layout.svelte#Layout",
+   "kind": "component",
+   "name": "Layout",
+   "filePath": "src/routes/+layout.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 5,
+   "hash": "2grhjvjtwr1us",
+   "moduleId": "src/routes/+layout.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "props": [
+    {
+     "name": "children",
+     "optional": false
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "nav",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 1
+     },
+     "children": [
+      {
+       "tag": "a",
+       "native": true,
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/items\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 6
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "tag": "{@render children}",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 1
+     },
+     "children": [],
+     "slot": "children"
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/items",
+     "route": "route:/(shop)/items"
+    }
+   ]
+  },
+  "src/routes/+page.svelte": {
+   "id": "src/routes/+page.svelte",
+   "kind": "module",
+   "name": "+page.svelte",
+   "filePath": "src/routes/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2q8pdnceiw5jn",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/+page.svelte#Page": {
+   "id": "src/routes/+page.svelte#Page",
+   "kind": "component",
+   "name": "Page",
+   "filePath": "src/routes/+page.svelte",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "2q8pdnceiw5jn",
+   "moduleId": "src/routes/+page.svelte",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "h1",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 1
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/api/items/[id]/+server.ts": {
+   "id": "src/routes/api/items/[id]/+server.ts",
+   "kind": "module",
+   "name": "+server.ts",
+   "filePath": "src/routes/api/items/[id]/+server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "kqs8q3x2teq1",
+   "lines": 1,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "src/routes/api/items/[id]/+server.ts#DELETE": {
+   "id": "src/routes/api/items/[id]/+server.ts#DELETE",
+   "kind": "function",
+   "name": "DELETE",
+   "filePath": "src/routes/api/items/[id]/+server.ts",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "2lf6rp1jo96bm",
+   "moduleId": "src/routes/api/items/[id]/+server.ts",
+   "exported": true,
+   "exportNames": [
+    "DELETE"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "16v4z4mr791e2"
+   },
+   "moduleType": "server"
+  },
+  "src/routes/api/items/+server.ts": {
+   "id": "src/routes/api/items/+server.ts",
+   "kind": "module",
+   "name": "+server.ts",
+   "filePath": "src/routes/api/items/+server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1e0y5t8ckehiu",
+   "lines": 2,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "src/routes/api/items/+server.ts#GET": {
+   "id": "src/routes/api/items/+server.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "src/routes/api/items/+server.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "tqegudo49oe0",
+   "moduleId": "src/routes/api/items/+server.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "3mymud0xjlbgq"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Item",
+     "name": "item",
+     "line": 2,
+     "col": 58,
+     "reads": [
+      {
+       "table": "prisma:Item",
+       "fields": [
+        "id",
+        "name"
+       ],
+       "all": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "edges": [
+  {
+   "from": "src/lib/Card.svelte",
+   "to": "ext:svelte",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Snippet"
+   ]
+  },
+  {
+   "from": "src/lib/Card.svelte",
+   "to": "src/lib/Card.svelte#Props",
+   "kind": "declares"
+  },
+  {
+   "from": "src/lib/Card.svelte",
+   "to": "src/lib/Card.svelte#Card",
+   "kind": "declares"
+  },
+  {
+   "from": "src/lib/Old.svelte",
+   "to": "src/lib/Old.svelte#Old",
+   "kind": "declares"
+  },
+  {
+   "from": "src/lib/api.ts",
+   "to": "src/lib/api.ts#remove",
+   "kind": "declares"
+  },
+  {
+   "from": "src/lib/api.ts",
+   "to": "src/lib/api.ts#label",
+   "kind": "declares"
+  },
+  {
+   "from": "src/lib/server/db.ts",
+   "to": "ext:@prisma/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PrismaClient"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.server.ts",
+   "to": "src/lib/server/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.server.ts",
+   "to": "src/routes/(shop)/items/+page.server.ts#load",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.server.ts",
+   "to": "src/routes/(shop)/items/+page.server.ts#actions",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "ext:svelte",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "onMount"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "ext:$app/navigation",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "goto"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "src/lib/Card.svelte",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Card"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "src/lib/Old.svelte",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Old"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "src/lib/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "label",
+    "remove"
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte",
+   "to": "src/routes/(shop)/items/+page.svelte#Page",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "src/lib/api.ts#remove",
+   "kind": "invokes",
+   "line": 14,
+   "col": 31,
+   "event": true
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "src/lib/api.ts#label",
+   "kind": "invokes",
+   "line": 19,
+   "col": 16
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "src/lib/Card.svelte#Card",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "map",
+     "expr": "data.items"
+    }
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "src/lib/Old.svelte#Old",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "suspense",
+     "expr": "refresh()"
+    }
+   ]
+  },
+  {
+   "from": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "to": "src/routes/(shop)/items/[id=integer]/+page.svelte#Page",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/+error.svelte",
+   "to": "src/routes/+error.svelte#Error",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/+layout.server.ts",
+   "to": "src/routes/+layout.server.ts#load",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/+layout.svelte",
+   "to": "src/routes/+layout.svelte#Layout",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/+page.svelte",
+   "to": "src/routes/+page.svelte#Page",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/api/items/+server.ts",
+   "to": "src/lib/server/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/routes/api/items/+server.ts",
+   "to": "src/routes/api/items/+server.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/api/items/[id]/+server.ts",
+   "to": "src/routes/api/items/[id]/+server.ts#DELETE",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/",
+   "to": "src/routes/+error.svelte",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "src/routes/+layout.server.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "src/routes/+layout.svelte",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "src/routes/+page.svelte",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/(shop)/items",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/(shop)/items",
+   "to": "src/routes/(shop)/items/+page.server.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/(shop)/items",
+   "to": "src/routes/(shop)/items/+page.svelte",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/(shop)/items",
+   "to": "route:/(shop)/items/[id=integer]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/(shop)/items/[id=integer]",
+   "to": "src/routes/(shop)/items/[id=integer]/+page.svelte",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/api/items",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/items",
+   "to": "src/routes/api/items/+server.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/items",
+   "to": "route:/api/items/[id]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/items/[id]",
+   "to": "src/routes/api/items/[id]/+server.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/lib/api.ts#remove",
+   "to": "route:/api/items/[id]",
+   "kind": "fetches",
+   "href": "/api/items/[…]",
+   "via": "fetch"
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "route:/api/items",
+   "kind": "fetches",
+   "href": "/api/items",
+   "via": "fetch"
+  },
+  {
+   "from": "src/routes/(shop)/items/+page.svelte#Page",
+   "to": "route:/(shop)/items/[id=integer]",
+   "kind": "navigates",
+   "href": "/items/[…]",
+   "via": "link"
+  },
+  {
+   "from": "src/routes/+layout.svelte#Layout",
+   "to": "route:/(shop)/items",
+   "kind": "navigates",
+   "href": "/items",
+   "via": "link"
+  }
+ ]
+}

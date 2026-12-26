@@ -121,6 +121,31 @@ function nearestTsconfig(dir: string): string | undefined {
   return found;
 }
 
+/**
+ * Aliases a framework gives without the project writing them (it generates a tsconfig nobody has until
+ * the app is built): SvelteKit's `$lib`, Nuxt's `~/`, `@/` (the app's folder) and `~~/`, `@@/` (the project's).
+ */
+function conventionPath(fromFile: string, spec: string): string | undefined {
+  const lib = /^\$lib(\/|$)/.test(spec);
+  const nuxt = /^(~~?|@@?)\//.exec(spec)?.[1];
+  if (!lib && !nuxt) return undefined;
+  const root = rootWith(dirname(fromFile), lib ? "svelte" : "nuxt");
+  if (!root) return undefined;
+  if (lib) return join(root, "src/lib", spec.slice(5));
+  const rest = spec.slice(nuxt!.length + 1);
+  const app = nuxt!.length === 1 && ["app/pages", "app/app.vue", "app/components"].some((d) => existsSync(join(root, d)));
+  return join(root, app ? "app" : "", rest);
+}
+const rootsWith = new Map<string, string | undefined>();
+function rootWith(dir: string, tool: "svelte" | "nuxt"): string | undefined {
+  const key = `${tool}:${dir}`;
+  if (rootsWith.has(key)) return rootsWith.get(key);
+  const parent = dirname(dir);
+  const found = ["js", "ts", "mjs"].some((e) => existsSync(join(dir, `${tool}.config.${e}`))) ? dir : parent === dir ? undefined : rootWith(parent, tool);
+  rootsWith.set(key, found);
+  return found;
+}
+
 /** `@scope/pkg/sub` → `@scope/pkg`; `pkg/sub` → `pkg`. */
 const packageName = (spec: string) => spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
 
@@ -183,10 +208,13 @@ export function createResolver(tsconfig?: string) {
     if (specifier.startsWith("node:") || BUILTINS.has(specifier)) {
       res = { kind: "external", specifier };
     } else {
+      let local: ReturnType<typeof factory.resolveFileSync>;
       const r = factory.resolveFileSync(fromFile, specifier);
       if (r.path) {
         if (r.path.includes("/node_modules/")) res = { kind: "external", specifier };
         else res = (SOURCE_EXT.test(r.path) || COMPONENT_EXT.test(r.path)) && !r.path.endsWith(".d.ts") ? { kind: "local", path: r.path } : { kind: "asset", path: r.path };
+      } else if (conventionPath(fromFile, specifier) && (local = factory.resolveFileSync(fromFile, conventionPath(fromFile, specifier)!)).path) {
+        res = SOURCE_EXT.test(local.path!) || COMPONENT_EXT.test(local.path!) ? { kind: "local", path: local.path! } : { kind: "asset", path: local.path! };
       } else if (!isBare(specifier)) {
         res = { kind: "missing", path: resolvePath(dir, specifier), specifier };
       } else {

@@ -75,7 +75,7 @@ export function vueFile(text: string, name: string): ComponentFile {
 export function addUses(decl: DeclExtract, out: FileExtract, uses: ReturnType<typeof readVueTemplate>["uses"], own?: ReadonlySet<string>) {
   const known = new Set([...out.imports.flatMap((i) => i.names.map((n) => n.local)), ...out.decls.filter((d) => d !== decl).map((d) => d.local)]);
   for (const u of uses) {
-    if (!(known.has(u.root) || (own && !own.has(u.root) && !u.root.startsWith("$"))) || !u.call || u.members.length > 1) continue;
+    if (!(known.has(u.root) || (own && !own.has(u.root) && !u.root.startsWith("$"))) || !(u.call || u.event) || u.members.length > 1) continue;
     const [member] = u.members;
     const same = decl.calls.find((c) => c.local === u.root && c.member === member && !c.in);
     if (same) {
@@ -85,7 +85,7 @@ export function addUses(decl: DeclExtract, out: FileExtract, uses: ReturnType<ty
 }
 
 /** The names a statement declares. */
-function declared(s: N): string[] {
+export function declared(s: N): string[] {
   if (s.type === "FunctionDeclaration" || s.type === "ClassDeclaration") return s.id ? [s.id.name] : [];
   if (s.type !== "VariableDeclaration") return [];
   const out: string[] = [];
@@ -109,7 +109,7 @@ interface Block {
 }
 
 /** The file's top-level blocks. */
-function blocksOf(text: string): Block[] {
+export function blocksOf(text: string): Block[] {
   const out: Block[] = [];
   const open = /<(script|template|style|[a-z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|<!--[\s\S]*?-->/g;
   for (let m = open.exec(text); m; m = open.exec(text)) {

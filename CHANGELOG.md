@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.44
+- New: The MCP servers of Claude, Codex and Gemini in one place, in Settings
+  Add, change and remove them there. They're read from each assistant's own settings and saved there, so they work the same without Pervidere.
+  A server that comes with a repository waits until you say Claude may use it.
+  Check connections says which ones work and which need a sign-in.
+
 ## 0.8.43
 - Fixed: The keys that open a file or a command work while you type to the assistant (#185)
   ⌘P, ⇧⌘P, ⌘E, ⌘T and ⇧⌘O open their lists from the message box too. Before, nothing opened and what you typed next went into the message.

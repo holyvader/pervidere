@@ -31,6 +31,7 @@ import { ParallelBlock } from "./ParallelBlock.tsx";
 import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
+import { McpAsk } from "../mcp/McpAsk.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
 import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -946,6 +947,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     <>
       {/* (an answer to Claude's question goes alone) */}
       {!question && <PointedRow />}
+      {isClaude && <McpAsk />}
       {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
           {followError ? `The diagram couldn't follow the last edits: ${followError}` : `The diagram follows ${ai}'s edits in the working tree; open it to watch them land.`}

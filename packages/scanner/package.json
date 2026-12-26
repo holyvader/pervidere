@@ -9,9 +9,11 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.332",
     "@pervidere/schema": "workspace:*",
+    "jsonc-parser": "3.3.1",
     "oxc-parser": "^0.156.0",
     "oxc-resolver": "^11.24.2",
     "semver": "7.8.6",
+    "smol-toml": "1.9.1",
     "typescript": "7.1.0-beta"
   },
   "exports": {
@@ -37,6 +39,7 @@
     "./debugger/cdp": "./src/debugger/cdp.ts",
     "./ports": "./src/ports.ts",
     "./agent-library": "./src/agentLibrary.ts",
+    "./mcp": "./src/mcp/servers.ts",
     "./agent-loops": "./src/agentLoops.ts",
     "./flow-draft": "./src/flowDraft.ts",
     "./fake-agent": "./src/fakeAgent.ts",

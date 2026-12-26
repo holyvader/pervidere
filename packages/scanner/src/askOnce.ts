@@ -50,6 +50,8 @@ export async function askOnce(q: Question): Promise<string | Answer> {
         ...(other ? {} : { env: await claudeEnv(claude) }),
         abortController: abort,
         tools: [],
+        // no MCP servers: a repository's would start without a question (mcp/approval.ts)
+        strictMcpConfig: true,
         maxTurns: 1,
         persistSession: false,
         systemPrompt: q.system,

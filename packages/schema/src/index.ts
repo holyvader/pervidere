@@ -888,6 +888,88 @@ export interface EngineStatus {
   error?: string;
 }
 
+/** What an MCP server is, the same for every assistant: each keeps it in its own format (scanner/src/mcp). */
+export interface McpDef {
+  /** `http`: at an address (streamable HTTP), `sse`: at an address, the older way, `command`: a program started here. */
+  type: "http" | "sse" | "command";
+  url?: string;
+  /** `$NAME` reads a variable. A value kept in the file that isn't one is never sent: `MCP_KEPT` stands for it. */
+  headers?: Record<string, string>;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+}
+/** Stands for a header's or variable's value the file holds: sent back unchanged, it stays as it is. */
+export const MCP_KEPT = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+/** Where a server is kept: `user` every project, `project` with the repository, `local` this project but only you (Claude). */
+export type McpPlace = "user" | "project" | "local";
+/** A server in one assistant's file. */
+export interface McpEntry {
+  assistant: AgentEngine;
+  place: McpPlace;
+  /** The file, whole and as the user reads it (`~/.codex/config.toml`, `.mcp.json`). */
+  file: string;
+  shown: string;
+  /** None: a kind the app doesn't edit (`why`). */
+  def?: McpDef;
+  why?: string;
+  /** Settings of it the app doesn't show, kept when it's changed. */
+  extra: string[];
+  /** Turned off in the assistant's own settings. */
+  off?: boolean;
+  /** From a folder above the project: shown, changed there. */
+  above?: boolean;
+  /** What differs from the first assistant's: "address", "command", "arguments", "headers", "variables". */
+  differs?: string[];
+  /** Claude, a server that came with the repository: whether you let it be used. */
+  use?: "ask" | "yes" | "no";
+}
+/** One row: a server's name in one place, with every assistant that has it there. */
+export interface McpServer {
+  name: string;
+  place: McpPlace;
+  entries: McpEntry[];
+}
+/** An assistant's side of it: whether it's here, where it writes, what stops it. */
+export interface McpAssistant {
+  assistant: AgentEngine;
+  installed: boolean;
+  files: { user: string; project: string };
+  /** A file that can't be read: its servers aren't listed and nothing is written to it. */
+  broken?: { place: McpPlace; file: string; shown: string; line?: number; message: string }[];
+  /** The assistant doesn't trust the project's folder: Codex leaves out the project's servers, Gemini all of them. */
+  untrusted?: boolean;
+}
+/** GET /api/mcp */
+export interface McpList {
+  assistants: McpAssistant[];
+  servers: McpServer[];
+}
+/** POST /api/mcp/save: each change on its own; what's in `was` is where it's moved from. */
+export interface McpChange {
+  assistant: AgentEngine;
+  place: McpPlace;
+  /** None: taken out. */
+  def?: McpDef;
+  was?: McpPlace;
+  /** Only when it has no server of that name there. */
+  add?: boolean;
+  /** Whose file the held values (`MCP_KEPT`) come from, when not its own. */
+  from?: AgentEngine;
+}
+export interface McpSaved {
+  results: { assistant: AgentEngine; error?: string }[];
+}
+export type McpState = "connected" | "sign-in" | "failed" | "off" | "waiting" | "unchecked";
+/** POST /api/mcp/check: what each assistant says when it tries its servers. */
+export interface McpChecked {
+  results: { assistant: AgentEngine; name: string; state: McpState; message?: string }[];
+  /** An assistant that couldn't say. */
+  errors: { assistant: AgentEngine; message: string }[];
+  /** Servers it has from elsewhere (a claude.ai account, a plugin): shown, not changed here. */
+  elsewhere: { assistant: AgentEngine; name: string; address: string; state: McpState }[];
+}
+
 /** A turn a reloaded page can take back (POST /api/agent/attach). */
 export interface HeldTurn {
   id: string;

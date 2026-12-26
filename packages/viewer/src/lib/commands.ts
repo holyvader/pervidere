@@ -375,6 +375,7 @@ export function listCommands(): Command[] {
       ];
     })(),
     { id: "settings", label: "Preferences: Open Settings", keys: `${MOD},`, run: () => useExplorer.getState().setSettingsOpen(true) },
+    { id: "mcp.manage", label: "MCP: Manage Servers", run: () => useExplorer.getState().setSettingsOpen(true, "MCP servers") },
     { id: "plugins.manage", label: "Plugins: Manage Plugins", run: openPluginsPage },
     // every theme, built in and custom: type "theme" to switch
     ...(() => {

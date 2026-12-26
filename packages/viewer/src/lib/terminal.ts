@@ -217,6 +217,15 @@ export async function newTerminal(cwd?: string): Promise<void> {
   }
 }
 
+/** A new shell in the project with the command typed in and run. */
+export async function runInTerminal(command: string) {
+  const root = currentRoot();
+  const before = new Set(useTerminals.getState().terminals.map((t) => t.id));
+  await newTerminal();
+  const id = root ? useTerminals.getState().active[root] : undefined;
+  if (id && !before.has(id)) typeInto(id, `${command}\r`);
+}
+
 /** The Terminal tab, with the keyboard in it; a first shell opens when the project has none. */
 export function showTerminal() {
   showPanel("terminal");

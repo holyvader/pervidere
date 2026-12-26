@@ -6,6 +6,7 @@ import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, ty
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
+import { unanswered } from "./mcp/approval.ts";
 import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { FLOW_RULE } from "./flowDraft.ts";
@@ -186,6 +187,12 @@ export function modeOptions(req: Pick<AgentRequest, "mode" | "agent" | "skillsOf
 export function writerOptions(base: Partial<Options>): Partial<Options> {
   const settings = typeof base.settings === "object" ? base.settings : {};
   return { disallowedTools: [...(base.disallowedTools ?? []), ...TREE_DISALLOWED], settings: { ...settings, blockWritesOutsideWorkingDirectories: true } as Options["settings"] };
+}
+
+/** The turn's settings with some of the repository's MCP servers switched off. */
+export function withoutServers(base: Partial<Options>, names: readonly string[]): Partial<Options> {
+  const settings = typeof base.settings === "object" ? base.settings : {};
+  return names.length ? { settings: { ...settings, disabledMcpjsonServers: [...names] } as Options["settings"] } : {};
 }
 
 /** The most of a plan file read. */
@@ -1098,6 +1105,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
     ...(turn.fork ? writerOptions(modeOptions(req, dir)) : {}),
+    // servers that came with the repository wait for your answer (mcp/approval.ts): Claude Code run this way asks nothing
+    ...withoutServers(turn.fork ? writerOptions(modeOptions(req, dir)) : modeOptions(req, dir), engine === "claude" ? unanswered(turn.isolated || turn.fork ? (turn.configRoot ?? dir) : dir, { home: homedir() }) : []),
     ...(req.resume ? { resume: req.resume } : {}),
     ...(req.model ? { model: req.model } : {}),
     ...(req.effort ? { effort: req.effort } : {}),

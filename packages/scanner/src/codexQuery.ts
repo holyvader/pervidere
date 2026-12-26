@@ -335,6 +335,30 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   }
 }
 
+/** How Codex's MCP servers do in a folder: it starts them to see (mcp/check.ts). */
+export async function codexServers(path: string, cwd: string): Promise<{ name: string; state: "connected" | "sign-in" | "failed"; message?: string }[]> {
+  const rpc = new RpcProcess({ requestTimeoutMs: 60_000, command: path, args: ["app-server"], cwd, env: await engineEnv(path), onNotification: () => {}, onRequest: () => Promise.reject(new Error("Not now")), onExit: () => {} });
+  try {
+    await rpc.request("initialize", { clientInfo: { name: "pervidere", title: "Pervidere", version: "1" }, capabilities: null });
+    rpc.notify("initialized");
+    const servers: { name: string; state: "connected" | "sign-in" | "failed"; message?: string }[] = [];
+    let cursor = "";
+    for (let page = 0; page < 20; page++) {
+      const r = await rpc.request("mcpServerStatus/list", { cwd, ...(cursor ? { cursor } : {}) });
+      for (const s of (Array.isArray(r.data) ? r.data : []).map(obj)) {
+        const why = str(s.toolsError);
+        // the reason is at the end of a chain of wrappers
+        servers.push({ name: str(s.name), ...(s.authStatus === "notLoggedIn" ? { state: "sign-in" } : why ? { state: "failed", message: why.replace(/^MCP startup failed: /, "").replace(/ Transport \[.*?\] error:/g, "") } : { state: "connected" }) });
+      }
+      cursor = str(r.nextCursor);
+      if (!cursor) break;
+    }
+    return servers;
+  } finally {
+    rpc.close();
+  }
+}
+
 /** The models Codex offers this account. */
 export async function codexModels(path: string): Promise<{ id: string; label: string }[]> {
   const rpc = new RpcProcess({ requestTimeoutMs: RPC_TIMEOUT, command: path, args: ["app-server"], cwd: process.cwd(), env: await engineEnv(path), onNotification: () => {}, onRequest: () => Promise.reject(new Error("Not now")), onExit: () => {} });

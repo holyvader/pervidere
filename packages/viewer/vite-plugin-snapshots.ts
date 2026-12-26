@@ -23,6 +23,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
+import { MCP_BODY_MAX, mcpRequest } from "../scanner/src/mcp/servers.ts";
 import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
@@ -895,6 +896,25 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }));
       });
 
+      // the assistants' MCP servers, in their own files (scanner/src/mcp/servers.ts): list, save, use, check
+      server.middlewares.use("/api/mcp", async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        let body: unknown;
+        if (req.method === "POST") {
+          try {
+            body = JSON.parse(await readBody(req, MCP_BODY_MAX));
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+            body = undefined;
+          }
+        }
+        try {
+          const r = await mcpRequest(url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body);
+          return json(res, r.status, r.body);
+        } catch (e) {
+          return json(res, 500, { error: String((e as Error).message ?? e).slice(0, 200) });
+        }
+      });
       // Claude threads (scanner/src/threads.ts): the same routes as the desktop app's server
       server.middlewares.use("/api/threads", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");

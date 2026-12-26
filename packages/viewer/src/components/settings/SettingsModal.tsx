@@ -49,6 +49,7 @@ import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
+import { McpSettings } from "../mcp/McpSettings.tsx";
 import { PluginsSettings } from "./PluginsSettings.tsx";
 import { setUpdatesSetting, useUpdatesSettings } from "../../lib/updatesSettings.ts";
 import { openAppUpdate, useAppUpdate } from "../../lib/appUpdate.ts";
@@ -65,7 +66,7 @@ const LAYOUT_MODES = [
   { value: "tree", label: "Tree" },
   { value: "square", label: "Squares" },
 ];
-const SECTIONS = ["Appearance", "Welcome", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "Plugins", "Updates", "Debug"] as const;
+const SECTIONS = ["Appearance", "Welcome", "Project", "Diagram", "Code health", "Editor", "Editor colours", "Assistants", "MCP servers", "Plugins", "Updates", "Debug"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -843,6 +844,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           Reset
         </Button>
       ),
+    },
+    {
+      id: "mcp-servers",
+      section: "MCP servers",
+      label: "MCP servers",
+      hint: "Tools your assistants can use. They're read from Claude Code's, Codex's and Gemini CLI's own settings and saved there, so they work the same without Pervidere",
+      keywords: "mcp servers model context protocol tools connectors claude codex gemini add edit remove",
+      block: <McpSettings />,
     },
     {
       id: "plugins",

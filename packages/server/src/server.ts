@@ -39,6 +39,7 @@ import { prepareBranchRun, removeBranchRun } from "@pervidere/scanner/branch-run
 import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
+import { MCP_BODY_MAX, mcpRequest } from "@pervidere/scanner/mcp";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
 import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
@@ -1085,6 +1086,21 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/library" || path.startsWith("/api/agent/library/")) {
     const body = req.method === "POST" ? await req.json().catch(() => undefined) : undefined;
     const r = libraryRequest(path.slice("/api/agent/library".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { running: libraryBusy(body) });
+    return json(r.body, r.status);
+  }
+  // The assistants' MCP servers, in their own files (scanner/src/mcp/servers.ts): list, save, use, check
+  if (path === "/api/mcp" || path.startsWith("/api/mcp/")) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, MCP_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await mcpRequest(path.slice("/api/mcp".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body);
     return json(r.body, r.status);
   }
   // Loop graphs saved in the project (scanner/src/agentLoops.ts): list, save, delete; bodies capped (413)

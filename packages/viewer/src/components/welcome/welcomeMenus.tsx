@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconClose, IconCopy, IconExternal, IconOpen, IconPlay, IconRescan, IconSettings, IconSplit, IconTerminal, IconTicket } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { openCodeToSide, openPlainFile, useCodeEditor, closeAllTabs } from "../../lib/codeEditor.ts";
-import { newTerminal, typeInto, useTerminals } from "../../lib/terminal.ts";
+import { runInTerminal } from "../../lib/terminal.ts";
 import { MOD } from "../../lib/views.tsx";
 import { closeWelcome, setWelcomeOpens, WELCOME_OPTIONS, type WelcomeOpens } from "../../lib/welcome.ts";
 import type { Step } from "../../lib/welcomeSteps.ts";
@@ -59,16 +59,6 @@ export function stepEntries(s: Step, o: { run: () => void; output: () => void; s
     s.command ? [item("copy", "Copy the command", () => copyText(s.command!, "the command"), { icon: <IconCopy size={I} /> })] : [],
     o.packages && [item("packages-settings", "Package settings…", later(openPackagesSettings), { icon: <IconSettings size={I} /> })],
   );
-}
-
-/** A new shell in the project with the command typed in and run. */
-async function runInTerminal(command: string) {
-  const root = useExplorer.getState().snapshot?.rootDir;
-  const before = new Set(useTerminals.getState().terminals.map((t) => t.id));
-  await newTerminal();
-  const s = useTerminals.getState();
-  const id = root ? s.active[root] : undefined;
-  if (id && !before.has(id)) typeInto(id, `${command}\r`);
 }
 
 /** Opens a file with Code beside it. */

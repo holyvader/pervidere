@@ -77,7 +77,7 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         Library's agents), More (Model, Loop). Plan mode: a `plan` event → PlanCard (Revise /
                         Implement → Edit, resuming the plan's session); `todos` → TasksStrip. No list of
                         Claude's changes over the box (Bart, 2026-12-23: each turn's FilesCard and the Changes panel have them; the store's `discard()` takes no files). Library.tsx: agents and skills
-                        (lib/agentLibrary.ts → /api/agent/library). Loops: lib/agentLoop.ts (`loopNext` pure; the
+                        (lib/agentLibrary.ts → /api/agent/library). MCP servers of every assistant: Settings › MCP servers (components/mcp/, lib/mcp.ts → /api/mcp; `McpAsk` over the message box asks about a repository's). Loops: lib/agentLoop.ts (`loopNext` pure; the
                         runner sends turns and runs the check script through useScripts; LoopDivider items).
                         Loop graphs: `.claude/loops/<name>.json` (LoopGraph in @pervidere/schema: agent / script / human
                         (checkpoint) / end steps; edges `when` always / pass / fail with an optional `max`; `max`

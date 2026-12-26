@@ -366,7 +366,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     if (existing.event && !e.event) delete existing.event;
     if (e.calls) {
       const calls = (existing.calls ??= []);
-      for (const c of e.calls) if (!calls.some((x) => x.member === c.member && x.in === c.in && x.args?.join() === c.args?.join())) calls.push(c);
+      for (const c of e.calls) if (!calls.some((x) => x.member === c.member && x.in === c.in && x.args?.join() === c.args?.join() && JSON.stringify(givenAt.get(x)) === JSON.stringify(givenAt.get(c)))) calls.push(c);
     }
     if (e.kind === "renders") {
       existing.variants ??= [existing.conditions ?? []];
@@ -394,6 +394,12 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     }
     return undefined;
   };
+
+  /** What each call hands over that may be part of a request (RawRef.given); settled once every call is known (fillRequests). */
+  const givenAt = new Map<EdgeCall, NonNullable<FileExtract["decls"][number]["calls"][number]["given"]>>();
+  /** Calls kept only for what they hand over: gone again when nothing of it ends in a request. */
+  const forced = new Set<EdgeCall>();
+  const handed: { call: EdgeCall; from: NodeId; to: NodeId; f: FileExtract }[] = [];
 
   // ---- edges ---------------------------------------------------------------------------------
   for (const f of files.values()) {
@@ -470,14 +476,31 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
           // (`this.articles.delete(slug)`: a service of the project's in a field)
           const t = a.client.startsWith("this.") ? fieldOf(did, a.client.slice(5)) : resolveRef(f, a.client);
           const target = t && nodes[t.id];
-          return !!target && target.kind === "function" && !!(target.functions?.some((fn) => fn.name === a.method.toLowerCase()) || ownerOf(target.id, a.method.toLowerCase()));
+          return !!target && target.kind === "function" && [a.method.toLowerCase(), ...(a.method === "DELETE" ? ["del"] : [])].some((name) => ownerOf(target.id, name));
         };
-        node.apiCalls = node.apiCalls.filter((a) => !projectMethod(a)).map((a) => (a.path.includes("{") ? { ...a, path: resolveText(f, a.path) } : a));
+        node.apiCalls = node.apiCalls.filter((a) => !projectMethod(a)).map((a) => {
+          // (what the client was made with goes before every path: `axios.create({ baseURL })`)
+          const client = a.base === undefined && a.client ? originOf(f, a.client) : undefined;
+          const base = a.base ?? (client?.f.clients && Object.hasOwn(client.f.clients, client.local) ? client.f.clients[client.local] : undefined);
+          return { ...a, path: a.path.includes("{") ? resolveText(f, a.path) : a.path, ...(base ? { base: resolveText(a.base === undefined ? client!.f : f, base) } : {}) };
+        });
         if (!node.apiCalls.length) delete node.apiCalls;
       }
       const selfCalls: EdgeCall[] = [];
-      for (const c of d.calls) {
+      for (const written of d.calls) {
+        // (a copy: what's read from the file is kept between scans)
+        const c = written.nested ? { ...written } : written;
         let t = c.local.startsWith("this.") ? fieldOf(did, c.local.slice(5)) : resolveRef(f, c.local, c.member);
+        // `api.users.list()`: a function of an object in the object, or of one its member names
+        if (c.nested) {
+          const [mid, last] = c.member!.split(".") as [string, string];
+          const own = t && nodes[t.id]?.kind === "function" ? ownerOf(t.id, c.member!) : undefined;
+          const via = own ? undefined : throughMember(f, c.local, mid);
+          const held = via && !via.member ? ownerOf(via.id, last) : undefined;
+          if (!own && !held) continue;
+          t = { id: (own ?? held)!.id };
+          c.member = own ? c.member : last;
+        }
         // an interface or an abstract class: what the container gives for it
         const field = c.via?.startsWith("this.") ? c.via.slice(5) : undefined;
         const token = field && d.injects && Object.hasOwn(d.injects, field) ? d.injects[field] : undefined;
@@ -498,7 +521,11 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         }
         if (target?.id === did) {
           // its own method calling another of its methods (`this.load()`): kept on the node, the call tree follows it
-          if (called && c.line && target.functions?.some((fn) => fn.name === called)) selfCalls.push({ member: called, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
+          if (called && c.line && target.functions?.some((fn) => fn.name === called)) {
+            const call: EdgeCall = { member: called, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) };
+            selfCalls.push(call);
+            if (c.given) (givenAt.set(call, c.given), handed.push({ call, from: did, to: did, f }));
+          }
           continue;
         }
         // through an instance (`repo.find()`): only a class's method counts (an interface's isn't code)
@@ -521,7 +548,9 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         // which method: the target's (when it has one by that name) and the caller's (in a class)
         const member = called && target.functions?.some((fn) => fn.name === called) ? called : undefined;
         const event = c.event && kind !== "renders" ? { event: true as const } : {};
-        const calls = kind === "invokes" && c.line && (c.member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
+        const calls = kind === "invokes" && c.line && (c.member || c.in || args || c.given) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
+        if (calls && !(c.member || c.in || args)) forced.add(calls[0]!);
+        if (calls && c.given) (givenAt.set(calls[0]!, c.given), handed.push({ call: calls[0]!, from: did, to: target.id, f }));
         for (const to of impls.length ? impls : [target]) if (to.id !== did) addEdge({ from: did, to: to.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls, ...event });
       }
 
@@ -543,6 +572,69 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       }
 
       if (d.renderTree.length) node.renderTree = d.renderTree.map((n) => linkJsx(f, n));
+    }
+  }
+
+  fillRequests();
+  // what was kept only for that: calls that say no more than their edge, and the same call twice
+  const settled = (calls: EdgeCall[]) => {
+    const seen = new Set<string>();
+    return calls.filter((c) => {
+      const said = JSON.stringify([c.member, c.in, c.args, c.named]);
+      if (!givenAt.has(c)) return !!seen.add(said);
+      return !seen.has(said) && !!seen.add(said);
+    });
+  };
+  for (const e of edges.values()) {
+    if (!e.calls?.some((c) => givenAt.has(c))) continue;
+    const calls = settled(e.calls).filter((c) => c.named || !forced.has(c));
+    if (calls.length) e.calls = calls;
+    else delete e.calls;
+  }
+  for (const n of Object.values(nodes)) if (n.selfCalls) n.selfCalls = settled(n.selfCalls);
+  /**
+   * Keeps of what calls hand over only what ends in a request (EdgeCall.named): `get("articles")`
+   * whose `get` puts its `path` in a `fetch`, or hands it on to a function that does.
+   */
+  function fillRequests() {
+    const paramsOf = (id: NodeId, member: string | undefined): string[][] => {
+      const n = nodes[id];
+      const ps = member ? n?.functions?.find((x) => x.name === member)?.params : n?.signature?.params;
+      return (ps ?? []).map((p) => (p.name.startsWith("{") ? p.name.slice(1, -1).split(",").map((x) => x.split(/[:=]/)[0]!.trim()).map((x) => (x.startsWith("...") ? "method" : x)).filter((x) => /^\w+$/.test(x)) : [p.name]));
+    };
+    const takers = new Map<string, Set<string>>();
+    const key = (id: NodeId, member: string | undefined) => `${id}.${member ?? ""}`;
+    const take = (id: NodeId, member: string | undefined, name: string): boolean => {
+      if (!paramsOf(id, member).flat().includes(name)) return false;
+      const k = key(id, member);
+      const set = takers.get(k) ?? takers.set(k, new Set()).get(k)!;
+      return set.size !== set.add(name).size;
+    };
+    for (const n of Object.values(nodes))
+      for (const c of n.apiCalls ?? []) {
+        const at = n.functions?.find((x) => x.endLine && x.loc.line <= c.line && c.line <= x.endLine)?.name;
+        for (const name of [...addressParams(c.path), ...(c.methodFrom ? [c.methodFrom] : [])]) (at !== undefined && take(n.id, at, name)) || take(n.id, undefined, name);
+      }
+    const wanted = (h: (typeof handed)[number]): [string, string][] => {
+      const set = takers.get(key(h.to, h.call.member));
+      if (!set) return [];
+      return paramsOf(h.to, h.call.member).flatMap((names, i): [string, string][] => {
+        const g = givenAt.get(h.call)![i];
+        if (!g) return [];
+        if (typeof g === "string") return names.length === 1 && set.has(names[0]!) && !(h.call.args?.[i]) ? [[names[0]!, g]] : [];
+        return names.flatMap((x): [string, string][] => (set.has(x) && Object.hasOwn(g, x) ? [[x, g[x]!]] : []));
+      });
+    };
+    for (let round = 0, more = true; more && round < 8; round++) {
+      more = false;
+      for (const h of handed) {
+        const texts = [...wanted(h).map(([, t]) => t), ...(takers.has(key(h.to, h.call.member)) ? (h.call.args ?? []) : [])];
+        for (const t of texts) for (const x of addressParams(t)) if (take(h.from, h.call.in, x)) more = true;
+      }
+    }
+    for (const h of handed) {
+      const named = wanted(h).filter(([k, t]) => t !== `{${k}}` || h.call.in !== undefined || nodes[h.from]?.signature?.params.some((p) => p.name.includes(k)));
+      if (named.length) h.call.named = Object.fromEntries(named.map(([k, t]) => [k, resolveText(h.f, t)]));
     }
   }
 
@@ -576,3 +668,8 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
 }
 
 export type { Condition };
+
+/** The parameters in an address that hold (the rest of) an address, not one part of it: `{path}`, `{url}`, `{API}{x}`; not the `{id}` of `/users/{id}`. */
+function addressParams(text: string): string[] {
+  return [...text.matchAll(/\{(\w+)\}/g)].filter((m) => text[m.index - 1] !== "/" || /url|uri|path|endpoint|route|href|resource/i.test(m[1]!)).map((m) => m[1]!);
+}

@@ -290,7 +290,9 @@ function linkRequests(ctx: GraphContext, endpoints: { id: NodeId; method: string
   const match = (c: ApiCall): NodeId | undefined => {
     // (another server's: `https://api.stripe.com/…`)
     if (/^https?:/.test(c.path) && !/^https?:\/\/(localhost|127\.)/.test(c.path)) return undefined;
-    const path = c.path.replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "");
+    // (what its client puts before: `axios.create({ baseURL: "/api" })`)
+    const full = c.base && /^[/{]/.test(c.base) && !/^(https?:|\{)/.test(c.path) ? join(c.base, c.path) : c.path;
+    const path = full.replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "");
     const based = /^\{[^}]*\}/.test(path);
     const segs = segsOf(path.replace(/^\{[^}]*\}/, ""));
     if (!segs.length) return undefined;

@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.56
-- Fixed: Settings counts only the hidden libraries your project has
+- Fixed: Settings counts only the hidden libraries your project has (#198)
   It counted Vue, Svelte and Solid as hidden in a React project too.
 
 ## 0.8.55

@@ -7,6 +7,7 @@ import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEv
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
+import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { FLOW_RULE } from "./flowDraft.ts";
@@ -1122,6 +1123,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // Claude Code ends when its background work has (a dev server Claude left running, an agent), not with the
   // answer, and may go on by itself when some of it finishes: every answer ends with its own `result`
   let background: string[] = [];
+  const heard = new CommandsHeard();
   let answered = false;
   let cost = 0;
   try {
@@ -1143,6 +1145,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         const rows = await planLimits(q, log);
         if (rows?.length) emit({ type: "limits", rows, complete: true });
       }
+      const commands = heard.next(m);
+      if (commands) emit({ type: "mcp_commands", commands });
       for (const e of toEvents(dir, m)) {
         if (e.type === "text") lastText = e.text;
         if (e.type === "tool_result") scheduleChanges();

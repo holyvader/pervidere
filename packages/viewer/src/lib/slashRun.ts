@@ -34,6 +34,9 @@ export function runAppCommand({ command, args }: { command: SlashCommand; args: 
     case "agents":
       a.showLibrary(true, command.name);
       break;
+    case "mcp":
+      x.setSettingsOpen(true, "MCP servers");
+      break;
     case "config":
       x.setSettingsOpen(true);
       break;

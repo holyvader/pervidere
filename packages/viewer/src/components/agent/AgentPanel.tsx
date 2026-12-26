@@ -31,6 +31,7 @@ import { ParallelBlock } from "./ParallelBlock.tsx";
 import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
+import { claudeHasServers, useMcp } from "../../lib/mcp.ts";
 import { McpAsk } from "../mcp/McpAsk.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
 import { copyText } from "../menus/elementMenu.tsx";
@@ -44,7 +45,7 @@ import { conversationEntries, type ConversationEntry, entrySide, requestCards, s
 import { UsageButton } from "./UsageButton.tsx";
 import { SlashList } from "./SlashList.tsx";
 import { applySkill, slashQuery } from "../../lib/slashSkills.ts";
-import { commandOf, runsAtOnce, slashItems, type SlashItem } from "../../lib/slashCommands.ts";
+import { commandOf, goesAlone, runsAtOnce, slashItems, slashName, type SlashItem } from "../../lib/slashCommands.ts";
 import { runAppCommand } from "../../lib/slashRun.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
 import { ActivityRow, BackgroundLine, ClaudeRow, QueueList, RequestCard, TurnEnd } from "./ConversationParts.tsx";
@@ -866,15 +867,22 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const lib = useLibrary((s) => s.lib);
   const libLoading = useLibrary((s) => s.loading);
   const skillsOff = useAgent((s) => s.skillsOff);
+  const mcpCommands = useMcp((s) => (root ? s.commands[root] : undefined));
+  const mcpAsking = useMcp((s) => s.asking);
+  const mcpToAsk = useMcp((s) => s.root === root && claudeHasServers(s.list));
   const slash = isClaude ? slashQuery(text, caret) : undefined;
   const slashOpen = !!slash && slashClosed !== slash.start;
-  const slashList = slashOpen ? slashItems(slash!, lib?.skills ?? [], skillsOff) : [];
+  const slashList = slashOpen ? slashItems(slash!, lib?.skills ?? [], skillsOff, { commands: mcpCommands, ask: mcpAsking ? "asking" : mcpToAsk ? "ask" : undefined }) : [];
   useEffect(() => {
     if (slashOpen && root) void useLibrary.getState().load(root);
   }, [slashOpen, root]);
   const pickSlash = (it: SlashItem, write = false) => {
     if (!slash) return;
-    const name = it.command?.name ?? it.skill!.name;
+    if (it.ask) {
+      if (it.ask === "ask" && root) void useMcp.getState().ask(root).then((e) => e && useExplorer.getState().notify(e));
+      return;
+    }
+    const name = slashName(it);
     // a command with nothing to add runs at once (Tab only writes it)
     if (it.command && !write && runsAtOnce(it.command) && !text.slice(caret).trim()) {
       submit(`/${name}`);
@@ -907,7 +915,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       setSlashClosed(undefined);
       return;
     }
-    const report = built?.command.kind === "report";
+    const report = isClaude && goesAlone(message);
     // sent: the floating box gives the focus back, so it can shrink once Claude is done
     if (lite) box.current?.blur();
     // Claude is working: the message waits in the queue (sent when the turn ends, or now by Send now)

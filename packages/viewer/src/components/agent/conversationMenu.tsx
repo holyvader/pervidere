@@ -2,7 +2,7 @@ import { alwaysLabel } from "../../lib/questions.ts";
 import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop } from "@pervidere/design-system/icons";
-import type { AgentLimit, SkillDef } from "@pervidere/schema";
+import type { AgentLimit, McpCommand, SkillDef } from "@pervidere/schema";
 import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
 import { checkAsText } from "../../lib/contractsTurn.ts";
@@ -221,6 +221,13 @@ export function commandMenu(c: SlashCommand, use: () => void, write: () => void)
     [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${c.name}`, "the name") }],
   );
 }
+
+const mcpSettings: MenuEntry = { type: "item", value: "servers", label: "Show the MCP servers", onSelect: () => useExplorer.getState().setSettingsOpen(true, "MCP servers") };
+/** An MCP server's command in the "/" list. */
+export const mcpCommandMenu = (c: McpCommand, write: () => void): MenuEntry[] =>
+  groups([{ type: "item", value: "write", label: "Write in the message box", onSelect: write }], [mcpSettings], [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${c.name}`, "the name") }]);
+/** The row that asks the servers. */
+export const mcpAskMenu = (ask: () => void, asking: boolean): MenuEntry[] => groups([{ type: "item", value: "ask", label: "Show their commands", disabled: asking, onSelect: ask }], [mcpSettings]);
 
 /** A skill in the "/" list: use it · show it in Agents & skills · copy its name · switch it on or off. */
 export function skillMenu(s: SkillDef, use: () => void): MenuEntry[] {

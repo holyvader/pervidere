@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane, McpCommand } from "@pervidere/schema";
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
 import { detailsShown, useExplorer } from "../store.ts";
@@ -13,7 +13,7 @@ import { pointedNow } from "./pointed.ts";
 import type { ContractsItem, SentContracts } from "./contractsTurn.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
-import { isReport } from "./slashCommands.ts";
+import { goesAlone, isReport } from "./slashCommands.ts";
 import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TICK_MS, userBusy } from "./followClaude.ts";
 
 /**
@@ -110,6 +110,8 @@ export interface TurnGuard {
   check: () => Promise<string | undefined>;
 }
 export const guardHooks: { start?: (t: GuardTurn) => Promise<TurnGuard | undefined> } = {};
+/** The MCP servers' commands, as a conversation tells them (lib/mcp.ts). */
+export const mcpHooks: { commands?: (root: string, commands: McpCommand[]) => void } = {};
 /** Questions the app itself asks in the conversation (not the assistant's), by id. */
 export const localAsks = new Map<string, (answer: "yes" | "always" | "no") => void>();
 /** The running turns, by `<root>\n<thread>`, and lanes by `<root>\n<thread>\n<lane>` (each its own stream: a switch never aborts one). */
@@ -479,6 +481,9 @@ function reduceItems(c: Conversation, e: AgentEvent): Conversation {
   switch (e.type) {
     case "session":
       return { ...c, sessionId: e.sessionId, model: e.model };
+    // for the "/" list, not the conversation (mcpHooks)
+    case "mcp_commands":
+      return c;
     case "delta":
       return { ...c, draft: c.draft + e.text };
     case "text":
@@ -987,13 +992,15 @@ export const useAgent = create<AgentState>((set, get) => ({
     const engine = over.engine ?? engineOf(cur())!;
     // one of Claude Code's own reports (/context, /compact…) goes alone: what's attached waits for the next message
     const report = engine === "claude" && isReport(text);
+    // an MCP server's command too: anything written under it would become the command's arguments
+    const alone = engine === "claude" && goesAlone(text);
     turns.set(tk, turn);
     turnEngines.set(tk, engine);
     const shown = threadHooks.key();
     const onScreen = !over.target || (shown?.root === key.root && shown.thread === key.thread);
     // (a flow's steps leave what's attached meanwhile for the next message)
-    const refs = report ? [] : (over.refs ?? (over.target ? [] : get().refs));
-    const files = over.files ?? (onScreen && !report ? get().files : []);
+    const refs = alone ? [] : (over.refs ?? (over.target ? [] : get().refs));
+    const files = over.files ?? (onScreen && !alone ? get().files : []);
     const mode = modeFor(over.mode ?? get().mode, engine);
     // agents, skills and effort are Claude Code's own
     const isClaude = engine === "claude";
@@ -1006,7 +1013,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const ai = threadHooks.settings(key.root);
     const model = isClaude ? (over.model ?? (get().modelChoice || ai.model || undefined)) : useAssistants.getState().model[engine] || undefined;
     const skillsOff = isClaude ? sendableSkillsOff(get().skillsOff) : [];
-    if (onScreen && !report) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
+    if (onScreen && !alone) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
     apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
@@ -1035,6 +1042,7 @@ export const useAgent = create<AgentState>((set, get) => ({
         },
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);
+          if (e.type === "mcp_commands") mcpHooks.commands?.(key.root, e.commands);
           if (e.type === "text") lastText = e.text;
           outcome = outcomeAfter(outcome, e);
           applyEvent(apply, e);
@@ -1047,9 +1055,9 @@ export const useAgent = create<AgentState>((set, get) => ({
     };
     try {
       const guard = report ? undefined : await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
-      if (guard?.sent) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
-      await turnOnce(`${withRefs(text || FILES_ONLY_PROMPT, refs)}${guard?.add ? `\n\n${guard.add}` : ""}`, resume, files);
-      guard?.delivered(cur().sessionId);
+      if (guard?.sent && !alone) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
+      await turnOnce(`${withRefs(text || FILES_ONLY_PROMPT, refs)}${guard?.add && !alone ? `\n\n${guard.add}` : ""}`, resume, files);
+      if (!alone) guard?.delivered(cur().sessionId);
       // the contracts, held against what the turn did: failures go back as the next prompt. A flow has its own checks
       while (guard && outcome.ok && !turn.signal.aborted && mode !== "ask" && mode !== "plan" && !planned(cur().items) && !loopHere(get(), key)) {
         const back = await guard.check();

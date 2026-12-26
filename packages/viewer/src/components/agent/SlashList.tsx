@@ -1,12 +1,12 @@
-import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { Fragment, useEffect, useRef } from "react";
-import type { SlashItem } from "../../lib/slashCommands.ts";
+import { slashGroup, type SlashItem, slashName } from "../../lib/slashCommands.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { commandMenu, skillMenu } from "./conversationMenu.tsx";
+import { commandMenu, mcpAskMenu, mcpCommandMenu, skillMenu } from "./conversationMenu.tsx";
 
 /*
  * The list "/" opens over the Claude message box: Claude Code's commands (at the message's start), then
- * the project's and your skills, filtered as you type. ↑ / ↓ move, Enter picks (a command with nothing
+ * the project's and your skills, then what the MCP servers offer, filtered as you type. ↑ / ↓ move, Enter picks (a command with nothing
  * to add runs), Tab writes it, Esc closes (keys handled by the composer); a click picks too.
  */
 
@@ -40,13 +40,13 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
       <Box ref={list} role="listbox" id="pv-slash-skills" aria-label="Commands and skills" maxH="260px" overflowY="auto">
         {items.map((it, i) => {
           const c = it.command;
-          const name = c?.name ?? it.skill!.name;
-          const description = c?.description ?? it.skill!.description;
-          const isOff = !c && off.includes(name);
+          const name = slashName(it);
+          const description = it.ask ? (it.ask === "asking" ? "Starting them…" : "Starts them to ask what they offer") : (c ?? it.skill ?? it.mcp).description;
+          const isOff = !!it.skill && off.includes(name);
           const pick = () => onPick(it);
           return (
-            <Fragment key={c ? `command:${name}` : `${it.skill!.source}:${name}`}>
-              {(i === 0 || !items[i - 1]!.command !== !c) && <Group label={c ? "Commands" : "Skills"} />}
+            <Fragment key={`${slashGroup(it)}:${it.skill?.source ?? ""}:${name}`}>
+              {(i === 0 || slashGroup(items[i - 1]!) !== slashGroup(it)) && <Group label={slashGroup(it)} />}
               <chakra.div
                 role="option"
                 id={`pv-slash-${i}`}
@@ -63,11 +63,18 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => onHover(i)}
                 onClick={pick}
-                onContextMenu={(e) => openMenu(e, () => (c ? commandMenu(c, pick, () => onPick(it, true)) : skillMenu(it.skill!, pick)), `/${name}`)}
+                onContextMenu={(e) => openMenu(e, () => (c ? commandMenu(c, pick, () => onPick(it, true)) : it.skill ? skillMenu(it.skill, pick) : it.mcp ? mcpCommandMenu(it.mcp, pick) : mcpAskMenu(pick, it.ask === "asking")), name ? `/${name}` : "MCP servers")}
               >
-                <Text as="span" fontFamily="mono" flexShrink={0} color={c ? "accent.fg" : "kind.function.fg"}>
-                  /{name}
-                </Text>
+                {it.ask ? (
+                  <Text as="span" flexShrink={0} color="accent.fg">
+                    Show the MCP servers' commands
+                  </Text>
+                ) : (
+                  // an MCP command's name can be long: its end is cut before the description goes
+                  <Text as="span" fontFamily="mono" flexShrink={it.mcp ? 1 : 0} maxW={it.mcp ? "65%" : undefined} truncate={!!it.mcp} title={it.mcp ? `/${name}` : undefined} color={c ? "accent.fg" : it.mcp ? "kind.hook.fg" : "kind.function.fg"}>
+                    /{name}
+                  </Text>
+                )}
                 {c?.hint && (
                   <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color="fg.subtle">
                     {c.hint}
@@ -77,7 +84,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                   {description}
                 </Text>
                 <Text as="span" fontSize={textPx(10.5)} color="fg.subtle" flexShrink={0}>
-                  {c ? c.aliases?.map((a) => `/${a}`).join(" ") : isOff ? "off" : it.skill!.source === "user" ? "yours" : "project"}
+                  {c ? c.aliases?.map((a) => `/${a}`).join(" ") : it.mcp ? it.mcp.server : it.ask ? (it.ask === "asking" ? <Spinner size="xs" /> : null) : isOff ? "off" : it.skill.source === "user" ? "yours" : "project"}
                 </Text>
               </chakra.div>
             </Fragment>

@@ -1,0 +1,656 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "hono",
+ "frameworks": [
+  {
+   "id": "hono",
+   "name": "Hono"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@hono/zod-openapi": {
+   "id": "ext:@hono/zod-openapi",
+   "kind": "external",
+   "name": "@hono/zod-openapi",
+   "filePath": "@hono/zod-openapi"
+  },
+  "ext:hono": {
+   "id": "ext:hono",
+   "kind": "external",
+   "name": "hono",
+   "filePath": "hono"
+  },
+  "route:GET /v2/inner/ping": {
+   "id": "route:GET /v2/inner/ping",
+   "kind": "route",
+   "name": "GET /v2/inner/ping",
+   "filePath": "src/ping.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "route": {
+    "router": "hono",
+    "url": "/v2/inner/ping",
+    "segment": "ping",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/ping.ts#GET /ping",
+     "middleware": "src/router.ts#track"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /v2/tasks": {
+   "id": "route:GET /v2/tasks",
+   "kind": "route",
+   "name": "GET /v2/tasks",
+   "filePath": "src/tasks.ts",
+   "loc": {
+    "line": 4,
+    "col": 37
+   },
+   "route": {
+    "router": "hono",
+    "url": "/v2/tasks",
+    "segment": "tasks",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/tasks.handlers.ts#list",
+     "middleware": "src/index.ts#log",
+     "middleware 2": "src/router.ts#track"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /v2/tasks/:id": {
+   "id": "route:GET /v2/tasks/:id",
+   "kind": "route",
+   "name": "GET /v2/tasks/:id",
+   "filePath": "src/tasks.ts",
+   "loc": {
+    "line": 4,
+    "col": 73
+   },
+   "route": {
+    "router": "hono",
+    "url": "/v2/tasks/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/tasks.handlers.ts#one",
+     "middleware": "src/index.ts#log",
+     "middleware 2": "src/router.ts#track"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:PUT, PATCH /v2/settings": {
+   "id": "route:PUT, PATCH /v2/settings",
+   "kind": "route",
+   "name": "PUT, PATCH /v2/settings",
+   "filePath": "src/index.ts",
+   "loc": {
+    "line": 9,
+    "col": 5
+   },
+   "route": {
+    "router": "hono",
+    "url": "/v2/settings",
+    "segment": "settings",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/index.ts#PUT, PATCH /v2/settings"
+    },
+    "methods": [
+     "PUT",
+     "PATCH"
+    ]
+   }
+  },
+  "src/index.ts": {
+   "id": "src/index.ts",
+   "kind": "module",
+   "name": "index.ts",
+   "filePath": "src/index.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "phrw0s0j8oj0",
+   "lines": 13,
+   "moduleType": "server"
+  },
+  "src/index.ts#log": {
+   "id": "src/index.ts#log",
+   "kind": "function",
+   "name": "log",
+   "filePath": "src/index.ts",
+   "loc": {
+    "line": 5,
+    "col": 7
+   },
+   "endLine": 5,
+   "hash": "uil8mmvb5kd3",
+   "moduleId": "src/index.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     },
+     {
+      "name": "next",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/index.ts#PUT, PATCH /v2/settings": {
+   "id": "src/index.ts#PUT, PATCH /v2/settings",
+   "kind": "function",
+   "name": "PUT, PATCH /v2/settings",
+   "filePath": "src/index.ts",
+   "loc": {
+    "line": 9,
+    "col": 39
+   },
+   "endLine": 9,
+   "hash": "24djhry45sea8",
+   "moduleId": "src/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     }
+    ],
+    "returnHash": "2683cpbmh05xl"
+   },
+   "moduleType": "server"
+  },
+  "src/ping.ts": {
+   "id": "src/ping.ts",
+   "kind": "module",
+   "name": "ping.ts",
+   "filePath": "src/ping.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2iyymenr6ro5z",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/ping.ts#GET /ping": {
+   "id": "src/ping.ts#GET /ping",
+   "kind": "function",
+   "name": "GET /ping",
+   "filePath": "src/ping.ts",
+   "loc": {
+    "line": 3,
+    "col": 27
+   },
+   "endLine": 3,
+   "hash": "2z5020hdy7bkq",
+   "moduleId": "src/ping.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     }
+    ],
+    "returnHash": "3ar1p67nay43o"
+   },
+   "moduleType": "server"
+  },
+  "src/ping.ts#registerPing": {
+   "id": "src/ping.ts#registerPing",
+   "kind": "function",
+   "name": "registerPing",
+   "filePath": "src/ping.ts",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "2clen8v12vzme",
+   "moduleId": "src/ping.ts",
+   "exported": true,
+   "exportNames": [
+    "registerPing"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "app",
+      "type": "Hono",
+      "written": "Hono",
+      "optional": false
+     }
+    ],
+    "returnHash": "3e7dyfzcakno2"
+   },
+   "typeRefs": {
+    "Hono": "ext:hono"
+   },
+   "moduleType": "server"
+  },
+  "src/router.ts": {
+   "id": "src/router.ts",
+   "kind": "module",
+   "name": "router.ts",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3pctc1wohtg7r",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "src/router.ts#createRouter": {
+   "id": "src/router.ts#createRouter",
+   "kind": "function",
+   "name": "createRouter",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 6,
+   "hash": "17ed3n6zx3f0y",
+   "moduleId": "src/router.ts",
+   "exported": true,
+   "exportNames": [
+    "createRouter"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3pf6t35nbpd4a"
+   },
+   "hooksUsed": [
+    {
+     "hook": "OpenAPIHono.use",
+     "targetId": "ext:@hono/zod-openapi",
+     "args": [
+      "track"
+     ],
+     "loc": {
+      "line": 4,
+      "col": 3
+     }
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "OpenAPIHono",
+     "lib": "ext:@hono/zod-openapi",
+     "line": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/router.ts#track": {
+   "id": "src/router.ts#track",
+   "kind": "function",
+   "name": "track",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 7,
+    "col": 16
+   },
+   "endLine": 7,
+   "hash": "32lwavq35nojm",
+   "moduleId": "src/router.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     },
+     {
+      "name": "next",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/tasks.handlers.ts": {
+   "id": "src/tasks.handlers.ts",
+   "kind": "module",
+   "name": "tasks.handlers.ts",
+   "filePath": "src/tasks.handlers.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1yi554kcamzxh",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "src/tasks.handlers.ts#list": {
+   "id": "src/tasks.handlers.ts#list",
+   "kind": "function",
+   "name": "list",
+   "filePath": "src/tasks.handlers.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "3j2zx32716s8i",
+   "moduleId": "src/tasks.handlers.ts",
+   "exported": true,
+   "exportNames": [
+    "list"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     }
+    ],
+    "returnHash": "1btyut48348xl"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://tasks.example.com/all",
+     "line": 1
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/tasks.handlers.ts#one": {
+   "id": "src/tasks.handlers.ts#one",
+   "kind": "function",
+   "name": "one",
+   "filePath": "src/tasks.handlers.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "1o46y0682j3aw",
+   "moduleId": "src/tasks.handlers.ts",
+   "exported": true,
+   "exportNames": [
+    "one"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "optional": false
+     }
+    ],
+    "returnHash": "3okafzj73506n"
+   },
+   "moduleType": "server"
+  },
+  "src/tasks.routes.ts": {
+   "id": "src/tasks.routes.ts",
+   "kind": "module",
+   "name": "tasks.routes.ts",
+   "filePath": "src/tasks.routes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "351fgtbo8ixbq",
+   "lines": 3,
+   "moduleType": "server"
+  },
+  "src/tasks.ts": {
+   "id": "src/tasks.ts",
+   "kind": "module",
+   "name": "tasks.ts",
+   "filePath": "src/tasks.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2v91wvw3t2m3c",
+   "lines": 4,
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/index.ts",
+   "to": "ext:hono",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Hono"
+   ]
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/tasks.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "tasks"
+   ]
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/ping.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "registerPing"
+   ]
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/router.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRouter"
+   ]
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/index.ts#log",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/tasks.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/index.ts#PUT, PATCH /v2/settings",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/router.ts#createRouter",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/ping.ts#registerPing",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/index.ts#PUT, PATCH /v2/settings",
+   "kind": "declares"
+  },
+  {
+   "from": "src/index.ts",
+   "to": "src/index.ts#log",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ping.ts",
+   "to": "ext:hono",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Hono"
+   ]
+  },
+  {
+   "from": "src/ping.ts",
+   "to": "src/ping.ts#GET /ping",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ping.ts",
+   "to": "src/ping.ts#registerPing",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ping.ts#registerPing",
+   "to": "src/ping.ts#GET /ping",
+   "kind": "invokes",
+   "line": 3
+  },
+  {
+   "from": "src/router.ts",
+   "to": "ext:@hono/zod-openapi",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "OpenAPIHono"
+   ]
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/router.ts#createRouter",
+   "kind": "declares"
+  },
+  {
+   "from": "src/router.ts#createRouter",
+   "to": "ext:@hono/zod-openapi",
+   "kind": "usesHook",
+   "specifiers": [
+    "use"
+   ],
+   "line": 4,
+   "col": 3
+  },
+  {
+   "from": "src/router.ts#createRouter",
+   "to": "src/router.ts#track",
+   "kind": "invokes",
+   "line": 4
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/router.ts#track",
+   "kind": "declares"
+  },
+  {
+   "from": "src/tasks.handlers.ts",
+   "to": "src/tasks.handlers.ts#list",
+   "kind": "declares"
+  },
+  {
+   "from": "src/tasks.handlers.ts",
+   "to": "src/tasks.handlers.ts#one",
+   "kind": "declares"
+  },
+  {
+   "from": "src/tasks.routes.ts",
+   "to": "ext:@hono/zod-openapi",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoute"
+   ]
+  },
+  {
+   "from": "src/tasks.ts",
+   "to": "src/router.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRouter"
+   ]
+  },
+  {
+   "from": "src/tasks.ts",
+   "to": "src/tasks.handlers.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "* as handlers"
+   ]
+  },
+  {
+   "from": "src/tasks.ts",
+   "to": "src/tasks.routes.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "* as routes"
+   ]
+  },
+  {
+   "from": "src/tasks.ts",
+   "to": "src/router.ts#createRouter",
+   "kind": "invokes"
+  },
+  {
+   "from": "route:GET /v2/tasks",
+   "to": "src/tasks.handlers.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /v2/tasks/:id",
+   "to": "src/tasks.handlers.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:PUT, PATCH /v2/settings",
+   "to": "src/index.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /v2/inner/ping",
+   "to": "src/ping.ts",
+   "kind": "routeFile"
+  }
+ ]
+}

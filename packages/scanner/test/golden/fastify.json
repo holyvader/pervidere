@@ -1,0 +1,550 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "fastify",
+ "frameworks": [
+  {
+   "id": "fastify",
+   "name": "Fastify"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@fastify/autoload": {
+   "id": "ext:@fastify/autoload",
+   "kind": "external",
+   "name": "@fastify/autoload",
+   "filePath": "@fastify/autoload"
+  },
+  "ext:fastify": {
+   "id": "ext:fastify",
+   "kind": "external",
+   "name": "fastify",
+   "filePath": "fastify"
+  },
+  "route:GET /items/:id": {
+   "id": "route:GET /items/:id",
+   "kind": "route",
+   "name": "GET /items/:id",
+   "filePath": "src/routes/items/_id/index.ts",
+   "loc": {
+    "line": 2,
+    "col": 11
+   },
+   "route": {
+    "router": "fastify",
+    "url": "/items/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/items/_id/index.ts#GET /"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /meta/version": {
+   "id": "route:GET /meta/version",
+   "kind": "route",
+   "name": "GET /meta/version",
+   "filePath": "src/app.ts",
+   "loc": {
+    "line": 7,
+    "col": 9
+   },
+   "route": {
+    "router": "express",
+    "url": "/meta/version",
+    "segment": "version",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/app.ts#GET /version"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /users": {
+   "id": "route:GET /users",
+   "kind": "route",
+   "name": "GET /users",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 4,
+    "col": 10
+   },
+   "route": {
+    "router": "fastify",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/users.ts#GET /",
+     "middleware": "src/check.ts#check"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:PUT, PATCH /users/:id": {
+   "id": "route:PUT, PATCH /users/:id",
+   "kind": "route",
+   "name": "PUT, PATCH /users/:id",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 5,
+    "col": 10
+   },
+   "route": {
+    "router": "fastify",
+    "url": "/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/users.ts#PUT, PATCH /:id",
+     "middleware": "src/check.ts#check"
+    },
+    "methods": [
+     "PUT",
+     "PATCH"
+    ]
+   }
+  },
+  "src/app.ts": {
+   "id": "src/app.ts",
+   "kind": "module",
+   "name": "app.ts",
+   "filePath": "src/app.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "es85952cpaw0",
+   "lines": 9,
+   "moduleType": "server"
+  },
+  "src/app.ts#GET /version": {
+   "id": "src/app.ts#GET /version",
+   "kind": "function",
+   "name": "GET /version",
+   "filePath": "src/app.ts",
+   "loc": {
+    "line": 7,
+    "col": 25
+   },
+   "endLine": 7,
+   "hash": "1kut50c7cvy9q",
+   "moduleId": "src/app.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "2xyet0xdbqtef"
+   },
+   "moduleType": "server"
+  },
+  "src/check.ts": {
+   "id": "src/check.ts",
+   "kind": "module",
+   "name": "check.ts",
+   "filePath": "src/check.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "35mced42odudn",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "src/check.ts#check": {
+   "id": "src/check.ts#check",
+   "kind": "function",
+   "name": "check",
+   "filePath": "src/check.ts",
+   "loc": {
+    "line": 1,
+    "col": 23
+   },
+   "endLine": 1,
+   "hash": "udx7zs4b2804",
+   "moduleId": "src/check.ts",
+   "exported": true,
+   "exportNames": [
+    "check"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "request",
+      "optional": false
+     },
+     {
+      "name": "reply",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/routes/items/_id/index.ts": {
+   "id": "src/routes/items/_id/index.ts",
+   "kind": "module",
+   "name": "index.ts",
+   "filePath": "src/routes/items/_id/index.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "vmv7ccldh7f9",
+   "lines": 3,
+   "moduleType": "server"
+  },
+  "src/routes/items/_id/index.ts#default": {
+   "id": "src/routes/items/_id/index.ts#default",
+   "kind": "function",
+   "name": "_id (default)",
+   "filePath": "src/routes/items/_id/index.ts",
+   "loc": {
+    "line": 1,
+    "col": 16
+   },
+   "endLine": 3,
+   "hash": "37zik06p0qb2c",
+   "moduleId": "src/routes/items/_id/index.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "fastify",
+      "optional": false
+     },
+     {
+      "name": "opts",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/routes/items/_id/index.ts#GET /": {
+   "id": "src/routes/items/_id/index.ts#GET /",
+   "kind": "function",
+   "name": "GET /",
+   "filePath": "src/routes/items/_id/index.ts",
+   "loc": {
+    "line": 2,
+    "col": 20
+   },
+   "endLine": 2,
+   "hash": "2gc732tlzp8g7",
+   "moduleId": "src/routes/items/_id/index.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "request",
+      "optional": false
+     },
+     {
+      "name": "reply",
+      "optional": false
+     }
+    ],
+    "returnHash": "1doe92u2i5833"
+   },
+   "moduleType": "server"
+  },
+  "src/users.ts": {
+   "id": "src/users.ts",
+   "kind": "module",
+   "name": "users.ts",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "94o6be0p0whp",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "src/users.ts#GET /": {
+   "id": "src/users.ts#GET /",
+   "kind": "function",
+   "name": "GET /",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 4,
+    "col": 56
+   },
+   "endLine": 4,
+   "hash": "3j5h7kjntkfxg",
+   "moduleId": "src/users.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "request",
+      "optional": false
+     },
+     {
+      "name": "reply",
+      "optional": false
+     }
+    ],
+    "returnHash": "3rjeps367s9ep"
+   },
+   "moduleType": "server"
+  },
+  "src/users.ts#PUT, PATCH /:id": {
+   "id": "src/users.ts#PUT, PATCH /:id",
+   "kind": "function",
+   "name": "PUT, PATCH /:id",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 6,
+    "col": 3
+   },
+   "endLine": 6,
+   "hash": "1tjxbtpe2e29",
+   "moduleId": "src/users.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "request",
+      "optional": false
+     },
+     {
+      "name": "reply",
+      "optional": false
+     }
+    ],
+    "returnHash": "3bmo4vsl09qzd"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "PUT",
+     "path": "https://users.example.com/save",
+     "line": 6
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/users.ts#users": {
+   "id": "src/users.ts#users",
+   "kind": "function",
+   "name": "users",
+   "filePath": "src/users.ts",
+   "loc": {
+    "line": 3,
+    "col": 31
+   },
+   "endLine": 7,
+   "hash": "1v4f5sjzoxe47",
+   "moduleId": "src/users.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "server",
+      "type": "FastifyInstance",
+      "written": "FastifyInstance",
+      "optional": false
+     }
+    ]
+   },
+   "functions": [
+    {
+     "name": "save",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "request",
+       "optional": false
+      },
+      {
+       "name": "reply",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 6,
+      "col": 18
+     }
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "PUT",
+     "path": "https://users.example.com/save",
+     "line": 6
+    }
+   ],
+   "typeRefs": {
+    "FastifyInstance": "ext:fastify"
+   },
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/app.ts",
+   "to": "ext:fastify",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Fastify"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "ext:@fastify/autoload",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as autoload"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/users.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as users"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/users.ts#users",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/app.ts#GET /version",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/app.ts#GET /version",
+   "kind": "declares"
+  },
+  {
+   "from": "src/check.ts",
+   "to": "src/check.ts#check",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/items/_id/index.ts",
+   "to": "src/routes/items/_id/index.ts#GET /",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/items/_id/index.ts",
+   "to": "src/routes/items/_id/index.ts#default",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/items/_id/index.ts#default",
+   "to": "src/routes/items/_id/index.ts#GET /",
+   "kind": "invokes",
+   "line": 2
+  },
+  {
+   "from": "src/users.ts",
+   "to": "ext:fastify",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "FastifyInstance"
+   ]
+  },
+  {
+   "from": "src/users.ts",
+   "to": "src/check.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "check"
+   ]
+  },
+  {
+   "from": "src/users.ts",
+   "to": "src/users.ts#GET /",
+   "kind": "declares"
+  },
+  {
+   "from": "src/users.ts",
+   "to": "src/users.ts#PUT, PATCH /:id",
+   "kind": "declares"
+  },
+  {
+   "from": "src/users.ts",
+   "to": "src/users.ts#users",
+   "kind": "declares"
+  },
+  {
+   "from": "src/users.ts#users",
+   "to": "src/check.ts#check",
+   "kind": "invokes",
+   "line": 4
+  },
+  {
+   "from": "src/users.ts#users",
+   "to": "src/users.ts#GET /",
+   "kind": "invokes",
+   "line": 4
+  },
+  {
+   "from": "route:GET /users",
+   "to": "src/users.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:PUT, PATCH /users/:id",
+   "to": "src/users.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /meta/version",
+   "to": "src/app.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /items/:id",
+   "to": "src/routes/items/_id/index.ts",
+   "kind": "routeFile"
+  }
+ ]
+}

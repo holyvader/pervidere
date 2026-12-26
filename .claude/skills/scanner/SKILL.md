@@ -296,3 +296,11 @@ Perf check on a big repo: shallow-clone one into the scratchpad (e.g. `shadcn-ui
 ## Contracts (`src/contracts.ts`)
 
 `contractsInfo(root)` reads every `.contracts/*.md` and checks its import rules against the files on disk (not a snapshot): its own fast pass over `import` / `export … from` / `import("…")` with oxc-parser's module record, cached per file by mtime and size, resolved with `createResolver`. `require()` isn't read. Paths in a contract start at its folder, else at the nearest folder above where they lead somewhere; `only … imports:` covers the package the contract is in. Imports made by test files never break a rule. A project without `.contracts` costs one file listing. `contractsCheck(root, env, held)` is the same check with the contract texts given instead of the ones on disk (the chat's check after a turn), plus the texts on disk, a stamp of the files and the test files' times; it keeps nothing between calls. Fixture: `packages/fixtures/contracts-app`, a small shop whose tests really run (`bun test`).
+
+## Servers (frameworks/backend)
+
+Endpoints of Express, Fastify, Hono, Koa and routers shaped like them. `extract.ts` runs before the core reads a file (the
+`prepare` hook): it keeps each router and the calls made on it (`FileExtract.server`), and turns a handler written in place into
+a declaration named by what it serves (`GET /users`). `index.ts` joins routers across files (mounts, prefixes, functions handed a
+router) into `route` nodes of kind `api` with `loc`, `files.route` (and `member` for a class's method) and `files.middleware…`.
+`extract/commonjs.ts` rewrites `require()` / `module.exports` as imports and exports first. Tests: `test/backendFixtures.ts`.

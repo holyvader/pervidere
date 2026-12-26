@@ -10,6 +10,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { copyText, elementMenu, I } from "../menus/elementMenu.tsx";
 import { IconCopy } from "@pervidere/design-system/icons";
 import { routeEndpoints, summaryLine } from "../../graph/routeEndpoints.ts";
+import { isServed } from "../../graph/served.ts";
 import { dbSummary, dbUse } from "../../graph/dbUse.ts";
 import { routeDatabaseEntries } from "../views/databaseMenu.tsx";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
@@ -100,7 +101,7 @@ export function RouteInfoView({ node }: { node: GraphNode }) {
         <Eyebrow>Files</Eyebrow>
         <Wrap gap="1.5" mt="1.5">
           {files.map(([role, id]) => (
-            <NodeChip key={role} id={id!} anchor={node.id} suffix={role} />
+            <NodeChip key={role} id={id!} anchor={node.id} suffix={role === "route" && r.member ? `.${r.member}` : role === "route" && isServed(node) ? "handler" : role} />
           ))}
         </Wrap>
       </Box>
@@ -114,7 +115,8 @@ function RouteRequests({ node }: { node: GraphNode }) {
   const index = useExplorer((s) => s.index);
   const r = node.route!;
   const data = useMemo(() => (snapshot && index && (r.kind === "page" || r.kind === "api") && (r.files.page ?? r.files.route) ? routeEndpoints(snapshot, index, node.id) : undefined), [snapshot, index, node.id, r]);
-  if (!data || !snapshot) return null;
+  // (a server's endpoint: nothing to say when it asks no other service)
+  if (!data || !snapshot || (isServed(node) && !data.endpoints.length)) return null;
   return (
     <Box>
       <Eyebrow>Backend requests</Eyebrow>

@@ -2,6 +2,7 @@ import { ContextMenu, SegmentedControl } from "@pervidere/design-system";
 import { IconViewDiagram, IconViewPreview } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { focusGroup } from "../../lib/codeEditor.ts";
+import { NO_PAGES, onlyServes } from "../../graph/served.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { effectiveView, type FileView, type GroupSide } from "../../lib/viewModel.ts";
 import { FILE_VIEW_ORDER, fileViewMenuEntries, keyOf, viewOf } from "../../lib/fileViewMenus.ts";
@@ -75,10 +76,11 @@ export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string 
 export function PanelToggles() {
   const panels = useExplorer((s) => s.panels);
   const out = useExplorer((s) => s.previewOut);
+  const server = useExplorer((s) => onlyServes(s.snapshot ?? undefined));
   return (
     <>
       <ToolIcon label={`${panels.diagram ? "Hide" : "Show"} the Diagram (${keyOf("diagram")})`} icon={<IconViewDiagram />} pressed={panels.diagram} onClick={() => useExplorer.getState().setPanel("diagram")} />
-      <ToolIcon label={out ? `Show the Live preview's window (${keyOf("preview")})` : `${panels.preview ? "Hide" : "Show"} the Live preview (${keyOf("preview")})`} icon={<IconViewPreview />} pressed={panels.preview || out} onClick={() => useExplorer.getState().setPanel("preview")} />
+      <ToolIcon disabled={server && !panels.preview && !out} label={server ? NO_PAGES : out ? `Show the Live preview's window (${keyOf("preview")})` : `${panels.preview ? "Hide" : "Show"} the Live preview (${keyOf("preview")})`} icon={<IconViewPreview />} pressed={panels.preview || out} onClick={() => useExplorer.getState().setPanel("preview")} />
     </>
   );
 }

@@ -14,6 +14,7 @@ import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
 import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
 import { needsReveal, typeAhead } from "../../lib/treeReveal.ts";
 import { coverageLine } from "../../lib/coverageLens.ts";
+import { isServed } from "../../graph/served.ts";
 import { allRouteEndpoints, countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
 import "./picker.css";
 
@@ -476,7 +477,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="pv-tree__note">{node.fileName}</span>}
               {node && requests?.has(node.id) && (
                 <span className="pv-tree__note pv-tree__req" title={summaryLine(requests.get(node.id)!)}>
-                  {countLabel(requests.get(node.id))}
+                  {countLabel(requests.get(node.id), isServed(snapshot?.nodes[node.id]))}
                 </span>
               )}
               {!note && node?.route?.next?.rendering && (

@@ -35,6 +35,7 @@ import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompar
 import { openCompareList } from "../../lib/compareDialog.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { routeEndpoints } from "../../graph/routeEndpoints.ts";
+import { isServed } from "../../graph/served.ts";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
 
 /*
@@ -117,7 +118,8 @@ export function routeEndpointsGroup(id: string): MenuEntry[] {
   const st = useExplorer.getState();
   const s = st.snapshot;
   const r = s?.nodes[id]?.route;
-  if (!s || !st.index || !r || (r.kind !== "page" && r.kind !== "api") || !(r.files.page ?? r.files.route)) return [];
+  if (!s || !st.index || !r || (r.kind !== "page" && r.kind !== "api") || !(isServed(s.nodes[id]) || (r.files.page ?? r.files.route))) return [];
+  if (isServed(s.nodes[id])) return [{ type: "item", value: "endpoints", label: "Show its calls and database fields", icon: <IconList size={I} />, onSelect: later(() => showEndpoints(id)) }];
   const n = routeEndpoints(s, st.index, id).endpoints.length;
   return [{ type: "item", value: "endpoints", label: `Show endpoints (${n})`, icon: <IconList size={I} />, onSelect: later(() => showEndpoints(id)) }];
 }

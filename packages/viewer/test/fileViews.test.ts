@@ -67,7 +67,7 @@ describe("a file's starts", () => {
     expect(fileCan(s, buildIndex(s), "app/page.tsx")).toEqual({ tree: true, calls: true });
   });
   test("why a view is missing", () => {
-    expect(noViewWhy("tree", "lib/format.ts")).toBe("format.ts declares no component or route: it has no render tree");
+    expect(noViewWhy("tree", "lib/format.ts")).toBe("format.ts declares no component or page: it has no render tree");
     expect(noViewWhy("calls", "lib/types.ts")).toBe("types.ts calls nothing of the project's or a library's: it has no call tree");
   });
 });

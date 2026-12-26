@@ -176,8 +176,8 @@ function refreshed(s: Snapshot, index: GraphIndex, key: string[]): CallRow[] {
 
 const reachesApi = (rows: CallRow[]): boolean => rows.some((r) => r.kind === "api" || r.kind === "db" || (r.kind === "el" && reachesApi(r.kids)));
 
-/** The call tree under an element. */
-export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows: CallRow[]; truncated: boolean } {
+/** The call tree under an element (`member`: under that method of it). */
+export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?: string): { rows: CallRow[]; truncated: boolean } {
   let count = 0;
   let truncated = false;
   const grow = (id: string, path: ReadonlySet<string>, depth: number, member?: string, env?: ReadonlyMap<string, string>): CallRow[] => {
@@ -236,7 +236,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
     const order = (r: CallRow) => (r.kind === "context" ? -1 : r.kind === "api" || r.kind === "db" ? r.call.line : r.kind === "lib" ? (r.line ?? Infinity) : r.kind === "el" ? (r.site?.line ?? Infinity) : Infinity);
     return rows.map((r) => ({ r, at: order(r) })).sort((x, y) => (x.at === y.at ? 0 : x.at - y.at)).map((x) => x.r);
   };
-  const rows = grow(rootId, new Set(), 0);
+  const rows = grow(rootId, new Set(), 0, member);
   return { rows, truncated };
 }
 

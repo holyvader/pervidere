@@ -1,0 +1,540 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "express",
+ "frameworks": [
+  {
+   "id": "express",
+   "name": "Express"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "catchAsync.js": {
+   "id": "catchAsync.js",
+   "kind": "module",
+   "name": "catchAsync.js",
+   "filePath": "catchAsync.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3u0e0vgh2ag7n",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "catchAsync.js#default": {
+   "id": "catchAsync.js#default",
+   "kind": "function",
+   "name": "catchAsync (default)",
+   "filePath": "catchAsync.js",
+   "loc": {
+    "line": 1,
+    "col": 18
+   },
+   "endLine": 1,
+   "hash": "2z2a91x2kpgbr",
+   "moduleId": "catchAsync.js",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "fn",
+      "optional": false
+     }
+    ],
+    "returnHash": "psa5kunz7eb7"
+   },
+   "moduleType": "server"
+  },
+  "controllers/user.js": {
+   "id": "controllers/user.js",
+   "kind": "module",
+   "name": "user.js",
+   "filePath": "controllers/user.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "135dpoj3whr4v",
+   "lines": 5,
+   "moduleType": "server"
+  },
+  "controllers/user.js#createUser": {
+   "id": "controllers/user.js#createUser",
+   "kind": "function",
+   "name": "createUser",
+   "filePath": "controllers/user.js",
+   "loc": {
+    "line": 4,
+    "col": 7
+   },
+   "endLine": 4,
+   "hash": "fpa5owbxmiwi",
+   "moduleId": "controllers/user.js",
+   "exported": true,
+   "exportNames": [
+    "createUser"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "controllers/user.js#getUser": {
+   "id": "controllers/user.js#getUser",
+   "kind": "function",
+   "name": "getUser",
+   "filePath": "controllers/user.js",
+   "loc": {
+    "line": 3,
+    "col": 7
+   },
+   "endLine": 3,
+   "hash": "a6hvl3rhugzf",
+   "moduleId": "controllers/user.js",
+   "exported": true,
+   "exportNames": [
+    "getUser"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "ext:express": {
+   "id": "ext:express",
+   "kind": "external",
+   "name": "express",
+   "filePath": "express"
+  },
+  "index.js": {
+   "id": "index.js",
+   "kind": "module",
+   "name": "index.js",
+   "filePath": "index.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3un3z5p2ab1pp",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "middlewares.js": {
+   "id": "middlewares.js",
+   "kind": "module",
+   "name": "middlewares.js",
+   "filePath": "middlewares.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "u7hd61dqv1fb",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "middlewares.js#validate": {
+   "id": "middlewares.js#validate",
+   "kind": "function",
+   "name": "validate",
+   "filePath": "middlewares.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "hksinkjshkk2",
+   "moduleId": "middlewares.js",
+   "exported": true,
+   "exportNames": [
+    "validate"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "what",
+      "optional": false
+     }
+    ],
+    "returnHash": "1zi8iaq4njn8d"
+   },
+   "moduleType": "server"
+  },
+  "route:GET /v1/users/:id": {
+   "id": "route:GET /v1/users/:id",
+   "kind": "route",
+   "name": "GET /v1/users/:id",
+   "filePath": "routes/user.route.js",
+   "loc": {
+    "line": 5,
+    "col": 8
+   },
+   "route": {
+    "router": "express",
+    "url": "/v1/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "controllers/user.js#getUser",
+     "middleware": "middlewares.js#validate"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:POST /v1/users": {
+   "id": "route:POST /v1/users",
+   "kind": "route",
+   "name": "POST /v1/users",
+   "filePath": "routes/user.route.js",
+   "loc": {
+    "line": 6,
+    "col": 8
+   },
+   "route": {
+    "router": "express",
+    "url": "/v1/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "controllers/user.js#createUser"
+    },
+    "methods": [
+     "POST"
+    ]
+   }
+  },
+  "routes/index.js": {
+   "id": "routes/index.js",
+   "kind": "module",
+   "name": "index.js",
+   "filePath": "routes/index.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1ze8300gtgjrr",
+   "lines": 6,
+   "moduleType": "server"
+  },
+  "routes/user.route.js": {
+   "id": "routes/user.route.js",
+   "kind": "module",
+   "name": "user.route.js",
+   "filePath": "routes/user.route.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "tnvin9cog0ys",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "services/index.js": {
+   "id": "services/index.js",
+   "kind": "module",
+   "name": "index.js",
+   "filePath": "services/index.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "tcwbxxgl4y2u",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "services/user.service.js": {
+   "id": "services/user.service.js",
+   "kind": "module",
+   "name": "user.service.js",
+   "filePath": "services/user.service.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "38ceu5tjym2lh",
+   "lines": 3,
+   "moduleType": "server"
+  },
+  "services/user.service.js#byId": {
+   "id": "services/user.service.js#byId",
+   "kind": "function",
+   "name": "byId",
+   "filePath": "services/user.service.js",
+   "loc": {
+    "line": 1,
+    "col": 7
+   },
+   "endLine": 1,
+   "hash": "120hmsunvxvqt",
+   "moduleId": "services/user.service.js",
+   "exported": true,
+   "exportNames": [
+    "byId"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     }
+    ],
+    "returnHash": "2mlg4q6qk8jim"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://db.example.com/users/{id}",
+     "line": 1
+    }
+   ],
+   "moduleType": "server"
+  },
+  "services/user.service.js#create": {
+   "id": "services/user.service.js#create",
+   "kind": "function",
+   "name": "create",
+   "filePath": "services/user.service.js",
+   "loc": {
+    "line": 2,
+    "col": 1
+   },
+   "endLine": 2,
+   "hash": "14e84ucz3hkr4",
+   "moduleId": "services/user.service.js",
+   "exported": true,
+   "exportNames": [
+    "create"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "user",
+      "optional": false
+     }
+    ],
+    "returnHash": "20urhmyz70b71"
+   },
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "catchAsync.js",
+   "to": "catchAsync.js#default",
+   "kind": "declares"
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "catchAsync.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as catchAsync"
+   ]
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "services/index.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "userService"
+   ]
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "controllers/user.js#getUser",
+   "kind": "invokes"
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "controllers/user.js#createUser",
+   "kind": "invokes"
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "controllers/user.js#getUser",
+   "kind": "declares"
+  },
+  {
+   "from": "controllers/user.js#getUser",
+   "to": "services/user.service.js#byId",
+   "kind": "invokes",
+   "line": 3,
+   "col": 65,
+   "calls": [
+    {
+     "line": 3,
+     "col": 65
+    }
+   ]
+  },
+  {
+   "from": "controllers/user.js",
+   "to": "controllers/user.js#createUser",
+   "kind": "declares"
+  },
+  {
+   "from": "controllers/user.js#createUser",
+   "to": "services/user.service.js#create",
+   "kind": "invokes",
+   "line": 4,
+   "col": 68,
+   "calls": [
+    {
+     "line": 4,
+     "col": 68
+    }
+   ]
+  },
+  {
+   "from": "index.js",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as express"
+   ]
+  },
+  {
+   "from": "index.js",
+   "to": "routes/index.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as require(./routes)"
+   ]
+  },
+  {
+   "from": "index.js",
+   "to": "routes/index.js",
+   "kind": "invokes"
+  },
+  {
+   "from": "middlewares.js",
+   "to": "middlewares.js#validate",
+   "kind": "declares"
+  },
+  {
+   "from": "routes/index.js",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "routes/index.js",
+   "to": "routes/user.route.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as userRoute"
+   ]
+  },
+  {
+   "from": "routes/index.js",
+   "to": "routes/user.route.js",
+   "kind": "invokes"
+  },
+  {
+   "from": "routes/user.route.js",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as express"
+   ]
+  },
+  {
+   "from": "routes/user.route.js",
+   "to": "controllers/user.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as controller"
+   ]
+  },
+  {
+   "from": "routes/user.route.js",
+   "to": "middlewares.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "validate"
+   ]
+  },
+  {
+   "from": "routes/user.route.js",
+   "to": "middlewares.js#validate",
+   "kind": "invokes"
+  },
+  {
+   "from": "services/index.js",
+   "to": "services/user.service.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "module.exports as require(./user.service)"
+   ]
+  },
+  {
+   "from": "services/user.service.js",
+   "to": "services/user.service.js#byId",
+   "kind": "declares"
+  },
+  {
+   "from": "services/user.service.js",
+   "to": "services/user.service.js#create",
+   "kind": "declares"
+  },
+  {
+   "from": "route:GET /v1/users/:id",
+   "to": "controllers/user.js",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:POST /v1/users",
+   "to": "controllers/user.js",
+   "kind": "routeFile"
+  }
+ ]
+}

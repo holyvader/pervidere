@@ -13,6 +13,7 @@ import type {
   Resolved,
 } from "./types.ts";
 import { componentFileOf } from "../frameworks/componentFile.ts";
+import { readCommonJs } from "./commonjs.ts";
 import { SOURCE_EXT, TEMPLATE_EXT } from "./sources.ts";
 import { CALLED_THROUGH, codeHash, heldFunction, isFunction, loadedFunctions, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
 
@@ -201,6 +202,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     return [];
   };
 
+  readCommonJs(program, src.text);
+  for (const h of EXTRACT_HOOKS) h.prepare?.(program, out, tools, (c) => candidates.push(c));
   for (const stmt of program.body) {
     switch (stmt.type) {
       case "ImportDeclaration": {
@@ -492,7 +495,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     }
     const isAsync = !!c.fn?.async;
-    const said = c.store ? "hook" : node.component ? "component" : c.cls ? EXTRACT_HOOKS.map((h) => h.classKind?.(c.cls)).find(Boolean) : undefined;
+    const said = c.kind ? c.kind : c.store ? "hook" : node.component ? "component" : c.cls ? EXTRACT_HOOKS.map((h) => h.classKind?.(c.cls)).find(Boolean) : undefined;
     const kind = said ?? ui.classify(c, directives, fileUseServer);
     const { tree, renders, propsParam } = ui.render(c, kind);
 

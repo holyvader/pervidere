@@ -59,7 +59,7 @@ export interface GraphContext {
   /** A local binding of a file (`Foo`, `ns.member`) → the node it stands for. */
   resolveRef(f: FileExtract, local: string, member?: string): RefTarget | undefined;
   /** Where a constant is written: its file and name there, through imports and re-exports. */
-  originOf(f: FileExtract, local: string): { f: FileExtract; local: string } | undefined;
+  originOf(f: FileExtract, local: string, member?: string): { f: FileExtract; local: string; ns?: true } | undefined;
   /** What a file exports under a name → its node (the file itself when it isn't a declaration). */
   exportOf(absPath: string, name: string): NodeId | undefined;
   /** A text's `{name}`s filled in with the string constants they name; the others stay. */

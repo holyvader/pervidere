@@ -4,7 +4,8 @@ import type { ApiCall, Backend, GraphNode, Snapshot } from "@pervidere/schema";
 import { addressOf, backendFor } from "../src/graph/backendMatch.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 import { backendEntries, backendNodeEntries, openPlace, requestEntries } from "../src/components/backends/backendMenus.tsx";
-import type { Answer, At } from "../src/components/backends/useAnswer.ts";
+import { wentThrough } from "../src/components/backends/RequestRow.tsx";
+import { type Answer, type At, trailText } from "../src/components/backends/useAnswer.ts";
 import { folderOf, loadBackends, readBackend, setFolder, useBackends } from "../src/lib/backends.ts";
 
 const shop: Backend = { name: "shop-api", git: "git@github.com:acme/shop-api.git", answers: ["{API_URL}"], folder: "apps/api" };
@@ -47,7 +48,7 @@ describe("backends in the app", () => {
   });
   test("BACK-4 a backend's code opens read-only, with its name and branch", () => {
     openPlace(at([hop]), handler.id, 3);
-    expect(useBackends.getState().code).toEqual({ root: "/api/apps/api", name: "shop-api", branch: "main", file: "src/a.ts", line: 3 });
+    expect(useBackends.getState().code).toMatchObject({ root: "/api/apps/api", name: "shop-api", branch: "main", file: "src/a.ts", line: 3 });
     const menu = labels(backendNodeEntries(at([hop]), handler, "one", 3));
     expect(menu).toEqual(["Open its code, read-only", "Open shop-api as a project", "Copy", "Ask Claude about it"]);
   });
@@ -56,10 +57,21 @@ describe("backends in the app", () => {
     expect(backendFor([shop], { via: "fetch" }, "https://api.stripe.com/v1")).toBeUndefined();
     expect(labels(requestEntries(at(), call, undefined, call.path, handler.id))).toEqual(["Open the call", "Say which backend answers it…", "Copy", "Ask Claude about this request"]);
   });
-  test("a request's menu with a backend, here and gone; inside a backend its file isn't changed", () => {
+  test("a request's menu with a backend, here and gone", () => {
     expect(labels(requestEntries(at(), call, { ...answer, dir: "/api" }, call.path, handler.id))).toEqual(["Open the call", "Open shop-api as a project", "Read shop-api again", "Change this backend…", "Copy", "Ask Claude about this request"]);
     expect(labels(requestEntries(at(), call, answer, call.path, handler.id))).toContain("Clone shop-api…");
-    expect(labels(requestEntries(at([hop]), call, answer, call.path, handler.id))).not.toContain("Change this backend…");
+  });
+  test("BACK-6 a backend's own request asks its own file; the code's trail names each repository", () => {
+    const next = { ...hop, name: "billing-api", dir: "/billing", file: "src/b.ts", line: 9 };
+    expect(labels(requestEntries(at([hop]), call, undefined, call.path, handler.id))).toContain("Say which backend answers it…");
+    expect(trailText(at([hop, next]), "shop-web")).toBe("shop-web › shop-api › billing-api");
+    openPlace(at([hop, next]), handler.id, 3);
+    expect(useBackends.getState().code?.trail?.map((h) => [h.name, h.root])).toEqual([["shop-api", "/api/apps/api"], ["billing-api", "/billing"]]);
+  });
+  test("BACK-7 the same endpoint again is a circle; another one of the same repository isn't", () => {
+    const next = { ...hop, name: "billing-api", dir: "/billing" };
+    expect(wentThrough(at([hop, next]), hop)).toBe(true);
+    expect(wentThrough(at([hop, next]), { ...hop, endpoint: "other" })).toBe(false);
   });
   test("a backend's row in the dialog: removing comes last", () => {
     const act = { edit: () => {}, remove: () => {}, choose: () => {}, clone: () => {} };

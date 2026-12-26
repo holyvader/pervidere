@@ -25,7 +25,7 @@ export function openPlace(where: At, file: string | undefined, line?: number) {
   const n = file ? where.snapshot.nodes[file] : undefined;
   if (!n) return;
   const hop = where.chain.at(-1);
-  if (hop) openBackendCode({ root: where.snapshot.rootDir, name: hop.name, ...(hop.branch ? { branch: hop.branch } : {}), file: n.filePath, ...(line ? { line } : {}) });
+  if (hop) openBackendCode({ root: where.snapshot.rootDir, name: hop.name, ...(hop.branch ? { branch: hop.branch } : {}), file: n.filePath, ...(line ? { line } : {}), trail: where.chain.map((h) => ({ name: h.name, root: h.dir, ...(h.branch ? { branch: h.branch } : {}), ...(h.file ? { file: h.file } : {}), ...(h.line ? { line: h.line } : {}) })) });
   else useExplorer.getState().showCode(n.id, line);
 }
 
@@ -45,7 +45,7 @@ export async function pickEndpoint(root: string, a: Answer, method: string, e: E
 
 /** A request: Open the call · what its backend offers · Copy ▸ · Ask Claude. */
 export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, address: string, owner: string): MenuEntry[] {
-  const own = !where.chain.length;
+  const from = where.chain.at(-1)?.name;
   const text = `${call.method} ${address}`;
   const n = where.snapshot.nodes[owner];
   return groups(
@@ -53,12 +53,10 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
     a
       ? [
           ...(a.dir ? [item("as-project", `Open ${a.backend.name} as a project`, () => openAsProject(readDirOf(a.dir!, a.backend)), { icon: <IconFolderOpen size={I} /> }), item("again", `Read ${a.backend.name} again`, () => void readBackend(a.dir!, a.backend, true), { icon: <IconRescan size={I} /> })] : [item("clone", `Clone ${a.backend.name}…`, () => cloneBackend(a.backend), { icon: <IconDownload size={I} /> })]),
-          ...(own && a.match?.kind === "one" && a.match.picked ? [item("unpick", "Forget the endpoint picked for it", () => void pickEndpoint(where.root, a, call.method, undefined))] : []),
-          ...(own ? [item("edit", "Change this backend…", () => openBackends(where.root, { edit: a.backend.name }), { icon: <IconEdit size={I} /> })] : []),
+          ...(a.match?.kind === "one" && a.match.picked ? [item("unpick", "Forget the endpoint picked for it", () => void pickEndpoint(where.root, a, call.method, undefined))] : []),
+          item("edit", "Change this backend…", () => openBackends(where.root, { edit: a.backend.name }), { icon: <IconEdit size={I} /> }),
         ]
-      : own
-        ? [item("add", "Say which backend answers it…", () => openBackends(where.root, { add: { answers: address } }), { icon: <IconServer size={I} /> })]
-        : [],
+      : [item("add", "Say which backend answers it…", () => openBackends(where.root, { add: { answers: address } }), { icon: <IconServer size={I} />, ...(from ? { note: `Kept in ${from}` } : {}) })],
     [
       {
         type: "submenu",
@@ -101,8 +99,8 @@ export function backendDbEntries(where: At, call: DbCall, owner: string): MenuEn
 }
 
 /** An endpoint that could be the one: Use it · Copy. */
-export const candidateEntries = (e: EndpointRef, use: (() => void) | undefined): MenuEntry[] =>
-  groups(use && [item("use", "This one answers it", use)], [item("copy", "Copy the endpoint", () => copyText(endpointKey(e), "the endpoint"), { icon: <IconCopy size={I} /> })]);
+export const candidateEntries = (e: EndpointRef, use: () => void): MenuEntry[] =>
+  groups([item("use", "This one answers it", use)], [item("copy", "Copy the endpoint", () => copyText(endpointKey(e), "the endpoint"), { icon: <IconCopy size={I} /> })]);
 
 /** A backend's row in the dialog. */
 export function backendEntries(b: Backend, dir: string | undefined, branch: string | undefined, act: { edit: () => void; remove: () => void; choose: () => void; clone: () => void; forget?: () => void }): MenuEntry[] {
@@ -140,3 +138,7 @@ export const backendCodeEntries = (selected: string, place: string, dir: string,
     [...(selected ? [item("copy-sel", "Copy", () => copyText(selected, "the selection"), { icon: <IconCopy size={I} /> })] : []), item("copy-path", "Copy the path", () => copyText(place, "the path"))],
     [item("ask", selected ? "Ask Claude about selection" : "Ask Claude about this file", () => askClaudeAbout(selected ? `${name}, ${place}\n${selected}` : `${name}: ${dir}/${place}`), { icon: <IconAgent size={I} /> })],
   );
+
+/** A repository in the trail over a backend's code. */
+export const crumbEntries = (name: string, go: () => void, dir?: string): MenuEntry[] =>
+  groups([item("go", dir ? "Go to its endpoint" : "Back to the project", go), ...(dir ? [item("as-project", `Open ${name} as a project`, () => openAsProject(dir), { icon: <IconOpen size={I} /> })] : [])], [item("copy", "Copy its name", () => copyText(name, "the name"), { icon: <IconCopy size={I} /> })]);

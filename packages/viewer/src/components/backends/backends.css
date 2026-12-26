@@ -14,3 +14,9 @@
 .pv-backend__in .pv-backend__says { padding: 0; }
 .pv-backend__table { font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
 .pv-backend__table span { color: var(--chakra-colors-fg-muted); }
+/* the repositories gone through, over a backend's code */
+.pv-backend__crumb { all: unset; cursor: pointer; border-radius: 3px; }
+.pv-backend__crumb:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
+.pv-backend__crumb:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+/* (in the tree, whose lines never wrap: a sentence does) */
+.pv-calls__src .pv-backend__says { max-width: 72ch; }

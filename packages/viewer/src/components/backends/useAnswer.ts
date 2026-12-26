@@ -2,6 +2,7 @@ import type { ApiCall, Backend, Snapshot } from "@pervidere/schema";
 import { useEffect } from "react";
 import { addressOf, type Answering, backendFor, type Match, matchEndpoint } from "../../graph/backendMatch.ts";
 import type { GraphIndex } from "../../graph/relations.ts";
+import { useExplorer } from "../../store.ts";
 import { folderOf, loadBackends, readBackend, readDirOf, type RepoState, useBackends } from "../../lib/backends.ts";
 
 /** A repository on the way from the project to where a row is. */
@@ -9,8 +10,10 @@ export interface Hop {
   name: string;
   dir: string;
   branch?: string;
-  /** The endpoint gone into. */
+  /** The endpoint gone into, and where it's written. */
   endpoint: string;
+  file?: string;
+  line?: number;
 }
 /** Where a request is written: the project itself (no `chain`), or a backend gone into. */
 export interface At {
@@ -19,6 +22,10 @@ export interface At {
   index: GraphIndex;
   chain: readonly Hop[];
 }
+
+/** The repositories gone through: `shop-web › shop-api › billing-api`. */
+export const trailText = (at: At, project = projectOf(at)) => [project, ...at.chain.map((h) => h.name)].join(" › ");
+const projectOf = (at: At) => (at.chain.length ? useExplorer.getState().snapshot?.rootDir : at.root)?.split(/[\\/]/).filter(Boolean).at(-1) ?? "project";
 
 export interface Answer extends Answering {
   address: string;

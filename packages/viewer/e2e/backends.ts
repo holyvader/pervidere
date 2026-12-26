@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
-import { API, WEB } from "./backendsFixture.ts";
+import { API, BILLING, WEB } from "./backendsFixture.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5634);
@@ -29,6 +29,7 @@ const put = (name: string, files: Record<string, string>, remote: string) => {
 };
 const web = put("shop-web", WEB, "git@github.com:acme/shop-web.git");
 const api = put("shop-api", API, "https://github.com/acme/shop-api.git");
+const billing = put("billing-api", BILLING, "git@github.com:acme/billing-api.git");
 const snapshots = join(tmp, "snapshots");
 mkdirSync(snapshots, { recursive: true });
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), web, "--no-types", "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
@@ -124,7 +125,7 @@ try {
   await dialog.locator("[data-clone-chooser]").getByRole("button", { name: /^shop-web/ }).waitFor();
   await shot("backends-form");
   await dialog.locator("[data-clone-chooser]").getByRole("button", { name: /^shop-web/ }).click();
-  await dialog.locator("[data-clone-chooser]").getByText(/shop-web$/).first().waitFor();
+  await dialog.locator("[data-clone-chooser]").getByText(/\/shop-web$/).first().waitFor();
   await dialog.getByRole("button", { name: "Use this folder" }).click();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await dialog.getByText(/another repository/).waitFor({ timeout: 5000 });
@@ -132,7 +133,7 @@ try {
   await dialog.getByRole("button", { name: "Choose folder…" }).click();
   await dialog.locator("[data-clone-chooser]").getByRole("button", { name: ".." }).click();
   await dialog.locator("[data-clone-chooser]").getByRole("button", { name: /^shop-api/ }).click();
-  await dialog.locator("[data-clone-chooser]").getByText(/shop-api$/).first().waitFor();
+  await dialog.locator("[data-clone-chooser]").getByText(/\/shop-api$/).first().waitFor();
   await dialog.getByRole("button", { name: "Use this folder" }).click();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   const line = dialog.locator('[data-backend-row="shop-api"]');
@@ -164,11 +165,49 @@ try {
   await query.click();
   const code = page.locator("[data-backend-code]");
   await code.locator(".cm-activeLine", { hasText: "findUnique" }).waitFor({ timeout: 8000 });
-  check((await dialog.innerText()).includes("shop-api · on main") && (await typesNothing(code.locator(".cm-content"))), "BACK-4 the code opens in the window at the call, read-only, with the repository's name");
+  check((await dialog.innerText()).includes("shop-web › shop-api · on main") && (await typesNothing(code.locator(".cm-content"))), "BACK-4 the code opens in the window at the call, read-only, with the repository's name");
   const codeMenu = await menuOf(code.locator(".cm-activeLine").first());
   check(has(codeMenu, ["Open shop-api as a project", "Copy the path", "Ask Claude"]), "the code's menu", codeMenu);
   await page.keyboard.press("Escape");
   await shot("backends-code");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  // on into the next repository: shop-api's own list, kept in shop-api
+  const onward = page.locator('[data-request="GET {BILLING}/prices/{slug}"]').first();
+  const onMenu = await menuOf(onward, "keyboard");
+  check(has(onMenu, ["Open the call", "Say which backend answers it…"]), "BACK-6 a backend's own request asks which one answers it", onMenu);
+  await menu.getByRole("menuitem", { name: /Say which backend/ }).click();
+  await dialog.locator("[data-backend-form]").waitFor();
+  check(/Add a backend of shop-api/.test(await dialog.innerText()) && (await dialog.getByLabel("Answers addresses that start with").inputValue()) === "{BILLING}", "the form is shop-api's");
+  await dialog.getByLabel("Repository", { exact: false }).first().fill("git@github.com:acme/billing-api.git");
+  await dialog.getByRole("button", { name: "Choose folder…" }).click();
+  await dialog.locator("[data-clone-chooser]").getByRole("button", { name: /^billing-api/ }).click();
+  await dialog.locator("[data-clone-chooser]").getByText(/\/billing-api$/).first().waitFor();
+  await dialog.getByRole("button", { name: "Use this folder" }).click();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.locator('[data-backend-row="billing-api"]').waitFor({ timeout: 5000 });
+  check(readFileSync(join(api, ".pervidere/backends.json"), "utf8").includes("billing-api.git"), "it's kept in shop-api's repository");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await onward.click();
+  const price = page.locator('[data-endpoint="GET /prices/:slug"]').first();
+  await price.waitFor({ timeout: 15000 });
+  check(/shop-web › shop-api › billing-api · main/.test(await text(price)), "BACK-6 the way there, by name", await text(price));
+  const back = page.locator('[data-request="GET {SHOP}/articles/{req.params.slug}"]').first();
+  await back.click();
+  await page.getByText(/go round in a circle/).waitFor({ timeout: 8000 });
+  ok("BACK-7 back at the first endpoint: it stops and says so");
+  await shot("backends-chain");
+  await page.locator(".pv-calls__row", { hasText: "price.findUnique" }).first().click();
+  await code.locator(".cm-activeLine", { hasText: "findUnique" }).waitFor({ timeout: 8000 });
+  const crumb = dialog.getByRole("button", { name: "shop-api", exact: true });
+  const crumbMenu = await menuOf(crumb, "keyboard");
+  check(has(crumbMenu, ["Go to its endpoint", "Open shop-api as a project", "Copy its name"]), "a repository in the trail: its menu", crumbMenu);
+  await page.keyboard.press("Escape");
+  await shot("backends-trail");
+  await crumb.click();
+  await page.locator('[data-backend-code="src/server.js"] .cm-activeLine', { hasText: "/articles/:slug" }).waitFor({ timeout: 8000 });
+  ok("the trail goes back to shop-api's endpoint");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   // several endpoints could answer
@@ -176,7 +215,7 @@ try {
   await some.click();
   const pick = page.locator(".pv-backend__act", { hasText: "GET /v2/orders/:id" }).first();
   await pick.waitFor({ timeout: 8000 });
-  check(/can't be told/.test(await text(page.locator(".pv-backend__says").first())), "BACK-2 several could answer: all are shown, none is chosen");
+  check(/can't be told/.test(await text(page.locator(".pv-backend__says", { has: pick }).first())), "BACK-2 several could answer: all are shown, none is chosen");
   await shot("backends-several");
   await pick.click();
   await page.locator('[data-endpoint="GET /v2/orders/:id"]').first().waitFor({ timeout: 8000 });
@@ -195,6 +234,10 @@ try {
     const table = section.locator(".pv-backend__table").first();
     await table.waitFor({ timeout: 8000 });
     check(/^Article reads/.test(await text(table)), "Endpoints: the tables it reads there", await text(table));
+    const asks = section.locator('[data-onward="GET {BILLING}/prices/{slug}"]').first();
+    await asks.click();
+    await section.locator(".pv-backend__table", { hasText: "Price" }).waitFor({ timeout: 8000 });
+    ok("Endpoints: on into the next repository, down to its table");
     await shot("backends-endpoints");
   } else fail("the page's route isn't listed");
 } catch (e) {

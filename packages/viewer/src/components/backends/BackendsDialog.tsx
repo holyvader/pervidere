@@ -6,14 +6,14 @@ import type { Backend } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { restAfter, startsOf } from "../../graph/backendMatch.ts";
 import { fetchSource } from "../../lib/api.ts";
-import { type BackendCode, checkFolder, cloneBackend, closeBackends, folderOf, loadBackends, readBackend, repoIdOf, saveBackends, setFolder, useBackends } from "../../lib/backends.ts";
+import { type BackendCode, checkFolder, cloneBackend, closeBackends, folderOf, loadBackends, openBackendCode, readBackend, repoIdOf, saveBackends, setFolder, useBackends } from "../../lib/backends.ts";
 import { folderNameOf } from "../../lib/cloneRepo.ts";
 import { type CodeHooks, codeExtensions, offsetOf } from "../../lib/codeMirror.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useExplorer } from "../../store.ts";
 import { FolderChooser } from "../clone/CloneDialog.tsx";
-import { backendCodeEntries, backendEntries, dialogEntries, openAsProject } from "./backendMenus.tsx";
+import { backendCodeEntries, crumbEntries, backendEntries, dialogEntries, openAsProject } from "./backendMenus.tsx";
 import "../views/codeView.css";
 
 /*
@@ -28,7 +28,7 @@ export function BackendsHost() {
   return (
     <>
       {dialog && <BackendsDialog key={dialog.root} {...dialog} />}
-      {code && <CodeDialog key={`${code.root}/${code.file}:${code.line}`} code={code} />}
+      {code && <CodeDialog code={code} />}
     </>
   );
 }
@@ -41,6 +41,7 @@ function BackendsDialog({ root, edit, add }: { root: string; edit?: string; add?
   const [removing, setRemoving] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const project = root.split(/[\\/]/).filter(Boolean).at(-1);
+  const elsewhere = useExplorer((s) => s.snapshot?.rootDir !== root);
   const back = () => setView(undefined);
   const editing = view?.edit ? list?.backends.find((b) => b.name === view.edit) : undefined;
   const form = !!list && !list.error && (!!view?.add || !!editing);
@@ -51,7 +52,7 @@ function BackendsDialog({ root, edit, add }: { root: string; edit?: string; add?
     setRemoving(undefined);
   };
   return (
-    <Modal open onOpenChange={(o) => !o && closeBackends()} title={form ? (editing ? `Change ${editing.name}` : "Add a backend") : "Backends"} description={form ? undefined : `The repositories that answer ${project}'s requests. Kept with the project, in .pervidere/backends.json`} size="lg" onContextMenu={form ? undefined : area}>
+    <Modal open onOpenChange={(o) => !o && closeBackends()} title={form ? (editing ? `Change ${editing.name}` : elsewhere ? `Add a backend of ${project}` : "Add a backend") : "Backends"} description={form ? (elsewhere ? `Kept in ${project}'s repository, in .pervidere/backends.json: commit it there` : undefined) : `The repositories that answer ${project}'s requests. Kept with the project, in .pervidere/backends.json`} size="lg" onContextMenu={form ? undefined : area}>
       {!list && (
         <Flex align="center" gap="2" {...small}>
           <Spinner size="xs" /> Reading the project's file…
@@ -164,9 +165,11 @@ function BackendLine({ root, b, first, removing, onEdit, onRemoving, onRemove }:
 const lines = (t: string) => [...new Set(t.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))];
 
 function BackendForm({ root, backend, answers, choose, onBack }: { root: string; backend?: Backend; answers?: string; choose?: boolean; onBack: () => void }) {
-  const snapshot = useExplorer((s) => s.snapshot);
+  const open = useExplorer((s) => s.snapshot);
+  const read = useBackends((s) => s.repos[root]?.snapshot);
+  const snapshot = open?.rootDir === root ? open : read;
   const others = useBackends((s) => s.lists[root]?.backends ?? []).filter((b) => b.name !== backend?.name);
-  const starts = useMemo(() => (snapshot?.rootDir === root ? startsOf(snapshot) : []), [snapshot, root]);
+  const starts = useMemo(() => (snapshot ? startsOf(snapshot) : []), [snapshot]);
   // (asked from a request: what its address starts with)
   const [says, setSays] = useState(() => backend?.answers.join("\n") ?? starts.find((x) => answers && restAfter(answers, x.start) !== undefined)?.start ?? "");
   const [git, setGit] = useState(backend?.git ?? "");
@@ -305,6 +308,31 @@ function BackendForm({ root, backend, answers, choose, onBack }: { root: string;
   );
 }
 
+/** The repositories gone through, each opening its endpoint; the project closes the dialog. */
+function Trail({ code, onProject }: { code: BackendCode; onProject: () => void }) {
+  const project = useExplorer((s) => s.snapshot?.rootDir)?.split(/[\\/]/).filter(Boolean).at(-1);
+  const trail = code.trail ?? [];
+  return (
+    <span className="pv-backend__trail">
+      <button type="button" className="pv-backend__crumb" data-menu="" title="Back to the project" onClick={onProject} onContextMenu={(e) => openMenu(e, crumbEntries(project ?? "the project", onProject), project)}>
+        {project}
+      </button>
+      {trail.map((h, i) => {
+        const go = () => h.file && openBackendCode({ root: h.root, name: h.name, ...(h.branch ? { branch: h.branch } : {}), file: h.file, ...(h.line ? { line: h.line } : {}), trail: trail.slice(0, i + 1) });
+        return (
+          <span key={i}>
+            {" › "}
+            <button type="button" className="pv-backend__crumb" data-menu="" title={h.file ? `Its endpoint, ${h.file}${h.line ? `:${h.line}` : ""}` : undefined} onClick={go} onContextMenu={(e) => openMenu(e, crumbEntries(h.name, go, h.root), h.name)}>
+              {h.name}
+            </button>
+          </span>
+        );
+      })}
+      {code.branch ? ` · on ${code.branch}` : ""}
+    </span>
+  );
+}
+
 /** No checker, no completion: another repository's file, to read. */
 const READ_ONLY: CodeHooks = {
   checker: () => false,
@@ -320,12 +348,14 @@ const READ_ONLY: CodeHooks = {
 function CodeDialog({ code }: { code: BackendCode }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
-  const [state, setState] = useState<{ text?: string; error?: string; truncated?: boolean }>();
+  // (one dialog for each file of the trail in turn: made anew, it would close itself)
+  const [last, setState] = useState<{ of: BackendCode; text?: string; error?: string; truncated?: boolean }>();
+  const state = last?.of === code ? last : undefined;
   useEffect(() => {
     let live = true;
     fetchSource(code.root, "worktree", code.file).then(
-      (r) => live && setState(r.missing ? { error: "The file isn't there any more" } : { text: r.text, truncated: r.truncated }),
-      (e: Error) => live && setState({ error: e.message }),
+      (r) => live && setState(r.missing ? { of: code, error: "The file isn't there any more" } : { of: code, text: r.text, truncated: r.truncated }),
+      (e: Error) => live && setState({ of: code, error: e.message }),
     );
     return () => {
       live = false;
@@ -366,7 +396,7 @@ function CodeDialog({ code }: { code: BackendCode }) {
           </Button>
         </Flex>
       }
-      description={`${code.name}${code.branch ? ` · on ${code.branch}` : ""}`}
+      description={<Trail code={code} onProject={close} />}
       size="cover"
       onContextMenu={menu}
     >

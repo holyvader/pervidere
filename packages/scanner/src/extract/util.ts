@@ -157,7 +157,7 @@ export function runsOnEvent(anc: N[], body: N, self?: N): boolean {
     const p = anc[k];
     if (!p) return "load";
     // a class component's lifecycle methods run on load, its other methods on events
-    if (p.type === "MethodDefinition") return /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps)$/.test(memberName(p.key) ?? "") ? "load" : "event";
+    if (p.type === "MethodDefinition") return (p.kind === "get" || /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps|ng(OnInit|OnChanges|DoCheck|After\w+))$/.test(memberName(p.key) ?? "")) ? "load" : "event";
     if (p.type === "JSXExpressionContainer") {
       const attr = anc[k - 1];
       return attr?.type === "JSXAttribute" && EVENT_PROP.test(attr.name?.name ?? "") ? "event" : "load";

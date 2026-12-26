@@ -110,7 +110,7 @@ function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, 
       } else if (row.kind === "el") {
         const action = row.via === "action" || s.nodes[row.id]?.kind === "serverAction";
         // the caller's step points at this call's line
-        const prev = steps.length ? [...steps.slice(0, -1), { ...steps[steps.length - 1]!, line: row.site?.line }] : [];
+        const prev = steps.length ? [...steps.slice(0, -1), { ...steps[steps.length - 1]!, line: row.site?.from === steps[steps.length - 1]!.id ? row.site.line : undefined }] : [];
         walk(row.kids, [...prev, { id: row.id, ...(row.member ? { member: row.member } : {}), via: action ? "action" : row.via }], server || action, event || !!row.event || action, startLine ?? row.site?.line);
       }
     }

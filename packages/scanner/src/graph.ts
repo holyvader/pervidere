@@ -505,7 +505,17 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     };
   }
 
-  const ctx: GraphContext = { files, project: info, nodes, edges, addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, roleOf: (p) => roleOf(p, info) };
+  let byFrom: Map<NodeId, Edge[]> | undefined;
+  let counted = 0;
+  const edgesFrom = (id: NodeId): Edge[] => {
+    byFrom ??= new Map();
+    for (; counted < edges.length; counted++) {
+      const e = edges[counted]!;
+      (byFrom.get(e.from) ?? byFrom.set(e.from, []).get(e.from)!).push(e);
+    }
+    return byFrom.get(id) ?? [];
+  };
+  const ctx: GraphContext = { files, project: info, nodes, edges, addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
   runGraphPasses(ctx);
   return { nodes, edges };
 }

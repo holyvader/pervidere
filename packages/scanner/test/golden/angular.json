@@ -1,0 +1,1957 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "angular",
+ "frameworks": [
+  {
+   "id": "angular",
+   "name": "Angular"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@angular/common/http": {
+   "id": "ext:@angular/common/http",
+   "kind": "external",
+   "name": "@angular/common/http",
+   "filePath": "@angular/common/http"
+  },
+  "ext:@angular/core": {
+   "id": "ext:@angular/core",
+   "kind": "external",
+   "name": "@angular/core",
+   "filePath": "@angular/core"
+  },
+  "ext:@angular/platform-browser": {
+   "id": "ext:@angular/platform-browser",
+   "kind": "external",
+   "name": "@angular/platform-browser",
+   "filePath": "@angular/platform-browser"
+  },
+  "ext:@angular/router": {
+   "id": "ext:@angular/router",
+   "kind": "external",
+   "name": "@angular/router",
+   "filePath": "@angular/router"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/app/app.routes.ts",
+   "loc": {
+    "line": 6,
+    "col": 3
+   },
+   "route": {
+    "router": "angular",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/app/home.component.ts#HomeComponent"
+    }
+   }
+  },
+  "route:/admin": {
+   "id": "route:/admin",
+   "kind": "route",
+   "name": "/admin",
+   "filePath": "src/app/app.routes.ts",
+   "loc": {
+    "line": 8,
+    "col": 3
+   },
+   "route": {
+    "router": "angular",
+    "url": "/admin",
+    "segment": "admin",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {}
+   }
+  },
+  "route:/admin (index)": {
+   "id": "route:/admin (index)",
+   "kind": "route",
+   "name": "/admin",
+   "filePath": "src/app/admin/admin-routing.module.ts",
+   "loc": {
+    "line": 4,
+    "col": 46
+   },
+   "route": {
+    "router": "angular",
+    "url": "/admin",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/app/admin/admin.component.ts#AdminComponent"
+    },
+    "parent": "route:/admin"
+   }
+  },
+  "route:/items": {
+   "id": "route:/items",
+   "kind": "route",
+   "name": "/items",
+   "filePath": "src/app/app.routes.ts",
+   "loc": {
+    "line": 7,
+    "col": 3
+   },
+   "route": {
+    "router": "angular",
+    "url": "/items",
+    "segment": "items",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "guard": "src/app/auth.ts#signedIn"
+    }
+   }
+  },
+  "route:/items (index)": {
+   "id": "route:/items (index)",
+   "kind": "route",
+   "name": "/items",
+   "filePath": "src/app/items/items.routes.ts",
+   "loc": {
+    "line": 3,
+    "col": 3
+   },
+   "route": {
+    "router": "angular",
+    "url": "/items",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/app/items/items.component.ts#ItemsComponent"
+    },
+    "parent": "route:/items"
+   }
+  },
+  "route:/items/:id": {
+   "id": "route:/items/:id",
+   "kind": "route",
+   "name": "/items/:id",
+   "filePath": "src/app/items/items.routes.ts",
+   "loc": {
+    "line": 4,
+    "col": 3
+   },
+   "route": {
+    "router": "angular",
+    "url": "/items/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/app/items/item.component.ts#ItemComponent"
+    },
+    "parent": "route:/items"
+   }
+  },
+  "src/app/admin/admin-routing.module.ts": {
+   "id": "src/app/admin/admin-routing.module.ts",
+   "kind": "module",
+   "name": "admin-routing.module.ts",
+   "filePath": "src/app/admin/admin-routing.module.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3npdnmwlc92nr",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/app/admin/admin-routing.module.ts#AdminRoutingModule": {
+   "id": "src/app/admin/admin-routing.module.ts#AdminRoutingModule",
+   "kind": "function",
+   "name": "AdminRoutingModule",
+   "filePath": "src/app/admin/admin-routing.module.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "3j3mhhficjwlq",
+   "moduleId": "src/app/admin/admin-routing.module.ts",
+   "exported": true,
+   "exportNames": [
+    "AdminRoutingModule"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client"
+  },
+  "src/app/admin/admin.component.ts": {
+   "id": "src/app/admin/admin.component.ts",
+   "kind": "module",
+   "name": "admin.component.ts",
+   "filePath": "src/app/admin/admin.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "sn4a1fenkte1",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/admin/admin.component.ts#AdminComponent": {
+   "id": "src/app/admin/admin.component.ts#AdminComponent",
+   "kind": "component",
+   "name": "AdminComponent",
+   "filePath": "src/app/admin/admin.component.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "aeoik0f49uwl",
+   "moduleId": "src/app/admin/admin.component.ts",
+   "exported": true,
+   "exportNames": [
+    "AdminComponent"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 48
+     },
+     "children": []
+    }
+   ]
+  },
+  "src/app/admin/admin.module.ts": {
+   "id": "src/app/admin/admin.module.ts",
+   "kind": "module",
+   "name": "admin.module.ts",
+   "filePath": "src/app/admin/admin.module.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3ryeqhu6k17qa",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/app/admin/admin.module.ts#AdminModule": {
+   "id": "src/app/admin/admin.module.ts#AdminModule",
+   "kind": "function",
+   "name": "AdminModule",
+   "filePath": "src/app/admin/admin.module.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "mdf4z7pl9qd5",
+   "moduleId": "src/app/admin/admin.module.ts",
+   "exported": true,
+   "exportNames": [
+    "AdminModule"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client"
+  },
+  "src/app/app.component.ts": {
+   "id": "src/app/app.component.ts",
+   "kind": "module",
+   "name": "app.component.ts",
+   "filePath": "src/app/app.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "162li3lbmrg7",
+   "lines": 12,
+   "moduleType": "client"
+  },
+  "src/app/app.component.ts#AppComponent": {
+   "id": "src/app/app.component.ts#AppComponent",
+   "kind": "component",
+   "name": "AppComponent",
+   "filePath": "src/app/app.component.ts",
+   "loc": {
+    "line": 12,
+    "col": 14
+   },
+   "endLine": 12,
+   "hash": "3recprpukrtzu",
+   "moduleId": "src/app/app.component.ts",
+   "exported": true,
+   "exportNames": [
+    "AppComponent"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "app-header",
+     "native": false,
+     "targetId": "src/app/header.component.ts#HeaderComponent",
+     "props": [
+      {
+       "name": "title",
+       "value": "\"Shop\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "a",
+       "native": true,
+       "props": [
+        {
+         "name": "routerLink",
+         "value": "\"/items\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 8,
+        "col": 30
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "tag": "router-outlet",
+     "native": false,
+     "targetId": "ext:@angular/router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 9,
+      "col": 5
+     },
+     "children": []
+    }
+   ],
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/items",
+     "route": "route:/items (index)"
+    }
+   ]
+  },
+  "src/app/app.routes.ts": {
+   "id": "src/app/app.routes.ts",
+   "kind": "module",
+   "name": "app.routes.ts",
+   "filePath": "src/app/app.routes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "gjlji1pdiol9",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/app/auth.ts": {
+   "id": "src/app/auth.ts",
+   "kind": "module",
+   "name": "auth.ts",
+   "filePath": "src/app/auth.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1zpf88e2kras0",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/auth.ts#signedIn": {
+   "id": "src/app/auth.ts#signedIn",
+   "kind": "function",
+   "name": "signedIn",
+   "filePath": "src/app/auth.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "22jpp2q0zflgb",
+   "moduleId": "src/app/auth.ts",
+   "exported": true,
+   "exportNames": [
+    "signedIn"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3ikaip5o3rpdk"
+   },
+   "libraryCalls": [
+    {
+     "name": "inject",
+     "lib": "ext:@angular/core",
+     "line": 3
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/app/header.component.ts": {
+   "id": "src/app/header.component.ts",
+   "kind": "module",
+   "name": "header.component.ts",
+   "filePath": "src/app/header.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3fzfnbracz3v2",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/header.component.ts#HeaderComponent": {
+   "id": "src/app/header.component.ts#HeaderComponent",
+   "kind": "component",
+   "name": "HeaderComponent",
+   "filePath": "src/app/header.component.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "1t2hgrnrocfb2",
+   "moduleId": "src/app/header.component.ts",
+   "exported": true,
+   "exportNames": [
+    "HeaderComponent"
+   ],
+   "props": [
+    {
+     "name": "title",
+     "type": "string",
+     "written": "string",
+     "optional": false
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "Input",
+     "lib": "ext:@angular/core",
+     "line": 3
+    }
+   ],
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "header",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 49
+     },
+     "children": [
+      {
+       "tag": "h1",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 57
+       },
+       "children": []
+      },
+      {
+       "tag": "ng-content",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 77
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ]
+  },
+  "src/app/home.component.ts": {
+   "id": "src/app/home.component.ts",
+   "kind": "module",
+   "name": "home.component.ts",
+   "filePath": "src/app/home.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1yceusyp3i4dv",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/home.component.ts#HomeComponent": {
+   "id": "src/app/home.component.ts#HomeComponent",
+   "kind": "component",
+   "name": "HomeComponent",
+   "filePath": "src/app/home.component.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "v3yr7mz9y1ig",
+   "moduleId": "src/app/home.component.ts",
+   "exported": true,
+   "exportNames": [
+    "HomeComponent"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 47
+     },
+     "children": []
+    }
+   ]
+  },
+  "src/app/items/allowed.directive.ts": {
+   "id": "src/app/items/allowed.directive.ts",
+   "kind": "module",
+   "name": "allowed.directive.ts",
+   "filePath": "src/app/items/allowed.directive.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "12az5ot2c0ebv",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/items/allowed.directive.ts#AllowedDirective": {
+   "id": "src/app/items/allowed.directive.ts#AllowedDirective",
+   "kind": "component",
+   "name": "AllowedDirective",
+   "filePath": "src/app/items/allowed.directive.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "3psvhxjgs3t62",
+   "moduleId": "src/app/items/allowed.directive.ts",
+   "exported": true,
+   "exportNames": [
+    "AllowedDirective"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client"
+  },
+  "src/app/items/item-row.component.ts": {
+   "id": "src/app/items/item-row.component.ts",
+   "kind": "module",
+   "name": "item-row.component.ts",
+   "filePath": "src/app/items/item-row.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1pvgtook075c3",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/items/item-row.component.ts#ItemRowComponent": {
+   "id": "src/app/items/item-row.component.ts#ItemRowComponent",
+   "kind": "component",
+   "name": "ItemRowComponent",
+   "filePath": "src/app/items/item-row.component.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "13zeyd30yjdgo",
+   "moduleId": "src/app/items/item-row.component.ts",
+   "exported": true,
+   "exportNames": [
+    "ItemRowComponent"
+   ],
+   "props": [
+    {
+     "name": "item",
+     "type": "{ tags: string[] }",
+     "written": "{ tags: string[] }",
+     "optional": true
+    },
+    {
+     "name": "removed",
+     "type": "new EventEmitter<void>()",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "Input",
+     "lib": "ext:@angular/core",
+     "line": 3
+    },
+    {
+     "name": "Output",
+     "lib": "ext:@angular/core",
+     "line": 3
+    },
+    {
+     "name": "EventEmitter",
+     "lib": "ext:@angular/core",
+     "line": 3
+    }
+   ],
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "li",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "item",
+       "at": {
+        "line": 2,
+        "col": 69
+       }
+      }
+     ],
+     "loc": {
+      "line": 2,
+      "col": 65
+     },
+     "children": [
+      {
+       "tag": "span",
+       "native": true,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "item.tags",
+         "at": {
+          "line": 2,
+          "col": 88
+         }
+        }
+       ],
+       "loc": {
+        "line": 2,
+        "col": 82
+       },
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  "src/app/items/item.component.ts": {
+   "id": "src/app/items/item.component.ts",
+   "kind": "module",
+   "name": "item.component.ts",
+   "filePath": "src/app/items/item.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "16mbqa91j4l78",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/items/item.component.ts#ItemComponent": {
+   "id": "src/app/items/item.component.ts#ItemComponent",
+   "kind": "component",
+   "name": "ItemComponent",
+   "filePath": "src/app/items/item.component.ts",
+   "loc": {
+    "line": 3,
+    "col": 22
+   },
+   "endLine": 3,
+   "hash": "1vccfs00nfzrt",
+   "moduleId": "src/app/items/item.component.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 25
+     },
+     "children": []
+    }
+   ]
+  },
+  "src/app/items/items.component.css": {
+   "id": "src/app/items/items.component.css",
+   "kind": "module",
+   "name": "items.component.css",
+   "filePath": "src/app/items/items.component.css",
+   "asset": true
+  },
+  "src/app/items/items.component.html": {
+   "id": "src/app/items/items.component.html",
+   "kind": "module",
+   "name": "items.component.html",
+   "filePath": "src/app/items/items.component.html",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "s9wpfckoq4mb",
+   "lines": 12,
+   "moduleType": "client"
+  },
+  "src/app/items/items.component.ts": {
+   "id": "src/app/items/items.component.ts",
+   "kind": "module",
+   "name": "items.component.ts",
+   "filePath": "src/app/items/items.component.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "lkl7xwaxxncn",
+   "lines": 21,
+   "moduleType": "client"
+  },
+  "src/app/items/items.component.ts#ItemsComponent": {
+   "id": "src/app/items/items.component.ts#ItemsComponent",
+   "kind": "component",
+   "name": "ItemsComponent",
+   "filePath": "src/app/items/items.component.ts",
+   "loc": {
+    "line": 13,
+    "col": 14
+   },
+   "endLine": 21,
+   "hash": "22sn44kvbcbmr",
+   "moduleId": "src/app/items/items.component.ts",
+   "exported": true,
+   "exportNames": [
+    "ItemsComponent"
+   ],
+   "props": [
+    {
+     "name": "filter",
+     "type": "string",
+     "written": "string",
+     "optional": true,
+     "default": "\"\""
+    },
+    {
+     "name": "picked",
+     "type": "output<number>",
+     "written": "number",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "constructor",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "service",
+       "type": "ItemsService",
+       "written": "ItemsService",
+       "optional": false
+      },
+      {
+       "name": "router",
+       "type": "Router",
+       "written": "Router",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 17,
+      "col": 3
+     },
+     "endLine": 17
+    },
+    {
+     "name": "ngOnInit",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 18,
+      "col": 3
+     },
+     "endLine": 18
+    },
+    {
+     "name": "load",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 19,
+      "col": 3
+     },
+     "endLine": 19
+    },
+    {
+     "name": "remove",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 20,
+      "col": 3
+     },
+     "endLine": 20
+    }
+   ],
+   "typeRefs": {
+    "ItemsService": "src/app/items/items.service.ts#ItemsService",
+    "Router": "ext:@angular/router"
+   },
+   "libraryCalls": [
+    {
+     "name": "input",
+     "lib": "ext:@angular/core",
+     "line": 14
+    },
+    {
+     "name": "output",
+     "lib": "ext:@angular/core",
+     "line": 15
+    },
+    {
+     "name": "Router.navigate.navigate",
+     "lib": "ext:@angular/router",
+     "line": 20
+    }
+   ],
+   "selfCalls": [
+    {
+     "member": "load",
+     "in": "ngOnInit",
+     "line": 18,
+     "col": 16
+    }
+   ],
+   "moduleType": "client",
+   "renderTree": [
+    {
+     "tag": "h2",
+     "native": true,
+     "props": [
+      {
+       "name": "click",
+       "value": "service.ready()"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 1
+     },
+     "file": "src/app/items/items.component.html",
+     "children": []
+    },
+    {
+     "tag": "app-item-row",
+     "native": false,
+     "targetId": "src/app/items/item-row.component.ts#ItemRowComponent",
+     "props": [
+      {
+       "name": "item",
+       "value": "item"
+      },
+      {
+       "name": "class.big",
+       "value": "n > 3"
+      },
+      {
+       "name": "removed",
+       "value": "remove(item.id)"
+      },
+      {
+       "name": "routerLink",
+       "value": "['/items', item.id]"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "items.length",
+       "at": {
+        "line": 3,
+        "col": 1
+       },
+       "side": 0
+      },
+      {
+       "kind": "map",
+       "expr": "items",
+       "at": {
+        "line": 4,
+        "col": 3
+       }
+      }
+     ],
+     "loc": {
+      "line": 5,
+      "col": 5
+     },
+     "file": "src/app/items/items.component.html",
+     "children": []
+    },
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "items.length",
+       "at": {
+        "line": 3,
+        "col": 1
+       },
+       "side": 0
+      },
+      {
+       "kind": "if",
+       "expr": "!(items).length",
+       "at": {
+        "line": 6,
+        "col": 5
+       }
+      }
+     ],
+     "loc": {
+      "line": 7,
+      "col": 5
+     },
+     "file": "src/app/items/items.component.html",
+     "children": []
+    },
+    {
+     "tag": "*appAllowed",
+     "native": false,
+     "targetId": "src/app/items/allowed.directive.ts#AllowedDirective",
+     "props": [
+      {
+       "name": "appAllowed",
+       "value": "'edit'; else none"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!(items.length)",
+       "at": {
+        "line": 9,
+        "col": 3
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 10,
+      "col": 11
+     },
+     "file": "src/app/items/items.component.html",
+     "children": [
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "appItemRowAction"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 10,
+        "col": 3
+       },
+       "file": "src/app/items/items.component.html",
+       "children": []
+      }
+     ]
+    },
+    {
+     "tag": "ng-template",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!(items.length)",
+       "at": {
+        "line": 9,
+        "col": 3
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 11,
+      "col": 3
+     },
+     "file": "src/app/items/items.component.html",
+     "children": [
+      {
+       "tag": "i",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 11,
+        "col": 22
+       },
+       "file": "src/app/items/items.component.html",
+       "children": []
+      }
+     ]
+    }
+   ],
+   "navigations": [
+    {
+     "via": "push",
+     "href": "/items/[…]",
+     "route": "route:/items/:id"
+    },
+    {
+     "via": "link",
+     "href": "/items/[…]",
+     "route": "route:/items/:id"
+    }
+   ]
+  },
+  "src/app/items/items.routes.ts": {
+   "id": "src/app/items/items.routes.ts",
+   "kind": "module",
+   "name": "items.routes.ts",
+   "filePath": "src/app/items/items.routes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3bnio8uzyuf8n",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/app/items/items.service.ts": {
+   "id": "src/app/items/items.service.ts",
+   "kind": "module",
+   "name": "items.service.ts",
+   "filePath": "src/app/items/items.service.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "gb1bmolhqbxb",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/app/items/items.service.ts#ItemsService": {
+   "id": "src/app/items/items.service.ts#ItemsService",
+   "kind": "function",
+   "name": "ItemsService",
+   "filePath": "src/app/items/items.service.ts",
+   "loc": {
+    "line": 4,
+    "col": 14
+   },
+   "endLine": 10,
+   "hash": "1f508fzu1yp3a",
+   "moduleId": "src/app/items/items.service.ts",
+   "exported": true,
+   "exportNames": [
+    "ItemsService"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "ready",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "endLine": 6
+    },
+    {
+     "name": "list",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 7,
+      "col": 3
+     },
+     "endLine": 7
+    },
+    {
+     "name": "remove",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "endLine": 8
+    },
+    {
+     "name": "label",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 9,
+      "col": 3
+     },
+     "endLine": 9
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "http",
+     "method": "GET",
+     "path": "/api/items",
+     "client": "this.http",
+     "line": 7
+    },
+    {
+     "via": "http",
+     "method": "DELETE",
+     "path": "/api/items/{id}",
+     "client": "this.http",
+     "line": 8
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "inject",
+     "lib": "ext:@angular/core",
+     "line": 5
+    },
+    {
+     "name": "HttpClient",
+     "lib": "ext:@angular/common/http",
+     "line": 5
+    },
+    {
+     "name": "HttpClient.get.get",
+     "lib": "ext:@angular/common/http",
+     "line": 7
+    },
+    {
+     "name": "HttpClient.delete.delete",
+     "lib": "ext:@angular/common/http",
+     "line": 8
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/app/items/money.pipe.ts": {
+   "id": "src/app/items/money.pipe.ts",
+   "kind": "module",
+   "name": "money.pipe.ts",
+   "filePath": "src/app/items/money.pipe.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "csmeux6bd0e4",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app/items/money.pipe.ts#MoneyPipe": {
+   "id": "src/app/items/money.pipe.ts#MoneyPipe",
+   "kind": "function",
+   "name": "MoneyPipe",
+   "filePath": "src/app/items/money.pipe.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "20sb4ej43x4um",
+   "moduleId": "src/app/items/money.pipe.ts",
+   "exported": true,
+   "exportNames": [
+    "MoneyPipe"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "transform",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "v",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      },
+      {
+       "name": "c",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 3,
+      "col": 26
+     },
+     "endLine": 3
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/app/paths.ts": {
+   "id": "src/app/paths.ts",
+   "kind": "module",
+   "name": "paths.ts",
+   "filePath": "src/app/paths.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2uqk9n35vaqim",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/app/paths.ts#Path": {
+   "id": "src/app/paths.ts#Path",
+   "kind": "type",
+   "name": "Path",
+   "filePath": "src/app/paths.ts",
+   "loc": {
+    "line": 1,
+    "col": 13
+   },
+   "endLine": 1,
+   "hash": "329483dxg16um",
+   "moduleId": "src/app/paths.ts",
+   "exported": true,
+   "exportNames": [
+    "Path"
+   ],
+   "typeText": "enum Path { Items = \"items\" }",
+   "typeKind": "enum",
+   "moduleType": "client"
+  },
+  "src/main.ts": {
+   "id": "src/main.ts",
+   "kind": "module",
+   "name": "main.ts",
+   "filePath": "src/main.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "20lrijymhecmc",
+   "lines": 5,
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/app/admin/admin-routing.module.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "NgModule"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin-routing.module.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "RouterModule"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin-routing.module.ts",
+   "to": "src/app/admin/admin.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AdminComponent"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin-routing.module.ts",
+   "to": "src/app/admin/admin-routing.module.ts#AdminRoutingModule",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/admin/admin.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin.component.ts",
+   "to": "src/app/admin/admin.component.ts#AdminComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/admin/admin.module.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "NgModule"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin.module.ts",
+   "to": "src/app/admin/admin-routing.module.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AdminRoutingModule"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin.module.ts",
+   "to": "src/app/admin/admin.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AdminComponent"
+   ]
+  },
+  {
+   "from": "src/app/admin/admin.module.ts",
+   "to": "src/app/admin/admin.module.ts#AdminModule",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/app.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component"
+   ]
+  },
+  {
+   "from": "src/app/app.component.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "RouterLink",
+    "RouterOutlet"
+   ]
+  },
+  {
+   "from": "src/app/app.component.ts",
+   "to": "src/app/header.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "HeaderComponent"
+   ]
+  },
+  {
+   "from": "src/app/app.component.ts",
+   "to": "src/app/app.component.ts#AppComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Routes"
+   ]
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/auth.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "signedIn"
+   ]
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/home.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "HomeComponent"
+   ]
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/paths.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Path"
+   ]
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/items/items.routes.ts",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/admin/admin.module.ts",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/home.component.ts#HomeComponent",
+   "kind": "renders"
+  },
+  {
+   "from": "src/app/app.routes.ts",
+   "to": "src/app/auth.ts#signedIn",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app/auth.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "inject"
+   ]
+  },
+  {
+   "from": "src/app/auth.ts",
+   "to": "src/app/items/items.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "ItemsService"
+   ]
+  },
+  {
+   "from": "src/app/auth.ts",
+   "to": "src/app/auth.ts#signedIn",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/auth.ts#signedIn",
+   "to": "src/app/items/items.service.ts#ItemsService",
+   "kind": "invokes",
+   "line": 3,
+   "col": 31,
+   "calls": [
+    {
+     "member": "ready",
+     "line": 3,
+     "col": 31
+    }
+   ]
+  },
+  {
+   "from": "src/app/header.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component",
+    "Input"
+   ]
+  },
+  {
+   "from": "src/app/header.component.ts",
+   "to": "src/app/header.component.ts#HeaderComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/home.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component"
+   ]
+  },
+  {
+   "from": "src/app/home.component.ts",
+   "to": "src/app/home.component.ts#HomeComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/allowed.directive.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Directive"
+   ]
+  },
+  {
+   "from": "src/app/items/allowed.directive.ts",
+   "to": "src/app/items/allowed.directive.ts#AllowedDirective",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/item-row.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component",
+    "EventEmitter",
+    "Input",
+    "Output"
+   ]
+  },
+  {
+   "from": "src/app/items/item-row.component.ts",
+   "to": "src/app/items/item-row.component.ts#ItemRowComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/item.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component"
+   ]
+  },
+  {
+   "from": "src/app/items/item.component.ts",
+   "to": "src/app/items/item.component.ts#ItemComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Component",
+    "output",
+    "input"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/item-row.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "ItemRowComponent"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/items.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "ItemsService"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/allowed.directive.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AllowedDirective"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/money.pipe.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "MoneyPipe"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/items.component.html",
+   "kind": "imports",
+   "importType": "static"
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/items.component.css",
+   "kind": "imports",
+   "importType": "static"
+  },
+  {
+   "from": "src/app/items/items.component.ts",
+   "to": "src/app/items/items.component.ts#ItemsComponent",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "src/app/items/items.service.ts#ItemsService",
+   "kind": "invokes",
+   "line": 19,
+   "col": 12,
+   "calls": [
+    {
+     "member": "list",
+     "in": "load",
+     "line": 19,
+     "col": 12
+    },
+    {
+     "member": "remove",
+     "in": "remove",
+     "line": 20,
+     "col": 24,
+     "event": true
+    },
+    {
+     "member": "ready",
+     "line": 2,
+     "col": 14,
+     "file": "src/app/items/items.component.html",
+     "event": true
+    },
+    {
+     "member": "label",
+     "line": 2,
+     "col": 34,
+     "file": "src/app/items/items.component.html"
+    }
+   ]
+  },
+  {
+   "from": "src/app/items/items.routes.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Routes"
+   ]
+  },
+  {
+   "from": "src/app/items/items.routes.ts",
+   "to": "src/app/items/items.component.ts",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/app/items/items.routes.ts",
+   "to": "src/app/items/item.component.ts",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/app/items/items.service.ts",
+   "to": "ext:@angular/common/http",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "HttpClient"
+   ]
+  },
+  {
+   "from": "src/app/items/items.service.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Injectable",
+    "inject"
+   ]
+  },
+  {
+   "from": "src/app/items/items.service.ts",
+   "to": "src/app/items/items.service.ts#ItemsService",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/items/money.pipe.ts",
+   "to": "ext:@angular/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Pipe"
+   ]
+  },
+  {
+   "from": "src/app/items/money.pipe.ts",
+   "to": "src/app/items/money.pipe.ts#MoneyPipe",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app/paths.ts",
+   "to": "src/app/paths.ts#Path",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "ext:@angular/platform-browser",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "bootstrapApplication"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "ext:@angular/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "provideRouter"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/app/app.component.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AppComponent"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/app/app.routes.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "routes"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/app/app.component.ts#AppComponent",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/app/app.routes.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app/app.component.ts#AppComponent",
+   "to": "src/app/header.component.ts#HeaderComponent",
+   "kind": "renders"
+  },
+  {
+   "from": "src/app/app.component.ts#AppComponent",
+   "to": "ext:@angular/router",
+   "kind": "renders",
+   "specifiers": [
+    "RouterOutlet"
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "src/app/items/item-row.component.ts#ItemRowComponent",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "if",
+     "expr": "items.length"
+    },
+    {
+     "kind": "map",
+     "expr": "items"
+    }
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "src/app/items/allowed.directive.ts#AllowedDirective",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "if",
+     "expr": "!(items.length)"
+    }
+   ]
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "src/app/items/money.pipe.ts#MoneyPipe",
+   "kind": "invokes",
+   "specifiers": [
+    "money"
+   ]
+  },
+  {
+   "from": "route:/",
+   "to": "src/app/home.component.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/items",
+   "to": "src/app/app.routes.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/items",
+   "to": "route:/items (index)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/items (index)",
+   "to": "src/app/items/items.component.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/items",
+   "to": "route:/items/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/items/:id",
+   "to": "src/app/items/item.component.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/admin",
+   "to": "src/app/app.routes.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/admin",
+   "to": "route:/admin (index)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/admin (index)",
+   "to": "src/app/admin/admin.component.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/app/app.component.ts#AppComponent",
+   "to": "route:/items (index)",
+   "kind": "navigates",
+   "href": "/items",
+   "via": "link"
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "route:/items/:id",
+   "kind": "navigates",
+   "href": "/items/[…]",
+   "via": "push"
+  },
+  {
+   "from": "src/app/items/items.component.ts#ItemsComponent",
+   "to": "route:/items/:id",
+   "kind": "navigates",
+   "href": "/items/[…]",
+   "via": "link"
+  }
+ ]
+}

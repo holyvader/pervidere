@@ -4,7 +4,8 @@ import { dirname, join, resolve as resolvePath } from "node:path";
 import { ResolverFactory } from "oxc-resolver";
 import type { Resolved } from "./extract/types.ts";
 
-export const SOURCE_EXT = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
+export { SOURCE_EXT } from "./extract/sources.ts";
+import { SOURCE_EXT } from "./extract/sources.ts";
 const BUILTINS = new Set(builtinModules);
 
 /** Package name of a bare specifier: `@scope/pkg/sub` → `@scope/pkg`, `next/link` → `next/link` is kept whole. */

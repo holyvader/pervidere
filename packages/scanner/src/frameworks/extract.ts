@@ -2,6 +2,7 @@ import type { ImportType, Navigation } from "@pervidere/schema";
 import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
 import { codeRoutesExtract } from "./code-routes/extract.ts";
+import { angularExtract } from "./angular/extract.ts";
 import { dataExtract } from "./data/extract.ts";
 import { nextExtract } from "./next/extract.ts";
 import { reactComponents, reactExtract } from "./react/extract.ts";
@@ -17,6 +18,10 @@ import { tanstackRouterExtract } from "./tanstack-router/extract.ts";
 
 export interface ExtractTools {
   src: SourceText;
+  /** Adds a file it needs (a template, a stylesheet) to the file's imports. */
+  addImport(specifier: string, template?: true): void;
+  /** What a class's fields are, by `this.<name>`. */
+  instancesOf(classBody: N): Map<string, string>;
 }
 
 export interface ExtractHooks {
@@ -25,6 +30,12 @@ export interface ExtractHooks {
   exportedDecl?(decl: N, out: FileExtract, t: ExtractTools): void;
   /** A module-level variable with an initializer. True: it's the adapter's (not a declaration of the file). */
   moduleVar?(name: string, init: N, out: FileExtract, t: ExtractTools): boolean;
+  /** What a class is, when a decorator or the like says so (`@Component`): instead of the component model's answer. */
+  classKind?(cls: N): DeclKind | undefined;
+  /** A class declaration, after the core read it. */
+  classDecl?(cls: N, decl: DeclExtract, t: ExtractTools): void;
+  /** A whole file that isn't a script (a template). True: read. */
+  otherFile?(absPath: string, text: string, out: FileExtract, src: SourceText): boolean;
   /** A declaration's body (`fn`: the function, for its parameters), after the core read it. */
   declBody?(body: N, fn: N | undefined, decl: DeclExtract, t: ExtractTools): void;
   /**
@@ -40,7 +51,7 @@ export interface ExtractHooks {
 }
 
 /** In a fixed order (decl fields are filled in it). */
-export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, reactExtract];
+export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, angularExtract, reactExtract];
 
 /** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
 export interface DeclCandidate {

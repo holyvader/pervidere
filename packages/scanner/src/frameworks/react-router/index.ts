@@ -256,7 +256,7 @@ function takes(route: string[], path: string[], i = 0, j = 0): boolean {
 }
 
 /** Every declaration's navigations matched to routes: navigates / fetches / revalidates edges. */
-export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[]) {
+export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[], more?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
   routes.sort((a, b) => score(b.segs) - score(a.segs) || b.segs.length - a.segs.length);
   const match = (href: string, api: boolean) => {
     const path = href.split("/").filter(Boolean).map((p) => (p.includes("[…]") ? "[…]" : decodeURIComponent(p)));
@@ -264,11 +264,12 @@ export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: 
   };
   for (const file of ctx.files.values()) {
     for (const d of file.decls) {
-      if (!d.navigations?.length) continue;
       const did = ctx.declId(file.absPath, d.local);
+      const all = [...(d.navigations ?? []), ...(more?.get(did) ?? [])];
+      if (!all.length) continue;
       const node = ctx.nodes[did];
       if (!node) continue;
-      node.navigations = d.navigations.map((n) => {
+      node.navigations = all.map((n) => {
         // a form or fetcher posts to a route's action: a page's or a resource route's
         const route = n.via === "fetch" ? (match(n.href, true) ?? match(n.href, false)) : (match(n.href, false) ?? match(n.href, true));
         if (route) {

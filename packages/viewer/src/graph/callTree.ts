@@ -10,7 +10,7 @@ import type { GraphIndex } from "./relations.ts";
  * readers) that refreshes; so do the React contexts it reads (`useContext(X)`, `use(XContext)`), with
  * who provides them. Pure: tested in test/callTree.test.ts.
  */
-/** Where a call is: the caller (its file) and the line. */
+/** Where a call is: the caller (its file; a template's call: the template) and the line. */
 export interface CallSite {
   from: string;
   line: number;
@@ -85,7 +85,7 @@ export function calleesOf(s: Snapshot, index: GraphIndex, id: string, inMember?:
       const key = `${e.to}.${c.member ?? ""}${args ? `(${args.join()})` : ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: e.to, via, line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member, ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
+      out.push({ id: e.to, via, ...("file" in c && c.file ? { file: c.file } : {}), line: c.line || e.line, ...(c.line ? (c.col ? { col: c.col } : {}) : e.col ? { col: e.col } : {}), member: c.member, ...(args ? { args } : {}), ...(c.event ? { event: true as const } : {}) });
     }
   }
   // a class's method calling its own other methods (`this.load()`)
@@ -108,6 +108,8 @@ export interface Callee {
   col?: number;
   member?: string;
   args?: string[];
+  /** The file the call is in, when it isn't the caller's own (a template's): its node. */
+  file?: string;
   /** Called from an event handler of a component / hook (Edge.event, EdgeCall.event). */
   event?: true;
 }
@@ -220,7 +222,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       if (args && rows.some((r) => r.kind === "el" && r.id === to && r.member === called) && !reachesApi(kids)) return;
       rows.push({ kind: "el", id: to, via, kids, site, member: called, ...(event ? { event } : {}) });
     };
-    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
+    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: c.file ?? id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
     // in the order the code is written: a library's call or an API call between the project's own (contexts first, invalidated keys last)
     const order = (r: CallRow) => (r.kind === "context" ? -1 : r.kind === "api" ? r.call.line : r.kind === "lib" ? (r.line ?? Infinity) : r.kind === "el" ? (r.site?.line ?? Infinity) : Infinity);
     return rows.map((r) => ({ r, at: order(r) })).sort((x, y) => (x.at === y.at ? 0 : x.at - y.at)).map((x) => x.r);

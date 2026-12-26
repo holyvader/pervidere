@@ -41,15 +41,26 @@ interface Above {
 /** Whether routes written in its component show below it: `admin/*`, and any v5 route without `exact`. */
 const holdsBelow = (p: Placed) => !!p.r.open || p.r.path?.endsWith("*") === true;
 
-function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter") {
+export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter" | "angular", links?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
   const { files, nodes, addEdge, rel, moduleId, declId } = ctx;
   const groups: Group[] = [];
+  // (Angular) routes a module brings (`forChild`): under the route that loads it, else at the top
+  const placed = new Set<CodeRouteItem[]>();
   for (const f of [...files.values()].sort((a, b) => a.absPath.localeCompare(b.absPath)))
     for (const u of f.codeRoutes?.used ?? []) {
       if (u.router !== router) continue;
-      const routes = place(ctx, f, u.routes, new Set());
+      if (router === "angular" && u.in !== undefined) continue;
+      const routes = place(ctx, f, u.routes, new Set(), placed);
       if (routes.length) groups.push({ f, in: u.in === undefined ? undefined : nodes[declId(f.absPath, u.in)] ? declId(f.absPath, u.in) : moduleId(f.absPath), routes });
     }
+  if (router === "angular")
+    for (const f of files.values())
+      for (const u of f.codeRoutes?.used ?? []) {
+        if (u.router !== "angular" || u.in === undefined || placed.has(u.routes)) continue;
+        placed.add(u.routes);
+        const routes = place(ctx, f, u.routes, new Set(), placed);
+        if (routes.length) groups.push({ f, routes });
+      }
   if (!groups.length) return;
 
   // `<Route path="admin/*" element={<Admin />}>` whose Admin has <Routes> of its own: those go under it
@@ -67,7 +78,11 @@ function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter") {
   const taken = new Map<string, NodeId | undefined>();
   const add = (p: Placed, g: Group, parent: Above | undefined, depth: number) => {
     if (depth > 40) return;
-    const { r, f } = p;
+    const { f } = p;
+    // Angular: `path: ""` is a layout with routes in it, else its parent's own page; a redirect is no place
+    const empty = router === "angular" && p.r.path === "";
+    const r: CodeRoute = empty ? { ...p.r, path: undefined, ...(p.children.length ? {} : { index: true as const }) } : p.r;
+    if (r.redirect !== undefined && !p.children.length) return;
     const path = r.path === undefined ? undefined : pathOf(ctx.textOf(f, r.path));
     const own = path ? path.split("/").filter(Boolean) : [];
     // an absolute path is the whole of it; else it goes below the parent's (whose `*` it takes the place of)
@@ -102,6 +117,8 @@ function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter") {
       error: at(r.error) ?? exported("ErrorBoundary"),
       loader: at(r.loader) ?? exported("loader", "clientLoader"),
       action: at(r.action) ?? exported("action", "clientAction"),
+      ...Object.fromEntries((r.guards ?? []).map((g, i) => [i ? `guard ${i + 1}` : "guard", at(g)])),
+      ...Object.fromEntries((r.resolvers ?? []).map((g, i) => [i ? `resolver ${i + 1}` : "resolver", at(g)])),
     };
     const kind: RouteInfo["kind"] = holdsMore ? "segment" : "page";
     const last = own.at(-1) ?? "";
@@ -140,19 +157,47 @@ function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter") {
     for (const g of ready.length ? ready : waiting) for (const p of g.routes) add(p, g, g.in ? holders.get(g.in) : undefined, 0);
     waiting = ready.length ? waiting.filter((g) => !ready.includes(g)) : [];
   }
-  matchNavigations(ctx, pages);
+  matchNavigations(ctx, pages, links);
 }
 
 /** Fills in the lists of routes named (`...adminRoutes`), from whichever file they're written in. */
-function place(ctx: GraphContext, f: FileExtract, items: CodeRouteItem[], seen: Set<string>): Placed[] {
+function place(ctx: GraphContext, f: FileExtract, items: CodeRouteItem[], seen: Set<string>, placed: Set<CodeRouteItem[]> = new Set()): Placed[] {
   return items.flatMap((i): Placed[] => {
-    if (!("ref" in i)) return [{ r: i, f, children: i.children ? place(ctx, f, i.children, seen) : [] }];
+    if (!("ref" in i)) return [{ r: i, f, children: [...(i.children ? place(ctx, f, i.children, seen, placed) : []), ...(i.below ? placeBelow(ctx, f, i.below, seen, placed) : [])] }];
     const o = ctx.originOf(f, i.ref) ?? defaultList(f, i.ref, ctx);
     const list = o && (own(o.f.codeRoutes?.lists, o.local) ?? undefined);
     const key = o && `${o.f.absPath}#${o.local}`;
     if (!list || seen.has(key!)) return [];
-    return place(ctx, o.f, list, new Set([...seen, key!]));
+    return place(ctx, o.f, list, new Set([...seen, key!]), placed);
   });
+}
+
+/** `loadChildren: () => import("./admin")…`: the list of routes it names, or those of the module (and of its routing module). */
+function placeBelow(ctx: GraphContext, f: FileExtract, below: NonNullable<CodeRoute["below"]>, seen: Set<string>, placed: Set<CodeRouteItem[]>): Placed[] {
+  const to = f.imports.find((i) => i.specifier === below.specifier && i.resolved?.kind === "local")?.resolved;
+  const g = to?.kind === "local" ? ctx.files.get(to.path) : undefined;
+  const key = `${to?.kind === "local" ? to.path : ""}#${below.name ?? "default"}`;
+  if (!g || seen.has(key)) return [];
+  const next = new Set([...seen, key]);
+  const e = g.exports.find((x) => x.exported === (below.name ?? "default"));
+  const o = e?.local ? { f: g, local: e.local } : e?.from !== undefined ? ctx.originOf({ ...g, imports: [{ ...g.imports[e.from]!, type: "static", names: [{ imported: e.imported ?? "default", local: "x" }] }] }, "x") : undefined;
+  const list = own((o?.f ?? g).codeRoutes?.lists, o?.local ?? "default");
+  if (list) return place(ctx, o?.f ?? g, list, next, placed);
+  // a module: its own `forChild`, and those of the modules it imports from the project
+  const out: Placed[] = [];
+  const visit = (h: FileExtract, depth: number) => {
+    for (const u of h.codeRoutes?.used ?? []) {
+      if (u.router !== "angular" || placed.has(u.routes)) continue;
+      placed.add(u.routes);
+      out.push(...place(ctx, h, u.routes, next, placed));
+    }
+    if (depth < 3) for (const d of h.decls) for (const name of d.angular?.imports ?? []) {
+      const m = ctx.originOf(h, name);
+      if (m && m.f !== h && m.f.decls.some((x) => x.local === m.local && x.angular?.type === "module")) visit(m.f, depth + 1);
+    }
+  };
+  visit(o?.f ?? g, 0);
+  return out;
 }
 const own = <T,>(r: Record<string, T> | undefined, key: string): T | undefined => (r && Object.hasOwn(r, key) ? r[key] : undefined);
 
@@ -196,6 +241,7 @@ function pathOf(text: string): string {
   return text
     .replace(/(:\w+)\((?:[^()]|\([^()]*\))*\)/g, "$1")
     .replace(/\*\?$/, "*")
+    .replace(/:\{([^{}]+)\}/g, "{$1}")
     .replace(/\{([^{}]+)\}/g, (_, name: string) => `:${name.split(".").at(-1)}`)
     .replaceAll("[…]", ":param");
 }

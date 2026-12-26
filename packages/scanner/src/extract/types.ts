@@ -1,3 +1,4 @@
+import type { TemplateUse } from "../markup/expressions.ts";
 import type { Condition, ImportType, JsxProp, Loc, ParamDef, PropDef, TypeParam, Navigation, MiddlewareMatcher, ApiCall, QueryUse } from "@pervidere/schema";
 
 /** Result of resolving an import specifier. */
@@ -18,6 +19,8 @@ export interface ImportRecord {
   specifier: string;
   type: ImportType;
   names: ImportName[];
+  /** A template the file names (`templateUrl`): read as one of the project's files. */
+  template?: true;
   resolved?: Resolved;
 }
 
@@ -130,6 +133,7 @@ export interface DeclExtract {
   typeParams?: TypeParam[];
   /** Interfaces: their `extends` clauses, as written. */
   extends?: string[];
+  angular?: AngularClass;
   /** Request-time APIs it calls (`cookies()`, `headers()`, `searchParams`, `fetch … no-store`, plain `fetch()`…). */
   dynamicApis?: string[];
   /** cacheLife / cacheTag calls in its body ("use cache" scopes). */
@@ -189,10 +193,12 @@ export interface FileExtract {
    * file-named routes of its folder there.
    */
   routeConfig?: RouteConfigEntry[];
+  /** A file that is a template (Angular's `.html`), read by whoever names it. */
+  template?: TemplateExtract;
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
   codeRoutes?: {
     /** Where a router is handed its routes. `in`: the declaration whose JSX or hook holds them (`<Routes>` in App; "": the file's own code); none: a router object. */
-    used: { router: "react-router" | "wouter"; in?: string; routes: CodeRouteItem[] }[];
+    used: { router: "react-router" | "wouter" | "angular"; in?: string; routes: CodeRouteItem[] }[];
     /** Module-level constants that look like lists of routes, by name (`default`: the default export): used only where a router names them. */
     lists?: Record<string, CodeRouteItem[]>;
   };
@@ -211,6 +217,32 @@ export interface FileExtract {
   errors: string[];
   /** Key of the inputs used for type info (own stamp + direct deps); set by the types pass. */
   typesKey?: string;
+}
+
+/** A template read on its own (framework adapters): its elements, before anyone says which are components, and what its code calls. */
+export interface TemplateExtract {
+  tree: RawJsxNode[];
+  uses: (Omit<TemplateUse, "start"> & Loc)[];
+  /** In-app links written in it (`routerLink="/users"`). */
+  links?: string[];
+  /** Angular: the pipes its expressions go through. */
+  pipes?: string[];
+}
+
+/** An Angular class: what its decorator says. */
+export interface AngularClass {
+  type: "component" | "directive" | "pipe" | "injectable" | "module";
+  /** Components, directives: `app-user, [appUser]`; a pipe's name. */
+  selector?: string;
+  /** `templateUrl`, as an import's specifier. */
+  templateUrl?: string;
+  /** `template: "…"`. */
+  template?: TemplateExtract;
+  /** A module's `imports` and `bootstrap`. */
+  imports?: string[];
+  bootstrap?: string[];
+  /** What its fields are (`userService: UserService`): field → class. */
+  fields: Record<string, string>;
 }
 
 /** A name in a file (`Users`, `Pages.Users`). */
@@ -233,6 +265,12 @@ export interface CodeRoute {
   chain?: CodeRef[];
   /** `lazy: () => import("./users")`: the file, and the export it takes when it says one. */
   lazy?: { specifier: string; name?: string };
+  /** Angular: `loadChildren`: a file of routes, or a module that has some. */
+  below?: { specifier: string; name?: string };
+  redirect?: string;
+  /** Angular: what decides whether it opens (`canActivate`…), and what it loads first (`resolve`). */
+  guards?: CodeRef[];
+  resolvers?: CodeRef[];
   error?: CodeRef;
   loading?: CodeRef;
   loader?: CodeRef;

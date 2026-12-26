@@ -30,6 +30,9 @@ type Candidate = DeclCandidate;
 /** A constant named like a service or a namespace (`PaymentService`, `bookingApi`): what a call makes for it is read as its code. */
 const SERVICE_NAME = /^[A-Z][A-Z0-9]*[a-z]\w*$|(Service|Api|API|Client|Repository|Repo|Gateway)$/;
 
+/** A helper by such a name sends a request: called with other arguments it's another call. */
+const SENDS = /^(get|post|put|patch|del|delete|request|send|http|call|query|fetch\w*|api\w*|\w*(Fetch|Fetcher|Request))$/;
+
 /** What makes a handler of a function (Nuxt, Nitro): the file's default export is that function. */
 const HANDLER_MAKER = /^(define\w*|event|cachedEvent|lazyEvent)Handler$|^define(Nuxt|Nitro)\w+$/;
 
@@ -405,8 +408,20 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   function objectFns(obj: N): RawFn[] {
     return obj.properties.flatMap((p: N) => {
       const fn = p.type === "Property" && !p.computed ? heldFunction(p.value) : undefined;
-      const name = fn ? memberName(p.key) : undefined;
-      return name ? [{ ...innerFn(name, fn, p.key), endLine: src.loc(p.end).line }] : [];
+      const name = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
+      if (!name) return [];
+      return fn ? [{ ...innerFn(name, fn, p.key), endLine: src.loc(p.end).line }] : nestedFns(p.value, name);
+    });
+  }
+
+  /** The functions of an object kept in an object or a class (`users = { list: () => … }`), as `users.list`. */
+  function nestedFns(value: N, name: string): RawFn[] {
+    const o = unwrap(value);
+    if (o?.type !== "ObjectExpression") return [];
+    return o.properties.flatMap((p: N) => {
+      const fn = p.type === "Property" && !p.computed ? heldFunction(p.value) : undefined;
+      const key = fn ? memberName(p.key) : undefined;
+      return key ? [{ ...innerFn(`${name}.${key}`, fn, p.key), endLine: src.loc(p.end).line }] : [];
     });
   }
 
@@ -641,6 +656,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     const fns: RawFn[] = [];
     for (const m of cls.body?.body ?? []) {
       const fn = m.type === "MethodDefinition" ? m.value : m.type === "PropertyDefinition" ? heldFunction(m.value) : undefined;
+      if (!fn && m.type === "PropertyDefinition" && !m.computed && memberName(m.key)) fns.push(...nestedFns(m.value, memberName(m.key)!));
       if (!fn) continue;
       const name = memberName(m.key) ?? "?";
       if (name === "render") continue;
@@ -718,7 +734,11 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       if (!inClass) return undefined;
       for (let i = anc.length - 1; i >= 0; i--) {
         const a = anc[i];
-        if ((a.type === "MethodDefinition" || a.type === "PropertyDefinition" || a.type === "Property") && anc[i - 1] === body) return memberName(a.key);
+        if ((a.type === "MethodDefinition" || a.type === "PropertyDefinition" || a.type === "Property") && anc[i - 1] === body) {
+          // (a function of an object in it: `users.list`)
+          const inner = unwrap(a.value)?.type === "ObjectExpression" ? anc.slice(i + 1).find((x) => x.type === "Property" && heldFunction(x.value)) : undefined;
+          return inner && !inner.computed ? `${memberName(a.key)}.${memberName(inner.key)}` : memberName(a.key);
+        }
       }
       return undefined;
     };
@@ -737,6 +757,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         let local: string | undefined;
         let member: string | undefined;
         let via: string | undefined;
+        let nested: true | undefined;
         if (callee?.type === "Identifier") local = callee.name;
         else if (callee?.type === "MemberExpression" && !callee.computed && callee.property?.type === "Identifier") {
           const obj = unwrap(callee.object);
@@ -756,6 +777,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             if (cls) [local, via] = [cls, `this.${obj.property.name}`];
             // (a field of the class it extends: the graph knows which)
             else if (decl.superClass) [local, via] = [`this.${obj.property.name}`, `this.${obj.property.name}`];
+          } else if (obj?.type === "MemberExpression" && !obj.computed && obj.property?.type === "Identifier" && unwrap(obj.object)?.type === "Identifier") {
+            // `api.users.list()`: the graph knows whether there's such a function
+            const root = unwrap(obj.object).name;
+            [local, member, nested] = [instances.get(root) ?? root, `${obj.property.name}.${member}`, true];
           }
         }
         if (!local) return;
@@ -765,10 +790,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         } else {
           const at = methodOf(anc);
           // a helper called with different URLs is as many calls (`request("/a")`, `request(ENDPOINTS.B)`)
-          const url = (n.arguments ?? []).find(isUrlArg);
+          const url = (n.arguments ?? []).find(isUrlArg) ?? (SENDS.test(fnName) ? (n.arguments ?? []).find((a: N) => /^(Literal|TemplateLiteral|ObjectExpression)$/.test(unwrap(a)?.type)) : undefined);
           const key = `${local}.${member ?? ""}@${at ?? ""}${url ? `(${src.slice(url)})` : ""}`;
           const l = src.loc(n.start);
-          record(key, { local, member, line: l.line, col: l.col, in: at, via }, anc);
+          record(key, { local, member, line: l.line, col: l.col, in: at, via, ...(nested ? { nested } : {}) }, anc);
         }
       } else if (n.type === "Identifier") {
         // a function passed or stored as a value: items.map(format), useReducer(reducer), [a, b], { onDone: done }

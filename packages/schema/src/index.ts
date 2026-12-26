@@ -126,6 +126,10 @@ export interface ApiCall {
    * (the call tree fills a parameter in from the call site's arguments, EdgeCall.args).
    */
   path: string;
+  /** The method is the parameter by this name (`request(method, url)`): the call tree fills it in from the call site; `method` until then. */
+  methodFrom?: string;
+  /** What the client puts before every path (`axios.create({ baseURL })`), constants filled in. */
+  base?: string;
   /** The client it goes through (`api`, `axios`, `trpc`); none for fetch. */
   client?: string;
   line: number;
@@ -480,6 +484,8 @@ export interface EdgeCall {
   col?: number;
   /** The arguments that are URLs, constants filled in (`""` for the others): the call tree fills the callee's URL parameters in with them. */
   args?: string[];
+  /** What else the callee puts in a request, by its parameter's name: an address without a slash, a method, a property of an object handed over. */
+  named?: Record<string, string>;
   /** The file the call is in, when it isn't the caller's own (a template's): its node. */
   file?: NodeId;
   /** Made in an event handler (see Edge.event). */

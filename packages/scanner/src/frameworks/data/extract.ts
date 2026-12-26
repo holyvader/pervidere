@@ -44,6 +44,8 @@ export const dataExtract: ExtractHooks = {
       } else if (isText(x)) put(key, read(x));
     };
     visit(name, init, 0);
+    const base = baseOf(init, read);
+    if (base) (out.clients ??= {})[name] = base;
     return false;
   },
   program(program, out) {
@@ -171,9 +173,29 @@ function joinUrl(path: string, base: string | undefined): string {
   return (origin && base === origin ? `${base}/` : origin || base.includes("/") ? base.replace(/[^/]*$/, "") : `${base}/`) + path.replace(/^\.\//, "");
 }
 
-const HTTP = /^(get|post|put|patch|delete|head|options)$/i;
+const HTTP = /^(get|post|put|patch|delete|del|head|options)$/i;
+/** `axios.create({ baseURL })`, `ky.create({ prefixUrl })`, `ky.extend(…)`, `$fetch.create(…)`, `new HttpClient({ baseUrl })`: the address before every path. */
+function baseOf(init: N, read: (e: N) => string): string | undefined {
+  const x = unwrap(init);
+  if (x?.type !== "CallExpression" && x?.type !== "NewExpression") return undefined;
+  const callee = unwrap(x.callee);
+  if (x.type === "CallExpression" && !(callee?.type === "MemberExpression" && /^(create|extend)$/.test(memberName(callee.property) ?? ""))) return undefined;
+  const o = unwrap(x.arguments?.[0]);
+  const p = o?.type === "ObjectExpression" ? o.properties.find((q: N) => q.type === "Property" && /^(baseURL|baseUrl|prefixUrl|prefix)$/.test(memberName(q.key) ?? "")) : undefined;
+  const base = p && read(p.value);
+  return base && base !== "[…]" ? base : undefined;
+}
+/** `fetch`, `window.fetch`, `(...args) => fetch(...args)`. */
+function isFetch(v: N | "param" | undefined): boolean {
+  const x = v && v !== "param" ? unwrap(v) : undefined;
+  if (x?.type === "Identifier") return x.name === "fetch";
+  if (x?.type === "MemberExpression") return memberName(x.property) === "fetch";
+  if (x?.type === "CallExpression" && unwrap(x.callee)?.type === "MemberExpression" && memberName(unwrap(x.callee).property) === "bind") return isFetch(unwrap(x.callee).object);
+  const body = x?.type === "ArrowFunctionExpression" ? unwrap(x.body) : undefined;
+  return body?.type === "CallExpression" && body.arguments?.[0]?.type === "SpreadElement" && isFetch(body.callee);
+}
 /** A name that is an HTTP client (`axios`, `apiClient`, `axiosInstance`, `this.http`, `httpService`…). */
-const CLIENT = /^(axios|ky|got|api|client|http|https|request|fetcher|instance|\$http|\w*(Api|API|Client|Http|HTTP|Service|Instance|Axios|Request|Fetcher|Rest))$/;
+const CLIENT = /^(axios|\$axios|superagent|ky|got|api|client|http|https|request|fetcher|instance|\$http|\w*(Api|API|Client|Http|HTTP|Service|Instance|Axios|Request|Fetcher|Rest))$/;
 const QUERY = /^(queryOptions|infiniteQueryOptions|useQuery|useSuspenseQuery|useInfiniteQuery|useSuspenseInfiniteQuery|useQueries|prefetchQuery|fetchQuery|ensureQueryData)$/;
 const MUTATION = /^(useMutation|mutationOptions)$/;
 const INVALIDATE = /^(invalidateQueries|refetchQueries|resetQueries|removeQueries)$/;
@@ -192,6 +214,8 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
   const paramNames = (p: N): string[] => {
     const b = p?.type === "TSParameterProperty" ? p.parameter : p;
     const id = b?.type === "AssignmentPattern" ? b.left : b;
+    // (`send({ method, path })`: each on its own)
+    if (id?.type === "ObjectPattern") return id.properties.flatMap((q: N) => (q.type === "Property" ? paramNames(q.value) : []));
     return id?.type === "Identifier" ? [id.name] : [];
   };
   for (const p of rootParams) for (const name of paramNames(p)) scopeOf(root).set(name, "param");
@@ -235,9 +259,30 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
     });
   };
   const prop = (obj: N, name: string) => (unwrap(obj)?.type === "ObjectExpression" ? unwrap(obj).properties.find((p: N) => p.type === "Property" && memberName(p.key) === name)?.value : undefined);
-  const methodOf = (cfg: N, fallback = "GET") => {
-    const m = unwrap(prop(cfg, "method"));
-    return m?.type === "Literal" && typeof m.value === "string" ? m.value.toUpperCase() : fallback;
+  /** A request's method: as written, or the parameter it comes from. */
+  const methodOf = (cfg: N, fallback = "GET"): Pick<ApiCall, "method" | "methodFrom"> => {
+    const read = (e: N, depth: number): Pick<ApiCall, "method" | "methodFrom"> | undefined => {
+      const m = unwrap(e);
+      if (!m || depth > 5) return undefined;
+      if (m.type === "Literal") return typeof m.value === "string" ? { method: m.value.toUpperCase() } : undefined;
+      if (m.type === "LogicalExpression") return read(m.left, depth + 1) ?? read(m.right, depth + 1);
+      if (m.type === "CallExpression" && unwrap(m.callee)?.type === "MemberExpression") return read(unwrap(m.callee).object, depth + 1);
+      if (m.type !== "Identifier") return undefined;
+      const v = lookup(m.name);
+      return v === "param" ? { method: fallback, methodFrom: m.name } : v ? read(v, depth + 1) : undefined;
+    };
+    let c = unwrap(cfg);
+    for (let i = 0; c?.type === "Identifier" && i < 3; i++) {
+      const v = lookup(c.name);
+      c = v && v !== "param" ? unwrap(v) : undefined;
+    }
+    const found = read(prop(c, "method"), 0);
+    if (found) return found;
+    // `request({ path, ...params })` with `fetch(url, { ...params })`: the method is among the rest
+    const rest = c?.type === "ObjectExpression" && !prop(c, "method") && c.properties.some((p: N) => p.type === "SpreadElement");
+    const fn = rest ? (at.findLast(isFunction) ?? root) : undefined;
+    const takesRest = (fn === root ? rootParams : fn?.params)?.some((p: N) => p?.type === "ObjectPattern" && p.properties.some((q: N) => q.type === "RestElement"));
+    return takesRest ? { method: fallback, methodFrom: "method" } : { method: fallback };
   };
   // the arguments a call hands on, as URLs (a wrapper's parameter is filled in from them by the call tree)
   const callsAt = new Map<string, NonNullable<DeclExtract["calls"]>[number]>();
@@ -251,9 +296,40 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
     return undefined;
   };
 
+  /** An argument that may be part of a request (RawRef.given): a text, `{name}` for a parameter handed on, an object's address and method. */
+  const givenOf = (a: N): string | Record<string, string> => {
+    const x = unwrap(a);
+    const word = (e: N): string => {
+      const y = unwrap(e);
+      if (y?.type === "Literal") return typeof y.value === "string" && y.value.length < 160 && !/\s/.test(y.value) ? y.value.replace(/[?#].*$/, "") : "";
+      if (y?.type === "Identifier") {
+        const v = lookup(y.name);
+        return v === "param" ? `{${y.name}}` : v && isText(unwrap(v)) ? urlOf(y) : "";
+      }
+      const t = isText(y) ? urlOf(y) : "";
+      return /\s/.test(t) || t.length > 200 ? "" : t;
+    };
+    if (x?.type !== "ObjectExpression") return word(x);
+    const o: Record<string, string> = {};
+    for (const p of x.properties) {
+      const key = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
+      const t = key && /^(method|verb|type)$|url|uri|path|endpoint|route|href/i.test(key) ? word(p.value) : "";
+      if (t) o[key!] = t;
+    }
+    return Object.keys(o).length ? o : "";
+  };
+
   // components and hooks: an API call made in an event handler (ApiCall.event)
   const timed = decl?.kind === "component" || decl?.kind === "hook";
-  const addCall = (c: ApiCall) => apiCalls.push(timed && runsOnEvent(at, root) ? { ...c, event: true } : c);
+  /** Functions of this body that send what they're given (`send("get", "/user")`), with the requests they make. */
+  const senders = new Map<N, ApiCall[]>();
+  const addCall = (c: ApiCall) => {
+    const call = timed && runsOnEvent(at, root) ? { ...c, event: true as const } : c;
+    apiCalls.push(call);
+    const names = [...[...call.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!), ...(call.methodFrom ? [call.methodFrom] : [])];
+    const fn = at.findLast((f) => isFunction(f) && f !== root && names.some((x) => scopes.get(f)?.get(x) === "param"));
+    if (fn) (senders.get(fn) ?? senders.set(fn, []).get(fn)!).push(call);
+  };
   walk(root, (n, anc) => {
     if (n.type !== "CallExpression" || n.served) return;
     at = anc;
@@ -266,6 +342,8 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
       if (site && n.arguments?.length) {
         const args = n.arguments.slice(0, 4).map(argText);
         if (args.some((a: string | undefined) => a !== undefined)) site.args = args.map((a: string | undefined) => a ?? "");
+        const given = n.arguments.slice(0, 4).map(givenOf);
+        if (given.some((g: string | Record<string, string>) => g !== "")) site.given = given;
       }
     }
     const chain = callee?.type === "MemberExpression" ? chainOf(callee.object) : undefined;
@@ -274,14 +352,20 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
       // Nuxt's: like fetch, with its options
       const path = urlOf(arg);
       if (looksLikePath(path)) {
-        addCall({ via: "fetch", method: methodOf(n.arguments?.[1]), path, line: lineOf(n) });
+        addCall({ via: "fetch", ...methodOf(n.arguments?.[1]), path, line: lineOf(n) });
         return;
       }
+    }
+    // `this.customFetch(url, init)`, a class's own name for fetch; its `fetch(...args)` isn't a request yet
+    if (name === "fetch" && arg?.type === "SpreadElement") return;
+    if (chain && chain.root === "this" && !chain.segs.length && isFetch(lookup(`this.${name}`))) {
+      addCall({ via: "fetch", ...methodOf(n.arguments?.[1]), path: urlOf(arg), line: lineOf(n) });
+      return;
     }
     if (name === "fetch" && (callee?.type === "Identifier" || (chain && !chain.segs.length && /^(window|globalThis|self)$/.test(chain.root ?? "")))) {
       // (`fetch(new Request(url, { method }))`)
       const req = unwrap(arg)?.type === "NewExpression" ? unwrap(arg).arguments?.[1] : undefined;
-      addCall({ via: "fetch", method: methodOf(n.arguments?.[1] ?? req), path: urlOf(arg), line: lineOf(n) });
+      addCall({ via: "fetch", ...methodOf(n.arguments?.[1] ?? req), path: urlOf(arg), line: lineOf(n) });
       return;
     }
     // axios({ url, method }), ky(url, { method }), request(url)
@@ -289,7 +373,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
       const cfg = unwrap(arg)?.type === "ObjectExpression" ? arg : n.arguments?.[1];
       const url = unwrap(arg)?.type === "ObjectExpression" ? prop(arg, "url") : arg;
       if (url) {
-        addCall({ via: "http", method: methodOf(cfg), path: urlOf(url), client: name, line: lineOf(n) });
+        addCall({ via: "http", ...methodOf(cfg), path: urlOf(url), client: name, line: lineOf(n) });
         return;
       }
     }
@@ -316,7 +400,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
         if (name === "request" && CLIENT.test(clientName) && unwrap(arg)?.type === "ObjectExpression") {
           const url = prop(arg, "url");
           if (url) {
-            addCall({ via: "http", method: methodOf(arg), path: urlOf(url), client: shown, line: lineOf(n) });
+            addCall({ via: "http", ...methodOf(arg), path: urlOf(url), client: shown, line: lineOf(n) });
             return;
           }
         }
@@ -325,7 +409,9 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
           // a path as written goes with any client; a computed one only with a client by its name
           const literal = isText(unwrap(arg)) && looksLikePath(path) && !path.startsWith("{");
           if ((literal && /^\w+$/.test(clientName) && !/^(map|set|cache|params|searchParams|headers|formData|storage|localStorage|sessionStorage|cookies|router)$/i.test(clientName)) || (CLIENT.test(clientName) && looksLikePath(path))) {
-            addCall({ via: "http", method: name.toUpperCase(), path, client: shown, line: lineOf(n) });
+            const made = client === "this" ? lookup(`this.${segs[0]}`) : lookup(clientName);
+            const base = made && made !== "param" ? baseOf(made, urlOf) : undefined;
+            addCall({ via: "http", method: name.toLowerCase() === "del" ? "DELETE" : name.toUpperCase(), path, ...(base ? { base } : {}), client: shown, line: lineOf(n) });
             return;
           }
         }
@@ -342,5 +428,48 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
       if (key) invalidates.push(key);
     }
   });
+  // a function in this body that sends what it's given: a request where it's called, not where it's written
+  for (let round = 0; senders.size && round < 4; round++) {
+    const now = [...senders];
+    senders.clear();
+    for (const [fn, calls] of now) {
+      const name = fn.id?.name ?? nameOfFn(root, fn);
+      if (!name) continue;
+      const found: { n: N; anc: N[] }[] = [];
+      walk(root, (n, anc) => {
+        const c = n.type === "CallExpression" && !n.served ? unwrap(n.callee) : undefined;
+        if (c?.type === "Identifier" && c.name === name && !anc.includes(fn)) found.push({ n, anc: [...anc] });
+      });
+      const sent = found.flatMap(({ n, anc }) => {
+        at = anc;
+        const given = new Map<string, string>();
+        fn.params.forEach((p: N, i: number) => {
+          const b = p?.type === "AssignmentPattern" ? p.left : p;
+          const v = n.arguments?.[i];
+          if (b?.type === "Identifier" && v) given.set(b.name, urlOf(v));
+          else if (b?.type === "ObjectPattern") for (const q of b.properties) for (const x of q.type === "Property" ? paramNames(q.value) : []) if (prop(v, memberName(q.key) ?? "")) given.set(x, urlOf(prop(v, memberName(q.key)!)));
+        });
+        return calls.map((c) => ({ c, n, anc, path: c.path.replace(/\{(\w+)\}/g, (all, x: string) => given.get(x) ?? all), method: c.methodFrom ? given.get(c.methodFrom) : undefined }));
+      });
+      if (!sent.length) continue;
+      for (const c of calls) apiCalls.splice(apiCalls.indexOf(c), 1);
+      for (const { c, n, anc, path, method } of sent) {
+        at = anc;
+        const { methodFrom, event: _event, ...rest } = c;
+        const from = method && /^\{(\w+)\}$/.exec(method)?.[1];
+        addCall({ ...rest, path, line: lineOf(n), method: method && /^[a-z]+$/i.test(method) ? method.toUpperCase() : rest.method, ...(from ? { methodFrom: from } : methodFrom && !method ? { methodFrom } : {}) });
+      }
+    }
+  }
+  apiCalls.sort((a, b) => a.line - b.line);
   return { apiCalls, queries, invalidates };
+}
+
+/** `const send = async (…) => …`: the name a function is kept under. */
+function nameOfFn(root: N, fn: N): string | undefined {
+  let name: string | undefined;
+  walk(root, (n) => {
+    if (n.type === "VariableDeclarator" && n.id?.type === "Identifier" && unwrap(n.init) === fn) name = n.id.name;
+  });
+  return name;
 }

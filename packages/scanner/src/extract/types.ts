@@ -90,6 +90,10 @@ export interface RawRef {
   via?: string;
   /** Calls: the arguments that are URLs (data/extract.ts; `""` for the others), so the call tree can fill in a wrapper's URL parameter. */
   args?: string[];
+  /** Calls: the arguments that may hold a request's address or method, by place: a text, or an object's texts by key (the graph keeps those the callee puts in a request). */
+  given?: (string | Record<string, string>)[];
+  /** `api.users.list()`: `member` is `users.list`, a function of an object kept in one. */
+  nested?: true;
   /**
    * Calls in a component or hook: every call of it runs on an event (a handler, `useCallback`,
    * `useMutation`'s function) rather than on load (render, effects, queries). See `runsOnEvent`.
@@ -240,6 +244,8 @@ export interface FileExtract {
   };
   /** TanStack Router's routes written in code: `createRoute({ getParentRoute: () => rootRoute, path, component })` by the constant's name. */
   tanstackRoutes?: Record<string, TanstackCodeRoute>;
+  /** HTTP clients made with a base address: `axios.create({ baseURL })`, by the constant's name. */
+  clients?: Record<string, string>;
   /** Module-level string constants a URL may be built from, as URLs (`API_URL`, `ENDPOINTS.ONGOING`; data/extract.ts). */
   consts?: Record<string, string>;
   /** local alias → decl local (e.g. `const Memo = memo(Stats)`, an instance `const api = new Api()`). */

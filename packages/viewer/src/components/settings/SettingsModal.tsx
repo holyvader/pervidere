@@ -37,6 +37,7 @@ import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
 import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
 import { readSetting, usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
+import { hiddenHere } from "../../graph/packages.ts";
 import { useExplorer } from "../../store.ts";
 import { setNotifyWaiting, useAttention } from "../../lib/attention.ts";
 import { type CloseChoice, setCloseChoice, useBackground } from "../../lib/background.ts";
@@ -238,7 +239,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const palette = useDiagramPalette();
   const code = useEditorPrefs();
   const [formatSaves, setFormatSaves] = usePersistentState(FORMAT_ON_SAVE_KEY, true);
-  const excluded = useExplorer((s) => s.excluded);
+  const hidden = useExplorer((s) => hiddenHere(s.snapshot?.nodes, s.excluded));
   const hideAllLibraries = useExplorer((s) => s.hideAllLibraries);
   const showAssets = useExplorer((s) => s.showAssets);
   const animateEdges = useExplorer((s) => s.animateEdges);
@@ -680,7 +681,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "libraries",
       section: "Diagram",
       label: "Libraries",
-      hint: hideAllLibraries ? "All hidden" : excluded.length ? `${excluded.length} hidden` : "All shown",
+      hint: hideAllLibraries ? "All hidden" : hidden ? `${hidden} hidden` : "All shown",
       keywords: "packages node_modules external dependencies hide",
       control: (
         <Button size="2xs" variant="outline" rounded="l2" onClick={onLibraries}>

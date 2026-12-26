@@ -4,7 +4,7 @@ import { scan } from "../../scanner/src/scan.ts";
 import { type DrawnElement, type DrawnGraph, drawnGraph } from "../src/graph/drawn.ts";
 import { CARD_HEIGHT, FILE_PADDING, fileListOf, GROUP_GAP, type PlacedElement, ROW_HEIGHT } from "../src/graph/layout.ts";
 import { layoutAll } from "../src/graph/squareLayout.ts";
-import { DEFAULT_EXCLUDED, packageOf } from "../src/graph/packages.ts";
+import { DEFAULT_EXCLUDED, hiddenHere, packageOf } from "../src/graph/packages.ts";
 import { absoluteRect, movedTo, placeLocally } from "../src/graph/placement.ts";
 
 // A fresh snapshot of the Next.js fixture (no cache, no types: fast and independent of files on disk).
@@ -449,4 +449,10 @@ describe("props type name (In this diff)", () => {
     expect(propsTypeName(c("{ a: string }", "{ a: string; }"))).toBeUndefined();
     expect(propsTypeName(c("ButtonProps", "ButtonProps", "function"))).toBeUndefined();
   });
+});
+
+test("hidden libraries are counted among the project's own", () => {
+  const ext = (id: string) => ({ id, kind: "external", name: id, filePath: id }) as never;
+  expect(hiddenHere({ a: ext("react"), b: ext("react-dom/client"), c: ext("zustand") }, DEFAULT_EXCLUDED)).toBe(2);
+  expect(hiddenHere(undefined, DEFAULT_EXCLUDED)).toBe(0);
 });

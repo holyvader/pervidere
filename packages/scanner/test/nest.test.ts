@@ -33,6 +33,7 @@ describe("NestJS", () => {
     });
     expect(all.sort()).toEqual([
       "DELETE /api/admin/users/:id → AdminController.remove (LogInterceptor, AuthGuard)",
+      "DELETE /api/v1/posts/:id → PostsController.remove (LogInterceptor, AuthGuard, OwnerGuard)",
       "FIELD PostEntity.author → PostsResolver.author (LogInterceptor, AuthGuard)",
       "GET /api/v1/posts → PostsController.findAll (LogInterceptor, AuthGuard)",
       "GET /api/v1/posts/:id → PostsController.findOne (LogInterceptor, AuthGuard)",
@@ -45,6 +46,9 @@ describe("NestJS", () => {
   });
   test("NEST-2 a call reaches the class the container gives, for a field of a class it extends too", () => {
     expect(calls("src/posts/posts.controller.ts#PostsController")).toContain("findAll → PostsService.list");
+    // (`this.posts.delete(id)` is the service's method, not a request)
+    expect(calls("src/posts/posts.controller.ts#PostsController")).toContain("remove → PostsService.delete");
+    expect(s.nodes["src/posts/posts.controller.ts#PostsController"]!.apiCalls).toBeUndefined();
     expect(calls("src/posts/posts.service.ts#PostsService")).toEqual(["list → SqlPostsStore.list", "one → SqlPostsStore.one", "create → SqlPostsStore.create", "rename → SqlPostsStore.rename"]);
   });
 });

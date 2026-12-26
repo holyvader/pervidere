@@ -60,7 +60,7 @@ describe("a server's endpoints in the views", () => {
     expect(use("route:PATCH /api/v1/posts/:id")).toEqual(["PostEntity: id r by, created r, title r w, edits r w"]);
     expect(use("route:QUERY allPosts")).toEqual(["PostEntity: id r, created by, title r", "UserEntity: name r"]);
     expect(runsFor(n, n.nodes["route:PATCH /api/v1/posts/:id"]!).map((x) => `${n.nodes[x.id]!.name}.${x.member}`)).toEqual(["LogInterceptor.intercept", "AuthGuard.canActivate", "OwnerGuard.canActivate", "PostsController.update"]);
-    expect(servedIn(n, "src/posts/posts.controller.ts")).toHaveLength(4);
+    expect(servedIn(n, "src/posts/posts.controller.ts")).toHaveLength(5);
   });
   test("an Electron app: from a button through the preload script to the database; its windows keep Live preview", async () => {
     const e = await read(ELECTRON_FILES);

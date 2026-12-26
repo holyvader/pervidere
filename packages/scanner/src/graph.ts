@@ -466,8 +466,9 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       if (node.apiCalls) {
         // `TripService.get(id)` read as an HTTP client's get: a class of the project with that method is a call, not an API call
         const projectMethod = (a: ApiCall) => {
-          if (a.via !== "http" || !a.client || a.client.startsWith("this.")) return false;
-          const t = resolveRef(f, a.client);
+          if (a.via !== "http" || !a.client) return false;
+          // (`this.articles.delete(slug)`: a service of the project's in a field)
+          const t = a.client.startsWith("this.") ? fieldOf(did, a.client.slice(5)) : resolveRef(f, a.client);
           const target = t && nodes[t.id];
           return !!target && target.kind === "function" && !!(target.functions?.some((fn) => fn.name === a.method.toLowerCase()) || ownerOf(target.id, a.method.toLowerCase()));
         };

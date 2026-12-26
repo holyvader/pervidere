@@ -259,7 +259,7 @@ await dialog.getByText("react", { exact: true }).click();
 if (!(await dialog.getByRole("checkbox", { name: "react", exact: true }).isChecked())) fail("react checkbox did not toggle on");
 await page.keyboard.press("Escape");
 // Esc closed only the libraries: the settings, under it, show the new count
-if ((await settings.getByText("1 hidden", { exact: true }).count()) !== 1) fail("settings should report 1 hidden library");
+if ((await settings.getByText("All shown", { exact: true }).count()) !== 1) fail("settings should count only the hidden libraries the project has");
 // searching lists matches from every section
 await settings.getByRole("textbox", { name: "Search settings" }).fill("editor");
 if ((await settings.getByText("Format on save", { exact: true }).count()) !== 1) fail("search should find the editor setting");
@@ -295,6 +295,8 @@ await page.getByRole("dialog").getByRole("button", { name: "Open react-app", exa
 // The dialog closes right away; the status bar's right end follows files, then types.
 await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 30000 });
 await page.getByRole("status").filter({ hasText: "react-app is ready" }).waitFor({ state: "attached", timeout: 60000 });
+// (the status bar says so a moment before the project is on screen)
+await page.waitForFunction(() => (window as any).__pv.getState().snapshot?.rootDir.endsWith("react-app"), null, { timeout: 15000 }).catch(() => {});
 if (outDir) await page.screenshot({ path: `${outDir}/scan-done.png` });
 const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot.stats.types);
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");

@@ -54,7 +54,7 @@ export class TraceMiddleware implements NestMiddleware { use(req, res, next) { n
 `,
   "src/health.controller.ts": `import { Controller, Get } from "@nestjs/common";\n@Controller()\nexport class HealthController {\n  @Get("health")\n  health() { return "ok"; }\n}\n`,
   "src/base.service.ts": `import { PostsStore } from "./posts/posts.store";\nexport class BaseService {\n  constructor(protected store: PostsStore) {}\n}\n`,
-  "src/posts/posts.controller.ts": `import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+  "src/posts/posts.controller.ts": `import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { OwnerGuard } from "../guards";
 import { PostsService } from "./posts.service";
 @Controller({ path: "posts", version: "1" })
@@ -66,6 +66,9 @@ export class PostsController {
   findOne(@Param("id") id: string) { return this.posts.one(id); }
   @Post()
   create(@Body() dto: { title: string }) { return this.posts.create(dto); }
+  @UseGuards(OwnerGuard)
+  @Delete(":id")
+  remove(@Param("id") id: string) { return this.posts.delete(id); }
   @UseGuards(OwnerGuard)
   @Patch(":id")
   update(@Param("id") id: string) { return this.posts.rename(id, "x"); }
@@ -92,6 +95,7 @@ export class PostsService extends BaseService {
   list() { return this.store.list(); }
   one(id: string) { return this.store.one(id); }
   create(dto: { title: string }) { return this.store.create(dto); }
+  delete(id: string) { return id; }
   rename(id: string, title: string) { return this.store.rename(id, title); }
 }
 `,

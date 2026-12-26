@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.57
-- Fixed: a service's method named get or delete is no longer shown as a request
+- Fixed: a service's method named get or delete is no longer shown as a request (#199)
   A call like this.articles.delete(slug) in Angular and NestJS leads to the service's own code now, not to a made-up API call.
 
 ## 0.8.56

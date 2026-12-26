@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.60
-- New: Follow requests through several backends
+- New: Follow requests through several backends (#202)
   When a backend asks another one, its request goes on into the next repository, with the way there by name:
   shop-web › shop-api › billing-api. Each repository keeps its own list of backends. Requests that go round in
   a circle stop and say so.

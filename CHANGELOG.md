@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.45
-- New: The commands of your MCP servers in the "/" list
+- New: The commands of your MCP servers in the "/" list (#187)
   Type / to find them by name, server or description. They show up once Claude has talked to the servers, or press Show the MCP servers' commands.
   /mcp opens the servers in Settings.
 

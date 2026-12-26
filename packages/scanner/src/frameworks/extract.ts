@@ -6,6 +6,7 @@ import { codeRoutesExtract } from "./code-routes/extract.ts";
 import { angularExtract } from "./angular/extract.ts";
 import { dataExtract } from "./data/extract.ts";
 import { databaseExtract } from "./database/extract.ts";
+import { electronExtract } from "./electron/extract.ts";
 import { nestExtract } from "./nest/extract.ts";
 import { nextExtract } from "./next/extract.ts";
 import { reactComponents, reactExtract } from "./react/extract.ts";
@@ -56,7 +57,7 @@ export interface ExtractHooks {
 }
 
 /** In a fixed order (decl fields are filled in it). */
-export const EXTRACT_HOOKS: ExtractHooks[] = [backendExtract, dataExtract, databaseExtract, nestExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, angularExtract, reactExtract];
+export const EXTRACT_HOOKS: ExtractHooks[] = [backendExtract, electronExtract, dataExtract, databaseExtract, nestExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, angularExtract, reactExtract];
 
 /** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
 export interface DeclCandidate {

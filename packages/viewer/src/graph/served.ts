@@ -18,7 +18,7 @@ function indexOf(s: Snapshot) {
   for (const n of Object.values(s.nodes)) {
     if (n.kind === "component" || n.route?.kind === "page") pages = true;
     if (!isServed(n)) continue;
-    served = true;
+    if (n.route!.router !== "electron") served = true;
     const handler = n.route!.files.route;
     for (const file of new Set([n.filePath, handler ? s.nodes[handler]?.filePath : undefined])) if (file) byFile.set(file, [...(byFile.get(file) ?? []), n.id]);
   }

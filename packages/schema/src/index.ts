@@ -10,7 +10,7 @@ export type NodeId = string;
 export type Framework = "next-app" | "next-pages" | "react" | (string & {});
 
 /** Framework labels in words (a badge's text). */
-const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo", angular: "Angular", vue: "Vue", nuxt: "Nuxt", svelte: "Svelte", sveltekit: "SvelteKit", express: "Express", fastify: "Fastify", hono: "Hono", koa: "Koa", elysia: "Elysia", nestjs: "NestJS" };
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo", angular: "Angular", vue: "Vue", nuxt: "Nuxt", svelte: "Svelte", sveltekit: "SvelteKit", express: "Express", fastify: "Fastify", hono: "Hono", koa: "Koa", elysia: "Elysia", nestjs: "NestJS", electron: "Electron" };
 
 /** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
 export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);

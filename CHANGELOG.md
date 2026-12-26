@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.53
+- New: Electron: from a button in the window to the main process and back
+  Every IPC channel shows as a route, with the function that answers it.
+  The Call tree goes through the preload script (window.api.save) into the main process, down to its database fields.
+
 ## 0.8.52
 - New: NestJS, and TypeORM's entities as tables (#194)
   Controllers, GraphQL resolvers, gateways and message handlers show as endpoints, with the guards, pipes and interceptors before them.

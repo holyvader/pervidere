@@ -1,0 +1,1106 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "electron",
+   "name": "Electron"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "tables": [
+  {
+   "id": "prisma:Note",
+   "name": "Note",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 1,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 2
+    },
+    {
+     "name": "text",
+     "type": "String",
+     "line": 3
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@prisma/client": {
+   "id": "ext:@prisma/client",
+   "kind": "external",
+   "name": "@prisma/client",
+   "filePath": "@prisma/client"
+  },
+  "ext:electron": {
+   "id": "ext:electron",
+   "kind": "external",
+   "name": "electron",
+   "filePath": "electron"
+  },
+  "ext:react": {
+   "id": "ext:react",
+   "kind": "external",
+   "name": "react",
+   "filePath": "react"
+  },
+  "route:EVENT notes:saved": {
+   "id": "route:EVENT notes:saved",
+   "kind": "route",
+   "name": "EVENT notes:saved",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 12,
+    "col": 17
+   },
+   "route": {
+    "router": "electron",
+    "url": "notes:saved",
+    "segment": "notes:saved",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/preload/index.ts#EVENT CHANNELS.saved"
+    },
+    "methods": [
+     "EVENT"
+    ]
+   }
+  },
+  "route:INVOKE notes:list": {
+   "id": "route:INVOKE notes:list",
+   "kind": "route",
+   "name": "INVOKE notes:list",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 8,
+    "col": 11
+   },
+   "route": {
+    "router": "electron",
+    "url": "notes:list",
+    "segment": "notes:list",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/main/notes.ts#listNotes"
+    },
+    "methods": [
+     "INVOKE"
+    ]
+   }
+  },
+  "route:INVOKE notes:save": {
+   "id": "route:INVOKE notes:save",
+   "kind": "route",
+   "name": "INVOKE notes:save",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 9,
+    "col": 11
+   },
+   "route": {
+    "router": "electron",
+    "url": "notes:save",
+    "segment": "notes:save",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/main/index.ts#INVOKE CHANNELS.save"
+    },
+    "methods": [
+     "INVOKE"
+    ]
+   }
+  },
+  "route:SEND window:move": {
+   "id": "route:SEND window:move",
+   "kind": "route",
+   "name": "SEND window:move",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 13,
+    "col": 11
+   },
+   "route": {
+    "router": "electron",
+    "url": "window:move",
+    "segment": "window:move",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/main/index.ts#SEND window:move"
+    },
+    "methods": [
+     "SEND"
+    ]
+   }
+  },
+  "src/channels.ts": {
+   "id": "src/channels.ts",
+   "kind": "module",
+   "name": "channels.ts",
+   "filePath": "src/channels.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3m1ask9i9o3uw",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "src/main/index.ts": {
+   "id": "src/main/index.ts",
+   "kind": "module",
+   "name": "index.ts",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "144er2ihjgew2",
+   "lines": 17,
+   "moduleType": "server"
+  },
+  "src/main/index.ts#INVOKE CHANNELS.save": {
+   "id": "src/main/index.ts#INVOKE CHANNELS.save",
+   "kind": "function",
+   "name": "INVOKE CHANNELS.save",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 9,
+    "col": 33
+   },
+   "endLine": 12,
+   "hash": "xodvpquj8ppe",
+   "moduleId": "src/main/index.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "_event",
+      "optional": false
+     },
+     {
+      "name": "text",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "create",
+     "table": "prisma:Note",
+     "name": "note",
+     "line": 10,
+     "col": 11,
+     "reads": [
+      {
+       "table": "prisma:Note",
+       "fields": [
+        "id",
+        "text"
+       ],
+       "all": true
+      }
+     ],
+     "writes": [
+      {
+       "table": "prisma:Note",
+       "fields": [
+        "text"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/main/index.ts#SEND window:move": {
+   "id": "src/main/index.ts#SEND window:move",
+   "kind": "function",
+   "name": "SEND window:move",
+   "filePath": "src/main/index.ts",
+   "loc": {
+    "line": 13,
+    "col": 29
+   },
+   "endLine": 16,
+   "hash": "1flz0uwxwiwpe",
+   "moduleId": "src/main/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "event",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/main/notes.ts": {
+   "id": "src/main/notes.ts",
+   "kind": "module",
+   "name": "notes.ts",
+   "filePath": "src/main/notes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1lg7z09vyie9u",
+   "lines": 3,
+   "moduleType": "server"
+  },
+  "src/main/notes.ts#listNotes": {
+   "id": "src/main/notes.ts#listNotes",
+   "kind": "function",
+   "name": "listNotes",
+   "filePath": "src/main/notes.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "1cakscxj5dpwh",
+   "moduleId": "src/main/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "listNotes"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "15i92kmxrm6ns"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Note",
+     "name": "note",
+     "line": 3,
+     "col": 32,
+     "reads": [
+      {
+       "table": "prisma:Note",
+       "fields": [
+        "text"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/main/state.ts": {
+   "id": "src/main/state.ts",
+   "kind": "module",
+   "name": "state.ts",
+   "filePath": "src/main/state.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "5ljrauqyylou",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/main/state.ts#WindowState": {
+   "id": "src/main/state.ts#WindowState",
+   "kind": "function",
+   "name": "WindowState",
+   "filePath": "src/main/state.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "2mslybmhpjdhd",
+   "moduleId": "src/main/state.ts",
+   "exported": true,
+   "exportNames": [
+    "WindowState"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "moved",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 2,
+      "col": 3
+     },
+     "endLine": 2
+    },
+    {
+     "name": "other",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "endLine": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/preload/files.ts": {
+   "id": "src/preload/files.ts",
+   "kind": "module",
+   "name": "files.ts",
+   "filePath": "src/preload/files.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3fl34uoxb0c8",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/preload/files.ts#files": {
+   "id": "src/preload/files.ts#files",
+   "kind": "function",
+   "name": "files",
+   "filePath": "src/preload/files.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "nh5zdzoyra5g",
+   "moduleId": "src/preload/files.ts",
+   "exported": true,
+   "exportNames": [
+    "files"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "open",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "endLine": 3
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/preload/index.ts": {
+   "id": "src/preload/index.ts",
+   "kind": "module",
+   "name": "index.ts",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2wez73dfdrkfd",
+   "lines": 15,
+   "moduleType": "client"
+  },
+  "src/preload/index.ts#api.list": {
+   "id": "src/preload/index.ts#api.list",
+   "kind": "function",
+   "name": "api.list",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 5,
+    "col": 9
+   },
+   "endLine": 5,
+   "hash": "137mgy25d63bt",
+   "moduleId": "src/preload/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [],
+    "returnHash": "iq52emrs9eea"
+   },
+   "moduleType": "client"
+  },
+  "src/preload/index.ts#api.notes.save": {
+   "id": "src/preload/index.ts#api.notes.save",
+   "kind": "function",
+   "name": "api.notes.save",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 7,
+    "col": 11
+   },
+   "endLine": 7,
+   "hash": "3i30ylunnrc9v",
+   "moduleId": "src/preload/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "text",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "3rsx8wfbv5z69"
+   },
+   "moduleType": "client"
+  },
+  "src/preload/index.ts#api.onSaved": {
+   "id": "src/preload/index.ts#api.onSaved",
+   "kind": "function",
+   "name": "api.onSaved",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 11,
+    "col": 10
+   },
+   "endLine": 13,
+   "hash": "nvuq1tgb1067",
+   "moduleId": "src/preload/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "cb",
+      "type": "(t: string) => void",
+      "written": "(t: string) => void",
+      "optional": false
+     }
+    ]
+   },
+   "libraryCalls": [
+    {
+     "name": "ipcRenderer.on",
+     "lib": "ext:electron",
+     "line": 12
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/preload/index.ts#api.send": {
+   "id": "src/preload/index.ts#api.send",
+   "kind": "function",
+   "name": "api.send",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 10,
+    "col": 9
+   },
+   "endLine": 10,
+   "hash": "204hot1b5g86n",
+   "moduleId": "src/preload/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "channel",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     },
+     {
+      "name": "...args",
+      "type": "unknown[]",
+      "written": "unknown[]",
+      "optional": false
+     }
+    ],
+    "returnHash": "2boyt2h53q2yg"
+   },
+   "libraryCalls": [
+    {
+     "name": "ipcRenderer.send",
+     "lib": "ext:electron",
+     "line": 10
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/preload/index.ts#EVENT CHANNELS.saved": {
+   "id": "src/preload/index.ts#EVENT CHANNELS.saved",
+   "kind": "function",
+   "name": "EVENT CHANNELS.saved",
+   "filePath": "src/preload/index.ts",
+   "loc": {
+    "line": 12,
+    "col": 36
+   },
+   "endLine": 12,
+   "hash": "24onlfl90huvn",
+   "moduleId": "src/preload/index.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "_e",
+      "optional": false
+     },
+     {
+      "name": "t",
+      "optional": false
+     }
+    ],
+    "returnHash": "1x8hyq7203eu0"
+   },
+   "moduleType": "client"
+  },
+  "src/renderer/Notes.tsx": {
+   "id": "src/renderer/Notes.tsx",
+   "kind": "module",
+   "name": "Notes.tsx",
+   "filePath": "src/renderer/Notes.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "8vjto1fd3wkm",
+   "lines": 14,
+   "moduleType": "client"
+  },
+  "src/renderer/Notes.tsx#Notes": {
+   "id": "src/renderer/Notes.tsx#Notes",
+   "kind": "component",
+   "name": "Notes",
+   "filePath": "src/renderer/Notes.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 14,
+   "hash": "35pg067i63ze8",
+   "moduleId": "src/renderer/Notes.tsx",
+   "exported": true,
+   "exportNames": [
+    "Notes"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "rjp4i0r2bamb"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useEffect",
+     "targetId": "ext:react",
+     "args": [
+      "() => { window.api.list(); window.api?.onSaved(() => {}); }",
+      "[]"
+     ],
+     "loc": {
+      "line": 3,
+      "col": 3
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Fragment",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => window.api.notes.save(\"x\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 9,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => window.api.files.open()"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 10,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "button",
+       "native": true,
+       "props": [
+        {
+         "name": "onClick",
+         "value": "() => window.api.send(\"window:move\")"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 11,
+        "col": 7
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/main/index.ts",
+   "to": "ext:electron",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "app",
+    "BrowserWindow",
+    "ipcMain"
+   ]
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/channels.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "CHANNELS"
+   ]
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/notes.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "listNotes",
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/state.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "WindowState"
+   ]
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/state.ts#WindowState",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/notes.ts#listNotes",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/index.ts#INVOKE CHANNELS.save",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/index.ts#SEND window:move",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/index.ts#INVOKE CHANNELS.save",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main/index.ts",
+   "to": "src/main/index.ts#SEND window:move",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main/index.ts#SEND window:move",
+   "to": "src/main/state.ts#WindowState",
+   "kind": "invokes",
+   "line": 14,
+   "col": 5,
+   "calls": [
+    {
+     "member": "moved",
+     "line": 14,
+     "col": 5
+    }
+   ]
+  },
+  {
+   "from": "src/main/notes.ts",
+   "to": "ext:@prisma/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PrismaClient"
+   ]
+  },
+  {
+   "from": "src/main/notes.ts",
+   "to": "src/main/notes.ts#listNotes",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main/state.ts",
+   "to": "src/main/state.ts#WindowState",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/files.ts",
+   "to": "ext:electron",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "ipcRenderer"
+   ]
+  },
+  {
+   "from": "src/preload/files.ts",
+   "to": "src/preload/files.ts#files",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "ext:electron",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "contextBridge",
+    "ipcRenderer"
+   ]
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/channels.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "CHANNELS"
+   ]
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/files.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "files"
+   ]
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.list",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.notes.save",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/files.ts#files",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.send",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.onSaved",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#EVENT CHANNELS.saved",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.list",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.notes.save",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.send",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts",
+   "to": "src/preload/index.ts#api.onSaved",
+   "kind": "declares"
+  },
+  {
+   "from": "src/preload/index.ts#api.onSaved",
+   "to": "src/preload/index.ts#EVENT CHANNELS.saved",
+   "kind": "invokes",
+   "line": 12
+  },
+  {
+   "from": "src/renderer/Notes.tsx",
+   "to": "ext:react",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useEffect"
+   ]
+  },
+  {
+   "from": "src/renderer/Notes.tsx",
+   "to": "src/renderer/Notes.tsx#Notes",
+   "kind": "declares"
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "ext:react",
+   "kind": "usesHook",
+   "specifiers": [
+    "useEffect"
+   ],
+   "line": 3,
+   "col": 3
+  },
+  {
+   "from": "route:INVOKE notes:list",
+   "to": "src/main/notes.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:INVOKE notes:save",
+   "to": "src/main/index.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:SEND window:move",
+   "to": "src/main/index.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:EVENT notes:saved",
+   "to": "src/preload/index.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/main/index.ts#INVOKE CHANNELS.save",
+   "to": "route:EVENT notes:saved",
+   "kind": "fetches",
+   "href": "notes:saved",
+   "via": "fetch"
+  },
+  {
+   "from": "src/main/index.ts#INVOKE CHANNELS.save",
+   "to": "src/preload/index.ts#EVENT CHANNELS.saved",
+   "kind": "invokes",
+   "line": 11,
+   "col": 22,
+   "calls": [
+    {
+     "line": 11,
+     "col": 22
+    }
+   ]
+  },
+  {
+   "from": "src/preload/files.ts#files",
+   "to": "route:INVOKE notes:list",
+   "kind": "fetches",
+   "href": "notes:list",
+   "via": "fetch"
+  },
+  {
+   "from": "src/preload/files.ts#files",
+   "to": "src/main/notes.ts#listNotes",
+   "kind": "invokes",
+   "line": 3,
+   "col": 27,
+   "calls": [
+    {
+     "in": "open",
+     "line": 3,
+     "col": 27
+    }
+   ]
+  },
+  {
+   "from": "src/preload/index.ts#api.list",
+   "to": "route:INVOKE notes:list",
+   "kind": "fetches",
+   "href": "notes:list",
+   "via": "fetch"
+  },
+  {
+   "from": "src/preload/index.ts#api.list",
+   "to": "src/main/notes.ts#listNotes",
+   "kind": "invokes",
+   "line": 5,
+   "col": 27,
+   "calls": [
+    {
+     "line": 5,
+     "col": 27
+    }
+   ]
+  },
+  {
+   "from": "src/preload/index.ts#api.notes.save",
+   "to": "route:INVOKE notes:save",
+   "kind": "fetches",
+   "href": "notes:save",
+   "via": "fetch"
+  },
+  {
+   "from": "src/preload/index.ts#api.notes.save",
+   "to": "src/main/index.ts#INVOKE CHANNELS.save",
+   "kind": "invokes",
+   "line": 7,
+   "col": 41,
+   "calls": [
+    {
+     "line": 7,
+     "col": 41
+    }
+   ]
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/preload/index.ts#api.list",
+   "kind": "invokes",
+   "line": 4,
+   "col": 16,
+   "calls": [
+    {
+     "line": 4,
+     "col": 16
+    }
+   ]
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/preload/index.ts#api.onSaved",
+   "kind": "invokes",
+   "line": 5,
+   "col": 17,
+   "calls": [
+    {
+     "line": 5,
+     "col": 17
+    }
+   ]
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/preload/index.ts#api.notes.save",
+   "kind": "invokes",
+   "line": 9,
+   "col": 47,
+   "calls": [
+    {
+     "line": 9,
+     "col": 47,
+     "event": true
+    }
+   ],
+   "event": true
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/preload/files.ts#files",
+   "kind": "invokes",
+   "line": 10,
+   "col": 47,
+   "calls": [
+    {
+     "member": "open",
+     "line": 10,
+     "col": 47,
+     "event": true
+    }
+   ],
+   "event": true
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/preload/index.ts#api.send",
+   "kind": "invokes",
+   "line": 11,
+   "col": 41,
+   "calls": [
+    {
+     "line": 11,
+     "col": 41,
+     "event": true
+    }
+   ],
+   "event": true
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "route:SEND window:move",
+   "kind": "fetches",
+   "href": "window:move",
+   "via": "fetch"
+  },
+  {
+   "from": "src/renderer/Notes.tsx#Notes",
+   "to": "src/main/index.ts#SEND window:move",
+   "kind": "invokes",
+   "line": 11,
+   "col": 41,
+   "calls": [
+    {
+     "line": 11,
+     "col": 41,
+     "event": true
+    }
+   ],
+   "event": true
+  }
+ ]
+}

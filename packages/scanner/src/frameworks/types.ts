@@ -51,6 +51,8 @@ export interface GraphContext {
   edges: Edge[];
   /** The database's tables: an adapter that finds them puts them here. */
   tables: DbTable[];
+  /** The endpoints servers of the project answer: requests of its own are matched to them. */
+  endpoints: { id: NodeId; method: string; segs: string[] }[];
   /** Adds an edge, merging it into one with the same key (kind, from, to, import type by default). */
   addEdge(e: Edge, mergeKey?: string): void;
   rel(absPath: string): string;

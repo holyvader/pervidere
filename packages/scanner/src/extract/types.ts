@@ -135,6 +135,14 @@ export interface DeclExtract {
   extends?: string[];
   dbCalls?: RawDbCall[];
   angular?: AngularClass;
+  nest?: NestClass;
+  entity?: RawEntity;
+  /** `extends Repository<User>`: User. */
+  repositoryOf?: string;
+  modelCalls?: RawModelCall[];
+  /** A class's fields that are instances: field → class (`repo` → `UserRepository`), and the token asked for when the type says nothing (`@Inject("USERS")`). */
+  fields?: Record<string, string>;
+  injects?: Record<string, string>;
   /** Request-time APIs it calls (`cookies()`, `headers()`, `searchParams`, `fetch … no-store`, plain `fetch()`…). */
   dynamicApis?: string[];
   /** cacheLife / cacheTag calls in its body ("use cache" scopes). */
@@ -197,10 +205,18 @@ export interface FileExtract {
   /** Drizzle's tables by the constant's name, and relations: table → relation → other table. */
   tables?: Record<string, RawTable>;
   tableRelations?: { of: string; relations: Record<string, string> }[];
+  /** `export const users = dataSource.getRepository(User)`: users → User. */
+  repositories?: Record<string, string>;
   /** Constants that read as a query's part (`const userSelect = { id: true }`). */
   dbArgs?: Record<string, DbArg>;
   /** A file that is a template (Angular's `.html`), read by whoever names it. */
   template?: TemplateExtract;
+  /** What a container puts in place of a class (`ref`) or a token: `{ provide, useClass }`. */
+  provides?: { ref?: string; token?: string; use: string }[];
+  /** NestJS: lists of controllers by name. */
+  nestLists?: Record<string, CodeRef[]>;
+  /** NestJS: the app's settings, and modules put under a path. */
+  nestApp?: { prefix?: string; exclude?: string[]; versioned?: string; version?: string[]; global?: CodeRef[]; modules?: { path: string; module: string }[] };
   /** A server's routers and endpoints as written (frameworks/backend). */
   server?: ServerExtract;
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
@@ -228,7 +244,7 @@ export interface FileExtract {
 }
 
 /** A value of a query's arguments as written: `true`, an object, a name to look up, or something only known when it runs. */
-export type DbArg = true | false | "?" | { ref: string } | { o: Record<string, DbArg>; spread?: DbArg[] } | { list: DbArg[] };
+export type DbArg = true | false | "?" | { ref: string } | { text: string } | { o: Record<string, DbArg>; spread?: DbArg[] } | { list: DbArg[] };
 /** A name's member (`users.id`): maybe a table's column. */
 export interface DbColumn {
   of: string;
@@ -249,6 +265,41 @@ export interface RawDbCall {
   sets?: DbArg;
   where?: DbColumn[];
   joins?: string[];
+  line: number;
+  col: number;
+  event?: true;
+}
+
+/** A class that is a table (TypeORM's `@Entity()`), or that a table's class extends (no `table`). */
+export interface RawEntity {
+  table?: string;
+  line: number;
+  /** `to`: a relation's class; `key`: kept as a key in this table; `hidden`: not read unless asked for. */
+  fields: { name: string; type: string; line: number; to?: string; eager?: true; key?: true; hidden?: true }[];
+}
+/** A call on a table's class or its repository, as written. Paths are from the main table, through relations (`author.name`). */
+export interface RawModelCall {
+  op: string;
+  root: string;
+  /** The class or the constant it's made on, by its name in the file (`this`: the class around it). */
+  target?: string;
+  /** It's a repository for sure; else only if the graph says the name is one. */
+  sure: boolean;
+  kind: "read" | "write" | "remove" | "count";
+  select?: DbArg;
+  selects?: string[];
+  selectMore?: true;
+  relations?: DbArg;
+  joins?: string[];
+  where?: DbArg[];
+  wheres?: string[];
+  byId?: true;
+  sets?: DbArg;
+  setNames?: string[];
+  setMore?: true;
+  /** A query builder: whether it hands rows back, or only a count. */
+  gets?: true;
+  counts?: true;
   line: number;
   col: number;
   event?: true;
@@ -344,6 +395,30 @@ export interface RawServerCall {
 export interface CodeRef {
   local: string;
   member?: string;
+  /** A list by that name, spread out. */
+  all?: true;
+}
+
+/** A NestJS class (frameworks/nest): what its methods answer, and what runs before them. */
+export interface NestClass {
+  /** `messages`: a class with message handlers and no decorator of its own that says so. */
+  type: "controller" | "resolver" | "gateway" | "module" | "messages";
+  endpoints: { methods: string[]; paths: string[]; versions?: string[]; member: string; line: number; col: number; uses?: CodeRef[] }[];
+  paths?: string[];
+  versions?: string[];
+  /** A resolver's type. */
+  of?: string;
+  /** Guards, interceptors and pipes on the class. */
+  uses?: CodeRef[];
+  /** A module's: its controllers, the app-wide guards it provides, the middlewares it puts on paths. */
+  controllers?: CodeRef[];
+  global?: CodeRef[];
+  middlewares?: NestMiddleware[];
+}
+export interface NestMiddleware {
+  uses: CodeRef[];
+  routes: ({ path: string; method?: string } | { controller: string })[];
+  exclude?: string[];
 }
 
 /**

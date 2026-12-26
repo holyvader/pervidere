@@ -2,7 +2,7 @@
   "name": "@pervidere/desktop",
   "private": true,
   "license": "MIT",
-  "version": "0.8.51",
+  "version": "0.8.52",
   "productName": "Pervidere",
   "description": "Desktop app (Electron): a window around the viewer, with the server + scanner as a sidecar.",
   "main": "main.cjs",

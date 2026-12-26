@@ -1,0 +1,2358 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "nestjs",
+ "frameworks": [
+  {
+   "id": "nestjs",
+   "name": "NestJS"
+  }
+ ],
+ "tables": [
+  {
+   "id": "model:PostEntity",
+   "name": "PostEntity",
+   "via": "typeorm",
+   "file": "src/posts/post.entity.ts",
+   "line": 5,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "line": 3
+    },
+    {
+     "name": "created",
+     "type": "Date",
+     "line": 4
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "line": 6
+    },
+    {
+     "name": "edits",
+     "type": "number",
+     "line": 7
+    },
+    {
+     "name": "author",
+     "type": "UserEntity",
+     "line": 8,
+     "relation": "model:UserEntity"
+    }
+   ]
+  },
+  {
+   "id": "model:UserEntity",
+   "name": "UserEntity",
+   "via": "typeorm",
+   "file": "src/user.entity.ts",
+   "line": 5,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "line": 3
+    },
+    {
+     "name": "created",
+     "type": "Date",
+     "line": 4
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "line": 6
+    },
+    {
+     "name": "password",
+     "type": "string",
+     "line": 7
+    },
+    {
+     "name": "posts",
+     "type": "PostEntity[]",
+     "line": 8,
+     "relation": "model:PostEntity"
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@nestjs/common": {
+   "id": "ext:@nestjs/common",
+   "kind": "external",
+   "name": "@nestjs/common",
+   "filePath": "@nestjs/common"
+  },
+  "ext:@nestjs/core": {
+   "id": "ext:@nestjs/core",
+   "kind": "external",
+   "name": "@nestjs/core",
+   "filePath": "@nestjs/core"
+  },
+  "ext:@nestjs/graphql": {
+   "id": "ext:@nestjs/graphql",
+   "kind": "external",
+   "name": "@nestjs/graphql",
+   "filePath": "@nestjs/graphql"
+  },
+  "ext:@nestjs/typeorm": {
+   "id": "ext:@nestjs/typeorm",
+   "kind": "external",
+   "name": "@nestjs/typeorm",
+   "filePath": "@nestjs/typeorm"
+  },
+  "ext:typeorm": {
+   "id": "ext:typeorm",
+   "kind": "external",
+   "name": "typeorm",
+   "filePath": "typeorm"
+  },
+  "route:DELETE /api/admin/users/:id": {
+   "id": "route:DELETE /api/admin/users/:id",
+   "kind": "route",
+   "name": "DELETE /api/admin/users/:id",
+   "filePath": "src/admin.module.ts",
+   "loc": {
+    "line": 5,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/admin/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/admin.module.ts#AdminController",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "DELETE"
+    ],
+    "member": "remove"
+   }
+  },
+  "route:FIELD PostEntity.author": {
+   "id": "route:FIELD PostEntity.author",
+   "kind": "route",
+   "name": "FIELD PostEntity.author",
+   "filePath": "src/posts/posts.resolver.ts",
+   "loc": {
+    "line": 12,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "PostEntity.author",
+    "segment": "PostEntity.author",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.resolver.ts#PostsResolver",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "FIELD"
+    ],
+    "member": "author"
+   }
+  },
+  "route:GET /api/v1/posts": {
+   "id": "route:GET /api/v1/posts",
+   "kind": "route",
+   "name": "GET /api/v1/posts",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 8,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/v1/posts",
+    "segment": "posts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.controller.ts#PostsController",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "GET"
+    ],
+    "member": "findAll"
+   }
+  },
+  "route:GET /api/v1/posts/:id": {
+   "id": "route:GET /api/v1/posts/:id",
+   "kind": "route",
+   "name": "GET /api/v1/posts/:id",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 10,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/v1/posts/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.controller.ts#PostsController",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "GET"
+    ],
+    "member": "findOne"
+   }
+  },
+  "route:GET /health": {
+   "id": "route:GET /health",
+   "kind": "route",
+   "name": "GET /health",
+   "filePath": "src/health.controller.ts",
+   "loc": {
+    "line": 5,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/health",
+    "segment": "health",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/health.controller.ts#HealthController",
+     "middleware": "src/guards.ts#TraceMiddleware",
+     "middleware 2": "src/guards.ts#LogInterceptor",
+     "middleware 3": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "GET"
+    ],
+    "member": "health"
+   }
+  },
+  "route:MUTATION createPost": {
+   "id": "route:MUTATION createPost",
+   "kind": "route",
+   "name": "MUTATION createPost",
+   "filePath": "src/posts/posts.resolver.ts",
+   "loc": {
+    "line": 10,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "createPost",
+    "segment": "createPost",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.resolver.ts#PostsResolver",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "MUTATION"
+    ],
+    "member": "createPost"
+   }
+  },
+  "route:PATCH /api/v1/posts/:id": {
+   "id": "route:PATCH /api/v1/posts/:id",
+   "kind": "route",
+   "name": "PATCH /api/v1/posts/:id",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 15,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/v1/posts/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.controller.ts#PostsController",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard",
+     "middleware 3": "src/guards.ts#OwnerGuard"
+    },
+    "methods": [
+     "PATCH"
+    ],
+    "member": "update"
+   }
+  },
+  "route:POST /api/v1/posts": {
+   "id": "route:POST /api/v1/posts",
+   "kind": "route",
+   "name": "POST /api/v1/posts",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 12,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "/api/v1/posts",
+    "segment": "posts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.controller.ts#PostsController",
+     "middleware": "src/guards.ts#TraceMiddleware",
+     "middleware 2": "src/guards.ts#LogInterceptor",
+     "middleware 3": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "POST"
+    ],
+    "member": "create"
+   }
+  },
+  "route:QUERY allPosts": {
+   "id": "route:QUERY allPosts",
+   "kind": "route",
+   "name": "QUERY allPosts",
+   "filePath": "src/posts/posts.resolver.ts",
+   "loc": {
+    "line": 8,
+    "col": 3
+   },
+   "route": {
+    "router": "nestjs",
+    "url": "allPosts",
+    "segment": "allPosts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/posts/posts.resolver.ts#PostsResolver",
+     "middleware": "src/guards.ts#LogInterceptor",
+     "middleware 2": "src/guards.ts#AuthGuard"
+    },
+    "methods": [
+     "QUERY"
+    ],
+    "member": "posts_"
+   }
+  },
+  "src/admin.module.ts": {
+   "id": "src/admin.module.ts",
+   "kind": "module",
+   "name": "admin.module.ts",
+   "filePath": "src/admin.module.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "23o35fjf5vhpj",
+   "lines": 8,
+   "moduleType": "server"
+  },
+  "src/admin.module.ts#AdminController": {
+   "id": "src/admin.module.ts#AdminController",
+   "kind": "function",
+   "name": "AdminController",
+   "filePath": "src/admin.module.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 6,
+   "hash": "2e01xpxmpqzqb",
+   "moduleId": "src/admin.module.ts",
+   "exported": true,
+   "exportNames": [
+    "AdminController"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "remove",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 3
+     },
+     "endLine": 5
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "Delete",
+     "lib": "ext:@nestjs/common",
+     "line": 4
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/admin.module.ts#AdminModule": {
+   "id": "src/admin.module.ts#AdminModule",
+   "kind": "function",
+   "name": "AdminModule",
+   "filePath": "src/admin.module.ts",
+   "loc": {
+    "line": 8,
+    "col": 14
+   },
+   "endLine": 8,
+   "hash": "mdf4z7pl9qd5",
+   "moduleId": "src/admin.module.ts",
+   "exported": true,
+   "exportNames": [
+    "AdminModule"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "server"
+  },
+  "src/app.module.ts": {
+   "id": "src/app.module.ts",
+   "kind": "module",
+   "name": "app.module.ts",
+   "filePath": "src/app.module.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "xaddnyamj0mz",
+   "lines": 20,
+   "moduleType": "server"
+  },
+  "src/app.module.ts#AppModule": {
+   "id": "src/app.module.ts#AppModule",
+   "kind": "function",
+   "name": "AppModule",
+   "filePath": "src/app.module.ts",
+   "loc": {
+    "line": 16,
+    "col": 14
+   },
+   "endLine": 20,
+   "hash": "c7858qsds47y",
+   "moduleId": "src/app.module.ts",
+   "exported": true,
+   "exportNames": [
+    "AppModule"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "configure",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "consumer",
+       "type": "MiddlewareConsumer",
+       "written": "MiddlewareConsumer",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 17,
+      "col": 3
+     },
+     "endLine": 19
+    }
+   ],
+   "typeRefs": {
+    "MiddlewareConsumer": "ext:@nestjs/common"
+   },
+   "libraryCalls": [
+    {
+     "name": "MiddlewareConsumer.apply.apply",
+     "lib": "ext:@nestjs/common",
+     "line": 18
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/base.entity.ts": {
+   "id": "src/base.entity.ts",
+   "kind": "module",
+   "name": "base.entity.ts",
+   "filePath": "src/base.entity.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ztu9mqb8974b",
+   "lines": 5,
+   "moduleType": "server"
+  },
+  "src/base.entity.ts#Base": {
+   "id": "src/base.entity.ts#Base",
+   "kind": "function",
+   "name": "Base",
+   "filePath": "src/base.entity.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 5,
+   "hash": "nd0m6cdodjf5",
+   "moduleId": "src/base.entity.ts",
+   "exported": true,
+   "exportNames": [
+    "Base"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "PrimaryGeneratedColumn",
+     "lib": "ext:typeorm",
+     "line": 3
+    },
+    {
+     "name": "CreateDateColumn",
+     "lib": "ext:typeorm",
+     "line": 4
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/base.service.ts": {
+   "id": "src/base.service.ts",
+   "kind": "module",
+   "name": "base.service.ts",
+   "filePath": "src/base.service.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "22g4d723al7h4",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/base.service.ts#BaseService": {
+   "id": "src/base.service.ts#BaseService",
+   "kind": "function",
+   "name": "BaseService",
+   "filePath": "src/base.service.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "3pa7zx622mng",
+   "moduleId": "src/base.service.ts",
+   "exported": true,
+   "exportNames": [
+    "BaseService"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "constructor",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "store",
+       "type": "PostsStore",
+       "written": "PostsStore",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "endLine": 3
+    }
+   ],
+   "typeRefs": {
+    "PostsStore": "src/posts/posts.store.ts#PostsStore"
+   },
+   "moduleType": "server"
+  },
+  "src/guards.ts": {
+   "id": "src/guards.ts",
+   "kind": "module",
+   "name": "guards.ts",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1v04g2x3fvels",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "src/guards.ts#AuthGuard": {
+   "id": "src/guards.ts#AuthGuard",
+   "kind": "function",
+   "name": "AuthGuard",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "3kvyqqcjlzyi0",
+   "moduleId": "src/guards.ts",
+   "exported": true,
+   "exportNames": [
+    "AuthGuard"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "canActivate",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 3,
+      "col": 49
+     },
+     "endLine": 3
+    },
+    {
+     "name": "describe",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 3,
+      "col": 80
+     },
+     "endLine": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/guards.ts#LogInterceptor": {
+   "id": "src/guards.ts#LogInterceptor",
+   "kind": "function",
+   "name": "LogInterceptor",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 6,
+    "col": 14
+   },
+   "endLine": 6,
+   "hash": "gq0kxw0krzn3",
+   "moduleId": "src/guards.ts",
+   "exported": true,
+   "exportNames": [
+    "LogInterceptor"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "intercept",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "_c",
+       "optional": false
+      },
+      {
+       "name": "next",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 6,
+      "col": 58
+     },
+     "endLine": 6
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/guards.ts#OwnerGuard": {
+   "id": "src/guards.ts#OwnerGuard",
+   "kind": "function",
+   "name": "OwnerGuard",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "2ow3i8wipeot9",
+   "moduleId": "src/guards.ts",
+   "exported": true,
+   "exportNames": [
+    "OwnerGuard"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "canActivate",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 50
+     },
+     "endLine": 5
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/guards.ts#TraceMiddleware": {
+   "id": "src/guards.ts#TraceMiddleware",
+   "kind": "function",
+   "name": "TraceMiddleware",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 7,
+    "col": 14
+   },
+   "endLine": 7,
+   "hash": "1p231z8u16pc3",
+   "moduleId": "src/guards.ts",
+   "exported": true,
+   "exportNames": [
+    "TraceMiddleware"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "use",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "req",
+       "optional": false
+      },
+      {
+       "name": "res",
+       "optional": false
+      },
+      {
+       "name": "next",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 7,
+      "col": 58
+     },
+     "endLine": 7
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/health.controller.ts": {
+   "id": "src/health.controller.ts",
+   "kind": "module",
+   "name": "health.controller.ts",
+   "filePath": "src/health.controller.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3b4f0bencttux",
+   "lines": 6,
+   "moduleType": "server"
+  },
+  "src/health.controller.ts#HealthController": {
+   "id": "src/health.controller.ts#HealthController",
+   "kind": "function",
+   "name": "HealthController",
+   "filePath": "src/health.controller.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 6,
+   "hash": "upl3m6mqhhww",
+   "moduleId": "src/health.controller.ts",
+   "exported": true,
+   "exportNames": [
+    "HealthController"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "health",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 3
+     },
+     "endLine": 5
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "Get",
+     "lib": "ext:@nestjs/common",
+     "line": 4
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/main.ts": {
+   "id": "src/main.ts",
+   "kind": "module",
+   "name": "main.ts",
+   "filePath": "src/main.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3pc1oy0yk8b43",
+   "lines": 12,
+   "moduleType": "server"
+  },
+  "src/main.ts#bootstrap": {
+   "id": "src/main.ts#bootstrap",
+   "kind": "function",
+   "name": "bootstrap",
+   "filePath": "src/main.ts",
+   "loc": {
+    "line": 5,
+    "col": 16
+   },
+   "endLine": 11,
+   "hash": "3173yt8oc3q56",
+   "moduleId": "src/main.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": []
+   },
+   "hooksUsed": [
+    {
+     "hook": "app.useGlobalInterceptors",
+     "args": [
+      "new LogInterceptor()"
+     ],
+     "loc": {
+      "line": 9,
+      "col": 3
+     }
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "NestFactory.create",
+     "lib": "ext:@nestjs/core",
+     "line": 6
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/posts/post.entity.ts": {
+   "id": "src/posts/post.entity.ts",
+   "kind": "module",
+   "name": "post.entity.ts",
+   "filePath": "src/posts/post.entity.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2v0f00ah73q6l",
+   "lines": 9,
+   "moduleType": "server"
+  },
+  "src/posts/post.entity.ts#PostEntity": {
+   "id": "src/posts/post.entity.ts#PostEntity",
+   "kind": "function",
+   "name": "PostEntity",
+   "filePath": "src/posts/post.entity.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 9,
+   "hash": "36fhtkvtawmng",
+   "moduleId": "src/posts/post.entity.ts",
+   "exported": true,
+   "exportNames": [
+    "PostEntity"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "Column",
+     "lib": "ext:typeorm",
+     "line": 6
+    },
+    {
+     "name": "ManyToOne",
+     "lib": "ext:typeorm",
+     "line": 8
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/posts/posts.controller.ts": {
+   "id": "src/posts/posts.controller.ts",
+   "kind": "module",
+   "name": "posts.controller.ts",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "39k0otira9ie1",
+   "lines": 16,
+   "moduleType": "server"
+  },
+  "src/posts/posts.controller.ts#PostsController": {
+   "id": "src/posts/posts.controller.ts#PostsController",
+   "kind": "function",
+   "name": "PostsController",
+   "filePath": "src/posts/posts.controller.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 16,
+   "hash": "rw59l160oypd",
+   "moduleId": "src/posts/posts.controller.ts",
+   "exported": true,
+   "exportNames": [
+    "PostsController"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "constructor",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "posts",
+       "type": "PostsService",
+       "written": "PostsService",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "endLine": 6
+    },
+    {
+     "name": "findAll",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "endLine": 8
+    },
+    {
+     "name": "findOne",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 10,
+      "col": 3
+     },
+     "endLine": 10
+    },
+    {
+     "name": "create",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "dto",
+       "type": "{ title: string }",
+       "written": "{ title: string }",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 12,
+      "col": 3
+     },
+     "endLine": 12
+    },
+    {
+     "name": "update",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 15,
+      "col": 3
+     },
+     "endLine": 15
+    }
+   ],
+   "typeRefs": {
+    "PostsService": "src/posts/posts.service.ts#PostsService"
+   },
+   "libraryCalls": [
+    {
+     "name": "Get",
+     "lib": "ext:@nestjs/common",
+     "line": 7
+    },
+    {
+     "name": "Param",
+     "lib": "ext:@nestjs/common",
+     "line": 10
+    },
+    {
+     "name": "Post",
+     "lib": "ext:@nestjs/common",
+     "line": 11
+    },
+    {
+     "name": "Body",
+     "lib": "ext:@nestjs/common",
+     "line": 12
+    },
+    {
+     "name": "UseGuards",
+     "lib": "ext:@nestjs/common",
+     "line": 13
+    },
+    {
+     "name": "Patch",
+     "lib": "ext:@nestjs/common",
+     "line": 14
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/posts/posts.resolver.ts": {
+   "id": "src/posts/posts.resolver.ts",
+   "kind": "module",
+   "name": "posts.resolver.ts",
+   "filePath": "src/posts/posts.resolver.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "oksj63d6jikb",
+   "lines": 13,
+   "moduleType": "server"
+  },
+  "src/posts/posts.resolver.ts#PostsResolver": {
+   "id": "src/posts/posts.resolver.ts#PostsResolver",
+   "kind": "function",
+   "name": "PostsResolver",
+   "filePath": "src/posts/posts.resolver.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 13,
+   "hash": "1w2v2e3v2jd7b",
+   "moduleId": "src/posts/posts.resolver.ts",
+   "exported": true,
+   "exportNames": [
+    "PostsResolver"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "constructor",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "posts",
+       "type": "PostsService",
+       "written": "PostsService",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "endLine": 6
+    },
+    {
+     "name": "posts_",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "endLine": 8
+    },
+    {
+     "name": "createPost",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "title",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 10,
+      "col": 3
+     },
+     "endLine": 10
+    },
+    {
+     "name": "author",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 12,
+      "col": 3
+     },
+     "endLine": 12
+    }
+   ],
+   "typeRefs": {
+    "PostsService": "src/posts/posts.service.ts#PostsService"
+   },
+   "libraryCalls": [
+    {
+     "name": "Query",
+     "lib": "ext:@nestjs/graphql",
+     "line": 7
+    },
+    {
+     "name": "Mutation",
+     "lib": "ext:@nestjs/graphql",
+     "line": 9
+    },
+    {
+     "name": "Args",
+     "lib": "ext:@nestjs/graphql",
+     "line": 10
+    },
+    {
+     "name": "ResolveField",
+     "lib": "ext:@nestjs/graphql",
+     "line": 11
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/posts/posts.service.ts": {
+   "id": "src/posts/posts.service.ts",
+   "kind": "module",
+   "name": "posts.service.ts",
+   "filePath": "src/posts/posts.service.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "mt9jtkf7j26k",
+   "lines": 9,
+   "moduleType": "server"
+  },
+  "src/posts/posts.service.ts#PostsService": {
+   "id": "src/posts/posts.service.ts#PostsService",
+   "kind": "function",
+   "name": "PostsService",
+   "filePath": "src/posts/posts.service.ts",
+   "loc": {
+    "line": 4,
+    "col": 14
+   },
+   "endLine": 9,
+   "hash": "37699afnyywu0",
+   "moduleId": "src/posts/posts.service.ts",
+   "exported": true,
+   "exportNames": [
+    "PostsService"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "list",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 3
+     },
+     "endLine": 5
+    },
+    {
+     "name": "one",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "endLine": 6
+    },
+    {
+     "name": "create",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "dto",
+       "type": "{ title: string }",
+       "written": "{ title: string }",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 7,
+      "col": 3
+     },
+     "endLine": 7
+    },
+    {
+     "name": "rename",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      },
+      {
+       "name": "title",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 8,
+      "col": 3
+     },
+     "endLine": 8
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/posts/posts.store.ts": {
+   "id": "src/posts/posts.store.ts",
+   "kind": "module",
+   "name": "posts.store.ts",
+   "filePath": "src/posts/posts.store.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1np0r4ir4n8ww",
+   "lines": 27,
+   "moduleType": "server"
+  },
+  "src/posts/posts.store.ts#PostsStore": {
+   "id": "src/posts/posts.store.ts#PostsStore",
+   "kind": "function",
+   "name": "PostsStore",
+   "filePath": "src/posts/posts.store.ts",
+   "loc": {
+    "line": 5,
+    "col": 23
+   },
+   "endLine": 7,
+   "hash": "23uhb43f83k9z",
+   "moduleId": "src/posts/posts.store.ts",
+   "exported": true,
+   "exportNames": [
+    "PostsStore"
+   ],
+   "signature": {
+    "params": []
+   },
+   "moduleType": "server"
+  },
+  "src/posts/posts.store.ts#SqlPostsStore": {
+   "id": "src/posts/posts.store.ts#SqlPostsStore",
+   "kind": "function",
+   "name": "SqlPostsStore",
+   "filePath": "src/posts/posts.store.ts",
+   "loc": {
+    "line": 9,
+    "col": 14
+   },
+   "endLine": 27,
+   "hash": "qqgqodzun03l",
+   "moduleId": "src/posts/posts.store.ts",
+   "exported": true,
+   "exportNames": [
+    "SqlPostsStore"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "constructor",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "posts",
+       "type": "Repository<PostEntity>",
+       "written": "Repository<PostEntity>",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 10,
+      "col": 3
+     },
+     "endLine": 10
+    },
+    {
+     "name": "list",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 11,
+      "col": 3
+     },
+     "endLine": 11
+    },
+    {
+     "name": "one",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 12,
+      "col": 3
+     },
+     "endLine": 12
+    },
+    {
+     "name": "create",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "dto",
+       "type": "{ title: string }",
+       "written": "{ title: string }",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 13,
+      "col": 9
+     },
+     "endLine": 13
+    },
+    {
+     "name": "rename",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "id",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      },
+      {
+       "name": "title",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 14,
+      "col": 9
+     },
+     "endLine": 19
+    },
+    {
+     "name": "search",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "q",
+       "type": "string",
+       "written": "string",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 20,
+      "col": 9
+     },
+     "endLine": 25
+    },
+    {
+     "name": "purge",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 26,
+      "col": 3
+     },
+     "endLine": 26
+    }
+   ],
+   "typeRefs": {
+    "Repository": "ext:typeorm",
+    "PostEntity": "src/posts/post.entity.ts#PostEntity"
+   },
+   "libraryCalls": [
+    {
+     "name": "InjectRepository",
+     "lib": "ext:@nestjs/typeorm",
+     "line": 10
+    }
+   ],
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "typeorm",
+     "op": "find",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 11,
+     "col": 30,
+     "reads": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id",
+        "title"
+       ]
+      },
+      {
+       "table": "model:UserEntity",
+       "fields": [
+        "name"
+       ],
+       "relation": "author"
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "created"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "findOne",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 12,
+     "col": 39,
+     "reads": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id",
+        "created",
+        "title",
+        "edits"
+       ],
+       "all": true
+      },
+      {
+       "table": "model:UserEntity",
+       "fields": [
+        "id",
+        "created",
+        "name"
+       ],
+       "relation": "author",
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "save",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 13,
+     "col": 60,
+     "writes": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "title"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "findOneBy",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 15,
+     "col": 35,
+     "reads": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id",
+        "created",
+        "title",
+        "edits"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "save",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 18,
+     "col": 23,
+     "writes": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "title",
+        "edits"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "query",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 21,
+     "col": 27,
+     "reads": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id"
+       ]
+      },
+      {
+       "table": "model:UserEntity",
+       "fields": [
+        "id",
+        "created",
+        "name"
+       ],
+       "relation": "author",
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "title"
+       ]
+      },
+      {
+       "table": "model:UserEntity",
+       "fields": [
+        "name"
+       ],
+       "relation": "author"
+      }
+     ]
+    },
+    {
+     "via": "typeorm",
+     "op": "query",
+     "table": "model:PostEntity",
+     "name": "PostEntity",
+     "line": 26,
+     "col": 31,
+     "writes": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "id",
+        "created",
+        "title",
+        "edits"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "model:PostEntity",
+       "fields": [
+        "edits"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/user.entity.ts": {
+   "id": "src/user.entity.ts",
+   "kind": "module",
+   "name": "user.entity.ts",
+   "filePath": "src/user.entity.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "18389ceq9a9j9",
+   "lines": 9,
+   "moduleType": "server"
+  },
+  "src/user.entity.ts#UserEntity": {
+   "id": "src/user.entity.ts#UserEntity",
+   "kind": "function",
+   "name": "UserEntity",
+   "filePath": "src/user.entity.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 9,
+   "hash": "31hw4xqtd2738",
+   "moduleId": "src/user.entity.ts",
+   "exported": true,
+   "exportNames": [
+    "UserEntity"
+   ],
+   "signature": {
+    "params": []
+   },
+   "libraryCalls": [
+    {
+     "name": "Column",
+     "lib": "ext:typeorm",
+     "line": 6
+    },
+    {
+     "name": "OneToMany",
+     "lib": "ext:typeorm",
+     "line": 8
+    }
+   ],
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/admin.module.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Controller",
+    "Delete",
+    "Module"
+   ]
+  },
+  {
+   "from": "src/admin.module.ts",
+   "to": "src/admin.module.ts#AdminController",
+   "kind": "declares"
+  },
+  {
+   "from": "src/admin.module.ts",
+   "to": "src/admin.module.ts#AdminModule",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "MiddlewareConsumer",
+    "Module",
+    "NestModule",
+    "RequestMethod"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "ext:@nestjs/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "APP_GUARD",
+    "RouterModule"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/admin.module.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AdminModule"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/guards.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AuthGuard",
+    "TraceMiddleware"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/health.controller.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "HealthController"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsController"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/posts/posts.resolver.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsResolver"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/posts/posts.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsService"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/posts/posts.store.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsStore",
+    "SqlPostsStore"
+   ]
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/guards.ts#AuthGuard",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app.module.ts",
+   "to": "src/app.module.ts#AppModule",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app.module.ts#AppModule",
+   "to": "src/guards.ts#TraceMiddleware",
+   "kind": "invokes",
+   "line": 18
+  },
+  {
+   "from": "src/app.module.ts#AppModule",
+   "to": "src/health.controller.ts#HealthController",
+   "kind": "invokes",
+   "line": 18
+  },
+  {
+   "from": "src/base.entity.ts",
+   "to": "ext:typeorm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "CreateDateColumn",
+    "PrimaryGeneratedColumn"
+   ]
+  },
+  {
+   "from": "src/base.entity.ts",
+   "to": "src/base.entity.ts#Base",
+   "kind": "declares"
+  },
+  {
+   "from": "src/base.service.ts",
+   "to": "src/posts/posts.store.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsStore"
+   ]
+  },
+  {
+   "from": "src/base.service.ts",
+   "to": "src/base.service.ts#BaseService",
+   "kind": "declares"
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "CanActivate",
+    "Injectable",
+    "NestInterceptor",
+    "NestMiddleware"
+   ]
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "src/guards.ts#AuthGuard",
+   "kind": "declares"
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "src/guards.ts#OwnerGuard",
+   "kind": "declares"
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "src/guards.ts#LogInterceptor",
+   "kind": "declares"
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "src/guards.ts#TraceMiddleware",
+   "kind": "declares"
+  },
+  {
+   "from": "src/health.controller.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Controller",
+    "Get"
+   ]
+  },
+  {
+   "from": "src/health.controller.ts",
+   "to": "src/health.controller.ts#HealthController",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "ext:@nestjs/core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "NestFactory"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "VersioningType"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/app.module.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "AppModule"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/guards.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "LogInterceptor"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/main.ts#bootstrap",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/main.ts#bootstrap",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.ts#bootstrap",
+   "to": "src/app.module.ts#AppModule",
+   "kind": "invokes",
+   "line": 6
+  },
+  {
+   "from": "src/main.ts#bootstrap",
+   "to": "src/guards.ts#LogInterceptor",
+   "kind": "invokes",
+   "line": 9,
+   "col": 29
+  },
+  {
+   "from": "src/posts/post.entity.ts",
+   "to": "ext:typeorm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Column",
+    "Entity",
+    "ManyToOne"
+   ]
+  },
+  {
+   "from": "src/posts/post.entity.ts",
+   "to": "src/base.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Base"
+   ]
+  },
+  {
+   "from": "src/posts/post.entity.ts",
+   "to": "src/user.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "UserEntity"
+   ]
+  },
+  {
+   "from": "src/posts/post.entity.ts",
+   "to": "src/posts/post.entity.ts#PostEntity",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.controller.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Body",
+    "Controller",
+    "Get",
+    "Param",
+    "Patch",
+    "Post",
+    "UseGuards"
+   ]
+  },
+  {
+   "from": "src/posts/posts.controller.ts",
+   "to": "src/guards.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "OwnerGuard"
+   ]
+  },
+  {
+   "from": "src/posts/posts.controller.ts",
+   "to": "src/posts/posts.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsService"
+   ]
+  },
+  {
+   "from": "src/posts/posts.controller.ts",
+   "to": "src/posts/posts.controller.ts#PostsController",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.controller.ts#PostsController",
+   "to": "src/posts/posts.service.ts#PostsService",
+   "kind": "invokes",
+   "line": 8,
+   "col": 22,
+   "calls": [
+    {
+     "member": "list",
+     "in": "findAll",
+     "line": 8,
+     "col": 22
+    },
+    {
+     "member": "one",
+     "in": "findOne",
+     "line": 10,
+     "col": 45
+    },
+    {
+     "member": "create",
+     "in": "create",
+     "line": 12,
+     "col": 51
+    },
+    {
+     "member": "rename",
+     "in": "update",
+     "line": 15,
+     "col": 44
+    }
+   ]
+  },
+  {
+   "from": "src/posts/posts.controller.ts#PostsController",
+   "to": "src/guards.ts#OwnerGuard",
+   "kind": "invokes",
+   "line": 13
+  },
+  {
+   "from": "src/posts/posts.resolver.ts",
+   "to": "ext:@nestjs/graphql",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Args",
+    "Mutation",
+    "Query",
+    "ResolveField",
+    "Resolver"
+   ]
+  },
+  {
+   "from": "src/posts/posts.resolver.ts",
+   "to": "src/posts/post.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostEntity"
+   ]
+  },
+  {
+   "from": "src/posts/posts.resolver.ts",
+   "to": "src/posts/posts.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostsService"
+   ]
+  },
+  {
+   "from": "src/posts/posts.resolver.ts",
+   "to": "src/posts/posts.resolver.ts#PostsResolver",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.resolver.ts#PostsResolver",
+   "to": "src/posts/post.entity.ts#PostEntity",
+   "kind": "invokes",
+   "line": 7
+  },
+  {
+   "from": "src/posts/posts.resolver.ts#PostsResolver",
+   "to": "src/posts/posts.service.ts#PostsService",
+   "kind": "invokes",
+   "line": 8,
+   "col": 21,
+   "calls": [
+    {
+     "member": "list",
+     "in": "posts_",
+     "line": 8,
+     "col": 21
+    },
+    {
+     "member": "create",
+     "in": "createPost",
+     "line": 10,
+     "col": 53
+    }
+   ]
+  },
+  {
+   "from": "src/posts/posts.service.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Injectable"
+   ]
+  },
+  {
+   "from": "src/posts/posts.service.ts",
+   "to": "src/base.service.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "BaseService"
+   ]
+  },
+  {
+   "from": "src/posts/posts.service.ts",
+   "to": "src/posts/posts.service.ts#PostsService",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.service.ts#PostsService",
+   "to": "src/posts/posts.store.ts#SqlPostsStore",
+   "kind": "invokes",
+   "line": 5,
+   "col": 19,
+   "calls": [
+    {
+     "member": "list",
+     "in": "list",
+     "line": 5,
+     "col": 19
+    },
+    {
+     "member": "one",
+     "in": "one",
+     "line": 6,
+     "col": 28
+    },
+    {
+     "member": "create",
+     "in": "create",
+     "line": 7,
+     "col": 43
+    },
+    {
+     "member": "rename",
+     "in": "rename",
+     "line": 8,
+     "col": 46
+    }
+   ]
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "ext:@nestjs/common",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Injectable"
+   ]
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "ext:@nestjs/typeorm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "InjectRepository"
+   ]
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "ext:typeorm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Repository"
+   ]
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "src/posts/post.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostEntity"
+   ]
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "src/posts/posts.store.ts#PostsStore",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.store.ts",
+   "to": "src/posts/posts.store.ts#SqlPostsStore",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts/posts.store.ts#SqlPostsStore",
+   "to": "src/posts/post.entity.ts#PostEntity",
+   "kind": "invokes",
+   "line": 10
+  },
+  {
+   "from": "src/user.entity.ts",
+   "to": "ext:typeorm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Column",
+    "Entity",
+    "OneToMany"
+   ]
+  },
+  {
+   "from": "src/user.entity.ts",
+   "to": "src/base.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Base"
+   ]
+  },
+  {
+   "from": "src/user.entity.ts",
+   "to": "src/posts/post.entity.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PostEntity"
+   ]
+  },
+  {
+   "from": "src/user.entity.ts",
+   "to": "src/user.entity.ts#UserEntity",
+   "kind": "declares"
+  },
+  {
+   "from": "route:DELETE /api/admin/users/:id",
+   "to": "src/admin.module.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /health",
+   "to": "src/health.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /api/v1/posts",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /api/v1/posts/:id",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:POST /api/v1/posts",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:PATCH /api/v1/posts/:id",
+   "to": "src/posts/posts.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:QUERY allPosts",
+   "to": "src/posts/posts.resolver.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:MUTATION createPost",
+   "to": "src/posts/posts.resolver.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:FIELD PostEntity.author",
+   "to": "src/posts/posts.resolver.ts",
+   "kind": "routeFile"
+  }
+ ]
+}

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.52
+- New: NestJS, and TypeORM's entities as tables (#194)
+  Controllers, GraphQL resolvers, gateways and message handlers show as endpoints, with the guards, pipes and interceptors before them.
+  Calls follow what the container injects, down to the columns a repository reads and writes.
+  The same following works in Angular, for services given with useClass.
+
 ## 0.8.51
 - New: Express, Fastify, Hono and Koa: every endpoint with its calls and database fields (#193)
   Endpoints show with their whole path, their handler and the middlewares before it, across routers and files.

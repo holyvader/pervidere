@@ -142,7 +142,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     const route = endpoint ? snapshot.nodes[endpoint] : undefined;
     if (route) {
       let truncated = false;
-      const rows = runsFor(route).flatMap((x): CallRow[] => {
+      const rows = runsFor(snapshot, route).flatMap((x): CallRow[] => {
         const t = callTree(snapshot, index, x.id, x.member);
         truncated ||= t.truncated;
         const at = snapshot.nodes[x.id];

@@ -35,11 +35,16 @@ export const servedIn = (s: Snapshot | undefined, file: string | undefined): str
 export const onlyServes = (s: Snapshot | undefined): boolean => !!s && indexOf(s).served && !indexOf(s).pages;
 
 /** What runs for an endpoint, in order: its middlewares, then its handler. */
-export function runsFor(n: GraphNode): { id: string; member?: string; role: string }[] {
+const ENTRY = /^(canActivate|use|intercept|transform)$/;
+export function runsFor(s: Snapshot, n: GraphNode): { id: string; member?: string; role: string }[] {
   const files = Object.entries(n.route?.files ?? {});
   const at = (role: string) => Number(role.split(" ")[1] ?? 1);
   return [
-    ...files.filter(([role, id]) => id && role.startsWith("middleware")).sort(([a], [b]) => at(a) - at(b)).map(([role, id]) => ({ id: id!, role })),
+    ...files.filter(([role, id]) => id && role.startsWith("middleware")).sort(([a], [b]) => at(a) - at(b)).map(([role, id]) => {
+      // (a guard, a pipe, an interceptor: a class, the one method of it that runs)
+      const entry = n.route!.router === "nestjs" ? s.nodes[id!]?.functions?.find((f) => ENTRY.test(f.name))?.name : undefined;
+      return { id: id!, role, ...(entry ? { member: entry } : {}) };
+    }),
     ...files.filter(([role, id]) => id && role === "route").map(([role, id]) => ({ id: id!, role, ...(n.route!.member ? { member: n.route!.member } : {}) })),
   ];
 }

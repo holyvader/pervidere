@@ -133,7 +133,7 @@ export function callWords(c: DbCall): string {
       })
       .filter((x) => x && !x.endsWith(": "))
       .join(" + ");
-  const deletes = /^delete/.test(c.op);
+  const deletes = /^(delete|remove|soft|clear|nativeDelete|destroy|findOneAndDelete|findByIdAndDelete)/.test(c.op);
   const read = deletes ? "" : list(c.reads, c.table);
   const write = deletes ? "" : list(c.writes, c.table);
   const where = list(c.filters, c.table);

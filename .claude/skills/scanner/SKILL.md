@@ -313,3 +313,8 @@ through relations (`author.name`). A new library of that kind adds its decorator
 Electron (`frameworks/electron`): a channel is an `api` route (`INVOKE`, `SEND`, `EVENT`), and a send on it is an `invokes` edge to
 its handler. What `exposeInMainWorld` gives the page is a declaration per function (`api.files.save`), which the page's
 `window.api.files.save()` calls.
+
+tRPC (`frameworks/trpc`): a procedure is an `api` route by its path (`QUERY posts.list`); the client's calls (`apiCalls` via `trpc`)
+point there. Solid (`frameworks/solid`) uses the React component model with its control flow read as conditions (`react/jsx.ts`),
+Solid Router through `code-routes`, SolidStart's files in its own adapter.
+A handler taken out of its place by a `prepare` hook is no longer under `program`: a pass over the whole file walks `moved` too.

@@ -221,6 +221,8 @@ export interface FileExtract {
   template?: TemplateExtract;
   /** What a container puts in place of a class (`ref`) or a token: `{ provide, useClass }`. */
   provides?: { ref?: string; token?: string; use: string }[];
+  /** tRPC: routers and procedures by the constant's name (frameworks/trpc). */
+  trpc?: Record<string, TrpcItem>;
   /** Electron: channels answered and sent on, and the API given to the page (frameworks/electron). */
   ipc?: IpcExtract;
   /** NestJS: lists of controllers by name. */
@@ -232,7 +234,7 @@ export interface FileExtract {
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
   codeRoutes?: {
     /** Where a router is handed its routes. `in`: the declaration whose JSX or hook holds them (`<Routes>` in App; "": the file's own code); none: a router object. */
-    used: { router: "react-router" | "wouter" | "angular" | "vue-router"; in?: string; routes: CodeRouteItem[] }[];
+    used: { router: "react-router" | "wouter" | "angular" | "vue-router" | "solid-router"; in?: string; routes: CodeRouteItem[] }[];
     /** Module-level constants that look like lists of routes, by name (`default`: the default export): used only where a router names them. */
     lists?: Record<string, CodeRouteItem[]>;
   };
@@ -448,6 +450,13 @@ export interface CodeRef {
   /** A list by that name, spread out. */
   all?: true;
 }
+
+/** Something in a tRPC router: a procedure that answers, another router, one by its name; or a procedure others are built on. */
+export type TrpcItem =
+  | { kind: "QUERY" | "MUTATION" | "SUBSCRIPTION"; handler?: CodeRef; base?: CodeRef; uses?: CodeRef[]; line: number; col: number }
+  | { items: Record<string, TrpcItem>; spread?: TrpcItem[] }
+  | { ref: CodeRef }
+  | { procedure: true; base?: CodeRef; uses?: CodeRef[] };
 
 /** What a file says between Electron's processes. `INVOKE`, `SEND`: to the main process; `EVENT`: to a window. */
 export interface IpcExtract {

@@ -202,8 +202,13 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     return [];
   };
 
+  /** Functions taken out of their place (a route's handler): no longer under `program`. */
+  const moved: N[] = [];
   readCommonJs(program, src.text);
-  for (const h of EXTRACT_HOOKS) h.prepare?.(program, out, tools, (c) => candidates.push(c));
+  for (const h of EXTRACT_HOOKS) h.prepare?.(program, out, tools, (c) => {
+    candidates.push(c);
+    moved.push(c.fn);
+  });
   for (const stmt of program.body) {
     switch (stmt.type) {
       case "ImportDeclaration": {
@@ -453,7 +458,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   }
 
   // ---- dynamic / lazy imports (anywhere in the file) --------------------------------------
-  walk(program, (n, anc) => {
+  for (const root of [program, ...moved]) walk(root, (n, anc) => {
     if (n.type !== "ImportExpression") return;
     const srcNode = n.source;
     if (srcNode?.type !== "Literal" || typeof srcNode.value !== "string") return;
@@ -474,7 +479,16 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
       if (isFunction(a) && !(anc[i - 1]?.type === "CallExpression")) break;
     }
-    addImport(srcNode.value, type, bindTo ? [{ imported: "default", local: bindTo }] : []);
+    // `const { getHandler } = await import("./get")`, `const mod = await import("./get")`
+    const names: ImportName[] = bindTo ? [{ imported: "default", local: bindTo }] : [];
+    const holder = anc.at(-1)?.type === "AwaitExpression" ? anc.at(-2) : undefined;
+    if (holder?.type === "VariableDeclarator") {
+      if (holder.id?.type === "Identifier") names.push({ imported: "*", local: holder.id.name });
+      else if (holder.id?.type === "ObjectPattern") for (const p of holder.id.properties) if (p.type === "Property" && p.value?.type === "Identifier") names.push({ imported: memberName(p.key) ?? p.value.name, local: p.value.name });
+    }
+    // (a name that means two things in the file is neither's)
+    const known = new Set([...out.imports.flatMap((i) => i.names.map((x) => x.local)), ...candidates.map((c) => c.local)]);
+    addImport(srcNode.value, type, names.filter((x) => x.local === bindTo || !known.has(x.local)));
     return false;
   });
 

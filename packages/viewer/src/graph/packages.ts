@@ -2,7 +2,7 @@ import type { GraphNode } from "@pervidere/schema";
 import { isChangedAsset } from "../lib/diff.ts";
 
 /** Libraries hidden until the user opts in. */
-export const DEFAULT_EXCLUDED = ["react", "react-dom"];
+export const DEFAULT_EXCLUDED = ["react", "react-dom", "vue", "svelte", "solid-js"];
 
 /** Package a bare specifier belongs to: `@scope/pkg/x` → `@scope/pkg`, `next/link` → `next`, `node:fs` → `node`. */
 export function packageOf(specifier: string): string {

@@ -19,7 +19,12 @@ export class JsxAnalyzer {
   /** The component's own props while its body is read: their local names (`{ header: top }` → top), and the props object's name (`props`, `this.props`). */
   private own: { locals: Map<string, string>; obj?: string } = { locals: new Map() };
 
-  constructor(private src: SourceText) {}
+  /** Solid's own elements are conditions here (`<Show when>`, `<For each>`). */
+  private solid: boolean;
+
+  constructor(private src: SourceText) {
+    this.solid = /<(?:Show|Match)\s[^>]*?\bwhen=|<(?:For|Index)\s[^>]*?\beach=/.test(src.text);
+  }
 
   analyzeFunction(fn: N, propsObj?: string): { tree: RawJsxNode[]; renders: RawRef[] } {
     const tree: RawJsxNode[] = [];
@@ -198,6 +203,7 @@ export class JsxAnalyzer {
     if (!e) return;
     switch (e.type) {
       case "JSXElement":
+        if (this.solid && this.flow(e, conds, out, vars, depth)) return;
         out.push(this.element(e, conds, vars, depth));
         return;
       case "JSXFragment": {
@@ -287,6 +293,29 @@ export class JsxAnalyzer {
     }
   }
 
+  /** Solid's control flow: what `<Show>`, `<For>`, `<Index>`, `<Switch>` and `<Match>` hold, with its condition; they aren't elements themselves. */
+  private flow(el: N, conds: Condition[], out: RawJsxNode[], vars: Vars, depth: number): boolean {
+    const opening = el.openingElement;
+    const tag = this.tagName(opening.name);
+    if (!/^(Show|For|Index|Switch|Match)$/.test(tag)) return false;
+    const attr = (name: string) => {
+      const v = opening.attributes.find((a: N) => a.type === "JSXAttribute" && a.name?.name === name)?.value;
+      return v?.type === "JSXExpressionContainer" ? unwrap(v.expression) : v;
+    };
+    const at = this.src.loc(el.start);
+    const [when, each, fallback] = [attr("when"), attr("each"), attr("fallback")];
+    if (tag === "Switch" && !(el.children ?? []).some((c: N) => /^(Match|For|Show)$/.test(c.type === "JSXElement" ? this.tagName(c.openingElement.name) : ""))) return false;
+    if (tag !== "Switch" && !when && !each) return false;
+    const inside: Condition[] = tag === "Switch" ? conds : [...conds, each ? { kind: "map", expr: this.src.slice(each, 120), at } : { kind: "if", expr: this.src.slice(when), at, side: 0 }];
+    for (const c of el.children ?? []) {
+      const x = c.type === "JSXExpressionContainer" ? unwrap(c.expression) : c;
+      if (isFunction(x)) this.visitFnBody(x, inside, out, vars, depth);
+      else if (x?.type !== "JSXText" && x?.type !== "JSXEmptyExpression") this.visitExpr(x, inside, out, vars, depth);
+    }
+    if (fallback) this.visitExpr(fallback, [...conds, tag === "Switch" ? { kind: "switch-case", expr: "default", at } : { kind: "if", expr: each ? `!(${this.src.slice(each, 120)}).length` : `!(${this.src.slice(when)})`, at, side: 1 }], out, vars, depth);
+    return true;
+  }
+
   private element(el: N, conds: Condition[], vars: Vars, depth: number): RawJsxNode {
     const opening = el.openingElement;
     const tag = this.tagName(opening.name);
@@ -296,6 +325,9 @@ export class JsxAnalyzer {
     if (!native) {
       const dot = tag.indexOf(".");
       ref = dot === -1 ? { local: tag } : { local: tag.slice(0, dot), member: tag.slice(dot + 1) };
+      // Solid's `<Dynamic component={Card}>`: Card
+      const shown = tag === "Dynamic" ? unwrap(opening.attributes.find((a: N) => a.type === "JSXAttribute" && a.name?.name === "component")?.value?.expression) : undefined;
+      if (shown?.type === "Identifier" && /^[A-Z]/.test(shown.name)) ref = { local: shown.name };
     }
 
     const props: JsxProp[] = [];

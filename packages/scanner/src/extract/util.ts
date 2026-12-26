@@ -162,7 +162,7 @@ export function runsOnEvent(anc: N[], body: N, self?: N, loads: ReadonlySet<stri
     if (p.type === "MethodDefinition") return (p.kind === "get" || /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps|ng(OnInit|OnChanges|DoCheck|After\w+)|beforeCreate|created|beforeMount|mounted|setup|serverPrefetch|asyncData)$/.test(memberName(p.key) ?? "")) ? "load" : "event";
     if (p.type === "JSXExpressionContainer") {
       const attr = anc[k - 1];
-      return attr?.type === "JSXAttribute" && EVENT_PROP.test(attr.name?.name ?? "") ? "event" : "load";
+      return attr?.type === "JSXAttribute" && (EVENT_PROP.test(attr.name?.name ?? "") || (attr.name?.type === "JSXNamespacedName" && /^on(capture)?$/.test(attr.name.namespace?.name ?? ""))) ? "event" : "load";
     }
     let call: N | undefined;
     if (p.type === "CallExpression" && p.arguments?.includes(arg)) call = p;

@@ -1,0 +1,739 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "trpc",
+   "name": "tRPC"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/client.ts": {
+   "id": "app/client.ts",
+   "kind": "module",
+   "name": "client.ts",
+   "filePath": "app/client.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2rvbban0qk6aj",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "app/Posts.tsx": {
+   "id": "app/Posts.tsx",
+   "kind": "module",
+   "name": "Posts.tsx",
+   "filePath": "app/Posts.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2d6mu3ym847eo",
+   "lines": 6,
+   "moduleType": "client"
+  },
+  "app/Posts.tsx#Posts": {
+   "id": "app/Posts.tsx#Posts",
+   "kind": "component",
+   "name": "Posts",
+   "filePath": "app/Posts.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 6,
+   "hash": "l2d4xaj8675n",
+   "moduleId": "app/Posts.tsx",
+   "exported": true,
+   "exportNames": [
+    "Posts"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "tlgnto5132lh"
+   },
+   "apiCalls": [
+    {
+     "via": "trpc",
+     "method": "QUERY",
+     "path": "posts.list",
+     "client": "trpc",
+     "line": 3
+    },
+    {
+     "via": "trpc",
+     "method": "MUTATION",
+     "path": "posts.admin.remove",
+     "client": "trpc",
+     "line": 4
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "onClick",
+       "value": "() => remove.mutate(\"1\")"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 10
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "ext:@trpc/react-query": {
+   "id": "ext:@trpc/react-query",
+   "kind": "external",
+   "name": "@trpc/react-query",
+   "filePath": "@trpc/react-query"
+  },
+  "ext:@trpc/server": {
+   "id": "ext:@trpc/server",
+   "kind": "external",
+   "name": "@trpc/server",
+   "filePath": "@trpc/server"
+  },
+  "route:MUTATION posts.admin.remove": {
+   "id": "route:MUTATION posts.admin.remove",
+   "kind": "route",
+   "name": "MUTATION posts.admin.remove",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 9,
+    "col": 46
+   },
+   "route": {
+    "router": "trpc",
+    "url": "posts.admin.remove",
+    "segment": "remove",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "server/posts.ts#MUTATION remove",
+     "middleware": "server/trpc.ts#publicProcedure middleware",
+     "middleware 2": "server/trpc.ts#isUser"
+    },
+    "methods": [
+     "MUTATION"
+    ]
+   }
+  },
+  "route:QUERY ping": {
+   "id": "route:QUERY ping",
+   "kind": "route",
+   "name": "QUERY ping",
+   "filePath": "server/ping.ts",
+   "loc": {
+    "line": 2,
+    "col": 37
+   },
+   "route": {
+    "router": "trpc",
+    "url": "ping",
+    "segment": "ping",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "server/ping.ts#QUERY ping",
+     "middleware": "server/trpc.ts#publicProcedure middleware"
+    },
+    "methods": [
+     "QUERY"
+    ]
+   }
+  },
+  "route:QUERY posts.byId": {
+   "id": "route:QUERY posts.byId",
+   "kind": "route",
+   "name": "QUERY posts.byId",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 8,
+    "col": 39
+   },
+   "route": {
+    "router": "trpc",
+    "url": "posts.byId",
+    "segment": "byId",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "server/byId.ts#byId",
+     "middleware": "server/trpc.ts#publicProcedure middleware"
+    },
+    "methods": [
+     "QUERY"
+    ]
+   }
+  },
+  "route:QUERY posts.list": {
+   "id": "route:QUERY posts.list",
+   "kind": "route",
+   "name": "QUERY posts.list",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 4,
+    "col": 25
+   },
+   "route": {
+    "router": "trpc",
+    "url": "posts.list",
+    "segment": "list",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "server/posts.ts#QUERY list",
+     "middleware": "server/trpc.ts#publicProcedure middleware"
+    },
+    "methods": [
+     "QUERY"
+    ]
+   }
+  },
+  "server/byId.ts": {
+   "id": "server/byId.ts",
+   "kind": "module",
+   "name": "byId.ts",
+   "filePath": "server/byId.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1neujuk6v3am",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "server/byId.ts#byId": {
+   "id": "server/byId.ts#byId",
+   "kind": "function",
+   "name": "byId",
+   "filePath": "server/byId.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "7wu7mtqqphcu",
+   "moduleId": "server/byId.ts",
+   "exported": true,
+   "exportNames": [
+    "byId"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "25c49j4352nop"
+   },
+   "moduleType": "server"
+  },
+  "server/list.ts": {
+   "id": "server/list.ts",
+   "kind": "module",
+   "name": "list.ts",
+   "filePath": "server/list.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "39c718s4bm9fs",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "server/list.ts#listPosts": {
+   "id": "server/list.ts#listPosts",
+   "kind": "function",
+   "name": "listPosts",
+   "filePath": "server/list.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "2ski4gk63yz14",
+   "moduleId": "server/list.ts",
+   "exported": true,
+   "exportNames": [
+    "listPosts"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2ncgejs441sy3"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://db.example.com/posts",
+     "line": 1
+    }
+   ],
+   "moduleType": "server"
+  },
+  "server/ping.ts": {
+   "id": "server/ping.ts",
+   "kind": "module",
+   "name": "ping.ts",
+   "filePath": "server/ping.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2w5dcfs1avxa1",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "server/ping.ts#QUERY ping": {
+   "id": "server/ping.ts#QUERY ping",
+   "kind": "function",
+   "name": "QUERY ping",
+   "filePath": "server/ping.ts",
+   "loc": {
+    "line": 2,
+    "col": 43
+   },
+   "endLine": 2,
+   "hash": "2fk9nmaa8nrfr",
+   "moduleId": "server/ping.ts",
+   "exported": false,
+   "signature": {
+    "params": [],
+    "returnHash": "lunsvo8p25wf"
+   },
+   "moduleType": "server"
+  },
+  "server/posts.ts": {
+   "id": "server/posts.ts",
+   "kind": "module",
+   "name": "posts.ts",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3v8rddxc1rvos",
+   "lines": 10,
+   "moduleType": "server"
+  },
+  "server/posts.ts#MUTATION remove": {
+   "id": "server/posts.ts#MUTATION remove",
+   "kind": "function",
+   "name": "MUTATION remove",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 9,
+    "col": 55
+   },
+   "endLine": 9,
+   "hash": "ttg460rmnzg6",
+   "moduleId": "server/posts.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "{ input }",
+      "optional": false
+     }
+    ],
+    "returnHash": "au8u29r0bwp9"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "DELETE",
+     "path": "https://db.example.com/{input}",
+     "line": 9
+    }
+   ],
+   "moduleType": "server"
+  },
+  "server/posts.ts#QUERY list": {
+   "id": "server/posts.ts#QUERY list",
+   "kind": "function",
+   "name": "QUERY list",
+   "filePath": "server/posts.ts",
+   "loc": {
+    "line": 4,
+    "col": 31
+   },
+   "endLine": 7,
+   "hash": "2cfxx2j1r8ixi",
+   "moduleId": "server/posts.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "2vkoog3m40xgy"
+   },
+   "moduleType": "server"
+  },
+  "server/root.ts": {
+   "id": "server/root.ts",
+   "kind": "module",
+   "name": "root.ts",
+   "filePath": "server/root.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "gwpscx49ejcn",
+   "lines": 6,
+   "moduleType": "server"
+  },
+  "server/root.ts#AppRouter": {
+   "id": "server/root.ts#AppRouter",
+   "kind": "type",
+   "name": "AppRouter",
+   "filePath": "server/root.ts",
+   "loc": {
+    "line": 6,
+    "col": 13
+   },
+   "endLine": 6,
+   "hash": "3kdqmn2al8s3r",
+   "moduleId": "server/root.ts",
+   "exported": true,
+   "exportNames": [
+    "AppRouter"
+   ],
+   "typeText": "type AppRouter = typeof appRouter;",
+   "typeKind": "type",
+   "moduleType": "server"
+  },
+  "server/trpc.ts": {
+   "id": "server/trpc.ts",
+   "kind": "module",
+   "name": "trpc.ts",
+   "filePath": "server/trpc.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "rjc6y31mt3sz",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "server/trpc.ts#isUser": {
+   "id": "server/trpc.ts#isUser",
+   "kind": "function",
+   "name": "isUser",
+   "filePath": "server/trpc.ts",
+   "loc": {
+    "line": 7,
+    "col": 16
+   },
+   "endLine": 7,
+   "hash": "1ugmui7d6nexk",
+   "moduleId": "server/trpc.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "{ next }",
+      "optional": false
+     }
+    ],
+    "returnHash": "8jrp170xnnc4"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "https://id.example.com/me",
+     "line": 7
+    }
+   ],
+   "moduleType": "server"
+  },
+  "server/trpc.ts#publicProcedure middleware": {
+   "id": "server/trpc.ts#publicProcedure middleware",
+   "kind": "function",
+   "name": "publicProcedure middleware",
+   "filePath": "server/trpc.ts",
+   "loc": {
+    "line": 5,
+    "col": 48
+   },
+   "endLine": 5,
+   "hash": "3qrmqywbq05fh",
+   "moduleId": "server/trpc.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "{ next }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2ayp4a2qc40p7"
+   },
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "app/Posts.tsx",
+   "to": "app/client.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "trpc"
+   ]
+  },
+  {
+   "from": "app/Posts.tsx",
+   "to": "app/Posts.tsx#Posts",
+   "kind": "declares"
+  },
+  {
+   "from": "app/client.ts",
+   "to": "ext:@trpc/react-query",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createTRPCReact"
+   ]
+  },
+  {
+   "from": "app/client.ts",
+   "to": "server/root.ts",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "AppRouter"
+   ]
+  },
+  {
+   "from": "server/byId.ts",
+   "to": "server/byId.ts#byId",
+   "kind": "declares"
+  },
+  {
+   "from": "server/list.ts",
+   "to": "server/list.ts#listPosts",
+   "kind": "declares"
+  },
+  {
+   "from": "server/ping.ts",
+   "to": "server/trpc.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "publicProcedure"
+   ]
+  },
+  {
+   "from": "server/ping.ts",
+   "to": "server/trpc.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/ping.ts",
+   "to": "server/ping.ts#QUERY ping",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/ping.ts",
+   "to": "server/ping.ts#QUERY ping",
+   "kind": "declares"
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/trpc.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "protectedProcedure",
+    "publicProcedure",
+    "router"
+   ]
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/byId.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "byId"
+   ]
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/list.ts",
+   "kind": "imports",
+   "importType": "dynamic",
+   "specifiers": [
+    "listPosts"
+   ]
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/trpc.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/posts.ts#QUERY list",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/byId.ts#byId",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/posts.ts#MUTATION remove",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/posts.ts#QUERY list",
+   "kind": "declares"
+  },
+  {
+   "from": "server/posts.ts#QUERY list",
+   "to": "server/list.ts#listPosts",
+   "kind": "invokes",
+   "line": 5
+  },
+  {
+   "from": "server/posts.ts",
+   "to": "server/posts.ts#MUTATION remove",
+   "kind": "declares"
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/trpc.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "mergeRouters",
+    "router"
+   ]
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/ping.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "ping"
+   ]
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/posts.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "postsRouter"
+   ]
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/trpc.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/ping.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/posts.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/root.ts",
+   "to": "server/root.ts#AppRouter",
+   "kind": "declares"
+  },
+  {
+   "from": "server/trpc.ts",
+   "to": "ext:@trpc/server",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "initTRPC"
+   ]
+  },
+  {
+   "from": "server/trpc.ts",
+   "to": "server/trpc.ts#publicProcedure middleware",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/trpc.ts",
+   "to": "server/trpc.ts#isUser",
+   "kind": "invokes"
+  },
+  {
+   "from": "server/trpc.ts",
+   "to": "server/trpc.ts#publicProcedure middleware",
+   "kind": "declares"
+  },
+  {
+   "from": "server/trpc.ts",
+   "to": "server/trpc.ts#isUser",
+   "kind": "declares"
+  },
+  {
+   "from": "route:QUERY ping",
+   "to": "server/ping.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:QUERY posts.list",
+   "to": "server/posts.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:QUERY posts.byId",
+   "to": "server/byId.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:MUTATION posts.admin.remove",
+   "to": "server/posts.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "app/Posts.tsx#Posts",
+   "to": "route:QUERY posts.list",
+   "kind": "fetches",
+   "href": "posts.list",
+   "via": "fetch"
+  },
+  {
+   "from": "app/Posts.tsx#Posts",
+   "to": "route:MUTATION posts.admin.remove",
+   "kind": "fetches",
+   "href": "posts.admin.remove",
+   "via": "fetch"
+  }
+ ]
+}

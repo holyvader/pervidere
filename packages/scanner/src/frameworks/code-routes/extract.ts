@@ -46,7 +46,8 @@ export const codeRoutesExtract: ExtractHooks = {
   },
 };
 
-type Router = "react-router" | "wouter" | "angular" | "vue-router";
+type Router = "react-router" | "wouter" | "angular" | "vue-router" | "solid-router";
+const SOLID_MODULE = /^(@solidjs\/router|solid-app-router)$/;
 const VUE_MODULE = /^vue-router(\/|$)/;
 const ANGULAR_MODULE = /^@angular\/router$/;
 const ROUTER_MODULE = /^react-router(-dom)?(\/|$)/;
@@ -60,6 +61,7 @@ function routerOf(out: FileExtract): Router | undefined {
     if (WOUTER_MODULE.test(i.specifier)) return "wouter";
     if (ANGULAR_MODULE.test(i.specifier)) return "angular";
     if (VUE_MODULE.test(i.specifier)) return "vue-router";
+    if (SOLID_MODULE.test(i.specifier)) return "solid-router";
   }
   return undefined;
 }
@@ -149,6 +151,12 @@ class RouteReader {
     return containsJsx(x) ? this.chain(x) : [];
   }
 
+  /** Solid's `lazy(() => import("./Users"))`, written where the component goes. */
+  private lazyCall(e: N): CodeRoute["lazy"] {
+    const x = unwrap(e);
+    return this.router === "solid-router" && x?.type === "CallExpression" && nameIn(x.callee) === "lazy" ? this.lazy(x.arguments[0]) : undefined;
+  }
+
   private lazy(e: N): CodeRoute["lazy"] {
     let specifier: string | undefined;
     let name: string | undefined;
@@ -194,7 +202,7 @@ class RouteReader {
           // Vue: `component: () => import("./Users.vue")`, or a constant that is one
           const fn = unwrap(v);
           const later = isFunction(fn) ? fn : fn?.type === "Identifier" ? this.later.get(fn.name) : undefined;
-          const lazy = later && this.lazy(later);
+          const lazy = (later && this.lazy(later)) || this.lazyCall(fn);
           if (lazy) r.lazy = lazy;
           else r.chain = this.component(v);
           break;
@@ -257,12 +265,15 @@ class RouteReader {
         case "HydrateFallback":
           r.loading = refOf(v);
           break;
+        case "preload":
+        case "load":
         case "loader":
         case "action": {
+          if (/^(pre)?load$/.test(memberName(p.key)!) && this.router !== "solid-router") break;
           // `loader: usersLoader`, `loader: usersLoader(queryClient)`
           const y = unwrap(v);
           const ref = refOf(y?.type === "CallExpression" ? y.callee : y);
-          if (ref) r[memberName(p.key) as "loader" | "action"] = ref;
+          if (ref) r[memberName(p.key) === "action" ? "action" : "loader"] = ref;
           break;
         }
         case "children":
@@ -321,11 +332,12 @@ class RouteReader {
     // (v5: without `exact` it holds every path below its own)
     if (first && this.router === "react-router" && !attrOf(open, "exact")) r.open = true;
     const kids = kidsOf(x);
-    const nested = (this.router === "react-router" && !first) || attrOf(open, "nest") ? kids.flatMap((k) => this.jsx(k, first)) : [];
+    const nested = ((this.router === "react-router" || this.router === "solid-router") && !first) || attrOf(open, "nest") ? kids.flatMap((k) => this.jsx(k, first)) : [];
     const element = attr("element");
     const component = attr("component") ?? attr("Component");
     const render = attr("render");
     if (element) r.chain = this.chain(element);
+    else if (component && this.lazyCall(component)) r.lazy = this.lazyCall(component);
     else if (component) r.chain = this.component(component);
     else if (render) r.chain = this.chain(render);
     else if (!nested.length) {
@@ -343,6 +355,7 @@ class RouteReader {
       const ref = refOf(attr(k));
       if (ref) r[k] = ref;
     }
+    if (this.router === "solid-router") r.loader = refOf(attr("preload") ?? attr("load"));
     const path = attr("path");
     const y = unwrap(path);
     // v5: `path={["/a", "/b"]}` is a route each
@@ -414,7 +427,7 @@ function routersIn(program: N, reader: RouteReader, lists: Record<string, CodeRo
       walk(node, (n, anc) => {
         if (n.type === "VariableDeclarator" && n.id?.type === "Identifier" && n.init && anc.length && listLike(n.init)) local.set(n.id.name, n.init);
         // `createRouter({ routes })`, `new VueRouter({ routes })`
-        if (reader.router === "vue-router" && ((n.type === "CallExpression" && nameIn(n.callee) === "createRouter") || (n.type === "NewExpression" && /Router$/.test(nameIn(n.callee) ?? "")))) {
+        if (/^(vue|solid)-router$/.test(reader.router) && ((n.type === "CallExpression" && nameIn(n.callee) === "createRouter") || (n.type === "NewExpression" && /Router$/.test(nameIn(n.callee) ?? "")))) {
           const routes = unwrap(n.arguments?.[0])?.properties?.find((p: N) => memberName(p.key) === "routes")?.value;
           if (routes) add(reader.list(routes), false);
           return false;
@@ -438,6 +451,18 @@ function routersIn(program: N, reader: RouteReader, lists: Record<string, CodeRo
         if (n.type !== "JSXElement") return;
         const tag = tagOf(n);
         const tagName = tag?.member ?? tag?.local;
+        // Solid's `<Router root={App}>`: its routes, inside what's around them all
+        if (reader.router === "solid-router" && /^(Hash|Memory|Static)?Router$/.test(tagName ?? "")) {
+          const given = valueOf(attrOf(n.openingElement, "routes"));
+          const found = [...(given ? reader.list(given) : []), ...kidsOf(n).flatMap((k) => (k.type === "JSXExpressionContainer" && /^(Identifier|ArrayExpression)$/.test(unwrap(k.expression)?.type) ? reader.list(k.expression) : reader.jsx(k, false)))];
+          const root = valueOf(attrOf(n.openingElement, "root"));
+          const chain = root ? reader.component(root) : [];
+          if (!found.length) return;
+          const l = reader.src.loc(n.start);
+          add(chain.length ? [{ line: l.line, col: l.col, chain, children: found }] : found, false);
+          return false;
+        }
+        if (reader.router === "solid-router" && tagName !== "Routes") return;
         if (tagName === "Routes" || tagName === "Switch") {
           // (a UI library's `<Switch />` holds no routes)
           const found = kidsOf(n).flatMap((k) => reader.jsx(k, tagName === "Switch"));

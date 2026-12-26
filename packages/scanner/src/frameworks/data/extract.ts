@@ -302,7 +302,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
         return;
       }
       // tRPC: trpc.user.byId.useQuery() / .query() / .mutate()
-      if (client && /^(trpc|api)$/.test(client) && segs.length && /^(useQuery|useSuspenseQuery|useInfiniteQuery|useMutation|query|mutate|mutateAsync|fetch|prefetch)$/.test(name) && !segs.some((s) => s.startsWith("$"))) {
+      if (client && /^(trpc|api)$/.test(client) && segs.length && /^(useQuery|useSuspenseQuery|useInfiniteQuery|useMutation|useSuspenseInfiniteQuery|queryOptions|infiniteQueryOptions|mutationOptions|query|mutate|mutateAsync|fetch|prefetch)$/.test(name) && !segs.some((s) => s.startsWith("$"))) {
         if (client === "trpc" || segs.length >= 2) {
           addCall({ via: "trpc", method: /mutat/i.test(name) ? "MUTATION" : "QUERY", path: segs.join("."), client, line: lineOf(n) });
           return;

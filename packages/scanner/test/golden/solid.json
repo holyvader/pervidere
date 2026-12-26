@@ -1,0 +1,1216 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "solid",
+ "frameworks": [
+  {
+   "id": "solid",
+   "name": "Solid"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@solidjs/router": {
+   "id": "ext:@solidjs/router",
+   "kind": "external",
+   "name": "@solidjs/router",
+   "filePath": "@solidjs/router"
+  },
+  "ext:solid-js": {
+   "id": "ext:solid-js",
+   "kind": "external",
+   "name": "solid-js",
+   "filePath": "solid-js"
+  },
+  "ext:solid-js/web": {
+   "id": "ext:solid-js/web",
+   "kind": "external",
+   "name": "solid-js/web",
+   "filePath": "solid-js/web"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 10,
+    "col": 5
+   },
+   "route": {
+    "router": "solid-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/About.tsx#About"
+    },
+    "parent": "route:/ (Shell)"
+   }
+  },
+  "route:/ (Shell)": {
+   "id": "route:/ (Shell)",
+   "kind": "route",
+   "name": "/ (Shell)",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 9,
+    "col": 3
+   },
+   "route": {
+    "router": "solid-router",
+    "url": "/",
+    "segment": "Shell",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/Shell.tsx#Shell"
+    }
+   }
+  },
+  "route:/users": {
+   "id": "route:/users",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 11,
+    "col": 5
+   },
+   "route": {
+    "router": "solid-router",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {},
+    "parent": "route:/ (Shell)"
+   }
+  },
+  "route:/users src/index.tsx": {
+   "id": "route:/users src/index.tsx",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 12,
+    "col": 7
+   },
+   "route": {
+    "router": "solid-router",
+    "url": "/users",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/Users.tsx#Users",
+     "loader": "src/api.ts#loadUsers"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "route:/users/:id": {
+   "id": "route:/users/:id",
+   "kind": "route",
+   "name": "/users/:id",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 13,
+    "col": 7
+   },
+   "route": {
+    "router": "solid-router",
+    "url": "/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/User.tsx#User"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "src/About.tsx": {
+   "id": "src/About.tsx",
+   "kind": "module",
+   "name": "About.tsx",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3etptyneywp48",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/About.tsx#About": {
+   "id": "src/About.tsx#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "3awhs4nmkqz38",
+   "moduleId": "src/About.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "n6zlslm4yjys"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/api.ts": {
+   "id": "src/api.ts",
+   "kind": "module",
+   "name": "api.ts",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "7sufnvilrdz6",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/api.ts#drop": {
+   "id": "src/api.ts#drop",
+   "kind": "function",
+   "name": "drop",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "36ec3cx1kn3zk",
+   "moduleId": "src/api.ts",
+   "exported": true,
+   "exportNames": [
+    "drop"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "optional": false
+     }
+    ],
+    "returnHash": "2yr4a7hbb3t65"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "DELETE",
+     "path": "/api/users/{id}",
+     "line": 2
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/users/[…]"
+    }
+   ]
+  },
+  "src/api.ts#loadUsers": {
+   "id": "src/api.ts#loadUsers",
+   "kind": "function",
+   "name": "loadUsers",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "3f7w45thlidb7",
+   "moduleId": "src/api.ts",
+   "exported": true,
+   "exportNames": [
+    "loadUsers"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "13crcz7ycb6px"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/users",
+     "line": 1
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/users"
+    }
+   ]
+  },
+  "src/index.tsx": {
+   "id": "src/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "src/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3sgrrfgmo5vo0",
+   "lines": 16,
+   "renderTree": [
+    {
+     "tag": "Router",
+     "native": false,
+     "targetId": "ext:@solidjs/router",
+     "props": [
+      {
+       "name": "root",
+       "value": "Shell"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 9,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:@solidjs/router",
+       "props": [
+        {
+         "name": "path",
+         "value": "\"/\""
+        },
+        {
+         "name": "component",
+         "value": "About"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 10,
+        "col": 5
+       },
+       "children": []
+      },
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:@solidjs/router",
+       "props": [
+        {
+         "name": "path",
+         "value": "\"/users\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 11,
+        "col": 5
+       },
+       "children": [
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:@solidjs/router",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/\""
+          },
+          {
+           "name": "component",
+           "value": "Users"
+          },
+          {
+           "name": "preload",
+           "value": "loadUsers"
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 12,
+          "col": 7
+         },
+         "children": []
+        },
+        {
+         "tag": "Route",
+         "native": false,
+         "targetId": "ext:@solidjs/router",
+         "props": [
+          {
+           "name": "path",
+           "value": "\"/:id\""
+          },
+          {
+           "name": "component",
+           "value": "lazy(() => import(\"./User\"))"
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 13,
+          "col": 7
+         },
+         "children": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Row.tsx": {
+   "id": "src/Row.tsx",
+   "kind": "module",
+   "name": "Row.tsx",
+   "filePath": "src/Row.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2qnhv9dh756cq",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/Row.tsx#Empty": {
+   "id": "src/Row.tsx#Empty",
+   "kind": "component",
+   "name": "Empty",
+   "filePath": "src/Row.tsx",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "slr0tnav0wxz",
+   "moduleId": "src/Row.tsx",
+   "exported": true,
+   "exportNames": [
+    "Empty"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2lw5z7tn1ftvs"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 28
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Row.tsx#Row": {
+   "id": "src/Row.tsx#Row",
+   "kind": "component",
+   "name": "Row",
+   "filePath": "src/Row.tsx",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "2nik9678cs6x0",
+   "moduleId": "src/Row.tsx",
+   "exported": true,
+   "exportNames": [
+    "Row"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "props",
+      "optional": false
+     }
+    ],
+    "returnHash": "1928375epl59n"
+   },
+   "renderTree": [
+    {
+     "tag": "li",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 31
+     },
+     "children": [
+      {
+       "tag": "{name}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 36
+       },
+       "children": [],
+       "slot": "name"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Shell.tsx": {
+   "id": "src/Shell.tsx",
+   "kind": "module",
+   "name": "Shell.tsx",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2tkvr5jnefq2z",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/Shell.tsx#Shell": {
+   "id": "src/Shell.tsx#Shell",
+   "kind": "component",
+   "name": "Shell",
+   "filePath": "src/Shell.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "3ct3g1tgpovmo",
+   "moduleId": "src/Shell.tsx",
+   "exported": true,
+   "exportNames": [
+    "Shell"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "props",
+      "optional": false
+     }
+    ],
+    "returnHash": "3hu3sl2pezsqd"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 10
+     },
+     "children": [
+      {
+       "tag": "A",
+       "native": false,
+       "targetId": "ext:@solidjs/router",
+       "props": [
+        {
+         "name": "href",
+         "value": "\"/users/7\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 16
+       },
+       "children": []
+      },
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 45
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users/7",
+     "route": "route:/users/:id"
+    }
+   ]
+  },
+  "src/User.tsx": {
+   "id": "src/User.tsx",
+   "kind": "module",
+   "name": "User.tsx",
+   "filePath": "src/User.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1377xk9q41fdc",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/User.tsx#User": {
+   "id": "src/User.tsx#User",
+   "kind": "component",
+   "name": "User",
+   "filePath": "src/User.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "wl9b6su5ckhl",
+   "moduleId": "src/User.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1fx79zjvfk7et"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/Users.tsx": {
+   "id": "src/Users.tsx",
+   "kind": "module",
+   "name": "Users.tsx",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1v6r7sbftkyy",
+   "lines": 17,
+   "moduleType": "client"
+  },
+  "src/Users.tsx#Users": {
+   "id": "src/Users.tsx#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "src/Users.tsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 17,
+   "hash": "1o4rm4tjax1j6",
+   "moduleId": "src/Users.tsx",
+   "exported": true,
+   "exportNames": [
+    "Users"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "bdycy1jjkjmi"
+   },
+   "libraryCalls": [
+    {
+     "name": "createResource",
+     "lib": "ext:solid-js",
+     "line": 6
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Row",
+     "native": false,
+     "targetId": "src/Row.tsx#Row",
+     "props": [
+      {
+       "name": "name",
+       "value": "u.name"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      },
+      {
+       "kind": "map",
+       "expr": "users()",
+       "at": {
+        "line": 9,
+        "col": 7
+       }
+      }
+     ],
+     "loc": {
+      "line": 9,
+      "col": 56
+     },
+     "children": []
+    },
+    {
+     "tag": "Empty",
+     "native": false,
+     "targetId": "src/Row.tsx#Empty",
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      },
+      {
+       "kind": "if",
+       "expr": "!(users()).length",
+       "at": {
+        "line": 9,
+        "col": 7
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 9,
+      "col": 37
+     },
+     "children": []
+    },
+    {
+     "tag": "u",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      },
+      {
+       "kind": "if",
+       "expr": "users().length > 9",
+       "at": {
+        "line": 11,
+        "col": 9
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 11,
+      "col": 42
+     },
+     "children": []
+    },
+    {
+     "tag": "b",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      },
+      {
+       "kind": "switch-case",
+       "expr": "default",
+       "at": {
+        "line": 10,
+        "col": 7
+       }
+      }
+     ],
+     "loc": {
+      "line": 10,
+      "col": 25
+     },
+     "children": []
+    },
+    {
+     "tag": "Dynamic",
+     "native": false,
+     "targetId": "src/Row.tsx#Empty",
+     "props": [
+      {
+       "name": "component",
+       "value": "Empty"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 13,
+      "col": 7
+     },
+     "children": []
+    },
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "on:click",
+       "value": "() => drop(1)"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "users()",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 14,
+      "col": 7
+     },
+     "children": []
+    },
+    {
+     "tag": "i",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!(users())",
+       "at": {
+        "line": 8,
+        "col": 5
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 8,
+      "col": 36
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/About.tsx",
+   "to": "src/About.tsx#About",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Row.tsx",
+   "to": "src/Row.tsx#Row",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Row.tsx",
+   "to": "src/Row.tsx#Empty",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "ext:@solidjs/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "A"
+   ]
+  },
+  {
+   "from": "src/Shell.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "ext:@solidjs/router",
+   "kind": "renders",
+   "specifiers": [
+    "A"
+   ]
+  },
+  {
+   "from": "src/User.tsx",
+   "to": "src/User.tsx#User",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "ext:solid-js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createResource",
+    "For",
+    "Match",
+    "Show",
+    "Switch"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "ext:solid-js/web",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Dynamic"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "drop",
+    "loadUsers"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Row.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Empty",
+    "Row"
+   ]
+  },
+  {
+   "from": "src/Users.tsx",
+   "to": "src/Users.tsx#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "src/api.ts#loadUsers",
+   "kind": "invokes",
+   "line": 6,
+   "col": 40
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "src/Row.tsx#Empty",
+   "kind": "renders",
+   "variants": [
+    [],
+    [
+     {
+      "kind": "if",
+      "expr": "users()"
+     },
+     {
+      "kind": "if",
+      "expr": "!(users()).length"
+     }
+    ],
+    [
+     {
+      "kind": "if",
+      "expr": "users()"
+     }
+    ]
+   ]
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "src/api.ts#drop",
+   "kind": "invokes",
+   "line": 14,
+   "col": 31,
+   "event": true
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "src/Row.tsx#Row",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "if",
+     "expr": "users()"
+    },
+    {
+     "kind": "map",
+     "expr": "users()"
+    }
+   ]
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "ext:solid-js",
+   "kind": "renders",
+   "specifiers": [
+    "Show",
+    "For",
+    "Switch",
+    "Match"
+   ],
+   "variants": [
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/Users.tsx#Users",
+   "to": "ext:solid-js/web",
+   "kind": "renders",
+   "specifiers": [
+    "Dynamic"
+   ]
+  },
+  {
+   "from": "src/api.ts",
+   "to": "src/api.ts#loadUsers",
+   "kind": "declares"
+  },
+  {
+   "from": "src/api.ts",
+   "to": "src/api.ts#drop",
+   "kind": "declares"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "ext:solid-js/web",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "render"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "ext:solid-js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "lazy"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "ext:@solidjs/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Route",
+    "Router"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/Shell.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Shell"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/Users.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Users"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "loadUsers"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/About.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as About"
+   ]
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/User.tsx",
+   "kind": "imports",
+   "importType": "lazy"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/Shell.tsx#Shell",
+   "kind": "renders"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/About.tsx#About",
+   "kind": "renders"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/Users.tsx#Users",
+   "kind": "renders"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "src/api.ts#loadUsers",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.tsx",
+   "to": "ext:@solidjs/router",
+   "kind": "renders",
+   "variants": [
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "from": "route:/ (Shell)",
+   "to": "src/Shell.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/ (Shell)",
+   "to": "route:/",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/",
+   "to": "src/About.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/ (Shell)",
+   "to": "route:/users",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users",
+   "to": "src/index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users src/index.tsx",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users src/index.tsx",
+   "to": "src/Users.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/:id",
+   "to": "src/User.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/Shell.tsx#Shell",
+   "to": "route:/users/:id",
+   "kind": "navigates",
+   "href": "/users/7",
+   "via": "link"
+  }
+ ]
+}

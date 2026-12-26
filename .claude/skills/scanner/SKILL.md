@@ -309,3 +309,7 @@ NestJS (`frameworks/nest`) makes the same `api` routes from decorated classes. A
 linked in graph.ts: the field's class (or that of a class it extends, `fieldOf`), then what the container gives for it (`provides`).
 Tables that are classes and the calls on them: `database/models.ts` reads them, `modelCalls.ts` finds tables and fields; paths go
 through relations (`author.name`). A new library of that kind adds its decorators or calls there.
+
+Electron (`frameworks/electron`): a channel is an `api` route (`INVOKE`, `SEND`, `EVENT`), and a send on it is an `invokes` edge to
+its handler. What `exposeInMainWorld` gives the page is a declaration per function (`api.files.save`), which the page's
+`window.api.files.save()` calls.

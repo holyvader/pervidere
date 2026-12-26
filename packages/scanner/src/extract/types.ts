@@ -213,6 +213,8 @@ export interface FileExtract {
   template?: TemplateExtract;
   /** What a container puts in place of a class (`ref`) or a token: `{ provide, useClass }`. */
   provides?: { ref?: string; token?: string; use: string }[];
+  /** Electron: channels answered and sent on, and the API given to the page (frameworks/electron). */
+  ipc?: IpcExtract;
   /** NestJS: lists of controllers by name. */
   nestLists?: Record<string, CodeRef[]>;
   /** NestJS: the app's settings, and modules put under a path. */
@@ -397,6 +399,18 @@ export interface CodeRef {
   member?: string;
   /** A list by that name, spread out. */
   all?: true;
+}
+
+/** What a file says between Electron's processes. `INVOKE`, `SEND`: to the main process; `EVENT`: to a window. */
+export interface IpcExtract {
+  /** It runs in the main process. */
+  main?: true;
+  answers: { kind: "INVOKE" | "SEND" | "EVENT"; channel: string; handler?: CodeRef; line: number; col: number }[];
+  sends: { kind: "INVOKE" | "SEND" | "EVENT"; channel: string; line: number; col: number; event?: true }[];
+  /** `exposeInMainWorld("api", { files: { save } })`: the page's name → each function's path → its name in the file ("": the whole). */
+  gives?: Record<string, Record<string, string>>;
+  /** The page's calls: `window.api.files.save("x")`. */
+  uses: { path: string[]; text?: string; line: number; col: number; event?: true }[];
 }
 
 /** A NestJS class (frameworks/nest): what its methods answer, and what runs before them. */

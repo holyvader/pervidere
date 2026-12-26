@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { BACKEND_PROJECTS } from "../../scanner/test/backendFixtures.ts";
+import { ELECTRON_FILES } from "../../scanner/test/electronFixtures.ts";
 import { NEST_FILES } from "../../scanner/test/nestFixtures.ts";
 import { SVELTE_FILES } from "../../scanner/test/svelteFixtures.ts";
 import { servedEntries, servedHeadEntries } from "../src/components/views/servedMenu.tsx";
@@ -58,6 +59,15 @@ describe("a server's endpoints in the views", () => {
     expect(use("route:QUERY allPosts")).toEqual(["PostEntity: id r, created by, title r", "UserEntity: name r"]);
     expect(runsFor(n, n.nodes["route:PATCH /api/v1/posts/:id"]!).map((x) => `${n.nodes[x.id]!.name}.${x.member}`)).toEqual(["LogInterceptor.intercept", "AuthGuard.canActivate", "OwnerGuard.canActivate", "PostsController.update"]);
     expect(servedIn(n, "src/posts/posts.controller.ts")).toHaveLength(4);
+  });
+  test("an Electron app: from a button through the preload script to the database; its windows keep Live preview", async () => {
+    const e = await read(ELECTRON_FILES);
+    const index = buildIndex(e);
+    expect(dbUse(e, index, "src/renderer/Notes.tsx", filter).tables.map((t) => [t.name, t.read, t.write])).toEqual([["Note", true, true]]);
+    expect(runsFor(e, e.nodes["route:INVOKE notes:list"]!).map((x) => e.nodes[x.id]!.name)).toEqual(["listNotes"]);
+    expect(onlyServes(e)).toBe(false);
+    const { "src/renderer/Notes.tsx": _, ...plain } = ELECTRON_FILES;
+    expect(onlyServes(await read(plain))).toBe(false);
   });
   test("SERVED-2 a server has no render tree and no live preview; an app with pages keeps both", async () => {
     expect(fileCan(s, buildIndex(s), "src/routes/articles.ts")).toEqual({ tree: false, calls: true });

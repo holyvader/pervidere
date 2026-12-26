@@ -7,11 +7,13 @@ import { scan } from "../../scanner/src/scan.ts";
 import { BACKEND_PROJECTS } from "../../scanner/test/backendFixtures.ts";
 import { ELECTRON_FILES } from "../../scanner/test/electronFixtures.ts";
 import { NEST_FILES } from "../../scanner/test/nestFixtures.ts";
+import { SOLID_PROJECTS } from "../../scanner/test/solidFixtures.ts";
 import { SVELTE_FILES } from "../../scanner/test/svelteFixtures.ts";
 import { servedEntries, servedHeadEntries } from "../src/components/views/servedMenu.tsx";
 import { dbUse } from "../src/graph/dbUse.ts";
 import { DEFAULT_EXCLUDED } from "../src/graph/packages.ts";
 import { buildIndex } from "../src/graph/relations.ts";
+import { renderStack, type StackNode } from "../src/graph/renderStack.ts";
 import { routeEndpoints } from "../src/graph/routeEndpoints.ts";
 import { onlyServes, runsFor, servedIn, servedName } from "../src/graph/served.ts";
 import { fileCan } from "../src/lib/fileViews.ts";
@@ -68,6 +70,16 @@ describe("a server's endpoints in the views", () => {
     expect(onlyServes(e)).toBe(false);
     const { "src/renderer/Notes.tsx": _, ...plain } = ELECTRON_FILES;
     expect(onlyServes(await read(plain))).toBe(false);
+  });
+  test("tRPC's procedures and a Solid page's tree", async () => {
+    const t = await read(SOLID_PROJECTS.trpc!);
+    expect(servedIn(t, "server/posts.ts").map((id) => servedName(t.nodes[id], id))).toEqual(["QUERY posts.list", "QUERY posts.byId", "MUTATION posts.admin.remove"]);
+    expect(routeEndpoints(t, buildIndex(t), "route:MUTATION posts.admin.remove").endpoints.map((x) => `${x.method} ${x.url}`).sort()).toEqual(["DELETE https://db.example.com/{input}", "GET https://id.example.com/me"]);
+    const s2 = await read(SOLID_PROJECTS.solid!);
+    const ids = (n: StackNode): string[] => [s2.nodes[n.id]?.name ?? n.id, ...n.kids.flatMap(ids)];
+    const page = Object.values(s2.nodes).find((n) => n.route?.files.loader)!;
+    expect(ids(renderStack(s2, buildIndex(s2), page.id, filter).tree)).toEqual(["Shell", "@solidjs/router", "Users", "Empty", "Row"]);
+    expect(onlyServes(s2)).toBe(false);
   });
   test("SERVED-2 a server has no render tree and no live preview; an app with pages keeps both", async () => {
     expect(fileCan(s, buildIndex(s), "src/routes/articles.ts")).toEqual({ tree: false, calls: true });

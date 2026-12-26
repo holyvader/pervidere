@@ -616,6 +616,41 @@
    },
    "moduleType": "server"
   },
+  "src/log.ts": {
+   "id": "src/log.ts",
+   "kind": "module",
+   "name": "log.ts",
+   "filePath": "src/log.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vc3za3p9bn6y",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "src/log.ts#log": {
+   "id": "src/log.ts#log",
+   "kind": "function",
+   "name": "log",
+   "filePath": "src/log.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "15ly20hmwjei9",
+   "moduleId": "src/log.ts",
+   "exported": true,
+   "exportNames": [
+    "log"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "25c49j4352nop"
+   },
+   "moduleType": "server"
+  },
   "src/routes/articles.ts": {
    "id": "src/routes/articles.ts",
    "kind": "module",
@@ -625,8 +660,8 @@
     "line": 1,
     "col": 1
    },
-   "hash": "38k0gdb091dps",
-   "lines": 18,
+   "hash": "3s5an14yubqt",
+   "lines": 20,
    "moduleType": "server"
   },
   "src/routes/articles.ts#allowAll": {
@@ -635,10 +670,10 @@
    "name": "allowAll",
    "filePath": "src/routes/articles.ts",
    "loc": {
-    "line": 17,
+    "line": 19,
     "col": 10
    },
-   "endLine": 17,
+   "endLine": 19,
    "hash": "5h9q3nt8axr3",
    "moduleId": "src/routes/articles.ts",
    "exported": false,
@@ -669,8 +704,8 @@
     "line": 13,
     "col": 65
    },
-   "endLine": 16,
-   "hash": "1t8840jowpfri",
+   "endLine": 18,
+   "hash": "1h8bh9ax49cja",
    "moduleId": "src/routes/articles.ts",
    "exported": false,
    "isAsync": true,
@@ -702,10 +737,10 @@
    "name": "find",
    "filePath": "src/routes/articles.ts",
    "loc": {
-    "line": 18,
+    "line": 20,
     "col": 16
    },
-   "endLine": 18,
+   "endLine": 20,
    "hash": "vzb82ysbmijp",
    "moduleId": "src/routes/articles.ts",
    "exported": false,
@@ -728,7 +763,7 @@
      "op": "findFirst",
      "table": "prisma:Article",
      "name": "article",
-     "line": 18,
+     "line": 20,
      "col": 44,
      "reads": [
       {
@@ -1126,6 +1161,11 @@
    "line": 3
   },
   {
+   "from": "src/log.ts",
+   "to": "src/log.ts#log",
+   "kind": "declares"
+  },
+  {
    "from": "src/routes/articles.ts",
    "to": "ext:express",
    "kind": "imports",
@@ -1159,6 +1199,15 @@
    "importType": "static",
    "specifiers": [
     "asyncHandler"
+   ]
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/log.ts",
+   "kind": "imports",
+   "importType": "dynamic",
+   "specifiers": [
+    "log"
    ]
   },
   {
@@ -1212,6 +1261,12 @@
    "from": "src/routes/articles.ts",
    "to": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
    "kind": "declares"
+  },
+  {
+   "from": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
+   "to": "src/log.ts#log",
+   "kind": "invokes",
+   "line": 15
   },
   {
    "from": "src/routes/articles.ts",

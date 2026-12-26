@@ -50,11 +50,14 @@ articles.get(PATH, asyncHandler(async (req, res) => {
 }));
 articles.delete(\`\${PATH}/comments/:id(\\\\d+)\`, [auth, allowAll], async (req, res) => {
   await fetch("https://search.example.com/reindex", { method: "POST" });
+  const { log } = await import("../log");
+  log();
   res.end();
 });
 function allowAll(req, res, next) { next(); }
 async function find(slug: string) { return prisma.article.findFirst({ where: { slug } }); }
 `,
+    "src/log.ts": `export const log = () => 1;\nexport const level = 2;\n`,
     "src/async.ts": `export const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);\n`,
     "src/app.ts": `import express, { type NextFunction, type Request, type Response } from "express";
 import users from "./routes/users";

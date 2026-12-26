@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.55
+- New: Solid, Solid Router and SolidStart, and tRPC's procedures as endpoints (#197)
+  Solid components read with Show, For, Switch and Match as conditions; routes from code and from SolidStart's files.
+  A tRPC procedure shows under its whole path (posts.byId), and the calls in the app point at it.
+  Fixed: a project whose tsconfig extends a preset that isn't installed no longer loses its imports; functions imported when they're needed are followed.
+
 ## 0.8.54
 - New: database fields for Mongoose, Sequelize and Kysely (#196)
   Schemas and models are tables: the Call tree shows the fields each query reads, writes and looks up by, as with Prisma, Drizzle and TypeORM.

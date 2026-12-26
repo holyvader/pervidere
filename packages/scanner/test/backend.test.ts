@@ -49,6 +49,7 @@ describe("servers' endpoints", () => {
     const s = snaps.express!;
     expect(s.nodes["src/routes/articles.ts#GET /"]!.dbCalls).toMatchObject([{ name: "article", op: "findMany" }]);
     expect(calls("express", "src/routes/articles.ts#GET /:slug")).toEqual(["src/routes/articles.ts#find"]);
+    expect(calls("express", "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)")).toEqual(["src/log.ts#log"]);
     expect(s.nodes["src/routes/articles.ts"]!.dbCalls).toBeUndefined();
     expect(s.nodes["src/app.ts"]!.moduleType).toBe("server");
   });

@@ -1490,12 +1490,20 @@
    "from": "src/router.tsx",
    "to": "src/User.tsx",
    "kind": "imports",
-   "importType": "dynamic"
+   "importType": "dynamic",
+   "specifiers": [
+    "UserPage"
+   ]
   },
   {
    "from": "src/router.tsx",
    "to": "src/api.ts#usersLoader",
    "kind": "invokes"
+  },
+  {
+   "from": "src/router.tsx",
+   "to": "src/User.tsx#UserPage",
+   "kind": "renders"
   },
   {
    "from": "src/router.tsx",

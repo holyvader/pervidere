@@ -9,6 +9,7 @@ import { BACKEND_PROJECTS } from "./backendFixtures.ts";
 import { ELECTRON_FILES } from "./electronFixtures.ts";
 import { MODEL_PROJECTS } from "./modelFixtures.ts";
 import { NEST_FILES } from "./nestFixtures.ts";
+import { SOLID_PROJECTS } from "./solidFixtures.ts";
 import { SVELTE_FILES } from "./svelteFixtures.ts";
 import { VUE_PROJECTS } from "./vueFixtures.ts";
 import { DB_PROJECTS } from "./databaseFixtures.ts";
@@ -116,6 +117,7 @@ export const GOLDEN_PROJECTS: Record<string, Record<string, string>> = {
   nestjs: NEST_FILES,
   electron: ELECTRON_FILES,
   ...MODEL_PROJECTS,
+  ...SOLID_PROJECTS,
 };
 
 /** What a scan holds, without what changes from run to run (times, folders) or by version (refresh.test checks scanVersion). */

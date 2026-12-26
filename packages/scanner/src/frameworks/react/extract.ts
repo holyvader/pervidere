@@ -156,7 +156,7 @@ export const reactComponents: ComponentModel = { id: "react", session };
 export const reactExtract: ExtractHooks = {
   id: "react",
   navigation(n, add, pathOf) {
-    if (n.type !== "JSXOpeningElement" || n.name?.type !== "JSXIdentifier" || n.name.name !== "a") return;
+    if (n.type !== "JSXOpeningElement" || n.name?.type !== "JSXIdentifier" || (n.name.name !== "a" && n.name.name !== "A")) return;
     const href = n.attributes?.find((a: N) => a.type === "JSXAttribute" && a.name?.name === "href");
     const v = href?.value;
     add("link", v?.type === "JSXExpressionContainer" ? pathOf(v.expression) : pathOf(v));

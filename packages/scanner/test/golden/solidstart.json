@@ -1,0 +1,712 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "solidstart",
+ "frameworks": [
+  {
+   "id": "solid",
+   "name": "Solid"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@solidjs/router": {
+   "id": "ext:@solidjs/router",
+   "kind": "external",
+   "name": "@solidjs/router",
+   "filePath": "@solidjs/router"
+  },
+  "ext:@solidjs/start/router": {
+   "id": "ext:@solidjs/start/router",
+   "kind": "external",
+   "name": "@solidjs/start/router",
+   "filePath": "@solidjs/start/router"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/routes/index.tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/index.tsx#Home"
+    }
+   }
+  },
+  "route:/(auth)/login": {
+   "id": "route:/(auth)/login",
+   "kind": "route",
+   "name": "/login",
+   "filePath": "src/routes/(auth)/login.tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/login",
+    "segment": "login",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/(auth)/login.tsx#Login"
+    }
+   }
+  },
+  "route:/[...rest]": {
+   "id": "route:/[...rest]",
+   "kind": "route",
+   "name": "/[...rest]",
+   "filePath": "src/routes/[...rest].tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/[...rest]",
+    "segment": "[...rest]",
+    "segmentKind": "catchAll",
+    "params": [
+     "rest"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/[...rest].tsx#Missing"
+    }
+   }
+  },
+  "route:/api/ping": {
+   "id": "route:/api/ping",
+   "kind": "route",
+   "name": "/api/ping",
+   "filePath": "src/routes/api/ping.ts",
+   "route": {
+    "router": "solidstart",
+    "url": "/api/ping",
+    "segment": "ping",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/api/ping.ts"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:/users": {
+   "id": "route:/users",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/routes/users.tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/routes/users.tsx#UsersLayout"
+    }
+   }
+  },
+  "route:/users/[id]": {
+   "id": "route:/users/[id]",
+   "kind": "route",
+   "name": "/users/[id]",
+   "filePath": "src/routes/users/[id].tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/users/[id]",
+    "segment": "[id]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/users/[id].tsx#User"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "route:/users/index": {
+   "id": "route:/users/index",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/routes/users/index.tsx",
+   "route": {
+    "router": "solidstart",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/routes/users/index.tsx#Users"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "src/app.tsx": {
+   "id": "src/app.tsx",
+   "kind": "module",
+   "name": "app.tsx",
+   "filePath": "src/app.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "22d8fe348mlr1",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/app.tsx#App": {
+   "id": "src/app.tsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/app.tsx",
+   "loc": {
+    "line": 3,
+    "col": 25
+   },
+   "endLine": 3,
+   "hash": "2o1tz5qzd2ndf",
+   "moduleId": "src/app.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3vivspjq9ma7o"
+   },
+   "renderTree": [
+    {
+     "tag": "Router",
+     "native": false,
+     "targetId": "ext:@solidjs/router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 40
+     },
+     "children": [
+      {
+       "tag": "FileRoutes",
+       "native": false,
+       "targetId": "ext:@solidjs/start/router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 48
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/(auth)/login.tsx": {
+   "id": "src/routes/(auth)/login.tsx",
+   "kind": "module",
+   "name": "login.tsx",
+   "filePath": "src/routes/(auth)/login.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "oem5pugsp87c",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/(auth)/login.tsx#Login": {
+   "id": "src/routes/(auth)/login.tsx#Login",
+   "kind": "component",
+   "name": "Login",
+   "filePath": "src/routes/(auth)/login.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "m2ksuva03c1c",
+   "moduleId": "src/routes/(auth)/login.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "1q3sku0xm23s3"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/[...rest].tsx": {
+   "id": "src/routes/[...rest].tsx",
+   "kind": "module",
+   "name": "[...rest].tsx",
+   "filePath": "src/routes/[...rest].tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vi8om7i4i5aq",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/[...rest].tsx#Missing": {
+   "id": "src/routes/[...rest].tsx#Missing",
+   "kind": "component",
+   "name": "Missing",
+   "filePath": "src/routes/[...rest].tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "33ybi3a7urnup",
+   "moduleId": "src/routes/[...rest].tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "ifgkq8p9kylb"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 44
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/api/ping.ts": {
+   "id": "src/routes/api/ping.ts",
+   "kind": "module",
+   "name": "ping.ts",
+   "filePath": "src/routes/api/ping.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3fhmag7y8ndig",
+   "lines": 1,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "src/routes/api/ping.ts#GET": {
+   "id": "src/routes/api/ping.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "src/routes/api/ping.ts",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2rfdy113fbd4w",
+   "moduleId": "src/routes/api/ping.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "32lb0hsbo4agy"
+   },
+   "moduleType": "server"
+  },
+  "src/routes/index.tsx": {
+   "id": "src/routes/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "src/routes/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "35obm98ehwbi2",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/index.tsx#Home": {
+   "id": "src/routes/index.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/routes/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "24grkukuurokl",
+   "moduleId": "src/routes/index.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "5y6z0nxclrsd"
+   },
+   "renderTree": [
+    {
+     "tag": "a",
+     "native": true,
+     "props": [
+      {
+       "name": "href",
+       "value": "\"/users/3\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users/3",
+     "route": "route:/users/[id]"
+    }
+   ]
+  },
+  "src/routes/users.tsx": {
+   "id": "src/routes/users.tsx",
+   "kind": "module",
+   "name": "users.tsx",
+   "filePath": "src/routes/users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "gzmhlg0a4o69",
+   "lines": 1,
+   "role": "layout",
+   "moduleType": "client"
+  },
+  "src/routes/users.tsx#UsersLayout": {
+   "id": "src/routes/users.tsx#UsersLayout",
+   "kind": "component",
+   "name": "UsersLayout",
+   "filePath": "src/routes/users.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "29cvx7lgr93o0",
+   "moduleId": "src/routes/users.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": [
+     {
+      "name": "props",
+      "optional": false
+     }
+    ],
+    "returnHash": "m5kj35y8c461"
+   },
+   "renderTree": [
+    {
+     "tag": "div",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 53
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 59
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/users/[id].tsx": {
+   "id": "src/routes/users/[id].tsx",
+   "kind": "module",
+   "name": "[id].tsx",
+   "filePath": "src/routes/users/[id].tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "26p3hvx5rphcw",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/users/[id].tsx#User": {
+   "id": "src/routes/users/[id].tsx#User",
+   "kind": "component",
+   "name": "User",
+   "filePath": "src/routes/users/[id].tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2nowhmoidpeli",
+   "moduleId": "src/routes/users/[id].tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "3tjvep8azkr6p"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 41
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/routes/users/index.tsx": {
+   "id": "src/routes/users/index.tsx",
+   "kind": "module",
+   "name": "index.tsx",
+   "filePath": "src/routes/users/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ijovlhyle6kb",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "src/routes/users/index.tsx#Users": {
+   "id": "src/routes/users/index.tsx#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "src/routes/users/index.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2b7be9udkfe4q",
+   "moduleId": "src/routes/users/index.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "2dezvmsgjc0y0"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 42
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/app.tsx",
+   "to": "ext:@solidjs/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "src/app.tsx",
+   "to": "ext:@solidjs/start/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "FileRoutes"
+   ]
+  },
+  {
+   "from": "src/app.tsx",
+   "to": "src/app.tsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/app.tsx#App",
+   "to": "ext:@solidjs/router",
+   "kind": "renders",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "src/app.tsx#App",
+   "to": "ext:@solidjs/start/router",
+   "kind": "renders",
+   "specifiers": [
+    "FileRoutes"
+   ]
+  },
+  {
+   "from": "src/routes/(auth)/login.tsx",
+   "to": "src/routes/(auth)/login.tsx#Login",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/[...rest].tsx",
+   "to": "src/routes/[...rest].tsx#Missing",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/api/ping.ts",
+   "to": "src/routes/api/ping.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/index.tsx",
+   "to": "src/routes/index.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/users.tsx",
+   "to": "src/routes/users.tsx#UsersLayout",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/users/[id].tsx",
+   "to": "src/routes/users/[id].tsx#User",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/users/index.tsx",
+   "to": "src/routes/users/index.tsx#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/(auth)/login",
+   "to": "src/routes/(auth)/login.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/[...rest]",
+   "to": "src/routes/[...rest].tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/ping",
+   "to": "src/routes/api/ping.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "src/routes/index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "src/routes/users.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/[id]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/[id]",
+   "to": "src/routes/users/[id].tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/index",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/index",
+   "to": "src/routes/users/index.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/routes/index.tsx#Home",
+   "to": "route:/users/[id]",
+   "kind": "navigates",
+   "href": "/users/3",
+   "via": "link"
+  }
+ ]
+}

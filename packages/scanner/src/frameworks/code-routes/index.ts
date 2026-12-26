@@ -41,7 +41,7 @@ interface Above {
 /** Whether routes written in its component show below it: `admin/*`, and any v5 route without `exact`. */
 const holdsBelow = (p: Placed) => !!p.r.open || p.r.path?.endsWith("*") === true;
 
-export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter" | "angular" | "vue-router", links?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
+export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter" | "angular" | "vue-router" | "solid-router", links?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
   const { files, nodes, addEdge, rel, moduleId, declId } = ctx;
   const groups: Group[] = [];
   // (Angular) routes a module brings (`forChild`): under the route that loads it, else at the top

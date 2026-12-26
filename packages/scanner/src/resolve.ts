@@ -188,14 +188,24 @@ function aliasTarget(dir: string, config: string | undefined, spec: string): str
  * (monorepo packages and Vite-style `references` keep their own aliases).
  */
 export function createResolver(tsconfig?: string) {
-  const factory = new ResolverFactory({
-    tsconfig: tsconfig ? { configFile: tsconfig, references: "auto" } : "auto",
+  const options = {
     extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".mts", ".cts", ".json"],
     extensionAlias: { ".js": [".ts", ".tsx", ".js"], ".jsx": [".tsx", ".jsx"], ".mjs": [".mts", ".mjs"] },
     conditionNames: ["import", "module", "browser", "default", "require"],
     mainFields: ["module", "main"],
     builtinModules: true,
-  });
+  };
+  const factory = new ResolverFactory({ ...options, tsconfig: tsconfig ? { configFile: tsconfig, references: "auto" } : "auto" });
+  // a tsconfig that extends a preset not installed (yet): the resolver gives up on every import, so without it
+  const plain = new ResolverFactory(options);
+  const resolveFile = (fromFile: string, dir: string, specifier: string) => {
+    const r = factory.resolveFileSync(fromFile, specifier);
+    if (r.path || !/tsconfig/i.test(r.error ?? "")) return r;
+    const own = plain.resolveFileSync(fromFile, specifier);
+    if (own.path || !isBare(specifier)) return own;
+    const target = aliasTarget(dir, tsconfig ?? nearestTsconfig(dir), specifier);
+    return target ? plain.resolveFileSync(fromFile, target) : own;
+  };
   const cache = new Map<string, Resolved>();
 
   return function resolve(fromFile: string, specifier: string): Resolved {
@@ -209,11 +219,11 @@ export function createResolver(tsconfig?: string) {
       res = { kind: "external", specifier };
     } else {
       let local: ReturnType<typeof factory.resolveFileSync>;
-      const r = factory.resolveFileSync(fromFile, specifier);
+      const r = resolveFile(fromFile, dir, specifier);
       if (r.path) {
         if (r.path.includes("/node_modules/")) res = { kind: "external", specifier };
         else res = (SOURCE_EXT.test(r.path) || COMPONENT_EXT.test(r.path)) && !r.path.endsWith(".d.ts") ? { kind: "local", path: r.path } : { kind: "asset", path: r.path };
-      } else if (conventionPath(fromFile, specifier) && (local = factory.resolveFileSync(fromFile, conventionPath(fromFile, specifier)!)).path) {
+      } else if (conventionPath(fromFile, specifier) && (local = plain.resolveFileSync(fromFile, conventionPath(fromFile, specifier)!)).path) {
         res = SOURCE_EXT.test(local.path!) || COMPONENT_EXT.test(local.path!) ? { kind: "local", path: local.path! } : { kind: "asset", path: local.path! };
       } else if (!isBare(specifier)) {
         res = { kind: "missing", path: resolvePath(dir, specifier), specifier };

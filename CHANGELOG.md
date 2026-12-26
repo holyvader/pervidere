@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.44
-- New: The MCP servers of Claude, Codex and Gemini in one place, in Settings
+- New: The MCP servers of Claude, Codex and Gemini in one place, in Settings (#186)
   Add, change and remove them there. They're read from each assistant's own settings and saved there, so they work the same without Pervidere.
   A server that comes with a repository waits until you say Claude may use it.
   Check connections says which ones work and which need a sign-in.

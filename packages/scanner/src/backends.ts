@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve, sep } from "node:path";
-import type { Backend, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { Backend, BackendCaller, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { git, readOnlyGit } from "./git.ts";
 
 /*
@@ -138,6 +138,24 @@ async function knownCopies(backends: Backend[], roots: string[]): Promise<Record
   return out;
 }
 
+/** The projects the app has opened whose own file says this repository answers them. */
+async function callersOf(root: string, roots: string[]): Promise<BackendCaller[]> {
+  const top = existsSync(root) ? await topOf(root) : undefined;
+  const url = top && (await remoteOf(top));
+  if (!url) return [];
+  const id = repoIdOf(url);
+  const here = relative(top, realpathSync(root)).split(sep).join("/");
+  const out: BackendCaller[] = [];
+  for (const dir of new Set(roots.filter((r) => existsSync(r)).map((r) => realpathSync(r)))) {
+    if (dir === realpathSync(root)) continue;
+    const { backends } = readBackends(dir);
+    // (one repository may hold several servers, each in its folder)
+    const as = backends.find((b) => repoIdOf(b.git) === id && (!here || !b.folder || b.folder.replace(/^[./]+|\/+$/g, "") === here));
+    if (as) out.push({ name: basename(dir), dir, backends, as: as.name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 const reading = new Map<string, Promise<BackendRead>>();
 /** Folders read as a backend since the app started: their own list may be changed from the project that leads there. */
 const gone = new Set<string>();
@@ -145,11 +163,12 @@ const gone = new Set<string>();
 /** /api/backends: list (GET), /check (GET), /save and /read (POST, JSON). */
 export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {
   const op = sub.replace(/^\/+|\/+$/g, "");
-  if (op === "" || op === "check") {
+  if (op === "" || op === "check" || op === "callers") {
     if (method !== "GET") return fail(405, "GET only");
     if (op === "check") return { status: 200, body: await checkFolder(q.get("dir") ?? "", q.get("git") ?? "", q.get("folder") || undefined) };
     const root = q.get("path");
     if (!root) return fail(400, "path is required");
+    if (op === "callers") return { status: 200, body: { callers: await callersOf(resolve(root), ctx.roots()) } };
     const { backends, error } = readBackends(resolve(root));
     const list: BackendList = { backends, ...(error ? { error } : {}), known: await knownCopies(backends, ctx.roots()) };
     return { status: 200, body: list };

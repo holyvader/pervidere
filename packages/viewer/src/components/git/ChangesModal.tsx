@@ -1,3 +1,4 @@
+import { ChangedEndpoints } from "../backends/OutsideCallers.tsx";
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
 import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@pervidere/schema";
@@ -644,6 +645,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             ]}
           />
         </div>
+        <ChangedEndpoints snapshot={snapshot} index={index} changes={all} />
         <ChangedFilesTree snapshot={snapshot} files={files} listed={listed} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} cov={cov} />
         {comparison && (
           <ReviewPanel

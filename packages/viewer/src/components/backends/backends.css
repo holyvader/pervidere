@@ -20,3 +20,5 @@
 .pv-backend__crumb:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 /* (in the tree, whose lines never wrap: a sentence does) */
 .pv-calls__src .pv-backend__says { max-width: 72ch; }
+/* (over the comparison's files: a long list scrolls, the files stay in view) */
+.pv-backend__reached { flex: 0 0 auto; max-height: 45%; overflow-y: auto; }

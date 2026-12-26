@@ -2275,3 +2275,13 @@ export interface BackendRead {
   snapshot: Snapshot;
   branch?: string;
 }
+
+/** GET /api/backends/callers?path= : projects opened in the app whose file names this repository. */
+export interface BackendCaller {
+  /** The project's folder name. */
+  name: string;
+  dir: string;
+  /** Its whole list, and which entry is this repository. */
+  backends: Backend[];
+  as: string;
+}

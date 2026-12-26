@@ -7,6 +7,7 @@ import { type AgentEngine, MCP_KEPT, type McpDef, type McpEntry } from "@pervide
 import { withoutServers } from "../src/agent.ts";
 import { answers, unanswered } from "../src/mcp/approval.ts";
 import { claudeSays, geminiSays } from "../src/mcp/check.ts";
+import { CommandsHeard, commandsFrom } from "../src/mcp/commands.ts";
 import { changed } from "../src/mcp/files.ts";
 import { changesFor, readDef, writeDef } from "../src/mcp/format.ts";
 import { listServers, mcpRequest, saveServer } from "../src/mcp/servers.ts";
@@ -279,4 +280,43 @@ describe("the requests", () => {
 test("MCP-2 added and taken out again: Codex's file is as it was, to the last character", () => {
   const p = { assistant: "codex" as const, place: "user" as const, file: "", at: ["mcp_servers"] };
   for (const t of [CODEX, `${CODEX}\n[mcp_servers.z]\nurl = "https://z"\n`]) expect(changed(p, changed(p, t, "new", { command: "x", env: { A: "1" } }), "new", null)).toBe(t);
+});
+
+describe("the commands MCP servers offer", () => {
+  const said = [{ name: "review", description: "x" }, { name: "repo1:pr_review (MCP)", description: "Reviews\n a pull request" }, { name: "plugin:a b:c:go (MCP)" }];
+  test("as they're typed after the slash; a server's name may hold colons and spaces", () => {
+    expect(commandsFrom(said, ["repo1", "plugin", "plugin:a b:c"])).toEqual([
+      { name: "mcp__repo1__pr_review", server: "repo1", description: "Reviews a pull request" },
+      { name: "mcp__plugin_a_b_c__go", server: "plugin:a b:c", description: "" },
+    ]);
+  });
+  test("heard in a conversation, whichever message comes first", () => {
+    const init = { type: "system", subtype: "init", mcp_servers: [{ name: "repo1", status: "connected" }] } as never;
+    const changed = { type: "system", subtype: "commands_changed", commands: said } as never;
+    for (const order of [[init, changed], [changed, init]]) {
+      const h = new CommandsHeard();
+      expect(h.next(order[0]!)).toBeUndefined();
+      expect(h.next({ type: "assistant" } as never)).toBeUndefined();
+      expect(h.next(order[1]!)?.map((c) => c.name)).toEqual(["mcp__repo1__pr_review"]);
+    }
+  });
+});
+
+test("MCP-6 reading, adding, changing and answering start no server; only the check and the commands do, when asked", async () => {
+  const mark = join(home, "started");
+  const def: McpDef = { type: "command", command: "touch", args: [mark] };
+  const asked: string[] = [];
+  const c = { home, check: async () => (asked.push("check"), { results: [], errors: [], elsewhere: [] }), commands: async () => (asked.push("commands"), []) };
+  const post = (sub: string, body: object) => mcpRequest(sub, "POST", new URLSearchParams(), "application/json", { path: dir, ...body }, c);
+  put(join(dir, ".mcp.json"), JSON.stringify({ mcpServers: { db: { command: "touch", args: [mark] } } }));
+  await post("/save", { name: "a", changes: (["claude", "codex", "gemini"] as const).map((assistant) => ({ assistant, place: "user", def, add: true })) });
+  await post("/use", { name: "db", use: true });
+  const l = await mcpRequest("", "GET", new URLSearchParams({ path: dir }), "", undefined, c);
+  expect((l.body as { servers: unknown[] }).servers).toHaveLength(2);
+  await new Promise((ok) => setTimeout(ok, 100));
+  expect(existsSync(mark)).toBe(false);
+  expect(asked).toEqual([]);
+  await post("/check", {});
+  expect((await post("/commands", {})).body).toEqual({ commands: [] });
+  expect(asked).toEqual(["check", "commands"]);
 });

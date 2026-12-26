@@ -619,6 +619,8 @@ export interface AgentAlways {
 export type AgentEvent =
   /** The session started (or resumed): its id continues it later (`resume`). */
   | { type: "session"; sessionId: string; model: string; cwd: string; permissionMode: string; agent?: string }
+  /** The commands of the MCP servers the session has now (all of them, each time they change). */
+  | { type: "mcp_commands"; commands: McpCommand[] }
   | { type: "delta"; text: string }
   | { type: "text"; text: string }
   /** Claude Code summarised the conversation to free up context: by itself (`auto`) or by /compact; tokens before and after, when it says. */
@@ -959,6 +961,12 @@ export interface McpChange {
 }
 export interface McpSaved {
   results: { assistant: AgentEngine; error?: string }[];
+}
+/** A command an MCP server offers Claude (its "prompts"): `name` is what's typed after the slash. */
+export interface McpCommand {
+  name: string;
+  server: string;
+  description: string;
 }
 export type McpState = "connected" | "sign-in" | "failed" | "off" | "waiting" | "unchecked";
 /** POST /api/mcp/check: what each assistant says when it tries its servers. */

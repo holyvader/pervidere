@@ -14,6 +14,7 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[always <cmd>]]               the same, offering a "don't ask again" rule: `fake-bash allowed always <n rules>` when taken
  *   [[ask]]                        asks canUseTool("AskUserQuestion", FAKE_QUESTIONS): `fake-answers <JSON {answers, response}>`,
  *                                  or `fake-answers denied: <message>`
+ *   [[mcp]]                        the MCP servers' commands, as Claude Code tells them (`commands_changed`): one, `/mcp__shop__orders`
  *   [[form]] / [[form url]]        an MCP server's form, or its page (onElicitation): `fake-form <JSON of the answer>`
  *   [[plan]]                       asks canUseTool("ExitPlanMode", {plan}); an `interrupt` deny ends the turn
  *   [[todos]]                      TodoWrite twice (all pending → the first completed)
@@ -276,6 +277,10 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   const editsAsk = mode === "default";
   const commandsAsk = mode !== "bypassPermissions" && mode !== "auto";
   yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
+  if (prompt.includes("[[mcp]]")) {
+    yield msg({ type: "system", subtype: "commands_changed", commands: [{ name: "shop:orders (MCP)", description: "Lists the orders", argumentHint: "" }] });
+    yield msg({ type: "system", subtype: "init", model: o.model ?? "fake-model", cwd, permissionMode: mode, tools: [], mcp_servers: [{ name: "shop", status: "connected" }], apiKeySource: "none", claude_code_version: "fake", slash_commands: [] });
+  }
   // Claude Code's /compact: the summary's boundary, no text
   if (/^\/compact(\s|$)/.test(prompt)) yield msg({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 120_000, post_tokens: 8_000 } });
   yield text(echoOptions(o));

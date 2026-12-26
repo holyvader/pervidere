@@ -1,4 +1,4 @@
-import type { SkillDef } from "@pervidere/schema";
+import type { McpCommand, SkillDef } from "@pervidere/schema";
 import { matchSkills } from "./slashSkills.ts";
 
 /*
@@ -27,6 +27,7 @@ export const COMMANDS: readonly SlashCommand[] = [
   { name: "resume", aliases: ["continue", "history"], kind: "app", description: "Show past conversations" },
   { name: "skills", kind: "app", description: "Show the project's and your skills" },
   { name: "agents", kind: "app", description: "Show the project's and your agents" },
+  { name: "mcp", kind: "app", description: "Show the MCP servers: add, change, sign in" },
   { name: "config", aliases: ["settings"], kind: "app", description: "Open the settings" },
   { name: "init", kind: "prompt", description: "Write a CLAUDE.md for this project" },
   { name: "code-review", aliases: ["review"], kind: "prompt", hint: "[what to review]", description: "Review the current changes for bugs" },
@@ -58,10 +59,30 @@ export function matchCommands(query: string): SlashCommand[] {
 }
 
 /** A row of the "/" list. */
-export type SlashItem = { command: SlashCommand; skill?: undefined } | { skill: SkillDef; command?: undefined };
+export type SlashItem =
+  | { command: SlashCommand; skill?: undefined; mcp?: undefined; ask?: undefined }
+  | { skill: SkillDef; command?: undefined; mcp?: undefined; ask?: undefined }
+  /** A command an MCP server offers. */
+  | { mcp: McpCommand; command?: undefined; skill?: undefined; ask?: undefined }
+  /** The servers haven't said their commands yet: a pick asks them (it starts them, so it isn't done unasked). */
+  | { ask: "ask" | "asking"; command?: undefined; skill?: undefined; mcp?: undefined };
+/** The group a row is listed under. */
+export const slashGroup = (it: SlashItem): string => (it.command ? "Commands" : it.skill ? "Skills" : "MCP servers");
+/** A row's own key, and what's written after the slash (nothing for the asking row). */
+export const slashName = (it: SlashItem): string => it.command?.name ?? it.skill?.name ?? it.mcp?.name ?? "";
+
+/** MCP commands for a query: the prompt's own name starting with it first, then its server's, then anything that holds it. */
+export function matchMcp(commands: readonly McpCommand[], query: string): McpCommand[] {
+  const q = query.toLowerCase();
+  const rank = (c: McpCommand) => {
+    const own = c.name.slice(c.name.indexOf("__", 5) + 2).toLowerCase();
+    return own.startsWith(q) ? 0 : c.server.toLowerCase().startsWith(q) || c.name.toLowerCase().startsWith(q) ? 1 : c.name.toLowerCase().includes(q) ? 2 : c.description.toLowerCase().includes(q) ? 3 : -1;
+  };
+  return commands.filter((c) => rank(c) >= 0).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
 
 /** The "/" list: the commands where a command can be (the message's start), then the skills. A command only its description matches is listed when no name does. */
-export function slashItems(q: { start: number; query: string }, skills: readonly SkillDef[], off: readonly string[] = []): SlashItem[] {
+export function slashItems(q: { start: number; query: string }, skills: readonly SkillDef[], off: readonly string[] = [], mcp: { commands?: readonly McpCommand[]; ask?: "ask" | "asking" } = {}): SlashItem[] {
   const own = matchSkills(skills, q.query, off);
   const word = q.query.toLowerCase();
   const named = (n: string) => n.toLowerCase().includes(word);
@@ -69,7 +90,10 @@ export function slashItems(q: { start: number; query: string }, skills: readonly
   const commands = q.start === 0 ? matchCommands(q.query).filter((c) => c.kind !== "prompt" || !skills.some((s) => !s.invalid && s.name === c.name)) : [];
   const byName = commands.filter((c) => named(c.name) || c.aliases?.some(named));
   const shown = byName.length || own.some((s) => named(s.name)) ? byName : commands;
-  return [...shown.map((command) => ({ command })), ...own.map((skill) => ({ skill }))];
+  // an MCP command is one only at the message's start, as Claude Code reads it
+  const theirs = q.start === 0 ? matchMcp(mcp.commands ?? [], q.query) : [];
+  const ask = q.start === 0 && !mcp.commands && mcp.ask && (!word || "mcp".startsWith(word) || word.startsWith("mcp") || (!shown.length && !own.length)) ? [{ ask: mcp.ask }] : [];
+  return [...shown.map((command) => ({ command })), ...own.map((skill) => ({ skill })), ...theirs.map((c) => ({ mcp: c })), ...ask];
 }
 
 /** Whether picking it from the list runs it at once (else `/name ` is written, to add to or send). */
@@ -77,3 +101,8 @@ export const runsAtOnce = (c: SlashCommand) => c.kind !== "prompt" && !c.hint;
 
 /** Whether a message is one of Claude Code's own reports (/context, /compact…): sent alone. */
 export const isReport = (text: string) => commandOf(text)?.command.kind === "report";
+
+/** An MCP server's command: Claude Code cuts what follows it into the server's arguments. */
+export const isMcpCommand = (text: string) => /^\s*\/mcp__[\w-]+__\S/.test(text);
+/** Sent with nothing added (what's attached waits for the next message, and the contracts aren't written under it). */
+export const goesAlone = (text: string) => isReport(text) || isMcpCommand(text);

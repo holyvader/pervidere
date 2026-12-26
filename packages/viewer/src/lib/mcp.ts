@@ -1,5 +1,6 @@
-import { AGENT_ENGINES, type AgentEngine, MCP_KEPT, type McpAssistant, type McpChange, type McpChecked, type McpDef, type McpEntry, type McpList, type McpPlace, type McpSaved, type McpServer, type McpState } from "@pervidere/schema";
+import { AGENT_ENGINES, type AgentEngine, MCP_KEPT, type McpAssistant, type McpChange, type McpChecked, type McpCommand, type McpDef, type McpEntry, type McpList, type McpPlace, type McpSaved, type McpServer, type McpState } from "@pervidere/schema";
 import { create } from "zustand";
+import { mcpHooks } from "./agent.ts";
 import { nameOf } from "./assistants.ts";
 
 /*
@@ -132,6 +133,11 @@ interface McpStore {
   error?: string;
   checked?: McpChecked;
   checking: boolean;
+  /** The servers' commands for Claude, as it last told them, by project; none: not told since the servers changed. */
+  commands: Record<string, McpCommand[] | undefined>;
+  asking: boolean;
+  /** Starts the servers to ask their commands (the "/" list's row). What went wrong, if anything. */
+  ask: (root: string) => Promise<string | undefined>;
   load: (root: string) => Promise<void>;
   check: () => Promise<void>;
   /** What went wrong, for each assistant it did. */
@@ -149,6 +155,21 @@ async function post<T>(sub: string, body: unknown): Promise<T> {
 let reading = 0;
 export const useMcp = create<McpStore>((set, get) => ({
   checking: false,
+  commands: {},
+  asking: false,
+  ask: async (root) => {
+    if (get().asking) return undefined;
+    set({ asking: true });
+    try {
+      const { commands } = await post<{ commands: McpCommand[] }>("commands", { path: root });
+      set((s) => ({ commands: { ...s.commands, [root]: commands } }));
+      return undefined;
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      set({ asking: false });
+    }
+  },
   load: async (root) => {
     const n = ++reading;
     if (get().root !== root) set({ root, list: undefined, checked: undefined, error: undefined });
@@ -183,6 +204,7 @@ export const useMcp = create<McpStore>((set, get) => ({
       // what it was found to be before the change says nothing about it now
       const done = new Set(results.filter((r) => !r.error).map((r) => r.assistant));
       set((s) => ({ ...(s.checked ? { checked: { ...s.checked, results: s.checked.results.filter((r) => r.name !== name || !done.has(r.assistant)) } } : {}) }));
+      if (changes.some((c) => c.assistant === "claude")) set((s) => ({ commands: { ...s.commands, [root]: undefined } }));
       return results.filter((r) => r.error).map((r) => `${nameOf(r.assistant)}: ${r.error}`);
     } catch (e) {
       return [(e as Error).message];
@@ -194,6 +216,7 @@ export const useMcp = create<McpStore>((set, get) => ({
     const root = get().root ?? "";
     try {
       await post("use", { path: root, name, use });
+      set((s) => ({ commands: { ...s.commands, [root]: undefined } }));
     } catch (e) {
       return (e as Error).message;
     } finally {
@@ -202,6 +225,11 @@ export const useMcp = create<McpStore>((set, get) => ({
     return undefined;
   },
 }));
+
+mcpHooks.commands = (root, commands) => useMcp.setState((s) => ({ commands: { ...s.commands, [root]: commands } }));
+
+/** Whether Claude has a server here that may have commands: one to ask when they aren't known. */
+export const claudeHasServers = (list: McpList | undefined): boolean => !!list?.servers.some((s) => s.entries.some((e) => e.assistant === "claude" && !e.off && (!e.use || e.use === "yes")));
 
 /** Servers that came with the repository and wait for an answer (Claude starts without them). */
 export const waiting = (list: McpList | undefined): { name: string; entry: McpEntry }[] => (list?.servers ?? []).flatMap((s) => s.entries.filter((e) => e.use === "ask").map((entry) => ({ name: s.name, entry })));

@@ -29,6 +29,7 @@ const CODEX = `# mine\nmodel = "gpt-5"\n\n[mcp_servers.sentry] # the team's\nurl
 put(files.codex, CODEX);
 put(files.gemini, '{\n  // my look\n  "theme": "x",\n  "security": { "folderTrust": { "enabled": false } }\n}\n');
 put(files.repo, '{\n  "mcpServers": {\n    "database": { "command": "node", "args": ["./tools/db.js"] }\n  }\n}\n');
+put(join(app, ".contracts/rules.md"), "# Shop\n\n## Always\nSHOP-1 an order keeps its number\n");
 for (const a of [["init", "-q", "-b", "main"], ["add", "."], ["commit", "-qm", "first"]]) execFileSync("git", a, { cwd: app, env: gitEnv, stdio: "ignore" });
 const snapshots = join(tmp, "snapshots");
 mkdirSync(snapshots);
@@ -198,6 +199,47 @@ try {
 
   await page.keyboard.press("Escape");
   check((await gone(dialog)) && !(await ask.isVisible()), "Q3 the question over the message box is gone");
+
+  // S: the servers' commands in the "/" list
+  await dialog.waitFor({ state: "hidden" }).catch(() => {});
+  const msg = page.getByRole("textbox", { name: "Message to Claude" });
+  const slash = page.getByTestId("slash-skills");
+  const option = (n: string | RegExp) => slash.getByRole("option", { name: n });
+  await msg.click();
+  await page.keyboard.type("/mcp");
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/mcp/commands") && asked.push(r.url()));
+  check((await seen(option("Show the MCP servers' commands"))) && !asked.length, "S1 MCP-6 the commands aren't asked for unasked");
+  await option("Show the MCP servers' commands").click({ button: "right" });
+  check(await seen(menu().getByText("Show the MCP servers", { exact: true })), "S1 …the row has a menu");
+  await closeMenu();
+  await option("Show the MCP servers' commands").click();
+  check(await seen(option(/mcp__github__pr_review/)), "S2 asked, they're in the list");
+  await shot("slash");
+  await option(/mcp__github__triage/).click({ button: "right" });
+  check(await seen(menu().getByText("Write in the message box")), "S2 …each with its menu");
+  await closeMenu();
+  await msg.fill("");
+  await msg.click();
+  await page.keyboard.type("/pr_re");
+  await page.keyboard.press("Enter");
+  check((await msg.inputValue()) === "/mcp__github__pr_review ", "S3 found by its own name, a pick writes it and waits");
+  const sentTurns: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/agent" && sentTurns.push(r.postDataJSON().prompt));
+  await page.keyboard.type("456");
+  await page.keyboard.press("Enter");
+  check((await until(() => sentTurns.length > 0)) && sentTurns[0] === "/mcp__github__pr_review 456", `S4 MCP-5 it's sent with nothing added (${JSON.stringify(sentTurns[0])})`);
+  await page.waitForFunction(() => !(window as any).__pvAgent.getState().running);
+  await msg.click();
+  await page.keyboard.type("hello [[mcp]]");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !(window as any).__pvAgent.getState().running);
+  await page.keyboard.type("/ord");
+  check((sentTurns[1]?.length ?? 0) > "hello [[mcp]]".length, "S4 …where a plain message gets the contracts");
+  check((await seen(option(/mcp__shop__orders/))) && !(await option(/mcp__github/).count()), "S5 a conversation tells the ones there are now");
+  await msg.fill("");
+
   check(existsSync(files.local) && !existsSync(join(app, ".explorer")), "Q3 nothing else was written into the project");
 } catch (e) {
   failed++;

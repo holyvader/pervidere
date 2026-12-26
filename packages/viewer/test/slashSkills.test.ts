@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { SkillDef } from "@pervidere/schema";
 import { commandMenu, skillMenu } from "../src/components/agent/conversationMenu.tsx";
-import { commandOf, isReport, matchCommands, slashItems } from "../src/lib/slashCommands.ts";
+import { commandOf, goesAlone, isReport, matchCommands, slashGroup, slashItems, slashName } from "../src/lib/slashCommands.ts";
 import { applySkill, matchSkills, slashQuery } from "../src/lib/slashSkills.ts";
 
 /* "/" in the Claude message box lists the skills (2026-12-18). */
@@ -78,5 +78,37 @@ describe("Claude Code's built-in commands (2026-12-23)", () => {
     const c = (n: string) => commandOf(`/${n}`)!.command;
     expect(labels(commandMenu(c("clear"), () => {}, () => {}))).toEqual(["Run", "|", "Write in the message box", "|", "Copy name"]);
     expect(labels(commandMenu(c("compact"), () => {}, () => {}))).toEqual(["Write in the message box", "|", "Copy name"]);
+  });
+});
+
+describe("the MCP servers' commands in the list", () => {
+  const commands = [{ name: "mcp__github__pr_review", server: "github", description: "Reviews a pull request" }, { name: "mcp__linear__review_issue", server: "linear", description: "" }];
+  const rows = (query: string, mcp: Parameters<typeof slashItems>[3], start = 0) => slashItems({ start, query }, [], [], mcp);
+  test("last, under their own name, found by the command, the server or the description", () => {
+    const all = rows("", { commands });
+    expect(all.slice(-2).map((i) => [slashGroup(i), slashName(i)])).toEqual([["MCP servers", "mcp__github__pr_review"], ["MCP servers", "mcp__linear__review_issue"]]);
+    const mcp = (q: string) => rows(q, { commands }).filter((i) => i.mcp).map((i) => i.mcp!.server);
+    expect(mcp("review")).toEqual(["linear", "github"]);
+    expect(mcp("lin")).toEqual(["linear"]);
+    expect(mcp("mcp__github")).toEqual(["github"]);
+    expect(mcp("pull")).toEqual(["github"]);
+    expect(rows("review", { commands }, 5).some((i) => i.mcp)).toBe(false);
+  });
+  test("not known yet: a row asks for them, only where it could be meant", () => {
+    const asks = (q: string, mcp: Parameters<typeof slashItems>[3], start = 0) => rows(q, mcp, start).some((i) => i.ask);
+    expect(asks("", { ask: "ask" })).toBe(true);
+    expect(asks("mcp__x", { ask: "ask" })).toBe(true);
+    expect(asks("zzzz", { ask: "ask" })).toBe(true);
+    expect(asks("clear", { ask: "ask" })).toBe(false);
+    expect(asks("", { ask: "ask" }, 4)).toBe(false);
+    expect(asks("", { commands: [], ask: "ask" })).toBe(false);
+    expect(asks("", {})).toBe(false);
+  });
+  test("MCP-5 one goes alone: nothing the app adds becomes its arguments", () => {
+    expect(goesAlone("/mcp__github__pr_review 456")).toBe(true);
+    expect(goesAlone("/compact")).toBe(true);
+    expect(goesAlone("/review this")).toBe(false);
+    expect(goesAlone("see /mcp__github__pr_review")).toBe(false);
+    expect(goesAlone("/mcp")).toBe(false);
   });
 });

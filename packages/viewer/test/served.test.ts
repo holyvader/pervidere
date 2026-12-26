@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
 import { BACKEND_PROJECTS } from "../../scanner/test/backendFixtures.ts";
+import { NEST_FILES } from "../../scanner/test/nestFixtures.ts";
 import { SVELTE_FILES } from "../../scanner/test/svelteFixtures.ts";
 import { servedEntries, servedHeadEntries } from "../src/components/views/servedMenu.tsx";
 import { dbUse } from "../src/graph/dbUse.ts";
@@ -41,7 +42,7 @@ describe("a server's endpoints in the views", () => {
     expect(fields("route:POST /api/users")).toEqual(["User: id r by, email r w, name r, password r w"]);
   });
   test("what runs for it, in order; the requests it sends to other services", () => {
-    expect(runsFor(s.nodes[GET_USERS]!).map((x) => `${x.role} ${s.nodes[x.id]!.name}${x.member ? `.${x.member}` : ""}`)).toEqual(["middleware auth", "route UsersController.list"]);
+    expect(runsFor(s, s.nodes[GET_USERS]!).map((x) => `${x.role} ${s.nodes[x.id]!.name}${x.member ? `.${x.member}` : ""}`)).toEqual(["middleware auth", "route UsersController.list"]);
     expect(routeEndpoints(s, buildIndex(s), "route:DELETE /api/articles/:slug/comments/:id").endpoints.map((e) => `${e.method} ${e.url} ${e.side}`)).toEqual(["POST https://search.example.com/reindex server"]);
   });
   test("a file's endpoints: declared in it or handled in it, as written", () => {
@@ -49,6 +50,14 @@ describe("a server's endpoints in the views", () => {
     expect(servedIn(s, "src/users.controller.ts").map((id) => servedName(s.nodes[id], id))).toEqual(["GET /api/users", "POST /api/users"]);
     expect(servedIn(s, "src/db.ts")).toEqual([]);
     expect(s.nodes[routeStartOf(s, GET_USERS)!]!.filePath).toBe("src/users.controller.ts");
+  });
+  test("a NestJS endpoint: down through the container to the entity's columns", async () => {
+    const n = await read(NEST_FILES);
+    const use = (id: string) => dbUse(n, buildIndex(n), id, filter).tables.map((t) => `${t.name}: ${t.fields.map((f) => `${f.name}${f.read ? " r" : ""}${f.write ? " w" : ""}${f.filter ? " by" : ""}`).join(", ")}`);
+    expect(use("route:PATCH /api/v1/posts/:id")).toEqual(["PostEntity: id r by, created r, title r w, edits r w"]);
+    expect(use("route:QUERY allPosts")).toEqual(["PostEntity: id r, created by, title r", "UserEntity: name r"]);
+    expect(runsFor(n, n.nodes["route:PATCH /api/v1/posts/:id"]!).map((x) => `${n.nodes[x.id]!.name}.${x.member}`)).toEqual(["LogInterceptor.intercept", "AuthGuard.canActivate", "OwnerGuard.canActivate", "PostsController.update"]);
+    expect(servedIn(n, "src/posts/posts.controller.ts")).toHaveLength(4);
   });
   test("SERVED-2 a server has no render tree and no live preview; an app with pages keeps both", async () => {
     expect(fileCan(s, buildIndex(s), "src/routes/articles.ts")).toEqual({ tree: false, calls: true });

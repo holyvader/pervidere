@@ -1,5 +1,6 @@
 import type { DbArg, DbColumn, DeclExtract, FileExtract, RawDbCall } from "../../extract/types.ts";
 import { isFunction, memberName, type N, runsOnEvent, type SourceText, unwrap, walk } from "../../extract/util.ts";
+import { entityOf, modelCallsIn, moduleRepository, repositoryFields, repositoryType } from "./models.ts";
 import type { ExtractHooks } from "../extract.ts";
 
 /**
@@ -16,13 +17,32 @@ export const databaseExtract: ExtractHooks = {
   id: "database",
   moduleVar(name, init, out, { src }) {
     const x = unwrap(init);
+    moduleRepository(name, init, out);
     if (x?.type === "CallExpression") {
       table(name, x, out, src);
       relations(x, out);
     } else if (x?.type === "ObjectExpression" && looksLikeArgs(x)) (out.dbArgs ??= {})[name] = argOf(x);
     return false;
   },
-  declBody(body, _fn, decl, { src }) {
+  classDecl(cls, decl, { src }) {
+    const entity = entityOf(cls, src);
+    if (entity) decl.entity = entity;
+    const of = unwrap(cls.superClass)?.type === "Identifier" ? repositoryType({ type: "TSTypeReference", typeName: cls.superClass, typeArguments: cls.superTypeArguments ?? cls.superTypeParameters }) : undefined;
+    if (of) decl.repositoryOf = of;
+    const repos = repositoryFields(cls);
+    const types = new Map(Object.entries(decl.fields ?? {}).map(([k, v]) => [`this.${k}`, v]));
+    // (a method at a time: a name means another thing in the next one)
+    const calls = (cls.body?.body ?? []).flatMap((m: N) => {
+      const fn = isFunction(m.value) ? m.value : undefined;
+      return m.value ? modelCallsIn(fn ? fn.body : m.value, fn?.params, repos, types, src) : [];
+    });
+    if (calls.length) decl.modelCalls = calls;
+  },
+  declBody(body, fn, decl, { src }) {
+    if (body.type !== "ClassBody") {
+      const models = modelCallsIn(body, fn?.params, new Map(), new Map(), src);
+      if (models.length) decl.modelCalls = models;
+    }
     const calls = dbCallsIn(body, src, decl);
     if (calls.length) decl.dbCalls = calls;
   },
@@ -37,7 +57,7 @@ function looksLikeArgs(x: N): boolean {
 }
 
 /** An argument as plain data. */
-function argOf(e: N, vars?: ReadonlyMap<string, N>, depth = 0): DbArg {
+export function argOf(e: N, vars?: ReadonlyMap<string, N>, depth = 0): DbArg {
   const x = unwrap(e);
   if (!x || depth > 14) return "?";
   if (x.type === "Literal") return x.value !== false && x.value !== null;
@@ -63,7 +83,7 @@ function argOf(e: N, vars?: ReadonlyMap<string, N>, depth = 0): DbArg {
     }
     return { o, ...(spread.length ? { spread } : {}) };
   }
-  if (x.type === "ArrayExpression") return { list: x.elements.map((i: N) => (i ? argOf(i.type === "SpreadElement" ? i.argument : i, vars, depth + 1) : false)) };
+  if (x.type === "ArrayExpression") return { list: x.elements.map((i: N) => (unwrap(i)?.type === "Literal" && typeof unwrap(i).value === "string" ? { text: unwrap(i).value } : i ? argOf(i.type === "SpreadElement" ? i.argument : i, vars, depth + 1) : false)) };
   if (x.type === "LogicalExpression") return argOf(x.right, vars, depth + 1);
   if (x.type === "ConditionalExpression") {
     const [a, b] = [argOf(x.consequent, vars, depth + 1), argOf(x.alternate, vars, depth + 1)];

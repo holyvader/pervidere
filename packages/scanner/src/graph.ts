@@ -374,6 +374,27 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     }
   };
 
+  // what a container puts in a class's place (`{ provide: Users, useClass: SqlUsers }`): the class or the token → what's used
+  const provided = new Map<string, Set<NodeId>>();
+  for (const f of files.values())
+    for (const p of f.provides ?? []) {
+      const use = resolveLocal(f, p.use)?.id;
+      const key = p.token !== undefined ? `"${p.token}"` : p.ref && (resolveLocal(f, p.ref, 0, true)?.id ?? p.ref);
+      if (!use || !key || use === key || nodes[use]?.kind !== "function") continue;
+      for (const k of new Set([key, ...(p.ref ? [p.ref] : [])])) (provided.get(k) ?? provided.set(k, new Set()).get(k)!).add(use);
+    }
+  const declOf = new Map<NodeId, { f: FileExtract; d: FileExtract["decls"][number] }>();
+  for (const f of files.values()) for (const d of f.decls) if (d.fields || d.superClass) declOf.set(declId(f.absPath, d.local), { f, d });
+  /** The class a field is, in the class or in one it extends (`this.users`, declared in BaseService). */
+  const fieldOf = (id: NodeId, field: string): LocalTarget | undefined => {
+    for (let cur: NodeId | undefined = id, i = 0; cur && i < 6; i++, cur = bases.get(cur)) {
+      const x = declOf.get(cur);
+      const cls = x?.d.fields && Object.hasOwn(x.d.fields, field) ? x.d.fields[field] : undefined;
+      if (cls) return resolveLocal(x!.f, cls);
+    }
+    return undefined;
+  };
+
   // ---- edges ---------------------------------------------------------------------------------
   for (const f of files.values()) {
     const mid = moduleId(f.absPath);
@@ -455,7 +476,12 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       }
       const selfCalls: EdgeCall[] = [];
       for (const c of d.calls) {
-        let t = resolveRef(f, c.local, c.member);
+        let t = c.local.startsWith("this.") ? fieldOf(did, c.local.slice(5)) : resolveRef(f, c.local, c.member);
+        // an interface or an abstract class: what the container gives for it
+        const field = c.via?.startsWith("this.") ? c.via.slice(5) : undefined;
+        const token = field && d.injects && Object.hasOwn(d.injects, field) ? d.injects[field] : undefined;
+        const impls = c.via ? [...((token && provided.get(token)) || (t && provided.get(t.id)) || (!t && provided.get(c.local)) || [])].flatMap((id) => ownerOf(id, c.member ?? "") ?? []) : [];
+        if (impls.length) t = { id: impls[0]!.id };
         let target = t && nodes[t.id];
         let called = c.member;
         const args = c.args?.map((a) => resolveText(f, a));
@@ -495,7 +521,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
         const member = called && target.functions?.some((fn) => fn.name === called) ? called : undefined;
         const event = c.event && kind !== "renders" ? { event: true as const } : {};
         const calls = kind === "invokes" && c.line && (c.member || c.in || args) ? [{ member, in: c.in, line: c.line, ...(c.col ? { col: c.col } : {}), ...(args ? { args } : {}), ...event }] : undefined;
-        addEdge({ from: did, to: target.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls, ...event });
+        for (const to of impls.length ? impls : [target]) if (to.id !== did) addEdge({ from: did, to: to.id, kind, line: kind === "renders" ? undefined : c.line, ...(kind !== "renders" && c.col ? { col: c.col } : {}), calls, ...event });
       }
 
       if (libraryCalls.length) node.libraryCalls = libraryCalls;
@@ -543,7 +569,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     }
     return byFrom.get(id) ?? [];
   };
-  const ctx: GraphContext = { files, project: info, nodes, edges, tables: [], addEdge, rel, moduleId, declId, resolveRef, originOf: placeOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
+  const ctx: GraphContext = { files, project: info, nodes, edges, tables: [], endpoints: [], addEdge, rel, moduleId, declId, resolveRef, originOf: placeOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
   runGraphPasses(ctx);
   return { nodes, edges, tables: ctx.tables };
 }

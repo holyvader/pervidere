@@ -240,7 +240,7 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
       walk(tree, [routeStep], startSide(s, index, r.files.page));
     }
     // an endpoint written in code: its middlewares, then its handler
-    if (isServed(route)) for (const x of runsFor(route)) if (s.nodes[x.id]) visit(s.nodes[x.id]!, [routeStep, { id: x.id, ...(x.member ? { member: x.member } : {}), via: "handler" }], "server", "load", x.member);
+    if (isServed(route)) for (const x of runsFor(s, route)) if (s.nodes[x.id]) visit(s.nodes[x.id]!, [routeStep, { id: x.id, ...(x.member ? { member: x.member } : {}), via: "handler" }], "server", "load", x.member);
     // route modules' loaders / actions, API route handlers
     for (const role of ["page", "layout", "route"] as const) {
       if (isServed(route)) break;
@@ -468,4 +468,4 @@ export function routeRequestRows(s: Snapshot, all: Map<string, RouteEndpoints>, 
 }
 
 /** A method chip's colour (theme keys httpRead / httpWrite / httpDelete). */
-export const methodTone = (method: string): "read" | "write" | "delete" => (method === "DELETE" ? "delete" : /^(GET|HEAD|OPTIONS|QUERY)$/.test(method) ? "read" : "write");
+export const methodTone = (method: string): "read" | "write" | "delete" => (method === "DELETE" ? "delete" : /^(GET|HEAD|OPTIONS|QUERY|FIELD|SUBSCRIPTION)$/.test(method) ? "read" : "write");

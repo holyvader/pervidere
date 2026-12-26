@@ -5,6 +5,7 @@ import { clientAppBoundaries } from "./boundary.ts";
 import { backendAdapter, backendLibraries } from "./backend/index.ts";
 import { databaseAdapter } from "./database/index.ts";
 import { expoRouterAdapter } from "./expo-router/index.ts";
+import { nestAdapter } from "./nest/index.ts";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
 import { reactRouterAdapter } from "./react-router/index.ts";
@@ -19,7 +20,7 @@ export type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext,
  * The adapters the scanner knows, in order of precedence: for what only one may decide (the label,
  * a file's role, the boundaries) the first active one that has it wins; graph passes run in this order.
  */
-export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, codeRouterAdapter as unknown as FrameworkAdapter, wouterAdapter as unknown as FrameworkAdapter, expoRouterAdapter as unknown as FrameworkAdapter, angularAdapter as unknown as FrameworkAdapter, vueAdapter as unknown as FrameworkAdapter, svelteAdapter as unknown as FrameworkAdapter, ...(backendLibraries as unknown as FrameworkAdapter[]), backendAdapter as unknown as FrameworkAdapter, databaseAdapter as unknown as FrameworkAdapter, reactAdapter as unknown as FrameworkAdapter];
+export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, codeRouterAdapter as unknown as FrameworkAdapter, wouterAdapter as unknown as FrameworkAdapter, expoRouterAdapter as unknown as FrameworkAdapter, angularAdapter as unknown as FrameworkAdapter, vueAdapter as unknown as FrameworkAdapter, svelteAdapter as unknown as FrameworkAdapter, nestAdapter as unknown as FrameworkAdapter, ...(backendLibraries as unknown as FrameworkAdapter[]), backendAdapter as unknown as FrameworkAdapter, databaseAdapter as unknown as FrameworkAdapter, reactAdapter as unknown as FrameworkAdapter];
 
 const byId = new Map(ADAPTERS.map((a) => [a.id, a]));
 

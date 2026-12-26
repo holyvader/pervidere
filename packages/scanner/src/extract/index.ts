@@ -544,6 +544,12 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     if (navs.length) decl.navigations = navs;
     for (const h of EXTRACT_HOOKS) h.declBody?.(body, c.fn, decl, tools);
     if (c.cls) decl.functions = classMethods(c.cls);
+    if (c.cls) {
+      const fields = [...instancesIn(c.cls.body)].flatMap(([k, v]) => (k.startsWith("this.") ? [[k.slice(5), v]] : []));
+      if (fields.length) decl.fields = Object.fromEntries(fields);
+      const injects = tokensOf(c.cls);
+      if (injects) decl.injects = injects;
+    }
     if (c.cls) for (const h of EXTRACT_HOOKS) h.classDecl?.(c.cls, decl, tools);
     if (c.obj) decl.functions = objectFns(c.obj);
     for (const fn of madeFns) if (!decl.functions.some((x) => x.name === fn.name)) decl.functions.push(fn);
@@ -734,6 +740,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           } else if (obj?.type === "MemberExpression" && unwrap(obj.object)?.type === "ThisExpression" && !obj.computed && obj.property?.type === "Identifier") {
             const cls = instances.get(`this.${obj.property.name}`);
             if (cls) [local, via] = [cls, `this.${obj.property.name}`];
+            // (a field of the class it extends: the graph knows which)
+            else if (decl.superClass) [local, via] = [`this.${obj.property.name}`, `this.${obj.property.name}`];
           }
         }
         if (!local) return;
@@ -805,6 +813,23 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     });
     return out;
+  }
+
+  /** `@Inject("USERS") private users: Users`: the token each field asks for. */
+  function tokensOf(cls: N): Record<string, string> | undefined {
+    const out: Record<string, string> = {};
+    const read = (holder: N, name: string | undefined) => {
+      for (const d of holder.decorators ?? []) {
+        const call = unwrap(d.expression);
+        const token = call?.type === "CallExpression" && unwrap(call.callee)?.name === "Inject" ? unwrap(call.arguments?.[0]) : undefined;
+        if (name && token) out[name] = token.type === "Literal" ? `"${token.value}"` : token.type === "Identifier" ? token.name : "";
+      }
+    };
+    for (const m of cls.body?.body ?? []) {
+      if (m.type === "PropertyDefinition") read(m, memberName(m.key));
+      else if (m.kind === "constructor") for (const p of m.value.params ?? []) if (p.type === "TSParameterProperty") read(p, memberName(p.parameter?.left ?? p.parameter));
+    }
+    return Object.keys(out).length ? out : undefined;
   }
 
   /** `inject(Foo)` (Angular): the class asked for. */

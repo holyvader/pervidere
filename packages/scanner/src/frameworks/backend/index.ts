@@ -82,7 +82,10 @@ export const pathOf = (text: string): string =>
 function addEndpoints(ctx: GraphContext) {
   const { files, nodes, addEdge, rel, moduleId } = ctx;
   const list = [...files.values()].filter((f) => f.server && !isTest(rel(f.absPath))).sort((a, b) => a.absPath.localeCompare(b.absPath));
-  if (!list.length) return;
+  if (!list.length) {
+    if (ctx.endpoints.length) linkRequests(ctx, ctx.endpoints);
+    return;
+  }
 
   const routers = new Map<string, Router | undefined>();
   /** A name in a file → the router or the function it is. */
@@ -203,7 +206,7 @@ function addEndpoints(ctx: GraphContext) {
   }
 
   const taken = new Set<NodeId>();
-  const endpoints: { id: NodeId; method: string; segs: string[] }[] = [];
+  const { endpoints } = ctx;
   const put = (f: FileExtract, c: RawServerCall, router: Router, methods: string[], segs: string[], uses: NodeId[]) => {
     const url = "/" + segs.join("/");
     const how = methods.join(", ");

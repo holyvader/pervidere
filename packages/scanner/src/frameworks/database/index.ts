@@ -1,6 +1,7 @@
 import type { DbCall, DbFields, DbTable, NodeId } from "@pervidere/schema";
-import type { DbArg, DbColumn, FileExtract, RawDbCall } from "../../extract/types.ts";
+import type { DbArg, DbColumn, FileExtract, RawDbCall, RawModelCall } from "../../extract/types.ts";
 import type { FrameworkAdapter, GraphContext } from "../types.ts";
+import { modelCall, modelTables } from "./modelCalls.ts";
 import { prismaTables } from "./prismaSchema.ts";
 
 /**
@@ -23,7 +24,7 @@ const READS = /^(findUnique|findUniqueOrThrow|findFirst|findFirstOrThrow|findMan
 const COUNTED = /^(createMany|updateMany|deleteMany)$/;
 
 /** Fields touched, table by table, in the order met. */
-class Touched {
+export class Touched {
   private list = new Map<string, DbFields>();
   add(table: string, fields: string[], extra: Pick<DbFields, "all" | "more" | "relation"> = {}) {
     const key = `${table}|${extra.relation ?? ""}`;
@@ -40,16 +41,19 @@ class Touched {
 
 function addDbCalls(ctx: GraphContext) {
   const { files, nodes } = ctx;
-  const raw: { id: NodeId; f: FileExtract; calls: RawDbCall[] }[] = [];
-  for (const f of files.values()) for (const d of f.decls) if (d.dbCalls?.length) raw.push({ id: ctx.declId(f.absPath, d.local), f, calls: d.dbCalls });
+  const raw: { id: NodeId; f: FileExtract; calls: RawDbCall[]; models: RawModelCall[]; local: string }[] = [];
+  for (const f of files.values()) for (const d of f.decls) if (d.dbCalls?.length || d.modelCalls?.length) raw.push({ id: ctx.declId(f.absPath, d.local), f, calls: d.dbCalls ?? [], models: d.modelCalls ?? [], local: d.local });
   if (!raw.length) return;
   const prisma = raw.some((r) => r.calls.some((c) => c.via === "prisma")) ? new Map(prismaTables(ctx.project.rootDir).map((t) => [t.name, t])) : new Map<string, DbTable>();
   const drizzle = drizzleTables(ctx);
+  const models = modelTables(ctx);
   const used = new Set<string>();
-  for (const { id, f, calls } of raw) {
+  for (const { id, f, calls, models: onModels, local } of raw) {
     const node = nodes[id];
     if (!node) continue;
     const out = calls.flatMap((c) => (c.via === "prisma" ? prismaCall(ctx, f, c, prisma) : drizzleCall(ctx, f, c, drizzle)) ?? []);
+    if (models.byClass.size) for (const c of onModels) out.push(...[modelCall(ctx, f, c, models, { f, local })].filter((x) => !!x));
+    out.sort((a, b) => a.line - b.line);
     if (!out.length) continue;
     node.dbCalls = out;
     // the same calls read as a library's, or as an HTTP client's (`db.delete(…)`): once
@@ -57,14 +61,15 @@ function addDbCalls(ctx: GraphContext) {
     if (node.apiCalls) node.apiCalls = node.apiCalls.filter((a) => a.via !== "http" || !lines.has(a.line));
     if (!node.apiCalls?.length) delete node.apiCalls;
     if (node.libraryCalls) {
-      const roots = new Set(calls.map((c) => c.root.split(".")[0]!));
-      node.libraryCalls = node.libraryCalls.filter((l) => !/^(drizzle-orm|@prisma\/client)(\/|$)/.test(nodes[l.lib]?.name ?? "") && !(roots.has(l.name.split(".")[0]!) && l.line !== undefined && lines.has(l.line)));
+      const roots = new Set([...calls, ...onModels].map((c) => c.root.split(".")[0]!));
+      node.libraryCalls = node.libraryCalls.filter((l) => !/^(drizzle-orm|@prisma\/client|typeorm|@mikro-orm\/\w+)(\/|$)/.test(nodes[l.lib]?.name ?? "") && !(roots.has(l.name.split(".")[0]!) && l.line !== undefined && lines.has(l.line)));
       if (!node.libraryCalls.length) delete node.libraryCalls;
     }
     for (const c of out) for (const x of [...(c.reads ?? []), ...(c.writes ?? []), ...(c.filters ?? [])]) used.add(x.table);
   }
   // every table of a schema something asks for: the unused ones say as much as the used
   if ([...used].some((t) => t.startsWith("prisma:"))) ctx.tables.push(...prisma.values());
+  if ([...used].some((t) => t.startsWith("model:"))) ctx.tables.push(...[...models.byClass.values()].map(({ hidden: _h, eager: _e, keys: _k, ...t }) => t));
   if ([...used].some((t) => t.startsWith("drizzle:"))) ctx.tables.push(...new Set(drizzle.byConst.values()));
 }
 
@@ -77,8 +82,9 @@ interface Shape {
 }
 
 /** An argument's keys, names followed to the constants they stand for (in any file), spreads merged; undefined: it isn't an object that can be told. */
-function shapeOf(ctx: GraphContext, f: FileExtract, a: DbArg | undefined, depth = 0): Shape | undefined {
+export function shapeOf(ctx: GraphContext, f: FileExtract, a: DbArg | undefined, depth = 0): Shape | undefined {
   if (a === undefined || a === true || a === false || a === "?" || depth > 10) return undefined;
+  if ("text" in a) return undefined;
   if ("ref" in a) {
     const o = ctx.originOf(f, a.ref);
     const known = o?.f.dbArgs && Object.hasOwn(o.f.dbArgs, o.local) ? o.f.dbArgs[o.local] : undefined;
@@ -103,7 +109,7 @@ function shapeOf(ctx: GraphContext, f: FileExtract, a: DbArg | undefined, depth 
 }
 
 const at = (c: RawDbCall) => ({ line: c.line, col: c.col, ...(c.event ? { event: true as const } : {}) });
-const done = (call: DbCall, reads: Touched, writes: Touched, filters: Touched): DbCall => ({ ...call, ...(reads.out ? { reads: reads.out } : {}), ...(writes.out ? { writes: writes.out } : {}), ...(filters.out ? { filters: filters.out } : {}) });
+export const done = (call: DbCall, reads: Touched, writes: Touched, filters: Touched): DbCall => ({ ...call, ...(reads.out ? { reads: reads.out } : {}), ...(writes.out ? { writes: writes.out } : {}), ...(filters.out ? { filters: filters.out } : {}) });
 
 // ---- Prisma --------------------------------------------------------------------------------------
 

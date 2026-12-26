@@ -304,3 +304,8 @@ Endpoints of Express, Fastify, Hono, Koa and routers shaped like them. `extract.
 a declaration named by what it serves (`GET /users`). `index.ts` joins routers across files (mounts, prefixes, functions handed a
 router) into `route` nodes of kind `api` with `loc`, `files.route` (and `member` for a class's method) and `files.middleware…`.
 `extract/commonjs.ts` rewrites `require()` / `module.exports` as imports and exports first. Tests: `test/backendFixtures.ts`.
+
+NestJS (`frameworks/nest`) makes the same `api` routes from decorated classes. A call on an injected field (`this.users.find()`) is
+linked in graph.ts: the field's class (or that of a class it extends, `fieldOf`), then what the container gives for it (`provides`).
+Tables that are classes and the calls on them: `database/models.ts` reads them, `modelCalls.ts` finds tables and fields; paths go
+through relations (`author.name`). A new library of that kind adds its decorators or calls there.

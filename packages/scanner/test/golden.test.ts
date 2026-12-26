@@ -6,6 +6,7 @@ import type { Snapshot } from "@pervidere/schema";
 import { scan } from "../src/scan.ts";
 import { ANGULAR_FILES } from "./angularFixtures.ts";
 import { BACKEND_PROJECTS } from "./backendFixtures.ts";
+import { NEST_FILES } from "./nestFixtures.ts";
 import { SVELTE_FILES } from "./svelteFixtures.ts";
 import { VUE_PROJECTS } from "./vueFixtures.ts";
 import { DB_PROJECTS } from "./databaseFixtures.ts";
@@ -110,6 +111,7 @@ export const GOLDEN_PROJECTS: Record<string, Record<string, string>> = {
   ...VUE_PROJECTS,
   sveltekit: SVELTE_FILES,
   ...BACKEND_PROJECTS,
+  nestjs: NEST_FILES,
 };
 
 /** What a scan holds, without what changes from run to run (times, folders) or by version (refresh.test checks scanVersion). */

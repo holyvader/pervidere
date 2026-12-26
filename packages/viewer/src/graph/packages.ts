@@ -11,6 +11,12 @@ export function packageOf(specifier: string): string {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
 }
 
+/** How many of the hidden libraries the project has: the others (another framework's) say nothing about it. */
+export function hiddenHere(nodes: Record<string, GraphNode> | undefined, excluded: readonly string[]): number {
+  const here = new Set(Object.values(nodes ?? {}).flatMap((n) => (n.kind === "external" ? [packageOf(n.filePath)] : [])));
+  return excluded.filter((p) => here.has(p)).length;
+}
+
 export interface LibraryFilter {
   excluded: ReadonlySet<string>;
   /** Hide every 3rd-party package. */

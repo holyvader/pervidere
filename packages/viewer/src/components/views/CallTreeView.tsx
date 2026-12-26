@@ -32,7 +32,10 @@ import { callWords } from "../../graph/dbUse.ts";
 import { dbCallEntries } from "./databaseMenu.tsx";
 import { DatabaseSection } from "./DatabaseSection.tsx";
 import { EndpointsSection } from "./EndpointsSection.tsx";
-import { routeOfFile } from "../../graph/routeEndpoints.ts";
+import { routeEndpoints, routeOfFile } from "../../graph/routeEndpoints.ts";
+import { runsFor, servedIn, servedName } from "../../graph/served.ts";
+import { useServedPick } from "../../lib/showEndpoints.ts";
+import { ServedSection } from "./ServedSection.tsx";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
@@ -96,7 +99,11 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     if (f.callers.length !== 1 || !f.module || f.module === f.callers[0] || !snapshot || !index) return f.module;
     return callTree(snapshot, index, f.module).rows.length ? f.module : f.callers[0];
   }, [file, snapshot, index]);
-  const root = file ? fileRoot : picked;
+  // a server's file: the endpoints it answers; one picked shows alone
+  const served = useMemo(() => servedIn(snapshot ?? undefined, file), [snapshot, file]);
+  const chosen = useServedPick((s) => (file ? s[file] : undefined));
+  const endpoint = served.length === 1 ? served[0] : chosen && served.includes(chosen) ? chosen : undefined;
+  const root = file ? (served.length ? (fileStarts(snapshot ?? undefined, file).module ?? fileRoot) : fileRoot) : picked;
   // compare with master (lib/baseCompare.ts): its strip over the lines, the base's calls struck through
   const baseOpen = useBaseCompare((s) => (s.open?.where === "calls" ? s.open.id : undefined));
   useBaseCompare((s) => s.changes);
@@ -132,6 +139,18 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const tree = useMemo((): { rows: CallRow[]; truncated: boolean; decls?: number } | undefined => {
     const n = snapshot && index && root ? snapshot.nodes[root] : undefined;
     if (!n || !snapshot || !index) return undefined;
+    const route = endpoint ? snapshot.nodes[endpoint] : undefined;
+    if (route) {
+      let truncated = false;
+      const rows = runsFor(route).flatMap((x): CallRow[] => {
+        const t = callTree(snapshot, index, x.id, x.member);
+        truncated ||= t.truncated;
+        const at = snapshot.nodes[x.id];
+        const line = (x.member && at?.functions?.find((f) => f.name === x.member)?.loc.line) || at?.loc?.line;
+        return at ? [{ kind: "el", id: x.id, via: "call", kids: t.rows, ...(x.member ? { member: x.member } : {}), ...(line ? { site: { from: x.id, line } } : {}) }] : [];
+      });
+      return { rows, truncated };
+    }
     if (n.kind === "module") {
       const decls = (index.out.get(n.id) ?? [])
         .filter((e) => e.kind === "declares")
@@ -150,7 +169,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       return { rows, truncated, decls: decls.length };
     }
     return STARTS.has(n.kind) ? callTree(snapshot, index, n.id) : { rows: [], truncated: false };
-  }, [snapshot, index, root]);
+  }, [snapshot, index, root, endpoint]);
   // every row (folded or not), in order
   const all = useMemo(() => {
     const out: Flat[] = [];
@@ -294,7 +313,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     );
 
   // nothing that calls: a type, a library, a route… says so (a file shows its declarations' trees)
-  const isFile = rootNode.kind === "module";
+  const isFile = rootNode.kind === "module" || !!endpoint;
   if (!isFile && !STARTS.has(rootNode.kind))
     return (
       <div className="pv-view pv-calls">
@@ -423,7 +442,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     );
   };
   // a file's own module-level calls: a comment, its calls under it without braces
-  const unbraced = (f: Flat) => isFile && f.depth === 0 && f.row.kind === "el" && f.row.id === rootNode.id;
+  const unbraced = (f: Flat) => isFile && !endpoint && f.depth === 0 && f.row.kind === "el" && f.row.id === rootNode.id;
   const codeLines = (shown: Flat[], base: number) => {
     const out: { key: string; f?: Flat; close?: number }[] = [];
     const open: Flat[] = [];
@@ -468,7 +487,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         <span className="pv-calls__title">
           <KindIcon n={rootNode} />
           {nameEl(rootNode.id)}
-          <span className="pv-calls__what">{isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
+          <span className="pv-calls__what">{endpoint ? `· ${servedName(snapshot.nodes[endpoint], endpoint)}` : isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
         </span>
           <BaseLetter id={rootNode.id} where="calls" />
         {file && (
@@ -481,14 +500,16 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
       <div className="pv-view__scroll">
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
+        {file && served.length > 1 && <ServedSection file={file} routes={served} picked={endpoint} />}
+        {endpoint && routeEndpoints(snapshot, index, endpoint, filter).endpoints.length > 0 && <EndpointsSection routeId={endpoint} />}
         {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         {/* the tables and fields it reads and writes */}
-        {dir === "callees" && <DatabaseSection id={endpointsRoute ?? rootNode.id} />}
+        {dir === "callees" && <DatabaseSection id={endpoint ?? endpointsRoute ?? rootNode.id} />}
         {dir === "callees" && (
         <div ref={treeBox} className="pv-rtree__list pv-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-pv-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (
             <p className="pv-view__note pv-rtree__empty">
-              {isFile ? "Nothing in this file calls anything" : "It calls nothing"} of the project's or a library's.
+              {endpoint ? "Its handler isn't the project's own code, or calls nothing" : isFile ? "Nothing in this file calls anything" : "It calls nothing"} of the project's or a library's.
             </p>
           )}
           {/* a callable: written as its function, `function Page() {` … `}`; a file: its declarations each one */}

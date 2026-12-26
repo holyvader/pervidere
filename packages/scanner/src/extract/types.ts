@@ -201,6 +201,8 @@ export interface FileExtract {
   dbArgs?: Record<string, DbArg>;
   /** A file that is a template (Angular's `.html`), read by whoever names it. */
   template?: TemplateExtract;
+  /** A server's routers and endpoints as written (frameworks/backend). */
+  server?: ServerExtract;
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
   codeRoutes?: {
     /** Where a router is handed its routes. `in`: the declaration whose JSX or hook holds them (`<Routes>` in App; "": the file's own code); none: a router object. */
@@ -283,6 +285,59 @@ export interface AngularClass {
   bootstrap?: string[];
   /** What its fields are (`userService: UserService`): field → class. */
   fields: Record<string, string>;
+}
+
+/** A server's routers in a file, by a key of the file's own, and the calls made on them. */
+export interface ServerExtract {
+  routers: Record<string, RawRouter>;
+  calls: RawServerCall[];
+  /** Module-level constants (and classes' fields: `App.router`) that are routers. */
+  vars?: Record<string, string>;
+  /** Functions that give a router back. */
+  returns?: Record<string, string>;
+  /** Functions with routers among their parameters: the keys, by parameter. */
+  params?: Record<string, string[]>;
+  /** `const list = createRoute({ method, path })`. */
+  specs?: Record<string, { methods: string[]; path: string }>;
+}
+export interface RawRouter {
+  /** The library whose it is, when the file says so. */
+  lib?: string;
+  /** Another file's (or function's: `made`) router. */
+  from?: CodeRef;
+  made?: true;
+  /** A function's parameter. */
+  param?: number;
+  prefix?: string;
+  /** Part of another router, below a path (`router.route("/x")`, `app.basePath("/api")`). */
+  on?: string;
+  at?: string;
+  /** One of its handlers takes a request: it's a server's for sure. */
+  serves?: true;
+}
+/** What a handler or a middleware is: the first of these that is the project's own code. */
+export interface ServerHandler {
+  refs: CodeRef[];
+}
+/** What's put on a router: another router, or a function handed this one as its argument `arg`. */
+export interface ServerTarget {
+  key?: string;
+  ref?: CodeRef;
+  /** `register(import("./users"))`. */
+  file?: string;
+  arg?: number;
+}
+/** A call on a router: an endpoint (`methods`), or something put on it (`mount`, `uses`: whichever it turns out to be). */
+export interface RawServerCall {
+  on: string;
+  line: number;
+  col: number;
+  paths: string[];
+  methods?: string[];
+  spec?: CodeRef;
+  handlers?: ServerHandler[];
+  mount?: ServerTarget;
+  uses?: ServerHandler;
 }
 
 /** A name in a file (`Users`, `Pages.Users`). */

@@ -3,6 +3,7 @@
 .pv-endpoints__head { display: flex; align-items: center; gap: 8px; min-height: calc(30px * var(--pv-text-scale, 1)); padding: 0 10px 0 4px; cursor: pointer; user-select: none; border-radius: 6px; }
 .pv-endpoints__head:hover, .pv-endpoints__row:hover { background: var(--chakra-colors-bg-muted); }
 .pv-endpoints__head:focus-visible, .pv-endpoints__row:focus-visible, .pv-endpoints__step:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-endpoints__row[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); }
 .pv-endpoints__title { font-weight: 600; color: var(--chakra-colors-fg); }
 .pv-endpoints__summary { color: var(--chakra-colors-fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-endpoints__fold { flex: 0 0 16px; display: inline-grid; place-items: center; color: var(--chakra-colors-fg-subtle); }

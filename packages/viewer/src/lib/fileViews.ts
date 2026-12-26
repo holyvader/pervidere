@@ -1,5 +1,6 @@
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { hasCallTree } from "../graph/callTree.ts";
+import { isServed, servedIn } from "../graph/served.ts";
 import type { GraphIndex } from "../graph/relations.ts";
 import { routeEndpoints, routeOfFile } from "../graph/routeEndpoints.ts";
 import type { FileCan } from "./viewModel.ts";
@@ -44,7 +45,7 @@ function indexOf(s: Snapshot): Map<string, FileStarts> {
   const order = (a: GraphNode, b: GraphNode) => Number(!!b.role) - Number(!!a.role) || (a.loc?.line ?? 0) - (b.loc?.line ?? 0);
   for (const [file, list] of decls) {
     const at = m.get(file) ?? { roots: [], callers: [] };
-    const routes = list.filter((n) => n.kind === "route").sort(order);
+    const routes = list.filter((n) => n.kind === "route" && !isServed(n)).sort(order);
     const comps = list.filter((n) => n.kind === "component").sort(order);
     m.set(file, { ...at, roots: [...routes, ...comps].map((n) => n.id), callers: list.filter((n) => CALLERS.has(n.kind)).sort(order).map((n) => n.id) });
   }
@@ -66,7 +67,7 @@ function hasCalls(s: Snapshot, index: GraphIndex, file: string, module: string):
   callsCache.set(index, m);
   const known = m.get(file);
   if (known !== undefined) return known;
-  let has = hasCallTree(s, index, module);
+  let has = hasCallTree(s, index, module) || servedIn(s, file).length > 0;
   if (!has) {
     const route = routeOfFile(s, file);
     has = !!route && routeEndpoints(s, index, route).endpoints.length > 0;
@@ -84,7 +85,7 @@ export function fileCan(s: Snapshot | undefined, index: GraphIndex | undefined, 
 /** Why a file has no such view, for the switch's tooltip and the notice. */
 export function noViewWhy(view: "tree" | "calls", file: string): string {
   const name = file.slice(file.lastIndexOf("/") + 1);
-  return view === "tree" ? `${name} declares no component or route: it has no render tree` : `${name} calls nothing of the project's or a library's: it has no call tree`;
+  return view === "tree" ? `${name} declares no component or page: it has no render tree` : `${name} calls nothing of the project's or a library's: it has no call tree`;
 }
 
 /**

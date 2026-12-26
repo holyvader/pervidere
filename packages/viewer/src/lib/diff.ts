@@ -110,7 +110,7 @@ export function changesToShow(s: Snapshot, limit = CHANGES_ON_OPEN): string[] {
   if (!d) return [];
   // route files → their route (graph/drawn.ts has the same; it imports this file)
   const routeOfFile = new Map<string, string>();
-  for (const n of Object.values(s.nodes)) for (const f of Object.values(n.route?.files ?? {})) if (f) routeOfFile.set(f, n.id);
+  for (const n of Object.values(s.nodes)) for (const [role, f] of Object.entries(n.route?.files ?? {})) if (f && !role.startsWith("middleware")) routeOfFile.set(f, n.id);
   const routeOf = (id: string) => {
     const n = s.nodes[id];
     return n ? routeOfFile.get(n.kind === "module" || n.file ? id : (n.moduleId ?? "")) : undefined;

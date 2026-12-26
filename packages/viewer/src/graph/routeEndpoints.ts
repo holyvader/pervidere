@@ -1,6 +1,7 @@
 import type { ApiCall, DbCall, RouteInfo, GraphNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { type CallRow, callTree } from "./callTree.ts";
+import { isServed, runsFor } from "./served.ts";
 import type { LibraryFilter } from "./packages.ts";
 import type { GraphIndex } from "./relations.ts";
 import { cached, renderStack, type StackNode } from "./renderStack.ts";
@@ -108,8 +109,9 @@ interface Leaf {
 }
 
 /** The API calls under an element (its call tree), each with the way there from it. */
-function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, Leaf[]>): Leaf[] {
-  const known = memo.get(id);
+function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, Leaf[]>, member?: string): Leaf[] {
+  const key = `${id}.${member ?? ""}`;
+  const known = memo.get(key);
   if (known) return known;
   const out: Leaf[] = [];
   const walk = (rows: CallRow[], steps: PathStep[], server: boolean, event: boolean, startLine?: number) => {
@@ -129,8 +131,8 @@ function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, 
       }
     }
   };
-  walk(callTree(s, index, id).rows, [], false, false);
-  memo.set(id, out);
+  walk(callTree(s, index, id, member).rows, [], false, false);
+  memo.set(key, out);
   return out;
 }
 
@@ -159,7 +161,7 @@ const nameOf = (d: GraphNode) => d.exportNames?.find((x) => x !== "default") ?? 
 export function routeOfFile(s: Snapshot | undefined, file: string | undefined): string | undefined {
   if (!s || !file) return undefined;
   for (const n of Object.values(s.nodes)) {
-    if (n.kind !== "route" || !n.route) continue;
+    if (n.kind !== "route" || !n.route || isServed(n)) continue;
     for (const role of ["page", "route", "loader (server)", "loader"] as const) {
       const f = n.route.files[role];
       if (f && s.nodes[f]?.filePath === file) return n.id;
@@ -205,8 +207,8 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
     const sig = path.map((p) => `${p.id}.${p.member ?? ""}`).join(">");
     if (site.paths.length < MAX_PATHS && !site.paths.some((p) => p.map((x) => `${x.id}.${x.member ?? ""}`).join(">") === sig)) site.paths.push(path);
   };
-  const visit = (start: GraphNode, prefix: PathStep[], side: Side, when: When) => {
-    for (const leaf of leavesOf(s, index, start.id, memo)) add(leaf, prefix, side, when);
+  const visit = (start: GraphNode, prefix: PathStep[], side: Side, when: When, member?: string) => {
+    for (const leaf of leavesOf(s, index, start.id, memo, member)) add(leaf, prefix, side, when);
   };
 
   if (route?.route) {
@@ -237,8 +239,11 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
       };
       walk(tree, [routeStep], startSide(s, index, r.files.page));
     }
+    // an endpoint written in code: its middlewares, then its handler
+    if (isServed(route)) for (const x of runsFor(route)) if (s.nodes[x.id]) visit(s.nodes[x.id]!, [routeStep, { id: x.id, ...(x.member ? { member: x.member } : {}), via: "handler" }], "server", "load", x.member);
     // route modules' loaders / actions, API route handlers
     for (const role of ["page", "layout", "route"] as const) {
+      if (isServed(route)) break;
       for (const d of declsOf(s, index, r.files[role])) {
         const name = nameOf(d);
         const entry = ROUTE_EXPORTS[name] ?? (role === "route" && (HANDLERS.test(name) || d.exportNames?.includes("default")) ? { side: "server" as const, when: "load" as const } : undefined);
@@ -319,7 +324,13 @@ export function summaryLine(r: RouteEndpoints): string {
 }
 
 /** Short words for the route tree (the headline in its tooltip): "6 req". */
-export const countLabel = (r: RouteEndpoints | undefined) => (r ? `${r.endpoints.length} req` : "");
+export function countLabel(r: RouteEndpoints | undefined, served = false): string {
+  if (!r) return "";
+  // (a server's endpoint: the tables behind it say more than the requests it doesn't send)
+  const tables = new Set(r.db.flatMap((t) => (t.call.table ? [t.call.table] : []))).size;
+  if (served && !r.endpoints.length) return tables ? plural(tables, "table") : "";
+  return `${r.endpoints.length} req`;
+}
 
 export const sideWord = (side: Endpoint["side"]) => (side === "both" ? "server + client" : side);
 export const whenWord = (when: When) => (when === "load" ? "on load" : "on action");

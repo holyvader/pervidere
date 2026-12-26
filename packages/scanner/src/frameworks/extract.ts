@@ -1,6 +1,7 @@
 import type { ImportType, Navigation } from "@pervidere/schema";
 import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
+import { backendExtract } from "./backend/extract.ts";
 import { codeRoutesExtract } from "./code-routes/extract.ts";
 import { angularExtract } from "./angular/extract.ts";
 import { dataExtract } from "./data/extract.ts";
@@ -27,6 +28,8 @@ export interface ExtractTools {
 
 export interface ExtractHooks {
   id: string;
+  /** Before the core reads the file: may put code written in place (a route's handler) into declarations of its own (`add`), leaving its name there. */
+  prepare?(program: N, out: FileExtract, t: ExtractTools, add: (c: DeclCandidate) => void): void;
   /** A module-level `export` of a declaration (`export const config = …`, `export function …`). */
   exportedDecl?(decl: N, out: FileExtract, t: ExtractTools): void;
   /** A module-level variable with an initializer. True: it's the adapter's (not a declaration of the file). */
@@ -52,7 +55,7 @@ export interface ExtractHooks {
 }
 
 /** In a fixed order (decl fields are filled in it). */
-export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, databaseExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, angularExtract, reactExtract];
+export const EXTRACT_HOOKS: ExtractHooks[] = [backendExtract, dataExtract, databaseExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, angularExtract, reactExtract];
 
 /** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
 export interface DeclCandidate {
@@ -64,6 +67,8 @@ export interface DeclCandidate {
   /** A component a factory makes (`const Stack = wrapComponent(MantineStack)`, `` styled.div`…` ``): the call. */
   factory?: N;
   nameNode?: N;
+  /** What it is, when known already (a request handler, whatever it returns). */
+  kind?: DeclKind;
   /** A store (Pinia): a hook whose functions are called through it. */
   store?: true;
   /** Its function came out of a wrapper call (`memo(…)`, `forwardRef(…)`). */

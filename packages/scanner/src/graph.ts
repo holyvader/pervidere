@@ -3,6 +3,7 @@ import type { ApiCall, Condition, Edge, EdgeCall, EdgeKind, GraphNode, HookUsage
 import type { FileExtract, RawJsxNode, Resolved } from "./extract/types.ts";
 import { activeAdapters, roleOf, runGraphPasses, type GraphContext } from "./frameworks/index.ts";
 import { BUILT_IN_METHOD } from "./extract/util.ts";
+import { WHOLE } from "./extract/commonjs.ts";
 import type { ProjectInfo } from "./project.ts";
 
 /** A store's or a set's own methods (`useStore.getState()`): no row of their own in the call tree when the source doesn't show them. */
@@ -190,7 +191,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
 
   interface FileIndex {
     decls: Set<string>;
-    imports: Map<string, { resolved: Resolved; imported: string }>;
+    imports: Map<string, { resolved: Resolved; imported: string; whole?: true }>;
     /** `import type { X }`: only types can come from these, so only type references resolve through them. */
     typeImports: Map<string, { resolved: Resolved; imported: string }>;
     exports: Map<string, FileExtract["exports"][number]>;
@@ -203,7 +204,13 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       for (const imp of f.imports) {
         if (!imp.resolved) continue;
         const into = imp.type === "type-only" ? ix.typeImports : ix.imports;
-        for (const n of imp.names) if (!into.has(n.local)) into.set(n.local, { resolved: imp.resolved, imported: n.imported });
+        for (const n of imp.names) {
+          if (into.has(n.local)) continue;
+          // `const x = require("./x")`: its default export (`module.exports = …`), or else its names
+          const whole = n.imported === WHOLE;
+          const g = whole && imp.resolved.kind === "local" ? files.get(imp.resolved.path) : undefined;
+          into.set(n.local, { resolved: imp.resolved, imported: whole ? (!g || g.exports.some((e) => e.exported === "default") ? "default" : "*") : n.imported, ...(whole ? { whole } : {}) });
+        }
       }
       for (const e of f.exports) if (!ix.exports.has(e.exported)) ix.exports.set(e.exported, e);
       indexes.set(f.absPath, ix);
@@ -228,7 +235,11 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
   }
 
   function resolveRef(f: FileExtract, local: string, member?: string): LocalTarget | undefined {
+    const whole = member ? indexOf(f).imports.get(local) : undefined;
+    if (whole?.whole && whole.resolved.kind === "local" && exportsName(whole.resolved.path, member!)) return { id: resolveExport(whole.resolved.path, member!)!, importedName: member };
     const t = resolveLocal(f, local);
+    // (`exports.users = require("./users")`: a file by a name of another's)
+    if (t && !t.nsPath && member && t.importedName && nodes[t.id]?.kind === "module" && nodes[t.id]!.absPath && exportsName(nodes[t.id]!.absPath!, member)) return { id: resolveExport(nodes[t.id]!.absPath!, member)!, importedName: member };
     if (t?.nsPath && member) {
       const id = resolveExport(t.nsPath, member);
       return id ? { id, importedName: member } : t;
@@ -304,6 +315,16 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
       if (r?.kind === "local" && exportsName(r.path, name)) return exportOrigin(r.path, name, depth + 1);
     }
     return undefined;
+  }
+  /** `originOf` of a name or of a member of it (`ns.router`, `{ router }`). */
+  function placeOf(f: FileExtract, local: string, member?: string): ReturnType<typeof originOf> {
+    const imp = member ? indexOf(f).imports.get(local) : undefined;
+    if (imp?.whole && imp.resolved.kind === "local" && exportsName(imp.resolved.path, member!)) return exportOrigin(imp.resolved.path, member!, 1);
+    const o = originOf(f, local);
+    if (!o || !member) return o;
+    if (o.ns) return exportOrigin(o.f.absPath, member, 1);
+    const members = o.f.members && Object.hasOwn(o.f.members, o.local) ? o.f.members[o.local]! : undefined;
+    return members && Object.hasOwn(members, member) ? originOf(o.f, members[member]!) : undefined;
   }
   /**
    * `PaymentService.getStatus()` where the service isn't a class or object of functions as such: its
@@ -522,7 +543,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     }
     return byFrom.get(id) ?? [];
   };
-  const ctx: GraphContext = { files, project: info, nodes, edges, tables: [], addEdge, rel, moduleId, declId, resolveRef, originOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
+  const ctx: GraphContext = { files, project: info, nodes, edges, tables: [], addEdge, rel, moduleId, declId, resolveRef, originOf: placeOf, exportOf: resolveExport, textOf: resolveText, methodOwner: (id, member) => ownerOf(id, member)?.id, edgesFrom, roleOf: (p) => roleOf(p, info) };
   runGraphPasses(ctx);
   return { nodes, edges, tables: ctx.tables };
 }

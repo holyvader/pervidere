@@ -255,7 +255,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
   const timed = decl?.kind === "component" || decl?.kind === "hook";
   const addCall = (c: ApiCall) => apiCalls.push(timed && runsOnEvent(at, root) ? { ...c, event: true } : c);
   walk(root, (n, anc) => {
-    if (n.type !== "CallExpression") return;
+    if (n.type !== "CallExpression" || n.served) return;
     at = anc;
     const callee = unwrap(n.callee);
     const name = callee?.type === "MemberExpression" ? memberName(callee.property) : callee?.name;

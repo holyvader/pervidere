@@ -1,0 +1,1338 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "express",
+ "frameworks": [
+  {
+   "id": "express",
+   "name": "Express"
+  }
+ ],
+ "tables": [
+  {
+   "id": "prisma:User",
+   "name": "User",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 1,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 2
+    },
+    {
+     "name": "email",
+     "type": "String",
+     "line": 3
+    },
+    {
+     "name": "name",
+     "type": "String?",
+     "line": 4
+    },
+    {
+     "name": "password",
+     "type": "String",
+     "line": 5
+    }
+   ]
+  },
+  {
+   "id": "prisma:Article",
+   "name": "Article",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 7,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 8
+    },
+    {
+     "name": "slug",
+     "type": "String",
+     "line": 9
+    },
+    {
+     "name": "title",
+     "type": "String",
+     "line": 10
+    },
+    {
+     "name": "body",
+     "type": "String",
+     "line": 11
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@prisma/client": {
+   "id": "ext:@prisma/client",
+   "kind": "external",
+   "name": "@prisma/client",
+   "filePath": "@prisma/client"
+  },
+  "ext:axios": {
+   "id": "ext:axios",
+   "kind": "external",
+   "name": "axios",
+   "filePath": "axios"
+  },
+  "ext:express": {
+   "id": "ext:express",
+   "kind": "external",
+   "name": "express",
+   "filePath": "express"
+  },
+  "route:DELETE /api/articles/:slug/comments/:id": {
+   "id": "route:DELETE /api/articles/:slug/comments/:id",
+   "kind": "route",
+   "name": "DELETE /api/articles/:slug/comments/:id",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 13,
+    "col": 10
+   },
+   "route": {
+    "router": "express",
+    "url": "/api/articles/:slug/comments/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "slug",
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
+     "middleware": "src/auth.ts#auth",
+     "middleware 2": "src/routes/articles.ts#allowAll"
+    },
+    "methods": [
+     "DELETE"
+    ]
+   }
+  },
+  "route:GET /api/articles": {
+   "id": "route:GET /api/articles",
+   "kind": "route",
+   "name": "GET /api/articles",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 7,
+    "col": 10
+   },
+   "route": {
+    "router": "express",
+    "url": "/api/articles",
+    "segment": "articles",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/articles.ts#GET /"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /api/articles/:slug": {
+   "id": "route:GET /api/articles/:slug",
+   "kind": "route",
+   "name": "GET /api/articles/:slug",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 10,
+    "col": 10
+   },
+   "route": {
+    "router": "express",
+    "url": "/api/articles/:slug",
+    "segment": ":slug",
+    "segmentKind": "dynamic",
+    "params": [
+     "slug"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/routes/articles.ts#GET /:slug"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:GET /api/users": {
+   "id": "route:GET /api/users",
+   "kind": "route",
+   "name": "GET /api/users",
+   "filePath": "src/routes/users.ts",
+   "loc": {
+    "line": 6,
+    "col": 19
+   },
+   "route": {
+    "router": "express",
+    "url": "/api/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/users.controller.ts#UsersController",
+     "middleware": "src/auth.ts#auth"
+    },
+    "methods": [
+     "GET"
+    ],
+    "member": "list"
+   }
+  },
+  "route:GET /health": {
+   "id": "route:GET /health",
+   "kind": "route",
+   "name": "GET /health",
+   "filePath": "src/health.ts",
+   "loc": {
+    "line": 3,
+    "col": 7
+   },
+   "route": {
+    "router": "express",
+    "url": "/health",
+    "segment": "health",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/health.ts#GET /health"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:POST /api/users": {
+   "id": "route:POST /api/users",
+   "kind": "route",
+   "name": "POST /api/users",
+   "filePath": "src/routes/users.ts",
+   "loc": {
+    "line": 6,
+    "col": 35
+   },
+   "route": {
+    "router": "express",
+    "url": "/api/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/users.controller.ts#UsersController",
+     "middleware": "src/auth.ts#auth",
+     "middleware 2": "src/auth.ts#allow"
+    },
+    "methods": [
+     "POST"
+    ],
+    "member": "create"
+   }
+  },
+  "src/app.ts": {
+   "id": "src/app.ts",
+   "kind": "module",
+   "name": "app.ts",
+   "filePath": "src/app.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ji3gxjz585p7",
+   "lines": 14,
+   "moduleType": "server"
+  },
+  "src/async.ts": {
+   "id": "src/async.ts",
+   "kind": "module",
+   "name": "async.ts",
+   "filePath": "src/async.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1dqpb45uwgre1",
+   "lines": 1,
+   "moduleType": "server"
+  },
+  "src/async.ts#asyncHandler": {
+   "id": "src/async.ts#asyncHandler",
+   "kind": "function",
+   "name": "asyncHandler",
+   "filePath": "src/async.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "1gwzzx1ccynhp",
+   "moduleId": "src/async.ts",
+   "exported": true,
+   "exportNames": [
+    "asyncHandler"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "fn",
+      "optional": false
+     }
+    ],
+    "returnHash": "psa5kunz7eb7"
+   },
+   "moduleType": "server"
+  },
+  "src/auth.ts": {
+   "id": "src/auth.ts",
+   "kind": "module",
+   "name": "auth.ts",
+   "filePath": "src/auth.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1w7fyyol6wwnx",
+   "lines": 8,
+   "moduleType": "server"
+  },
+  "src/auth.ts#allow": {
+   "id": "src/auth.ts#allow",
+   "kind": "function",
+   "name": "allow",
+   "filePath": "src/auth.ts",
+   "loc": {
+    "line": 8,
+    "col": 14
+   },
+   "endLine": 8,
+   "hash": "aw5yjttxf307",
+   "moduleId": "src/auth.ts",
+   "exported": true,
+   "exportNames": [
+    "allow"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "role",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "349h86bsu4ufw"
+   },
+   "moduleType": "server"
+  },
+  "src/auth.ts#auth": {
+   "id": "src/auth.ts#auth",
+   "kind": "function",
+   "name": "auth",
+   "filePath": "src/auth.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 7,
+   "hash": "39ll2olaw5ioz",
+   "moduleId": "src/auth.ts",
+   "exported": true,
+   "exportNames": [
+    "auth"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "type": "Request",
+      "written": "Request",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "type": "Response",
+      "written": "Response",
+      "optional": false
+     },
+     {
+      "name": "next",
+      "type": "NextFunction",
+      "written": "NextFunction",
+      "optional": false
+     }
+    ],
+    "returnHash": "1p7307lj3p9rf"
+   },
+   "typeRefs": {
+    "Request": "ext:express",
+    "Response": "ext:express",
+    "NextFunction": "ext:express"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findUnique",
+     "table": "prisma:User",
+     "name": "user",
+     "line": 4,
+     "col": 22,
+     "reads": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/client.ts": {
+   "id": "src/client.ts",
+   "kind": "module",
+   "name": "client.ts",
+   "filePath": "src/client.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1hcn88qspfyz7",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/client.ts#loadArticle": {
+   "id": "src/client.ts#loadArticle",
+   "kind": "function",
+   "name": "loadArticle",
+   "filePath": "src/client.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 3,
+   "hash": "2kpw2vony5zwb",
+   "moduleId": "src/client.ts",
+   "exported": true,
+   "exportNames": [
+    "loadArticle"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "slug",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "3f1mwa8zozfxi"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "{BASE}/articles/{slug}",
+     "line": 3
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/client.ts#loadUsers": {
+   "id": "src/client.ts#loadUsers",
+   "kind": "function",
+   "name": "loadUsers",
+   "filePath": "src/client.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "3f7w45thlidb7",
+   "moduleId": "src/client.ts",
+   "exported": true,
+   "exportNames": [
+    "loadUsers"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "13crcz7ycb6px"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/users",
+     "line": 2
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/client.ts#stripe": {
+   "id": "src/client.ts#stripe",
+   "kind": "function",
+   "name": "stripe",
+   "filePath": "src/client.ts",
+   "loc": {
+    "line": 4,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "1xac6ah1okc4x",
+   "moduleId": "src/client.ts",
+   "exported": true,
+   "exportNames": [
+    "stripe"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "32o59ngsd3bu5"
+   },
+   "apiCalls": [
+    {
+     "via": "http",
+     "method": "GET",
+     "path": "https://api.stripe.com/api/users",
+     "client": "axios",
+     "line": 4
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "axios.get",
+     "lib": "ext:axios",
+     "line": 4
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/db.ts": {
+   "id": "src/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "src/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1jhc6eh3uhvgb",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "src/health.ts": {
+   "id": "src/health.ts",
+   "kind": "module",
+   "name": "health.ts",
+   "filePath": "src/health.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3rc9t8nmxjyw8",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/health.ts#addHealth": {
+   "id": "src/health.ts#addHealth",
+   "kind": "function",
+   "name": "addHealth",
+   "filePath": "src/health.ts",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "uez7ysuktsrc",
+   "moduleId": "src/health.ts",
+   "exported": true,
+   "exportNames": [
+    "addHealth"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "app",
+      "type": "Express",
+      "written": "Express",
+      "optional": false
+     }
+    ]
+   },
+   "typeRefs": {
+    "Express": "ext:express"
+   },
+   "moduleType": "server"
+  },
+  "src/health.ts#GET /health": {
+   "id": "src/health.ts#GET /health",
+   "kind": "function",
+   "name": "GET /health",
+   "filePath": "src/health.ts",
+   "loc": {
+    "line": 3,
+    "col": 22
+   },
+   "endLine": 3,
+   "hash": "2y867xgvq9lwp",
+   "moduleId": "src/health.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "_req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/routes/articles.ts": {
+   "id": "src/routes/articles.ts",
+   "kind": "module",
+   "name": "articles.ts",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "38k0gdb091dps",
+   "lines": 18,
+   "moduleType": "server"
+  },
+  "src/routes/articles.ts#allowAll": {
+   "id": "src/routes/articles.ts#allowAll",
+   "kind": "function",
+   "name": "allowAll",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 17,
+    "col": 10
+   },
+   "endLine": 17,
+   "hash": "5h9q3nt8axr3",
+   "moduleId": "src/routes/articles.ts",
+   "exported": false,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     },
+     {
+      "name": "next",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)": {
+   "id": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
+   "kind": "function",
+   "name": "DELETE /:slug/comments/:id(\\d+)",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 13,
+    "col": 65
+   },
+   "endLine": 16,
+   "hash": "1t8840jowpfri",
+   "moduleId": "src/routes/articles.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "POST",
+     "path": "https://search.example.com/reindex",
+     "line": 14
+    }
+   ],
+   "moduleType": "server"
+  },
+  "src/routes/articles.ts#find": {
+   "id": "src/routes/articles.ts#find",
+   "kind": "function",
+   "name": "find",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 18,
+    "col": 16
+   },
+   "endLine": 18,
+   "hash": "vzb82ysbmijp",
+   "moduleId": "src/routes/articles.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "slug",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "g4lrohgwivdb"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findFirst",
+     "table": "prisma:Article",
+     "name": "article",
+     "line": 18,
+     "col": 44,
+     "reads": [
+      {
+       "table": "prisma:Article",
+       "fields": [
+        "id",
+        "slug",
+        "title",
+        "body"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:Article",
+       "fields": [
+        "slug"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/routes/articles.ts#GET /": {
+   "id": "src/routes/articles.ts#GET /",
+   "kind": "function",
+   "name": "GET /",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 7,
+    "col": 19
+   },
+   "endLine": 9,
+   "hash": "eymuirsu0kr4",
+   "moduleId": "src/routes/articles.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Article",
+     "name": "article",
+     "line": 8,
+     "col": 18,
+     "reads": [
+      {
+       "table": "prisma:Article",
+       "fields": [
+        "slug",
+        "title"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/routes/articles.ts#GET /:slug": {
+   "id": "src/routes/articles.ts#GET /:slug",
+   "kind": "function",
+   "name": "GET /:slug",
+   "filePath": "src/routes/articles.ts",
+   "loc": {
+    "line": 10,
+    "col": 33
+   },
+   "endLine": 12,
+   "hash": "1liapqk3urtfu",
+   "moduleId": "src/routes/articles.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "optional": false
+     },
+     {
+      "name": "res",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/routes/users.ts": {
+   "id": "src/routes/users.ts",
+   "kind": "module",
+   "name": "users.ts",
+   "filePath": "src/routes/users.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "ay4ip9nndt9n",
+   "lines": 7,
+   "moduleType": "server"
+  },
+  "src/users.controller.ts": {
+   "id": "src/users.controller.ts",
+   "kind": "module",
+   "name": "users.controller.ts",
+   "filePath": "src/users.controller.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1mtotwjsgh5ne",
+   "lines": 11,
+   "moduleType": "server"
+  },
+  "src/users.controller.ts#UsersController": {
+   "id": "src/users.controller.ts#UsersController",
+   "kind": "function",
+   "name": "UsersController",
+   "filePath": "src/users.controller.ts",
+   "loc": {
+    "line": 3,
+    "col": 14
+   },
+   "endLine": 10,
+   "hash": "3ozr0gqolqqw2",
+   "moduleId": "src/users.controller.ts",
+   "exported": true,
+   "exportNames": [
+    "UsersController",
+    "users"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "list",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "req",
+       "type": "Request",
+       "written": "Request",
+       "optional": false
+      },
+      {
+       "name": "res",
+       "type": "Response",
+       "written": "Response",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 4,
+      "col": 9
+     },
+     "endLine": 6
+    },
+    {
+     "name": "create",
+     "isAsync": true,
+     "params": [
+      {
+       "name": "req",
+       "type": "Request",
+       "written": "Request",
+       "optional": false
+      },
+      {
+       "name": "res",
+       "type": "Response",
+       "written": "Response",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 7,
+      "col": 3
+     },
+     "endLine": 9
+    }
+   ],
+   "typeRefs": {
+    "Request": "ext:express",
+    "Response": "ext:express"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:User",
+     "name": "user",
+     "line": 5,
+     "col": 20,
+     "reads": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id",
+        "email"
+       ]
+      }
+     ]
+    },
+    {
+     "via": "prisma",
+     "op": "create",
+     "table": "prisma:User",
+     "name": "user",
+     "line": 8,
+     "col": 20,
+     "reads": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id",
+        "email",
+        "name",
+        "password"
+       ],
+       "all": true
+      }
+     ],
+     "writes": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "email",
+        "password"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "edges": [
+  {
+   "from": "src/app.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as express",
+    "NextFunction",
+    "Request",
+    "Response"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/routes/users.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as users"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/routes/articles.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "articles"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/health.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "addHealth"
+   ]
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/routes/users.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/routes/articles.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/app.ts",
+   "to": "src/health.ts#addHealth",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/async.ts",
+   "to": "src/async.ts#asyncHandler",
+   "kind": "declares"
+  },
+  {
+   "from": "src/auth.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "NextFunction",
+    "Request",
+    "Response"
+   ]
+  },
+  {
+   "from": "src/auth.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/auth.ts",
+   "to": "src/auth.ts#auth",
+   "kind": "declares"
+  },
+  {
+   "from": "src/auth.ts",
+   "to": "src/auth.ts#allow",
+   "kind": "declares"
+  },
+  {
+   "from": "src/client.ts",
+   "to": "ext:axios",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as axios"
+   ]
+  },
+  {
+   "from": "src/client.ts",
+   "to": "src/client.ts#loadUsers",
+   "kind": "declares"
+  },
+  {
+   "from": "src/client.ts",
+   "to": "src/client.ts#loadArticle",
+   "kind": "declares"
+  },
+  {
+   "from": "src/client.ts",
+   "to": "src/client.ts#stripe",
+   "kind": "declares"
+  },
+  {
+   "from": "src/db.ts",
+   "to": "ext:@prisma/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PrismaClient"
+   ]
+  },
+  {
+   "from": "src/health.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Express"
+   ]
+  },
+  {
+   "from": "src/health.ts",
+   "to": "src/health.ts#GET /health",
+   "kind": "declares"
+  },
+  {
+   "from": "src/health.ts",
+   "to": "src/health.ts#addHealth",
+   "kind": "declares"
+  },
+  {
+   "from": "src/health.ts#addHealth",
+   "to": "src/health.ts#GET /health",
+   "kind": "invokes",
+   "line": 3
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/auth.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "auth"
+   ]
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/async.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "asyncHandler"
+   ]
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#GET /",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/async.ts#asyncHandler",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#GET /:slug",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/auth.ts#auth",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#allowAll",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#GET /",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#GET /:slug",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/articles.ts#GET /:slug",
+   "to": "src/routes/articles.ts#find",
+   "kind": "invokes",
+   "line": 11,
+   "col": 18
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#DELETE /:slug/comments/:id(\\d+)",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#allowAll",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/articles.ts",
+   "to": "src/routes/articles.ts#find",
+   "kind": "declares"
+  },
+  {
+   "from": "src/routes/users.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Router"
+   ]
+  },
+  {
+   "from": "src/routes/users.ts",
+   "to": "src/auth.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "allow",
+    "auth"
+   ]
+  },
+  {
+   "from": "src/routes/users.ts",
+   "to": "src/users.controller.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "users"
+   ]
+  },
+  {
+   "from": "src/routes/users.ts",
+   "to": "src/auth.ts#auth",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/routes/users.ts",
+   "to": "src/auth.ts#allow",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/users.controller.ts",
+   "to": "ext:express",
+   "kind": "imports",
+   "importType": "type-only",
+   "specifiers": [
+    "Request",
+    "Response"
+   ]
+  },
+  {
+   "from": "src/users.controller.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "src/users.controller.ts",
+   "to": "src/users.controller.ts#UsersController",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/users.controller.ts",
+   "to": "src/users.controller.ts#UsersController",
+   "kind": "declares"
+  },
+  {
+   "from": "route:GET /api/users",
+   "to": "src/users.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:POST /api/users",
+   "to": "src/users.controller.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /api/articles",
+   "to": "src/routes/articles.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /api/articles/:slug",
+   "to": "src/routes/articles.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:DELETE /api/articles/:slug/comments/:id",
+   "to": "src/routes/articles.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /health",
+   "to": "src/health.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/client.ts#loadUsers",
+   "to": "route:GET /api/users",
+   "kind": "fetches",
+   "href": "/api/users",
+   "via": "fetch"
+  },
+  {
+   "from": "src/client.ts#loadArticle",
+   "to": "route:GET /api/articles/:slug",
+   "kind": "fetches",
+   "href": "{BASE}/articles/{slug}",
+   "via": "fetch"
+  }
+ ]
+}

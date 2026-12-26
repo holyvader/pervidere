@@ -1,0 +1,260 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "koa",
+ "frameworks": [
+  {
+   "id": "koa",
+   "name": "Koa"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@koa/router": {
+   "id": "ext:@koa/router",
+   "kind": "external",
+   "name": "@koa/router",
+   "filePath": "@koa/router"
+  },
+  "ext:koa": {
+   "id": "ext:koa",
+   "kind": "external",
+   "name": "koa",
+   "filePath": "koa"
+  },
+  "route:GET /api/stars/:id": {
+   "id": "route:GET /api/stars/:id",
+   "kind": "route",
+   "name": "GET /api/stars/:id",
+   "filePath": "src/stars.ts",
+   "loc": {
+    "line": 4,
+    "col": 7
+   },
+   "route": {
+    "router": "koa",
+    "url": "/api/stars/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "src/stars.ts#GET /stars/:id",
+     "middleware": "src/server.ts#errors"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:POST /api/stars.create": {
+   "id": "route:POST /api/stars.create",
+   "kind": "route",
+   "name": "POST /api/stars.create",
+   "filePath": "src/stars.ts",
+   "loc": {
+    "line": 3,
+    "col": 7
+   },
+   "route": {
+    "router": "koa",
+    "url": "/api/stars.create",
+    "segment": "stars.create",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "src/stars.ts#POST stars.create",
+     "middleware": "src/server.ts#errors"
+    },
+    "methods": [
+     "POST"
+    ]
+   }
+  },
+  "src/server.ts": {
+   "id": "src/server.ts",
+   "kind": "module",
+   "name": "server.ts",
+   "filePath": "src/server.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "36xrtng79zfxm",
+   "lines": 11,
+   "moduleType": "server"
+  },
+  "src/server.ts#errors": {
+   "id": "src/server.ts#errors",
+   "kind": "function",
+   "name": "errors",
+   "filePath": "src/server.ts",
+   "loc": {
+    "line": 11,
+    "col": 16
+   },
+   "endLine": 11,
+   "hash": "1io9uf46dgce7",
+   "moduleId": "src/server.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "ctx",
+      "optional": false
+     },
+     {
+      "name": "next",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/stars.ts": {
+   "id": "src/stars.ts",
+   "kind": "module",
+   "name": "stars.ts",
+   "filePath": "src/stars.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "22d8rixsaj54j",
+   "lines": 4,
+   "moduleType": "server"
+  },
+  "src/stars.ts#GET /stars/:id": {
+   "id": "src/stars.ts#GET /stars/:id",
+   "kind": "function",
+   "name": "GET /stars/:id",
+   "filePath": "src/stars.ts",
+   "loc": {
+    "line": 4,
+    "col": 32
+   },
+   "endLine": 4,
+   "hash": "32lf7ajl8qbd0",
+   "moduleId": "src/stars.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "ctx",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "src/stars.ts#POST stars.create": {
+   "id": "src/stars.ts#POST stars.create",
+   "kind": "function",
+   "name": "POST stars.create",
+   "filePath": "src/stars.ts",
+   "loc": {
+    "line": 3,
+    "col": 28
+   },
+   "endLine": 3,
+   "hash": "32lf7ajl8qbd0",
+   "moduleId": "src/stars.ts",
+   "exported": false,
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "ctx",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/server.ts",
+   "to": "ext:koa",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Koa"
+   ]
+  },
+  {
+   "from": "src/server.ts",
+   "to": "ext:@koa/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Router"
+   ]
+  },
+  {
+   "from": "src/server.ts",
+   "to": "src/stars.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "stars"
+   ]
+  },
+  {
+   "from": "src/server.ts",
+   "to": "src/server.ts#errors",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/server.ts",
+   "to": "src/server.ts#errors",
+   "kind": "declares"
+  },
+  {
+   "from": "src/stars.ts",
+   "to": "ext:@koa/router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Router"
+   ]
+  },
+  {
+   "from": "src/stars.ts",
+   "to": "src/stars.ts#POST stars.create",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/stars.ts",
+   "to": "src/stars.ts#GET /stars/:id",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/stars.ts",
+   "to": "src/stars.ts#POST stars.create",
+   "kind": "declares"
+  },
+  {
+   "from": "src/stars.ts",
+   "to": "src/stars.ts#GET /stars/:id",
+   "kind": "declares"
+  },
+  {
+   "from": "route:POST /api/stars.create",
+   "to": "src/stars.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:GET /api/stars/:id",
+   "to": "src/stars.ts",
+   "kind": "routeFile"
+  }
+ ]
+}

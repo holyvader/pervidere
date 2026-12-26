@@ -10,7 +10,7 @@ export type NodeId = string;
 export type Framework = "next-app" | "next-pages" | "react" | (string & {});
 
 /** Framework labels in words (a badge's text). */
-const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo", angular: "Angular", vue: "Vue", nuxt: "Nuxt", svelte: "Svelte", sveltekit: "SvelteKit" };
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo", angular: "Angular", vue: "Vue", nuxt: "Nuxt", svelte: "Svelte", sveltekit: "SvelteKit", express: "Express", fastify: "Fastify", hono: "Hono", koa: "Koa", elysia: "Elysia" };
 
 /** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
 export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);
@@ -49,6 +49,8 @@ export interface RouteInfo {
   files: Partial<Record<string, NodeId>>;
   /** API routes: the HTTP methods route.ts exports. */
   methods?: string[];
+  /** API routes: the method of `files.route` that answers, when that's a class or an object (`UsersController.create`). */
+  member?: string;
   /** The nearest enclosing route. */
   parent?: NodeId;
   /** TanStack: a higher-order component around its component (`component: withViewHeader(WikiView)` → withViewHeader). */

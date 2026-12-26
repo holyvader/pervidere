@@ -1,3 +1,4 @@
+import { NO_PAGES, onlyServes } from "../../graph/served.ts";
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner, useOwnWindow } from "@pervidere/design-system";
 import { IconBack, IconMoveBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
 import { motionMs } from "@pervidere/design-system/motion";
@@ -968,6 +969,10 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
       {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={pick} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}
       {!target && embed ? (
         <div className="pv-preview__empty">{embed.empty}</div>
+      ) : !target && onlyServes(snapshot) ? (
+        <div className="pv-preview__empty">
+          <p>{NO_PAGES}. Its endpoints are in the Explorer's routes, each with its calls and database fields in the Call tree.</p>
+        </div>
       ) : !target ? (
         <div className="pv-preview__empty pv-preview__empty--mark">
           {/* an empty browser's watermark: the scripts to start, dev first */}

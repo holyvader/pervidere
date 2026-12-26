@@ -178,7 +178,7 @@ export function routeOfFile(s: Snapshot, moduleId: string): string | undefined {
   let m = routeFileIndex.get(s);
   if (!m) {
     m = new Map();
-    for (const n of Object.values(s.nodes)) for (const f of Object.values(n.route?.files ?? {})) if (f) m.set(f, n.id);
+    for (const n of Object.values(s.nodes)) for (const [role, f] of Object.entries(n.route?.files ?? {})) if (f && !role.startsWith("middleware")) m.set(f, n.id);
     routeFileIndex.set(s, m);
   }
   return m.get(moduleId);

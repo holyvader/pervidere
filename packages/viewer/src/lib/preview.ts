@@ -103,12 +103,12 @@ export function routeMatches(pattern: string, pathname: string): boolean {
     if (w.endsWith("?") && w.length > 1) {
       if (from(i + 1, j)) return true;
       const base = w.slice(0, -1);
-      if (j >= have.length || (!base.startsWith(":") && decodeURIComponent(have[j]!) !== base)) return false;
+      if (j >= have.length || (!/^[:[]/.test(base) && decodeURIComponent(have[j]!) !== base)) return false;
       return from(i + 1, j + 1);
     }
     if (j >= have.length) return false;
     // `/@:username`: the segment's own text around its parameter
-    const around = /^[^:]+:\w+/.test(w) ? w.split(/:\w+/) : undefined;
+    const around = /^[^:[]+(:\w+|\[\w+\])/.test(w) ? w.split(/:\w+|\[\w+\]/) : undefined;
     if (around) {
       const h = decodeURIComponent(have[j]!);
       return h.length > around.join("").length && h.startsWith(around[0]!) && h.endsWith(around.at(-1)!) && from(i + 1, j + 1);
@@ -261,7 +261,7 @@ const looksLikeLocale = (v: string) => /^[a-z]{2,3}([-_][a-z0-9]{2,4})?$/i.test(
 /** A segment's single parameter (`[lang]`, `$lang`, `:lang`, `:lang?`), none for catch-alls and static ones. */
 function paramOf(seg: string): string | undefined {
   if (/^\[\[?\.\.\./.test(seg) || seg === "$" || seg === "*") return undefined;
-  return /^\[(.+)\]$/.exec(seg)?.[1] ?? /^\$(.+)$/.exec(seg)?.[1] ?? /^:(.+?)\??$/.exec(seg)?.[1];
+  return /^\[(.+)\]\??$/.exec(seg)?.[1] ?? /^\$(.+)$/.exec(seg)?.[1] ?? /^:(.+?)\??$/.exec(seg)?.[1];
 }
 
 /**
@@ -447,8 +447,8 @@ export function routeLabel(s: Snapshot, route: GraphNode): string {
     const rest = own.startsWith(above) ? own.slice(above.length).replace(/^\/+/, "") : own;
     return rest || (route.name.endsWith("/") ? "index" : route.name);
   }
-  // React Router, wouter, Expo: its URL below its parent's, an index route as "index", a pathless one by its name
-  if (r.router === "react-router" || r.router === "wouter" || r.router === "angular" || r.router === "expo") {
+  // the other routers: its URL below its parent's, an index route as "index", a pathless one by its name
+  if (r.router && r.router !== "next") {
     const above = parent?.route?.url ?? "/";
     const rest = (r.url.startsWith(above) ? r.url.slice(above.length) : r.url).replace(/^\/+/, "");
     return rest || (r.segmentKind === "group" ? r.segment || route.name : "index");

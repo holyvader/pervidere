@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.49
+- New: Vue and Nuxt (#191)
+  Every .vue file is a component with its props, events and render tree, with <script setup> or an options object. Pinia stores and their actions are followed.
+  Vue Router's routes and links by name. In Nuxt: pages, layouts, server routes with their database fields, and names used without an import.
+  .vue files are coloured in Code. They have no type checking yet.
+
 ## 0.8.48
 - New: The database tables and fields behind every route (Prisma and Drizzle) (#190)
   A route's Call tree starts with a Database section: each table, its fields, and which are read, written or looked up by.

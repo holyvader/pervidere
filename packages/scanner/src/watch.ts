@@ -9,7 +9,7 @@ const SKIP_DIR = /(^|[\\/])(node_modules|\.git|\.next|dist|build|out|coverage|\.
  */
 const NOT_OPENED = /(^|[\\/])(node_modules|\.git|\.next|\.explorer|\.turbo|\.cache)([\\/]|$)/;
 /** The files a scan reads (sources, not tests / stories / declarations), and those that change how it reads them. */
-const SOURCE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
+const SOURCE = /\.(tsx?|jsx?|mjs|cjs|mts|cts|vue)$/;
 /** Templates a component names (Angular); not the page the app starts from. */
 const TEMPLATE = /\.html$/;
 const SKIP_FILE = /\.d\.[mc]?ts$|\.(test|spec|stories)\.|(^|[\\/])__(tests|mocks)__[\\/]/;

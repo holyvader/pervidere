@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { PropDef } from "@pervidere/schema";
 import { API, SignatureKind, SymbolFlags, type Type, TypeFormatFlags } from "typescript/async";
+import { COMPONENT_EXT } from "../extract/sources.ts";
 import type { DeclExtract, FileExtract, RawFn, RawHook } from "../extract/types.ts";
 import { legacyConfigLayer } from "../tsconfigCompat.ts";
 
@@ -107,7 +108,7 @@ export async function applyTypes(
   },
 ): Promise<TypesResult> {
   // type declarations need no checker: their text is the preview
-  const todo = files.filter((f) => f.decls.some((d) => d.kind !== "type") && f.typesKey !== opts.keyOf(f));
+  const todo = files.filter((f) => !COMPONENT_EXT.test(f.absPath) && f.decls.some((d) => d.kind !== "type") && f.typesKey !== opts.keyOf(f));
   const res: TypesResult = { queried: 0, skipped: files.length - todo.length, failed: 0 };
   if (!todo.length) return res;
 

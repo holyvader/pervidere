@@ -1,0 +1,1985 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "vue",
+ "frameworks": [
+  {
+   "id": "vue",
+   "name": "Vue"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:pinia": {
+   "id": "ext:pinia",
+   "kind": "external",
+   "name": "pinia",
+   "filePath": "pinia"
+  },
+  "ext:vue": {
+   "id": "ext:vue",
+   "kind": "external",
+   "name": "vue",
+   "filePath": "vue"
+  },
+  "ext:vue-router": {
+   "id": "ext:vue-router",
+   "kind": "external",
+   "name": "vue-router",
+   "filePath": "vue-router"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 6,
+    "col": 3
+   },
+   "route": {
+    "router": "vue-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages/Home.vue#Home"
+    }
+   }
+  },
+  "route:/*": {
+   "id": "route:/*",
+   "kind": "route",
+   "name": "/*",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 9,
+    "col": 3
+   },
+   "route": {
+    "router": "vue-router",
+    "url": "/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages/Lost.vue#Lost"
+    }
+   }
+  },
+  "route:/users": {
+   "id": "route:/users",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 7,
+    "col": 3
+   },
+   "route": {
+    "router": "vue-router",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/pages/Users.vue#Users"
+    }
+   }
+  },
+  "route:/users (index)": {
+   "id": "route:/users (index)",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 7,
+    "col": 50
+   },
+   "route": {
+    "router": "vue-router",
+    "url": "/users",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages/UserList.vue#UserList"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "route:/users/:id": {
+   "id": "route:/users/:id",
+   "kind": "route",
+   "name": "/users/:id",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 7,
+    "col": 113
+   },
+   "route": {
+    "router": "vue-router",
+    "url": "/users/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages/User.vue#User",
+     "guard": "src/guards.ts#signedIn"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "src/api.ts": {
+   "id": "src/api.ts",
+   "kind": "module",
+   "name": "api.ts",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3nod1gc8gaaaa",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/api.ts#api": {
+   "id": "src/api.ts#api",
+   "kind": "function",
+   "name": "api",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 4,
+   "hash": "3grpy77lmnvjs",
+   "moduleId": "src/api.ts",
+   "exported": true,
+   "exportNames": [
+    "api"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "users",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 2,
+      "col": 3
+     },
+     "endLine": 2
+    },
+    {
+     "name": "remove",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "id",
+       "type": "number",
+       "written": "number",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "endLine": 3
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/users",
+     "line": 2
+    },
+    {
+     "via": "fetch",
+     "method": "DELETE",
+     "path": "/api/users/{id}",
+     "line": 3
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/users",
+     "route": "route:/*"
+    },
+    {
+     "via": "fetch",
+     "href": "/api/users/[…]",
+     "route": "route:/*"
+    }
+   ]
+  },
+  "src/api.ts#label": {
+   "id": "src/api.ts#label",
+   "kind": "function",
+   "name": "label",
+   "filePath": "src/api.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "2zpmywncqlrd1",
+   "moduleId": "src/api.ts",
+   "exported": true,
+   "exportNames": [
+    "label"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "n",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "22r6bpk74yqmx"
+   },
+   "moduleType": "client"
+  },
+  "src/App.vue": {
+   "id": "src/App.vue",
+   "kind": "module",
+   "name": "App.vue",
+   "filePath": "src/App.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "jl8hselm2dcb",
+   "lines": 10,
+   "moduleType": "client"
+  },
+  "src/App.vue#App": {
+   "id": "src/App.vue#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/App.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 10,
+   "hash": "jl8hselm2dcb",
+   "moduleId": "src/App.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "AppShell",
+     "native": false,
+     "targetId": "src/ui/AppShell.vue#AppShell",
+     "props": [
+      {
+       "name": "title",
+       "value": "\"Shop\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "BaseIcon",
+       "native": false,
+       "targetId": "src/ui/BaseIcon.vue#BaseIcon",
+       "props": [
+        {
+         "name": "name",
+         "value": "\"x\""
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "prop",
+         "expr": "header"
+        }
+       ],
+       "loc": {
+        "line": 7,
+        "col": 23
+       },
+       "children": []
+      },
+      {
+       "tag": "RouterView",
+       "native": false,
+       "targetId": "ext:vue-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 8,
+        "col": 5
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/guards.ts": {
+   "id": "src/guards.ts",
+   "kind": "module",
+   "name": "guards.ts",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3uw7dd1tdcffr",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/guards.ts#signedIn": {
+   "id": "src/guards.ts#signedIn",
+   "kind": "function",
+   "name": "signedIn",
+   "filePath": "src/guards.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "8afhj6e1qyms",
+   "moduleId": "src/guards.ts",
+   "exported": true,
+   "exportNames": [
+    "signedIn"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1z1w55k53dyfv"
+   },
+   "moduleType": "client"
+  },
+  "src/main.ts": {
+   "id": "src/main.ts",
+   "kind": "module",
+   "name": "main.ts",
+   "filePath": "src/main.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3fgkor8heyubg",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/pages/Home.vue": {
+   "id": "src/pages/Home.vue",
+   "kind": "module",
+   "name": "Home.vue",
+   "filePath": "src/pages/Home.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2lp4ixp82mt3s",
+   "lines": 5,
+   "moduleType": "client"
+  },
+  "src/pages/Home.vue#Home": {
+   "id": "src/pages/Home.vue#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/pages/Home.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 5,
+   "hash": "2lp4ixp82mt3s",
+   "moduleId": "src/pages/Home.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "h1",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "router-link",
+     "native": false,
+     "targetId": "ext:vue-router",
+     "props": [
+      {
+       "name": "to",
+       "value": "{ name: 'user', params: { id: 1 } }"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "RouterLink",
+     "native": false,
+     "targetId": "ext:vue-router",
+     "props": [
+      {
+       "name": "to",
+       "value": "\"/users\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 3
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "name:user",
+     "route": "route:/users/:id"
+    },
+    {
+     "via": "link",
+     "href": "/users",
+     "route": "route:/users (index)"
+    }
+   ]
+  },
+  "src/pages/Lost.vue": {
+   "id": "src/pages/Lost.vue",
+   "kind": "module",
+   "name": "Lost.vue",
+   "filePath": "src/pages/Lost.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1iiip0seiyq1m",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/pages/Lost.vue#Lost": {
+   "id": "src/pages/Lost.vue#Lost",
+   "kind": "component",
+   "name": "Lost",
+   "filePath": "src/pages/Lost.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "1iiip0seiyq1m",
+   "moduleId": "src/pages/Lost.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages/User.vue": {
+   "id": "src/pages/User.vue",
+   "kind": "module",
+   "name": "User.vue",
+   "filePath": "src/pages/User.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3ek7uttp0cfzn",
+   "lines": 18,
+   "moduleType": "client"
+  },
+  "src/pages/User.vue#User": {
+   "id": "src/pages/User.vue#User",
+   "kind": "component",
+   "name": "User",
+   "filePath": "src/pages/User.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 18,
+   "hash": "3ek7uttp0cfzn",
+   "moduleId": "src/pages/User.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "id",
+     "optional": true
+    },
+    {
+     "name": "@gone",
+     "type": "event",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "data",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 9,
+      "col": 3
+     },
+     "endLine": 9
+    },
+    {
+     "name": "heading",
+     "isAsync": false,
+     "params": [],
+     "returnType": "string",
+     "loc": {
+      "line": 10,
+      "col": 15
+     },
+     "endLine": 10
+    },
+    {
+     "name": "created",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 11,
+      "col": 3
+     },
+     "endLine": 11
+    },
+    {
+     "name": "load",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 13,
+      "col": 5
+     },
+     "endLine": 13
+    },
+    {
+     "name": "remove",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 14,
+      "col": 5
+     },
+     "endLine": 14
+    }
+   ],
+   "selfCalls": [
+    {
+     "member": "load",
+     "in": "created",
+     "line": 11,
+     "col": 15
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "Card",
+     "native": false,
+     "targetId": "src/ui/user-card.vue#UserCard",
+     "props": [
+      {
+       "name": "@click",
+       "value": "remove"
+      }
+     ],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "open",
+       "at": {
+        "line": 18,
+        "col": 17
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 18,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "push",
+     "href": "/users",
+     "route": "route:/users (index)"
+    }
+   ]
+  },
+  "src/pages/UserList.vue": {
+   "id": "src/pages/UserList.vue",
+   "kind": "module",
+   "name": "UserList.vue",
+   "filePath": "src/pages/UserList.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3j5rzhu3ock8t",
+   "lines": 38,
+   "moduleType": "client"
+  },
+  "src/pages/UserList.vue#User": {
+   "id": "src/pages/UserList.vue#User",
+   "kind": "type",
+   "name": "User",
+   "filePath": "src/pages/UserList.vue",
+   "loc": {
+    "line": 21,
+    "col": 11
+   },
+   "endLine": 21,
+   "hash": "263cwwhdn8o5t",
+   "moduleId": "src/pages/UserList.vue",
+   "exported": false,
+   "typeText": "interface User { id: number; name: string }",
+   "typeKind": "interface",
+   "moduleType": "client"
+  },
+  "src/pages/UserList.vue#UserList": {
+   "id": "src/pages/UserList.vue#UserList",
+   "kind": "component",
+   "name": "UserList",
+   "filePath": "src/pages/UserList.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 38,
+   "hash": "3j5rzhu3ock8t",
+   "moduleId": "src/pages/UserList.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "busy",
+     "type": "boolean",
+     "optional": true,
+     "written": "boolean",
+     "default": "false"
+    },
+    {
+     "name": "page",
+     "type": "number",
+     "optional": false,
+     "written": "number"
+    },
+    {
+     "name": "@picked",
+     "type": "event",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "load",
+     "isAsync": true,
+     "params": [],
+     "loc": {
+      "line": 28,
+      "col": 16
+     }
+    },
+    {
+     "name": "pick",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "user",
+       "type": "User",
+       "written": "User",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 32,
+      "col": 10
+     }
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useRouter",
+     "targetId": "ext:vue-router",
+     "args": [],
+     "assignedTo": "router",
+     "loc": {
+      "line": 25,
+      "col": 16
+     }
+    },
+    {
+     "hook": "useCartStore",
+     "targetId": "src/stores/cart.ts#useCartStore",
+     "args": [],
+     "assignedTo": "cart",
+     "loc": {
+      "line": 26,
+      "col": 14
+     }
+    }
+   ],
+   "libraryCalls": [
+    {
+     "name": "ref",
+     "lib": "ext:vue",
+     "line": 24
+    },
+    {
+     "name": "onMounted",
+     "lib": "ext:vue",
+     "line": 37
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "busy",
+       "at": {
+        "line": 2,
+        "col": 6
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 2,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!users.length",
+       "at": {
+        "line": 3,
+        "col": 6
+       },
+       "side": 0
+      }
+     ],
+     "loc": {
+      "line": 3,
+      "col": 3
+     },
+     "children": []
+    },
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [],
+     "conditions": [
+      {
+       "kind": "if",
+       "expr": "!(busy || !users.length)",
+       "at": {
+        "line": 4,
+        "col": 3
+       },
+       "side": 1
+      }
+     ],
+     "loc": {
+      "line": 4,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "UserCard",
+       "native": false,
+       "targetId": "src/ui/user-card.vue#UserCard",
+       "props": [
+        {
+         "name": "key",
+         "value": "user.id"
+        },
+        {
+         "name": "class",
+         "value": "i"
+        },
+        {
+         "name": "@click",
+         "value": "pick(user)"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "users",
+         "at": {
+          "line": 5,
+          "col": 15
+         }
+        }
+       ],
+       "loc": {
+        "line": 5,
+        "col": 5
+       },
+       "children": [
+        {
+         "tag": "button",
+         "native": true,
+         "props": [
+          {
+           "name": "@click",
+           "value": "() => api.remove(user.id)"
+          }
+         ],
+         "conditions": [],
+         "loc": {
+          "line": 7,
+          "col": 7
+         },
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "Extra",
+     "native": false,
+     "targetId": "src/ui/BaseIcon.vue#BaseIcon",
+     "props": [
+      {
+       "name": "is",
+       "value": "Extra"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 10,
+      "col": 3
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "push",
+     "href": "name:user",
+     "route": "route:/users/:id"
+    }
+   ]
+  },
+  "src/pages/Users.vue": {
+   "id": "src/pages/Users.vue",
+   "kind": "module",
+   "name": "Users.vue",
+   "filePath": "src/pages/Users.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "64fh2w9li2op",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/pages/Users.vue#Users": {
+   "id": "src/pages/Users.vue#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "src/pages/Users.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "64fh2w9li2op",
+   "moduleId": "src/pages/Users.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": [
+      {
+       "tag": "router-view",
+       "native": false,
+       "targetId": "ext:vue-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 20
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/router.ts": {
+   "id": "src/router.ts",
+   "kind": "module",
+   "name": "router.ts",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "usrs9ah2bk2z",
+   "lines": 11,
+   "moduleType": "client"
+  },
+  "src/router.ts#Users": {
+   "id": "src/router.ts#Users",
+   "kind": "function",
+   "name": "Users",
+   "filePath": "src/router.ts",
+   "loc": {
+    "line": 4,
+    "col": 7
+   },
+   "endLine": 4,
+   "hash": "1oayo1hfq3npd",
+   "moduleId": "src/router.ts",
+   "exported": false,
+   "signature": {
+    "params": [],
+    "returnHash": "2axvhdrf2mj77"
+   },
+   "moduleType": "client"
+  },
+  "src/stores/cart.ts": {
+   "id": "src/stores/cart.ts",
+   "kind": "module",
+   "name": "cart.ts",
+   "filePath": "src/stores/cart.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1l5bz0iwxtkup",
+   "lines": 7,
+   "moduleType": "client"
+  },
+  "src/stores/cart.ts#useCartStore": {
+   "id": "src/stores/cart.ts#useCartStore",
+   "kind": "hook",
+   "name": "useCartStore",
+   "filePath": "src/stores/cart.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 7,
+   "hash": "19isatxbtappr",
+   "moduleId": "src/stores/cart.ts",
+   "exported": true,
+   "exportNames": [
+    "useCartStore"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "11cs9i8us7d1r"
+   },
+   "functions": [
+    {
+     "name": "load",
+     "isAsync": true,
+     "params": [],
+     "loc": {
+      "line": 4,
+      "col": 18
+     },
+     "endLine": 4
+    },
+    {
+     "name": "clear",
+     "isAsync": false,
+     "params": [],
+     "loc": {
+      "line": 5,
+      "col": 9
+     },
+     "endLine": 5
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/cart",
+     "line": 4
+    },
+    {
+     "via": "fetch",
+     "method": "DELETE",
+     "path": "/api/cart",
+     "line": 5
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/cart",
+     "route": "route:/*"
+    }
+   ]
+  },
+  "src/stores/prefs.ts": {
+   "id": "src/stores/prefs.ts",
+   "kind": "module",
+   "name": "prefs.ts",
+   "filePath": "src/stores/prefs.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3kb964wyszz7p",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/stores/prefs.ts#usePrefsStore": {
+   "id": "src/stores/prefs.ts#usePrefsStore",
+   "kind": "hook",
+   "name": "usePrefsStore",
+   "filePath": "src/stores/prefs.ts",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "33a91bfdjdrpq",
+   "moduleId": "src/stores/prefs.ts",
+   "exported": true,
+   "exportNames": [
+    "usePrefsStore"
+   ],
+   "signature": {
+    "params": []
+   },
+   "functions": [
+    {
+     "name": "mode",
+     "isAsync": false,
+     "params": [
+      {
+       "name": "s",
+       "optional": false
+      }
+     ],
+     "loc": {
+      "line": 2,
+      "col": 96
+     },
+     "endLine": 2
+    },
+    {
+     "name": "save",
+     "isAsync": true,
+     "params": [],
+     "loc": {
+      "line": 2,
+      "col": 136
+     },
+     "endLine": 2
+    }
+   ],
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "PUT",
+     "path": "/api/prefs",
+     "line": 2,
+     "event": true
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "fetch",
+     "href": "/api/prefs",
+     "route": "route:/*"
+    }
+   ]
+  },
+  "src/ui/AppShell.vue": {
+   "id": "src/ui/AppShell.vue",
+   "kind": "module",
+   "name": "AppShell.vue",
+   "filePath": "src/ui/AppShell.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1xvdfzgbianh7",
+   "lines": 7,
+   "moduleType": "client"
+  },
+  "src/ui/AppShell.vue#AppShell": {
+   "id": "src/ui/AppShell.vue#AppShell",
+   "kind": "component",
+   "name": "AppShell",
+   "filePath": "src/ui/AppShell.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 7,
+   "hash": "1xvdfzgbianh7",
+   "moduleId": "src/ui/AppShell.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "title",
+     "type": "string",
+     "optional": false,
+     "written": "string"
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "header",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "slot[header]",
+       "native": true,
+       "props": [
+        {
+         "name": "name",
+         "value": "\"header\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 5,
+        "col": 11
+       },
+       "children": [],
+       "slot": "header"
+      }
+     ]
+    },
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 6,
+      "col": 3
+     },
+     "children": [
+      {
+       "tag": "slot",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 6,
+        "col": 9
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/ui/BaseIcon.vue": {
+   "id": "src/ui/BaseIcon.vue",
+   "kind": "module",
+   "name": "BaseIcon.vue",
+   "filePath": "src/ui/BaseIcon.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2axkn3ukl3jxv",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/ui/BaseIcon.vue#BaseIcon": {
+   "id": "src/ui/BaseIcon.vue#BaseIcon",
+   "kind": "component",
+   "name": "BaseIcon",
+   "filePath": "src/ui/BaseIcon.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 4,
+   "hash": "2axkn3ukl3jxv",
+   "moduleId": "src/ui/BaseIcon.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "name",
+     "type": "string",
+     "written": "string",
+     "optional": false
+    },
+    {
+     "name": "size",
+     "type": "string | number",
+     "written": "string | number",
+     "optional": true,
+     "default": "\"md\""
+    }
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "i",
+     "native": true,
+     "props": [
+      {
+       "name": "class",
+       "value": "name"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/ui/user-card.vue": {
+   "id": "src/ui/user-card.vue",
+   "kind": "module",
+   "name": "user-card.vue",
+   "filePath": "src/ui/user-card.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "27vicdr3dg7d4",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/ui/user-card.vue#UserCard": {
+   "id": "src/ui/user-card.vue#UserCard",
+   "kind": "component",
+   "name": "UserCard",
+   "filePath": "src/ui/user-card.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 2,
+   "hash": "27vicdr3dg7d4",
+   "moduleId": "src/ui/user-card.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "article",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": [
+      {
+       "tag": "slot",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 20
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/App.vue",
+   "to": "src/ui/AppShell.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as AppShell"
+   ]
+  },
+  {
+   "from": "src/App.vue",
+   "to": "src/App.vue#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.vue#App",
+   "to": "src/ui/AppShell.vue#AppShell",
+   "kind": "renders"
+  },
+  {
+   "from": "src/api.ts",
+   "to": "src/api.ts#api",
+   "kind": "declares"
+  },
+  {
+   "from": "src/api.ts",
+   "to": "src/api.ts#label",
+   "kind": "declares"
+  },
+  {
+   "from": "src/guards.ts",
+   "to": "src/guards.ts#signedIn",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "ext:vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createApp"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/router.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "router"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/App.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as App"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/ui/BaseIcon.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as BaseIcon"
+   ]
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/App.vue#App",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/ui/BaseIcon.vue#BaseIcon",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.ts",
+   "to": "src/router.ts",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/pages/Home.vue",
+   "to": "src/pages/Home.vue#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages/Lost.vue",
+   "to": "src/pages/Lost.vue#Lost",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages/User.vue",
+   "to": "ext:vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "defineComponent"
+   ]
+  },
+  {
+   "from": "src/pages/User.vue",
+   "to": "src/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "api"
+   ]
+  },
+  {
+   "from": "src/pages/User.vue",
+   "to": "src/ui/user-card.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as UserCard"
+   ]
+  },
+  {
+   "from": "src/pages/User.vue",
+   "to": "src/pages/User.vue#User",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages/User.vue#User",
+   "to": "src/api.ts#api",
+   "kind": "invokes",
+   "line": 13,
+   "col": 21,
+   "calls": [
+    {
+     "member": "users",
+     "in": "load",
+     "line": 13,
+     "col": 21
+    },
+    {
+     "member": "remove",
+     "in": "remove",
+     "line": 14,
+     "col": 16,
+     "event": true
+    }
+   ]
+  },
+  {
+   "from": "src/pages/User.vue#User",
+   "to": "src/ui/user-card.vue#UserCard",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "if",
+     "expr": "open"
+    }
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "ext:vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "onMounted",
+    "ref"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "ext:vue-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useRouter"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/api.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "api",
+    "label"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/stores/cart.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useCartStore"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/ui/user-card.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as UserCard"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/ui/BaseIcon.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Extra"
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/pages/UserList.vue#User",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages/UserList.vue",
+   "to": "src/pages/UserList.vue#UserList",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "ext:vue-router",
+   "kind": "usesHook",
+   "specifiers": [
+    "useRouter"
+   ],
+   "line": 25,
+   "col": 16
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/stores/cart.ts#useCartStore",
+   "kind": "usesHook",
+   "specifiers": [
+    "useCartStore"
+   ],
+   "line": 26,
+   "col": 14
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/api.ts#api",
+   "kind": "invokes",
+   "line": 29,
+   "col": 24,
+   "calls": [
+    {
+     "member": "users",
+     "line": 29,
+     "col": 24
+    },
+    {
+     "member": "remove",
+     "line": 7,
+     "col": 34,
+     "event": true
+    }
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/stores/cart.ts#useCartStore",
+   "kind": "invokes",
+   "line": 30,
+   "col": 3,
+   "calls": [
+    {
+     "member": "load",
+     "line": 30,
+     "col": 3
+    },
+    {
+     "member": "clear",
+     "line": 33,
+     "col": 3,
+     "event": true
+    }
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/api.ts#label",
+   "kind": "invokes",
+   "line": 6,
+   "col": 10
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/ui/user-card.vue#UserCard",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "if",
+     "expr": "!(busy || !users.length)"
+    },
+    {
+     "kind": "map",
+     "expr": "users"
+    }
+   ]
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "src/ui/BaseIcon.vue#BaseIcon",
+   "kind": "renders"
+  },
+  {
+   "from": "src/pages/Users.vue",
+   "to": "src/pages/Users.vue#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "ext:vue-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRouter",
+    "createWebHistory",
+    "RouteRecordRaw"
+   ]
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/Home.vue",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as Home"
+   ]
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/guards.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "signedIn"
+   ]
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/Users.vue",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/UserList.vue",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/User.vue",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/Lost.vue",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/pages/Home.vue#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/router.ts#Users",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/guards.ts#signedIn",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/router.ts",
+   "to": "src/router.ts#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "src/stores/cart.ts",
+   "to": "ext:pinia",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "defineStore"
+   ]
+  },
+  {
+   "from": "src/stores/cart.ts",
+   "to": "src/stores/cart.ts#useCartStore",
+   "kind": "declares"
+  },
+  {
+   "from": "src/stores/prefs.ts",
+   "to": "ext:pinia",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "defineStore"
+   ]
+  },
+  {
+   "from": "src/stores/prefs.ts",
+   "to": "src/stores/prefs.ts#usePrefsStore",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ui/AppShell.vue",
+   "to": "src/ui/AppShell.vue#AppShell",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ui/BaseIcon.vue",
+   "to": "src/ui/BaseIcon.vue#BaseIcon",
+   "kind": "declares"
+  },
+  {
+   "from": "src/ui/user-card.vue",
+   "to": "src/ui/user-card.vue#UserCard",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.vue#App",
+   "to": "src/ui/BaseIcon.vue#BaseIcon",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "prop",
+     "expr": "header"
+    }
+   ]
+  },
+  {
+   "from": "src/App.vue#App",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "RouterView"
+   ]
+  },
+  {
+   "from": "src/pages/Home.vue#Home",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "RouterLink"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/pages/Users.vue#Users",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "RouterView"
+   ]
+  },
+  {
+   "from": "route:/",
+   "to": "src/pages/Home.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "src/pages/Users.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users (index)",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users (index)",
+   "to": "src/pages/UserList.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/:id",
+   "to": "src/pages/User.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/*",
+   "to": "src/pages/Lost.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/api.ts#api",
+   "to": "route:/*",
+   "kind": "fetches",
+   "href": "/api/users",
+   "via": "fetch"
+  },
+  {
+   "from": "src/pages/Home.vue#Home",
+   "to": "route:/users/:id",
+   "kind": "navigates",
+   "href": "name:user",
+   "via": "link"
+  },
+  {
+   "from": "src/pages/Home.vue#Home",
+   "to": "route:/users (index)",
+   "kind": "navigates",
+   "href": "/users",
+   "via": "link"
+  },
+  {
+   "from": "src/pages/User.vue#User",
+   "to": "route:/users (index)",
+   "kind": "navigates",
+   "href": "/users",
+   "via": "push"
+  },
+  {
+   "from": "src/pages/UserList.vue#UserList",
+   "to": "route:/users/:id",
+   "kind": "navigates",
+   "href": "name:user",
+   "via": "push"
+  },
+  {
+   "from": "src/stores/cart.ts#useCartStore",
+   "to": "route:/*",
+   "kind": "fetches",
+   "href": "/api/cart",
+   "via": "fetch"
+  },
+  {
+   "from": "src/stores/prefs.ts#usePrefsStore",
+   "to": "route:/*",
+   "kind": "fetches",
+   "href": "/api/prefs",
+   "via": "fetch"
+  }
+ ]
+}

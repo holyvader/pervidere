@@ -88,10 +88,14 @@ export interface FrameworkAdapter<F extends Record<string, unknown> = Record<str
   snapshot?(features: F): Partial<Pick<Snapshot, "next">>;
   /** The role a file plays (page, layout, middleware…). The first active adapter that answers wins. */
   roleOf?(absPath: string, features: F, project: ProjectContext): FileRole | undefined;
+  /** Names any of the project's files may use without importing them (Nuxt): where each is exported. */
+  autoImports?(files: Map<string, FileExtract>, features: F): Map<string, { path: string; name: string }>;
   /** Fills a declaration's node with fields it owns (a "use cache" scope). Not called for module nodes. */
   decl?(node: GraphNode, d: DeclExtract, f: FileExtract, features: F): void;
   /** Server / client / shared for every file. The first active adapter that has it decides. */
   boundaries?(ctx: GraphContext, features: F): void;
+  /** Whether a file is where the server starts (an API route, a handler) in an app whose other files run in the browser. */
+  serverFile?(f: FileExtract, features: F, ctx: GraphContext): boolean;
   /** Its own nodes and edges (routes, middleware, invalidations), after the core's edges and the boundaries. */
   graph?(ctx: GraphContext, features: F): void;
 }

@@ -256,9 +256,11 @@ function takes(route: string[], path: string[], i = 0, j = 0): boolean {
 }
 
 /** Every declaration's navigations matched to routes: navigates / fetches / revalidates edges. */
-export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[], more?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
+export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"]; name?: string }[], more?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
   routes.sort((a, b) => score(b.segs) - score(a.segs) || b.segs.length - a.segs.length);
   const match = (href: string, api: boolean) => {
+    // (Vue Router: a link by the route's name)
+    if (href.startsWith("name:")) return routes.find((r) => r.name === href.slice(5))?.id;
     const path = href.split("/").filter(Boolean).map((p) => (p.includes("[…]") ? "[…]" : decodeURIComponent(p)));
     return routes.find((r) => (api ? r.kind === "api" : r.kind === "page") && takes(r.segs, path))?.id;
   };

@@ -521,8 +521,11 @@ export function treeFileChanges(s: Snapshot, top: StackNode): FileChanges | unde
   return by;
 }
 
+/** Where a router shows its root routes, and where a route shows the ones in it (Angular's and Vue's tags are both). */
+const ROOT_TAG = /^RouterProvider$/;
+const NESTED_TAG = /^(Outlet|router-outlet|RouterView|router-view)$/;
 /** A library element's tag that a router fills: TanStack's (any router package's) `<RouterProvider />` and `<Outlet />`. */
-const routerTag = (s: Snapshot, libraryId: string, tag: string) => (tag === "RouterProvider" || tag === "Outlet" || tag === "router-outlet") && /router/i.test(s.nodes[libraryId]?.name ?? "");
+const routerTag = (s: Snapshot, libraryId: string, tag: string) => (ROOT_TAG.test(tag) || NESTED_TAG.test(tag)) && /router/i.test(s.nodes[libraryId]?.name ?? "");
 
 /** The route a route is nested in at the top (itself: nothing around it). */
 function topOf(s: Snapshot, route: GraphNode): GraphNode {
@@ -561,7 +564,7 @@ function routerForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, rou
     const kids: StackNode[] = [];
     let placed = false;
     if (comp && s.nodes[comp] && s.nodes[comp]!.kind !== "external") {
-      const slots: StackOptions["slots"] = (tag, lib) => (!placed && (tag === "Outlet" || tag === "router-outlet") && routerTag(s, lib, tag) ? ((placed = true), under) : undefined);
+      const slots: StackOptions["slots"] = (tag, lib) => (!placed && NESTED_TAG.test(tag) && routerTag(s, lib, tag) ? ((placed = true), under) : undefined);
       let tree = grownWith(comp, r.id, slots);
       if (info.wrapper && s.nodes[info.wrapper]) {
         const around = grownWith(info.wrapper, r.id);
@@ -587,7 +590,7 @@ function routerForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, rou
     .filter((n) => n.kind === "module" && !routeFiles.has(n.id) && !declaresComponent(n.id) && (index.out.get(n.id) ?? []).some((e) => e.kind === "renders" && s.nodes[e.to] && !isFiltered(s.nodes[e.to]!, filter)))
     .filter((n) => !(index.in.get(n.id) ?? []).some((e) => e.kind === "imports"));
   let held = false;
-  const entries = files.map((f) => grownWith(f.id, f.id, (tag, lib) => (!held && (tag === "RouterProvider" || tag === "router-outlet") && routerTag(s, lib, tag) ? ((held = true), tops) : undefined)));
+  const entries = files.map((f) => grownWith(f.id, f.id, (tag, lib) => (!held && (ROOT_TAG.test(tag) || (tag !== "Outlet" && NESTED_TAG.test(tag))) && routerTag(s, lib, tag) ? ((held = true), tops) : undefined)));
   if (!held) entries.push(...tops);
   const reached = new Set<string>();
   const mark = (n: StackNode) => (reached.add(n.id), n.kids.forEach(mark));

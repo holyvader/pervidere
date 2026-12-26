@@ -12,8 +12,9 @@ import type {
   RawRef,
   Resolved,
 } from "./types.ts";
+import { componentFileOf } from "../frameworks/componentFile.ts";
 import { SOURCE_EXT, TEMPLATE_EXT } from "./sources.ts";
-import { codeHash, heldFunction, isFunction, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
+import { CALLED_THROUGH, codeHash, heldFunction, isFunction, loadedFunctions, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
 
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
 
@@ -28,6 +29,19 @@ type Candidate = DeclCandidate;
 /** A constant named like a service or a namespace (`PaymentService`, `bookingApi`): what a call makes for it is read as its code. */
 const SERVICE_NAME = /^[A-Z][A-Z0-9]*[a-z]\w*$|(Service|Api|API|Client|Repository|Repo|Gateway)$/;
 
+/** What makes a handler of a function (Nuxt, Nitro): the file's default export is that function. */
+const HANDLER_MAKER = /^(define\w*|event|cachedEvent|lazyEvent)Handler$|^define(Nuxt|Nitro)\w+$/;
+
+/** A Pinia store's setup function, or its actions and getters as one object. */
+function storeOf(init: N): N | undefined {
+  if (init?.type !== "CallExpression" || unwrap(init.callee)?.name !== "defineStore") return undefined;
+  const last = unwrap(init.arguments?.at(-1));
+  const options = init.arguments.map(unwrap).find((a: N) => a?.type === "ObjectExpression");
+  if (isFunction(last) || !options) return isFunction(last) ? last : options && undefined;
+  const parts = options.properties.filter((p: N) => /^(actions|getters)$/.test(memberName(p.key) ?? "")).flatMap((p: N) => unwrap(p.value)?.properties ?? []);
+  return { ...options, properties: parts };
+}
+
 interface TypeMember {
   name: string;
   type?: string;
@@ -40,14 +54,16 @@ export const lineCount = (text: string) => (text ? text.split("\n").length - (te
 export function extractFile(absPath: string, text: string, stamp: string, resolve: ResolveFn): FileExtract {
   const src = new SourceText(text);
   const ui = COMPONENT_MODEL.session(src);
-  if (!SOURCE_EXT.test(absPath)) {
+  const sfc = componentFileOf(absPath, text);
+  if (!sfc && !SOURCE_EXT.test(absPath)) {
     const other: FileExtract = { absPath, stamp, hash: codeHash(text), lines: lineCount(text), directives: [], serverOnly: false, clientOnly: false, imports: [], exports: [], decls: [], aliases: {}, errors: [] };
     EXTRACT_HOOKS.some((h) => h.otherFile?.(absPath, text, other, src));
     for (const imp of other.imports) imp.resolved = resolve(absPath, imp.specifier);
     return other;
   }
-  const result = parseSync(absPath, text, { lang: langOf(absPath), preserveParens: false });
+  const result = parseSync(sfc ? `${absPath}.ts` : absPath, sfc?.code ?? text, { lang: sfc?.lang ?? langOf(absPath), preserveParens: false });
   const program = result.program as N;
+  sfc?.shape(program);
   const errors = result.errors.slice(0, 5).map((e) => e.message);
 
   const out: FileExtract = {
@@ -254,6 +270,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
             const local = wrapped.id?.name ?? "default";
             out.exports.push({ exported: "default", local });
             candidates.push({ local, fn: wrapped, wrapped: true });
+          } else if (HANDLER_MAKER.test(unwrap(inner.callee)?.name ?? "") && inner.arguments.some((a: N) => isFunction(unwrap(a)))) {
+            // `export default defineEventHandler(async (event) => …)`: the handler
+            out.exports.push({ exported: "default", local: "default" });
+            candidates.push({ local: "default", fn: inner.arguments.map(unwrap).find(isFunction), wrapped: false });
           } else {
             out.exports.push({ exported: "default", local: "default" });
             collectWraps("default", inner);
@@ -295,6 +315,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           } else if (init?.type === "NewExpression" && unwrap(init.callee)?.type === "Identifier") {
             // an instance (`export const reservationService = new ReservationService()`): calls through it are the class's methods
             out.aliases[d.id.name] = unwrap(init.callee).name;
+          } else if (storeOf(init)) {
+            // Pinia: `const useCart = defineStore("cart", () => { … })`, or with `{ actions: { … } }`
+            const store = storeOf(init);
+            candidates.push(isFunction(store) ? { local: d.id.name, fn: store, nameNode: d.id, wrapped: false, store: true } : { local: d.id.name, obj: store, nameNode: d.id, wrapped: false, store: true });
           } else if (init?.type === "CallExpression") {
             const wrapped = ui.unwrapWrapper(init);
             if (wrapped?.type === "Identifier") out.aliases[d.id.name] = wrapped.name;
@@ -468,7 +492,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     }
     const isAsync = !!c.fn?.async;
-    const said = c.cls ? EXTRACT_HOOKS.map((h) => h.classKind?.(c.cls)).find(Boolean) : undefined;
+    const said = c.store ? "hook" : node.component ? "component" : c.cls ? EXTRACT_HOOKS.map((h) => h.classKind?.(c.cls)).find(Boolean) : undefined;
     const kind = said ?? ui.classify(c, directives, fileUseServer);
     const { tree, renders, propsParam } = ui.render(c, kind);
 
@@ -509,7 +533,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
 
     const body = c.fn ? c.fn.body : (c.cls?.body ?? c.obj ?? c.factory);
     if (c.fn) decl.returnHash = returnHashOf(c.fn);
-    const made = c.fn && kind === "function" ? returnedObject(c.fn) : undefined;
+    const made = c.fn && (kind === "function" || c.store) ? returnedObject(c.fn) : undefined;
     const madeFns = made ? objectFns(made) : [];
     // (the functions in its body it hands back by name too: `return { getStatus }`)
     collectBody(body, decl, c.fn?.params, made);
@@ -616,7 +640,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     const seenCalls = new Set<string>();
     // components and hooks: whether each call runs on an event (a handler, useCallback…) rather than
     // on load; a callee called both ways counts as on load (RawRef.event)
+    if (decl.kind === "hook" && made) CALLED_THROUGH.add(body);
     const timed = decl.kind === "component" || decl.kind === "hook";
+    if (sfc && timed) loadedFunctions(body, sfc.called(out));
     const byKey = new Map<string, RawRef>();
     const record = (key: string, ref: RawRef, anc: N[], self?: N) => {
       const event = timed && runsOnEvent(anc, body, self);
@@ -744,6 +770,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     const made = (init: N | undefined): string | undefined => {
       const e = unwrap(init);
       if (e?.type === "NewExpression" && unwrap(e.callee)?.type === "Identifier") return unwrap(e.callee).name;
+      // `const cart = useCartStore()` (Pinia): its actions are the store's
+      if (e?.type === "CallExpression" && /^use\w*Store$/.test(unwrap(e.callee)?.name ?? "")) return unwrap(e.callee).name;
       // Angular's `inject(Foo)`
       return injected(e);
     };
@@ -912,6 +940,13 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       arrayPattern,
       calleePos: unwrap(call.callee).type === "MemberExpression" ? unwrap(call.callee).property.start : unwrap(call.callee).start,
     };
+  }
+
+  // a component file: its declaration's props and template
+  if (sfc) {
+    const own = out.exports.find((e) => e.exported === "default")?.local;
+    const decl = out.decls.find((d) => d.local === own && d.kind !== "type");
+    if (decl) sfc.finish(decl, out, { src, propsOfType: (type) => propsOf({ type: "Identifier", typeAnnotation: { typeAnnotation: type } }) });
   }
 
   // ---- module-level JSX ------------------------------------------------------------------

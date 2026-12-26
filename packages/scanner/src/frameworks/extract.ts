@@ -64,6 +64,8 @@ export interface DeclCandidate {
   /** A component a factory makes (`const Stack = wrapComponent(MantineStack)`, `` styled.div`…` ``): the call. */
   factory?: N;
   nameNode?: N;
+  /** A store (Pinia): a hook whose functions are called through it. */
+  store?: true;
   /** Its function came out of a wrapper call (`memo(…)`, `forwardRef(…)`). */
   wrapped: boolean;
 }

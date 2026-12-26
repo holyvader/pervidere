@@ -41,7 +41,7 @@ interface Above {
 /** Whether routes written in its component show below it: `admin/*`, and any v5 route without `exact`. */
 const holdsBelow = (p: Placed) => !!p.r.open || p.r.path?.endsWith("*") === true;
 
-export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter" | "angular", links?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
+export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "wouter" | "angular" | "vue-router", links?: ReadonlyMap<NodeId, { via: "link"; href: string }[]>) {
   const { files, nodes, addEdge, rel, moduleId, declId } = ctx;
   const groups: Group[] = [];
   // (Angular) routes a module brings (`forChild`): under the route that loads it, else at the top
@@ -74,20 +74,20 @@ export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "woute
   };
   for (const g of groups) seek(g.routes);
 
-  const pages: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[] = [];
+  const pages: { id: NodeId; segs: string[]; kind: RouteInfo["kind"]; name?: string }[] = [];
   const taken = new Map<string, NodeId | undefined>();
   const add = (p: Placed, g: Group, parent: Above | undefined, depth: number) => {
     if (depth > 40) return;
     const { f } = p;
-    // Angular: `path: ""` is a layout with routes in it, else its parent's own page; a redirect is no place
-    const empty = router === "angular" && p.r.path === "";
+    // Angular, Vue: `path: ""` is a layout with routes in it, else its parent's own page; a redirect is no place
+    const empty = (router === "angular" || router === "vue-router") && p.r.path === "" && (!!parent || router === "angular");
     const r: CodeRoute = empty ? { ...p.r, path: undefined, ...(p.children.length ? {} : { index: true as const }) } : p.r;
     if (r.redirect !== undefined && !p.children.length) return;
     const path = r.path === undefined ? undefined : pathOf(ctx.textOf(f, r.path));
     const own = path ? path.split("/").filter(Boolean) : [];
     // an absolute path is the whole of it; else it goes below the parent's (whose `*` it takes the place of)
     const above = parent?.segs.at(-1) === "*" ? parent.segs.slice(0, -1) : (parent?.segs ?? []);
-    const absolute = !!path?.startsWith("/") && (parent?.open || (router === "react-router" ? above.every((s, i) => own[i] === s) : !parent));
+    const absolute = !!path?.startsWith("/") && (parent?.open || router === "vue-router" || (router === "react-router" ? above.every((s, i) => own[i] === s) : !parent));
     const segs = absolute ? own : [...above, ...own];
     const url = "/" + segs.join("/");
     const components = componentsOf(ctx, p);
@@ -146,7 +146,7 @@ export function addCodeRoutes(ctx: GraphContext, router: "react-router" | "woute
     if (parent) addEdge({ from: parent.id, to: id, kind: "routeChild" });
     const file = component && (nodes[component]!.moduleId ?? component);
     addEdge({ from: id, to: file ?? moduleId(f.absPath), kind: "routeFile" });
-    if (kind === "page") pages.push({ id, segs, kind });
+    if (kind === "page") pages.push({ id, segs, kind, ...(r.name ? { name: r.name } : {}) });
     if (component && holdsBelow(p) && !holders.has(component)) holders.set(component, { id, segs, open: r.open });
     for (const c of p.children) add(c, g, { id, segs }, depth + 1);
   };
@@ -239,6 +239,9 @@ function componentsOf(ctx: GraphContext, p: Placed): NodeId[] {
 /** A path in React Router's syntax: v5's and wouter's own (`:id(\\d+)`, `/*?`) read the same; a constant that couldn't be read is a parameter by its name. */
 function pathOf(text: string): string {
   return text
+    // Vue's `/:pathMatch(.*)*`: whatever is left; `:ids+`, `:ids*`: a parameter
+    .replace(/:\w+\(\.\*\)\*?$/, "*")
+    .replace(/(:\w+(?:\([^)]*\))?)[+*](?=\/|$)/g, "$1")
     .replace(/(:\w+)\((?:[^()]|\([^()]*\))*\)/g, "$1")
     .replace(/\*\?$/, "*")
     .replace(/:\{([^{}]+)\}/g, "{$1}")

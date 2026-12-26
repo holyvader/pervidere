@@ -147,8 +147,10 @@ const EVENT_PROP = /^(on[A-Z]\w*|action|formAction)$/;
  * Callbacks of effects and queries (`useEffect`, `useQuery({ queryFn })`, `useSWR`) run on load; a
  * callback handed to any other call (`.map`, `.then`, `Promise.all`) is read through to the function
  * around it. `self`: an identifier handed as a value (`onClick={save}`, `useQuery({ queryFn: load })`).
+ * `loads`: functions of the body known to run on load (`loadedFunctions`).
  */
-export function runsOnEvent(anc: N[], body: N, self?: N): boolean {
+export function runsOnEvent(anc: N[], body: N, self?: N, loads: ReadonlySet<string> | undefined = LOADED.get(body)): boolean {
+  if (CALLED_THROUGH.has(body)) return false;
   // how a function (or a function handed as a value) at `fn`, child of anc[at], is run
   const judge = (fn: N, at: number): "load" | "event" | "through" => {
     let k = at;
@@ -157,7 +159,7 @@ export function runsOnEvent(anc: N[], body: N, self?: N): boolean {
     const p = anc[k];
     if (!p) return "load";
     // a class component's lifecycle methods run on load, its other methods on events
-    if (p.type === "MethodDefinition") return (p.kind === "get" || /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps|ng(OnInit|OnChanges|DoCheck|After\w+))$/.test(memberName(p.key) ?? "")) ? "load" : "event";
+    if (p.type === "MethodDefinition") return (p.kind === "get" || /^(render|constructor|componentDidMount|componentDidUpdate|getDerivedStateFromProps|ng(OnInit|OnChanges|DoCheck|After\w+)|beforeCreate|created|beforeMount|mounted|setup|serverPrefetch|asyncData)$/.test(memberName(p.key) ?? "")) ? "load" : "event";
     if (p.type === "JSXExpressionContainer") {
       const attr = anc[k - 1];
       return attr?.type === "JSXAttribute" && EVENT_PROP.test(attr.name?.name ?? "") ? "event" : "load";
@@ -182,9 +184,42 @@ export function runsOnEvent(anc: N[], body: N, self?: N): boolean {
     const a = anc[i];
     if (a === body) return false;
     if (isFunction(a)) {
+      const name = a.type === "FunctionDeclaration" ? a.id?.name : anc[i - 1]?.type === "VariableDeclarator" ? anc[i - 1].id?.name : anc[i - 1]?.type === "MethodDefinition" ? memberName(anc[i - 1].key) : undefined;
+      if (name && loads?.has(name)) return false;
       const r = judge(a, i - 1);
       if (r !== "through") return r === "event";
     }
   }
   return false;
 }
+
+/**
+ * The functions of a component's body that run while it loads: called (or handed on: `onMounted(load)`)
+ * by its top-level code, its lifecycle, or another of them. `called`: names its template calls as it renders.
+ */
+export function loadedFunctions(body: N, called: Iterable<string> = []): Set<string> {
+  const loads = new Set(called);
+  const uses: { name: string; anc: N[]; self?: N }[] = [];
+  walk(body, (n, anc) => {
+    if (n.type === "CallExpression") {
+      const c = unwrap(n.callee);
+      if (c?.type === "Identifier") uses.push({ name: c.name, anc: [...anc] });
+      else if (c?.type === "MemberExpression" && unwrap(c.object)?.type === "ThisExpression") uses.push({ name: memberName(c.property) ?? "", anc: [...anc] });
+      for (const a of n.arguments ?? []) if (a?.type === "Identifier") uses.push({ name: a.name, anc: [...anc, n], self: a });
+    }
+  });
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const u of uses)
+      if (!loads.has(u.name) && !runsOnEvent(u.anc, body, u.self, loads)) {
+        loads.add(u.name);
+        grew = true;
+      }
+  }
+  LOADED.set(body, loads);
+  return loads;
+}
+/** Bodies whose functions run when a caller says (a store's actions): the caller's time is theirs. */
+export const CALLED_THROUGH = new WeakSet<object>();
+/** What `loadedFunctions` found, for whoever reads the same body next. */
+const LOADED = new WeakMap<object, ReadonlySet<string>>();

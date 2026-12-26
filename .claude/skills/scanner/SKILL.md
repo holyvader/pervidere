@@ -68,6 +68,12 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   covering every framework rule. Any change to what a scan holds fails there. After an intended change:
   `PERVIDERE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts` and review the JSON diff.
 
+**Component files** (`frameworks/componentFile.ts`): a `.vue` file is read as a script in place (everything else blanked, so
+offsets hold), reshaped into what the core knows (`<script setup>` → a function, an options object → a class) and then
+given its props and template (`finish`). `loadedFunctions` tells which of its functions run on load. They have no types
+(tsgo doesn't read them). A new kind of file is a new reader there plus `COMPONENT_EXT`. `vue/index.ts` links the tags no
+script names, Nuxt's files and `autoImports`; `serverFile` marks the server's files in a browser app.
+
 **Templates** (`src/markup/`): `parse.ts` is our own small reader of tags, blocks and expressions for Angular, Vue and
 Svelte (no framework compiler: they're slow to load and JS-based); it was compared with the official parsers over 1,700
 real templates, so do that again after a change. `expressions.ts` reads a template's code with oxc in one parse. An `.html`

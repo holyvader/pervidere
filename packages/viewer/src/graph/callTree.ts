@@ -33,8 +33,8 @@ export type CallRow =
 
 const CALLS: Record<string, "hook" | "call" | "action"> = { usesHook: "hook", invokes: "call", invokesAction: "action" };
 const MAX_DEPTH = 14;
-/** React's own: every component uses them, they'd only crowd the tree. */
-const COMMON_LIBS = /^(react|react-dom|react-dom\/client|react\/jsx-runtime)$/;
+/** The framework's own: every component uses them, they'd only crowd the tree. */
+const COMMON_LIBS = /^(vue|@angular\/core|react|react-dom|react-dom\/client|react\/jsx-runtime)$/;
 const COMMON_HOOKS = new Set(["useState", "useEffect", "useLayoutEffect", "useInsertionEffect", "useMemo", "useCallback", "useRef", "useReducer", "useContext", "useId", "useTransition", "useDeferredValue", "useImperativeHandle", "useSyncExternalStore", "useDebugValue", "useOptimistic", "useActionState", "useFormStatus", "use"]);
 const MAX_ROWS = 3000;
 
@@ -140,6 +140,11 @@ function argsEnv(n: GraphNode, member: string | undefined, args: string[] | unde
 
 /** Within a class's method (its lines), or anywhere when no method is meant. */
 function inMethod(n: GraphNode, member: string | undefined): (line: number | undefined) => boolean {
+  // a store's hook on its own (Pinia's `useCart()`): what it does by itself, its actions wait to be called
+  if (!member && n.kind === "hook") {
+    const actions = n.functions?.filter((f) => f.endLine) ?? [];
+    if (actions.length) return (line) => line === undefined || !actions.some((f) => f.loc.line <= line && line <= f.endLine!);
+  }
   const fn = member ? n.functions?.find((f) => f.name === member) : undefined;
   if (!fn?.endLine) return () => true;
   return (line) => line !== undefined && line >= fn.loc.line && line <= fn.endLine!;
@@ -193,11 +198,11 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
     }
     // what it does with data itself: its API calls (leaves), what it invalidates
     for (const call of n.apiCalls ?? []) {
-      if (member && !here(call.line)) continue;
+      if (!here(call.line)) continue;
       const filled = fillUrl(call.path, env);
       rows.push({ kind: "api", call, owner: id, ...(filled !== call.path ? { path: filled } : {}) });
     }
-    for (const call of n.dbCalls ?? []) if (!member || here(call.line)) rows.push({ kind: "db", call, owner: id });
+    for (const call of n.dbCalls ?? []) if (here(call.line)) rows.push({ kind: "db", call, owner: id });
     if (!member) for (const key of n.invalidatesQueries ?? []) rows.push({ kind: "invalidates", key, owner: id, kids: refreshed(s, index, key) });
     // libraries' hooks and functions it calls (leaves: a library isn't followed), React's own left out
     const libs = new Set<string>();
@@ -226,7 +231,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       if (args && rows.some((r) => r.kind === "el" && r.id === to && r.member === called) && !reachesApi(kids)) return;
       rows.push({ kind: "el", id: to, via, kids, site, member: called, ...(event ? { event } : {}) });
     };
-    for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: c.file ?? id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
+    for (const c of calleesOf(s, index, id, member)) if (member || n.kind !== "hook" || c.file || here(c.line)) add(c.id, c.via, c.line ? { from: c.file ?? id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
     // in the order the code is written: a library's call or an API call between the project's own (contexts first, invalidated keys last)
     const order = (r: CallRow) => (r.kind === "context" ? -1 : r.kind === "api" || r.kind === "db" ? r.call.line : r.kind === "lib" ? (r.line ?? Infinity) : r.kind === "el" ? (r.site?.line ?? Infinity) : Infinity);
     return rows.map((r) => ({ r, at: order(r) })).sort((x, y) => (x.at === y.at ? 0 : x.at - y.at)).map((x) => x.r);

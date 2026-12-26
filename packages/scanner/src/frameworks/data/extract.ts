@@ -270,6 +270,14 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
     }
     const chain = callee?.type === "MemberExpression" ? chainOf(callee.object) : undefined;
     // fetch(url, { method }), window.fetch(…)
+    if (/^(\$fetch|ofetch|useFetch|useLazyFetch|useCsrfFetch)$/.test(name) && callee?.type === "Identifier" && arg && !isFunction(unwrap(arg))) {
+      // Nuxt's: like fetch, with its options
+      const path = urlOf(arg);
+      if (looksLikePath(path)) {
+        addCall({ via: "fetch", method: methodOf(n.arguments?.[1]), path, line: lineOf(n) });
+        return;
+      }
+    }
     if (name === "fetch" && (callee?.type === "Identifier" || (chain && !chain.segs.length && /^(window|globalThis|self)$/.test(chain.root ?? "")))) {
       // (`fetch(new Request(url, { method }))`)
       const req = unwrap(arg)?.type === "NewExpression" ? unwrap(arg).arguments?.[1] : undefined;

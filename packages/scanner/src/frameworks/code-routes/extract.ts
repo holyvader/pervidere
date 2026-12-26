@@ -15,6 +15,16 @@ export const codeRoutesExtract: ExtractHooks = {
       if (tag === "Navigate" || tag === "Redirect") add("redirect", pathOf(valueOf(attrOf(n, "to"))));
     } else if (n.type === "CallExpression") {
       const callee = unwrap(n.callee);
+      // Vue Router's `router.push({ name: "user" })`, `this.$router.push("/x")`
+      const m = callee?.type === "MemberExpression" ? memberName(callee.property) : undefined;
+      const to = unwrap(n.arguments?.[0]);
+      if ((m === "push" || m === "replace") && /^\$?router$/i.test(nameIn(callee.object) ?? "")) {
+        const p = to?.type === "ObjectExpression" ? to.properties.find((q: N) => /^(name|path)$/.test(memberName(q.key) ?? "")) : undefined;
+        if (p && memberName(p.key) === "name") {
+          const name = unwrap(p.value);
+          if (name?.type === "Literal" && typeof name.value === "string") add("push", `name:${name.value}`);
+        } else add("push", pathOf(p ? p.value : to));
+      }
       // v5's `history.push("/x")`, wouter's `setLocation("/x")`
       const method = callee?.type === "MemberExpression" ? memberName(callee.property) : undefined;
       if ((method === "push" || method === "replace") && nameIn(callee.object) === "history") add("push", pathOf(n.arguments?.[0]));
@@ -26,23 +36,30 @@ export const codeRoutesExtract: ExtractHooks = {
     // (most files have no routes: a word or two of their text says so, without a walk)
     if (!router && !/\b(?:path|index)\s*:/.test(src.text)) return;
     const reader = new RouteReader(src, router ?? "react-router");
+    for (const st of program.body) {
+      const d = st.type === "ExportNamedDeclaration" ? st.declaration : st;
+      if (d?.type === "VariableDeclaration") for (const x of d.declarations) if (x.id?.type === "Identifier" && isFunction(unwrap(x.init)) && unwrap(unwrap(x.init).body)?.type === "ImportExpression") reader.later.set(x.id.name, unwrap(x.init));
+    }
     const lists = moduleLists(program, reader);
     const used = router ? routersIn(program, reader, lists) : [];
     if (used.length || Object.keys(lists).length) out.codeRoutes = { used, ...(Object.keys(lists).length ? { lists } : {}) };
   },
 };
 
-type Router = "react-router" | "wouter" | "angular";
+type Router = "react-router" | "wouter" | "angular" | "vue-router";
+const VUE_MODULE = /^vue-router(\/|$)/;
 const ANGULAR_MODULE = /^@angular\/router$/;
 const ROUTER_MODULE = /^react-router(-dom)?(\/|$)/;
 const WOUTER_MODULE = /^wouter(-preact)?(\/|$)/;
 
 function routerOf(out: FileExtract): Router | undefined {
   for (const i of out.imports) {
+    // (a list may name only its type: `RouteRecordRaw[]`; that's no router of its own)
     if (i.type === "type-only") continue;
     if (ROUTER_MODULE.test(i.specifier)) return "react-router";
     if (WOUTER_MODULE.test(i.specifier)) return "wouter";
     if (ANGULAR_MODULE.test(i.specifier)) return "angular";
+    if (VUE_MODULE.test(i.specifier)) return "vue-router";
   }
   return undefined;
 }
@@ -77,6 +94,8 @@ class RouteReader {
     readonly src: SourceText,
     readonly router: Router,
   ) {}
+  /** Constants that import a component when it's needed: `const Users = () => import("./Users.vue")`. */
+  readonly later = new Map<string, N>();
 
   /** A path as written: its literal parts, `{name}` for a constant's. */
   private text(e: N): string | undefined {
@@ -171,9 +190,36 @@ class RouteReader {
           r.chain = this.chain(v);
           break;
         case "Component":
-        case "component":
-          r.chain = this.component(v);
+        case "component": {
+          // Vue: `component: () => import("./Users.vue")`, or a constant that is one
+          const fn = unwrap(v);
+          const later = isFunction(fn) ? fn : fn?.type === "Identifier" ? this.later.get(fn.name) : undefined;
+          const lazy = later && this.lazy(later);
+          if (lazy) r.lazy = lazy;
+          else r.chain = this.component(v);
           break;
+        }
+        case "components": {
+          // Vue's named views: the main one
+          const views = unwrap(v);
+          const main = views?.type === "ObjectExpression" ? views.properties.find((q: N) => memberName(q.key) === "default")?.value : undefined;
+          const lazy = isFunction(unwrap(main)) ? this.lazy(main) : undefined;
+          if (lazy) r.lazy = lazy;
+          else if (main) r.chain = this.component(main);
+          break;
+        }
+        case "name":
+          if (unwrap(v)?.type === "Literal" && typeof unwrap(v).value === "string") r.name = unwrap(v).value;
+          break;
+        case "redirect":
+          if (this.router === "vue-router") r.redirect = this.text(v) ?? "[…]";
+          break;
+        case "beforeEnter": {
+          const list = unwrap(v);
+          const refs = (list?.type === "ArrayExpression" ? list.elements : [v]).flatMap((e: N) => refOf(e) ?? []);
+          if (refs.length) (r.guards ??= []).push(...refs);
+          break;
+        }
         case "lazy":
         case "loadComponent":
           r.lazy = this.lazy(v);
@@ -313,7 +359,7 @@ function strip(r: CodeRoute): CodeRoute {
   return r;
 }
 
-const ROUTE_KEY = /^(element|component|Component|lazy|children|loader|errorElement|loadComponent|loadChildren|redirectTo)$/;
+const ROUTE_KEY = /^(components|redirect|element|component|Component|lazy|children|loader|errorElement|loadComponent|loadChildren|redirectTo)$/;
 /** An object that reads as a route: where it is and what it shows. */
 const routeLike = (x: N): boolean => {
   if (x?.type !== "ObjectExpression") return false;
@@ -367,6 +413,12 @@ function routersIn(program: N, reader: RouteReader, lists: Record<string, CodeRo
       };
       walk(node, (n, anc) => {
         if (n.type === "VariableDeclarator" && n.id?.type === "Identifier" && n.init && anc.length && listLike(n.init)) local.set(n.id.name, n.init);
+        // `createRouter({ routes })`, `new VueRouter({ routes })`
+        if (reader.router === "vue-router" && ((n.type === "CallExpression" && nameIn(n.callee) === "createRouter") || (n.type === "NewExpression" && /Router$/.test(nameIn(n.callee) ?? "")))) {
+          const routes = unwrap(n.arguments?.[0])?.properties?.find((p: N) => memberName(p.key) === "routes")?.value;
+          if (routes) add(reader.list(routes), false);
+          return false;
+        }
         if (n.type === "CallExpression") {
           const callee = nameIn(n.callee) ?? "";
           if (reader.router === "react-router" && CREATE_ROUTER.test(callee) && n.arguments?.length) {

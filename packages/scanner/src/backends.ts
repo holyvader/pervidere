@@ -139,6 +139,8 @@ async function knownCopies(backends: Backend[], roots: string[]): Promise<Record
 }
 
 const reading = new Map<string, Promise<BackendRead>>();
+/** Folders read as a backend since the app started: their own list may be changed from the project that leads there. */
+const gone = new Set<string>();
 
 /** /api/backends: list (GET), /check (GET), /save and /read (POST, JSON). */
 export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {
@@ -165,6 +167,7 @@ export async function backendsRequest(sub: string, method: string | undefined, q
     // (a link in the repository could lead out of it)
     const dir = realpathSync(wanted);
     if (dir !== top && !dir.startsWith(top + sep)) return fail(400, "folder must be a folder in the repository");
+    gone.add(dir);
     let job = reading.get(dir);
     if (!job) {
       job = Promise.all([ctx.read(dir), branchOf(dir)]).then(([snapshot, branch]) => ({ snapshot, ...(branch ? { branch } : {}) }));
@@ -180,7 +183,7 @@ export async function backendsRequest(sub: string, method: string | undefined, q
   }
   if (typeof body.path !== "string" || !body.path) return fail(400, "path is required");
   const root = resolve(body.path);
-  if (!existsSync(root) || (ctx.knownRoot && !ctx.knownRoot(root))) return fail(400, "Not an open project");
+  if (!existsSync(root) || (ctx.knownRoot && !ctx.knownRoot(root) && !gone.has(root))) return fail(400, "Not an open project");
   if (!Array.isArray(body.backends)) return fail(400, "backends must be a list");
   const old = readBackends(root);
   if (old.error) return fail(409, `${BACKENDS_FILE} can't be read, so it isn't written over: ${old.error}`);

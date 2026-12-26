@@ -11,7 +11,7 @@ import { templateOf } from "./routeEndpoints.ts";
 export function addressOf(call: Pick<ApiCall, "base" | "path" | "via">, written = call.path): string {
   if (call.via === "trpc") return written;
   const path = templateOf(written);
-  if (!call.base || /^[a-z][a-z\d+.-]*:\/\//i.test(path) || /^\{[A-Z_$][A-Z0-9_$.]*\}/.test(path)) return path;
+  if (!call.base || /^[a-z][a-z\d+.-]*:\/\//i.test(path) || /^\{(?:[\w$]+\.)*[A-Z_$][A-Z0-9_$]*\}/.test(path)) return path;
   return `${call.base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
 }
 

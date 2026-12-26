@@ -9,6 +9,14 @@ export const API: Record<string, string> = {
   "package.json": `{ "name": "shop-api", "dependencies": { "express": "5.0.0", "@prisma/client": "6.0.0" } }`,
   "prisma/schema.prisma": `model Article {\n  id    Int    @id\n  slug  String @unique\n  title String\n  body  String\n}\n`,
   "src/db.js": `import { PrismaClient } from "@prisma/client";\nexport const prisma = new PrismaClient();\n`,
-  "src/articles.js": `import { prisma } from "./db.js";\n\nexport function findArticle(slug) {\n  return prisma.article.findUnique({ where: { slug }, select: { title: true, body: true } });\n}\n\nexport async function getArticle(req, res) {\n  res.json(await findArticle(req.params.slug));\n}\n`,
+  "src/articles.js": `import { prisma } from "./db.js";\nimport { priceOf } from "./billing.js";\n\nexport function findArticle(slug) {\n  return prisma.article.findUnique({ where: { slug }, select: { title: true, body: true } });\n}\n\nexport async function getArticle(req, res) {\n  res.json({ ...(await findArticle(req.params.slug)), price: await priceOf(req.params.slug) });\n}\n`,
+  "src/billing.js": `const BILLING = process.env.BILLING_URL;\n\nexport async function priceOf(slug) {\n  const res = await fetch(\`\${BILLING}/prices/\${slug}\`);\n  return res.json();\n}\n`,
   "src/server.js": `import express from "express";\nimport { getArticle } from "./articles.js";\n\nconst app = express();\napp.get("/articles/:slug", getArticle);\napp.get("/v1/orders/:id", (req, res) => res.json({}));\napp.get("/v2/orders/:id", (req, res) => res.json({}));\napp.listen(3000);\n`,
+};
+/** What the server asks in turn; it asks the server back. */
+export const BILLING: Record<string, string> = {
+  "package.json": `{ "name": "billing-api", "dependencies": { "fastify": "5.0.0", "@prisma/client": "6.0.0" } }`,
+  "prisma/schema.prisma": `model Price {\n  id     Int    @id\n  slug   String @unique\n  amount Int\n}\n`,
+  "src/server.js": `import Fastify from "fastify";\nimport { PrismaClient } from "@prisma/client";\n\nconst SHOP = process.env.SHOP_URL;\nconst prisma = new PrismaClient();\nconst app = Fastify();\n\nasync function getPrice(req) {\n  await fetch(\`\${SHOP}/articles/\${req.params.slug}\`);\n  return prisma.price.findUnique({ where: { slug: req.params.slug }, select: { amount: true } });\n}\n\napp.get("/prices/:slug", getPrice);\napp.listen({ port: 3001 });\n`,
+  ".pervidere/backends.json": `{ "backends": [{ "name": "shop-api", "git": "git@github.com:acme/shop-api.git", "answers": ["{SHOP}"] }] }\n`,
 };

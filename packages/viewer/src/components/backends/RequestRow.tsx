@@ -9,7 +9,7 @@ import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CallName, CallSignature, CloseBrace, IndentGuides, signatureText, Tok } from "../views/callParts.tsx";
 import { backendDbEntries, backendNodeEntries, candidateEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
-import { type Answer, type At, type Hop, useAnswer } from "./useAnswer.ts";
+import { type Answer, type At, type Hop, trailText, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
 
 /*
@@ -106,7 +106,7 @@ export function RequestRow({ at, call, path, owner, level, indent, number }: { a
 /** A sentence in the tree, with what can be done about it. */
 function Says({ indent, children, tone }: { indent: number; children: ReactNode; tone?: "bad" }) {
   return (
-    <div className="pv-calls__row" role="presentation">
+    <div className="pv-calls__row pv-calls__brace" role="presentation">
       <span className="pv-calls__ln" />
       <span className="pv-calls__fold" />
       <span className="pv-calls__src">
@@ -119,12 +119,18 @@ function Says({ indent, children, tone }: { indent: number; children: ReactNode;
   );
 }
 
-export const hopOf = (a: Answer, endpoint: string): Hop => ({ name: a.backend.name, dir: readDirOf(a.dir!, a.backend), ...(a.repo?.branch ? { branch: a.repo.branch } : {}), endpoint });
+export function hopOf(a: Answer, endpoint: string): Hop {
+  const s = a.repo?.snapshot;
+  const n = s?.nodes[endpoint];
+  const file = n?.loc ? n : n?.route?.files.route ? (s!.nodes[n.route.files.route] ?? n) : n;
+  return { name: a.backend.name, dir: readDirOf(a.dir!, a.backend), ...(a.repo?.branch ? { branch: a.repo.branch } : {}), endpoint, ...(file ? { file: file.filePath } : {}), ...(n?.loc ? { line: n.loc.line } : {}) };
+}
+/** Whether the way here went through this endpoint already: it's shown once. */
+export const wentThrough = (at: At, hop: Hop) => at.chain.some((h) => h.dir === hop.dir && h.endpoint === hop.endpoint);
 
 /** Why there's no endpoint to show, with what helps; undefined: there is one. */
 export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { text: ReactNode; tone?: "bad" } | undefined {
   const { name } = a.backend;
-  const own = !at.chain.length;
   const act = (label: string, run: () => void) => (
     <button type="button" className="pv-backend__act" onClick={(e) => (e.stopPropagation(), run())}>
       {label}
@@ -134,7 +140,7 @@ export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { 
     return {
       text: (
         <>
-          {name} isn't on this computer. {act("Clone it…", () => cloneBackend(a.backend))} {own && act("Choose its folder…", () => openBackends(at.root, { edit: name }))}
+          {name} isn't on this computer. {act("Clone it…", () => cloneBackend(a.backend))} {act("Choose its folder…", () => openBackends(at.root, { edit: name }))}
         </>
       ),
     };
@@ -143,7 +149,7 @@ export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { 
       tone: "bad",
       text: (
         <>
-          {name} couldn't be read: {a.repo.error} {act("Try again", () => void readBackend(a.dir!, a.backend, true))} {own && act("Change this backend…", () => openBackends(at.root, { edit: name }))}
+          {name} couldn't be read: {a.repo.error} {act("Try again", () => void readBackend(a.dir!, a.backend, true))} {act("Change this backend…", () => openBackends(at.root, { edit: name }))}
         </>
       ),
     };
@@ -161,11 +167,11 @@ export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { 
     return {
       text: (
         <>
-          It can't be told which endpoint of {where} answers. {own ? "Pick it, and the choice is kept in the project:" : "It could be:"}
+          It can't be told which endpoint of {where} answers. Pick it, and the choice is kept in {at.chain.at(-1)?.name ?? "the project"}:
           {a.match.endpoints.slice(0, 12).map((e: EndpointRef) => {
-            const use = own ? () => void pickEndpoint(at.root, a, call.method, e) : undefined;
+            const use = () => void pickEndpoint(at.root, a, call.method, e);
             return (
-              <button key={endpointKey(e)} type="button" className="pv-backend__act" data-mono="" data-menu="" disabled={!use} onClick={(x) => (x.stopPropagation(), use?.())} onContextMenu={(x) => openMenu(x, candidateEntries(e, use), endpointKey(e))}>
+              <button key={endpointKey(e)} type="button" className="pv-backend__act" data-mono="" data-menu="" onClick={(x) => (x.stopPropagation(), use())} onContextMenu={(x) => openMenu(x, candidateEntries(e, use), endpointKey(e))}>
                 {endpointKey(e)}
               </button>
             );
@@ -185,7 +191,7 @@ function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: An
   const n = s.nodes[endpoint.id]!;
   const hop = hopOf(a, endpoint.id);
   // it comes back to where it's been: shown once
-  const again = at.chain.some((h) => h.dir === hop.dir && h.endpoint === hop.endpoint);
+  const again = wentThrough(at, hop);
   const inside: At = { root: s.rootDir, snapshot: s, index: a.repo!.index!, chain: [...at.chain, hop] };
   const file = n.loc ? n : n.route!.files.route ? s.nodes[n.route!.files.route] : n;
   const line = n.loc?.line;
@@ -211,7 +217,7 @@ function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: An
           <IndentGuides depth={indent} />
           <Tok k="kw">{`${endpoint.method} `}</Tok>
           <Tok k="str">{endpoint.url}</Tok>
-          <Tok k="cmt">{`  // ${hop.name}${hop.branch ? ` · ${hop.branch}` : ""} · ${(file ?? n).filePath.split("/").pop()}`}</Tok>
+          <Tok k="cmt">{`  // ${inside.chain.length > 1 ? trailText(inside) : hop.name}${hop.branch ? ` · ${hop.branch}` : ""} · ${(file ?? n).filePath.split("/").pop()}`}</Tok>
         </span>
       </div>
       {again && <Says indent={indent}>It's the endpoint above again: the requests go round in a circle.</Says>}

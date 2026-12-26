@@ -87,6 +87,10 @@ describe("the backends file", () => {
   test("a repository is read from its server's folder, never from outside it", async () => {
     const at = (folder?: string) => backendsRequest("/read", "POST", new URLSearchParams(), "application/json", { dir: api, folder }, ctx);
     expect((await at("apps/api")).body).toMatchObject({ branch: "main", snapshot: { rootDir: join(api, "apps/api") } });
+    // from then on its own list may be changed from the project that leads there
+    const next = { ...shop, name: "billing-api", git: "git@github.com:acme/billing.git" };
+    expect((await backendsRequest("/save", "POST", new URLSearchParams(), "application/json", { path: join(api, "apps/api"), backends: [next] }, ctx)).status).toBe(200);
+    expect((await list(join(api, "apps/api"))).backends).toEqual([next]);
     symlinkSync(web, join(api, "away"));
     expect((await at("away")).status).toBe(400);
     expect((await at("../web")).status).toBe(400);

@@ -38,6 +38,8 @@ export interface BackendCode {
   branch?: string;
   file: string;
   line?: number;
+  /** The repositories gone through to get here, this one last, each at its endpoint. */
+  trail?: { name: string; root: string; branch?: string; file?: string; line?: number }[];
 }
 
 interface BackendsState {

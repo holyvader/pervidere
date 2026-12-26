@@ -1,14 +1,15 @@
 import { IconServer } from "@pervidere/design-system/icons";
 import type { MenuEntry } from "@pervidere/design-system";
+import { useState } from "react";
 import { addressOf, backendFor, endpointKey } from "../../graph/backendMatch.ts";
 import { dbUse, fieldsLine } from "../../graph/dbUse.ts";
-import type { Endpoint } from "../../graph/routeEndpoints.ts";
+import { type Endpoint, routeEndpoints } from "../../graph/routeEndpoints.ts";
 import { openBackends, useBackends } from "../../lib/backends.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useRelationFilter } from "../../store.ts";
 import { I, later } from "../menus/elementMenu.tsx";
-import { backendNodeEntries, openPlace } from "./backendMenus.tsx";
-import { answerSays, hopOf } from "./RequestRow.tsx";
+import { backendNodeEntries, openPlace, requestEntries } from "./backendMenus.tsx";
+import { answerSays, hopOf, wentThrough } from "./RequestRow.tsx";
 import { type At, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
 
@@ -39,9 +40,11 @@ export function BackendAnswer({ at, ep }: { at: At; ep: Endpoint }) {
     );
   const { endpoint } = a.match;
   const s = a.repo!.snapshot!;
-  const inside: At = { root: s.rootDir, snapshot: s, index: a.repo!.index!, chain: [...at.chain, hopOf(a, endpoint.id)] };
+  const hop = hopOf(a, endpoint.id);
+  const inside: At = { root: s.rootDir, snapshot: s, index: a.repo!.index!, chain: [...at.chain, hop] };
   const n = s.nodes[endpoint.id]!;
   const file = n.loc ? n : n.route!.files.route ? (s.nodes[n.route!.files.route] ?? n) : n;
+  if (wentThrough(at, hop)) return <div className="pv-backend__in"><span className="pv-backend__says">{endpointKey(endpoint)} of {a.backend.name} again: the requests go round in a circle.</span></div>;
   const use = dbUse(s, inside.index, endpoint.id, filter);
   const name = endpointKey(endpoint);
   return (
@@ -60,7 +63,31 @@ export function BackendAnswer({ at, ep }: { at: At; ep: Endpoint }) {
       ))}
       {use.unknown.length > 0 && <span className="pv-backend__says">And raw SQL, whose tables can't be told from the code.</span>}
       {!use.calls && <span className="pv-backend__says">No call to a database was found in it.</span>}
+      {routeEndpoints(s, inside.index, endpoint.id, filter).endpoints.map((x) => (
+        <Onward key={x.key} at={inside} ep={x} />
+      ))}
     </div>
+  );
+}
+
+/** A request the backend makes itself: it goes on the same way. */
+function Onward({ at, ep }: { at: At; ep: Endpoint }) {
+  const [open, setOpen] = useState(false);
+  const a = useAnswer(at, callOf(ep), undefined, false);
+  const name = `${ep.method} ${ep.url}`;
+  const site = ep.sites[0];
+  return (
+    <>
+      <span className="pv-backend__says">
+        {at.chain.at(-1)!.name} asks
+        <button type="button" className="pv-backend__act" data-mono="" data-menu="" data-onward={name} aria-expanded={a ? open : undefined} onClick={() => (a ? setOpen(!open) : openPlace(at, site?.owner, site?.line))} onContextMenu={(e) => openMenu(e, requestEntries(at, { ...callOf(ep), line: site?.line ?? 1 }, a, a?.address ?? ep.url, site?.owner ?? ""), name)}>
+          {name}
+          {a ? ` → ${a.backend.name}` : ""}
+        </button>
+        {!a && "and doesn't say which repository answers it"}
+      </span>
+      {open && a && <BackendAnswer at={at} ep={ep} />}
+    </>
   );
 }
 

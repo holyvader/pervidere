@@ -1,0 +1,900 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "tanstack-router",
+   "name": "TanStack Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:@tanstack/react-router": {
+   "id": "ext:@tanstack/react-router",
+   "kind": "external",
+   "name": "@tanstack/react-router",
+   "filePath": "@tanstack/react-router"
+  },
+  "ext:react-dom/client": {
+   "id": "ext:react-dom/client",
+   "kind": "external",
+   "name": "react-dom/client",
+   "filePath": "react-dom/client"
+  },
+  "route:__root__": {
+   "id": "route:__root__",
+   "kind": "route",
+   "name": "__root",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 4,
+    "col": 19
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/pages.tsx#Root"
+    }
+   }
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 5,
+    "col": 20
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Home"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/_shell": {
+   "id": "route:/_shell",
+   "kind": "route",
+   "name": "/_shell",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 10,
+    "col": 20
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/",
+    "segment": "_shell",
+    "segmentKind": "group",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/pages.tsx#Shell"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/_shell/team/$id": {
+   "id": "route:/_shell/team/$id",
+   "kind": "route",
+   "name": "/_shell/team/$id",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 11,
+    "col": 19
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/team/$id",
+    "segment": "$id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Team"
+    },
+    "parent": "route:/_shell"
+   }
+  },
+  "route:/about": {
+   "id": "route:/about",
+   "kind": "route",
+   "name": "/about",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 12,
+    "col": 20
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/about",
+    "segment": "about",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/About.tsx#About"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/login": {
+   "id": "route:/login",
+   "kind": "route",
+   "name": "/login",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 9,
+    "col": 20
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/login",
+    "segment": "login",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Login"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/posts": {
+   "id": "route:/posts",
+   "kind": "route",
+   "name": "/posts",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 6,
+    "col": 27
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/posts",
+    "segment": "posts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/posts.lazy.tsx#Posts"
+    },
+    "parent": "route:__root__"
+   }
+  },
+  "route:/posts/": {
+   "id": "route:/posts/",
+   "kind": "route",
+   "name": "/posts/",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 7,
+    "col": 20
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/posts",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {},
+    "parent": "route:/posts"
+   }
+  },
+  "route:/posts/$postId": {
+   "id": "route:/posts/$postId",
+   "kind": "route",
+   "name": "/posts/$postId",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 8,
+    "col": 19
+   },
+   "route": {
+    "router": "tanstack",
+    "url": "/posts/$postId",
+    "segment": "$postId",
+    "segmentKind": "dynamic",
+    "params": [
+     "postId"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.tsx#Post"
+    },
+    "parent": "route:/posts"
+   }
+  },
+  "src/About.tsx": {
+   "id": "src/About.tsx",
+   "kind": "module",
+   "name": "About.tsx",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2zx1nktfqcv7e",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/About.tsx#About": {
+   "id": "src/About.tsx#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "src/About.tsx",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "2lo5lc9wi66n0",
+   "moduleId": "src/About.tsx",
+   "exported": true,
+   "exportNames": [
+    "About"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/main.tsx": {
+   "id": "src/main.tsx",
+   "kind": "module",
+   "name": "main.tsx",
+   "filePath": "src/main.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2dq95539pcgv5",
+   "lines": 14,
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 7,
+      "col": 96
+     },
+     "children": []
+    },
+    {
+     "tag": "RouterProvider",
+     "native": false,
+     "targetId": "ext:@tanstack/react-router",
+     "props": [
+      {
+       "name": "router",
+       "value": "router"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 14,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx": {
+   "id": "src/pages.tsx",
+   "kind": "module",
+   "name": "pages.tsx",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3i3p6ycqg0vol",
+   "lines": 7,
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Home": {
+   "id": "src/pages.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "24jkoamvcqad6",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Home"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Login": {
+   "id": "src/pages.tsx#Login",
+   "kind": "component",
+   "name": "Login",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 5,
+   "hash": "2d1p61d67yohi",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Login"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 34
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Post": {
+   "id": "src/pages.tsx#Post",
+   "kind": "component",
+   "name": "Post",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 6,
+    "col": 17
+   },
+   "endLine": 6,
+   "hash": "vif72xnsthw2",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Post"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 6,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Root": {
+   "id": "src/pages.tsx#Root",
+   "kind": "component",
+   "name": "Root",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 2,
+    "col": 17
+   },
+   "endLine": 2,
+   "hash": "103rbv34y6hu7",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Root"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "jcqb4e4vz2p4"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 33
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:@tanstack/react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 2,
+        "col": 39
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Shell": {
+   "id": "src/pages.tsx#Shell",
+   "kind": "component",
+   "name": "Shell",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "1rmg2gqh7upap",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Shell"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "jcqb4e4vz2p4"
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 34
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:@tanstack/react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 40
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.tsx#Team": {
+   "id": "src/pages.tsx#Team",
+   "kind": "component",
+   "name": "Team",
+   "filePath": "src/pages.tsx",
+   "loc": {
+    "line": 7,
+    "col": 17
+   },
+   "endLine": 7,
+   "hash": "2gru065d0aci1",
+   "moduleId": "src/pages.tsx",
+   "exported": true,
+   "exportNames": [
+    "Team"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 7,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/posts.lazy.tsx": {
+   "id": "src/posts.lazy.tsx",
+   "kind": "module",
+   "name": "posts.lazy.tsx",
+   "filePath": "src/posts.lazy.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "35ks0ilvj77n2",
+   "lines": 3,
+   "moduleType": "client"
+  },
+  "src/posts.lazy.tsx#Posts": {
+   "id": "src/posts.lazy.tsx#Posts",
+   "kind": "component",
+   "name": "Posts",
+   "filePath": "src/posts.lazy.tsx",
+   "loc": {
+    "line": 3,
+    "col": 10
+   },
+   "endLine": 3,
+   "hash": "1w6dq5qdt65cq",
+   "moduleId": "src/posts.lazy.tsx",
+   "exported": false,
+   "signature": {
+    "params": [],
+    "returnHash": "1dk014c3it0zd"
+   },
+   "renderTree": [
+    {
+     "tag": "section",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 27
+     },
+     "children": [
+      {
+       "tag": "Outlet",
+       "native": false,
+       "targetId": "ext:@tanstack/react-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 3,
+        "col": 36
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/About.tsx",
+   "to": "src/About.tsx#About",
+   "kind": "declares"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRootRoute",
+    "createRoute",
+    "createRouter",
+    "lazyRouteComponent",
+    "RouterProvider"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:react-dom/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createRoot"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Home",
+    "Login",
+    "Post",
+    "Root",
+    "Shell",
+    "Team"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/posts.lazy.tsx",
+   "kind": "imports",
+   "importType": "lazy",
+   "specifiers": [
+    "default as postsRoute"
+   ]
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/About.tsx",
+   "kind": "imports",
+   "importType": "dynamic"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Root",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Post",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Login",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Shell",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/pages.tsx#Team",
+   "kind": "renders"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "src/posts.lazy.tsx",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/main.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Root",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx#Root",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Shell",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx#Shell",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Login",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Post",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.tsx",
+   "to": "src/pages.tsx#Team",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts.lazy.tsx",
+   "to": "ext:@tanstack/react-router",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createLazyRoute",
+    "Outlet"
+   ]
+  },
+  {
+   "from": "src/posts.lazy.tsx",
+   "to": "src/posts.lazy.tsx#Posts",
+   "kind": "renders"
+  },
+  {
+   "from": "src/posts.lazy.tsx",
+   "to": "src/posts.lazy.tsx#Posts",
+   "kind": "declares"
+  },
+  {
+   "from": "src/posts.lazy.tsx#Posts",
+   "to": "ext:@tanstack/react-router",
+   "kind": "renders",
+   "specifiers": [
+    "Outlet"
+   ]
+  },
+  {
+   "from": "route:__root__",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/_shell",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/_shell",
+   "to": "route:/_shell/team/$id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/_shell/team/$id",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/about",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/about",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/login",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/login",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:__root__",
+   "to": "route:/posts",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/posts",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/posts",
+   "to": "src/posts.lazy.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/posts",
+   "to": "route:/posts/",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/posts/",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/posts",
+   "to": "route:/posts/$postId",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/posts/$postId",
+   "to": "src/main.tsx",
+   "kind": "routeFile"
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import type { ImportType, Navigation } from "@pervidere/schema";
 import type { DeclExtract, DeclKind, FileExtract, RawJsxNode, RawRef } from "../extract/types.ts";
 import type { N, SourceText } from "../extract/util.ts";
+import { codeRoutesExtract } from "./code-routes/extract.ts";
 import { dataExtract } from "./data/extract.ts";
 import { nextExtract } from "./next/extract.ts";
 import { reactComponents, reactExtract } from "./react/extract.ts";
@@ -39,7 +40,7 @@ export interface ExtractHooks {
 }
 
 /** In a fixed order (decl fields are filled in it). */
-export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, reactExtract];
+export const EXTRACT_HOOKS: ExtractHooks[] = [dataExtract, nextExtract, reactRouterExtract, tanstackRouterExtract, codeRoutesExtract, reactExtract];
 
 /** Something at module level that may be a declaration: a function, a class, an object of functions, or a component a factory makes. */
 export interface DeclCandidate {

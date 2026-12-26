@@ -175,7 +175,7 @@ function routeModules(ctx: GraphContext, f: ReactRouterFeatures): FileExtract[] 
   return out;
 }
 
-const segmentKindOf = (seg: string): SegmentKind => (seg === "*" ? "catchAll" : seg.endsWith("?") ? "optional" : seg.startsWith(":") ? "dynamic" : "static");
+export const segmentKindOf = (seg: string): SegmentKind => (seg === "*" ? "catchAll" : seg.endsWith("?") ? "optional" : seg.startsWith(":") ? "dynamic" : "static");
 const paramName = (seg: string) => (seg === "*" ? "*" : seg.startsWith(":") ? seg.slice(1).replace(/\?$/, "") : undefined);
 
 function addRoutes(ctx: GraphContext, f: ReactRouterFeatures) {
@@ -256,7 +256,7 @@ function takes(route: string[], path: string[], i = 0, j = 0): boolean {
 }
 
 /** Every declaration's navigations matched to routes: navigates / fetches / revalidates edges. */
-function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[]) {
+export function matchNavigations(ctx: GraphContext, routes: { id: NodeId; segs: string[]; kind: RouteInfo["kind"] }[]) {
   routes.sort((a, b) => score(b.segs) - score(a.segs) || b.segs.length - a.segs.length);
   const match = (href: string, api: boolean) => {
     const path = href.split("/").filter(Boolean).map((p) => (p.includes("[…]") ? "[…]" : decodeURIComponent(p)));

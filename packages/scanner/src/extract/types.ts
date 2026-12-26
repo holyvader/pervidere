@@ -180,6 +180,8 @@ export interface FileExtract {
     components: Partial<Record<"component" | "pendingComponent" | "errorComponent" | "notFoundComponent", string>>;
     /** `component: withViewHeader(WikiView)`: the higher-order component around it (WikiView is the component). */
     wrapper?: string;
+    /** `component: lazyRouteComponent(() => import("./About"))`. */
+    lazyComponent?: { specifier: string; name?: string };
   };
   /**
    * React Router's route config (`app/routes.ts`, a file importing `@react-router/dev/routes`): the
@@ -187,6 +189,15 @@ export interface FileExtract {
    * file-named routes of its folder there.
    */
   routeConfig?: RouteConfigEntry[];
+  /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
+  codeRoutes?: {
+    /** Where a router is handed its routes. `in`: the declaration whose JSX or hook holds them (`<Routes>` in App; "": the file's own code); none: a router object. */
+    used: { router: "react-router" | "wouter"; in?: string; routes: CodeRouteItem[] }[];
+    /** Module-level constants that look like lists of routes, by name (`default`: the default export): used only where a router names them. */
+    lists?: Record<string, CodeRouteItem[]>;
+  };
+  /** TanStack Router's routes written in code: `createRoute({ getParentRoute: () => rootRoute, path, component })` by the constant's name. */
+  tanstackRoutes?: Record<string, TanstackCodeRoute>;
   /** Module-level string constants a URL may be built from, as URLs (`API_URL`, `ENDPOINTS.ONGOING`; data/extract.ts). */
   consts?: Record<string, string>;
   /** local alias → decl local (e.g. `const Memo = memo(Stats)`, an instance `const api = new Api()`). */
@@ -200,6 +211,52 @@ export interface FileExtract {
   errors: string[];
   /** Key of the inputs used for type info (own stamp + direct deps); set by the types pass. */
   typesKey?: string;
+}
+
+/** A name in a file (`Users`, `Pages.Users`). */
+export interface CodeRef {
+  local: string;
+  member?: string;
+}
+
+/**
+ * A route as written in code. `path`: names in braces (`{paths.users}/:id`, filled in by the graph);
+ * none: pathless. `chain`: its component, from the outermost (`<Auth><Users /></Auth>`: Auth, Users).
+ */
+export interface CodeRoute {
+  path?: string;
+  index?: true;
+  /** v5 without `exact`: it also shows at every path below its own. */
+  open?: true;
+  line: number;
+  col: number;
+  chain?: CodeRef[];
+  /** `lazy: () => import("./users")`: the file, and the export it takes when it says one. */
+  lazy?: { specifier: string; name?: string };
+  error?: CodeRef;
+  loading?: CodeRef;
+  loader?: CodeRef;
+  action?: CodeRef;
+  children?: CodeRouteItem[];
+}
+/** A route, or a list of routes by its name (`...adminRoutes`, `children: adminRoutes`). */
+export type CodeRouteItem = CodeRoute | { ref: string };
+
+export interface TanstackCodeRoute {
+  root?: true;
+  /** The parent's constant (`getParentRoute: () => layoutRoute`). */
+  parent?: string;
+  path?: string;
+  /** A pathless route's `id`. */
+  id?: string;
+  components: NonNullable<FileExtract["fileRoute"]>["components"];
+  wrapper?: string;
+  /** `component: lazyRouteComponent(() => import("./About"), "About")`: the file and the export. */
+  lazy?: { specifier: string; name?: string };
+  /** Its component is written in place: a page with no component of its own. */
+  inline?: true;
+  line: number;
+  col: number;
 }
 
 /** One entry of a React Router route config (see FileExtract.routeConfig). */

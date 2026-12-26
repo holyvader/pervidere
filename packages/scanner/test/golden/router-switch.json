@@ -1,0 +1,1169 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react-router-code",
+   "name": "React Router"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:react-dom": {
+   "id": "ext:react-dom",
+   "kind": "external",
+   "name": "react-dom",
+   "filePath": "react-dom"
+  },
+  "ext:react-redux": {
+   "id": "ext:react-redux",
+   "kind": "external",
+   "name": "react-redux",
+   "filePath": "react-redux"
+  },
+  "ext:react-router-dom": {
+   "id": "ext:react-router-dom",
+   "kind": "external",
+   "name": "react-router-dom",
+   "filePath": "react-router-dom"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/index.jsx",
+   "loc": {
+    "line": 4,
+    "col": 23
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "src/App.jsx#App"
+    },
+    "in": "src/index.jsx"
+   }
+  },
+  "route:/ src/App.jsx": {
+   "id": "route:/ src/App.jsx",
+   "kind": "route",
+   "name": "/",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 9,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Home"
+    },
+    "parent": "route:/",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "route:/@:name": {
+   "id": "route:/@:name",
+   "kind": "route",
+   "name": "/@:name",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 11,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/@:name",
+    "segment": "@:name",
+    "segmentKind": "static",
+    "params": [
+     "name"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Profile"
+    },
+    "parent": "route:/",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "route:/*": {
+   "id": "route:/*",
+   "kind": "route",
+   "name": "/*",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 14,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/*",
+    "segment": "*",
+    "segmentKind": "catchAll",
+    "params": [
+     "*"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Lost"
+    },
+    "parent": "route:/",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "route:/drafts": {
+   "id": "route:/drafts",
+   "kind": "route",
+   "name": "/drafts",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 12,
+    "col": 17
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/drafts",
+    "segment": "drafts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Secret"
+    },
+    "parent": "route:/",
+    "wrapper": "src/PrivateRoute.jsx#PrivateRoute",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "route:/i/:id": {
+   "id": "route:/i/:id",
+   "kind": "route",
+   "name": "/i/:id",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 10,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/i/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Item"
+    },
+    "parent": "route:/",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "route:/items/:id": {
+   "id": "route:/items/:id",
+   "kind": "route",
+   "name": "/items/:id",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 10,
+    "col": 7
+   },
+   "route": {
+    "router": "react-router",
+    "url": "/items/:id",
+    "segment": ":id",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "src/pages.jsx#Item"
+    },
+    "parent": "route:/",
+    "in": "src/App.jsx#App"
+   }
+  },
+  "src/App.jsx": {
+   "id": "src/App.jsx",
+   "kind": "module",
+   "name": "App.jsx",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1d5vxaraihmi2",
+   "lines": 18,
+   "moduleType": "client"
+  },
+  "src/App.jsx#App": {
+   "id": "src/App.jsx#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "src/App.jsx",
+   "loc": {
+    "line": 6,
+    "col": 10
+   },
+   "endLine": 17,
+   "hash": "1a1xlnqyvygb6",
+   "moduleId": "src/App.jsx",
+   "exported": false,
+   "props": [
+    {
+     "name": "admin",
+     "optional": false
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ admin }",
+      "optional": false
+     }
+    ],
+    "returnHash": "26jr649auas6u"
+   },
+   "renderTree": [
+    {
+     "tag": "Switch",
+     "native": false,
+     "targetId": "ext:react-router-dom",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 8,
+      "col": 5
+     },
+     "children": [
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "exact",
+         "value": "true"
+        },
+        {
+         "name": "path",
+         "value": "\"/\""
+        },
+        {
+         "name": "component",
+         "value": "Home"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 9,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "exact",
+         "value": "true"
+        },
+        {
+         "name": "path",
+         "value": "[\"/items/:id(\\\\d+)\", \"/i/:id\"]"
+        },
+        {
+         "name": "render",
+         "value": "() => <Item />"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 10,
+        "col": 7
+       },
+       "children": [
+        {
+         "tag": "Item",
+         "native": false,
+         "targetId": "src/pages.jsx#Item",
+         "props": [],
+         "conditions": [
+          {
+           "kind": "prop",
+           "expr": "render"
+          },
+          {
+           "kind": "render-prop",
+           "expr": "() => …",
+           "at": {
+            "line": 10,
+            "col": 66
+           }
+          }
+         ],
+         "loc": {
+          "line": 10,
+          "col": 72
+         },
+         "children": []
+        }
+       ]
+      },
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "exact",
+         "value": "true"
+        },
+        {
+         "name": "path",
+         "value": "\"/@:name\""
+        },
+        {
+         "name": "component",
+         "value": "Profile"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 11,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "PrivateRoute",
+       "native": false,
+       "targetId": "src/PrivateRoute.jsx#PrivateRoute",
+       "props": [
+        {
+         "name": "exact",
+         "value": "true"
+        },
+        {
+         "name": "path",
+         "value": "draftsPath()"
+        },
+        {
+         "name": "component",
+         "value": "Secret"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "and",
+         "expr": "admin",
+         "at": {
+          "line": 12,
+          "col": 8
+         }
+        }
+       ],
+       "loc": {
+        "line": 12,
+        "col": 17
+       },
+       "children": []
+      },
+      {
+       "tag": "Redirect",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "exact",
+         "value": "true"
+        },
+        {
+         "name": "from",
+         "value": "\"/home\""
+        },
+        {
+         "name": "to",
+         "value": "\"/\""
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 13,
+        "col": 7
+       },
+       "children": []
+      },
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "component",
+         "value": "Lost"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 14,
+        "col": 7
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "redirect",
+     "href": "/",
+     "route": "route:/*"
+    }
+   ]
+  },
+  "src/index.jsx": {
+   "id": "src/index.jsx",
+   "kind": "module",
+   "name": "index.jsx",
+   "filePath": "src/index.jsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3jfp21yktxmp",
+   "lines": 4,
+   "renderTree": [
+    {
+     "tag": "BrowserRouter",
+     "native": false,
+     "targetId": "ext:react-router-dom",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 8
+     },
+     "children": [
+      {
+       "tag": "Route",
+       "native": false,
+       "targetId": "ext:react-router-dom",
+       "props": [
+        {
+         "name": "path",
+         "value": "\"/\""
+        },
+        {
+         "name": "component",
+         "value": "App"
+        }
+       ],
+       "conditions": [],
+       "loc": {
+        "line": 4,
+        "col": 23
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.jsx": {
+   "id": "src/pages.jsx",
+   "kind": "module",
+   "name": "pages.jsx",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1kpd47ltn3hek",
+   "lines": 6,
+   "moduleType": "client"
+  },
+  "src/pages.jsx#Home": {
+   "id": "src/pages.jsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 2,
+    "col": 14
+   },
+   "endLine": 2,
+   "hash": "37lvsh9x4a1yy",
+   "moduleId": "src/pages.jsx",
+   "exported": true,
+   "exportNames": [
+    "Home"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "ow1ll43cnwmn"
+   },
+   "hooksUsed": [
+    {
+     "hook": "useHistory",
+     "targetId": "ext:react-router-dom",
+     "args": [],
+     "assignedTo": "history",
+     "loc": {
+      "line": 2,
+      "col": 45
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [
+      {
+       "name": "onClick",
+       "value": "() => history.push(\"/items/3\")"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 66
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "push",
+     "href": "/items/3",
+     "route": "route:/items/:id"
+    }
+   ]
+  },
+  "src/pages.jsx#Item": {
+   "id": "src/pages.jsx#Item",
+   "kind": "component",
+   "name": "Item",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 3,
+    "col": 17
+   },
+   "endLine": 3,
+   "hash": "u52u1i0dgtve",
+   "moduleId": "src/pages.jsx",
+   "exported": true,
+   "exportNames": [
+    "Item"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 3,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.jsx#Lost": {
+   "id": "src/pages.jsx#Lost",
+   "kind": "component",
+   "name": "Lost",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 6,
+    "col": 17
+   },
+   "endLine": 6,
+   "hash": "rt5oi25bqn5p",
+   "moduleId": "src/pages.jsx",
+   "exported": true,
+   "exportNames": [
+    "Lost"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 6,
+      "col": 33
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.jsx#Profile": {
+   "id": "src/pages.jsx#Profile",
+   "kind": "component",
+   "name": "Profile",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 4,
+    "col": 17
+   },
+   "endLine": 4,
+   "hash": "2k401kr9ivo98",
+   "moduleId": "src/pages.jsx",
+   "exported": true,
+   "exportNames": [
+    "Profile"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 36
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/pages.jsx#Secret": {
+   "id": "src/pages.jsx#Secret",
+   "kind": "component",
+   "name": "Secret",
+   "filePath": "src/pages.jsx",
+   "loc": {
+    "line": 5,
+    "col": 17
+   },
+   "endLine": 5,
+   "hash": "2ni8j32prdfm8",
+   "moduleId": "src/pages.jsx",
+   "exported": true,
+   "exportNames": [
+    "Secret"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "lhp95x69qdaq"
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 5,
+      "col": 35
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "src/paths.js": {
+   "id": "src/paths.js",
+   "kind": "module",
+   "name": "paths.js",
+   "filePath": "src/paths.js",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "23alfjz2rzzlx",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "src/paths.js#draftsPath": {
+   "id": "src/paths.js#draftsPath",
+   "kind": "function",
+   "name": "draftsPath",
+   "filePath": "src/paths.js",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "3djcxg35wcoro",
+   "moduleId": "src/paths.js",
+   "exported": true,
+   "exportNames": [
+    "draftsPath"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "1j3mo7m1eheey"
+   },
+   "moduleType": "client"
+  },
+  "src/PrivateRoute.jsx": {
+   "id": "src/PrivateRoute.jsx",
+   "kind": "module",
+   "name": "PrivateRoute.jsx",
+   "filePath": "src/PrivateRoute.jsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3a5k6sbzdoseb",
+   "lines": 2,
+   "moduleType": "client"
+  },
+  "src/PrivateRoute.jsx#PrivateRoute": {
+   "id": "src/PrivateRoute.jsx#PrivateRoute",
+   "kind": "component",
+   "name": "PrivateRoute",
+   "filePath": "src/PrivateRoute.jsx",
+   "loc": {
+    "line": 2,
+    "col": 25
+   },
+   "endLine": 2,
+   "hash": "1yojx67y6ship",
+   "moduleId": "src/PrivateRoute.jsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "props": [
+    {
+     "name": "component",
+     "optional": false
+    },
+    {
+     "name": "...rest",
+     "optional": true
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ component: C, ...rest }",
+      "optional": false
+     }
+    ],
+    "returnHash": "nul0j0ynhf6p"
+   },
+   "renderTree": [
+    {
+     "tag": "Route",
+     "native": false,
+     "targetId": "ext:react-router-dom",
+     "props": [
+      {
+       "name": "...rest",
+       "isSpread": true
+      },
+      {
+       "name": "render",
+       "value": "() => <C />"
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 74
+     },
+     "children": [
+      {
+       "tag": "C",
+       "native": false,
+       "props": [],
+       "conditions": [
+        {
+         "kind": "prop",
+         "expr": "render"
+        },
+        {
+         "kind": "render-prop",
+         "expr": "() => …",
+         "at": {
+          "line": 2,
+          "col": 99
+         }
+        }
+       ],
+       "loc": {
+        "line": 2,
+        "col": 105
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/App.jsx",
+   "to": "ext:react-redux",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "connect"
+   ]
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "ext:react-router-dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Redirect",
+    "Route",
+    "Switch"
+   ]
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "src/pages.jsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Home",
+    "Item",
+    "Profile",
+    "Secret",
+    "Lost"
+   ]
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "src/PrivateRoute.jsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as PrivateRoute"
+   ]
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "src/paths.js",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "draftsPath"
+   ]
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "src/App.jsx#App",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.jsx",
+   "to": "src/App.jsx#App",
+   "kind": "declares"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/pages.jsx#Home",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/pages.jsx#Profile",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/paths.js#draftsPath",
+   "kind": "invokes",
+   "line": 12,
+   "col": 43
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/pages.jsx#Secret",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/pages.jsx#Lost",
+   "kind": "renders"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "ext:react-router-dom",
+   "kind": "renders",
+   "specifiers": [
+    "Switch",
+    "Route",
+    "Redirect"
+   ],
+   "variants": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/pages.jsx#Item",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "prop",
+     "expr": "render"
+    },
+    {
+     "kind": "render-prop",
+     "expr": "() => …"
+    }
+   ]
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "src/PrivateRoute.jsx#PrivateRoute",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "and",
+     "expr": "admin"
+    }
+   ]
+  },
+  {
+   "from": "src/PrivateRoute.jsx",
+   "to": "ext:react-router-dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "Route"
+   ]
+  },
+  {
+   "from": "src/PrivateRoute.jsx",
+   "to": "src/PrivateRoute.jsx#PrivateRoute",
+   "kind": "declares"
+  },
+  {
+   "from": "src/PrivateRoute.jsx#PrivateRoute",
+   "to": "ext:react-router-dom",
+   "kind": "renders",
+   "specifiers": [
+    "Route"
+   ]
+  },
+  {
+   "from": "src/index.jsx",
+   "to": "ext:react-dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "render"
+   ]
+  },
+  {
+   "from": "src/index.jsx",
+   "to": "ext:react-router-dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "BrowserRouter",
+    "Route"
+   ]
+  },
+  {
+   "from": "src/index.jsx",
+   "to": "src/App.jsx",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "default as App"
+   ]
+  },
+  {
+   "from": "src/index.jsx",
+   "to": "src/App.jsx",
+   "kind": "invokes"
+  },
+  {
+   "from": "src/index.jsx",
+   "to": "ext:react-router-dom",
+   "kind": "renders",
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "ext:react-router-dom",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "useHistory"
+   ]
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "src/pages.jsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.jsx#Home",
+   "to": "ext:react-router-dom",
+   "kind": "usesHook",
+   "specifiers": [
+    "useHistory"
+   ],
+   "line": 2,
+   "col": 45
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "src/pages.jsx#Item",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "src/pages.jsx#Profile",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "src/pages.jsx#Secret",
+   "kind": "declares"
+  },
+  {
+   "from": "src/pages.jsx",
+   "to": "src/pages.jsx#Lost",
+   "kind": "declares"
+  },
+  {
+   "from": "src/paths.js",
+   "to": "src/paths.js#draftsPath",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/",
+   "to": "src/App.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/ src/App.jsx",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/ src/App.jsx",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/items/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/items/:id",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/i/:id",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/i/:id",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/@:name",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/@:name",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/drafts",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/drafts",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/*",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/*",
+   "to": "src/pages.jsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "src/App.jsx#App",
+   "to": "route:/*",
+   "kind": "navigates",
+   "href": "/",
+   "via": "redirect"
+  },
+  {
+   "from": "src/pages.jsx#Home",
+   "to": "route:/items/:id",
+   "kind": "navigates",
+   "href": "/items/3",
+   "via": "push"
+  }
+ ]
+}

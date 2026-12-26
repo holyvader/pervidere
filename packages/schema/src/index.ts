@@ -10,7 +10,7 @@ export type NodeId = string;
 export type Framework = "next-app" | "next-pages" | "react" | (string & {});
 
 /** Framework labels in words (a badge's text). */
-const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix" };
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo" };
 
 /** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
 export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);
@@ -45,7 +45,7 @@ export interface RouteInfo {
   params: string[];
   /** What the route serves: a page, an API (route.ts), or only shared UI (layout, loading…). */
   kind: "page" | "api" | "segment";
-  /** Its special files by role (`page`, `layout`, `loading`, `error`, `not-found`, `template`, `default`, `route`) → module ids. */
+  /** Its special files by role (`page`, `layout`, `loading`, `error`, `not-found`, `template`, `default`, `route`; a route object's `loader`, `action`) → module (or declaration) ids. */
   files: Partial<Record<string, NodeId>>;
   /** API routes: the HTTP methods route.ts exports. */
   methods?: string[];
@@ -53,6 +53,8 @@ export interface RouteInfo {
   parent?: NodeId;
   /** TanStack: a higher-order component around its component (`component: withViewHeader(WikiView)` → withViewHeader). */
   wrapper?: NodeId;
+  /** Written in a component's JSX (`<Routes>`, wouter's `<Route>`) or hook (`useRoutes`): the component they show in (the file, for its own code). */
+  in?: NodeId;
   /** Next.js only: how it renders and the middleware in front of it. */
   next?: NextRouteInfo;
 }

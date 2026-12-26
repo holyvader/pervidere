@@ -1,4 +1,6 @@
 import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@pervidere/schema";
+import { codeRouterAdapter, wouterAdapter } from "./code-routes/index.ts";
+import { expoRouterAdapter } from "./expo-router/index.ts";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
 import { reactRouterAdapter } from "./react-router/index.ts";
@@ -11,7 +13,7 @@ export type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext,
  * The adapters the scanner knows, in order of precedence: for what only one may decide (the label,
  * a file's role, the boundaries) the first active one that has it wins; graph passes run in this order.
  */
-export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, reactAdapter];
+export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, codeRouterAdapter as unknown as FrameworkAdapter, wouterAdapter as unknown as FrameworkAdapter, expoRouterAdapter as unknown as FrameworkAdapter, reactAdapter];
 
 const byId = new Map(ADAPTERS.map((a) => [a.id, a]));
 
@@ -38,7 +40,10 @@ export function activeAdapters(project: Pick<ProjectContext, "frameworks">): { a
 
 /** The snapshot's `framework` label: the first active adapter's that has one. */
 export function frameworkLabel(project: Pick<ProjectContext, "frameworks">): Framework {
-  for (const { adapter, features } of activeAdapters(project)) if (adapter.label) return adapter.label(features);
+  for (const { adapter, features } of activeAdapters(project)) {
+    const label = adapter.label?.(features);
+    if (label) return label;
+  }
   return "react";
 }
 

@@ -62,7 +62,12 @@ export function BackendAnswer({ at, ep }: { at: At; ep: Endpoint }) {
         </span>
       ))}
       {use.unknown.length > 0 && <span className="pv-backend__says">And raw SQL, whose tables can't be told from the code.</span>}
-      {!use.calls && <span className="pv-backend__says">No call to a database was found in it.</span>}
+      {n.route!.openapi?.answers && (
+        <span className="pv-backend__table">
+          <span>answers with</span> {n.route!.openapi.answers.type} <span>{n.route!.openapi.answers.fields.map((f) => f.name).join(", ")}</span>
+        </span>
+      )}
+      {!use.calls && !n.route!.openapi && <span className="pv-backend__says">No call to a database was found in it.</span>}
       {routeEndpoints(s, inside.index, endpoint.id, filter).endpoints.map((x) => (
         <Onward key={x.key} at={inside} ep={x} />
       ))}

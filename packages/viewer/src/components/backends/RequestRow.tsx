@@ -1,4 +1,4 @@
-import type { ApiCall } from "@pervidere/schema";
+import type { ApiCall, ApiField, OpenApiInfo } from "@pervidere/schema";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
 import { type CallRow, callTree } from "../../graph/callTree.ts";
@@ -8,7 +8,7 @@ import { cloneBackend, openBackends, readBackend, readDirOf } from "../../lib/ba
 import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CallName, CallSignature, CloseBrace, IndentGuides, signatureText, Tok } from "../views/callParts.tsx";
-import { backendDbEntries, backendNodeEntries, candidateEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
+import { backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
 import { type Answer, type At, type Hop, trailText, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
 
@@ -221,13 +221,52 @@ function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: An
         </span>
       </div>
       {again && <Says indent={indent}>It's the endpoint above again: the requests go round in a circle.</Says>}
-      {!again && !runs.length && <Says indent={indent}>Its handler isn't {hop.name}'s own code.</Says>}
+      {!again && n.route!.openapi && <ApiFields info={n.route!.openapi} indent={indent} level={level} name={hop.name} />}
+      {!again && !n.route!.openapi && !runs.length && <Says indent={indent}>Its handler isn't {hop.name}'s own code.</Says>}
       {runs.map((x, i) => {
         const to = s.nodes[x.id];
         const at0 = (x.member && to?.functions?.find((f) => f.name === x.member)?.loc.line) || to?.loc?.line;
         const row: CallRow = { kind: "el", id: x.id, via: "call", kids: callTree(s, inside.index, x.id, x.member).rows, ...(x.member ? { member: x.member } : {}), ...(at0 ? { site: { from: x.id, line: at0 } } : {}) };
         return to ? <BackendRow key={i} at={inside} row={row} level={level} indent={indent} depth={0} /> : null;
       })}
+    </>
+  );
+}
+
+/** An endpoint known from an OpenAPI file: what it takes and answers, a field a row. */
+function ApiFields({ info, indent, level, name }: { info: OpenApiInfo; indent: number; level: number; name: string }) {
+  const parts = [
+    ...(info.query?.length ? [{ key: "query", word: "takes in its address", type: undefined, fields: info.query }] : []),
+    ...(info.takes ? [{ key: "takes", word: "takes", type: info.takes.type, fields: info.takes.fields }] : []),
+    ...(info.answers ? [{ key: "answers", word: `answers ${info.answers.status === "default" ? "" : `${info.answers.status} `}with`, type: info.answers.type, fields: info.answers.fields }] : []),
+  ];
+  return (
+    <>
+      {parts.map((p) => (
+        <FieldRow key={p.key} field={{ name: p.word, type: p.type ?? "", fields: p.fields }} indent={indent} level={level} head />
+      ))}
+      <Says indent={indent}>
+        From {name}'s OpenAPI file{info.summary ? `: ${info.summary}` : ""}. Its code and its database aren't in it.
+      </Says>
+    </>
+  );
+}
+function FieldRow({ field: f, indent, level, head }: { field: ApiField; indent: number; level: number; head?: boolean }) {
+  const [open, setOpen] = useState(!!head);
+  const toggle = f.fields?.length ? () => setOpen(!open) : undefined;
+  return (
+    <>
+      <div role="treeitem" aria-level={level} aria-expanded={toggle ? open : undefined} tabIndex={0} data-menu="" data-field={f.name} className="pv-rtree__row pv-calls__row" onClick={toggle} onKeyDown={(e) => foldKeys(e, open, toggle)} onContextMenu={(e) => openMenu(e, fieldEntries(f, toggle && { open, toggle }), f.name)}>
+        <span className="pv-calls__ln" />
+        <Fold open={toggle ? open : undefined} toggle={toggle} />
+        <span className="pv-calls__src">
+          <IndentGuides depth={indent} />
+          {head ? <Tok k="cmt">{`// ${f.name}${f.type ? " " : ""}`}</Tok> : <Tok k="prop">{`${f.name}${f.optional ? "?" : ""}`}</Tok>}
+          {!head && <Tok k="punct">: </Tok>}
+          {f.type && <Tok k="type">{f.type}</Tok>}
+        </span>
+      </div>
+      {open && f.fields?.map((x) => <FieldRow key={x.name} field={x} indent={indent + 1} level={level + 1} />)}
     </>
   );
 }

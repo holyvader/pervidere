@@ -129,7 +129,7 @@ export async function readBackend(dir: string, b: Backend, force = false): Promi
   else if (force) setRepo(at, { ...cur, state: "reading" });
   else setRepo(at, { ...cur, at: Date.now() });
   try {
-    const r = await ask<BackendRead>("/read", { dir, ...(b.folder ? { folder: b.folder } : {}) });
+    const r = await ask<BackendRead>("/read", { dir, ...(b.folder ? { folder: b.folder } : {}), ...(b.openapi ? { openapi: b.openapi } : {}) });
     const snapshot = normalizeSnapshot(r.snapshot);
     setRepo(at, { state: "ready", snapshot, index: buildIndex(snapshot), ...(r.branch ? { branch: r.branch } : {}), at: Date.now() });
     void loadBackends(snapshot.rootDir);

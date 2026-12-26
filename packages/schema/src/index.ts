@@ -51,6 +51,8 @@ export interface RouteInfo {
   methods?: string[];
   /** API routes: the method of `files.route` that answers, when that's a class or an object (`UsersController.create`). */
   member?: string;
+  /** An endpoint known from the server's OpenAPI file (`router: "openapi"`): what it takes and answers. */
+  openapi?: OpenApiInfo;
   /** The nearest enclosing route. */
   parent?: NodeId;
   /** TanStack: a higher-order component around its component (`component: withViewHeader(WikiView)` → withViewHeader). */
@@ -59,6 +61,21 @@ export interface RouteInfo {
   in?: NodeId;
   /** Next.js only: how it renders and the middleware in front of it. */
   next?: NextRouteInfo;
+}
+
+/** A field of what an endpoint takes or answers, as its OpenAPI file says. */
+export interface ApiField {
+  name: string;
+  type: string;
+  optional?: true;
+  /** An object's own (an array's: of what it holds). */
+  fields?: ApiField[];
+}
+export interface OpenApiInfo {
+  summary?: string;
+  query?: ApiField[];
+  takes?: { type: string; fields: ApiField[] };
+  answers?: { status: string; type: string; fields: ApiField[] };
 }
 
 /** A Next.js route's own details (`RouteInfo.next`, schema v4; top-level on RouteInfo before). */
@@ -2246,6 +2263,8 @@ export interface Backend {
   branch?: string;
   /** The server's folder in its repository. */
   folder?: string;
+  /** Its OpenAPI file, for a server in another language; found by its usual name when it isn't said. */
+  openapi?: string;
   /** What the addresses of the requests it answers start with: `{API_URL}`, `https://api.shop.pl`, `/api`. */
   answers: string[];
   /** The endpoint picked for a request that several could answer: `GET {API_URL}/x` → `GET /v1/x`. */

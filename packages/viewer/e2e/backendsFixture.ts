@@ -2,7 +2,8 @@
 export const WEB: Record<string, string> = {
   "package.json": `{ "name": "shop-web", "dependencies": { "react": "19.0.0", "react-router-dom": "7.0.0" } }`,
   "src/api.ts": `const API_URL = import.meta.env.VITE_API;\n\nexport async function get(path: string) {\n  const res = await fetch(\`\${API_URL}\${path}\`);\n  return res.json();\n}\n`,
-  "src/Article.tsx": `import { useEffect, useState } from "react";\nimport { useParams } from "react-router-dom";\nimport { get } from "./api";\n\nexport function Article() {\n  const { slug, id } = useParams();\n  const [article, setArticle] = useState<{ title: string }>();\n  useEffect(() => {\n    get(\`/articles/\${slug}\`).then(setArticle);\n    get(\`/orders/\${id}\`);\n  }, [slug, id]);\n  return <h1>{article?.title}</h1>;\n}\n`,
+  "src/Article.tsx": `import { useEffect, useState } from "react";\nimport { useParams } from "react-router-dom";\nimport { get } from "./api";\nimport { similar } from "./search";\n\nexport function Article() {\n  const { slug, id } = useParams();\n  const [article, setArticle] = useState<{ title: string }>();\n  useEffect(() => {\n    get(\`/articles/\${slug}\`).then(setArticle);\n    get(\`/orders/\${id}\`);\n    similar(String(slug));\n  }, [slug, id]);\n  return <h1>{article?.title}</h1>;\n}\n`,
+  "src/search.ts": `const SEARCH = import.meta.env.VITE_SEARCH;\n\nexport const similar = (slug: string) => fetch(\`\${SEARCH}/similar/\${slug}\`).then((r) => r.json());\n`,
   "src/router.tsx": `import { createBrowserRouter } from "react-router-dom";\nimport { Article } from "./Article";\n\nexport const router = createBrowserRouter([{ path: "/article/:slug", element: <Article /> }]);\n`,
 };
 export const API: Record<string, string> = {
@@ -19,4 +20,9 @@ export const BILLING: Record<string, string> = {
   "prisma/schema.prisma": `model Price {\n  id     Int    @id\n  slug   String @unique\n  amount Int\n}\n`,
   "src/server.js": `import Fastify from "fastify";\nimport { PrismaClient } from "@prisma/client";\n\nconst SHOP = process.env.SHOP_URL;\nconst prisma = new PrismaClient();\nconst app = Fastify();\n\nasync function getPrice(req) {\n  await fetch(\`\${SHOP}/articles/\${req.params.slug}\`);\n  return prisma.price.findUnique({ where: { slug: req.params.slug }, select: { amount: true } });\n}\n\napp.get("/prices/:slug", getPrice);\napp.listen({ port: 3001 });\n`,
   ".pervidere/backends.json": `{ "backends": [{ "name": "shop-api", "git": "git@github.com:acme/shop-api.git", "answers": ["{SHOP}"] }] }\n`,
+};
+/** A server in Python: only its OpenAPI file says what it answers. */
+export const SEARCH: Record<string, string> = {
+  "app/main.py": `from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get("/similar/{slug}")\ndef similar(slug: str): ...\n`,
+  "docs/openapi.yaml": `openapi: 3.1.0\ninfo: { title: Search, version: "1" }\npaths:\n  /similar/{slug}:\n    get:\n      summary: Articles like this one\n      responses:\n        "200":\n          content:\n            application/json:\n              schema: { type: array, items: { $ref: "#/components/schemas/Hit" } }\ncomponents:\n  schemas:\n    Hit:\n      type: object\n      required: [slug, score]\n      properties:\n        slug: { type: string }\n        score: { type: number }\n        author: { type: object, properties: { name: { type: string } } }\n`,
 };

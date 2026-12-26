@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.62
+- New: Backends in other languages, through their OpenAPI file (#204)
+  A request into a server in Python, Go, Java or another language shows the endpoint and the fields it takes
+  and answers with, read from the OpenAPI (Swagger) file in its repository. Usual file names are found by
+  themselves; another one goes into the backend's form.
+
 ## 0.8.61
 - New: A server's endpoint shows who asks it from other repositories (#203)
   Under an endpoint's Call tree, Asked from lists the pages and endpoints of your other projects that send

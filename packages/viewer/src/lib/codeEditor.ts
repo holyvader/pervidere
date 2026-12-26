@@ -660,6 +660,13 @@ export function openNodeInCode(id: NodeId, line?: number, opts?: OpenOptions) {
   if (pos) openCode(line ? { file: pos.file, line } : pos, true, opts);
 }
 
+/** A file at a line, in Code (a table in its schema): also from a file's Render or Call tree. */
+export function showCodeLine(at: CodePos) {
+  showEditor();
+  useExplorer.getState().setFileView("code");
+  openCode(at);
+}
+
 /**
  * A project file the scan didn't model (a file-tree row with no element: a README, `.gitignore`, a
  * YAML config): opened in the Code beside, else in the Code view (switched to: no other view shows it).

@@ -131,6 +131,54 @@ export interface ApiCall {
   event?: true;
 }
 
+/** Fields of one table a database call touches. */
+export interface DbFields {
+  /** The table (`DbTable.id`). */
+  table: string;
+  fields: string[];
+  /** Every field of the table (no `select`): `fields` lists them where the schema is known. */
+  all?: true;
+  /** Reached through another table's relation (`include: { author: … }`): its name there. */
+  relation?: string;
+  /** Some of the fields are only known when the code runs (a spread, a computed key). */
+  more?: true;
+}
+
+/**
+ * A call to the database (Prisma, Drizzle…), as the code writes it: a leaf of the call tree, as an API
+ * call is. A field is read when the query fetches it, whether or not the code then uses it.
+ */
+export interface DbCall {
+  via: "prisma" | "drizzle" | (string & {});
+  /** `findMany`, `select`, `insert`… */
+  op: string;
+  /** The table's id; none: it can't be told (raw SQL). */
+  table?: string;
+  /** The table as the code names it (`article`). */
+  name: string;
+  line: number;
+  col?: number;
+  reads?: DbFields[];
+  writes?: DbFields[];
+  /** What it looks for or sorts by (`where`, `orderBy`). */
+  filters?: DbFields[];
+  /** What it touches can't be told from the code (raw SQL, arguments made elsewhere). */
+  unknown?: true;
+  /** Made in an event handler (see Edge.event). */
+  event?: true;
+}
+
+/** A table of the project's database, as its schema declares it (`schema.prisma`, Drizzle's `pgTable(…)`, an entity class). */
+export interface DbTable {
+  id: string;
+  name: string;
+  via: DbCall["via"];
+  /** Its schema file from the project's root, and the line it starts on. */
+  file: string;
+  line: number;
+  fields: { name: string; type: string; line?: number; /** A relation: the other table. */ relation?: string }[];
+}
+
 /** A React Query query or mutation it defines (`queryOptions`, `useQuery`, `useMutation`…), by its key: literal parts as written, the rest `{expr}`. */
 export interface QueryUse {
   kind: "query" | "mutation";
@@ -301,6 +349,8 @@ export interface GraphNode {
   libraryCalls?: { name: string; lib: NodeId; line?: number }[];
   /** Calls to an API it makes itself (not through what it calls): the call graph's leaves. */
   apiCalls?: ApiCall[];
+  /** Its calls to the database: leaves of the call graph too. */
+  dbCalls?: DbCall[];
   /** A class: its methods calling its own other methods (`this.load()`), by method (`member`) and where from (`in`). */
   selfCalls?: EdgeCall[];
   /** React Query queries / mutations it defines. */
@@ -443,6 +493,8 @@ export interface ScanStats {
 }
 
 export interface Snapshot {
+  /** The database's tables, when the project has their schema and something asks for them. */
+  tables?: DbTable[];
   schemaVersion: number;
   /**
    * How it was built (scanner/src/version.ts: schema, extraction and graph versions). One built

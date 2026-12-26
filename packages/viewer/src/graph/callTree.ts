@@ -1,4 +1,4 @@
-import type { ApiCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@pervidere/schema";
+import type { ApiCall, DbCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@pervidere/schema";
 import { contextOfCall, contextUses } from "../lib/contexts.ts";
 import type { GraphIndex } from "./relations.ts";
 
@@ -23,6 +23,8 @@ export type CallRow =
   | { kind: "el"; id: string; via: "hook" | "call" | "action"; kids: CallRow[]; site?: CallSite; member?: string; event?: true }
   /** `path`: the call's URL with what the call sites hand in filled in (a helper's `{url}` parameter); else `call.path`. */
   | { kind: "api"; call: ApiCall; owner: string; path?: string }
+  /** A call to the database: a leaf, with the tables and fields it reads and writes. */
+  | { kind: "db"; call: DbCall; owner: string }
   | { kind: "invalidates"; key: string[]; owner: string; kids: CallRow[] }
   | { kind: "query"; id: string; key: string[]; readers: string[]; line: number }
   | { kind: "context"; name: string; owner: string; providers: string[]; line?: number }
@@ -58,6 +60,7 @@ export function hasCallTree(s: Snapshot, index: GraphIndex, id: string): boolean
   const own = (x: GraphNode) =>
     calleesOf(s, index, x.id).length > 0 ||
     !!x.apiCalls?.length ||
+    !!x.dbCalls?.length ||
     !!x.invalidatesQueries?.length ||
     !!x.hooksUsed?.some((h) => contextOfCall(h) || isLibraryHook(s, h)) ||
     !!x.libraryCalls?.some((c) => !COMMON_LIBS.test(s.nodes[c.lib]?.name ?? ""));
@@ -166,7 +169,7 @@ function refreshed(s: Snapshot, index: GraphIndex, key: string[]): CallRow[] {
   return rows;
 }
 
-const reachesApi = (rows: CallRow[]): boolean => rows.some((r) => r.kind === "api" || (r.kind === "el" && reachesApi(r.kids)));
+const reachesApi = (rows: CallRow[]): boolean => rows.some((r) => r.kind === "api" || r.kind === "db" || (r.kind === "el" && reachesApi(r.kids)));
 
 /** The call tree under an element. */
 export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows: CallRow[]; truncated: boolean } {
@@ -194,6 +197,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
       const filled = fillUrl(call.path, env);
       rows.push({ kind: "api", call, owner: id, ...(filled !== call.path ? { path: filled } : {}) });
     }
+    for (const call of n.dbCalls ?? []) if (!member || here(call.line)) rows.push({ kind: "db", call, owner: id });
     if (!member) for (const key of n.invalidatesQueries ?? []) rows.push({ kind: "invalidates", key, owner: id, kids: refreshed(s, index, key) });
     // libraries' hooks and functions it calls (leaves: a library isn't followed), React's own left out
     const libs = new Set<string>();
@@ -224,7 +228,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string): { rows
     };
     for (const c of calleesOf(s, index, id, member)) add(c.id, c.via, c.line ? { from: c.file ?? id, line: c.line, ...(c.col ? { col: c.col } : {}) } : undefined, c.member, c.args, c.event);
     // in the order the code is written: a library's call or an API call between the project's own (contexts first, invalidated keys last)
-    const order = (r: CallRow) => (r.kind === "context" ? -1 : r.kind === "api" ? r.call.line : r.kind === "lib" ? (r.line ?? Infinity) : r.kind === "el" ? (r.site?.line ?? Infinity) : Infinity);
+    const order = (r: CallRow) => (r.kind === "context" ? -1 : r.kind === "api" || r.kind === "db" ? r.call.line : r.kind === "lib" ? (r.line ?? Infinity) : r.kind === "el" ? (r.site?.line ?? Infinity) : Infinity);
     return rows.map((r) => ({ r, at: order(r) })).sort((x, y) => (x.at === y.at ? 0 : x.at - y.at)).map((x) => x.r);
   };
   const rows = grow(rootId, new Set(), 0);

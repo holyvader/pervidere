@@ -1,0 +1,727 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "react",
+ "frameworks": [
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "tables": [
+  {
+   "id": "drizzle:users",
+   "name": "users",
+   "via": "drizzle",
+   "file": "src/schema.ts",
+   "line": 3,
+   "fields": [
+    {
+     "name": "id",
+     "type": "integer",
+     "line": 4
+    },
+    {
+     "name": "email",
+     "type": "text",
+     "line": 5
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "line": 6
+    }
+   ]
+  },
+  {
+   "id": "drizzle:notes",
+   "name": "notes",
+   "via": "drizzle",
+   "file": "src/schema.ts",
+   "line": 8,
+   "fields": [
+    {
+     "name": "id",
+     "type": "integer",
+     "line": 9
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "line": 10
+    },
+    {
+     "name": "body",
+     "type": "text",
+     "line": 11
+    },
+    {
+     "name": "ownerId",
+     "type": "integer",
+     "line": 12
+    },
+    {
+     "name": "editedAt",
+     "type": "timestamp",
+     "line": 13
+    },
+    {
+     "name": "owner",
+     "type": "users",
+     "relation": "drizzle:users"
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "ext:drizzle-orm": {
+   "id": "ext:drizzle-orm",
+   "kind": "external",
+   "name": "drizzle-orm",
+   "filePath": "drizzle-orm"
+  },
+  "ext:drizzle-orm/node-postgres": {
+   "id": "ext:drizzle-orm/node-postgres",
+   "kind": "external",
+   "name": "drizzle-orm/node-postgres",
+   "filePath": "drizzle-orm/node-postgres"
+  },
+  "ext:drizzle-orm/pg-core": {
+   "id": "ext:drizzle-orm/pg-core",
+   "kind": "external",
+   "name": "drizzle-orm/pg-core",
+   "filePath": "drizzle-orm/pg-core"
+  },
+  "src/db.ts": {
+   "id": "src/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "src/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "19wvyxnq4p042",
+   "lines": 4,
+   "moduleType": "client"
+  },
+  "src/notes.ts": {
+   "id": "src/notes.ts",
+   "kind": "module",
+   "name": "notes.ts",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "smrjczcbu51u",
+   "lines": 11,
+   "moduleType": "client"
+  },
+  "src/notes.ts#add": {
+   "id": "src/notes.ts#add",
+   "kind": "function",
+   "name": "add",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 8,
+    "col": 14
+   },
+   "endLine": 8,
+   "hash": "vqbpiv3dduiu",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "add"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "title",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     },
+     {
+      "name": "rest",
+      "type": "object",
+      "written": "object",
+      "optional": false
+     }
+    ],
+    "returnHash": "2r92kju1lvl0o"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "insert",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 8,
+     "col": 53,
+     "reads": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id"
+       ]
+      }
+     ],
+     "writes": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "title"
+       ],
+       "more": true
+      }
+     ]
+    }
+   ]
+  },
+  "src/notes.ts#all": {
+   "id": "src/notes.ts#all",
+   "kind": "function",
+   "name": "all",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 6,
+    "col": 14
+   },
+   "endLine": 6,
+   "hash": "240nmvfezyduq",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "all"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "14i3ieo2zfrj3"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "select",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 6,
+     "col": 26,
+     "reads": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id",
+        "title",
+        "body",
+        "ownerId",
+        "editedAt"
+       ],
+       "all": true
+      }
+     ]
+    }
+   ]
+  },
+  "src/notes.ts#drop": {
+   "id": "src/notes.ts#drop",
+   "kind": "function",
+   "name": "drop",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 10,
+    "col": 14
+   },
+   "endLine": 10,
+   "hash": "kq4epyz0ijg",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "drop"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "2b3iie5n64c6b"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "delete",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 10,
+     "col": 37,
+     "writes": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id",
+        "title",
+        "body",
+        "ownerId",
+        "editedAt"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/notes.ts#edit": {
+   "id": "src/notes.ts#edit",
+   "kind": "function",
+   "name": "edit",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 9,
+    "col": 14
+   },
+   "endLine": 9,
+   "hash": "u9mqzlwqyxy8",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "edit"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     },
+     {
+      "name": "body",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "1e3qvy7bqteke"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "update",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 9,
+     "col": 51,
+     "writes": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "body",
+        "editedAt"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/notes.ts#forget": {
+   "id": "src/notes.ts#forget",
+   "kind": "function",
+   "name": "forget",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 11,
+    "col": 14
+   },
+   "endLine": 11,
+   "hash": "xdbxu8c7wfk8",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "forget"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "cache",
+      "type": "Map<string, string>",
+      "written": "Map<string, string>",
+      "optional": false
+     },
+     {
+      "name": "key",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "1kxl044tjglw3"
+   },
+   "moduleType": "client"
+  },
+  "src/notes.ts#list": {
+   "id": "src/notes.ts#list",
+   "kind": "function",
+   "name": "list",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 5,
+    "col": 14
+   },
+   "endLine": 5,
+   "hash": "3v4h2xvznofze",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "list"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "3sdp7rtzxpeqd"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "select",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 5,
+     "col": 27,
+     "reads": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id",
+        "title"
+       ]
+      },
+      {
+       "table": "drizzle:users",
+       "fields": [
+        "name"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "ownerId",
+        "title",
+        "editedAt"
+       ]
+      },
+      {
+       "table": "drizzle:users",
+       "fields": [
+        "id",
+        "email"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/notes.ts#one": {
+   "id": "src/notes.ts#one",
+   "kind": "function",
+   "name": "one",
+   "filePath": "src/notes.ts",
+   "loc": {
+    "line": 7,
+    "col": 14
+   },
+   "endLine": 7,
+   "hash": "3h139urirzjjt",
+   "moduleId": "src/notes.ts",
+   "exported": true,
+   "exportNames": [
+    "one"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "id",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "d5lirm0vj5do"
+   },
+   "moduleType": "client",
+   "dbCalls": [
+    {
+     "via": "drizzle",
+     "op": "findFirst",
+     "table": "drizzle:notes",
+     "name": "notes",
+     "line": 7,
+     "col": 36,
+     "reads": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id",
+        "title",
+        "ownerId",
+        "editedAt"
+       ]
+      },
+      {
+       "table": "drizzle:users",
+       "fields": [
+        "email"
+       ],
+       "relation": "owner"
+      }
+     ],
+     "filters": [
+      {
+       "table": "drizzle:notes",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "src/schema.ts": {
+   "id": "src/schema.ts",
+   "kind": "module",
+   "name": "schema.ts",
+   "filePath": "src/schema.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2gta7lhpt3lov",
+   "lines": 15,
+   "moduleType": "client"
+  }
+ },
+ "edges": [
+  {
+   "from": "src/db.ts",
+   "to": "ext:drizzle-orm/node-postgres",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "drizzle"
+   ]
+  },
+  {
+   "from": "src/db.ts",
+   "to": "src/schema.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "* as schema"
+   ]
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "ext:drizzle-orm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "and",
+    "desc",
+    "eq"
+   ]
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "db"
+   ]
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/schema.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "notes",
+    "users",
+    "* as schema"
+   ]
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#list",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts#list",
+   "to": "src/db.ts",
+   "kind": "invokes",
+   "line": 5,
+   "col": 27,
+   "calls": [
+    {
+     "line": 5,
+     "col": 27
+    }
+   ]
+  },
+  {
+   "from": "src/notes.ts#list",
+   "to": "src/schema.ts",
+   "kind": "invokes",
+   "line": 5
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#all",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts#all",
+   "to": "src/db.ts",
+   "kind": "invokes",
+   "line": 6,
+   "col": 26,
+   "calls": [
+    {
+     "line": 6,
+     "col": 26
+    }
+   ]
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#one",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#add",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts#add",
+   "to": "src/db.ts",
+   "kind": "invokes",
+   "line": 8,
+   "col": 53,
+   "calls": [
+    {
+     "line": 8,
+     "col": 53
+    }
+   ]
+  },
+  {
+   "from": "src/notes.ts#add",
+   "to": "src/schema.ts",
+   "kind": "invokes",
+   "line": 8
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#edit",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts#edit",
+   "to": "src/db.ts",
+   "kind": "invokes",
+   "line": 9,
+   "col": 51,
+   "calls": [
+    {
+     "line": 9,
+     "col": 51
+    }
+   ]
+  },
+  {
+   "from": "src/notes.ts#edit",
+   "to": "src/schema.ts",
+   "kind": "invokes",
+   "line": 9
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#drop",
+   "kind": "declares"
+  },
+  {
+   "from": "src/notes.ts#drop",
+   "to": "src/db.ts",
+   "kind": "invokes",
+   "line": 10,
+   "col": 37,
+   "calls": [
+    {
+     "line": 10,
+     "col": 37
+    }
+   ]
+  },
+  {
+   "from": "src/notes.ts#drop",
+   "to": "src/schema.ts",
+   "kind": "invokes",
+   "line": 10
+  },
+  {
+   "from": "src/notes.ts",
+   "to": "src/notes.ts#forget",
+   "kind": "declares"
+  },
+  {
+   "from": "src/schema.ts",
+   "to": "ext:drizzle-orm",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "relations"
+   ]
+  },
+  {
+   "from": "src/schema.ts",
+   "to": "ext:drizzle-orm/pg-core",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "integer",
+    "pgTable",
+    "text",
+    "timestamp"
+   ]
+  }
+ ]
+}

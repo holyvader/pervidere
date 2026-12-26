@@ -1,0 +1,1144 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "next-app",
+ "frameworks": [
+  {
+   "id": "next",
+   "name": "Next.js"
+  },
+  {
+   "id": "react",
+   "name": "React"
+  }
+ ],
+ "next": {
+  "cacheComponents": false
+ },
+ "tables": [
+  {
+   "id": "prisma:User",
+   "name": "User",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 2,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 3
+    },
+    {
+     "name": "email",
+     "type": "String",
+     "line": 4
+    },
+    {
+     "name": "password",
+     "type": "String",
+     "line": 5
+    },
+    {
+     "name": "name",
+     "type": "String?",
+     "line": 6
+    },
+    {
+     "name": "posts",
+     "type": "Post[]",
+     "line": 7,
+     "relation": "prisma:Post"
+    }
+   ]
+  },
+  {
+   "id": "prisma:Post",
+   "name": "Post",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 10,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 11
+    },
+    {
+     "name": "slug",
+     "type": "String",
+     "line": 12
+    },
+    {
+     "name": "title",
+     "type": "String",
+     "line": 13
+    },
+    {
+     "name": "body",
+     "type": "String",
+     "line": 14
+    },
+    {
+     "name": "published",
+     "type": "Boolean",
+     "line": 15
+    },
+    {
+     "name": "authorId",
+     "type": "Int",
+     "line": 16
+    },
+    {
+     "name": "author",
+     "type": "User",
+     "line": 17,
+     "relation": "prisma:User"
+    },
+    {
+     "name": "tags",
+     "type": "Tag[]",
+     "line": 18,
+     "relation": "prisma:Tag"
+    }
+   ]
+  },
+  {
+   "id": "prisma:Tag",
+   "name": "Tag",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 22,
+   "fields": [
+    {
+     "name": "name",
+     "type": "String",
+     "line": 23
+    },
+    {
+     "name": "posts",
+     "type": "Post[]",
+     "line": 24,
+     "relation": "prisma:Post"
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/api/posts/[slug]/route.ts": {
+   "id": "app/api/posts/[slug]/route.ts",
+   "kind": "module",
+   "name": "route.ts",
+   "filePath": "app/api/posts/[slug]/route.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1o2ja2pdlva7z",
+   "lines": 3,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "app/api/posts/[slug]/route.ts#DELETE": {
+   "id": "app/api/posts/[slug]/route.ts#DELETE",
+   "kind": "function",
+   "name": "DELETE",
+   "filePath": "app/api/posts/[slug]/route.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 3,
+   "hash": "1mg4p3pq8qp14",
+   "moduleId": "app/api/posts/[slug]/route.ts",
+   "exported": true,
+   "exportNames": [
+    "DELETE"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "_",
+      "type": "Request",
+      "written": "Request",
+      "optional": false
+     },
+     {
+      "name": "{ params }",
+      "type": "{ params: { slug: string } }",
+      "written": "{ params: { slug: string } }",
+      "optional": false
+     }
+    ],
+    "returnHash": "16v4z4mr791e2"
+   },
+   "moduleType": "server"
+  },
+  "app/api/posts/[slug]/route.ts#GET": {
+   "id": "app/api/posts/[slug]/route.ts#GET",
+   "kind": "function",
+   "name": "GET",
+   "filePath": "app/api/posts/[slug]/route.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "3nry6www2yler",
+   "moduleId": "app/api/posts/[slug]/route.ts",
+   "exported": true,
+   "exportNames": [
+    "GET"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "_",
+      "type": "Request",
+      "written": "Request",
+      "optional": false
+     },
+     {
+      "name": "{ params }",
+      "type": "{ params: { slug: string } }",
+      "written": "{ params: { slug: string } }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2x3n7ooi4a2qm"
+   },
+   "moduleType": "server"
+  },
+  "app/api/posts/route.ts": {
+   "id": "app/api/posts/route.ts",
+   "kind": "module",
+   "name": "route.ts",
+   "filePath": "app/api/posts/route.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2rrjxcvnz4nq5",
+   "lines": 2,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "app/api/posts/route.ts#POST": {
+   "id": "app/api/posts/route.ts#POST",
+   "kind": "function",
+   "name": "POST",
+   "filePath": "app/api/posts/route.ts",
+   "loc": {
+    "line": 2,
+    "col": 23
+   },
+   "endLine": 2,
+   "hash": "axywm21b18ul",
+   "moduleId": "app/api/posts/route.ts",
+   "exported": true,
+   "exportNames": [
+    "POST"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "r",
+      "type": "Request",
+      "written": "Request",
+      "optional": false
+     }
+    ],
+    "returnHash": "oevqr824th5d"
+   },
+   "moduleType": "server"
+  },
+  "app/layout.tsx": {
+   "id": "app/layout.tsx",
+   "kind": "module",
+   "name": "layout.tsx",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3mqocq300ywpc",
+   "lines": 1,
+   "role": "layout",
+   "moduleType": "server"
+  },
+  "app/layout.tsx#L": {
+   "id": "app/layout.tsx#L",
+   "kind": "component",
+   "name": "L",
+   "filePath": "app/layout.tsx",
+   "loc": {
+    "line": 1,
+    "col": 25
+   },
+   "endLine": 1,
+   "hash": "2to28zd8fq68n",
+   "moduleId": "app/layout.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "props": [
+    {
+     "name": "children",
+     "type": "unknown",
+     "optional": false,
+     "written": "unknown"
+    }
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "{ children }",
+      "type": "{ children: unknown }",
+      "written": "{ children: unknown }",
+      "optional": false
+     }
+    ],
+    "returnHash": "nykfcx4ffme0"
+   },
+   "renderTree": [
+    {
+     "tag": "html",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 73
+     },
+     "children": [
+      {
+       "tag": "{children}",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 80
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "app/page.tsx": {
+   "id": "app/page.tsx",
+   "kind": "module",
+   "name": "page.tsx",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "10ftoav5v98st",
+   "lines": 2,
+   "role": "page",
+   "moduleType": "server"
+  },
+  "app/page.tsx#Home": {
+   "id": "app/page.tsx#Home",
+   "kind": "component",
+   "name": "Home",
+   "filePath": "app/page.tsx",
+   "loc": {
+    "line": 2,
+    "col": 31
+   },
+   "endLine": 2,
+   "hash": "29b8j0w2fkshf",
+   "moduleId": "app/page.tsx",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "role": "page",
+   "signature": {
+    "params": [],
+    "returnHash": "220tomfxtaek8"
+   },
+   "renderTree": [
+    {
+     "tag": "ul",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 2,
+      "col": 80
+     },
+     "children": [
+      {
+       "tag": "li",
+       "native": true,
+       "props": [
+        {
+         "name": "key",
+         "value": "p.slug"
+        }
+       ],
+       "conditions": [
+        {
+         "kind": "map",
+         "expr": "posts.map((p) => …)",
+         "at": {
+          "line": 2,
+          "col": 95
+         }
+        }
+       ],
+       "loc": {
+        "line": 2,
+        "col": 102
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "server"
+  },
+  "ext:@prisma/client": {
+   "id": "ext:@prisma/client",
+   "kind": "external",
+   "name": "@prisma/client",
+   "filePath": "@prisma/client"
+  },
+  "lib/db.ts": {
+   "id": "lib/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "lib/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2ecawbi62j9ec",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "lib/posts.ts": {
+   "id": "lib/posts.ts",
+   "kind": "module",
+   "name": "posts.ts",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2toadww4a5df3",
+   "lines": 27,
+   "moduleType": "server"
+  },
+  "lib/posts.ts#countPosts": {
+   "id": "lib/posts.ts#countPosts",
+   "kind": "function",
+   "name": "countPosts",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 18,
+    "col": 23
+   },
+   "endLine": 20,
+   "hash": "mdatfthe2our",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "countPosts"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [],
+    "returnHash": "irtbj4rw0rbt"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "count",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 19,
+     "col": 10,
+     "filters": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "published"
+       ]
+      },
+      {
+       "table": "prisma:User",
+       "fields": [
+        "email"
+       ],
+       "relation": "author"
+      }
+     ]
+    }
+   ]
+  },
+  "lib/posts.ts#createPost": {
+   "id": "lib/posts.ts#createPost",
+   "kind": "function",
+   "name": "createPost",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 10,
+    "col": 23
+   },
+   "endLine": 12,
+   "hash": "bt5kcv32wgsl",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "createPost"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "email",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     },
+     {
+      "name": "data",
+      "type": "{ slug: string; title: string }",
+      "written": "{ slug: string; title: string }",
+      "optional": false
+     }
+    ],
+    "returnHash": "2baqapmfzcskz"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "create",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 11,
+     "col": 10,
+     "reads": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "id"
+       ]
+      }
+     ],
+     "writes": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "body"
+       ],
+       "more": true
+      },
+      {
+       "table": "prisma:Tag",
+       "fields": [
+        "name"
+       ],
+       "relation": "tags"
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "email"
+       ],
+       "relation": "author"
+      }
+     ]
+    }
+   ]
+  },
+  "lib/posts.ts#getPost": {
+   "id": "lib/posts.ts#getPost",
+   "kind": "function",
+   "name": "getPost",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 7,
+    "col": 23
+   },
+   "endLine": 9,
+   "hash": "2ysis6wq5jm49",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "getPost"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "slug",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ],
+    "returnHash": "3l7wkax522ir8"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findUnique",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 8,
+     "col": 10,
+     "reads": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "id",
+        "slug",
+        "title",
+        "body",
+        "published",
+        "authorId"
+       ],
+       "all": true
+      },
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id",
+        "name"
+       ],
+       "relation": "author"
+      },
+      {
+       "table": "prisma:Tag",
+       "fields": [
+        "name"
+       ],
+       "relation": "tags",
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "slug"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "lib/posts.ts#listPosts": {
+   "id": "lib/posts.ts#listPosts",
+   "kind": "function",
+   "name": "listPosts",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 3,
+    "col": 23
+   },
+   "endLine": 6,
+   "hash": "3b9yqosrvvkje",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "listPosts"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "q",
+      "type": "string",
+      "written": "string",
+      "optional": true
+     }
+    ],
+    "returnHash": "1mukminygued8"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 5,
+     "col": 10,
+     "reads": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id",
+        "name"
+       ],
+       "relation": "author"
+      },
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "slug",
+        "title"
+       ]
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "published",
+        "title",
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "lib/posts.ts#notADatabase": {
+   "id": "lib/posts.ts#notADatabase",
+   "kind": "function",
+   "name": "notADatabase",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 25,
+    "col": 17
+   },
+   "endLine": 27,
+   "hash": "2ll7foi4dy520",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "notADatabase"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "cart",
+      "type": "{ items: { delete(id: string): void } }",
+      "written": "{ items: { delete(id: string): void } }",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server"
+  },
+  "lib/posts.ts#removePost": {
+   "id": "lib/posts.ts#removePost",
+   "kind": "function",
+   "name": "removePost",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 13,
+    "col": 23
+   },
+   "endLine": 17,
+   "hash": "31ho5rn73hkv4",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "removePost"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "slug",
+      "type": "string",
+      "written": "string",
+      "optional": false
+     }
+    ]
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "deleteMany",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 15,
+     "col": 11,
+     "writes": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "id",
+        "slug",
+        "title",
+        "body",
+        "published",
+        "authorId"
+       ],
+       "all": true
+      }
+     ],
+     "filters": [
+      {
+       "table": "prisma:Post",
+       "fields": [
+        "slug"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "lib/posts.ts#search": {
+   "id": "lib/posts.ts#search",
+   "kind": "function",
+   "name": "search",
+   "filePath": "lib/posts.ts",
+   "loc": {
+    "line": 21,
+    "col": 23
+   },
+   "endLine": 24,
+   "hash": "3l0qlbjglg6z0",
+   "moduleId": "lib/posts.ts",
+   "exported": true,
+   "exportNames": [
+    "search"
+   ],
+   "isAsync": true,
+   "signature": {
+    "params": [
+     {
+      "name": "args",
+      "type": "object",
+      "written": "object",
+      "optional": false
+     }
+    ],
+    "returnHash": "9r5aq4mgnkny"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "$queryRaw",
+     "name": "raw SQL",
+     "unknown": true,
+     "line": 22,
+     "col": 9
+    },
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:Post",
+     "name": "post",
+     "line": 23,
+     "col": 10,
+     "unknown": true
+    }
+   ]
+  },
+  "lib/selects.ts": {
+   "id": "lib/selects.ts",
+   "kind": "module",
+   "name": "selects.ts",
+   "filePath": "lib/selects.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2vlfrj6hpv6l",
+   "lines": 2,
+   "moduleType": "server"
+  },
+  "route:/": {
+   "id": "route:/",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app",
+   "route": {
+    "url": "/",
+    "segment": "",
+    "segmentKind": "root",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "layout": "app/layout.tsx",
+     "page": "app/page.tsx"
+    },
+    "next": {
+     "rendering": {
+      "mode": "static",
+      "reasons": [
+       "no request-time data: prerendered at build"
+      ]
+     }
+    }
+   }
+  },
+  "route:/api/posts": {
+   "id": "route:/api/posts",
+   "kind": "route",
+   "name": "/api/posts",
+   "filePath": "app/api/posts",
+   "route": {
+    "url": "/api/posts",
+    "segment": "posts",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "app/api/posts/route.ts"
+    },
+    "methods": [
+     "POST"
+    ],
+    "parent": "route:/",
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "route handlers run on every request by default"
+      ]
+     }
+    }
+   }
+  },
+  "route:/api/posts/[slug]": {
+   "id": "route:/api/posts/[slug]",
+   "kind": "route",
+   "name": "/api/posts/[slug]",
+   "filePath": "app/api/posts/[slug]",
+   "route": {
+    "url": "/api/posts/[slug]",
+    "segment": "[slug]",
+    "segmentKind": "dynamic",
+    "params": [
+     "slug"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "app/api/posts/[slug]/route.ts"
+    },
+    "methods": [
+     "GET",
+     "DELETE"
+    ],
+    "parent": "route:/api/posts",
+    "next": {
+     "rendering": {
+      "mode": "dynamic",
+      "reasons": [
+       "route handlers run on every request by default",
+       "[slug] without generateStaticParams"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "edges": [
+  {
+   "from": "app/api/posts/[slug]/route.ts",
+   "to": "lib/posts.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "getPost",
+    "removePost"
+   ]
+  },
+  {
+   "from": "app/api/posts/[slug]/route.ts",
+   "to": "app/api/posts/[slug]/route.ts#GET",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/posts/[slug]/route.ts#GET",
+   "to": "lib/posts.ts#getPost",
+   "kind": "invokes",
+   "line": 2,
+   "col": 110
+  },
+  {
+   "from": "app/api/posts/[slug]/route.ts",
+   "to": "app/api/posts/[slug]/route.ts#DELETE",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/posts/[slug]/route.ts#DELETE",
+   "to": "lib/posts.ts#removePost",
+   "kind": "invokes",
+   "line": 3,
+   "col": 92
+  },
+  {
+   "from": "app/api/posts/route.ts",
+   "to": "lib/posts.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "createPost"
+   ]
+  },
+  {
+   "from": "app/api/posts/route.ts",
+   "to": "app/api/posts/route.ts#POST",
+   "kind": "declares"
+  },
+  {
+   "from": "app/api/posts/route.ts#POST",
+   "to": "lib/posts.ts#createPost",
+   "kind": "invokes",
+   "line": 2,
+   "col": 69
+  },
+  {
+   "from": "app/layout.tsx",
+   "to": "app/layout.tsx#L",
+   "kind": "declares"
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "lib/posts.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "listPosts"
+   ]
+  },
+  {
+   "from": "app/page.tsx",
+   "to": "app/page.tsx#Home",
+   "kind": "declares"
+  },
+  {
+   "from": "app/page.tsx#Home",
+   "to": "lib/posts.ts#listPosts",
+   "kind": "invokes",
+   "line": 2,
+   "col": 60
+  },
+  {
+   "from": "lib/db.ts",
+   "to": "ext:@prisma/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PrismaClient"
+   ]
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "db"
+   ]
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/selects.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "authorSelect",
+    "postInclude"
+   ]
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#listPosts",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts#listPosts",
+   "to": "lib/selects.ts",
+   "kind": "invokes",
+   "line": 5
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#getPost",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts#getPost",
+   "to": "lib/selects.ts",
+   "kind": "invokes",
+   "line": 8
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#createPost",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#removePost",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#countPosts",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#search",
+   "kind": "declares"
+  },
+  {
+   "from": "lib/posts.ts",
+   "to": "lib/posts.ts#notADatabase",
+   "kind": "declares"
+  },
+  {
+   "from": "route:/",
+   "to": "app/layout.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "app/page.tsx",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/",
+   "to": "route:/api/posts",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/posts",
+   "to": "app/api/posts/route.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/posts",
+   "to": "route:/api/posts/[slug]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/api/posts/[slug]",
+   "to": "app/api/posts/[slug]/route.ts",
+   "kind": "routeFile"
+  }
+ ]
+}

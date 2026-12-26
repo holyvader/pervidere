@@ -28,6 +28,9 @@ import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage
 import { type CallCov, callLine } from "../../lib/coverageLens.ts";
 import { focusElement, type FocusRow, focusRows, noteAway, pickSite, useFocusFor } from "../../lib/coverageSplit.ts";
 import { openMenu } from "../../lib/menuHost.ts";
+import { callWords } from "../../graph/dbUse.ts";
+import { dbCallEntries } from "./databaseMenu.tsx";
+import { DatabaseSection } from "./DatabaseSection.tsx";
 import { EndpointsSection } from "./EndpointsSection.tsx";
 import { routeOfFile } from "../../graph/routeEndpoints.ts";
 
@@ -479,6 +482,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       <div className="pv-view__scroll">
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
         {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
+        {/* the tables and fields it reads and writes */}
+        {dir === "callees" && <DatabaseSection id={endpointsRoute ?? rootNode.id} />}
         {dir === "callees" && (
         <div ref={treeBox} className="pv-rtree__list pv-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-pv-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (
@@ -558,6 +563,31 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                       <Tok k="kw">{row.call.method}</Tok> <Tok k="str">{`'${row.path ?? row.call.path}'`}</Tok>
                     </>,
                     `${row.call.via === "fetch" ? "fetch" : `${row.call.client ?? row.call.via}${row.call.via === "trpc" ? " · tRPC" : ""}`} · API, ends here`,
+                  )}
+                </div>
+              );
+            if (row.kind === "db")
+              return (
+                <div
+                  key={f.key}
+                  role="treeitem"
+                  aria-level={f.depth + 1}
+                  tabIndex={0}
+                  data-menu=""
+                  className="pv-rtree__row pv-calls__row"
+                  title={`A call to the database: the call tree stops here\n${row.call.name}.${row.call.op}: ${callWords(row.call)}`}
+                  onContextMenu={(e) => openMenu(e, dbCallEntries(snapshot, index, filter, row.owner, row.call), `${row.call.name}.${row.call.op}`)}
+                >
+                  {lineNo(row.owner, row.call.line)}
+                  {fold}
+                  {src(
+                    <>
+                      <Tok k="type">{row.call.name}</Tok>
+                      <Tok k="punct">.</Tok>
+                      <Tok k="fn">{row.call.op}</Tok>
+                      <Tok k="punct">()</Tok>
+                    </>,
+                    callWords(row.call),
                   )}
                 </div>
               );

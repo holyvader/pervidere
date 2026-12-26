@@ -32,7 +32,8 @@ export const codeRoutesExtract: ExtractHooks = {
   },
 };
 
-type Router = "react-router" | "wouter";
+type Router = "react-router" | "wouter" | "angular";
+const ANGULAR_MODULE = /^@angular\/router$/;
 const ROUTER_MODULE = /^react-router(-dom)?(\/|$)/;
 const WOUTER_MODULE = /^wouter(-preact)?(\/|$)/;
 
@@ -41,6 +42,7 @@ function routerOf(out: FileExtract): Router | undefined {
     if (i.type === "type-only") continue;
     if (ROUTER_MODULE.test(i.specifier)) return "react-router";
     if (WOUTER_MODULE.test(i.specifier)) return "wouter";
+    if (ANGULAR_MODULE.test(i.specifier)) return "angular";
   }
   return undefined;
 }
@@ -136,6 +138,13 @@ class RouteReader {
       if (n.type === "ImportExpression" && n.source?.type === "Literal") specifier ??= n.source.value;
       // const { Users } = await import(…)
       else if (n.type === "VariableDeclarator" && n.id?.type === "ObjectPattern") for (const p of n.id.properties) if (p.type === "Property" && p.value?.type === "Identifier") taken.set(p.value.name, memberName(p.key) ?? p.value.name);
+      // `import("./x").then((m) => m.UserComponent)`
+      if (n.type === "CallExpression" && unwrap(n.callee)?.type === "MemberExpression" && memberName(unwrap(n.callee).property) === "then") {
+        const then = unwrap(n.arguments?.[0]);
+        const body = isFunction(then) ? unwrap(then.body) : undefined;
+        if (body?.type === "MemberExpression") name ??= memberName(body.property);
+        else if (body?.type === "Identifier" && then.params[0]?.type === "ObjectPattern") name ??= memberName(then.params[0].properties[0]?.key);
+      }
       if (n.type === "Property" && memberName(n.key) === "Component") {
         const v = unwrap(n.value);
         if (v?.type === "MemberExpression") name = memberName(v.property);
@@ -166,8 +175,30 @@ class RouteReader {
           r.chain = this.component(v);
           break;
         case "lazy":
+        case "loadComponent":
           r.lazy = this.lazy(v);
           break;
+        case "loadChildren":
+          r.below = this.lazy(v);
+          break;
+        case "redirectTo":
+          r.redirect = this.text(v) ?? "[…]";
+          break;
+        case "canActivate":
+        case "canActivateChild":
+        case "canMatch":
+        case "canDeactivate": {
+          const list = unwrap(v);
+          const refs = (list?.type === "ArrayExpression" ? list.elements : []).flatMap((e: N) => refOf(unwrap(e)?.type === "CallExpression" ? unwrap(e).callee : e) ?? []);
+          if (refs.length) (r.guards ??= []).push(...refs);
+          break;
+        }
+        case "resolve": {
+          const o = unwrap(v);
+          const refs = (o?.type === "ObjectExpression" ? o.properties : []).flatMap((q: N) => refOf(unwrap(q.value)?.type === "CallExpression" ? unwrap(q.value).callee : q.value) ?? []);
+          if (refs.length) r.resolvers = refs;
+          break;
+        }
         case "errorElement":
           r.error = this.chain(v).at(-1);
           break;
@@ -282,7 +313,7 @@ function strip(r: CodeRoute): CodeRoute {
   return r;
 }
 
-const ROUTE_KEY = /^(element|component|Component|lazy|children|loader|errorElement)$/;
+const ROUTE_KEY = /^(element|component|Component|lazy|children|loader|errorElement|loadComponent|loadChildren|redirectTo)$/;
 /** An object that reads as a route: where it is and what it shows. */
 const routeLike = (x: N): boolean => {
   if (x?.type !== "ObjectExpression") return false;
@@ -340,6 +371,11 @@ function routersIn(program: N, reader: RouteReader, lists: Record<string, CodeRo
           const callee = nameIn(n.callee) ?? "";
           if (reader.router === "react-router" && CREATE_ROUTER.test(callee) && n.arguments?.length) {
             add(reader.list(n.arguments[0]), false);
+            return false;
+          }
+          // `provideRouter(routes)`, `RouterModule.forRoot(routes)`, `forChild(routes)`
+          if (reader.router === "angular" && /^(provideRouter|forRoot|forChild)$/.test(callee) && n.arguments?.length) {
+            add(reader.list(n.arguments[0]), callee === "forChild");
             return false;
           }
           if (callee === "useRoutes" && reader.router === "react-router") {

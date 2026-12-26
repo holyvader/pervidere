@@ -12,6 +12,7 @@ import type {
   RawRef,
   Resolved,
 } from "./types.ts";
+import { SOURCE_EXT, TEMPLATE_EXT } from "./sources.ts";
 import { codeHash, heldFunction, isFunction, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";
 
 export type ResolveFn = (fromFile: string, specifier: string) => Resolved;
@@ -38,8 +39,13 @@ export const lineCount = (text: string) => (text ? text.split("\n").length - (te
 
 export function extractFile(absPath: string, text: string, stamp: string, resolve: ResolveFn): FileExtract {
   const src = new SourceText(text);
-  const tools: ExtractTools = { src };
   const ui = COMPONENT_MODEL.session(src);
+  if (!SOURCE_EXT.test(absPath)) {
+    const other: FileExtract = { absPath, stamp, hash: codeHash(text), lines: lineCount(text), directives: [], serverOnly: false, clientOnly: false, imports: [], exports: [], decls: [], aliases: {}, errors: [] };
+    EXTRACT_HOOKS.some((h) => h.otherFile?.(absPath, text, other, src));
+    for (const imp of other.imports) imp.resolved = resolve(absPath, imp.specifier);
+    return other;
+  }
   const result = parseSync(absPath, text, { lang: langOf(absPath), preserveParens: false });
   const program = result.program as N;
   const errors = result.errors.slice(0, 5).map((e) => e.message);
@@ -78,6 +84,15 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     }
     out.imports[idx]!.names.push(...names);
     return idx;
+  };
+
+  const tools: ExtractTools = {
+    src,
+    addImport(specifier, template) {
+      const at = addImport(specifier, "static", []);
+      if (template) out.imports[at]!.template = true;
+    },
+    instancesOf: (body) => instancesIn(body),
   };
 
   const types = new Map<string, TypeMember[]>();
@@ -453,7 +468,8 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     }
     const isAsync = !!c.fn?.async;
-    const kind = ui.classify(c, directives, fileUseServer);
+    const said = c.cls ? EXTRACT_HOOKS.map((h) => h.classKind?.(c.cls)).find(Boolean) : undefined;
+    const kind = said ?? ui.classify(c, directives, fileUseServer);
     const { tree, renders, propsParam } = ui.render(c, kind);
 
     const params: ParamDef[] = c.fn ? c.fn.params.map(paramDef) : [];
@@ -501,6 +517,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     if (navs.length) decl.navigations = navs;
     for (const h of EXTRACT_HOOKS) h.declBody?.(body, c.fn, decl, tools);
     if (c.cls) decl.functions = classMethods(c.cls);
+    if (c.cls) for (const h of EXTRACT_HOOKS) h.classDecl?.(c.cls, decl, tools);
     if (c.obj) decl.functions = objectFns(c.obj);
     for (const fn of madeFns) if (!decl.functions.some((x) => x.name === fn.name)) decl.functions.push(fn);
     return decl;
@@ -682,6 +699,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           } else if (inClass && (obj?.type === "ThisExpression" || obj?.type === "Super")) {
             // its own method (`this.get(…)`; static ones too) or its base class's (`super.get(…)`)
             local = obj.type === "Super" ? decl.superClass : decl.local;
+          } else if (injected(obj)) {
+            // `inject(Foo).load()`
+            [local, via] = [injected(obj), "inject"];
           } else if (obj?.type === "MemberExpression" && unwrap(obj.object)?.type === "ThisExpression" && !obj.computed && obj.property?.type === "Identifier") {
             const cls = instances.get(`this.${obj.property.name}`);
             if (cls) [local, via] = [cls, `this.${obj.property.name}`];
@@ -723,7 +743,9 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     };
     const made = (init: N | undefined): string | undefined => {
       const e = unwrap(init);
-      return e?.type === "NewExpression" && unwrap(e.callee)?.type === "Identifier" ? unwrap(e.callee).name : undefined;
+      if (e?.type === "NewExpression" && unwrap(e.callee)?.type === "Identifier") return unwrap(e.callee).name;
+      // Angular's `inject(Foo)`
+      return injected(e);
     };
     const binding = (p: N): N | undefined => (p?.type === "AssignmentPattern" ? p.left : p);
     // the declaration's own parameters (`function useIt(repo: Repo)`)
@@ -752,6 +774,13 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       }
     });
     return out;
+  }
+
+  /** `inject(Foo)` (Angular): the class asked for. */
+  function injected(e: N | undefined): string | undefined {
+    const x = unwrap(e);
+    const arg = x?.type === "CallExpression" && unwrap(x.callee)?.name === "inject" ? unwrap(x.arguments?.[0]) : undefined;
+    return arg?.type === "Identifier" && /^[A-Z][a-z]/.test(arg.name) ? arg.name : undefined;
   }
 
   /** An argument written as a URL: `"/trips"`, `` `${API}/trips` ``, `ENDPOINTS.TRIPS`, `new URL(…)`. */
@@ -916,7 +945,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
   for (const h of EXTRACT_HOOKS) h.program?.(program, out, tools);
 
   // ---- resolve imports ----------------------------------------------------------------------
-  for (const imp of out.imports) imp.resolved = resolve(absPath, imp.specifier);
+  for (const imp of out.imports) {
+    imp.resolved = resolve(absPath, imp.specifier);
+    if (imp.template && imp.resolved.kind === "asset" && TEMPLATE_EXT.test(imp.resolved.path)) imp.resolved = { kind: "local", path: imp.resolved.path };
+  }
 
   return out;
 }

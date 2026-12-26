@@ -1,4 +1,6 @@
+import { angular } from "@codemirror/lang-angular";
 import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { less } from "@codemirror/lang-less";
@@ -104,5 +106,7 @@ export function language(file: string): LanguageSupport | Extension {
   if (ext === "less") return less();
   if (ext === "md" || ext === "mdx" || ext === "markdown") return markdown();
   if (ext === "svg") return xml();
+  // (a template's bindings and blocks are Angular's; a plain page reads the same)
+  if (ext === "html" || ext === "htm") return angular({ base: html() });
   return pluginLanguageFor(file)?.support ?? [];
 }

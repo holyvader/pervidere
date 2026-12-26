@@ -31,6 +31,7 @@ export const dataExtract: ExtractHooks = {
     const visit = (key: string, e: N, depth: number) => {
       const x = unwrap(e);
       if (!x || depth > 3) return;
+      if (x.type === "CallExpression" && memberName(unwrap(x.callee)?.property) === "freeze") return visit(key, x.arguments?.[0], depth);
       if (x.type === "ObjectExpression") {
         for (const p of x.properties) {
           const k = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
@@ -44,6 +45,15 @@ export const dataExtract: ExtractHooks = {
     };
     visit(name, init, 0);
     return false;
+  },
+  program(program, out) {
+    // `enum Path { Users = "/users" }`, `class Paths { static readonly Users = "/users" }`: constants too
+    const read = urlReader();
+    for (const st of program.body) {
+      const d = st.type === "ExportNamedDeclaration" ? st.declaration : st;
+      const members = d?.type === "TSEnumDeclaration" ? (d.body?.members ?? d.members ?? []).map((m: N) => [memberName(m.id), m.initializer]) : d?.type === "ClassDeclaration" ? d.body.body.flatMap((m: N) => (m.type === "PropertyDefinition" && m.static && !m.computed ? [[memberName(m.key), m.value]] : [])) : [];
+      for (const [name, value] of members) if (name && d.id && isText(unwrap(value))) (out.consts ??= {})[`${d.id.name}.${name}`] = read(value);
+    }
   },
   exportedDecl(decl, out) {
     // `export function draftsPath() { return "/drafts"; }`: the text it stands for

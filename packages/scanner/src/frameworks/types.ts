@@ -17,6 +17,8 @@ export interface ProjectProbe {
   rootDir: string;
   /** dependencies + devDependencies of the project's package.json. */
   deps: Record<string, string>;
+  /** Those of the package.json files above it, up to the repository's root (a monorepo's). */
+  above: Record<string, string>;
   /** Whether a path (relative to rootDir) exists. */
   exists(rel: string): boolean;
   /** A file's text (relative to rootDir), or undefined. */
@@ -60,6 +62,10 @@ export interface GraphContext {
   exportOf(absPath: string, name: string): NodeId | undefined;
   /** A text's `{name}`s filled in with the string constants they name; the others stay. */
   textOf(f: FileExtract, text: string): string;
+  /** The class that has a method: the one given, or one it extends. */
+  methodOwner(id: NodeId, member: string): NodeId | undefined;
+  /** The edges that start at a node. */
+  edgesFrom(id: NodeId): Edge[];
   /** The role a file plays for the active frameworks (page, layout, middleware…). */
   roleOf(absPath: string): FileRole | undefined;
 }

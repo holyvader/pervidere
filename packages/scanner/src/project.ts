@@ -52,6 +52,17 @@ function readJson(path: string): Record<string, unknown> | undefined {
   }
 }
 
+/** The dependencies the package.json files above a folder declare, the nearest first to say; up to the repository's root. */
+function depsAbove(rootDir: string): Record<string, string> {
+  let out: Record<string, string> = {};
+  for (let dir = rootDir; !existsSync(join(dir, ".git")) && dirname(dir) !== dir; ) {
+    dir = dirname(dir);
+    const pkg = readJson(join(dir, "package.json"));
+    if (pkg) out = { ...(pkg.dependencies as object), ...(pkg.devDependencies as object), ...out };
+  }
+  return out;
+}
+
 export async function discoverProject(
   input: string,
   opts: { tsconfig?: string; include?: string[]; exclude?: string[] } = {},
@@ -75,6 +86,7 @@ export async function discoverProject(
   const frameworks = detectFrameworks({
     rootDir,
     deps,
+    above: depsAbove(rootDir),
     exists: (rel) => existsSync(join(rootDir, rel)),
     readText: (rel) => {
       try {

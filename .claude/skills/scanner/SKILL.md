@@ -34,7 +34,7 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   `ProjectInfo.frameworks`), `label` (snapshot `framework`), `snapshot` (snapshot-level fields such as
   `next`), `roleOf` (a file's role), `decl` (fields on declaration nodes, e.g. `next.cache`), `boundaries`
   (server / client / shared; first active adapter wins), `graph` (its nodes and edges, after the core's).
-- `frameworks/index.ts` — the registry `ADAPTERS` (order = precedence: next, react-router, tanstack-router, react-router-code, wouter, expo-router, react),
+- `frameworks/index.ts` — the registry `ADAPTERS` (order = precedence: next, react-router, tanstack-router, react-router-code, wouter, expo-router, angular, react),
   `ADAPTERS_VERSION` (part of `SCAN_VERSION`: bump an adapter's `version` when its output changes).
 - `frameworks/extract.ts` — `EXTRACT_HOOKS`, the adapters' parts of per-file extraction, called by
   `extract/index.ts` (`exportedDecl`, `moduleVar` (true = claimed, not a declaration), `declBody`).
@@ -54,13 +54,22 @@ diffs) stays framework-free and a new framework (Remix, Vue, Svelte…) is a new
   route ids `route:<url>`, a pathless one `route:<url> (<its component>)`, `loc` = the line it's written on,
   `RouteInfo.in` = the component whose JSX holds it (none: a router object); `files` are component ids; `<Routes>` in the
   component of a `x/*` route, or of a v5 route without `exact`, go under it), `expo-router/` (files of `app/`, found by a
-  `_layout` importing expo-router; `+api` = endpoints on the server), `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
+  `_layout` importing expo-router; `+api` = endpoints on the server), `angular/` (always active: decorated classes → `DeclExtract.angular`;
+  a template, inline or `templateUrl`, is read once per file into a `TemplateExtract` (tree + `uses`: what its code calls) and
+  linked in the graph pass: selectors → `renderTree` targets and `renders` edges, `field.method()` → `invokes` with
+  `EdgeCall.file`; `JsxNode.file` when the template is another file; the router's lists go through code-routes/),
+  `react/` (fallback label + client-app boundaries), `data/` (extraction only: fetch, Hono RPC, tRPC,
   HTTP clients, React Query). React's component model (`ComponentModel` in frameworks/extract.ts: components, hooks, wrappers, factory components, render trees in react/jsx.ts, props parameter, module-level JSX) is `frameworks/react/extract.ts`.
 - Schema v3: a file's role is `role` (`FileRole`; v2 `nextRole`, upgraded by the viewer's `normalizeSnapshot`), the snapshot lists its adapters in `frameworks` (`{ id, name }`), `frameworkName(label)` gives a label in words.
 - Schema v4: Next.js-only details live under `next`: `GraphNode.next` (`NextNodeInfo`: dynamicApis, cache, invalidates, middleware matchers; set only when the Next adapter is active) and `RouteInfo.next` (`NextRouteInfo`: rendering, middleware). v3 had them top-level; `normalizeSnapshot` moves them. A new framework puts its own details under its own key the same way.
 - **Golden snapshots** (`test/golden.test.ts`, JSON in `test/golden/`): whole scans of 12 projects
   covering every framework rule. Any change to what a scan holds fails there. After an intended change:
   `PERVIDERE_UPDATE_GOLDEN=1 bun test packages/scanner/test/golden.test.ts` and review the JSON diff.
+
+**Templates** (`src/markup/`): `parse.ts` is our own small reader of tags, blocks and expressions for Angular, Vue and
+Svelte (no framework compiler: they're slow to load and JS-based); it was compared with the official parsers over 1,700
+real templates, so do that again after a change. `expressions.ts` reads a template's code with oxc in one parse. An `.html`
+file is extracted only when a component names it (`ImportRecord.template`), and `affectsScan` follows it.
 
 ## Key files
 - `packages/schema/src/index.ts` is the snapshot contract shared with the viewer. Bump `SCHEMA_VERSION` on breaking changes.

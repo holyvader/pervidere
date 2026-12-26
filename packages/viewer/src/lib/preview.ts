@@ -448,7 +448,7 @@ export function routeLabel(s: Snapshot, route: GraphNode): string {
     return rest || (route.name.endsWith("/") ? "index" : route.name);
   }
   // React Router, wouter, Expo: its URL below its parent's, an index route as "index", a pathless one by its name
-  if (r.router === "react-router" || r.router === "wouter" || r.router === "expo") {
+  if (r.router === "react-router" || r.router === "wouter" || r.router === "angular" || r.router === "expo") {
     const above = parent?.route?.url ?? "/";
     const rest = (r.url.startsWith(above) ? r.url.slice(above.length) : r.url).replace(/^\/+/, "");
     return rest || (r.segmentKind === "group" ? r.segment || route.name : "index");

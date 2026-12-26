@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.47
+- New: Angular (#189)
+  Components, directives and pipes with their templates, written inline or in an .html file: the render tree follows @if, @for, *ngIf and *ngFor.
+  Routes with their guards, loadChildren and modules, services through inject() or the constructor, and which requests run on load or on a click.
+  Templates are coloured in Code. Picking a component in Live preview still works for React only.
+
 ## 0.8.46
 - New: Routes written in code: React Router, wouter, TanStack Router and Expo Router (#188)
   The Routes list, render tree and call tree know createBrowserRouter, useRoutes, <Routes>, <Switch>, wouter's <Route>, createRoute and Expo's app folder, whichever file a list of routes is in.

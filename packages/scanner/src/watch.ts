@@ -10,6 +10,8 @@ const SKIP_DIR = /(^|[\\/])(node_modules|\.git|\.next|dist|build|out|coverage|\.
 const NOT_OPENED = /(^|[\\/])(node_modules|\.git|\.next|\.explorer|\.turbo|\.cache)([\\/]|$)/;
 /** The files a scan reads (sources, not tests / stories / declarations), and those that change how it reads them. */
 const SOURCE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
+/** Templates a component names (Angular); not the page the app starts from. */
+const TEMPLATE = /\.html$/;
 const SKIP_FILE = /\.d\.[mc]?ts$|\.(test|spec|stories)\.|(^|[\\/])__(tests|mocks)__[\\/]/;
 const SETTINGS = /(^|[\\/])(package\.json|tsconfig[^\\/]*\.json|jsconfig\.json|next\.config\.[mc]?[jt]s)$/;
 
@@ -17,6 +19,7 @@ const SETTINGS = /(^|[\\/])(package\.json|tsconfig[^\\/]*\.json|jsconfig\.json|n
 export function affectsScan(rel: string): boolean {
   if (SKIP_DIR.test(rel)) return false;
   if (SETTINGS.test(rel)) return true;
+  if (TEMPLATE.test(rel)) return !/(^|\/)index\.html$/.test(rel);
   return SOURCE.test(rel) && !SKIP_FILE.test(rel) && !/\.config\./.test(rel);
 }
 

@@ -240,7 +240,7 @@ function computeStack(s: Snapshot, index: GraphIndex, rootId: string, filter: Li
       const i = mine.findIndex((p) => p.jsx.targetId === k.id && (!k.tag || p.jsx.tag === k.tag));
       at.set(k, i < 0 ? Infinity : i);
       if (file && !k.handedAs && k.via === "renders") {
-        const sites = mine.filter((p) => p.jsx.targetId === k.id && (!k.tag || p.jsx.tag === k.tag)).map((p) => ({ file, line: p.jsx.loc.line, col: p.jsx.loc.col, conds: p.conds }));
+        const sites = mine.filter((p) => p.jsx.targetId === k.id && (!k.tag || p.jsx.tag === k.tag)).map((p) => ({ file: p.jsx.file ?? file, line: p.jsx.loc.line, col: p.jsx.loc.col, conds: p.conds }));
         if (sites.length) k.sites = sites;
       }
     }
@@ -522,7 +522,7 @@ export function treeFileChanges(s: Snapshot, top: StackNode): FileChanges | unde
 }
 
 /** A library element's tag that a router fills: TanStack's (any router package's) `<RouterProvider />` and `<Outlet />`. */
-const routerTag = (s: Snapshot, libraryId: string, tag: string) => (tag === "RouterProvider" || tag === "Outlet") && /router/i.test(s.nodes[libraryId]?.name ?? "");
+const routerTag = (s: Snapshot, libraryId: string, tag: string) => (tag === "RouterProvider" || tag === "Outlet" || tag === "router-outlet") && /router/i.test(s.nodes[libraryId]?.name ?? "");
 
 /** The route a route is nested in at the top (itself: nothing around it). */
 function topOf(s: Snapshot, route: GraphNode): GraphNode {
@@ -561,7 +561,7 @@ function routerForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, rou
     const kids: StackNode[] = [];
     let placed = false;
     if (comp && s.nodes[comp] && s.nodes[comp]!.kind !== "external") {
-      const slots: StackOptions["slots"] = (tag, lib) => (!placed && tag === "Outlet" && routerTag(s, lib, tag) ? ((placed = true), under) : undefined);
+      const slots: StackOptions["slots"] = (tag, lib) => (!placed && (tag === "Outlet" || tag === "router-outlet") && routerTag(s, lib, tag) ? ((placed = true), under) : undefined);
       let tree = grownWith(comp, r.id, slots);
       if (info.wrapper && s.nodes[info.wrapper]) {
         const around = grownWith(info.wrapper, r.id);
@@ -587,7 +587,7 @@ function routerForest(s: Snapshot, index: GraphIndex, filter: LibraryFilter, rou
     .filter((n) => n.kind === "module" && !routeFiles.has(n.id) && !declaresComponent(n.id) && (index.out.get(n.id) ?? []).some((e) => e.kind === "renders" && s.nodes[e.to] && !isFiltered(s.nodes[e.to]!, filter)))
     .filter((n) => !(index.in.get(n.id) ?? []).some((e) => e.kind === "imports"));
   let held = false;
-  const entries = files.map((f) => grownWith(f.id, f.id, (tag, lib) => (!held && tag === "RouterProvider" && routerTag(s, lib, tag) ? ((held = true), tops) : undefined)));
+  const entries = files.map((f) => grownWith(f.id, f.id, (tag, lib) => (!held && (tag === "RouterProvider" || tag === "router-outlet") && routerTag(s, lib, tag) ? ((held = true), tops) : undefined)));
   if (!held) entries.push(...tops);
   const reached = new Set<string>();
   const mark = (n: StackNode) => (reached.add(n.id), n.kids.forEach(mark));

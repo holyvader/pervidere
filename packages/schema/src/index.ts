@@ -10,7 +10,7 @@ export type NodeId = string;
 export type Framework = "next-app" | "next-pages" | "react" | (string & {});
 
 /** Framework labels in words (a badge's text). */
-const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo" };
+const FRAMEWORK_NAMES: Record<string, string> = { "next-app": "Next.js", "next-pages": "Next.js", react: "React", "react-router": "React Router", remix: "Remix", expo: "Expo", angular: "Angular" };
 
 /** A framework label in words: `next-app` → Next.js; an unknown one capitalised (`remix` → Remix). */
 export const frameworkName = (f: Framework): string => FRAMEWORK_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1);
@@ -268,6 +268,8 @@ export interface JsxNode {
   /** Conditions relative to the parent element. */
   conditions: Condition[];
   loc: Loc;
+  /** The file `loc` is in, when it isn't the component's own (Angular's `templateUrl`): its path from the project's root. */
+  file?: string;
   children: JsxNode[];
   /**
    * A placeholder, not an element: where the component renders one of its own props (`{header}`,
@@ -426,6 +428,8 @@ export interface EdgeCall {
   col?: number;
   /** The arguments that are URLs, constants filled in (`""` for the others): the call tree fills the callee's URL parameters in with them. */
   args?: string[];
+  /** The file the call is in, when it isn't the caller's own (a template's): its node. */
+  file?: NodeId;
   /** Made in an event handler (see Edge.event). */
   event?: true;
 }

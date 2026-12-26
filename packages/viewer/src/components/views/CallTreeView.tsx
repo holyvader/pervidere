@@ -309,17 +309,24 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const rendered = rootNode.kind === "component" ? [...new Set((index.in.get(rootNode.id) ?? []).filter((e) => e.kind === "renders" && snapshot.nodes[e.from] && snapshot.nodes[e.from]!.kind !== "module").map((e) => e.from))] : [];
   const byRender = !called.length && rendered.length > 0;
   // a renderer's line: where its JSX writes this component (its render tree)
-  const rendersAt = (from: string): number | undefined => {
-    let line: number | undefined;
-    const walk = (t: { targetId?: string; loc: { line: number }; children: unknown[] }[]) => {
+  const rendersAt = (from: string): { from: string; line: number } | undefined => {
+    let at: { from: string; line: number } | undefined;
+    const walk = (t: { targetId?: string; file?: string; loc: { line: number }; children: unknown[] }[]) => {
       for (const j of t) {
-        if (line) return;
-        if (j.targetId === rootNode.id) line = j.loc.line;
+        if (at) return;
+        // (written in a template file: that file's line)
+        if (j.targetId === rootNode.id) at = { from: j.file && snapshot.nodes[j.file] ? j.file : from, line: j.loc.line };
         else walk(j.children as typeof t);
       }
     };
     walk(snapshot.nodes[from]?.renderTree ?? []);
-    return line;
+    return at;
+  };
+  /** Where a caller calls it: the call's line, else where its JSX or template writes it. */
+  const calledAt = (from: string): { from: string; line?: number } => {
+    const e = (index.in.get(rootNode.id) ?? []).find((x) => x.from === from && x.line);
+    if (e) return { from: e.calls?.find((x) => x.line === e.line)?.file ?? from, line: e.line };
+    return (byRender ? rendersAt(from) : undefined) ?? { from };
   };
   const callers = byRender ? rendered : called;
   // a file has no callers of its own (its declarations each have theirs)
@@ -730,7 +737,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 {nameEl(c)}
                 <span className="pv-calls__dim">{snapshot.nodes[c]?.filePath.split("/").pop()}</span>
               </button>
-              {siteLink(c, (index.in.get(rootNode.id) ?? []).find((e) => e.from === c && e.line)?.line ?? (byRender ? rendersAt(c) : undefined))}
+              {((at) => siteLink(at.from, at.line))(calledAt(c))}
               {cc && cc.state !== "none" && <CovGlyph state={cc.state} />}
             </div>
             );

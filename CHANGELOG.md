@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.51
-- New: Express, Fastify, Hono and Koa: every endpoint with its calls and database fields
+- New: Express, Fastify, Hono and Koa: every endpoint with its calls and database fields (#193)
   Endpoints show with their whole path, their handler and the middlewares before it, across routers and files.
   A file's Call tree lists the endpoints it answers: pick one to see its calls and the fields it reads and writes, alone.
   CommonJS projects (require, module.exports) are linked too; a server has no Render tree and no Live preview.

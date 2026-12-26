@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.59
-- New: A request in the Call tree goes on into its backend in another repository
+- New: A request in the Call tree goes on into its backend in another repository (#201)
   Right-click a request and say which repository answers it. It then unfolds to the endpoint, its functions,
   the tables and fields it reads and writes. The list is kept in .pervidere/backends.json, in git with your project.
   The backend's code opens read-only in the same window; its copy on your disk is read, whatever its branch.

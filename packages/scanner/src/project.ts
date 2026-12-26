@@ -101,7 +101,7 @@ export async function discoverProject(
   if (isFile) {
     initialFiles = [abs];
   } else {
-    const include = opts.include?.length ? opts.include : ["**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"];
+    const include = opts.include?.length ? opts.include : ["**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,vue}"];
     const exclude = [...DEFAULT_EXCLUDE, ...(opts.exclude ?? [])].map((g) => new Bun.Glob(g));
     initialFiles = [];
     for (const pattern of include) {

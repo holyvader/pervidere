@@ -241,7 +241,7 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
     for (const role of ["page", "layout", "route"] as const) {
       for (const d of declsOf(s, index, r.files[role])) {
         const name = nameOf(d);
-        const entry = ROUTE_EXPORTS[name] ?? (role === "route" && HANDLERS.test(name) ? { side: "server" as const, when: "load" as const } : undefined);
+        const entry = ROUTE_EXPORTS[name] ?? (role === "route" && (HANDLERS.test(name) || d.exportNames?.includes("default")) ? { side: "server" as const, when: "load" as const } : undefined);
         if (entry && d.kind !== "component") visit(d, [routeStep, { id: d.id, via: "handler" }], entry.side, entry.when);
       }
     }

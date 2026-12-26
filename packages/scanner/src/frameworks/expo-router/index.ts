@@ -1,6 +1,5 @@
 import type { FileRole, NodeId, RouteInfo, SegmentKind } from "@pervidere/schema";
 import type { FileExtract } from "../../extract/types.ts";
-import { clientAppBoundaries } from "../boundary.ts";
 import { matchNavigations } from "../react-router/index.ts";
 import type { FrameworkAdapter, GraphContext } from "../types.ts";
 
@@ -17,10 +16,7 @@ export const expoRouterAdapter: FrameworkAdapter<{ declared: boolean }> = {
   detect: (p) => ({ declared: !!p.deps["expo-router"] }),
   listed: (f) => f.declared,
   label: (f) => (f.declared ? "expo" : undefined),
-  boundaries: (ctx) => {
-    const apps = appDirs(ctx.files);
-    clientAppBoundaries(ctx, (f) => API.test(f.absPath) && apps.some((a) => f.absPath.startsWith(`${a}/`)));
-  },
+  serverFile: (f, _, ctx) => API.test(f.absPath) && appDirs(ctx.files).some((a) => f.absPath.startsWith(`${a}/`)),
   graph: (ctx) => {
     const apps = appDirs(ctx.files);
     for (const dir of apps) addExpoRoutes(ctx, dir, apps.length > 1);

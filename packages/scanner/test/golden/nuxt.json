@@ -1,0 +1,1205 @@
+{
+ "schemaVersion": 4,
+ "entry": ".",
+ "framework": "nuxt",
+ "frameworks": [
+  {
+   "id": "vue",
+   "name": "Vue"
+  }
+ ],
+ "tables": [
+  {
+   "id": "prisma:User",
+   "name": "User",
+   "via": "prisma",
+   "file": "prisma/schema.prisma",
+   "line": 1,
+   "fields": [
+    {
+     "name": "id",
+     "type": "Int",
+     "line": 2
+    },
+    {
+     "name": "name",
+     "type": "String",
+     "line": 3
+    }
+   ]
+  }
+ ],
+ "options": {
+  "mergeSingleExport": false
+ },
+ "nodes": {
+  "app/app.vue": {
+   "id": "app/app.vue",
+   "kind": "module",
+   "name": "app.vue",
+   "filePath": "app/app.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "q6xs57fgtopb",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/app.vue#App": {
+   "id": "app/app.vue#App",
+   "kind": "component",
+   "name": "App",
+   "filePath": "app/app.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "q6xs57fgtopb",
+   "moduleId": "app/app.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "NuxtLayout",
+     "native": false,
+     "targetId": "app/layouts/default.vue#Default",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": [
+      {
+       "tag": "NuxtPage",
+       "native": false,
+       "targetId": "ext:vue-router",
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 23
+       },
+       "children": []
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/components/base/Button.vue": {
+   "id": "app/components/base/Button.vue",
+   "kind": "module",
+   "name": "Button.vue",
+   "filePath": "app/components/base/Button.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "14e0nn2108v19",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/components/base/Button.vue#Button": {
+   "id": "app/components/base/Button.vue#Button",
+   "kind": "component",
+   "name": "Button",
+   "filePath": "app/components/base/Button.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "14e0nn2108v19",
+   "moduleId": "app/components/base/Button.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "button",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": [
+      {
+       "tag": "slot",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 19
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/components/user/list/UserListItem.vue": {
+   "id": "app/components/user/list/UserListItem.vue",
+   "kind": "module",
+   "name": "UserListItem.vue",
+   "filePath": "app/components/user/list/UserListItem.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1548foqqlrxe0",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/components/user/list/UserListItem.vue#UserListItem": {
+   "id": "app/components/user/list/UserListItem.vue#UserListItem",
+   "kind": "component",
+   "name": "UserListItem",
+   "filePath": "app/components/user/list/UserListItem.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "1548foqqlrxe0",
+   "moduleId": "app/components/user/list/UserListItem.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "li",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/composables/useUsers.ts": {
+   "id": "app/composables/useUsers.ts",
+   "kind": "module",
+   "name": "useUsers.ts",
+   "filePath": "app/composables/useUsers.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "26gw9uhdicpgn",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/composables/useUsers.ts#useUsers": {
+   "id": "app/composables/useUsers.ts#useUsers",
+   "kind": "hook",
+   "name": "useUsers",
+   "filePath": "app/composables/useUsers.ts",
+   "loc": {
+    "line": 1,
+    "col": 14
+   },
+   "endLine": 1,
+   "hash": "30uex0mozof0h",
+   "moduleId": "app/composables/useUsers.ts",
+   "exported": true,
+   "exportNames": [
+    "useUsers"
+   ],
+   "signature": {
+    "params": [],
+    "returnHash": "2k1p546yyd7po"
+   },
+   "apiCalls": [
+    {
+     "via": "fetch",
+     "method": "GET",
+     "path": "/api/users",
+     "line": 1
+    }
+   ],
+   "hooksUsed": [
+    {
+     "hook": "useFetch",
+     "args": [
+      "\"/api/users\""
+     ],
+     "loc": {
+      "line": 1,
+      "col": 31
+     }
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/layouts/default.vue": {
+   "id": "app/layouts/default.vue",
+   "kind": "module",
+   "name": "default.vue",
+   "filePath": "app/layouts/default.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1vmyh02lditb8",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/layouts/default.vue#Default": {
+   "id": "app/layouts/default.vue#Default",
+   "kind": "component",
+   "name": "Default",
+   "filePath": "app/layouts/default.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "1vmyh02lditb8",
+   "moduleId": "app/layouts/default.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "main",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": [
+      {
+       "tag": "slot",
+       "native": true,
+       "props": [],
+       "conditions": [],
+       "loc": {
+        "line": 1,
+        "col": 17
+       },
+       "children": [],
+       "slot": "children"
+      }
+     ]
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/pages/[[lang]]/about.vue": {
+   "id": "app/pages/[[lang]]/about.vue",
+   "kind": "module",
+   "name": "about.vue",
+   "filePath": "app/pages/[[lang]]/about.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "whkz9qavnxa8",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/pages/[[lang]]/about.vue#About": {
+   "id": "app/pages/[[lang]]/about.vue#About",
+   "kind": "component",
+   "name": "About",
+   "filePath": "app/pages/[[lang]]/about.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "whkz9qavnxa8",
+   "moduleId": "app/pages/[[lang]]/about.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/pages/docs/[...slug].vue": {
+   "id": "app/pages/docs/[...slug].vue",
+   "kind": "module",
+   "name": "[...slug].vue",
+   "filePath": "app/pages/docs/[...slug].vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "whkz9qavnxa8",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/pages/docs/[...slug].vue#Slug": {
+   "id": "app/pages/docs/[...slug].vue#Slug",
+   "kind": "component",
+   "name": "Slug",
+   "filePath": "app/pages/docs/[...slug].vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "whkz9qavnxa8",
+   "moduleId": "app/pages/docs/[...slug].vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/pages/index.vue": {
+   "id": "app/pages/index.vue",
+   "kind": "module",
+   "name": "index.vue",
+   "filePath": "app/pages/index.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1q6aczadebuy0",
+   "lines": 4,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/pages/index.vue#Pages": {
+   "id": "app/pages/index.vue#Pages",
+   "kind": "component",
+   "name": "Pages",
+   "filePath": "app/pages/index.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 4,
+   "hash": "1q6aczadebuy0",
+   "moduleId": "app/pages/index.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "hooksUsed": [
+    {
+     "hook": "useUsers",
+     "targetId": "app/composables/useUsers.ts#useUsers",
+     "args": [],
+     "assignedTo": "{ data }",
+     "loc": {
+      "line": 2,
+      "col": 18
+     }
+    }
+   ],
+   "renderTree": [
+    {
+     "tag": "BaseButton",
+     "native": false,
+     "targetId": "app/components/base/Button.vue#Button",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 11
+     },
+     "children": []
+    },
+    {
+     "tag": "LazyUserListItem",
+     "native": false,
+     "targetId": "app/components/user/list/UserListItem.vue#UserListItem",
+     "props": [],
+     "conditions": [
+      {
+       "kind": "map",
+       "expr": "data",
+       "at": {
+        "line": 4,
+        "col": 68
+       }
+      }
+     ],
+     "loc": {
+      "line": 4,
+      "col": 50
+     },
+     "children": []
+    },
+    {
+     "tag": "NuxtLink",
+     "native": false,
+     "targetId": "ext:vue-router",
+     "props": [
+      {
+       "name": "to",
+       "value": "\"/users/1\""
+      }
+     ],
+     "conditions": [],
+     "loc": {
+      "line": 4,
+      "col": 88
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client",
+   "navigations": [
+    {
+     "via": "link",
+     "href": "/users/1",
+     "route": "route:/users/[id]"
+    }
+   ]
+  },
+  "app/pages/users.vue": {
+   "id": "app/pages/users.vue",
+   "kind": "module",
+   "name": "users.vue",
+   "filePath": "app/pages/users.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "2jjcu7b37ri7v",
+   "lines": 1,
+   "role": "layout",
+   "moduleType": "client"
+  },
+  "app/pages/users.vue#Users": {
+   "id": "app/pages/users.vue#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "app/pages/users.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "2jjcu7b37ri7v",
+   "moduleId": "app/pages/users.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "layout",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "NuxtPage",
+     "native": false,
+     "targetId": "ext:vue-router",
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/pages/users/[id].vue": {
+   "id": "app/pages/users/[id].vue",
+   "kind": "module",
+   "name": "[id].vue",
+   "filePath": "app/pages/users/[id].vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "whkz9qavnxa8",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/pages/users/[id].vue#Id": {
+   "id": "app/pages/users/[id].vue#Id",
+   "kind": "component",
+   "name": "Id",
+   "filePath": "app/pages/users/[id].vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "whkz9qavnxa8",
+   "moduleId": "app/pages/users/[id].vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/pages/users/index.vue": {
+   "id": "app/pages/users/index.vue",
+   "kind": "module",
+   "name": "index.vue",
+   "filePath": "app/pages/users/index.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "whkz9qavnxa8",
+   "lines": 1,
+   "role": "page",
+   "moduleType": "client"
+  },
+  "app/pages/users/index.vue#Users": {
+   "id": "app/pages/users/index.vue#Users",
+   "kind": "component",
+   "name": "Users",
+   "filePath": "app/pages/users/index.vue",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "endLine": 1,
+   "hash": "whkz9qavnxa8",
+   "moduleId": "app/pages/users/index.vue",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "role": "page",
+   "signature": {
+    "params": []
+   },
+   "renderTree": [
+    {
+     "tag": "p",
+     "native": true,
+     "props": [],
+     "conditions": [],
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "children": []
+    }
+   ],
+   "moduleType": "client"
+  },
+  "app/utils/money.ts": {
+   "id": "app/utils/money.ts",
+   "kind": "module",
+   "name": "money.ts",
+   "filePath": "app/utils/money.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "3ax81whlfo6fh",
+   "lines": 1,
+   "moduleType": "client"
+  },
+  "app/utils/money.ts#money": {
+   "id": "app/utils/money.ts#money",
+   "kind": "function",
+   "name": "money",
+   "filePath": "app/utils/money.ts",
+   "loc": {
+    "line": 1,
+    "col": 17
+   },
+   "endLine": 1,
+   "hash": "20pp736xv4fo",
+   "moduleId": "app/utils/money.ts",
+   "exported": true,
+   "exportNames": [
+    "money"
+   ],
+   "signature": {
+    "params": [
+     {
+      "name": "n",
+      "type": "number",
+      "written": "number",
+      "optional": false
+     }
+    ],
+    "returnHash": "3guni3p15h6wo"
+   },
+   "moduleType": "client"
+  },
+  "ext:@prisma/client": {
+   "id": "ext:@prisma/client",
+   "kind": "external",
+   "name": "@prisma/client",
+   "filePath": "@prisma/client"
+  },
+  "ext:vue-router": {
+   "id": "ext:vue-router",
+   "kind": "external",
+   "name": "vue-router",
+   "filePath": "vue-router"
+  },
+  "route:/[[lang]]/about": {
+   "id": "route:/[[lang]]/about",
+   "kind": "route",
+   "name": "/[lang]?/about",
+   "filePath": "app/pages/[[lang]]/about.vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/[lang]?/about",
+    "segment": "about",
+    "segmentKind": "static",
+    "params": [
+     "lang"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/pages/[[lang]]/about.vue"
+    }
+   }
+  },
+  "route:/api/users/[id].delete": {
+   "id": "route:/api/users/[id].delete",
+   "kind": "route",
+   "name": "/api/users/[id]",
+   "filePath": "server/api/users/[id].delete.ts",
+   "route": {
+    "router": "nuxt",
+    "url": "/api/users/[id]",
+    "segment": "[id]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "api",
+    "files": {
+     "route": "server/api/users/[id].delete.ts"
+    },
+    "methods": [
+     "DELETE"
+    ]
+   }
+  },
+  "route:/api/users/index.get": {
+   "id": "route:/api/users/index.get",
+   "kind": "route",
+   "name": "/api/users",
+   "filePath": "server/api/users/index.get.ts",
+   "route": {
+    "router": "nuxt",
+    "url": "/api/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "api",
+    "files": {
+     "route": "server/api/users/index.get.ts"
+    },
+    "methods": [
+     "GET"
+    ]
+   }
+  },
+  "route:/docs/[...slug]": {
+   "id": "route:/docs/[...slug]",
+   "kind": "route",
+   "name": "/docs/[...slug]",
+   "filePath": "app/pages/docs/[...slug].vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/docs/[...slug]",
+    "segment": "[...slug]",
+    "segmentKind": "catchAll",
+    "params": [
+     "slug"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/pages/docs/[...slug].vue"
+    }
+   }
+  },
+  "route:/index": {
+   "id": "route:/index",
+   "kind": "route",
+   "name": "/",
+   "filePath": "app/pages/index.vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/pages/index.vue"
+    }
+   }
+  },
+  "route:/users": {
+   "id": "route:/users",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "app/pages/users.vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/users",
+    "segment": "users",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "segment",
+    "files": {
+     "layout": "app/pages/users.vue"
+    }
+   }
+  },
+  "route:/users/[id]": {
+   "id": "route:/users/[id]",
+   "kind": "route",
+   "name": "/users/[id]",
+   "filePath": "app/pages/users/[id].vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/users/[id]",
+    "segment": "[id]",
+    "segmentKind": "dynamic",
+    "params": [
+     "id"
+    ],
+    "kind": "page",
+    "files": {
+     "page": "app/pages/users/[id].vue"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "route:/users/index": {
+   "id": "route:/users/index",
+   "kind": "route",
+   "name": "/users",
+   "filePath": "app/pages/users/index.vue",
+   "route": {
+    "router": "nuxt",
+    "url": "/users",
+    "segment": "",
+    "segmentKind": "static",
+    "params": [],
+    "kind": "page",
+    "files": {
+     "page": "app/pages/users/index.vue"
+    },
+    "parent": "route:/users"
+   }
+  },
+  "server/api/users/[id].delete.ts": {
+   "id": "server/api/users/[id].delete.ts",
+   "kind": "module",
+   "name": "[id].delete.ts",
+   "filePath": "server/api/users/[id].delete.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "350kp1xmgdrhs",
+   "lines": 1,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "server/api/users/[id].delete.ts#default": {
+   "id": "server/api/users/[id].delete.ts#default",
+   "kind": "function",
+   "name": "[id].delete (default)",
+   "filePath": "server/api/users/[id].delete.ts",
+   "loc": {
+    "line": 1,
+    "col": 35
+   },
+   "endLine": 1,
+   "hash": "3mryh61loq0vv",
+   "moduleId": "server/api/users/[id].delete.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "role": "route",
+   "signature": {
+    "params": [
+     {
+      "name": "event",
+      "optional": false
+     }
+    ],
+    "returnHash": "1xub9y1q6zqh9"
+   },
+   "moduleType": "server"
+  },
+  "server/api/users/index.get.ts": {
+   "id": "server/api/users/index.get.ts",
+   "kind": "module",
+   "name": "index.get.ts",
+   "filePath": "server/api/users/index.get.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "g5tttlzpyjtb",
+   "lines": 2,
+   "role": "route",
+   "moduleType": "server"
+  },
+  "server/api/users/index.get.ts#default": {
+   "id": "server/api/users/index.get.ts#default",
+   "kind": "function",
+   "name": "index.get (default)",
+   "filePath": "server/api/users/index.get.ts",
+   "loc": {
+    "line": 2,
+    "col": 35
+   },
+   "endLine": 2,
+   "hash": "2o3mv4zw0a0xs",
+   "moduleId": "server/api/users/index.get.ts",
+   "exported": true,
+   "exportNames": [
+    "default"
+   ],
+   "isAsync": true,
+   "role": "route",
+   "signature": {
+    "params": [],
+    "returnHash": "2ourtlxqkyzci"
+   },
+   "moduleType": "server",
+   "dbCalls": [
+    {
+     "via": "prisma",
+     "op": "findMany",
+     "table": "prisma:User",
+     "name": "user",
+     "line": 2,
+     "col": 47,
+     "reads": [
+      {
+       "table": "prisma:User",
+       "fields": [
+        "id"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "server/db.ts": {
+   "id": "server/db.ts",
+   "kind": "module",
+   "name": "db.ts",
+   "filePath": "server/db.ts",
+   "loc": {
+    "line": 1,
+    "col": 1
+   },
+   "hash": "1jhc6eh3uhvgb",
+   "lines": 2,
+   "moduleType": "server"
+  }
+ },
+ "edges": [
+  {
+   "from": "app/app.vue",
+   "to": "app/app.vue#App",
+   "kind": "declares"
+  },
+  {
+   "from": "app/components/base/Button.vue",
+   "to": "app/components/base/Button.vue#Button",
+   "kind": "declares"
+  },
+  {
+   "from": "app/components/user/list/UserListItem.vue",
+   "to": "app/components/user/list/UserListItem.vue#UserListItem",
+   "kind": "declares"
+  },
+  {
+   "from": "app/composables/useUsers.ts",
+   "to": "app/composables/useUsers.ts#useUsers",
+   "kind": "declares"
+  },
+  {
+   "from": "app/layouts/default.vue",
+   "to": "app/layouts/default.vue#Default",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/[[lang]]/about.vue",
+   "to": "app/pages/[[lang]]/about.vue#About",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/docs/[...slug].vue",
+   "to": "app/pages/docs/[...slug].vue#Slug",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/index.vue",
+   "to": "app/pages/index.vue#Pages",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "app/composables/useUsers.ts#useUsers",
+   "kind": "usesHook",
+   "specifiers": [
+    "useUsers"
+   ],
+   "line": 2,
+   "col": 18
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "app/utils/money.ts#money",
+   "kind": "invokes",
+   "line": 4,
+   "col": 26
+  },
+  {
+   "from": "app/pages/users.vue",
+   "to": "app/pages/users.vue#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/users/[id].vue",
+   "to": "app/pages/users/[id].vue#Id",
+   "kind": "declares"
+  },
+  {
+   "from": "app/pages/users/index.vue",
+   "to": "app/pages/users/index.vue#Users",
+   "kind": "declares"
+  },
+  {
+   "from": "app/utils/money.ts",
+   "to": "app/utils/money.ts#money",
+   "kind": "declares"
+  },
+  {
+   "from": "server/api/users/[id].delete.ts",
+   "to": "server/api/users/[id].delete.ts#default",
+   "kind": "declares"
+  },
+  {
+   "from": "server/api/users/index.get.ts",
+   "to": "server/db.ts",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "prisma"
+   ]
+  },
+  {
+   "from": "server/api/users/index.get.ts",
+   "to": "server/api/users/index.get.ts#default",
+   "kind": "declares"
+  },
+  {
+   "from": "server/db.ts",
+   "to": "ext:@prisma/client",
+   "kind": "imports",
+   "importType": "static",
+   "specifiers": [
+    "PrismaClient"
+   ]
+  },
+  {
+   "from": "app/app.vue#App",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "NuxtLayout",
+    "NuxtPage"
+   ],
+   "variants": [
+    [],
+    []
+   ]
+  },
+  {
+   "from": "app/app.vue#App",
+   "to": "app/layouts/default.vue#Default",
+   "kind": "renders"
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "app/components/base/Button.vue#Button",
+   "kind": "renders"
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "app/components/user/list/UserListItem.vue#UserListItem",
+   "kind": "renders",
+   "conditions": [
+    {
+     "kind": "map",
+     "expr": "data"
+    }
+   ]
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "NuxtLink"
+   ]
+  },
+  {
+   "from": "app/pages/users.vue#Users",
+   "to": "ext:vue-router",
+   "kind": "renders",
+   "specifiers": [
+    "NuxtPage"
+   ]
+  },
+  {
+   "from": "route:/[[lang]]/about",
+   "to": "app/pages/[[lang]]/about.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/docs/[...slug]",
+   "to": "app/pages/docs/[...slug].vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/index",
+   "to": "app/pages/index.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "app/pages/users.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/[id]",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/[id]",
+   "to": "app/pages/users/[id].vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/users",
+   "to": "route:/users/index",
+   "kind": "routeChild"
+  },
+  {
+   "from": "route:/users/index",
+   "to": "app/pages/users/index.vue",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/users/[id].delete",
+   "to": "server/api/users/[id].delete.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "route:/api/users/index.get",
+   "to": "server/api/users/index.get.ts",
+   "kind": "routeFile"
+  },
+  {
+   "from": "app/pages/index.vue#Pages",
+   "to": "route:/users/[id]",
+   "kind": "navigates",
+   "href": "/users/1",
+   "via": "link"
+  }
+ ]
+}

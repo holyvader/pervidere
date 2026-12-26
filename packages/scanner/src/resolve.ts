@@ -5,7 +5,7 @@ import { ResolverFactory } from "oxc-resolver";
 import type { Resolved } from "./extract/types.ts";
 
 export { SOURCE_EXT } from "./extract/sources.ts";
-import { SOURCE_EXT } from "./extract/sources.ts";
+import { COMPONENT_EXT, SOURCE_EXT } from "./extract/sources.ts";
 const BUILTINS = new Set(builtinModules);
 
 /** Package name of a bare specifier: `@scope/pkg/sub` → `@scope/pkg`, `next/link` → `next/link` is kept whole. */
@@ -186,7 +186,7 @@ export function createResolver(tsconfig?: string) {
       const r = factory.resolveFileSync(fromFile, specifier);
       if (r.path) {
         if (r.path.includes("/node_modules/")) res = { kind: "external", specifier };
-        else res = SOURCE_EXT.test(r.path) && !r.path.endsWith(".d.ts") ? { kind: "local", path: r.path } : { kind: "asset", path: r.path };
+        else res = (SOURCE_EXT.test(r.path) || COMPONENT_EXT.test(r.path)) && !r.path.endsWith(".d.ts") ? { kind: "local", path: r.path } : { kind: "asset", path: r.path };
       } else if (!isBare(specifier)) {
         res = { kind: "missing", path: resolvePath(dir, specifier), specifier };
       } else {

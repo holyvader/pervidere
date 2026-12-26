@@ -1,11 +1,13 @@
 import type { Framework, FileRole, FrameworkInfo, Snapshot } from "@pervidere/schema";
 import { angularAdapter } from "./angular/index.ts";
 import { codeRouterAdapter, wouterAdapter } from "./code-routes/index.ts";
+import { clientAppBoundaries } from "./boundary.ts";
 import { databaseAdapter } from "./database/index.ts";
 import { expoRouterAdapter } from "./expo-router/index.ts";
 import { nextAdapter } from "./next/index.ts";
 import { reactAdapter } from "./react/index.ts";
 import { reactRouterAdapter } from "./react-router/index.ts";
+import { vueAdapter } from "./vue/index.ts";
 import { tanstackRouterAdapter } from "./tanstack-router/index.ts";
 import type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext, ProjectProbe } from "./types.ts";
 
@@ -15,7 +17,7 @@ export type { DetectedFramework, FrameworkAdapter, GraphContext, ProjectContext,
  * The adapters the scanner knows, in order of precedence: for what only one may decide (the label,
  * a file's role, the boundaries) the first active one that has it wins; graph passes run in this order.
  */
-export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, codeRouterAdapter as unknown as FrameworkAdapter, wouterAdapter as unknown as FrameworkAdapter, expoRouterAdapter as unknown as FrameworkAdapter, angularAdapter as unknown as FrameworkAdapter, databaseAdapter as unknown as FrameworkAdapter, reactAdapter as unknown as FrameworkAdapter];
+export const ADAPTERS: FrameworkAdapter[] = [nextAdapter as unknown as FrameworkAdapter, reactRouterAdapter as unknown as FrameworkAdapter, tanstackRouterAdapter as unknown as FrameworkAdapter, codeRouterAdapter as unknown as FrameworkAdapter, wouterAdapter as unknown as FrameworkAdapter, expoRouterAdapter as unknown as FrameworkAdapter, angularAdapter as unknown as FrameworkAdapter, vueAdapter as unknown as FrameworkAdapter, databaseAdapter as unknown as FrameworkAdapter, reactAdapter as unknown as FrameworkAdapter];
 
 const byId = new Map(ADAPTERS.map((a) => [a.id, a]));
 
@@ -74,6 +76,8 @@ export function roleOf(absPath: string, project: ProjectContext): FileRole | und
 export function runGraphPasses(ctx: GraphContext) {
   const active = activeAdapters(ctx.project);
   const b = active.find(({ adapter }) => adapter.boundaries);
-  b?.adapter.boundaries!(ctx, b.features);
+  // no framework that says otherwise: an app in the browser, but for the files any adapter knows as the server's
+  if (b) b.adapter.boundaries!(ctx, b.features);
+  else clientAppBoundaries(ctx, (f) => active.some(({ adapter, features }) => adapter.serverFile?.(f, features, ctx)));
   for (const { adapter, features } of active) adapter.graph?.(ctx, features);
 }

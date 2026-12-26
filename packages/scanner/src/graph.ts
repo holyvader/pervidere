@@ -114,6 +114,8 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     return id;
   };
 
+  const autoImports = new Map(activeAdapters(info).flatMap(({ adapter, features }) => [...(adapter.autoImports?.(files, features) ?? [])]));
+
   // ---- symbol resolution --------------------------------------------------------------------
   const exportMemo = new Map<string, NodeId | undefined>();
 
@@ -215,7 +217,11 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     const ix = indexOf(f);
     if (ix.decls.has(local)) return { id: declId(f.absPath, local) };
     const imp = ix.imports.get(local) ?? (types ? ix.typeImports.get(local) : undefined);
-    if (!imp) return undefined;
+    if (!imp) {
+      const auto = autoImports.get(local);
+      const id = auto && auto.path !== f.absPath && depth < 5 ? resolveExport(auto.path, auto.name, depth + 1) : undefined;
+      return id ? { id, importedName: auto!.name } : undefined;
+    }
     if (imp.imported === "*" && imp.resolved.kind === "local") return { id: moduleId(imp.resolved.path), nsPath: imp.resolved.path };
     const id = resolveTarget(imp.resolved, imp.imported, depth);
     return id ? { id, importedName: imp.imported } : undefined;
@@ -448,7 +454,8 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
           continue;
         }
         // through an instance (`repo.find()`): only a class's method counts (an interface's isn't code)
-        if (c.via && target && target.kind !== "function" && target.kind !== "external") continue;
+        // (a store's hook has its actions as methods)
+        if (c.via && target && target.kind !== "function" && target.kind !== "external" && !(target.kind === "hook" && target.functions?.some((fn) => fn.name === c.member && fn.endLine))) continue;
         if (t && target?.kind === "external") {
           const imported = t.importedName === "default" ? c.local : t.importedName;
           const name = c.via ? `${imported ?? c.local}.${c.member}` : (imported ?? (c.member ? `${c.local}.${c.member}` : c.local));

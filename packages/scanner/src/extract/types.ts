@@ -204,7 +204,7 @@ export interface FileExtract {
   /** Routes written in code (`createBrowserRouter([…])`, `<Routes>`, `useRoutes()`, wouter's `<Route>`): see CodeRoute. */
   codeRoutes?: {
     /** Where a router is handed its routes. `in`: the declaration whose JSX or hook holds them (`<Routes>` in App; "": the file's own code); none: a router object. */
-    used: { router: "react-router" | "wouter" | "angular"; in?: string; routes: CodeRouteItem[] }[];
+    used: { router: "react-router" | "wouter" | "angular" | "vue-router"; in?: string; routes: CodeRouteItem[] }[];
     /** Module-level constants that look like lists of routes, by name (`default`: the default export): used only where a router names them. */
     lists?: Record<string, CodeRouteItem[]>;
   };
@@ -308,6 +308,8 @@ export interface CodeRoute {
   /** Angular: `loadChildren`: a file of routes, or a module that has some. */
   below?: { specifier: string; name?: string };
   redirect?: string;
+  /** Vue Router: its name, which links may use (`name:user`). */
+  name?: string;
   /** Angular: what decides whether it opens (`canActivate`…), and what it loads first (`resolve`). */
   guards?: CodeRef[];
   resolvers?: CodeRef[];

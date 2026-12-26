@@ -5,6 +5,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { less } from "@codemirror/lang-less";
 import { markdown } from "@codemirror/lang-markdown";
+import { vue } from "@codemirror/lang-vue";
 import { xml } from "@codemirror/lang-xml";
 import { sass } from "@codemirror/lang-sass";
 import { HighlightStyle, type LanguageSupport } from "@codemirror/language";
@@ -107,6 +108,7 @@ export function language(file: string): LanguageSupport | Extension {
   if (ext === "md" || ext === "mdx" || ext === "markdown") return markdown();
   if (ext === "svg") return xml();
   // (a template's bindings and blocks are Angular's; a plain page reads the same)
+  if (ext === "vue") return vue();
   if (ext === "html" || ext === "htm") return angular({ base: html() });
   return pluginLanguageFor(file)?.support ?? [];
 }

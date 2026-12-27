@@ -39,14 +39,15 @@ import { folderContents, folderExpansion, folderPath, foldersAbove, parentFolder
 import { isFiltered } from "../graph/packages.ts";
 import { downKinds, EDGE_GROUP_OF, EDGE_GROUPS, hasUndrawn, INVOKES, reachable, type EdgeKinds } from "../graph/relations.ts";
 import { hasCode } from "../lib/nodeDiff.ts";
-import { routesEntry } from "./treeMenu.tsx";
 import { fileOf } from "../lib/diff.ts";
 import { nodeIcon } from "../lib/kinds.tsx";
 import { displayName } from "../lib/displayName.ts";
 import { relationFilterOf, useExplorer } from "../store.ts";
 import { keyHint } from "../lib/keymap.ts";
-import { askClaude, copySubmenu, elementMenu, groups, later } from "./menus/elementMenu.tsx";
+import { askClaude, copySubmenu, elementMenu } from "./menus/elementMenu.tsx";
 import { keyOf } from "../lib/fileViewMenus.ts";
+import { groups, later } from "./menus/menuParts.ts";
+import { routesEntry } from "./routesMenu.tsx";
 
 /** Each relation, read both ways: what the node points at, and what points at it. */
 const RELATIONS: { kinds: EdgeKind[]; out: string; in: string }[] = [

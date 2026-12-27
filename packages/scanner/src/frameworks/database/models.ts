@@ -1,7 +1,7 @@
 import type { DbArg, FileExtract, RawEntity, RawModelCall } from "../../extract/types.ts";
 import { isFunction, memberName, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
 import { MODEL_OP, mongooseCall, sequelizeCall } from "./activeModels.ts";
-import { argOf } from "./extract.ts";
+import { argOf } from "./args.ts";
 
 /**
  * Databases through classes: TypeORM's entities and repositories (MikroORM's are alike).

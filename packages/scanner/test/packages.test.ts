@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PackageFolder, PackagesInfo } from "@pervidere/schema";
-import { gitBranchRequest } from "../src/gitBranch.ts";
+import { gitBranchRequest } from "../src/gitBranchRoutes.ts";
 import { coveredBy, outdatedPackages, yamlMaps } from "../src/packages.ts";
 
 /* Installed against asked for, on folders written by hand in each manager's format (none is run). */

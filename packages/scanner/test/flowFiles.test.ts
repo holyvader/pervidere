@@ -7,8 +7,10 @@ import type { FlowFileHit, FlowFileRule } from "@pervidere/schema";
 import { type AgentEvent, agentRunning, parseAgentRequest, runAgent, threadRunning } from "../src/agent.ts";
 import { loopVersion, parseLoop } from "../src/agentLoops.ts";
 import { fileAction, saveFile } from "../src/codeNav.ts";
-import { flowFilesRequest, measureText, parseRules, placeRe, previewRule, rangeHits, takeMark, turnHits } from "../src/flowFiles.ts";
-import { createThread, finishThread, type ThreadsCtx } from "../src/threads.ts";
+import { parseRules } from "../src/flowFileRules.ts";
+import { flowFilesRequest, measureText, placeRe, previewRule, rangeHits, takeMark, turnHits } from "../src/flowFiles.ts";
+import { createThread, type ThreadsCtx } from "../src/threads.ts";
+import { finishThread } from "../src/threadsFinish.ts";
 
 /* A flow's events about files: what an assistant's turn, a commit or a push did (src/flowFiles.ts). */
 

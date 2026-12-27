@@ -1,7 +1,7 @@
 import { isAppBranch } from "@pervidere/schema/legacy";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconBranch, IconCopy, IconHistory, IconPreview, IconRescan } from "@pervidere/design-system/icons";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

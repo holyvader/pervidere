@@ -3,7 +3,7 @@ import { IconAgent, IconBranch, IconComment, IconCopy, IconDiff, IconFilter, Ico
 import type { HostRequestCheck, HostRequestComment, HostRequestFile, HostRequestRow } from "@pervidere/schema";
 import { checkoutTarget, MR_FILTERS, type MrFilter, mrMark, mrNoun, pickRequest, setMrFilter, useMergeRequests } from "../../lib/mergeRequests.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout, selectionGroup } from "../menus/textMenu.tsx";
 import { askReview, checkOut, openMr, openMrFile, refreshMrs } from "./mrActions.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";

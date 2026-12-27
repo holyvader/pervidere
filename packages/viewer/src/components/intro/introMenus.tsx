@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconCheck, IconClose, IconList, IconMinus, IconOpen, IconPlay, IconSkip, IconTour } from "@pervidere/design-system/icons";
 import { answerOffer, closeIntro, endIntro, foldIntro, goStep, markStep, nextStep, showEnd, showMe, showSteps, skipStep, startOver, toggleIntro, unskipStep } from "../../lib/intro.ts";
 import type { CardNow, IntroStep, StepState } from "../../lib/introSteps.ts";
-import { groups, I, later } from "../menus/elementMenu.tsx";
+import { groups, I, later } from "../menus/menuParts.ts";
 
 /* The tour's right-click menus, in the house order: navigate · own actions · closing last. */
 

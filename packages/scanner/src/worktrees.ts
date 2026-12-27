@@ -3,8 +3,9 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { PackageLabel, WorktreeInfo, WorktreeList, WorktreeRepo } from "@pervidere/schema";
 import { isAppBranch, isStepBranch } from "@pervidere/schema/legacy";
 import { pluginBranchError } from "@pervidere/schema/plugins";
+import { type Answer, err, isAnswer } from "./answer.ts";
 import { git, gitPath, GIT_MISSING, repoOf, resolveRef } from "./git.ts";
-import { branchIssueOf, err, isAnswer, linkIssue, operationIn, readBranchIssues, repoFor, unsetIssue, type Answer } from "./gitBranch.ts";
+import { branchIssueOf, linkIssue, operationIn, readBranchIssues, repoFor, unsetIssue } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree, resolveThread, slugOf, type ThreadsCtx } from "./threads.ts";
 

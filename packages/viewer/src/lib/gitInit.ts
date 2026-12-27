@@ -3,8 +3,8 @@ import { gitInit } from "./api.ts";
 import { isComparison } from "./diff.ts";
 import { refresh as refreshGitLog, useGitLog } from "./gitLog.ts";
 import { refreshGitStatus, useGitStatus } from "./gitStatus.ts";
-import { usePluginUi } from "./pluginBridge.ts";
 import { useExplorer } from "../store.ts";
+import { usePluginUi } from "./pluginUi.ts";
 
 /*
  * Whether the open project is in a git repository, and Initialize Git Repository (owner feedback

@@ -1,12 +1,13 @@
 import { ContextMenu } from "@pervidere/design-system";
 import { IconChevronRight, IconCopy, IconExternal, IconRoute } from "@pervidere/design-system/icons";
 import { openLocalPage } from "../../lib/openPage.ts";
-import { copyText, groups, showInSubmenu } from "../menus/elementMenu.tsx";
+import { showInSubmenu } from "../menus/elementMenu.tsx";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import type { Snapshot } from "@pervidere/schema";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CHANGE_LETTER, changeOf } from "../../lib/diff.ts";
 import { type Crumb, type RouteContext, type RouteParam, resolveRoute } from "../../lib/preview.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { HiddenParams } from "./HiddenParams.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 

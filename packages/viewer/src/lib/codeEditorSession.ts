@@ -1,10 +1,11 @@
 import { historyField, redo } from "@codemirror/commands";
 import { readDraft, serialize } from "./editorDrafts.ts";
+import { type FileBase, type FileState, session } from "./editorSession.ts";
 import { currentKeymap } from "./keymap.ts";
 import { codeUi } from "./codeUi.ts";
 import { completionStatus } from "@codemirror/autocomplete";
 import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
-import { Compartment, type EditorState, type StateEffect, type Text, Transaction } from "@codemirror/state";
+import { Compartment, type EditorState, type StateEffect, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
 import { hasCodeLanguage, isStyleFile } from "./codeFiles.ts";
@@ -45,41 +46,10 @@ import { formatWarnings } from "./warnings.ts";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-/*
- * Each open file's editor state (its text, undo history, folds, selection), kept while its tab is
- * open: switching tabs is instant and keeps unsaved changes. `base`: the disk's text it was read
- * with — unsaved while the text differs from it; ⌘S checks the disk still has it.
- */
-export interface FileState {
-  root: string;
-  file: string;
-  /** The file's key (`keyOf`), the same in both groups. */
-  key: string;
-  side: GroupSide;
-  state: EditorState;
-  scroll?: StateEffect<unknown>;
-}
-/** The disk's text a file was read with, shared by both groups' states of it. */
-export interface FileBase {
-  base: string;
-  baseDoc: Text;
-  saving?: Promise<boolean>;
-}
 export const keyOf = (root: string, sha: string, file: string) => `${root}|${sha}|${file}`;
 /** A group's state of a file (split editor: the same file can be open in both, its text kept in step). */
 export const stateKey = (side: GroupSide, key: string) => `${side}|${key}`;
 
-/**
- * The open files' states (by group); their disk texts; the editor of each group and which one is
- * focused (the one ⌘S and ⌘F act on); the code's context menu.
- */
-export const session: {
-  files: Map<string, FileState>;
-  bases: Map<string, FileBase>;
-  /** Each group's editor: the state on screen (`stateKey`), its context menu. */
-  views: Map<EditorView, { side: GroupSide; skey?: string; menu: (at: { x: number; y: number }, pos: CodePos) => void; /** A change bar pressed (the quick diff): true when it's handled. */ changeBar?: (line: number, at: { x: number; y: number }, menu: boolean) => boolean }>;
-  current?: { view: EditorView; key: string };
-} = { files: new Map(), bases: new Map(), views: new Map() };
 const files = session.files;
 export const sharedHistory = new Compartment();
 const forKey = (key: string) => {

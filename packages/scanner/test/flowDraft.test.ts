@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fakeFlow, FLOW_FENCE, flowDraftRequest, flowPrompt, flowRule } from "../src/flowDraft.ts";
+import { fakeFlow, FLOW_FENCE } from "../src/fakeFlow.ts";
+import { flowDraftRequest, flowPrompt, flowRule } from "../src/flowDraft.ts";
 
 const empty = { version: 1 as const, name: "nightly", max: 5, layout: "LR" as const, start: "", nodes: [], edges: [] };
 const full = { ...empty, version: 7 as const, start: "a", nodes: [{ id: "a", kind: "agent" as const, label: "A", agent: "", instructions: "x", x: 12345, y: 0 }] };

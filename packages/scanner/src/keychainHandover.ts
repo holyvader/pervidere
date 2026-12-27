@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type BunSecretsApi, KEYCHAIN_SERVICE, type SecretStore } from "./keychain.ts";
+import { type BunSecretsApi, KEYCHAIN_SERVICE, type SecretStore } from "./keychainStore.ts";
 
 /*
  * Keeping the macOS Keychain quiet across app updates. The app is signed ad hoc, so to macOS every

@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitCommitRequests, gitLogRequest, refreshTools } from "../src/gitApi.ts";
+import { gitCommitRequests, gitLogRequest, refreshTools } from "../src/gitRoutes.ts";
 import { ghState, glabState, hostProjectPath } from "../src/hostCli.ts";
 import { makeGitFixture } from "./gitFixture.ts";
 

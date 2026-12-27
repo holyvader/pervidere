@@ -34,8 +34,8 @@ import { debugRunLine, fileView, findNode, packageOfFile, type StatusFilter } fr
 import { showCode, showEditor, useExplorer } from "../../store.ts";
 import { rowFor, useCoverage } from "../../lib/coverage.ts";
 import { lensToggleItem } from "../coverage/coverageMenus.tsx";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout, selectionGroup } from "../menus/textMenu.tsx";
 
 /*

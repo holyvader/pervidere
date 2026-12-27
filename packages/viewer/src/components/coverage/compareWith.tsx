@@ -3,7 +3,7 @@ import { IconCoverage } from "@pervidere/design-system/icons";
 import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import { ago, gitLabel } from "../../lib/coverage.ts";
 import { baselines, chooseRunToCompare, compareShownWith } from "../../lib/coverageCompareOpen.ts";
-import { I, later } from "../menus/elementMenu.tsx";
+import { I, later } from "../menus/menuParts.ts";
 
 /*
  * Compare with ▸ (F18), the way in that the Coverage bar, the status item and the Coverage tab share.

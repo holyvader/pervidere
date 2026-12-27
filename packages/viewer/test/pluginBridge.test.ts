@@ -18,13 +18,14 @@ g.localStorage = {
 
 const { bridgeIo, branchIssue, issueUrl, openTicket, pickFilter, restoredFilters, startBridge, v2Ctx, viewKeyOf } = await import("../src/lib/pluginBridge.ts");
 const { consentHosts } = await import("../src/lib/pluginRules.ts");
-const { usePlugins } = await import("../src/lib/plugins.ts");
+await import("../src/lib/plugins.ts");
+const { usePlugins } = await import("../src/lib/pluginsStore.ts");
 const { docKey, usePluginViews } = await import("../src/lib/pluginViews.ts");
 const { useAgent } = await import("../src/lib/agent.ts");
 const { useThreads } = await import("../src/lib/threads.ts");
 const { readSetting } = await import("../src/lib/settings.ts");
 const { useExplorer } = await import("../src/store.ts");
-const usePluginUiMod = await import("../src/lib/pluginBridge.ts");
+const usePluginUiMod = { ...(await import("../src/lib/pluginBridge.ts")), ...(await import("../src/lib/pluginUi.ts")) };
 const { LIMITS } = await import("../src/lib/pluginHost.ts");
 
 const manifest = (id: string, links: string[]): PluginManifest =>

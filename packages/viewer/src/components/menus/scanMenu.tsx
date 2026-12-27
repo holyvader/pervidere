@@ -2,8 +2,8 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconClose, IconCopy, IconRescan } from "@pervidere/design-system/icons";
 import { scanOutcome, scanTitle } from "../../lib/scanProgress.ts";
 import type { ScanState } from "../../store.ts";
-import { copyText, groups, I } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
+import { copyText, groups, I } from "./menuParts.ts";
 import { askClaudeAbout } from "./textMenu.tsx";
 
 export interface ScanMenuActions {

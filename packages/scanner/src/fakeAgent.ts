@@ -435,7 +435,7 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
     } else if (d.name === "say") {
       yield text((last = d.args.join(" ")));
     } else if (d.name === "flow") {
-      const { fakeFlow, flowBlock } = await import("./flowDraft.ts");
+      const { fakeFlow, flowBlock } = await import("./fakeFlow.ts");
       yield text((last = `I drew the flow.\n\n${d.args[1] === "broken" ? flowBlock({ name: d.args[0], nodes: "none" }) : flowBlock(fakeFlow(d.args[0] ?? "drawn"))}`));
     } else if (d.name === "echo") {
       yield text((last = echoPrompt(prompt)));

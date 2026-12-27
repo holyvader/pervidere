@@ -45,6 +45,7 @@ import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
 import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersion, writeAi } from "../../lib/aiSettings.ts";
 import { screenKey } from "../../lib/threads.ts";
 import { EDITOR_LANGUAGES, resetEditorThemes, setEditorDefaultTheme, setEditorLanguageTheme, useEditorThemes } from "../../lib/editorThemes.ts";
+import { copyText } from "../menus/menuParts.ts";
 import { EditorPreview, TokenCustomizer } from "./EditorColours.tsx";
 import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/editorThemeOptions.ts";
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
@@ -60,7 +61,6 @@ import { canWelcome, canWhatsNew, openWhatsNew, setWelcomeOpens, showWelcome, us
 import { updatesSettingEntries } from "../updates/updatesMenus.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CLONE_PARENT_KEY, openCloneDialog } from "../../lib/cloneRepo.ts";
-import { copyText } from "../menus/elementMenu.tsx";
 import { parseTicketLinks, saveTicketLinks, TICKET_LINKS_KEY } from "../../lib/ticketLinks.ts";
 
 const LAYOUT_MODES = [

@@ -3,8 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BunSecretsApi, memoryStore, osStore } from "../src/keychain.ts";
+import { memoryStore, osStore } from "../src/keychain.ts";
 import { importSecrets, KeychainOwner } from "../src/keychainHandover.ts";
+import type { BunSecretsApi } from "../src/keychainStore.ts";
 import { startPreview } from "../src/preview/proxy.ts";
 import { PreviewLogins, previewLoginsApi } from "../src/previewLogins.ts";
 

@@ -3,14 +3,16 @@ import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFol
 import { AGENT_ENGINES, type AgentEngine } from "@pervidere/schema";
 import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@pervidere/schema/plugins";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { install, load, remove, restart, resume, setMasterOff, setOn, stateOf, usePlugins } from "../../lib/plugins.ts";
+import { usePluginUi } from "../../lib/pluginUi.ts";
+import { install, load, remove, restart, resume, setMasterOff, setOn } from "../../lib/plugins.ts";
 import { PLUGIN_CHIP_COLOR, secretKey, slotKey } from "../../lib/pluginRules.ts";
-import { askSecret, forgetSecret, loadSecrets, usePluginUi } from "../../lib/pluginBridge.ts";
+import { askSecret, forgetSecret, loadSecrets } from "../../lib/pluginBridge.ts";
+import { stateOf, usePlugins } from "../../lib/pluginsStore.ts";
 import { useExplorer } from "../../store.ts";
 import { engineWorking, useAgent } from "../../lib/agent.ts";
 import { assistantOf, assistantSwitch, nameOf, TOOL_NAME, toolStatus } from "../../lib/assistants.ts";
-import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
+import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 
 /*
  * Settings › Plugins (F2, design §1): the master switch, the plugins folder, at most one banner, and

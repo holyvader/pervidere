@@ -3,8 +3,8 @@ import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderO
 import type { HostRequestRow } from "@pervidere/schema";
 import { issueUrl } from "../../lib/pluginBridge.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { openRequestEntries } from "./requestMenu.tsx";

@@ -11,9 +11,9 @@ import { projectName, shortPath } from "../lib/paths.ts";
 import { ensureProjectLabels, useLabels } from "../lib/projectLabels.ts";
 import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
-import { groups as menuGroups } from "./menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "../lib/menuHost.ts";
+import { groups as menuGroups } from "./menus/menuParts.ts";
 import { projectMenuEntries } from "./menus/projectMenu.tsx";
 
 /** "today 14:02", else "3 Nov 14:02": a snapshot's moment, short. */

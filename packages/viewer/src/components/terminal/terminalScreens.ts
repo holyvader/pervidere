@@ -9,7 +9,7 @@ import { clearKept, currentRoot, newTerminal, onForget, onOutput, replaceTermina
 import { rowLinks, type TerminalLink, terminalKey, terminalLook } from "../../lib/terminalView.ts";
 import { focusEditor } from "../../lib/sideViews.ts";
 import { showCode, useExplorer } from "../../store.ts";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText } from "../menus/menuParts.ts";
 
 /*
  * The terminals' screens (xterm.js): one per terminal, kept while it lives, so its scrollback, selection

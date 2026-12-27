@@ -1,14 +1,12 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ThreadRecord } from "@pervidere/schema";
 import { APP_BRANCH, APP_ID, isAppBranch, LEGACY_APP_ID, LEGACY_TMP, THREAD_MARKERS } from "@pervidere/schema/legacy";
-import { LOCAL_FILES, stopRunsIn } from "./branchRun.ts";
+import { LOCAL_FILES } from "./branchRun.ts";
 import { git, isBranchName } from "./git.ts";
-import { withRepoLock } from "./repoLock.ts";
 import { worktreeCommit } from "./sessionDiff.ts";
-import { FORK_OPEN_TEXT, forkStarting, forksRequest, openForkOf } from "./forks.ts";
 
 export type { ThreadRecord };
 
@@ -158,7 +156,7 @@ export function withRecords<T>(ctx: ThreadsCtx, root: string, fn: (list: ThreadR
   return run;
 }
 
-const mainOf = (root: string): ThreadRecord => ({ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false });
+export const mainOf = (root: string): ThreadRecord => ({ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false });
 
 /** A thread of a project (Main included), or undefined. */
 export function findThread(ctx: ThreadsCtx, root: string, id: string): ThreadRecord | undefined {
@@ -396,7 +394,7 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
 export const applyConflicts = (msg: string) => [...new Set([...msg.matchAll(/(?:patch failed|error): ([^:\n]+?)(?::\d+)?(?::|$)/gm)].map((x) => x[1]!.trim()).filter((x) => !x.startsWith("patch")))];
 
 /** Threads being finished (`<root>\n<id>`): one finish at a time, and no turn meanwhile (S2). */
-const finishing = new Set<string>();
+export const finishing = new Set<string>();
 export const isFinishing = (root: string, id: string) => finishing.has(`${real(root)}\n${id}`);
 /** Some thread of the project at `root` (or of a project inside it, or containing it) is being finished. */
 export const finishingIn = (root: string) => {
@@ -408,116 +406,6 @@ export const finishingIn = (root: string) => {
 };
 /** Tests: mark a thread as being finished (or not). */
 export const markFinishing = (root: string, id: string, on: boolean) => void (on ? finishing.add(`${real(root)}\n${id}`) : finishing.delete(`${real(root)}\n${id}`));
-
-/** Apply (as uncommitted changes in the checkout), Keep as branch, or Discard (A13, A26). `tidy`: Discard, but only a copy nothing was changed in; else it stays (`kept`). */
-export async function finishThread(ctx: ThreadsCtx, path: string, id: string, action: "apply" | "keep" | "discard" | "tidy"): Promise<{ ok: true; note?: string; kept?: true }> {
-  const root = real(path);
-  const k = `${root}\n${id}`;
-  if (finishing.has(k)) throw new HttpError(409, "This thread is being finished already");
-  // the check and the mark in one step (no await between): a turn's resolveTurn sees it from here on
-  if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
-  if (openForkOf(ctx, root, id)) throw new HttpError(409, FORK_OPEN_TEXT);
-  finishing.add(k);
-  try {
-    // a flow's own commit step isn't a turn: what is committed in its copy is the run's
-    if (readRecords(ctx, root).find((t) => t.id === id)?.flow) await updateTip(ctx, root, id);
-    if (action === "tidy") {
-      const rec = readRecords(ctx, root).find((t) => t.id === id);
-      if (!rec?.tree || !rec.base || !existsSync(rec.tree)) return { ok: true, kept: true };
-      const { head, result } = await captureTree(rec.tree, rec.title);
-      if (head !== rec.base || result !== head) return { ok: true, kept: true };
-      return await finishOnce(ctx, root, id, "discard");
-    }
-    return await finishOnce(ctx, root, id, action);
-  } finally {
-    finishing.delete(k);
-  }
-}
-
-async function finishOnce(ctx: ThreadsCtx, root: string, id: string, action: "apply" | "keep" | "discard"): Promise<{ ok: true; note?: string }> {
-  const rec = readRecords(ctx, root).find((t) => t.id === id);
-  if (!rec || !rec.isolated || !rec.tree || !rec.branch || !rec.dir) throw new HttpError(404, "No such isolated thread in this project");
-  if (rec.archived && rec.archived !== "lost") throw new HttpError(409, "That thread is finished already");
-  // before the first await: a fork of this thread's folder being made now has no record yet (code review S3)
-  if (forkStarting(rec.dir)) throw new HttpError(409, "Parallel steps are starting in this thread: try again");
-  if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
-  if (action === "apply" && ctx.workingIn?.(root)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
-  const folder = dirname(rec.tree);
-  const m = readMarker(folder);
-  if (!m || m.id !== id) throw new HttpError(409, "The thread's folder isn't ours any more: nothing was touched");
-  // the branch is the one the app made, as the marker beside the tree says, and always a pervidere/ one:
-  // an altered record never gets another branch moved or deleted
-  if (!isThreadBranch(m.branch) || m.branch !== rec.branch) throw new HttpError(409, "The thread's branch isn't one the app made: nothing was touched");
-  const branch = m.branch;
-  const lost = !existsSync(rec.tree);
-  let note: string | undefined;
-  if (!lost) await stopRunsIn(real(rec.tree));
-  // capture: the tree as a commit (no ref moved, no hook), its parent the tree's HEAD (A26)
-  let head = rec.tip ?? rec.base!;
-  let result = head;
-  if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
-  if (action === "apply") {
-    if (lost) throw new HttpError(409, "The thread's folder is missing: nothing to apply");
-    // one write at a time in the checkout: never in the middle of the Git panel's switch (code review S7)
-    note = await withRepoLock(m.repo, () => applyPatch(ctx, m.repo, id, rec.base!, result));
-  }
-  // moved since the app last saw it (a commit made in the tree after a turn, an update-ref): left as it is
-  if (action === "keep" && !lost && head !== (rec.tip ?? rec.base)) throw new HttpError(409, `${branch} moved: kept as it is`);
-  if (action === "keep" && !lost && result !== head) {
-    try {
-      await git(m.repo, [...NOHOOKS, "update-ref", `refs/heads/${branch}`, result, head]);
-    } catch {
-      throw new HttpError(409, `${branch} moved: kept as it is`);
-    }
-  }
-  // from here the action has taken effect: the thread is archived whatever the clean-up says (S2)
-  const archive = () =>
-    withRecords(ctx, root, (l) => {
-      const r = l.find((t) => t.id === id);
-      if (r) r.archived = action === "apply" ? "applied" : action === "keep" ? "kept" : "discarded";
-    });
-  const cleanUp = async () => {
-    if (!lost) await removeTree(ctx, folder);
-    else await removeTree(ctx, folder).catch(() => false);
-    if (action === "keep") return;
-    // the branch goes only if it is where the app left it and no other worktree has it (A13, A26)
-    const tip = (await git(m.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).catch(() => "")).trim();
-    const elsewhere = (await listedWorktrees(m.repo))?.some((w) => w.branch === branch);
-    if (tip && tip === rec.tip && (lost || tip === head) && !elsewhere) await git(m.repo, [...NOHOOKS, "update-ref", "-d", `refs/heads/${branch}`, tip]);
-    else if (tip) note = `${branch} has commits the thread didn't make: kept as it is`;
-  };
-  if (action !== "discard") await archive();
-  try {
-    await cleanUp();
-  } catch (e) {
-    if (action === "discard") await archive();
-    return { ok: true, note: `${note ? `${note}. ` : ""}Its folder couldn't be removed (${(e as Error).message.split("\n")[0]}): it goes at the next start` };
-  }
-  if (action === "discard") await archive();
-  return { ok: true, ...(note ? { note } : {}) };
-}
-
-/** A thread's changes as uncommitted changes in the checkout (checked first, nothing half applied); a note when there's nothing. */
-async function applyPatch(ctx: ThreadsCtx, repo: string, id: string, base: string, result: string): Promise<string | undefined> {
-  // by tree: a commit and its revert change nothing, and an empty patch never applies (code review S1)
-  if ((await git(repo, ["rev-parse", `${result}^{tree}`])).trim() === (await git(repo, ["rev-parse", `${base}^{tree}`])).trim()) return "Nothing to apply: the thread changed nothing";
-  const patch = join(ctx.dataDir, `thread-${id}-${randomUUID()}.patch`);
-  mkdirSync(ctx.dataDir, { recursive: true });
-  writeFileSync(patch, await patchBetween(repo, base, result));
-  try {
-    try {
-      await git(repo, [...APPLY, "--check", patch]);
-    } catch (e) {
-      const msg = (e as Error).message;
-      const conflicts = applyConflicts(msg);
-      throw new HttpError(409, "These files didn't apply: keep the thread as a branch instead?", { conflicts });
-    }
-    await git(repo, [...APPLY, patch]);
-  } finally {
-    rmSync(patch, { force: true });
-  }
-  return undefined;
-}
 
 /** After each of an isolated thread's turns: its tip is the tree's HEAD (Claude's own commits are the thread's: A26). */
 export async function updateTip(ctx: ThreadsCtx, root: string, id: string): Promise<void> {
@@ -579,38 +467,5 @@ export function historyTarget(ctx: ThreadsCtx, path: string, thread?: string | n
   return self ? { root: self.rootDir, thread: self.id } : { root: real(path), thread: thread && THREAD_ID.test(thread) ? thread : "main" };
 }
 
-/** The most a request body to the threads routes may carry (a path, a title, an id: A23). */
-export const THREADS_BODY_MAX = 64 * 1024;
-
 // ── The HTTP routes (both servers) ──────────────────────────────────────────────────────────────
 
-/** `/api/threads` (GET ?path=, POST {path,title,isolated}) and `/finish`: status and body. */
-export async function threadsRequest(subPath: string, method: string, query: URLSearchParams, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<{ status: number; body: unknown }> {
-  // `/api/threads/` is `/api/threads` in both servers (N2)
-  const sub = subPath.replace(/\/+$/, "");
-  try {
-    if (sub === "" && method === "GET") {
-      const path = query.get("path");
-      if (!path) return { status: 400, body: { error: "path is required" } };
-      const self = resolveThread(ctx, path);
-      const root = self?.rootDir ?? real(path);
-      const list = readRecords(ctx, root).map((t) => (t.isolated && !t.archived && t.tree && !existsSync(t.tree) ? { ...t, archived: "lost" as const } : t));
-      return { status: 200, body: { threads: [mainOf(root), ...list], limit: MAX_THREADS, ...(self ? { self } : {}) } };
-    }
-    if (sub === "/fork" || sub === "/fork/finish" || sub === "/forks") return await forksRequest(sub, method, query, contentType, body, ctx);
-    if (method !== "POST") return { status: 405, body: { error: "GET or POST only" } };
-    if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
-    const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-    if (typeof b.path !== "string" || !b.path) return { status: 400, body: { error: "path is required" } };
-    if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true, b.uncommitted === true) };
-    if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a thread id" } };
-    if (sub === "/finish") {
-      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard or tidy" } };
-      return { status: 200, body: await finishThread(ctx, b.path, b.id, b.action) };
-    }
-    return { status: 404, body: { error: "not found" } };
-  } catch (e) {
-    if (e instanceof HttpError) return { status: e.status, body: { error: e.message, ...e.extra } };
-    return { status: 400, body: { error: (e as Error).message } };
-  }
-}

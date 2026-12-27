@@ -3,7 +3,7 @@ import { IconHistory } from "@pervidere/design-system/icons";
 import { showHistory, useGitLog } from "../../lib/gitLog.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { useExplorer } from "../../store.ts";
-import { I, later } from "./elementMenu.tsx";
+import { I, later } from "./menuParts.ts";
 
 /*
  * "Show history" (spec F10): the Git panel's log filtered to a project-relative path, following

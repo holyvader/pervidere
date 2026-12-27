@@ -29,14 +29,15 @@ import {
   useCodeEditor,
  elementAtLine,
 } from "../../lib/codeEditor.ts";
+import { session } from "../../lib/editorSession.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
 import { readDraft } from "../../lib/editorDrafts.ts";
-import { sharedHistory, reportCaret, docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, session, stateKey } from "../../lib/codeEditorSession.ts";
+import { docWatchers, editorHooks, FROM_DISK, keyOf, minimalChange, reformatCurrent, reportCaret, sharedHistory, stateKey } from "../../lib/codeEditorSession.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { useCodeFollow } from "../../lib/codeFollow.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { fileCan } from "../../lib/fileViews.ts";
-import { COPY_REFERENCE, copyText, groups, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
+import { COPY_REFERENCE, importStatement, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { annotateEntry } from "../blame/blameMenus.tsx";
 import { blameApplies, showCommitForLine } from "../../lib/blame.ts";
@@ -46,6 +47,7 @@ import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { editorPrefs, useEditorPrefs } from "../../lib/editorPrefs.ts";
 import { codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
 import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
 import { useDiskVersion } from "../../lib/diskFiles.ts";

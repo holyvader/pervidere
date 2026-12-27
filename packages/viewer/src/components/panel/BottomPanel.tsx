@@ -4,6 +4,7 @@ import { useMemo, useRef } from "react";
 import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { hidePanel, isViewTab, setSearchPlace, type PanelTab, setPanelHeight, PANEL_HEIGHT, showPanel, tabOf, usePanel } from "../../lib/panel.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { ScriptsConsole } from "../scripts/ScriptsConsole.tsx";
 import { DebugPanel } from "../debug/DebugPanel.tsx";
@@ -21,7 +22,6 @@ import { HostedView } from "../containers/HostedView.tsx";
 import { viewDropProps } from "../containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "../containers/viewMenus.tsx";
 import { useShallow } from "zustand/react/shallow";
-import { usePlugins } from "../../lib/plugins.ts";
 
 const TABS: { tab: PanelTab; label: string }[] = [
   { tab: "problems", label: "Problems" },

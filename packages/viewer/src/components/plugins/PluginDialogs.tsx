@@ -1,12 +1,13 @@
 import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
 import { IconLink } from "@pervidere/design-system/icons";
+import { type BranchAsk, type SecretAsk, usePluginUi } from "../../lib/pluginUi.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { type BranchWhere, branchMenuEntries } from "./branchMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
 import { allowedUrl, productOf, siteHostOf, usernameError } from "@pervidere/schema/plugins";
 import { type KeyboardEvent, useRef, useState } from "react";
-import { type BranchAsk, createBranchNow, createWorktreeNow, type SecretAsk, saveSecret, usePluginUi } from "../../lib/pluginBridge.ts";
+import { createBranchNow, createWorktreeNow, saveSecret } from "../../lib/pluginBridge.ts";
 import { ok } from "../../lib/pluginHost.ts";
-import { usePlugins } from "../../lib/plugins.ts";
 import { openInBrowser, secretFieldError } from "../../lib/pluginLinks.ts";
 
 /* The dialogs plugins open (design §3, §4): the secret entry and "Create branch?". One at a time each. */

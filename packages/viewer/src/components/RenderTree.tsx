@@ -8,13 +8,14 @@ import { openLinked } from "../lib/follow.ts";
 import { countElements } from "../lib/renderTree.ts";
 import { SourceCode } from "./Code.tsx";
 import { openMenu } from "../lib/menuHost.ts";
-import { copyText, elementMenu } from "./menus/elementMenu.tsx";
+import { elementMenu } from "./menus/elementMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { CoverageFileData } from "@pervidere/schema/coverage";
 import { useFilesCoverage, useLensOn } from "../lib/coverage.ts";
 import { jsxNodeCoverage, STATE_WORD } from "../lib/coverageLens.ts";
 import { CovChip, CovGlyph } from "./coverage/CovGlyph.tsx";
 import { jsxRowCoverageEntries } from "./coverage/coverageMenus.tsx";
+import { copyText } from "./menus/menuParts.ts";
 
 /** The lens's facts for the tree (A31): the element's file data while the lens is on. */
 type TreeCov = { data: CoverageFileData; staleLines?: readonly number[] } | undefined;

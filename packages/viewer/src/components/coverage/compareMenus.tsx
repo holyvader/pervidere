@@ -8,7 +8,7 @@ import { pinSnapshot, setCoverageMode, useCoverage } from "../../lib/coverage.ts
 import { type CmpRow, type CompareFile, fileSummary, rowWords } from "../../lib/coverageCompare.ts";
 import { useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInMainCode } from "../git/changesMenu.tsx";
 import { runFileTestsWithCoverage } from "./coverageMenus.tsx";

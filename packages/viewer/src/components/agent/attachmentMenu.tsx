@@ -4,7 +4,7 @@ import { IconClose, IconCopy, IconDownload, IconSearch } from "@pervidere/design
 import { create } from "zustand";
 import { type AgentFile, fileUrl, seenInline, sizeText } from "../../lib/agentFiles.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /*
  * Attachments' actions (Attachments.tsx draws them): the tooltip, the preview's state, Save a copy,

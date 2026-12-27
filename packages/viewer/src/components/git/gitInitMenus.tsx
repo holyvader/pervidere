@@ -1,8 +1,8 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconRescan } from "@pervidere/design-system/icons";
 import { canInitRepository, initRepository } from "../../lib/gitInit.ts";
-import { groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

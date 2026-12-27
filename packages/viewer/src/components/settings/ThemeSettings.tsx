@@ -1,3 +1,4 @@
+import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 import "../views/endpoints.css";
 import {
   type AppTheme,
@@ -45,7 +46,6 @@ import "../compare/baseCompare.css";
 import "../debug/debug.css";
 import "./settings.css";
 import "../views/preview.css";
-import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
 

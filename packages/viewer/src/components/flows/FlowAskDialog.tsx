@@ -8,8 +8,8 @@ import { PUBLISHES, publishesWork } from "../../lib/flowFiles.ts";
 import { PLACES, startsWords } from "../../lib/flowRunView.ts";
 import { timeWords } from "../../lib/flowSchedule.ts";
 import { nextOf, turnFlowOn } from "../../lib/flowTriggers.ts";
-import { copyText } from "../menus/elementMenu.tsx";
 import { useMenuHost } from "../../lib/menuHost.ts";
+import { copyText } from "../menus/menuParts.ts";
 import "./flows.css";
 
 /**

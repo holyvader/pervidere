@@ -3,7 +3,7 @@ import { IconAgent, IconClear, IconClose, IconCopy, IconExternal, IconOpen, Icon
 import type { TerminalInfo } from "@pervidere/schema";
 import { keyHint } from "../../lib/keymap.ts";
 import type { TerminalLink } from "../../lib/terminalView.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /** What the menus do, as the panel's callbacks (so the entries are testable without a terminal). */

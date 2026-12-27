@@ -1,13 +1,13 @@
 import type { GitOverview } from "@pervidere/schema";
+import { type BranchAsk, type SecretsState, usePluginUi } from "./pluginUi.ts";
+import { pluginFolder, stateOf, usePlugins } from "./pluginsStore.ts";
 import { viewSources } from "./viewLayout.ts";
-import { allowedUrl, type BranchIssue, linkHostsOf, type PluginHostSlot, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
-import { create } from "zustand";
+import { allowedUrl, type BranchIssue, linkHostsOf, type PluginInfo, type PluginManifest, type PluginSecretDecl, type PluginViewDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
 import { isPluginTreeView, useExplorer } from "../store.ts";
 import { currentEngine, useAgent } from "./agent.ts";
 import { nameOf, TOOL_NAME, toolStatus } from "./assistants.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSearch, sendSecrets } from "./pluginHost.ts";
-import { load, stateOf, usePlugins } from "./plugins.ts";
 import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { rememberTickets } from "./ticketLinks.ts";
@@ -40,55 +40,6 @@ const running = (id: string) => {
 };
 
 // ── Dialogs ──────────────────────────────────────────────────────────────────────────────────────
-
-export interface SecretAsk {
-  plugin: string;
-  name: string;
-  version: string;
-  /** The integrity the user consented to (undefined: no consent, so the save is refused). */
-  integrity: string | undefined;
-  decl: PluginSecretDecl;
-  links: string[];
-  replace: boolean;
-  /** A `userHost` secret's slot (the dialog draws the site field). */
-  slot?: PluginHostSlot;
-  /** Replace: the saved site and user name, from `GET /secrets` only, never from the plugin (A2). */
-  site?: string;
-  username?: string;
-  resolve: (saved: boolean) => void;
-}
-export interface BranchAsk {
-  plugin: string;
-  pluginName: string;
-  dir: string;
-  name: string;
-  from?: string;
-  head?: string;
-  dirty?: boolean;
-  issue?: BranchIssue;
-  /**
-   * Refused before anything ran (the branch exists, the project isn't in git): the dialog still opens
-   * and shows it (design §4), so a user's click never ends in silence; closing it tells the plugin.
-   */
-  refusal?: { code: "exists" | "busy"; text: string };
-  resolve: (r: CallResult) => void;
-}
-interface PluginUi {
-  secret?: SecretAsk;
-  branch?: BranchAsk;
-  /** Per plugin: where its secrets are kept, which are set, and a slot / basic secret's saved site and user name. */
-  secrets: Record<string, SecretsState>;
-  /** The toolbar's last `GET /api/git` for the project on screen (the branch ↔ ticket links). */
-  git?: { dir: string; overview: GitOverview };
-  /** Bumped after the app changed the branch: the toolbar reads git again. */
-  gitTick: number;
-}
-export interface SecretsState {
-  backend: SecretBackend;
-  set: Record<string, boolean>;
-  saved: Record<string, { host?: string; username?: string }>;
-}
-export const usePluginUi = create<PluginUi>(() => ({ secrets: {}, gitTick: 0 }));
 
 /** The hosts the user saved for a plugin's slots (valid ones only: the server checked them, A5). */
 export const savedHostsOf = (id: string, st: Record<string, SecretsState> = usePluginUi.getState().secrets): string[] => [...new Set(Object.values(st[id]?.saved ?? {}).flatMap((s) => (s.host ? [s.host] : [])))];
@@ -146,7 +97,7 @@ export async function saveSecret(info: PluginInfo, name: string, value: string, 
   if (!integrity) return changed;
   const r = await postJson("/api/plugins/secrets/set", { id: info.id, integrity, name, value, ...(extra.host !== undefined ? { host: extra.host } : {}), ...(extra.username !== undefined ? { username: extra.username } : {}) });
   if (r.status === 409) {
-    void load();
+    void pluginFolder.read();
     return changed;
   }
   if (r.status !== 200) {
@@ -352,7 +303,7 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
     net: async (url, init) => {
       const r = await postJson("/api/plugins/fetch", { id, integrity: info.integrity, url, ...init });
       if (r.status === 200 && typeof r.body.status === "number") return ok({ status: r.body.status, ok: r.body.status >= 200 && r.body.status < 300, headers: r.body.headers ?? {}, body: r.body.body ?? "" });
-      if (r.status === 409) void load();
+      if (r.status === 409) void pluginFolder.read();
       const code = typeof r.body.code === "string" ? r.body.code : "network";
       return no(code as never, typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`);
     },

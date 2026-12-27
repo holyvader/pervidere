@@ -2,6 +2,7 @@ import { applyStoredColorMode, applyStoredDiagramPalette, applyStoredTextSize, D
 import "@xyflow/react/dist/style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { usePlugins } from "./lib/pluginsStore.ts";
 import { syncStorage } from "./lib/storage.ts";
 import { applyStoredEditorThemes } from "./lib/editorThemes.ts";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
@@ -34,7 +35,7 @@ void Promise.all([import("./lib/agent.ts"), import("./lib/attention.ts")]).then(
 // plugins: after the store (A3); the app never waits for them
 void import("./lib/plugins.ts").then((m) => {
   m.startPlugins();
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvPlugins = m.usePlugins;
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvPlugins = usePlugins;
 });
 
 // Dev-only handle for debugging and headless tests.

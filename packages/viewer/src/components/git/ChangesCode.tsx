@@ -2,6 +2,7 @@ import { Spinner } from "@pervidere/design-system";
 import { IconFile } from "@pervidere/design-system/icons";
 import type { GitStatusFile, GraphNode, ReviewThread } from "@pervidere/schema";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { ReviewThreadView } from "../review/ReviewThreads.tsx";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import type { DraftComment, LineComment } from "../../lib/review.ts";
@@ -14,7 +15,6 @@ import { plural } from "../../lib/text.ts";
 import { InlineRow } from "../DiffCode.tsx";
 import { lineWords, useChangesCov } from "./changesCoverage.ts";
 import "../nodeDiff.css";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 

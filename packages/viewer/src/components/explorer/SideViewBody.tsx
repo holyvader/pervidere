@@ -1,5 +1,6 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, PanelBar, Text, textPx } from "@pervidere/design-system";
 import { IconFilter, IconFolderTree, IconList, IconLocate, IconPanelClose } from "@pervidere/design-system/icons";
+import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
 import { isComparison } from "../../lib/diff.ts";
@@ -16,7 +17,7 @@ import { fileNodeId, keepTab, openNodeInCode, openPlainFile, useCodeEditor } fro
 import { useTreeReveal } from "../../lib/treeReveal.ts";
 import { hasCallTree } from "../../graph/callTree.ts";
 import { type Activation, ElementTree } from "../picker/ElementTree.tsx";
-import { routesEntry, treeMenuEntries } from "../treeMenu.tsx";
+import { treeMenuEntries } from "../treeMenu.tsx";
 import { fileRowKey, plainRowMenu } from "../menus/fileTreeMenu.tsx";
 import { askDelete, canDelete } from "../../lib/deleteFile.ts";
 import type { FileTarget } from "../../lib/fileOps.ts";

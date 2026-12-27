@@ -7,7 +7,8 @@ import { type CoverageFileData, type CoverageSummary, type CoverageSummaryRow, t
 import { scan } from "../../scanner/src/scan.ts";
 import { buildTree, visibleRows } from "../src/graph/tree.ts";
 import { EditorState } from "@codemirror/state";
-import { coverageLens, coverageModel, coverageShown, setCoverage, uncoveredStops } from "../src/lib/coverageGutter.ts";
+import { coverageLens, coverageShown, setCoverage, uncoveredStops } from "../src/lib/coverageGutter.ts";
+import { coverageModel } from "../src/lib/coverageModel.ts";
 import { countsText, DEFAULT_SORT, LEGEND_NOTES, missingItems, runLabel, sortRows } from "../src/lib/coverageView.ts";
 import { explorerCoverage } from "../src/components/coverage/explorerCoverage.ts";
 import { coverageBarMenu, coverageHeaderMenu, coverageRowMenu, detailsCoverageMenu, detailsRowMenu, elementCoverageGroup, lensSubmenu, lensToggleItem, missingItemMenu, pillMenu, runPickerRowMenu } from "../src/components/coverage/coverageMenus.tsx";

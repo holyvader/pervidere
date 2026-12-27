@@ -22,7 +22,7 @@ import { DiscardConfirm } from "../agent/DiscardConfirm.tsx";
 import { Markdown } from "../agent/Markdown.tsx";
 import { PermissionCard } from "../agent/AgentPanel.tsx";
 import { ParallelBlock } from "../agent/ParallelBlock.tsx";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText } from "../menus/menuParts.ts";
 import { editFlow, runEntries } from "./flowsMenu.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";

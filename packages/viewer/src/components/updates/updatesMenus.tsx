@@ -3,7 +3,7 @@ import { IconAgent, IconCheck, IconChevronDown, IconChevronRight, IconClose, Ico
 import type { AppUpdateState, GitSyncedCommit } from "@pervidere/schema";
 import { itemText, type WhatsNewItem, type WhatsNewSource } from "../../lib/whatsNew.ts";
 import { chipLabel, commitText, type SyncRecord } from "../../lib/syncNews.ts";
-import { I, copyText } from "../menus/elementMenu.tsx";
+import { copyText, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

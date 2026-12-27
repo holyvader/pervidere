@@ -2,7 +2,7 @@ import { join, relative } from "node:path";
 import type { Condition, FileRole, JsxNode, NodeId, RouteInfo, SegmentKind } from "@pervidere/schema";
 import type { FileExtract } from "../../extract/types.ts";
 import { addCodeRoutes } from "../code-routes/index.ts";
-import { componentName } from "../componentFile.ts";
+import { componentName } from "../componentFiles.ts";
 import { matchNavigations } from "../react-router/index.ts";
 import type { FrameworkAdapter, GraphContext, ProjectProbe } from "../types.ts";
 

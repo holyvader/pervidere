@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
 import { IconCheck, IconCookie, IconCopy, IconDuplicate, IconEdit, IconFit, IconKey, IconMonitor, IconPhone, IconPlus, IconResponsive, IconRestart, IconRotate, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
 import { type FrameSize, frameViewport, phoneById, phonesByBrand, type PreviewAddress } from "../../lib/previewAddress.ts";
-import { groups } from "./elementMenu.tsx";
+import { groups } from "./menuParts.ts";
 
 /*
  * Right-click menus of Live preview's address bar (CLAUDE.md: every surface has one): the address

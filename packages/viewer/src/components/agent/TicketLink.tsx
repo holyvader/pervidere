@@ -1,7 +1,7 @@
 import { chakra } from "@pervidere/design-system";
 import { Fragment, type ReactNode } from "react";
 import { openTicketTarget, type TicketTarget, ticketTarget } from "../../lib/openTicketLink.ts";
-import { usePlugins } from "../../lib/plugins.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { type TicketRef, ticketOf, ticketSegments, useTicketSites } from "../../lib/ticketLinks.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { ticketMenu } from "./chatLinkMenu.tsx";

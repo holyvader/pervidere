@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitBranchFlow, GitCommitDetails, GitLocate, GitLogPage, GitRefs, GitResolve } from "@pervidere/schema";
 import { gitStats, readOnlyRefusal, resetGitPath } from "../src/git.ts";
-import { clearGitLogCache, dateParam, gitLogRequest, isLogRef, LOG_PREFIX, logArgs, parseDecorations, parseFollowNames, parseLog, parseLogQuery, parseTrack, repoPath, resolveCandidates, setLogTimeout } from "../src/gitLog.ts";
+import { clearGitLogCache, dateParam, gitLogRequest, isLogRef, LOG_PREFIX, logArgs, parseDecorations, parseFollowNames, parseLog, parseLogQuery, parseTrack, resolveCandidates, setLogTimeout } from "../src/gitLog.ts";
+import { repoPath } from "../src/repoPath.ts";
 import { CLEAN_ENV, makeGitFixture } from "./gitFixture.ts";
 
 /* The Git panel's read API (spec F1, review A2–A7, A18–A20). */

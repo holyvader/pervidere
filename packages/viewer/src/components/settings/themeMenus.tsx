@@ -1,6 +1,6 @@
 import { type MenuEntry, type ThemeColorGroup, type ThemeColors, THEME_COLOR_FIELDS } from "@pervidere/design-system";
 import { IconCopy } from "@pervidere/design-system/icons";
-import { copyText, groups as menuGroups } from "../menus/elementMenu.tsx";
+import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 
 /**
  * The right-click menu of a group's live sample in the theme editor: Copy ▸ the group's colours as

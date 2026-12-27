@@ -1,15 +1,16 @@
+import { session } from "../../lib/editorSession.ts";
 import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
+import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 import { TestBar } from "../tests/TestBar.tsx";
 import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
-import { session } from "../../lib/codeEditorSession.ts";
 import { useDiffChanges } from "../../lib/diffChanges.ts";
 import { type Keymap, keyHint, useKeymap } from "../../lib/keymap.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
-import { copySubmenu, copyText, groups as menuGroups, showInSubmenu } from "../menus/elementMenu.tsx";
+import { copySubmenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import type { Snapshot } from "@pervidere/schema";
 import { useLayoutEffect, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";

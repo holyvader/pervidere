@@ -2,7 +2,6 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { historyEntries } from "./menus/historyMenu.tsx";
 import { IconFocus, IconModule, IconPlus, IconRoute } from "@pervidere/design-system/icons";
 import { isFolder } from "../graph/drawn.ts";
-import { impactOf } from "../graph/impact.ts";
 import type { Snapshot } from "@pervidere/schema";
 import type { TreeNode } from "../graph/tree.ts";
 import { fileTargetOf } from "../lib/fileOps.ts";
@@ -10,6 +9,7 @@ import { deletePathEntry, fileActionEntries, plainRowMenu } from "./menus/fileTr
 import { useExplorer, diagramOpen } from "../store.ts";
 import { diagramOwn, folderOwn, relationsGroup } from "./nodeMenu.tsx";
 import { apartFromCopy, elementMenu } from "./menus/elementMenu.tsx";
+import { routesEntry } from "./routesMenu.tsx";
 import { pinEntry } from "./views/viewMenu.tsx";
 
 const I = 14;
@@ -114,35 +114,3 @@ const tidy = (es: MenuEntry[]) => {
   return out.length ? out : undefined;
 };
 
-/** "Show all routes" (Files view), or "Show the routes this diff affects" (Changes view); asks first when many. */
-export function routesEntry(changesView: boolean): MenuEntry | null {
-  const st = useExplorer.getState();
-  const { snapshot: s, index } = st;
-  if (!s || !index) return null;
-  const all = Object.values(s.nodes).filter((n) => n.kind === "route").map((n) => n.id);
-  if (!all.length) return null;
-  const drawn = new Set(st.graph.elements.map((e) => e.id));
-  if (changesView && s.diff) {
-    const affected = impactOf(s, index).routes.map((r) => r.id);
-    const fresh = affected.filter((x) => !drawn.has(x));
-    return {
-      type: "item",
-      value: "routes-affected",
-      label: affected.length ? "Show the routes this diff affects" : "No route is affected",
-      icon: <IconRoute size={I} />,
-      hint: affected.length ? `${fresh.length} of ${affected.length}` : undefined,
-      disabled: !fresh.length,
-      onSelect: () => st.requestAdd(fresh, "The routes this diff affects"),
-    };
-  }
-  const fresh = all.filter((x) => !drawn.has(x));
-  return {
-    type: "item",
-    value: "routes-all",
-    label: "Show all routes",
-    icon: <IconRoute size={I} />,
-    hint: `${fresh.length} of ${all.length}`,
-    disabled: !fresh.length,
-    onSelect: () => st.requestAdd(fresh, "All routes"),
-  };
-}

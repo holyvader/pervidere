@@ -5,8 +5,8 @@ import { type AgentItem, type Lane, laneKey, threadHooks } from "../../lib/agent
 import { landMerged, laneActivity, laneStatus, outsideText } from "../../lib/agentLoop.ts";
 import { followEnd } from "../../lib/followClaude.ts";
 import { discardText, type ForkAction, finishFork, forkOpen, mergeWord, useForks } from "../../lib/forks.ts";
+import { copyText } from "../menus/menuParts.ts";
 import { DiscardConfirm } from "./DiscardConfirm.tsx";
-import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { conversationText } from "./conversationMenu.tsx";
 

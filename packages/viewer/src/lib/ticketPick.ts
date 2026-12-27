@@ -1,8 +1,9 @@
 import type { BranchIssue, PluginIcon } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { bridgeIo, linkBranch, peekDoc, type SideViewItem, sideViewItem, sideViewItems, splitKey, usePluginUi } from "./pluginBridge.ts";
+import { bridgeIo, linkBranch, peekDoc, type SideViewItem, sideViewItem, sideViewItems, splitKey } from "./pluginBridge.ts";
 import { LIMITS } from "./pluginHost.ts";
+import { usePluginUi } from "./pluginUi.ts";
 import { type Tone, usePluginViews, type ViewMessage, type ViewRow, type ViewState, type ViewTabs } from "./pluginViews.ts";
 import { useOpenProjects } from "./openProjects.ts";
 import { refreshProjects, useProjectsPanel } from "./projectsPanel.ts";

@@ -4,13 +4,14 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AgentEngine, MCP_KEPT, type McpDef, type McpEntry } from "@pervidere/schema";
-import { withoutServers } from "../src/agent.ts";
+import { withoutServers } from "../src/assistantRun.ts";
 import { answers, unanswered } from "../src/mcp/approval.ts";
 import { claudeSays, geminiSays } from "../src/mcp/check.ts";
 import { CommandsHeard, commandsFrom } from "../src/mcp/commands.ts";
 import { changed } from "../src/mcp/files.ts";
 import { changesFor, readDef, writeDef } from "../src/mcp/format.ts";
-import { listServers, mcpRequest, saveServer } from "../src/mcp/servers.ts";
+import { mcpRequest } from "../src/mcp/routes.ts";
+import { listServers, saveServer } from "../src/mcp/servers.ts";
 import { removeTable, setInTable } from "../src/mcp/toml.ts";
 
 let home: string;

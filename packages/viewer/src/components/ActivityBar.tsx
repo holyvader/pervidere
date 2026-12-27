@@ -3,6 +3,7 @@ import { IconContracts, IconDiff, IconFiles, IconFlows, IconGitGraph, IconProjec
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
+import { usePlugins } from "../lib/pluginsStore.ts";
 import { useExplorer } from "../store.ts";
 import { isMac, keyHint } from "../lib/keymap.ts";
 import { hidePanel, showPanel, usePanel } from "../lib/panel.ts";
@@ -10,7 +11,6 @@ import { toggleGitSpace } from "../lib/gitSpace.ts";
 import { useScripts } from "../lib/scripts.ts";
 import { pickSideView } from "../lib/sideViews.ts";
 import { useGitStatus } from "../lib/gitStatus.ts";
-import { usePlugins } from "../lib/plugins.ts";
 import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";

@@ -4,7 +4,7 @@ import { type AgentItem, currentEngine, MODE_LABEL, modeFor, modesOffered, pickA
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { stopLoop } from "../../lib/agentLoop.ts";
 import { openClassic } from "../../lib/claudeLite.ts";
-import { groups, I } from "../menus/elementMenu.tsx";
+import { groups, I } from "../menus/menuParts.ts";
 import { itemEntries } from "./conversationMenu.tsx";
 
 /* The right-click menus of Claude's lite mode: the floating box (and its step chip), a bubble. */

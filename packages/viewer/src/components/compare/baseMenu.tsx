@@ -3,7 +3,8 @@ import { IconChevronLeft, IconChevronRight, IconClose, IconCodeDiff, IconCopy, I
 import { type BaseWhere, allChangesSinceBase, baseDelta, changedOrder, closeBaseCompare, deltaText, diffInCode, fileDiffWithBase, goToChange, useBaseCompare } from "../../lib/baseCompare.ts";
 import { type ElementDelta, hunksOf } from "../../lib/baseDelta.ts";
 import type { DiffLine } from "../../lib/lineDiff.ts";
-import { askClaude, copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { askClaude } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 
 /* Compare with master (BaseCompare.tsx): its menu, and the hooks its parts read the comparison with. */
 

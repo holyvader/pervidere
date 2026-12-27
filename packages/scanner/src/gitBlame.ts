@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { GitBlame, GitBlameCommit, GitBlameOrigin, GitRequest } from "@pervidere/schema";
 import { git, GIT_MISSING, gitPath, readOnlyGit, repoOf, repoRootOf } from "./git.ts";
 import { remoteRepo } from "./hostCli.ts";
-import { repoPath } from "./gitLog.ts";
+import { repoPath } from "./repoPath.ts";
 
 /*
  * Git blame for the Code view (GT2): who last changed each line of a working-tree file

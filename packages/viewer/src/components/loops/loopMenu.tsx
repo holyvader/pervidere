@@ -5,7 +5,7 @@ import { ACTION_KINDS, ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENT_GROUPS, EVENTS } from "../../lib/flowEvents.ts";
 import { type AddKind, currentGraph, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
 import { groupOf, isFixed } from "../../lib/loopGraph.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { removeStepAndFocus } from "./removeStep.ts";
 
 /*

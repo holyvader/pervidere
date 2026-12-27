@@ -21,10 +21,11 @@ import {
 import { currentRoot, newTerminal } from "../../lib/terminal.ts";
 import { pathTaken } from "../../lib/projectFiles.ts";
 import { useExplorer } from "../../store.ts";
-import { apartFromCopy, I, later } from "./elementMenu.tsx";
+import { apartFromCopy } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
 import { folderContractEntry } from "../contracts/contractsMenu.tsx";
 import { historyEntries } from "./historyMenu.tsx";
+import { I, later } from "./menuParts.ts";
 
 /*
  * The file tree's file actions, for any file or folder of the project (scanned or not): VS Code's and

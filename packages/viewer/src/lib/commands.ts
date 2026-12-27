@@ -1,4 +1,5 @@
 import { openAddElements } from "./addElements.ts";
+import { usePluginUi } from "./pluginUi.ts";
 import { canWelcome, canWhatsNew, closeWelcome, openWhatsNew, showWelcome, welcomeInFront } from "./welcome.ts";
 import { openIntro } from "./intro.ts";
 import { useChangedLines } from "./coverageChanged.ts";
@@ -50,7 +51,7 @@ import { openBackends } from "./backends.ts";
 import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
-import { branchIssue, usePluginUi } from "./pluginBridge.ts";
+import { branchIssue } from "./pluginBridge.ts";
 import { askAttach } from "./ticketPick.ts";
 import { openCommitDialog } from "./commitDialog.ts";
 import { openAllChanges } from "./compareDialog.ts";

@@ -1,7 +1,7 @@
 import { Panel, PANEL_STRIP } from "@pervidere/design-system";
 import { memo, useRef } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
-import { usePlugins } from "../../lib/plugins.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { endDrag, revealView, rightContent, rightViews, setSplitRatio, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
 import { DEFAULT_RATIO, ratioAt, type ViewId } from "../../lib/viewLayout.ts";
 import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../../store.ts";

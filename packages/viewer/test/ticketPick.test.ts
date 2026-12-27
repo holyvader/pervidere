@@ -11,7 +11,8 @@ g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: st
 
 const { bridgeIo, forgetRuntime, peekDoc, v2Ctx } = await import("../src/lib/pluginBridge.ts");
 const { consentHosts } = await import("../src/lib/pluginRules.ts");
-const { usePlugins } = await import("../src/lib/plugins.ts");
+await import("../src/lib/plugins.ts");
+const { usePlugins } = await import("../src/lib/pluginsStore.ts");
 const { usePluginViews } = await import("../src/lib/pluginViews.ts");
 const { attachedBranches, closeTicketPick, excerpt, openTicketPick, pickSections, searchTickets, ticketRows, trackers, trackersFor, useTicketPick } = await import("../src/lib/ticketPick.ts");
 const { attachEntries, fieldMenu, pickerMenu } = await import("../src/components/tickets/ticketMenus.tsx");

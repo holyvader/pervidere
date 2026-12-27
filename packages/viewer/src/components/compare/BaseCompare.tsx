@@ -20,9 +20,9 @@ import { lexSource } from "../../lib/syntax.ts";
 import { CHANGE_LETTER } from "../../lib/diff.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { useExplorer } from "../../store.ts";
-import { I } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { Section } from "../Section.tsx";
+import { I } from "../menus/menuParts.ts";
 import { baseMenu, useBaseDelta } from "./baseMenu.tsx";
 import "./baseCompare.css";
 

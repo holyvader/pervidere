@@ -1,3 +1,4 @@
+
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
@@ -31,15 +32,15 @@ import { ParallelBlock } from "./ParallelBlock.tsx";
 import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
+import { FinishBar, ThreadStrip } from "./Threads.tsx";
 import { claudeHasServers, useMcp } from "../../lib/mcp.ts";
 import { McpAsk } from "../mcp/McpAsk.tsx";
-import { FinishBar, ThreadStrip } from "./Threads.tsx";
-import { copyText } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable } from "../menus/textMenu.tsx";
 import { conversationMenu, conversationText } from "./conversationMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
-import { elementMenu, groups } from "../menus/elementMenu.tsx";
+import { elementMenu } from "../menus/elementMenu.tsx";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";

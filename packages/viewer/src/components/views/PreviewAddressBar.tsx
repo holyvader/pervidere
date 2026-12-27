@@ -2,9 +2,9 @@ import { ActionIconButton, Button, FormField, Input, Popover } from "@pervidere/
 import { IconCheck, IconHistory, IconKey, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
 import type { PreviewLogin, Snapshot } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { copyText, later } from "../menus/menuParts.ts";
 import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameMenuContext, moreMenu, suggestionMenu } from "../menus/previewAddressMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
-import { copyText, later } from "../menus/elementMenu.tsx";
 import { loginMenu } from "../menus/previewLoginMenu.tsx";
 import { deleteLogin, type Filled, filledNotice, loginTicket, onlyLogin, useLogins } from "../../lib/previewLogins.ts";
 import { useExplorer } from "../../store.ts";

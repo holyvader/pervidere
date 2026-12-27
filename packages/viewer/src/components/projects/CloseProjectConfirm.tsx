@@ -6,8 +6,8 @@ import { labelOf } from "../../lib/projectLabels.ts";
 import { textHash } from "../../lib/textHash.ts";
 import { useExplorer } from "../../store.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { unsavedOf, useProjectDialogs } from "./projectActions.ts";
 
 /** Close with unsaved files (D23): Cancel (default) · Discard · Save all and close. */

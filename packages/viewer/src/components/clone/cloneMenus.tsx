@@ -1,7 +1,7 @@
 import type { CloneHost, CloneRepo } from "@pervidere/schema";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconLink, IconRescan } from "@pervidere/design-system/icons";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /*
  * The Clone dialog's right-click menus (CLAUDE.md: every surface has one; they render inside the

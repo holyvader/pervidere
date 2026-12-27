@@ -1,6 +1,6 @@
 import { isAbsolute, relative, sep } from "node:path";
 import { type AgentEngine, ENGINE_NAME } from "@pervidere/schema";
-import { type Answer, err } from "./gitBranch.ts";
+import { type Answer, err } from "./answer.ts";
 
 /*
  * One question to an assistant, outside any conversation (a commit message, a drawn flow): no tools, one
@@ -44,7 +44,7 @@ export function doingWords(root: string, tool: string, input: unknown): string {
 export async function askOnce(q: Question): Promise<string | Answer> {
   const other = q.engine === "codex" || q.engine === "gemini" ? q.engine : undefined;
   const name = ENGINE_NAME[q.engine];
-  const { engineQuery, findClaude } = await import("./agent.ts");
+  const { engineQuery, findClaude } = await import("./assistantRun.ts");
   const { claudeEnv, findEngine } = await import("./engines.ts");
   const { claude, error } = other ? await findEngine(other).then((s) => ({ claude: s.path, error: s.error })) : findClaude();
   if (!claude) return err(503, "no_claude", error ?? "Claude Code not found");

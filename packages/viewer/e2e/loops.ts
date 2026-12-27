@@ -647,6 +647,8 @@ async function filesPart() {
   await page.locator('[role="dialog"] [role="menu"]').waitFor();
   const menu = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!).join(", ");
   check(menu.startsWith("Edit, ") && menu.includes("Copy name") && menu.endsWith("Remove step"), `FILES right-click on its card (${menu})`);
+  // the key goes to what has the focus: to the editor, if the menu has none yet
+  await page.waitForFunction(() => !!document.activeElement?.closest("[role=menu]"), null, { timeout: 5000 });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   await saveDialog();

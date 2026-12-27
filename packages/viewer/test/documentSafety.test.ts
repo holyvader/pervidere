@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { history, undoDepth } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { closeGroup, closeTab, discardTab, focusGroup, markBuffer, moveToOtherGroup, useCodeEditor } from "../src/lib/codeEditor.ts";
-import { documentKey, fileState, session, stateKey } from "../src/lib/codeEditorSession.ts";
+import { documentKey, fileState, stateKey } from "../src/lib/codeEditorSession.ts";
 import { keepDraft, readDraft, serialize } from "../src/lib/editorDrafts.ts";
+import { session } from "../src/lib/editorSession.ts";
 
 test("drafts keep the common ancestor, including line endings, per project", () => {
   const draft = { base: "x\r\ny", text: "z\ny" };

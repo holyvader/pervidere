@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { type AgentItem, ensureHistory, threadHooks, useAgent } from "./agent.ts";
 import { canRun, runGraph, runScriptIn, stopLoop, useLoop } from "./agentLoop.ts";
-import { tellApart } from "./attention.ts";
+import { runView, tellApart } from "./attention.ts";
 import type { FlowEvent } from "./flowEvents.ts";
 import { PUBLISHES, publishesWork } from "./flowFiles.ts";
 import { runOutcome } from "./flowRunView.ts";
@@ -103,6 +103,7 @@ export function showFlows(run?: string) {
   if (id) void ensureHistory(ex.snapshot.rootDir, id);
   if (ex.pluginSpace?.view !== "flows") ex.enterPluginSpace("flows");
 }
+runView.show = showFlows;
 /** The run's conversation in the Claude panel, to go on talking about it. */
 export function talkAbout(root: string, r: FlowRun) {
   useAgent.getState().setOpen(true);

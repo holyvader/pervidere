@@ -3,7 +3,7 @@ import { IconAgent, IconCopy, IconOpen, IconSearch } from "@pervidere/design-sys
 import { useAgent } from "../../lib/agent.ts";
 import { openSearch } from "../../lib/codeEditor.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { copyText, groups, I } from "./elementMenu.tsx";
+import { copyText, groups, I } from "./menuParts.ts";
 
 /** Text fields keep the browser's (or the desktop app's native) Cut / Copy / Paste menu. */
 export const isEditable = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable=true], .cm-editor");

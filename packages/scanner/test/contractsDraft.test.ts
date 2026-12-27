@@ -7,8 +7,8 @@ import type { ContractsDraft } from "@pervidere/schema/contracts";
 import { roleFor, skillsNamed, withBuiltinSkills } from "../src/agentLibrary.ts";
 import type { Question } from "../src/askOnce.ts";
 import { CONTRACT_FORMAT, CONTRACT_SKILL } from "../src/contractSkill.ts";
-import { contractsRequest } from "../src/contracts.ts";
 import { answeredFiles, contractSkill, draftRequest } from "../src/contractsDraft.ts";
+import { contractsRequest } from "../src/contractsRoutes.ts";
 
 let tmp: string;
 let n = 0;

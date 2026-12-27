@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { agentStatus, answerPermission, findClaude, runAgent, stopAgent, type AgentEvent } from "../src/agent.ts";
+import { type AgentEvent, agentStatus, answerPermission, runAgent, stopAgent } from "../src/agent.ts";
+import { findClaude } from "../src/assistantRun.ts";
 import { echoOptions, echoPrompt, fakeAgentOn, parseDirectives, promptTurn, safeFakePath } from "../src/fakeAgent.ts";
 
 let dir: string;

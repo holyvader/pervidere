@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, flowFilesProblem, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, RULE_KINDS } from "@pervidere/schema";
+import { ARCHITECTURE_KINDS, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, RULE_KINDS } from "@pervidere/schema";
 import { CONTRACTS_DIR, type ContractTexts } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
@@ -11,6 +11,7 @@ import { type Answer, projectRoot } from "./agentLibrary.ts";
 import { cycleNow, cyclesIn, forbiddenImports, importCounts, isPackageJson, loosenedRules, type Moment, newCycles, newPackages, packagesOf } from "./architecture.ts";
 import { projectFiles } from "./codeNav.ts";
 import { contractsCheck, type Edge, edgesOf, type Import, importsOf, isContract, leadsIn, readImports } from "./contracts.ts";
+import { parseRules } from "./flowFileRules.ts";
 import { wroteSince } from "./handWrites.ts";
 import { type Api, apiChanges, apisOf } from "./publicApi.ts";
 import { SOURCE_EXT } from "./resolve.ts";
@@ -25,27 +26,6 @@ import { SOURCE_EXT } from "./resolve.ts";
 const HIT_FILES = 50;
 const FILE_MAX = 1_000_000;
 const CODE = /\.(tsx?|jsx?|mjs|cjs|mts|cts|vue|svelte)$/;
-
-/** A file event's settings, or what's wrong with them (agentLoops.ts reads a flow's file with it). */
-export function parseFlowFiles(on: FlowFileEventKind, v: unknown): FlowFiles | string {
-  const f = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Partial<FlowFiles>;
-  const bad = flowFilesProblem(on, f);
-  if (bad) return bad;
-  return { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}), ...(RULE_KINDS.includes(on) && f.rules ? { rules: [...f.rules] } : {}), ...(on === "importCycle" && f.folders === true ? { folders: true as const } : {}), ...(on === "packageAdded" && f.dev === true ? { dev: true as const } : {}) };
-}
-/** The rules of a request; an error when one can't be read. */
-export function parseRules(v: unknown): FlowFileRule[] | string {
-  if (!Array.isArray(v) || v.length > 60) return "fileRules: up to 60";
-  const out: FlowFileRule[] = [];
-  for (const r of v as (Record<string, unknown> | null)[]) {
-    const on = r?.on as FlowFileEventKind;
-    if (!FILE_EVENT_KINDS.includes(on)) return `on: ${FILE_EVENT_KINDS.join(", ")}`;
-    const f = parseFlowFiles(on, r);
-    if (typeof f === "string") return f;
-    out.push({ on, ...f });
-  }
-  return out;
-}
 
 /** `src/features/*`, `src/**` + `/*.ts` as a test of a path. For files, a plain path (`src/lib`) is that file or all that is in that folder. */
 export function placeRe(where: string, folders = false): RegExp {

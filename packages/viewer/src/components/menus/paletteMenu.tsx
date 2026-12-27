@@ -1,8 +1,8 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCopy } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
-import { copyText, groups, I, later } from "./elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "./fileMenu.tsx";
+import { copyText, groups, I, later } from "./menuParts.ts";
 
 /*
  * The right-click menu of a quick open row (CodePalette: ⌘P files, # / @ symbols, / routes, > commands,

@@ -6,8 +6,8 @@ import { acceptEdit, undoEdit } from "../../lib/contractsGuard.ts";
 import { checkAsText, type ContractEdit, type ContractsItem, sendBackText, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
 import { folderName } from "../../lib/contractsView.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 

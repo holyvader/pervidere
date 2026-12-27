@@ -3,9 +3,9 @@ import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { useDiskVersion } from "../../lib/diskFiles.ts";
 import { rawFileUrl } from "../../lib/markdownPreview.ts";
 import { useLiveText } from "../../lib/liveText.ts";
+import { groups } from "../menus/menuParts.ts";
 import "./imagePreview.css";
 import { useExplorer } from "../../store.ts";
-import { groups } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 

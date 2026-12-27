@@ -2,8 +2,9 @@ import { afterAll, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BunSecretsApi, osStore, PluginSecrets } from "../src/keychain.ts";
+import { osStore, PluginSecrets } from "../src/keychain.ts";
 import { handOver, importSecrets, KeychainOwner } from "../src/keychainHandover.ts";
+import type { BunSecretsApi } from "../src/keychainStore.ts";
 
 /* Keychain items across app updates: a fake keychain where each build is another program, as macOS has it. */
 

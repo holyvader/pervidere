@@ -5,7 +5,7 @@ import { useExplorer } from "../store.ts";
 import { useCodeEditor } from "./codeEditor.ts";
 import { requestRefresh, useGitLog } from "./gitLog.ts";
 import { refreshGitStatus, useGitStatus } from "./gitStatus.ts";
-import { usePluginUi } from "./pluginBridge.ts";
+import { usePluginUi } from "./pluginUi.ts";
 import { isAway } from "./workspace.ts";
 import { leaveWorkspace } from "./leaveWorkspace.ts";
 

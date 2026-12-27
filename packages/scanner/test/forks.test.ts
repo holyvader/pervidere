@@ -6,7 +6,8 @@ import { join } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import { agentRunning, parseAgentRequest, resolveTurn, runAgent, threadRunning, treeDenial, type AgentEvent } from "../src/agent.ts";
 import { createFork, finishFork, forkLane, forkTestHooks, gitTooOld, mergeTrees, parseForkRequest, sweepForks, type ForkRequest } from "../src/forks.ts";
-import { createThread, finishThread, resolveThread, threadsRequest, type ThreadsCtx } from "../src/threads.ts";
+import { createThread, resolveThread, type ThreadsCtx } from "../src/threads.ts";
+import { finishThread, threadsRequest } from "../src/threadsFinish.ts";
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env }).replace(/\n$/, "");

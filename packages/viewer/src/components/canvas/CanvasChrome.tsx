@@ -7,7 +7,8 @@ import { menuHooks } from "../../lib/menuHooks.ts";
 import { EDGE_GROUPS, type EdgeGroup } from "../../graph/relations.ts";
 import { goBack, goForward, useSelectionHistory } from "../../lib/selectionHistory.ts";
 import { useExplorer } from "../../store.ts";
-import { StatusIcon, StatusKeys, StatusSlot, StatusText, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
+import { StatusKeys, StatusSlot, StatusText, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
+import { StatusIcon } from "../StatusIcon.tsx";
 
 /* The diagram's own controls, in the window's status bar (StatusBar.tsx) while it's the view: what's drawn, undo / redo, Back / Forward, zoom, minimap, keys, relation filters. */
 

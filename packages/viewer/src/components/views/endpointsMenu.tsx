@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCollapseAll, IconCopy, IconExpandAll, IconFile, IconList, IconRoute, IconSearch } from "@pervidere/design-system/icons";
 import type { Snapshot } from "@pervidere/schema";
 import { type Endpoint, type EndpointWay, type PathStep, type RouteEndpoints, curlTemplate, pathText, sideWord, stepLabel, stepPlace, summaryMarkdown, summaryText, whenWord } from "../../graph/routeEndpoints.ts";
-import { I, copyText } from "../menus/elementMenu.tsx";
+import { copyText, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

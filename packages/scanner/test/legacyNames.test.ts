@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { isAppBranch, isAppBranchName, isStepBranch, renameSettings } from "@pervidere/schema/legacy";
 import { repoOf } from "../src/git.ts";
 import { gitSetProvider, gitBranchIssue, readBranchIssues } from "../src/gitBranch.ts";
-import { type BunSecretsApi, osStore } from "../src/keychain.ts";
-import { finishThread, isOwnMarker, readMarker, resolveThread, type ThreadsCtx, withRecords } from "../src/threads.ts";
+import { osStore } from "../src/keychain.ts";
+import type { BunSecretsApi } from "../src/keychainStore.ts";
+import { isOwnMarker, readMarker, resolveThread, type ThreadsCtx, withRecords } from "../src/threads.ts";
+import { finishThread } from "../src/threadsFinish.ts";
 
 const repoRoot = join(import.meta.dir, "../../..");
 let tmp: string;

@@ -1,5 +1,6 @@
 import type { ImportType, ParamDef, PropDef, TypeParam, Navigation } from "@pervidere/schema";
 import { parseSync } from "oxc-parser";
+import { componentFileOf } from "../frameworks/componentFiles.ts";
 import { COMPONENT_MODEL, type DeclCandidate, EXTRACT_HOOKS, type ExtractTools } from "../frameworks/extract.ts";
 import type {
   DeclExtract,
@@ -12,7 +13,6 @@ import type {
   RawRef,
   Resolved,
 } from "./types.ts";
-import { componentFileOf } from "../frameworks/componentFile.ts";
 import { readCommonJs } from "./commonjs.ts";
 import { SOURCE_EXT, TEMPLATE_EXT } from "./sources.ts";
 import { CALLED_THROUGH, codeHash, heldFunction, isFunction, loadedFunctions, memberName, type N, runsOnEvent, SourceText, unwrap, walk } from "./util.ts";

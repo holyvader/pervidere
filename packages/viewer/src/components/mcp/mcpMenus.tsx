@@ -7,7 +7,7 @@ import { openPlainFile } from "../../lib/codeEditor.ts";
 import { whatIs } from "../../lib/mcp.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /* The right-click menus of Settings › MCP servers, in the house order: own actions · copy and reveal · Ask Claude · remove last. */
 

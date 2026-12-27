@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type FlowFileRule, type Snapshot } from "@pervidere/schema";
-import { type FileMark, parseRules, takeMark, turnHits } from "./flowFiles.ts";
+import { engineQuery, findClaude, withoutServers } from "./assistantRun.ts";
+import { parseRules } from "./flowFileRules.ts";
+import { type FileMark, takeMark, turnHits } from "./flowFiles.ts";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME, readLibrary, roleFor, skillsCalled, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
@@ -15,9 +17,9 @@ import { flowRule } from "./flowDraft.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
-import { codexModels, codexQuery } from "./codexQuery.ts";
-import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, modeWith, type OtherEngine, roleSkillsText, roleText } from "./engines.ts";
-import { geminiModels, geminiQuery } from "./geminiQuery.ts";
+import { codexModels } from "./codexQuery.ts";
+import { claudeEnv, ENGINE_MODE_RULES, findEngine, modeWith, type OtherEngine, roleSkillsText, roleText } from "./engines.ts";
+import { geminiModels } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
 import { watchTree } from "./watch.ts";
@@ -55,45 +57,6 @@ const APPEND_PROMPT = [
   "Your messages show as chat bubbles in a narrow side panel, so write like a colleague in a chat: lead with the outcome in a sentence or two, keep to short paragraphs and short lists, and leave out what the panel already shows (the steps you ran, the list of changed files, time and cost). Give more detail when the user asks for it.",
   "Whenever you mention a merge request or pull request, write it as a Markdown link with its full URL in the repository it really belongs to, which may not be this project's: [!12](https://host/group/repo/-/merge_requests/12). Take the URL from the command that created or listed it, never guess it; without a known URL, name the repository in words instead.",
 ].join(" ");
-
-// Where `claude` usually lives. The desktop app starts with launchd's short PATH (no shell
-// profile), so the common install folders are searched as well.
-const CANDIDATE_DIRS = () => [
-  join(homedir(), ".local", "bin"),
-  join(homedir(), ".claude", "local"),
-  "/opt/homebrew/bin",
-  "/usr/local/bin",
-  join(homedir(), ".npm-global", "bin"),
-  join(homedir(), ".bun", "bin"),
-  join(homedir(), ".volta", "bin"),
-];
-
-const isExecutable = (p: string) => {
-  try {
-    accessSync(p, constants.X_OK);
-    return statSync(p).isFile();
-  } catch {
-    return false;
-  }
-};
-
-let found: { claude: string | null; error?: string } | undefined;
-
-/** The `claude` executable: `PERVIDERE_CLAUDE_PATH`, else the first on PATH or in the usual install folders. Cached; `refresh` looks again. With PERVIDERE_FAKE_AGENT=1: "fake" (tests). */
-export function findClaude(refresh = false): { claude: string | null; error?: string } {
-  if (fakeAgentOn()) return { claude: "fake" };
-  if (found && !refresh) return found;
-  const exe = process.platform === "win32" ? "claude.exe" : "claude";
-  const env = process.env.PERVIDERE_CLAUDE_PATH;
-  if (env) {
-    found = isExecutable(env) ? { claude: env } : { claude: null, error: `PERVIDERE_CLAUDE_PATH is not an executable file: ${env}` };
-    return found;
-  }
-  const dirs = [...(process.env.PATH ?? "").split(delimiter).filter(Boolean), ...CANDIDATE_DIRS()];
-  const hit = dirs.map((d) => join(d, exe)).find(isExecutable);
-  found = hit ? { claude: hit } : { claude: null, error: "Claude Code isn't installed (no `claude` on PATH or in ~/.local/bin). Install it from https://claude.com/claude-code, or set PERVIDERE_CLAUDE_PATH." };
-  return found;
-}
 
 export interface AgentRequest {
   /** The project folder: Claude works there (its cwd). */
@@ -161,10 +124,6 @@ export const appendPrompt = (mode: AgentMode | undefined, engine: AgentEngine = 
 /** What only Claude Code understands, left out for another assistant (its role and skills go through `EngineTurn`). */
 const forOthers = (o: Partial<Options>): Partial<Options> => ({ ...o, agent: undefined, agents: undefined, settings: undefined });
 
-/** Runs another assistant as the SDK's `query` (its plan-limits request, which only Claude has, is missing). */
-export const engineQuery = (engine: OtherEngine, turn: EngineTurn) =>
-  ((p: { prompt: string | AsyncIterable<unknown>; options?: Options }) => (engine === "codex" ? codexQuery : geminiQuery)(p.prompt, p.options ?? {}, turn)) as unknown as typeof sdkQuery;
-
 /** The models another assistant offers (GET /api/agent/models?engine=): asked of its tool, or why it can't say. */
 export async function engineModels(engine: string | null): Promise<{ status: number; body: unknown }> {
   if (engine !== "codex" && engine !== "gemini") return { status: 400, body: { error: "engine must be codex or gemini" } };
@@ -196,12 +155,6 @@ export function modeOptions(req: Pick<AgentRequest, "mode" | "agent" | "skillsOf
 export function writerOptions(base: Partial<Options>): Partial<Options> {
   const settings = typeof base.settings === "object" ? base.settings : {};
   return { disallowedTools: [...(base.disallowedTools ?? []), ...TREE_DISALLOWED], settings: { ...settings, blockWritesOutsideWorkingDirectories: true } as Options["settings"] };
-}
-
-/** The turn's settings with some of the repository's MCP servers switched off. */
-export function withoutServers(base: Partial<Options>, names: readonly string[]): Partial<Options> {
-  const settings = typeof base.settings === "object" ? base.settings : {};
-  return names.length ? { settings: { ...settings, disabledMcpjsonServers: [...names] } as Options["settings"] } : {};
 }
 
 /** The most of a plan file read. */

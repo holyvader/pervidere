@@ -6,7 +6,7 @@ import { labelOf } from "../../lib/projectLabels.ts";
 import { useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { pickSideView } from "../../lib/sideViews.ts";
 import { useExplorer } from "../../store.ts";
-import { I, copyText, groups } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /* The top bar's "N needs you" outside its component: who waits, where a click goes, its menu. */
 

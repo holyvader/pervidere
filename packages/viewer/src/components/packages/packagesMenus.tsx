@@ -7,8 +7,8 @@ import { causeText, changeText, folderText } from "../../lib/packagesText.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { openWelcome } from "../../lib/welcome.ts";
 import { showCode, useExplorer } from "../../store.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

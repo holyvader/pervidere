@@ -2,7 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BunSecretsApi, KEYCHAIN_SERVICE, memoryStore, osStore, PluginSecrets, secretValueError, selectStore } from "../src/keychain.ts";
+import { memoryStore, osStore, PluginSecrets, secretValueError, selectStore } from "../src/keychain.ts";
+import { type BunSecretsApi, KEYCHAIN_SERVICE } from "../src/keychainStore.ts";
 import { pluginsApi, pluginsContext } from "../src/plugins.ts";
 
 /* Plugin secrets (spec F3.1–F3.10, review A2, A10, A15). */

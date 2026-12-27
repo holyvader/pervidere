@@ -1,6 +1,7 @@
 import type { RequestPlan } from "@pervidere/schema";
+import { type Answer, err, isAnswer } from "./answer.ts";
 import { cachedStatus, unknownHostMessage, gitTools, PROVIDER_NONE } from "./gitApi.ts";
-import { type Answer, err, isAnswer, repoFor } from "./gitBranch.ts";
+import { repoFor } from "./gitBranch.ts";
 import { git, repoOf } from "./git.ts";
 import { gitBranchRequests } from "./gitMrs.ts";
 import type { GitWriteCtx } from "./gitWrite.ts";

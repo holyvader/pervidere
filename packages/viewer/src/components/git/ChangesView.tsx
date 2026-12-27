@@ -1,4 +1,5 @@
 import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { InitRepoButton, NoRepoState } from "./NoRepoState.tsx";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@pervidere/schema";
@@ -15,7 +16,7 @@ import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
 import { CompareSideView } from "./GitControls.tsx";
 import { useAgent } from "../../lib/agent.ts";
-import { copyText, elementMenu, groups, I, showInSubmenu } from "../menus/elementMenu.tsx";
+import { elementMenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";

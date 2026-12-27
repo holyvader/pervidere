@@ -122,20 +122,29 @@ export async function readImports(root: string, files: readonly string[], all = 
 }
 /** Where imports lead. `files`: the project's then, for an import of a file that isn't on disk any more. */
 export async function edgesOf(root: string, imports: ReadonlyMap<string, readonly Import[]>, files?: ReadonlySet<string>): Promise<Edge[]> {
-  const real = realpathSync(root);
-  const resolveImport = createResolver();
+  const leads = leadsIn(root, files);
   const edges: Edge[] = [];
   let busy = 0;
   for (const [file, list] of imports) {
     for (const i of list) {
-      const r = resolveImport(join(real, file), i.specifier);
-      let to = r.kind === "external" ? undefined : relative(real, r.path).split("\\").join("/");
-      if (r.kind === "missing" && files) to = fileThen(files, to!) ?? to;
-      edges.push({ from: file, line: i.line, specifier: i.specifier, ...(to !== undefined && !to.startsWith("..") ? { to } : {}), ...(i.type ? { type: true as const } : {}) });
+      const to = leads(file, i.specifier);
+      edges.push({ from: file, line: i.line, specifier: i.specifier, ...(to !== undefined ? { to } : {}), ...(i.type ? { type: true as const } : {}) });
     }
     if (++busy % 100 === 0) await new Promise((ok) => setImmediate(ok));
   }
   return edges;
+}
+/** Where an import of a file leads: a project file, or undefined (a package, or out of the project). `files`: as for `edgesOf`. */
+export function leadsIn(root: string, files?: ReadonlySet<string>): (from: string, specifier: string) => string | undefined {
+  const real = realpathSync(root);
+  const resolveImport = createResolver();
+  return (from, specifier) => {
+    const r = resolveImport(join(real, from), specifier);
+    if (r.kind === "external") return undefined;
+    const to = relative(real, r.path).split("\\").join("/");
+    const then = (r.kind === "missing" && files && fileThen(files, to)) || to;
+    return then.startsWith("..") ? undefined : then;
+  };
 }
 const fileThen = (files: ReadonlySet<string>, at: string) => {
   const bare = at.replace(/\.[cm]?jsx?$/, "");

@@ -1398,9 +1398,9 @@ export interface HostRequestRow extends GitRequest {
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
 export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule" | FlowFileEventKind;
 /** What happened to files: they only start a flow, and each has settings (`files`). */
-export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver" | "importForbidden" | "ruleLoosened" | "importCycle" | "packageAdded";
+export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver" | "importForbidden" | "ruleLoosened" | "importCycle" | "packageAdded" | "apiChanged";
 /** Those about the project's structure: a flow's file holds them from version 10. */
-export const ARCHITECTURE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened", "importCycle", "packageAdded"];
+export const ARCHITECTURE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened", "importCycle", "packageAdded", "apiChanged"];
 /** Those about the import rules in the contracts: `rules` chooses some. */
 export const RULE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened"];
 export const FILE_EVENT_KINDS: readonly FlowFileEventKind[] = ["folderAdded", "fileAdded", "fileChanged", "fileOver", ...ARCHITECTURE_KINDS];
@@ -1482,6 +1482,8 @@ export interface FlowFilesPreview {
   cycles?: string[][];
   /** "packageAdded": how many packages each package.json lists. */
   packages?: { file: string; count: number }[];
+  /** "apiChanged": how many exports each file has. */
+  exports?: { file: string; count: number }[];
 }
 /** When a schedule starts a flow, in this computer's time. `missed`: what happens when the app was closed then (absent: one run when it opens). */
 export type FlowSchedule = ({ every: "hours"; hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 } | { every: "day"; at: string } | { every: "weekdays"; at: string } | { every: "week"; /** 0 = Sunday. */ day: number; at: string }) & { missed?: "skip" };

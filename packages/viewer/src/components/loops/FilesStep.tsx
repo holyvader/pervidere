@@ -10,7 +10,7 @@ const HINT = "From the project's folder. * stands for any name, ** for any folde
 export function FilesStep({ id, on, files: f }: { id: string; on: FlowFileEventKind; files: FlowFiles }) {
   const put = (p: Partial<FlowFiles>) => useLoopEditor.getState().patchStep(id, { files: Object.fromEntries(Object.entries({ ...f, ...p }).filter(([, v]) => v !== undefined)) } as Partial<LoopNode>);
   const folder = on === "folderAdded";
-  const [which, hint] = folder ? ["Which folders", HINT] : on === "importCycle" ? ["In which files", "Circles through these files or folders. ** is everywhere."] : on === "packageAdded" ? ["Which package.json", "Give the path of one, or ** for all of them."] : ["Which files", HINT];
+  const [which, hint] = folder ? ["Which folders", HINT] : on === "importCycle" ? ["In which files", "Circles through these files or folders. ** is everywhere."] : on === "packageAdded" ? ["Which package.json", "Give the path of one, or ** for all of them."] : on === "apiChanged" ? ["Which files", "The files other code goes through, such as src/features/*/index.ts. What they re-export counts too."] : ["Which files", HINT];
   return (
     <Flex direction="column" gap="2.5" data-loop-event={on}>
       <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
@@ -71,13 +71,13 @@ function Preview({ on, files }: { on: FlowFileEventKind; files: FlowFiles }) {
   const what = on === "folderAdded" ? "folder" : "file";
   const p = found?.key === key ? found.p : undefined;
   const cycles = p?.cycles;
-  const packages = p?.packages;
+  const packages = p?.packages ?? p?.exports;
   const list = cycles ? cycles.slice(0, 5).map((c) => c.map((x) => x || "(the project's folder)").join(" → ")) : packages ? packages.slice(0, 5).map((x) => `${x.file}: ${x.count}`) : p?.over ? p.over.slice(0, 5).map((o) => `${o.file}: ${o.now}${o.name ? ` (${o.name})` : ""}`) : p?.files;
   const more = p ? (cycles ? cycles.length : p.over ? p.over.length : p.total) - (list?.length ?? 0) : 0;
   return (
     <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(20)} data-files-now="" aria-live="polite">
       <Text fontWeight="medium">
-        {bad ? "Nothing to look for yet" : found?.key === key && found.error ? found.error : !p ? "Looking…" : cycles ? (cycles.length ? `${cycles.length === 50 ? "50 or more" : cycles.length} ${cycles.length === 1 ? "circle" : "circles"} there already` : "No circles there now") : packages ? `${packages.length} package.json ${packages.length === 1 ? "file" : "files"} there now, with this many packages` : p.over ? `${p.total} ${p.total === 1 ? "file" : "files"} there now, ${p.over.length === 100 ? "100 or more" : p.over.length} over the limit` : p.total ? `${p.total} ${what}${p.total === 1 ? "" : "s"} there now` : `No ${what} there now`}
+        {bad ? "Nothing to look for yet" : found?.key === key && found.error ? found.error : !p ? "Looking…" : cycles ? (cycles.length ? `${cycles.length === 50 ? "50 or more" : cycles.length} ${cycles.length === 1 ? "circle" : "circles"} there already` : "No circles there now") : packages ? p?.exports ? (packages.length ? `${packages.length === 50 ? "50 or more" : packages.length} ${packages.length === 1 ? "file" : "files"} there now, with this many exports` : "No file there now") : `${packages.length} package.json ${packages.length === 1 ? "file" : "files"} there now, with this many packages` : p.over ? `${p.total} ${p.total === 1 ? "file" : "files"} there now, ${p.over.length === 100 ? "100 or more" : p.over.length} over the limit` : p.total ? `${p.total} ${what}${p.total === 1 ? "" : "s"} there now` : `No ${what} there now`}
       </Text>
       {bad ? (
         <Text color="fg.muted">{bad}</Text>

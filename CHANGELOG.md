@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.65
-- New: Have your project's contracts written for you
+- New: Have your project's contracts written for you (#207)
   Write contracts in the Contracts view: the assistant you use reads the code and drafts them, no chat needed. Each line is checked against the code first, and only the ones you save are written.
   It follows the skill write-contracts. Replace it with your own on that page or in Agents & skills; it works in the chat too, as /write-contracts.
   A contract that is there is never replaced.

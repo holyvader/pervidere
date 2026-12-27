@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { FlowFileHit, FlowFiles, GitMoves, LoopGraph, LoopNode } from "@pervidere/schema";
 import { parseLoop } from "../../scanner/src/agentLoops.ts";
-import { stepEntries } from "../src/components/loops/loopMenu.tsx";
+import { ruleEntries, stepEntries } from "../src/components/loops/loopMenu.tsx";
 import { threadHooks, useAgent } from "../src/lib/agent.ts";
 import { useLoop } from "../src/lib/agentLoop.ts";
 import { useAssistants } from "../src/lib/assistants.ts";
@@ -33,6 +33,8 @@ let said: string[];
 let posts: { url: string; body: Record<string, unknown> }[];
 let moves: GitMoves;
 let busy = false;
+/** The assistant put it right before it was done. */
+let right = false;
 let made = 0;
 let off: (() => void) | undefined;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +50,7 @@ const armed = async (g: LoopGraph, place: FlowPlace = "project") => {
 const ran = () => runsOf(ROOT).filter((r) => r.state !== "running");
 
 beforeEach(() => {
-  [sent, said, posts, busy] = [[], [], [], false];
+  [sent, said, posts, busy, right] = [[], [], [], false, false];
   moves = { now: 1000, branch: "x", defaultBranch: "main", remoteName: "origin", branches: ["x"], head: [{ sha: "1".repeat(40), at: 1, what: "commit: a", subject: "a" }], remote: [] };
   EVENT_MS.git = 20;
   useFlowRuns.setState({ runs: {}, place: {}, asking: undefined, shown: undefined });
@@ -65,6 +67,7 @@ beforeEach(() => {
     if (u === "/api/threads") return Response.json({ id: `run${++made}`, rootDir: ROOT, title: body.title, createdAt: "", isolated: body.isolated, flow: true, ...(body.isolated ? { dir: `/copies/${made}`, branch: "pervidere/tidy", base: "0" } : {}) });
     if (u === "/api/threads/finish") return Response.json({ ok: true });
     if (u.startsWith("/api/git/moves")) return Response.json(moves);
+    if (u === "/api/agent/flow-files/still") return Response.json({ hits: right ? [] : body.hits });
     if (u === "/api/agent/flow-files/range") return Response.json({ hits: [hit(["src/c.ts"], (body.rules as FlowFiles[])[0])] });
     return new Response("{}", { status: 404 });
   }) as unknown as typeof fetch;
@@ -146,6 +149,47 @@ describe("what starts a flow", () => {
     expect(said.join()).toContain(PUBLISHES);
     expect(posts).toEqual([]);
     expect(publishesWork(chain(file({ ...CHANGED, after: "commit" }), g.nodes[2]!), [file({ ...CHANGED, after: "commit" })] as never)).toBe(false);
+  });
+});
+
+describe("the architecture", () => {
+  const ALL: FlowFiles = { where: "**", after: "turn" };
+  const bad = (files: string[], rules?: string[]): FlowFileHit => ({ rule: { on: "importForbidden", ...ALL, ...(rules ? { rules } : {}) }, files: files.map((f) => ({ file: f, line: 3, to: "src/cart/x.ts", rule: "PAY-R1", text: "no cart", source: "src/pay/.contracts/c.md" })) });
+  const step = (rules?: string[]): LoopNode => ({ id: "f", kind: "event", on: "importForbidden", files: { ...ALL, ...(rules ? { rules } : {}) }, label: "f", x: 0, y: 0 });
+  test("IDE-36 a forbidden import the assistant left starts the flow with its line and rule; one it put right doesn't", async () => {
+    await armed(chain(step(), agent()));
+    right = true;
+    flowFileHooks.found!(ROOT, [bad(["src/pay/a.ts"])]);
+    await wait(300);
+    expect([sent.length, useFlowTriggers.getState().waiting.length]).toEqual([0, 0]);
+    right = false;
+    flowFileHooks.found!(ROOT, [bad(["src/pay/a.ts"])]);
+    expect(await until(() => ran().length === 1)).toBe(true);
+    expect(ran()[0]!.why).toBe("Forbidden import: src/pay/a.ts");
+    expect(sent[0]).toContain('- src/pay/a.ts:3 imports src/cart/x.ts, against PAY-R1 "no cart" (src/pay/.contracts/c.md)\nPut the code right, not the rule.');
+  });
+  test("a flow about other rules isn't started, and what is loosened is said by its rule", async () => {
+    await armed(chain(step(["PAY-R2"]), agent()));
+    expect(flowFileHooks.rules!(ROOT)).toEqual([{ on: "importForbidden", ...ALL, rules: ["PAY-R2"] }]);
+    flowFileHooks.found!(ROOT, [bad(["src/pay/a.ts"])]);
+    await wait(100);
+    expect(useFlowTriggers.getState().waiting).toEqual([]);
+    const e = filesEvent("f", { base: "b", rule: { on: "ruleLoosened", ...ALL }, files: [{ file: "c.md", rule: "PAY-R1", text: "no cart", note: "the rule is gone" }] });
+    expect(e.title).toBe("Rule loosened: PAY-R1");
+    expect(e.text).toContain('- PAY-R1 "no cart" in c.md: the rule is gone');
+    // merged, it keeps what it is compared with; two imports of one file are two
+    expect(addEvent([e], e)[0]!.hit).toMatchObject({ base: "b", files: [{ rule: "PAY-R1" }] });
+    const two = { ...bad(["a.ts"]), files: [...bad(["a.ts"]).files, { ...bad(["a.ts"]).files[0]!, to: "src/cart/y.ts" }] };
+    expect(addEvent([filesEvent("f", bad(["a.ts"]))], filesEvent("f", two))[0]!.title).toBe("2 forbidden imports");
+  });
+  test("its settings in words, its version, and a rule's menu", () => {
+    const g = chain(step(["PAY-R1"]), agent());
+    expect(loopVersion(g)).toBe(10);
+    expect(secondLine(g.nodes[0]!)).toBe("PAY-R1 in any file");
+    expect(startsWords(g)).toBe("When a forbidden import appears (PAY-R1), once an assistant has finished");
+    expect(validateLoop(chain(step([]), agent())).map((p) => p.message).join()).toContain("Choose at least one rule");
+    const [copy] = ruleEntries({ id: "PAY-R1", text: "no cart", file: "c.md" }) as Extract<MenuEntry, { type: "submenu" }>[];
+    expect(copy!.entries.map((e) => "label" in e && e.label)).toEqual(["Rule's ID", "Rule", "Contract's path"]);
   });
 });
 

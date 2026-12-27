@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.68
+- New: Flows can guard your architecture
+  Start one when an assistant adds an import your contracts forbid, or loosens such a rule.
+  The next step gets the file, the line and the rule. You can add an import rule right in the flow editor.
+
 ## 0.8.67
 - New: Flows can start when an assistant adds a folder or file, changes one, or makes one too big (#209)
   Choose which files, and a limit on lines, functions or methods. It can also look at a commit or a push.

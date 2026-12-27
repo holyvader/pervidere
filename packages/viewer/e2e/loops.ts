@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` (or `flows`, `draw`, `files`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -213,7 +213,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -497,9 +497,10 @@ async function flowsPart() {
   await shot("flows-ask");
   await ask.getByRole("radio", { name: /^Its own copy/ }).check();
   await ask.getByRole("button", { name: "Run", exact: true }).click();
-  const state = (s: string) => page.waitForFunction((want) => { const w = window as any; return w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]?.[0]?.state === want; }, s, { timeout: 30000 }).then(() => true, () => false);
+  // the newest run, once it is this part's own: other parts left theirs
+  const state = (s: string) => page.waitForFunction((want) => { const w = window as any; const r = w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]?.[0]; return ["look", "fix"].includes(r?.flow) && r.state === want; }, s, { timeout: 30000 }).then(() => true, () => false);
   check(await state("passed"), "RUN it ran to its end with nothing typed");
-  await main.getByText("All good here.").waitFor({ timeout: 5000 });
+  await main.getByText("All good here.").waitFor({ timeout: 15000 });
   // the copy goes just after the run's end
   await main.getByText("It changed nothing, so the copy is gone.").waitFor({ timeout: 10000 }).catch(() => {});
   check((await main.innerText()).includes("It changed nothing, so the copy is gone.") && execFileSync("git", ["branch", "--list", "pervidere/look-*"], { cwd: proj, encoding: "utf8" }) === "", "RUN a copy nothing was changed in is gone");
@@ -689,10 +690,109 @@ async function filesPart() {
   await side.waitFor({ state: "hidden" });
 }
 
+/** Events about the import rules: a rule written from the editor, broken by an assistant, put right by the chat, loosened. */
+async function architecturePart() {
+  const side = page.locator(".pv-fl-side");
+  const row = (name: string) => side.getByRole("listitem", { name, exact: true });
+  const runsOf = async (flow: string) => (await L<any[]>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir] ?? []")).filter((r) => r.flow === flow && r.state !== "running");
+  const ranBy = async (flow: string, n: number) => {
+    for (let i = 0; i < 100 && (await runsOf(flow)).length < n; i++) await page.waitForTimeout(200);
+    return runsOf(flow);
+  };
+  const flip = async (name: string, on: boolean) => {
+    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+    await row(name).locator("label, [data-part=control]").last().click();
+    if (!on) return;
+    const ask = page.getByRole("dialog", { name: `Let ${name} run by itself?` });
+    await ask.getByRole("radio", { name: /^The project folder/ }).check();
+    await ask.getByRole("button", { name: "Turn on", exact: true }).click();
+    await ask.waitFor({ state: "hidden" });
+  };
+  const say = async (text: string) => {
+    await L("L.agent.getState().showLibrary(false)");
+    await type(text);
+    await page.waitForFunction(() => !(window as any).__pvLoops.agent.getState().running, null, { timeout: 30000 });
+  };
+  mkdirSync(join(proj, "src/pay"), { recursive: true });
+  mkdirSync(join(proj, "src/cart"), { recursive: true });
+  writeFileSync(join(proj, "src/cart/cart.ts"), "export const cart = 1;\n");
+  writeFileSync(join(proj, "src/pay/pay.ts"), "export const pay = 1;\n");
+  git("add", "-A");
+  git("commit", "-qm", "pay and cart");
+  await openPanel();
+  await newLoop("guard");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await dialog().getByRole("button", { name: "When…" }).click();
+  await page.getByRole("menuitem", { name: "When a forbidden import appears" }).click();
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  await inspector().getByText("No import rules yet").waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  await shot("arch-no-rules");
+  await inspector().getByRole("button", { name: "Add an import rule" }).click();
+  const form = inspector().getByRole("group", { name: "New import rule" });
+  await form.getByRole("textbox", { name: "Folder" }).fill("src/pay");
+  await form.getByRole("textbox", { name: "What is imported" }).fill("src/nowhere/x");
+  await form.getByRole("textbox", { name: "What it protects" }).fill("payments don't know the cart");
+  await form.getByRole("button", { name: "Add to the contract" }).click();
+  await form.getByRole("alert").waitFor();
+  check(!existsSync(join(proj, "src/pay/.contracts")), `ARCH a rule that can't be checked isn't written (${await form.getByRole("alert").innerText()})`);
+  await form.getByRole("textbox", { name: "What is imported" }).fill("src/cart");
+  await shot("arch-new-rule");
+  await form.getByRole("button", { name: "Add to the contract" }).click();
+  const rule = inspector().locator('[data-rule="PAY-R1"]');
+  await rule.waitFor({ timeout: 10000 });
+  const file = join(proj, "src/pay/.contracts/contract.md");
+  const written = readFileSync(file, "utf8");
+  check(written.includes("PAY-R1 payments don't know the cart\n  never imports: src/cart\n"), "ARCH the rule is in the folder's contract");
+  await rule.click({ button: "right" });
+  await page.locator('[role="dialog"] [role="menu"]').waitFor();
+  check((await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).join().startsWith("Copy"), "ARCH right-click on a rule");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await inspector().getByRole("combobox", { name: "Which rules" }).selectOption({ label: "Only the ones I choose" });
+  check((await graph()).nodes.some((n: any) => n.files?.rules?.join() === "PAY-R1"), "ARCH a chosen rule is kept in the step");
+  await page.waitForTimeout(300);
+  await shot("arch-rules");
+  await saveDialog();
+  await closeDialog();
+  check(JSON.parse(readFileSync(loopFile("guard"), "utf8")).version === 10, "ARCH saved as version 10");
+  const step = (id: string, more: object) => ({ id, label: id, x: 0, y: 0, ...more });
+  await api("agent/loops/save", { path: proj, create: true, graph: { version: 10, name: "rules", max: 5, layout: "LR", start: "f", nodes: [step("f", { kind: "event", on: "ruleLoosened", files: { where: "**", after: "turn" } }), step("a", { kind: "agent", agent: "", instructions: "[[say Looked.]]", x: 260 })], edges: [{ id: "c", from: "f", to: "a", when: "always" }] } });
+  git("add", "-A");
+  git("commit", "-qm", "a rule");
+  await open();
+  await flip("guard", true);
+  await flip("rules", true);
+  // the chat's own check sends it back, and the assistant puts it right: no run
+  await say("[[put src/pay/a.ts import '../cart/cart';]] [[next put src/pay/a.ts export {};]]");
+  await page.waitForTimeout(3000);
+  check(readFileSync(join(proj, "src/pay/a.ts"), "utf8").includes("export {}") && !(await runsOf("guard")).length, "ARCH an import the assistant put right in the chat starts nothing");
+  // it leaves it
+  await say("[[put src/pay/b.ts import '../cart/cart';]]");
+  const first = await ranBy("guard", 1);
+  check(first.length === 1 && first[0].state === "passed" && first[0].why === "Forbidden import: src/pay/b.ts", `ARCH one it left does (${JSON.stringify(first.map((r) => [r.why, r.state, r.detail]))})`);
+  await page.waitForTimeout(3000);
+  check((await runsOf("guard")).length === 1 && !(await runsOf("rules")).length, "ARCH once, and no rule was loosened");
+  await shot("arch-ran");
+  // it changes the rule instead of the code
+  await say("[[put src/pay/.contracts/contract.md # Pay]]");
+  const second = await ranBy("rules", 1);
+  check(second.length === 1 && second[0].why === "Rule loosened: PAY-R1", `ARCH a rule it removed is told (${JSON.stringify(second.map((r) => [r.why, r.state, r.detail]))})`);
+  await flip("guard", false);
+  await flip("rules", false);
+  git("checkout", "-q", "--", "src/pay/.contracts/contract.md");
+  rmSync(join(proj, "src/pay"), { recursive: true });
+  git("add", "-A");
+  git("commit", "-qm", "no pay");
+  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await side.waitFor({ state: "hidden" });
+}
+
 try {
   await open();
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "draw") throw await drawPart().then(() => "done", (e: Error) => e);
+  if (process.env.ONLY === "architecture") throw await architecturePart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "files") throw await filesPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "events") throw await eventsPart().then(() => "done", (e: Error) => e);
   // ── F2: the file API's gates (the dev server; the unit tests cover the rules) ───────────────────
@@ -1214,6 +1314,7 @@ try {
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
   await eventsPart();
   await filesPart();
+  await architecturePart();
   await flowsPart();
   await drawPart();
 } catch (e) {
@@ -1224,7 +1325,7 @@ try {
   await shot("failure");
   }
 }
-const unexpected = bad.filter((b) => !/\/api\/agent\/loops\/save|^400 POST .*\/api\/git\/open-request$/.test(b));
+const unexpected = bad.filter((b) => !/\/api\/agent\/loops\/save|^400 POST .*\/api\/(?:git\/open-request|contracts\/rule)$/.test(b));
 if (errors.length) check(false, `console errors:\n${errors.join("\n")}`);
 check(!unexpected.length, `no unexpected 4xx / 5xx${unexpected.length ? `:\n${unexpected.join("\n")}` : ""}`);
 await browser.close();

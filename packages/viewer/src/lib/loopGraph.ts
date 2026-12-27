@@ -2,7 +2,7 @@ import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS, whenWord } from "./flowEvents.ts";
 import { filesLine, isFileKind } from "./flowFiles.ts";
 import { scheduleWords } from "./flowSchedule.ts";
-import { type FlowEventKind, flowFilesProblem, flowStarts, onlyStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
+import { ARCHITECTURE_KINDS, type FlowEventKind, type FlowFileEventKind, flowFilesProblem, flowStarts, onlyStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*
@@ -492,8 +492,8 @@ export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" 
 export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
-/** The version a graph is saved as: 9 for an event about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && ARCHITECTURE_KINDS.includes(n.on as FlowFileEventKind)) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;

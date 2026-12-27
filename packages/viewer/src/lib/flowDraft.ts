@@ -1,7 +1,7 @@
 import { type FlowFiles, flowFilesProblem, type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { ACTION_KINDS, ACTIONS } from "./flowActionWords.ts";
 import { EVENT_KINDS, EVENTS } from "./flowEvents.ts";
-import { filesLine, isFileKind } from "./flowFiles.ts";
+import { filesLine, isArchitecture, isFileKind } from "./flowFiles.ts";
 import { SCHEDULE_HOURS, scheduleWords } from "./flowSchedule.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, EDGES_MAX, groupOf, groupSize, ID_RE, INSTRUCTIONS_MAX, LABEL_MAX, LOOP_MAX, LOOP_NAME_RE, loopVersion, NODES_MAX, whenWords } from "./loopGraph.ts";
 
@@ -61,7 +61,7 @@ function stepOf(v: unknown, i: number, was: (id: string) => LoopNode | undefined
       if (isFileKind(on)) {
         const f = (isObj(v.files) ? v.files : {}) as Partial<FlowFiles>;
         const bad = flowFilesProblem(on, f);
-        return bad ? `${who}: ${bad}` : { ...base, kind: "event", on, label: EVENTS[on].label, files: { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}) } };
+        return bad ? `${who}: ${bad}` : { ...base, kind: "event", on, label: EVENTS[on].label, files: { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}), ...(isArchitecture(on) && f.rules ? { rules: f.rules } : {}) } };
       }
       if (on !== "schedule") return { ...base, kind: "event", on, label: EVENTS[on].label };
       const every = scheduleOf(v.every);

@@ -1,4 +1,4 @@
-import { FILE_EVENT_KINDS, type FlowEventKind, type FlowFileEventKind, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, type LoopGraph, type LoopNode } from "@pervidere/schema";
+import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, type FlowEventKind, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, type LoopGraph, type LoopNode } from "@pervidere/schema";
 import type { FlowEvent } from "./flowEvents.ts";
 
 /*
@@ -8,6 +8,7 @@ import type { FlowEvent } from "./flowEvents.ts";
  */
 
 export const isFileKind = (k: FlowEventKind): k is FlowFileEventKind => (FILE_EVENT_KINDS as readonly string[]).includes(k);
+export const isArchitecture = (k: FlowEventKind): boolean => (ARCHITECTURE_KINDS as readonly string[]).includes(k);
 export const AFTERS: { value: FlowFiles["after"]; label: string; words: string }[] = [
   { value: "turn", label: "An assistant finishes its work", words: "once an assistant has finished" },
   { value: "commit", label: "A commit", words: "at a commit" },
@@ -21,35 +22,49 @@ export const MEASURES: { value: FlowMeasure; label: string; unit: string; limit:
 ];
 const unitOf = (m: FlowMeasure | undefined) => MEASURES.find((x) => x.value === m)?.unit ?? "lines";
 /** What a new step starts with. */
-export const defaultFiles = (on: FlowFileEventKind): FlowFiles => ({ where: on === "folderAdded" ? "src/*" : "src/**", after: "turn", ...(on === "fileOver" ? { measure: "lines", limit: 300 } : {}) });
+export const defaultFiles = (on: FlowFileEventKind): FlowFiles => ({ where: isArchitecture(on) ? "**" : on === "folderAdded" ? "src/*" : "src/**", after: "turn", ...(on === "fileOver" ? { measure: "lines", limit: 300 } : {}) });
 
 /** `src/** over 300 lines, at a commit`: the settings on a card. */
-export const filesLine = (f: FlowFiles) => `${f.where}${f.limit ? ` over ${f.limit} ${unitOf(f.measure)}` : ""}${f.uncovered ? ", no contract" : ""}${f.after === "turn" ? "" : `, ${AFTERS.find((a) => a.value === f.after)!.words}`}`;
+export const filesLine = (f: FlowFiles) => `${f.rules ? `${f.rules.join(", ")} in ` : ""}${f.where === "**" ? "any file" : f.where}${f.limit ? ` over ${f.limit} ${unitOf(f.measure)}` : ""}${f.uncovered ? ", no contract" : ""}${f.after === "turn" ? "" : `, ${AFTERS.find((a) => a.value === f.after)!.words}`}`;
 /** "When a file is changed in src/**, once an assistant has finished". */
-export const filesWhen = (when: string, f: FlowFiles) => `${when}${f.limit ? ` (over ${f.limit} ${unitOf(f.measure)})` : ""} in ${f.where}${f.uncovered ? " with no contract" : ""}, ${AFTERS.find((a) => a.value === f.after)!.words}`;
+export const filesWhen = (when: string, f: FlowFiles) => `${when}${f.limit ? ` (over ${f.limit} ${unitOf(f.measure)})` : ""}${f.rules ? ` (${f.rules.join(", ")})` : ""}${f.where === "**" ? "" : ` in ${f.where}`}${f.uncovered ? " with no contract" : ""}, ${AFTERS.find((a) => a.value === f.after)!.words}`;
 
 /** The rules a flow starts by, with the step each belongs to. */
 export const rulesOf = (starts: readonly Extract<LoopNode, { kind: "event" }>[]): { node: string; rule: FlowFileRule }[] => starts.flatMap((n) => (n.files && isFileKind(n.on) ? [{ node: n.id, rule: { on: n.on, ...n.files } }] : []));
-export const ruleKey = (r: FlowFileRule) => JSON.stringify([r.on, r.where, r.after, !!r.uncovered, r.measure, r.limit]);
+export const ruleKey = (r: FlowFileRule) => JSON.stringify([r.on, r.where, r.after, !!r.uncovered, r.measure, r.limit, r.rules]);
 
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const line = (s: string) => s.replace(/[\0-\x1f\x7f]+/g, " ");
-const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"] };
+const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"], importForbidden: ["Forbidden import", "forbidden imports"], ruleLoosened: ["Rule loosened", "import rules loosened"] };
+const byRule = (f: FlowFileFound) => `${line(f.rule ?? "")} "${line(f.text ?? "")}"`;
+/** One found thing, as the next step is told. */
+function foundLine(on: FlowFileEventKind, f: FlowFileFound, unit: string): string {
+  if (on === "importForbidden") return `- ${line(f.file)}:${f.line} imports ${line(f.to ?? "")}, against ${byRule(f)} (${line(f.source ?? "")})`;
+  if (on === "ruleLoosened") return `- ${byRule(f)} in ${line(f.file)}: ${line(f.note ?? "")}`;
+  return `- ${line(f.file)}${f.now === undefined ? "" : `: ${f.now} ${unit}${f.name ? ` (${line(f.name)})` : ""}${f.before === undefined ? "" : `, ${f.before} before`}`}`;
+}
+const ADVICE: Partial<Record<FlowFileEventKind, string>> = {
+  importForbidden: "Put the code right, not the rule.",
+  ruleLoosened: "A rule may be loosened on purpose. If the code should have been put right instead, bring the rule back and fix the code.",
+};
+/** What makes two found things the same one. */
+const foundKey = (f: FlowFileFound) => [f.file, f.rule, f.to].join("\n");
 
 /** One event of what a step's rule found. */
 export function filesEvent(node: string, hit: FlowFileHit): FlowEvent {
   const { rule, files } = hit;
   const [one, many] = WHAT[rule.on];
   const unit = unitOf(rule.measure);
-  const each = files.map((f) => `- ${line(f.file)}${f.now === undefined ? "" : `: ${f.now} ${unit}${f.name ? ` (${line(f.name)})` : ""}${f.before === undefined ? "" : `, ${f.before} before`}`}`);
+  const each = files.map((f) => foundLine(rule.on, f, unit));
+  const first = files[0]!;
   const said = rule.after === "turn" ? "An assistant finished its work in this project. Its changes aren't necessarily committed." : rule.after === "commit" ? "This was found in a commit." : "This was found in what was pushed.";
   return {
     on: rule.on,
     node,
     hit,
     ...(rule.after === "turn" ? { dirty: true as const } : {}),
-    title: files.length === 1 ? `${one}: ${line(files[0]!.file)}` : `${files.length} ${many}`,
-    text: `${said} ${files.length === 1 ? one : `${files.length} ${many}`}${rule.limit ? ` (at most ${rule.limit} ${unit})` : ""}, in ${line(rule.where)}:\n${each.join("\n")}`,
+    title: files.length === 1 ? `${one}: ${rule.on === "ruleLoosened" ? line(first.rule ?? "") : line(first.file)}` : `${files.length} ${many}`,
+    text: `${said} ${files.length === 1 ? one : `${files.length} ${many}`}${rule.limit ? ` (at most ${rule.limit} ${unit})` : ""}${rule.where === "**" ? "" : `, in ${line(rule.where)}`}:\n${each.join("\n")}${ADVICE[rule.on] ? `\n${ADVICE[rule.on]}` : ""}`,
   };
 }
 /** What waits, with one more: the same step's files become one list; any other kind of event takes the last one's place. */
@@ -57,9 +72,9 @@ export function addEvent(waiting: readonly FlowEvent[], e: FlowEvent): FlowEvent
   if (!e.hit) return [...waiting.filter((w) => w.hit), e];
   const i = waiting.findIndex((w) => w.hit && w.node === e.node && ruleKey(w.hit.rule) === ruleKey(e.hit!.rule));
   if (i < 0) return [...waiting, e];
-  const files = new Map(waiting[i]!.hit!.files.map((f) => [f.file, f]));
-  for (const f of e.hit.files) files.set(f.file, { ...f, ...(files.get(f.file)?.before !== undefined ? { before: files.get(f.file)!.before } : {}) });
-  return waiting.map((w, j) => (j === i ? filesEvent(e.node!, { rule: e.hit!.rule, files: [...files.values()] }) : w));
+  const files = new Map(waiting[i]!.hit!.files.map((f) => [foundKey(f), f]));
+  for (const f of e.hit.files) files.set(foundKey(f), { ...f, ...(files.get(foundKey(f))?.before !== undefined ? { before: files.get(foundKey(f))!.before } : {}) });
+  return waiting.map((w, j) => (j === i ? filesEvent(e.node!, { ...waiting[i]!.hit!, files: [...files.values()] }) : w));
 }
 
 /** A push from a copy that began with your uncommitted work would publish that work. */
@@ -77,3 +92,12 @@ async function ask<T>(route: string, body: unknown, signal?: AbortSignal): Promi
 }
 export const previewFiles = (path: string, rule: FlowFileRule, signal?: AbortSignal) => ask<FlowFilesPreview>("preview", { path, rule }, signal);
 export const rangeFiles = (path: string, range: { from?: string; onto?: string; to: string }, rules: FlowFileRule[]) => ask<{ hits: FlowFileHit[] }>("range", { path, ...range, rules }).then((r) => r.hits);
+/** What of a turn's findings is still so, now that the assistant is done. */
+export const stillFiles = (path: string, hit: FlowFileHit) => ask<{ hits: FlowFileHit[] }>("still", { path, hits: [hit] }).then((r) => r.hits[0]);
+/** Writes an import rule into a folder's contract; its ID. */
+export async function addImportRule(path: string, rule: { dir: string; kind: string; text: string; targets?: string; files?: string }): Promise<{ id: string; file: string }> {
+  const res = await fetch("/api/contracts/rule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, ...rule }) });
+  const data = (await res.json()) as { id: string; file: string; error?: string };
+  if (!res.ok || data.error) throw new Error(data.error ?? `Failed (${res.status})`);
+  return data;
+}

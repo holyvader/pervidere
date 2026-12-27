@@ -1,13 +1,17 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { FILE_EVENT_KINDS, flowFilesProblem, type FlowFileEventKind, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure } from "@pervidere/schema";
-import { CONTRACTS_DIR } from "@pervidere/schema/contracts";
+import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, flowFilesProblem, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure } from "@pervidere/schema";
+import { CONTRACTS_DIR, type ContractTexts } from "@pervidere/schema/contracts";
 import { parseSync } from "oxc-parser";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
+import { forbiddenImports, loosenedRules, type Moment } from "./architecture.ts";
 import { projectFiles } from "./codeNav.ts";
+import { contractsCheck, edgesOf, type Import, importsOf, isContract, readImports } from "./contracts.ts";
 import { wroteSince } from "./handWrites.ts";
+import { SOURCE_EXT } from "./resolve.ts";
 
 /*
  * A flow's events about files: a new folder, a new or changed file, a file that got too big. They speak of an
@@ -25,7 +29,7 @@ export function parseFlowFiles(on: FlowFileEventKind, v: unknown): FlowFiles | s
   const f = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Partial<FlowFiles>;
   const bad = flowFilesProblem(on, f);
   if (bad) return bad;
-  return { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}) };
+  return { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}), ...(ARCHITECTURE_KINDS.includes(on) && f.rules ? { rules: [...f.rules] } : {}) };
 }
 /** The rules of a request; an error when one can't be read. */
 export function parseRules(v: unknown): FlowFileRule[] | string {
@@ -157,6 +161,8 @@ export interface FileMark {
   /** When it was taken, and HEAD's last move then. */
   at: number;
   head: string;
+  /** For the rules about the architecture. */
+  then?: Moment;
 }
 const run = promisify(execFile);
 /** HEAD's moves, newest first: `sha date what`. */
@@ -180,7 +186,71 @@ export async function takeMark(root: string, rules: readonly FlowFileRule[]): Pr
       // a big project's first look gives other requests their turn
       if (++n % 100 === 0) await new Promise((ok) => setImmediate(ok));
     }
-  return { files, sizes, at, head };
+  const about = rules.filter((r) => ARCHITECTURE_KINDS.includes(r.on));
+  if (!about.length) return { files, sizes, at, head };
+  const all = [...files.keys()];
+  const imports = about.some((r) => r.on !== "ruleLoosened") ? (await readImports(root, all)).imports : new Map<string, readonly Import[]>();
+  return { files, sizes, at, head, then: { files: all, texts: contractTexts(root, all), imports } };
+}
+
+const textOf = (root: string, file: string): string | undefined => {
+  try {
+    const abs = join(root, file);
+    return statSync(abs).size <= FILE_MAX ? readFileSync(abs, "utf8") : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const contractTexts = (root: string, files: readonly string[]): ContractTexts => Object.fromEntries(files.filter(isContract).flatMap((f) => [[f, textOf(root, f)] as const].filter((x): x is [string, string] => x[1] !== undefined)));
+
+/** Contracts as they were before a change, for a second look at its rules (`stillThere`): the last few changes'. */
+const bases: Map<string, ContractTexts> = ((globalThis as { __pvFlowBases?: Map<string, ContractTexts> }).__pvFlowBases ??= new Map());
+function keepBase(texts: ContractTexts): string {
+  const id = randomUUID();
+  bases.set(id, texts);
+  while (bases.size > 30) bases.delete(bases.keys().next().value!);
+  return id;
+}
+/** The rules about the architecture, on a project before and after a change to `mine`. */
+async function architectureHits(root: string, rules: readonly FlowFileRule[], before: Moment, now: Moment, mine: ReadonlySet<string>): Promise<FlowFileHit[]> {
+  const wants = (on: FlowFileEventKind) => rules.some((r) => r.on === on);
+  const found: Partial<Record<FlowFileEventKind, FlowFileFound[]>> = {
+    importForbidden: wants("importForbidden") ? await forbiddenImports(root, before, now, mine) : [],
+    ruleLoosened: wants("ruleLoosened") ? loosenedRules(before.texts, now.texts) : [],
+  };
+  let base: string | undefined;
+  return rules.flatMap((rule): FlowFileHit[] => {
+    const re = placeRe(rule.where);
+    const files = (found[rule.on] ?? []).filter((f) => re.test(f.file) && (!rule.rules || !f.rule || rule.rules.includes(f.rule))).slice(0, HIT_FILES);
+    return files.length ? [{ rule, files, ...(rule.on === "ruleLoosened" ? { base: (base ??= keepBase(before.texts)) } : {}) }] : [];
+  });
+}
+/** What of a turn's findings is still so: the assistant may have put it right since, asked by the chat's own check. */
+export async function stillThere(root: string, hits: readonly FlowFileHit[]): Promise<FlowFileHit[]> {
+  const out: FlowFileHit[] = [];
+  for (const h of hits) {
+    let files = h.files;
+    if (h.rule.on === "importForbidden") {
+      const { imports } = await readImports(root, [...new Set(files.map((f) => f.file))], false);
+      const edges = await edgesOf(root, imports);
+      files = files.flatMap((f) => {
+        const e = edges.find((x) => x.from === f.file && (x.to ?? x.specifier) === f.to);
+        return e ? [{ ...f, line: e.line }] : [];
+      });
+    } else if (h.rule.on === "ruleLoosened") {
+      const base = h.base ? bases.get(h.base) : undefined;
+      const now = base && loosenedRules(base, contractTexts(root, await projectFiles(root)));
+      if (now) files = files.flatMap((f) => now.find((x) => x.rule === f.rule && x.file === f.file) ?? []);
+    } else if (h.rule.on === "fileOver") {
+      files = files.flatMap((f) => {
+        const m = measureFile(root, f.file);
+        const v = m && valueOf(m, h.rule.measure!);
+        return v && v.n > h.rule.limit! ? [{ ...f, now: v.n }] : [];
+      });
+    } else files = files.filter((f) => existsSync(join(root, f.file)) && !(h.rule.uncovered && hasContract(root, f.file)));
+    if (files.length) out.push({ ...h, files });
+  }
+  return out;
 }
 
 interface Compared {
@@ -207,7 +277,7 @@ function hitsOf(rules: readonly FlowFileRule[], c: Compared): FlowFileHit[] {
       files = files.filter((d) => !files.some((p) => d.file.startsWith(`${p.file}/`)));
     } else if (rule.on === "fileAdded") files = c.added.filter((f) => re.test(f)).map((file) => ({ file }));
     else if (rule.on === "fileChanged") files = c.changed.filter((f) => re.test(f)).map((file) => ({ file }));
-    else
+    else if (rule.on === "fileOver")
       for (const file of [...c.added, ...c.changed]) {
         if (!re.test(file)) continue;
         const now = c.now(file);
@@ -244,16 +314,28 @@ export async function turnHits(root: string, mark: FileMark, rules: readonly Flo
     ran = i >= 0 && moves.slice(0, i).every((m) => /^\S+ \S+ commit(?: \([a-z-]+\))?: /.test(m) && !/^\S+ \S+ commit \((?:merge|cherry-pick)\)/.test(m));
   }
   const mine = (f: string) => t.own.has(f) || (ran && !wroteSince(join(root, f), mark.at));
+  const here: string[] = [];
   for (const f of await projectFiles(root)) {
-    if (!mine(f)) continue;
     const stamp = stampOf(join(root, f));
     if (!stamp) continue;
+    here.push(f);
+    if (!mine(f)) continue;
     const was = mark.files.get(f);
     if (was === undefined) added.push(f);
     else if (was !== stamp) changed.push(f);
   }
   const before = [...mark.files.keys()];
-  return hitsOf(rules, { added, changed, had: (d) => before.some((f) => f.startsWith(`${d}/`)), covered: (d) => hasContract(root, d), before: (f) => mark.sizes.get(f), now: (f) => measureFile(root, f) });
+  const hits = hitsOf(rules, { added, changed, had: (d) => before.some((f) => f.startsWith(`${d}/`)), covered: (d) => hasContract(root, d), before: (f) => mark.sizes.get(f), now: (f) => measureFile(root, f) });
+  if (!mark.then) return hits;
+  const then = mark.then;
+  const written = new Set([...added, ...changed]);
+  const kept = new Set(here);
+  const disk = contractTexts(root, here);
+  // a contract you changed yourself meanwhile isn't its doing
+  const texts = Object.fromEntries([...new Set([...Object.keys(then.texts), ...Object.keys(disk)])].flatMap((f) => [[f, mine(f) ? disk[f] : then.texts[f]] as const].filter((x): x is [string, string] => x[1] !== undefined)));
+  const imports = new Map([...then.imports].filter(([f]) => written.has(f) || !kept.has(f)));
+  const now = { files: here, texts, imports: (await readImports(root, [...written], false)).imports };
+  return [...hits, ...(await architectureHits(root, rules, { ...then, imports }, now, written))];
 }
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -262,10 +344,11 @@ const SHA = /^[0-9a-f]{40,64}$/;
 export async function rangeHits(root: string, from: string | undefined, to: string, rules: readonly FlowFileRule[]): Promise<FlowFileHit[]> {
   const git = async (...args: string[]) => (await run("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 })).stdout;
   const base = from ?? EMPTY_TREE;
-  const out = (await git("diff", "--relative", "--no-renames", "--no-ext-diff", "--name-status", "-z", "--diff-filter=AM", base, to, "--")).split("\0");
+  const out = (await git("diff", "--relative", "--no-renames", "--no-ext-diff", "--name-status", "-z", "--diff-filter=AMD", base, to, "--")).split("\0");
   const added: string[] = [];
   const changed: string[] = [];
-  for (let i = 0; i + 1 < out.length; i += 2) (out[i] === "A" ? added : changed).push(out[i + 1]!);
+  const gone: string[] = [];
+  for (let i = 0; i + 1 < out.length; i += 2) (out[i] === "A" ? added : out[i] === "D" ? gone : changed).push(out[i + 1]!);
   const [before, after] = await Promise.all([base, to].map((c) => git("ls-tree", "-r", "-z", "--name-only", c).then((o) => o.split("\0").filter(Boolean))));
   const wanted = rules.filter((r) => r.on === "fileOver").map((r) => placeRe(r.where));
   const sizes = new Map<string, Measured>();
@@ -277,7 +360,25 @@ export async function rangeHits(root: string, from: string | undefined, to: stri
     await read(to, f);
     if (changed.includes(f)) await read(base, f);
   }
-  return hitsOf(rules, { added, changed, had: (d) => before!.some((f) => f.startsWith(`${d}/`)), covered: (d) => after!.some((f) => f.startsWith(`${d}/${CONTRACTS_DIR}/`) && f.endsWith(".md")), before: (f) => sizes.get(`${base}:${f}`), now: (f) => sizes.get(`${to}:${f}`) });
+  const hits = hitsOf(rules, { added, changed, had: (d) => before!.some((f) => f.startsWith(`${d}/`)), covered: (d) => after!.some((f) => f.startsWith(`${d}/${CONTRACTS_DIR}/`) && f.endsWith(".md")), before: (f) => sizes.get(`${base}:${f}`), now: (f) => sizes.get(`${to}:${f}`) });
+  if (!rules.some((r) => ARCHITECTURE_KINDS.includes(r.on))) return hits;
+  const show = (c: string, f: string) => git("show", `${c}:./${f}`).catch(() => undefined);
+  const at = async (c: string, files: string[], sources: readonly string[]): Promise<Moment> => {
+    const texts: ContractTexts = {};
+    for (const f of files.filter(isContract)) {
+      const t = await show(c, f);
+      if (t !== undefined) texts[f] = t;
+    }
+    const imports = new Map<string, readonly Import[]>();
+    for (const f of sources.filter((x) => SOURCE_EXT.test(x) && !/\.d\.[cm]?ts$/.test(x)).slice(0, 2000)) {
+      const t = await show(c, f);
+      if (t !== undefined) imports.set(f, importsOf(f, t));
+    }
+    return { files, texts, imports };
+  };
+  const mine = [...added, ...changed];
+  const [then, now] = [await at(base, before!, [...changed, ...gone]), await at(to, after!, mine)];
+  return [...hits, ...(await architectureHits(root, rules, then, now, new Set(mine)))];
 }
 
 /** What a rule's place holds now (the flow editor shows it as you type). */
@@ -291,6 +392,11 @@ export async function previewRule(root: string, rule: FlowFileRule): Promise<Flo
     return { total: all.length, files: all.slice(0, 5) };
   }
   const all = files.filter((f) => re.test(f)).sort();
+  if (ARCHITECTURE_KINDS.includes(rule.on)) {
+    const { info } = await contractsCheck(root, undefined, undefined, { tests: false });
+    const lines = info.folders.flatMap((d) => d.files.flatMap((c) => c.lines.filter((l) => l.checks?.length).map((l) => ({ id: l.id, text: l.text, file: c.file, broken: (l.imports?.violations ?? []).filter((v) => !v.known && re.test(v.from)).length, ...(l.unchecked ? { unchecked: l.unchecked } : {}) }))));
+    return { total: all.length, files: all.slice(0, 5), rules: lines.slice(0, 200) };
+  }
   if (rule.on !== "fileOver") return { total: all.length, files: all.slice(0, 5) };
   const over: NonNullable<FlowFilesPreview["over"]> = [];
   let n = 0;
@@ -303,11 +409,11 @@ export async function previewRule(root: string, rule: FlowFileRule): Promise<Flo
   return { total: all.length, files: all.slice(0, 5), over: over.sort((a, b) => b.now - a.now).slice(0, 100) };
 }
 
-export const FLOW_FILES_BODY_MAX = 64 * 1024;
+export const FLOW_FILES_BODY_MAX = 512 * 1024;
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
-/** POST /api/agent/flow-files/preview {path, rule} → FlowFilesPreview; /range {path, from?, to, rules} → { hits }. */
+/** POST /api/agent/flow-files/preview {path, rule} → FlowFilesPreview; /range {path, from?, to, rules} → { hits }; /still {path, hits} → { hits }: those that are still so. */
 export async function flowFilesRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: { knownRoot?: (root: string) => boolean } = {}): Promise<Answer> {
-  if (sub !== "/preview" && sub !== "/range") return fail(404, "not found");
+  if (sub !== "/preview" && sub !== "/range" && sub !== "/still") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   const b = (body && typeof body === "object" && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
@@ -315,6 +421,14 @@ export async function flowFilesRequest(sub: string, method: string | undefined, 
   const root = projectRoot(resolve(b.path));
   if (typeof root !== "string") return root;
   if (ctx.knownRoot && !ctx.knownRoot(root)) return fail(403, "Not a project open in the app");
+  if (sub === "/still") {
+    const hits = Array.isArray(b.hits) ? (b.hits as (FlowFileHit | null)[]) : [];
+    const rules = parseRules(hits.map((h) => h?.rule));
+    if (typeof rules === "string") return fail(400, rules);
+    const inside = (f: unknown) => typeof f === "string" && !f.split(/[\\/]/).includes("..") && !/^[/\\]|\0/.test(f);
+    if (!hits.every((h) => Array.isArray(h!.files) && h!.files.length <= 500 && h!.files.every((f) => inside(f?.file)))) return fail(400, "hits: what a turn found");
+    return { status: 200, body: { hits: await stillThere(root, hits as FlowFileHit[]) } };
+  }
   const rules = parseRules(sub === "/preview" ? [b.rule] : b.rules);
   if (typeof rules === "string") return fail(400, rules);
   if (sub === "/preview") return { status: 200, body: await previewRule(root, rules[0]!) };

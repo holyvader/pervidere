@@ -877,10 +877,21 @@ export interface LoopList {
   truncated?: boolean;
 }
 
+/** What a new skill can start from. */
+export interface SkillTemplate {
+  /** As the form offers it. */
+  label: string;
+  name: string;
+  description: string;
+  body: string;
+}
+
 /** GET /api/agent/library: the agents and skills Claude Code reads for a project. */
 export interface AgentLibrary {
   agents: AgentDef[];
   skills: SkillDef[];
+  /** Starting points for a new skill. */
+  skillTemplates?: SkillTemplate[];
   /** Some entries were left out (over 200 of a kind, or a file over 256 KB). */
   truncated?: boolean;
 }

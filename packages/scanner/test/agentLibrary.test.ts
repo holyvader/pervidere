@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentFromText, BUILTIN_AGENTS, FILE_MAX, LIST_MAX, libraryRequest, parseFrontmatter, readLibrary, removeEntry, saveEntry, writeFrontmatter, yamlScalar } from "../src/agentLibrary.ts";
+import { agentFromText, BUILTIN_AGENTS, FILE_MAX, LIST_MAX, libraryRequest, parseFrontmatter, readLibrary, removeEntry, saveEntry, VERDICT_PROTOCOL, writeFrontmatter, yamlScalar } from "../src/agentLibrary.ts";
 
 let root: string;
 let home: string;
@@ -145,7 +145,7 @@ describe("write rules", () => {
     expect(libraryRequest("/save", "POST", new URLSearchParams(), "application/json", undefined, ctx()).status).toBe(400);
     const list = libraryRequest("", "GET", new URLSearchParams({ path: p }), "", undefined, ctx());
     expect(list.status).toBe(200);
-    expect((list.body as { agents: unknown[] }).agents.length).toBe(4);
+    expect((list.body as { agents: unknown[] }).agents.length).toBe(BUILTIN_AGENTS.length);
   });
 
   test("2: kind and name checked before any path; single-line fields; charset on model and tools", () => {
@@ -333,5 +333,35 @@ describe("write rules", () => {
     expect(saveEntry({ path: p, kind: "skill", create: false, id: "kit", name: "kit", description: "", prompt: "x", scope: "user", from: "project" }, ctx()).status).toBe(400);
     expect(saveEntry(agent(p, { create: true, from: "user" }), ctx()).status).toBe(400);
     rmSync(join(home, ".claude"), { recursive: true });
+  });
+});
+
+describe("the built-in security and accessibility reviews", () => {
+  const of = (name: string) => BUILTIN_AGENTS.find((a) => a.name === name)!;
+  test("IDE-28 they only read, go through every point, and end with the verdict a flow reads", () => {
+    for (const a of [of("security-reviewer"), of("accessibility-reviewer")]) {
+      expect(a.tools).toEqual(["Read", "Grep", "Glob"]);
+      expect(a.prompt).toEndWith(VERDICT_PROTOCOL);
+    }
+    for (let i = 1; i <= 10; i++) expect(of("security-reviewer").prompt).toContain(`- A${String(i).padStart(2, "0")} `);
+    // WCAG 2.2: what it added at A and AA that code can show, and nothing it took out (4.1.1 Parsing)
+    for (const c of ["1.4.3", "2.1.1", "2.4.11", "2.5.7", "2.5.8", "3.3.7", "3.3.8", "4.1.2"]) expect(of("accessibility-reviewer").prompt).toContain(c);
+    expect(of("accessibility-reviewer").prompt).not.toContain("4.1.1");
+  });
+  test("a role file of the same name takes the place of the built-in one", () => {
+    const p = project();
+    mkdirSync(join(p, ".claude", "agents"), { recursive: true });
+    writeFileSync(join(p, ".claude", "agents", "security-reviewer.md"), "---\nname: security-reviewer\ndescription: Ours\n---\nX\n");
+    expect(readLibrary(p, home).agents.filter((a) => a.name === "security-reviewer").map((a) => a.source)).toEqual(["project"]);
+  });
+  test("a new skill's starting points can be saved as they are", async () => {
+    const p = project();
+    const { skillTemplates = [] } = readLibrary(p, home);
+    expect(skillTemplates.map((t) => t.name)).toEqual(["security-check", "accessibility-check"]);
+    for (const t of skillTemplates) {
+      const r = await libraryRequest("/save", "POST", new URLSearchParams(), "application/json", { path: p, kind: "skill", create: true, name: t.name, description: t.description, prompt: t.body }, { home });
+      expect(r.status).toBe(200);
+    }
+    expect(readLibrary(p, home).skills.map((s) => [s.name, s.body])).toEqual(skillTemplates.map((t) => [t.name, t.body]).toSorted() as [string, string][]);
   });
 });

@@ -246,7 +246,7 @@ try {
   {
     const picker = panel().getByRole("combobox", { name: "Agent" });
     const names = await picker.locator("option").allTextContents();
-    check(["Default agent", "explainer", "reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 5, `F3.1 the picker lists Default agent + 4 built-ins (${names.join(", ")})`);
+    check(["Default agent", "explainer", "reviewer", "security-reviewer", "accessibility-reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 7, `F3.1 the picker lists Default agent + 6 built-ins (${names.join(", ")})`);
     await picker.selectOption("reviewer");
     await send("review please");
     check((await lastOptions()).agent === "reviewer", "F3.2 reviewer picked → \"agent\":\"reviewer\"");
@@ -268,8 +268,8 @@ try {
     await panel().getByRole("button", { name: "Agents & skills" }).click();
     await lib().waitFor();
     const agents = lib().getByRole("list", { name: "Agents" });
-    await agents.getByRole("listitem", { name: "reviewer" }).waitFor();
-    check((await agents.getByRole("listitem", { name: "reviewer" }).getByRole("button", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
+    await agents.getByRole("listitem", { name: "reviewer", exact: true }).waitFor();
+    check((await agents.getByRole("listitem", { name: "reviewer", exact: true }).getByRole("button", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
     const fill = async (label: string, text: string) => {
       const f = lib().getByRole("textbox", { name: new RegExp(`^${label}`) });
       await f.click();
@@ -333,6 +333,13 @@ try {
       await lib().getByRole("button", { name: "Save" }).click();
       await skills.getByRole("listitem", { name: name! }).waitFor({ timeout: 5000 });
     }
+    // a starting point fills in the form; saved only with Save
+    await lib().getByRole("button", { name: "New skill" }).click();
+    await lib().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Security check (OWASP Top 10)" });
+    check((await lib().getByRole("textbox", { name: /^Name/ }).inputValue()) === "security-check" && /A01 Broken Access Control/.test(await lib().getByRole("textbox", { name: /^Instructions/ }).inputValue()), "IDE-29 Start from: the security check fills in the form");
+    await shot("f5-start-from");
+    check(!existsSync(join(proj, ".claude", "skills", "security-check")), "IDE-29 …and nothing is saved yet");
+    await lib().getByRole("button", { name: "Cancel" }).click();
     const skill = readFileSync(join(proj, ".claude", "skills", "greet", "SKILL.md"), "utf8");
     check(skill.startsWith("---\nname: greet\ndescription: Says hello\n---\n"), "F5.1 greet → SKILL.md with name/description frontmatter; listed");
     await panel().getByRole("button", { name: "Back to the conversation" }).click();

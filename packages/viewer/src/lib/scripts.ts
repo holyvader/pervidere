@@ -1,6 +1,7 @@
 import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { branchFollowing } from "./branchRun.ts";
+import { LOCAL_URL } from "./localUrl.ts";
 
 /*
  * package.json scripts of the open folder (the server's /api/scripts, scanner/src/scripts.ts): the
@@ -56,8 +57,6 @@ interface ScriptsState {
 
 /** Output kept per run in the page: the last ~400 kB (a dev server's log grows for days). */
 const LOG_KEEP = 400_000;
-/** A local address a dev server prints (as the server's: no trailing `.` / `,`). */
-export const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(?:\/[^\s'"<>)]*[^\s'"<>).,;:!?])?\/?/;
 /** `:5173` from a local address, or "" (never throws on a bad one). */
 export function portOf(url: string): string {
   try {

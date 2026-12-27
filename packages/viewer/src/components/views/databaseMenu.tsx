@@ -6,7 +6,7 @@ import type { LibraryFilter } from "../../graph/packages.ts";
 import type { GraphIndex } from "../../graph/relations.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, I } from "../menus/elementMenu.tsx";
+import { copyText, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { showCodeLine } from "../../lib/codeEditor.ts";
 

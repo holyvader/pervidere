@@ -2,8 +2,8 @@ import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSyn
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, onlyStarts } from "@pervidere/schema";
-import { parseFlowFiles } from "./flowFiles.ts";
 import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
+import { parseFlowFiles } from "./flowFileRules.ts";
 
 /*
  * Loop graphs saved in the project (`.claude/loops/<name>.json`) or for the user in every project

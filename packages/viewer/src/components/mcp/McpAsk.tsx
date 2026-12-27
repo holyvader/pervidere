@@ -5,7 +5,7 @@ import { useAgent } from "../../lib/agent.ts";
 import { useMcp, waiting, whatIs } from "../../lib/mcp.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups } from "../menus/elementMenu.tsx";
+import { copyText, groups } from "../menus/menuParts.ts";
 
 /**
  * Over the message box: an MCP server that came with the repository waits for your OK, and Claude starts

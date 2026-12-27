@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { PreviewLogin } from "@pervidere/schema";
-import type { SecretStore } from "./keychain.ts";
+import type { SecretStore } from "./keychainStore.ts";
 import { loginTicket, previews } from "./preview/proxy.ts";
 
 /*

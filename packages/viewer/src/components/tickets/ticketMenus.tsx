@@ -3,7 +3,7 @@ import { IconClose, IconCopy, IconExternal, IconRescan, IconTicket } from "@perv
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { issueUrl } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 
 /* The menus of attaching a ticket (picker, field), and the entries every place with a branch shares. */
 

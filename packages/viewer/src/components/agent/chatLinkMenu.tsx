@@ -4,7 +4,7 @@ import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { openChatRequest } from "../../lib/chatRemote.ts";
 import { openTicketTarget, type TicketTarget } from "../../lib/openTicketLink.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /**

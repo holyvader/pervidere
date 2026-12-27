@@ -1,0 +1,112 @@
+{
+  "version": 9,
+  "name": "contracts",
+  "description": "Checks the contracts after an assistant's work, puts broken ones right, and adds what the change is missing",
+  "max": 4,
+  "layout": "LR",
+  "start": "on-file-changed-1",
+  "nodes": [
+    {
+      "id": "on-file-changed-1",
+      "kind": "event",
+      "label": "File changed",
+      "on": "fileChanged",
+      "files": {
+        "where": "packages/**",
+        "after": "turn"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "on-file-added-1",
+      "kind": "event",
+      "label": "File added",
+      "on": "fileAdded",
+      "files": {
+        "where": "packages/**",
+        "after": "turn"
+      },
+      "x": 880,
+      "y": 0
+    },
+    {
+      "id": "check",
+      "kind": "script",
+      "label": "Check the contracts",
+      "script": "contracts",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "id": "fix",
+      "kind": "agent",
+      "label": "Put the code right",
+      "agent": "",
+      "instructions": "The contracts check failed; its output is above. Put the code right so that every line holds again: move what is shared to a file of its own, turn a dependency round, or restore the behaviour. Don't loosen a contract, add a known: line, an exemption, or change what a test with a line's ID expects. If a line itself is wrong, leave it and say so.",
+      "x": 440,
+      "y": 96
+    },
+    {
+      "id": "update",
+      "kind": "agent",
+      "label": "Update the contracts",
+      "agent": "",
+      "instructions": "Look at the change that started this flow (git diff, and the list of files above). Read the .contracts above those files. If the change brought a behaviour people rely on, or a direction between folders, that no line says, add the line in the nearest contract and a test whose name starts with its ID. A line the change made untrue on purpose: say which and why, and leave it for the user. Change nothing when the contracts already say it all.",
+      "x": 440,
+      "y": 0
+    },
+    {
+      "id": "again",
+      "kind": "script",
+      "label": "Check them again",
+      "script": "contracts",
+      "x": 660,
+      "y": 0
+    }
+  ],
+  "edges": [
+    {
+      "id": "c-1",
+      "from": "on-file-changed-1",
+      "to": "check",
+      "when": "always"
+    },
+    {
+      "id": "c-2",
+      "from": "on-file-added-1",
+      "to": "check",
+      "when": "always"
+    },
+    {
+      "id": "c-3",
+      "from": "check",
+      "to": "update",
+      "when": "pass"
+    },
+    {
+      "id": "c-4",
+      "from": "check",
+      "to": "fix",
+      "when": "fail"
+    },
+    {
+      "id": "c-5",
+      "from": "fix",
+      "to": "check",
+      "when": "always"
+    },
+    {
+      "id": "c-6",
+      "from": "update",
+      "to": "again",
+      "when": "always"
+    },
+    {
+      "id": "c-7",
+      "from": "again",
+      "to": "fix",
+      "when": "fail"
+    }
+  ]
+}

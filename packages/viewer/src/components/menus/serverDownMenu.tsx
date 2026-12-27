@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCopy, IconRescan } from "@pervidere/design-system/icons";
 import { checkServer } from "../../lib/serverLink.ts";
-import { copyText } from "./elementMenu.tsx";
+import { copyText } from "./menuParts.ts";
 
 /** The notice's right-click menu: what its buttons do. */
 export function serverDownEntries(log: string): MenuEntry[] {

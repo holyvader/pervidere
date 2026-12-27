@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconClear, IconClose, IconDebug, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import type { RunView } from "../../lib/scripts.ts";
-import { copyText, groups } from "../menus/elementMenu.tsx";
+import { copyText, groups } from "../menus/menuParts.ts";
 
 /** What a script row's menu acts with (the Scripts console passes the store's actions). */
 export interface ScriptRowActions {

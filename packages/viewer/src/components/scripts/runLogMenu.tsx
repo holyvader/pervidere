@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconClear } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
-import { copyText, groups } from "../menus/elementMenu.tsx";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { selectionGroup } from "../menus/textMenu.tsx";
 
 /** ⌃L (Ctrl+L elsewhere): clear the output, as in a shell. */

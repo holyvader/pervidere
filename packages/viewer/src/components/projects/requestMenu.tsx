@@ -6,7 +6,7 @@ import { loadMergeRequests, mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { useExplorer } from "../../store.ts";
 import { askReview } from "../gitlog/mrActions.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { openRow } from "./projectActions.ts";
 
 const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });

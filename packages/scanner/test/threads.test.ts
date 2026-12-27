@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentRunning, agentStatus, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning, type AgentEvent } from "../src/agent.ts";
 import { historyFile } from "../src/agentHistory.ts";
-import { createThread, finishThread, historyTarget, isIndexedRoot, isProjectOrThread, isThreadBranch, readRecords, withRecords, resolveThread, sweepThreads, threadsRequest, threadsRootFor, type ThreadsCtx, updateTip } from "../src/threads.ts";
+import { createThread, historyTarget, isIndexedRoot, isProjectOrThread, isThreadBranch, readRecords, resolveThread, sweepThreads, type ThreadsCtx, threadsRootFor, updateTip, withRecords } from "../src/threads.ts";
+import { finishThread, threadsRequest } from "../src/threadsFinish.ts";
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();

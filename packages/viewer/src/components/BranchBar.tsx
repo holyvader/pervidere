@@ -6,8 +6,8 @@ import { askCheckout } from "../lib/gitWrite.ts";
 import { leaveWorkspace } from "../lib/leaveWorkspace.ts";
 import { FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
 import { useExplorer } from "../store.ts";
-import { copyText, groups } from "./menus/elementMenu.tsx";
 import { openMenu } from "../lib/menuHost.ts";
+import { copyText, groups } from "./menus/menuParts.ts";
 
 /**
  * The bar while a branch's newest commit is shown (read from git, never checked out): which, Check

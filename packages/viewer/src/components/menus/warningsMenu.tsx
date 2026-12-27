@@ -3,8 +3,8 @@ import { IconAgent, IconClose, IconCopy, IconFile, IconSettings, IconTrash, Icon
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { type AppWarning, clearWarnings, dropWarnings, warningText } from "../../lib/warnings.ts";
 import { useExplorer } from "../../store.ts";
-import { I, copyText } from "./elementMenu.tsx";
 import { pathCopySubmenu } from "./fileMenu.tsx";
+import { copyText, I } from "./menuParts.ts";
 import { askClaudeAbout } from "./textMenu.tsx";
 
 /*

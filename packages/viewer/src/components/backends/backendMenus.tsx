@@ -6,7 +6,7 @@ import { callWords } from "../../graph/dbUse.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import type { Answer, At } from "./useAnswer.ts";
 

@@ -1,10 +1,10 @@
 import { IconChevronDown, IconChevronRight } from "@pervidere/design-system/icons";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { ReactNode } from "react";
-import { groups } from "../menus/elementMenu.tsx";
 import { menuOn } from "../../lib/menuHost.ts";
 import { sectionGrow, useSectionSizes } from "../../lib/sectionSizes.ts";
 import { usePersistentState } from "../../lib/settings.ts";
+import { groups } from "../menus/menuParts.ts";
 import { SectionSash } from "./SectionSash.tsx";
 import "./explorer.css";
 

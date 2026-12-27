@@ -7,7 +7,7 @@ import { useAiName } from "../../lib/agent.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { CommitChangesModal } from "../gitlog/CommitChangesModal.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText } from "../menus/menuParts.ts";
 import { askAboutCommit, openBlameRequest, popoverMenu } from "./blameMenus.tsx";
 import "./blame.css";
 

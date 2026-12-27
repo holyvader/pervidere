@@ -8,9 +8,9 @@ import { type PanelGroup, type PanelRow, panelModel, useProjectsPanel } from "..
 import { useLabels } from "../../lib/projectLabels.ts";
 import { read } from "../../lib/projects.ts";
 import { readWhatsNew, useWhatsNew } from "../../lib/whatsNew.ts";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { NewsSection } from "../welcome/NewsSection.tsx";
 import { rowActions, tilde, usePanelContext } from "./panelRows.ts";
 import { Row } from "./ProjectsPanel.tsx";

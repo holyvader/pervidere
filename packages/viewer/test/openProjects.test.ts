@@ -3,7 +3,7 @@ import { EditorState } from "@codemirror/state";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { watchAway } from "../src/lib/awayCleanup.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
-import { session } from "../src/lib/codeEditorSession.ts";
+import { session } from "../src/lib/editorSession.ts";
 import { acceptBackground, enter, followReturnRead, isLive, RETURN_READ_MS, keptSnapshots, nextProject, pickEviction, slotOf, switchTo, useOpenProjects } from "../src/lib/openProjects.ts";
 import { beforeLoad, flipWorkspace, parkedSnapshot, useWorkspace } from "../src/lib/workspace.ts";
 import { useExplorer } from "../src/store.ts";

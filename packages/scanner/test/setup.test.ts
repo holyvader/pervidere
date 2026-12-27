@@ -4,7 +4,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SetupInfo } from "@pervidere/schema";
-import { gitBranchRequest } from "../src/gitBranch.ts";
+import { gitBranchRequest } from "../src/gitBranchRoutes.ts";
 import { remoteWords, runCommand } from "../src/setup.ts";
 import type { ThreadsCtx } from "../src/threads.ts";
 import { gitCreateWorktree } from "../src/worktrees.ts";

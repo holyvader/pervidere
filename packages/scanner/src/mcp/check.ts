@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 import type { AgentEngine, McpChecked, McpState } from "@pervidere/schema";
-import { findClaude } from "../agent.ts";
+import { findClaude } from "../assistantRun.ts";
 import { codexServers } from "../codexQuery.ts";
 import { claudeEnv, engineEnv, findEngine } from "../engines.ts";
 import { fakeAgentOn } from "../fakeAgent.ts";

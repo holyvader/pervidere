@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconHistory } from "@pervidere/design-system/icons";
 import { showRefHistory } from "../../lib/gitLog.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText } from "../menus/menuParts.ts";
 
 /** A branch row of the Compare list: Compare · Show history in the Git log │ Copy branch name. */
 export function compareBranchMenu({ name, title, gitRef, onPick }: { name: string; title?: string; gitRef: string; onPick: () => void }): MenuEntry[] {

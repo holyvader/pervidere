@@ -1,8 +1,9 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type KeychainOwner, saveOwn } from "./keychainHandover.ts";
-import { APP_ID, LEGACY_KEYCHAIN_SERVICE } from "@pervidere/schema/legacy";
-import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, type SecretBackend, slotOf } from "@pervidere/schema/plugins";
+import { LEGACY_KEYCHAIN_SERVICE } from "@pervidere/schema/legacy";
+import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, slotOf } from "@pervidere/schema/plugins";
+import { type BunSecretsApi, KEYCHAIN_SERVICE, type SecretStore } from "./keychainStore.ts";
 
 /*
  * Plugin secrets (spec F3, §3.3, review A2, A10, A15). The value goes from the app's own dialog to
@@ -20,23 +21,8 @@ import { fitsSlot, hasControlChar, type PluginManifest, type PluginSecretDecl, t
  * A basic secret's keychain value is `username:token`, split at the first colon.
  */
 
-export const KEYCHAIN_SERVICE = `${APP_ID}.plugins`;
 export const fakeKeychainOn = (env: Record<string, string | undefined> = process.env) => env.PERVIDERE_FAKE_KEYCHAIN === "1";
 export const SECRET_MAX = 4096;
-
-export interface SecretStore {
-  readonly backend: SecretBackend;
-  get(name: string): Promise<string | null>;
-  set(name: string, value: string): Promise<void>;
-  delete(name: string): Promise<void>;
-}
-
-/** Bun.secrets' shape (bun-types). */
-export interface BunSecretsApi {
-  get(o: { service: string; name: string }): Promise<string | null>;
-  set(o: { service: string; name: string; value: string; allowUnrestrictedAccess?: boolean }): Promise<void>;
-  delete(o: { service: string; name: string }): Promise<boolean>;
-}
 
 export function memoryStore(backend: "session" | "fake"): SecretStore {
   const m = new Map<string, string>();

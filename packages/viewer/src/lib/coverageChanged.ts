@@ -6,8 +6,8 @@ import { useExplorer } from "../store.ts";
 import { fetchSource } from "./api.ts";
 import { type ChangedLines, loadFileLines, READS_AT_ONCE } from "./changedElements.ts";
 import { ensureFiles, fileCoverageOf, useCoverage } from "./coverage.ts";
-import { coverageModel } from "./coverageGutter.ts";
 import { type ElementCov, isFileLike } from "./coverageLens.ts";
+import { coverageModel } from "./coverageModel.ts";
 import { useGitStatus } from "./gitStatus.ts";
 
 /*

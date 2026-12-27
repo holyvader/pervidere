@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { branchIssueOf, gitBranchRequest, gitCreateBranch, readBranchIssues } from "../src/gitBranch.ts";
+import { branchIssueOf, gitCreateBranch, readBranchIssues } from "../src/gitBranch.ts";
+import { gitBranchRequest } from "../src/gitBranchRoutes.ts";
 import type { ThreadsCtx } from "../src/threads.ts";
 
 /* A plugin's Create branch (spec F5.1–F5.3, review A7) and the branch ↔ ticket link (design F5.7). */

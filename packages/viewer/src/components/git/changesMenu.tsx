@@ -12,8 +12,9 @@ import { showCode } from "../../store.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { setCoverageMode, useCoverage } from "../../lib/coverage.ts";
 import { runChangedFiles } from "../../lib/tests.ts";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { copySubmenu, copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copySubmenu } from "../menus/elementMenu.tsx";
 import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*

@@ -7,7 +7,7 @@ import { type Endpoint, routeEndpoints } from "../../graph/routeEndpoints.ts";
 import { openBackends, useBackends } from "../../lib/backends.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useRelationFilter } from "../../store.ts";
-import { I, later } from "../menus/elementMenu.tsx";
+import { I, later } from "../menus/menuParts.ts";
 import { backendNodeEntries, openPlace, requestEntries } from "./backendMenus.tsx";
 import { answerSays, hopOf, wentThrough } from "./RequestRow.tsx";
 import { type At, useAnswer } from "./useAnswer.ts";

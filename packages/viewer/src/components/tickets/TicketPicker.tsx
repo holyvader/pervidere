@@ -1,9 +1,11 @@
 import { Alert, Button, EmptyState, HStack, Modal, SearchInput, SegmentedControl, Spinner } from "@pervidere/design-system";
 import { IconTicket } from "@pervidere/design-system/icons";
 import { useId, useMemo, useRef, useState } from "react";
-import { runViewAction, sideViewItem, usePluginUi } from "../../lib/pluginBridge.ts";
-import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
+import { runViewAction, sideViewItem } from "../../lib/pluginBridge.ts";
+import { usePluginUi } from "../../lib/pluginUi.ts";
+import { openPluginsPage } from "../../lib/plugins.ts";
 import { RESET_FILTERS, usePluginViews } from "../../lib/pluginViews.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { attachedBranches, closeTicketPick, issueId, knownAttached, type PickAsk, type PickRow, type PickSection, pickSections, searchTickets, trackers, useTicketPick } from "../../lib/ticketPick.ts";
 import { onDialogMenu } from "../gitlog/gitLogMenus.tsx";

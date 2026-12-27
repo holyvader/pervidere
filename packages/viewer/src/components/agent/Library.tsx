@@ -6,9 +6,9 @@ import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
 import { copiedText, entryPath, type FormState, formOf, libraryFolder, libraryHint, LibraryError, NAME_RE, SCOPE_OPTIONS, startFrom, useLibrary } from "../../lib/agentLibrary.ts";
 import { type EngineModel, loadModels, useAssistants } from "../../lib/assistants.ts";
 import { useExplorer } from "../../store.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 
 /*

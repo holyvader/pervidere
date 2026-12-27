@@ -6,7 +6,7 @@ import { blameApplies, blameOn, closeCommitPopover, openCommitPopover, showCommi
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { showRequestChanges } from "../../lib/gitLogActions.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I, later } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

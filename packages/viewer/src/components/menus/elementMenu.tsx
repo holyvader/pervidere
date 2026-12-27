@@ -25,7 +25,6 @@ import { hasCode } from "../../lib/nodeDiff.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
-import { windowInUse } from "../../lib/previewWindow.ts";
 import { useExplorer, diagramShown, diagramOpen } from "../../store.ts";
 import { openInView } from "../../lib/follow.ts";
 import { showDetails } from "../../lib/showDetails.ts";
@@ -37,6 +36,7 @@ import { keyHint } from "../../lib/keymap.ts";
 import { routeEndpoints } from "../../graph/routeEndpoints.ts";
 import { isServed } from "../../graph/served.ts";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
+import { copyText, groups, I, later } from "./menuParts.ts";
 
 /*
  * Every element's right-click menu, whatever the view, has the same groups in the same order
@@ -45,22 +45,6 @@ import { showEndpoints } from "../../lib/showEndpoints.ts";
  *   6 copy and reveal (Copy ▸, Show in ▸, Reveal in Finder) · 7 Claude · 8 destructive (Remove, Delete file…)
  * A group with nothing for the element is left out, and its separator with it.
  */
-
-export const I = 14;
-
-/** After the menu has closed (and given focus back): a dialog opened in the same click would close at once. */
-export const later = (f: () => void) => () => void setTimeout(f, 0);
-
-/** Groups joined by separators; empty ones left out. */
-export function groups(...gs: (MenuEntry[] | undefined | null | false)[]): MenuEntry[] {
-  const out: MenuEntry[] = [];
-  for (const g of gs) {
-    if (!g || !g.length) continue;
-    if (out.length) out.push({ type: "separator" });
-    out.push(...g);
-  }
-  return out;
-}
 
 /** A pick from the menu shows the details: the panel opens if it was collapsed. */
 export const reveal = (id: string) => {
@@ -206,14 +190,6 @@ export function importStatement(n: GraphNode): string | undefined {
   if (names.includes("default")) return `import ${typeOnly}${n.name} from "${from}";`;
   const named = names.includes(n.name) ? n.name : names[0]!;
   return `import ${typeOnly}{ ${named} } from "${from}";`;
-}
-
-/** Copies text, and says so. */
-export function copyText(text: string, what: string) {
-  void windowInUse()
-    .navigator.clipboard?.writeText(text)
-    .then(() => useExplorer.getState().notify(`Copied ${what}`))
-    .catch(() => useExplorer.getState().notify(`Couldn't copy ${what}`));
 }
 
 /**

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { copySubmenu, elementMenu, groups, importStatement, showInSubmenu } from "../src/components/menus/elementMenu.tsx";
+import { copySubmenu, elementMenu, importStatement, showInSubmenu } from "../src/components/menus/elementMenu.tsx";
+import { groups } from "../src/components/menus/menuParts.ts";
 import { edgeMenuEntries, multiMenuEntries, nodeMenuEntries } from "../src/components/nodeMenu.tsx";
 import { keyHint } from "../src/lib/keymap.ts";
 import { useExplorer } from "../src/store.ts";

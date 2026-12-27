@@ -2,8 +2,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { findClaude, parseAgentRequest, runAgent, type AgentEvent } from "../src/agent.ts";
+import { type AgentEvent, parseAgentRequest, runAgent } from "../src/agent.ts";
 import { ATTACH_FILE_MAX, ATTACH_MAX, attachmentFile, attachmentNote, IMAGE_INLINE_MAX, inlineKind, parseAttachments, promptParts, promptWith, safeName, saveAttachments, sweepAttachments } from "../src/agentAttachments.ts";
+import { findClaude } from "../src/assistantRun.ts";
 
 let dir: string;
 let store: string;

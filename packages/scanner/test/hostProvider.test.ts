@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitCommitRequests, gitOverview, gitRequests, gitTools, isRequestUrl, loginProvider, refreshTools, unknownHostMessage } from "../src/gitApi.ts";
-import { gitBranchRequest, gitSetProvider, isRemoteName } from "../src/gitBranch.ts";
+import { gitSetProvider, isRemoteName } from "../src/gitBranch.ts";
 import { remoteProvider } from "../src/git.ts";
 import { fakeCallHost, fakeLoggedIn } from "../src/fakeHost.ts";
+import { gitBranchRequest } from "../src/gitBranchRoutes.ts";
 import { failureLine, hostEnv, namesHost } from "../src/hostCli.ts";
 import { writeReview } from "../src/reviewWrite.ts";
 import type { ThreadsCtx } from "../src/threads.ts";

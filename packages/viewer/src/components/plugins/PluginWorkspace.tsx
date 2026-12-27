@@ -2,11 +2,14 @@ import { ActionIconButton, Alert, Button, ContextMenu, EmptyState, Eyebrow, type
 import { IconAt, IconAttachment, IconAudio, IconBranch, IconChevronLeft, IconChevronRight, IconOpen, IconRescan, IconUser, IconVideo } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { openPluginsPage, usePlugins } from "../../lib/plugins.ts";
-import { branchIssue, closeTickets, fetchDoc, linkHostsFor, mediaSrcFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey, usePluginUi } from "../../lib/pluginBridge.ts";
+import { usePluginUi } from "../../lib/pluginUi.ts";
+import { openPluginsPage } from "../../lib/plugins.ts";
+import { branchIssue, closeTickets, fetchDoc, linkHostsFor, mediaSrcFor, openTicket, runViewAction, showTicket, sideViewItem, type SideViewItem, splitKey } from "../../lib/pluginBridge.ts";
 import { mentionsOfYou, renderPluginMarkdown } from "../../lib/pluginMarkdown.ts";
 import { type Detail, type DetailAttachment, type DetailField, docKey, type DocState, type TabHead, usePluginViews } from "../../lib/pluginViews.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { useExplorer } from "../../store.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
 import { mentionCopies, mentionTitle, youSteps } from "./mentionMenu.ts";
 import { FieldsSkeleton, TicketSkeleton } from "./PluginSkeleton.tsx";
@@ -15,7 +18,6 @@ import { hostOf, openInBrowser, relTime } from "../../lib/pluginLinks.ts";
 import "../views/views.css";
 import "../views/markdownPreview.css";
 import "./pluginView.css";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, linkGroup, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 

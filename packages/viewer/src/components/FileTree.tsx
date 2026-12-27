@@ -1,3 +1,4 @@
+import { usePlugins } from "../lib/pluginsStore.ts";
 import { TestsSidePanel } from "./tests/TestsSidePanel.tsx";
 import { ContractsSidePanel } from "./contracts/ContractsSidePanel.tsx";
 import { FlowsSidePanel } from "./flows/FlowsSidePanel.tsx";
@@ -6,7 +7,6 @@ import { RECOVERY } from "./errors/recovery.ts";
 import { Panel } from "@pervidere/design-system";
 import { isPluginTreeView, TREE_WIDTH, useExplorer } from "../store.ts";
 import { sideViewItem } from "../lib/pluginBridge.ts";
-import { usePlugins } from "../lib/plugins.ts";
 import { PluginSidePanel } from "./plugins/PluginView.tsx";
 import { ProjectsPanel } from "./projects/ProjectsPanel.tsx";
 import { openFolderDialog } from "../lib/openFolder.ts";

@@ -1,7 +1,8 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCheck, IconClose, IconPlus } from "@pervidere/design-system/icons";
 import type { TreeNode } from "../../graph/tree.ts";
-import { copySubmenu, groups, I } from "../menus/elementMenu.tsx";
+import { copySubmenu } from "../menus/elementMenu.tsx";
+import { groups, I } from "../menus/menuParts.ts";
 
 /** Add elements' right-click menu: on a row (tick it, copy) and anywhere else in it. */
 export function addElementsMenu(o: { node?: TreeNode; ticked?: boolean; count: number; onToggle?: () => void; onAdd: () => void; onClear: () => void; onCancel: () => void }): MenuEntry[] {

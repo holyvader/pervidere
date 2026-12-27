@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import type { CommitContracts } from "../../lib/commitContracts.ts";
 import { askText } from "../../lib/contractsView.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*

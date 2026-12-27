@@ -1,16 +1,17 @@
 import { setContributedThemes, type AppTheme } from "@pervidere/design-system";
 import type { PluginInfo, PluginList } from "@pervidere/schema/plugins";
-import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { editorWatchers, session } from "./codeEditorSession.ts";
+import { editorWatchers } from "./codeEditorSession.ts";
 import { fileFacet } from "./codeMirror.ts";
 import { useCodeEditor } from "./codeEditor.ts";
+import { session } from "./editorSession.ts";
 import { editorLanguage } from "./editorThemes.ts";
 import { assistantsOn, setAssistants } from "./assistants.ts";
 import { userBusy } from "./followClaude.ts";
 import { type ActiveEditor, allowNotice, type EditorAdapter, invokeCommand, LIMITS, noticeTiming, sendEvent, startPlugin, statusDelay, stopPlugin } from "./pluginHost.ts";
 import { assignLanguages, languageEvents, type LanguageInput, setPluginLanguages } from "./pluginLanguages.ts";
-import { type Consent, type Consents, consentHosts, dropTimers, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, type PluginStateName, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
+import { type Consent, consentHosts, type Consents, dropTimers, langKey, PARSING_CLEAR_MS, PARSING_KEY, pluginLanguageInputs, pluginState, pluginThemes, shouldPauseCode, STARTING_CLEAR_MS, STARTING_KEY } from "./pluginRules.ts";
+import { CONSENTS, MASTER, pluginFolder, type PluginsState, stateOf, usePlugins } from "./pluginsStore.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { onLeave } from "./storage.ts";
 import { parseSnippets, setPluginSnippets, type SnippetDef } from "./pluginSnippets.ts";
@@ -24,55 +25,8 @@ import { forgetRuntime, shownTicketArg, startBridge, v2Ctx } from "./pluginBridg
  * main.tsx (A3) once the app is up; the app never waits for it.
  */
 
-export type RuntimeState = { status: "starting" | "running" | "failed"; reason?: string };
-
-interface PluginsState {
-  list?: PluginList;
-  loading: boolean;
-  error?: string;
-  consents: Consents;
-  masterOff: boolean;
-  /** A20: code plugins not started because the app closed while starting them. */
-  paused: boolean;
-  runtime: Record<string, RuntimeState>;
-  /** Messages over the size limit, and plugin notices not shown, per plugin (the Plugins page's only counts). */
-  dropped: Record<string, { messages: number; notices: number }>;
-  /** Warnings the viewer found (themes, grammars, extensions), per plugin. */
-  found: Record<string, string[]>;
-  /** A language the breaker turned off (A11c), per plugin. */
-  slow: Record<string, string>;
-  /** The status items' texts: `<plugin>/<item>` → text. */
-  status: Record<string, string>;
-}
-
-const CONSENTS = "pervidere.plugins";
-const MASTER = "pervidere.pluginsOff";
-
-export const usePlugins = create<PluginsState>(() => ({
-  loading: false,
-  consents: readSetting<Consents>(CONSENTS, {}),
-  masterOff: readSetting(MASTER, false),
-  paused: false,
-  runtime: {},
-  dropped: {},
-  found: {},
-  slow: {},
-  status: {},
-}));
-
 const set = usePlugins.setState;
 const get = usePlugins.getState;
-
-/** A plugin's state as the page shows it (consent + listing + what its sandbox did). */
-export function stateOf(info: PluginInfo, s: Pick<PluginsState, "consents" | "runtime" | "paused" | "masterOff"> = get()): { state: PluginStateName | "starting" | "running" | "failed" | "paused"; reason?: string } {
-  const base = pluginState(info, s.consents[info.id]);
-  if (base.state !== "run") return base;
-  // the master switch (D4): nothing runs, the row keeps its own state ("On · all off")
-  if (s.masterOff) return { state: "on" };
-  if (s.paused) return { state: "paused" };
-  const r = s.runtime[info.id];
-  return r ? { state: r.status, reason: r.reason } : { state: "starting" };
-}
 
 const running = (info: PluginInfo) => stateOf(info).state === "running";
 const plugins = () => get().list?.plugins ?? [];
@@ -333,6 +287,7 @@ export async function load() {
   loaded = true;
   apply();
 }
+pluginFolder.read = load;
 
 function saveConsents(consents: Consents) {
   writeSetting(CONSENTS, consents);

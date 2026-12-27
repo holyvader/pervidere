@@ -2,8 +2,9 @@ import { lstatSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { GitSwitchCheck } from "@pervidere/schema";
 import { type BranchIssue, branchNameProblem } from "@pervidere/schema/plugins";
+import { type Answer, err, isAnswer } from "./answer.ts";
 import { git, isBranchName, readOnlyGit, repoOf } from "./git.ts";
-import { type Answer, branchIssueOf, err, isAnswer, linkIssue, operationIn, repoFor } from "./gitBranch.ts";
+import { branchIssueOf, linkIssue, operationIn, repoFor } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { finishingIn, isThreadBranch, NOHOOKS, real, resolveLaneTree, resolveThread, type ThreadsCtx } from "./threads.ts";
 

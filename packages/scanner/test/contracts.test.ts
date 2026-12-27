@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, proofOf } from "@pervidere/schema/contracts";
 import type { TestResult } from "@pervidere/schema/tests";
-import { contractsCheck, contractsInfo, contractsRequest, importsOf } from "../src/contracts.ts";
+import { contractsCheck, contractsInfo, importsOf } from "../src/contracts.ts";
+import { contractsRequest } from "../src/contractsRoutes.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-contracts-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));

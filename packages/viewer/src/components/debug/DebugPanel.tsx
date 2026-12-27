@@ -1,6 +1,7 @@
 import type { DebugConsoleEntry, DebugFrame, DebugStatus, LiveValue } from "@pervidere/schema";
 import { consoleFormat, plainConsoleText } from "../../lib/consoleFormat.ts";
 import { parseLog } from "../../lib/logParse.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import { LinkText, LogEventRow } from "../output/LogEvents.tsx";
 import { ActionIconButton, SegmentedControl, Select } from "@pervidere/design-system";
 import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@pervidere/design-system/icons";
@@ -35,7 +36,6 @@ import { useExplorer, showCode } from "../../store.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { ValueRow, ValueText } from "./ValueTree.tsx";
 import "./debug.css";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 

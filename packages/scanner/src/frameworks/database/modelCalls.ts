@@ -1,7 +1,7 @@
 import type { DbCall, DbTable, NodeId } from "@pervidere/schema";
 import type { DbArg, FileExtract, RawEntity, RawModelCall } from "../../extract/types.ts";
 import type { GraphContext } from "../types.ts";
-import { done, shapeOf, Touched } from "./index.ts";
+import { done, shapeOf, Touched } from "./touched.ts";
 
 /** The tables classes declare, and the calls on them (models.ts reads both from the files). */
 export interface ModelTables {

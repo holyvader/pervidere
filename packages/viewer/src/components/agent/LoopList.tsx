@@ -12,8 +12,8 @@ import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { loopRowChips, newLoop } from "../../lib/loopGraph.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 
 /*
  * The Library's Loops tab: the project's `.claude/loops/*.json` and the user's `~/.claude/loops`

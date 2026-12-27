@@ -4,7 +4,7 @@ import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { noRepoMenu } from "../src/components/git/gitInitMenus.tsx";
 import { canInitRepository, initRepository, projectRepoState, useGitInit, workingTreeRoot } from "../src/lib/gitInit.ts";
 import { useGitStatus } from "../src/lib/gitStatus.ts";
-import { usePluginUi } from "../src/lib/pluginBridge.ts";
+import { usePluginUi } from "../src/lib/pluginUi.ts";
 import { useExplorer } from "../src/store.ts";
 
 /* Initialize Git Repository (owner feedback OF2): when it's offered, the empty states' menu, the call. */

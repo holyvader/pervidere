@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { LoopGraph } from "@pervidere/schema";
-import { fakeFlow, FLOW_FENCE as SAID, flowBlock } from "../../scanner/src/flowDraft.ts";
 import { parseLoop } from "../../scanner/src/agentLoops.ts";
+import { fakeFlow, FLOW_FENCE as SAID, flowBlock } from "../../scanner/src/fakeFlow.ts";
 import { changeEntries, flowCardEntries, noteEntries, startEntries } from "../src/components/loops/flowDrawMenu.tsx";
 import { drawnFlow, type DrawnFlow, FLOW_FENCE, flowBlocks, flowChanges, sameFlow } from "../src/lib/flowDraft.ts";
 import { drawnState, openDrawn, placeOf, turnDrew } from "../src/lib/flowDraw.ts";

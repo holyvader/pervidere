@@ -1,7 +1,7 @@
 import { IconSplitStack } from "@pervidere/design-system/icons";
 import { isWorking, useAgent } from "../lib/agent.ts";
 import { keyHint } from "../lib/keymap.ts";
-import { usePlugins } from "../lib/plugins.ts";
+import { usePlugins } from "../lib/pluginsStore.ts";
 import { canSplit, endDrag, isSplit, revealView, rightContent, setSplit, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewInfo, viewsInContainer } from "../lib/viewContainers.ts";
 import type { ViewId } from "../lib/viewLayout.ts";
 import { useExplorer } from "../store.ts";

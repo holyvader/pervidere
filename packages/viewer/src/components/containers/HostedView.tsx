@@ -1,3 +1,4 @@
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { AgentPanel } from "../agent/AgentPanel.tsx";
 import { DetailsPanel } from "../DetailsPanel.tsx";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
@@ -5,7 +6,6 @@ import { RECOVERY } from "../errors/recovery.ts";
 import { SideViewBody } from "../explorer/SideViewBody.tsx";
 import { PluginSidePanel } from "../plugins/PluginView.tsx";
 import { sideViewItem } from "../../lib/pluginBridge.ts";
-import { usePlugins } from "../../lib/plugins.ts";
 import type { ContainerId, ViewId } from "../../lib/viewLayout.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "./viewHost.tsx";

@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitSynced, GitSyncedCommit, GitTag } from "@pervidere/schema";
 import { hasControlChar } from "@pervidere/schema/plugins";
 import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, changedFiles, type FileChange } from "./git.ts";
+import { repoPath } from "./repoPath.ts";
 
 /*
  * The Git panel's reads (spec F1, review A2–A8, A18–A20): refs, pages of the log with parents and ref
@@ -117,24 +118,6 @@ export function parseLogQuery(sp: URLSearchParams): LogQuery | { error: string }
 }
 
 export const isFiltered = (q: Pick<LogQuery, "author" | "grep" | "since" | "until" | "file">) => !!(q.author || q.grep || q.since || q.until || q.file);
-
-/**
- * A project-relative path → the repo-relative `/` path git is given, lexically contained in the
- * repository (A4: the project folder's real path joined with the file; the file itself isn't
- * resolved, a historical path may not exist). Undefined: outside.
- */
-export function repoPath(projectDir: string, repoRoot: string, file: string): string | undefined {
-  if (!file || hasControlChar(file) || isAbsolute(file)) return undefined;
-  let dir: string;
-  try {
-    dir = realpathSync(projectDir);
-  } catch {
-    return undefined;
-  }
-  const rel = relative(repoRoot, resolve(dir, file));
-  if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
-  return rel.split(sep).join("/") || ".";
-}
 
 /** `git log` arguments for a page (or a locate: `format` %H, no -z) of `q`, with `path` repo-relative. */
 export function logArgs(q: LogQuery, path: string | undefined, opts: { skip: number; max: number; locate?: boolean; names?: boolean }): string[] {

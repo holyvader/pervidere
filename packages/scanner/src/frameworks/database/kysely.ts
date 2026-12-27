@@ -2,8 +2,8 @@ import type { DbCall, DbTable } from "@pervidere/schema";
 import type { DbArg, FileExtract, RawEntity, RawSqlCall } from "../../extract/types.ts";
 import { isFunction, memberName, type N, type SourceText, unwrap, walk } from "../../extract/util.ts";
 import type { GraphContext } from "../types.ts";
-import { argOf } from "./extract.ts";
-import { done, shapeOf, Touched } from "./index.ts";
+import { argOf } from "./args.ts";
+import { done, shapeOf, Touched } from "./touched.ts";
 
 /**
  * Kysely: queries name their tables and columns as text (`db.selectFrom("person as p").select("p.id")`).

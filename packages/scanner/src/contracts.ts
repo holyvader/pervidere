@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, type LinkedTest, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, type LinkedTest, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
-import type { Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
-import { byHand } from "./handWrites.ts";
 import { createResolver, SOURCE_EXT } from "./resolve.ts";
 import { relPathOk, testsInfo } from "./tests.ts";
 
@@ -28,8 +26,6 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *   /api/contracts/draft*                  → contracts written by an assistant, to look at first (contractsDraft.ts)
  */
 
-/** The most a request's body may be: a check and a restore carry contract texts. */
-export const contractsBodyMax = (sub: string) => (sub === "/check" || sub === "/restore" ? 2 * 1024 * 1024 : 16 * 1024);
 const MAX_FILE = 2_000_000;
 
 export interface ContractsContext {
@@ -255,7 +251,8 @@ function placeOf(file: string): { dir: string; rest: string } | undefined {
   return m ? { dir: m[1] ?? "", rest: m[2]! } : undefined;
 }
 
-const read = (root: string, file: string) => {
+/** A contract file's text, or a note's beside it; undefined when it can't be read. */
+export const read = (root: string, file: string) => {
   try {
     const abs = join(root, file);
     return relPathOk(root, file) && statSync(abs).size <= MAX_FILE ? readFileSync(abs, "utf8") : undefined;
@@ -409,141 +406,6 @@ export async function contractsCheck(root: string, env?: Record<string, string |
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────────
 
-const fail = (status: number, error: string): Answer => ({ status, body: { error } });
-
-/** Writes a rule's new violations under it, as `known: from -> to`. */
-async function recordKnown(root: string, file: unknown, id: unknown, env: ContractsContext["env"]): Promise<Answer> {
-  if (typeof file !== "string" || typeof id !== "string") return fail(400, "file and id are required");
-  const info = await contractsInfo(root, env);
-  const line = info.folders.flatMap((f) => f.files).find((f) => f.file === file)?.lines.find((l) => l.id === id);
-  if (!line) return fail(400, `No ${id} in ${file}`);
-  const add = [...new Set((line.imports?.violations ?? []).filter((v) => !v.known).map((v) => `${v.from} -> ${v.to}`))];
-  if (!add.length) return { status: 200, body: info };
-  const abs = join(root, file);
-  const text = readFileSync(abs, "utf8");
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.split(/\r?\n/);
-  // written while the check ran: the place may have moved
-  if (!lines[line.line - 1]?.includes(id)) return fail(409, "The contract changed meanwhile. Try again");
-  lines.splice(line.endLine, 0, ...add.map((k) => `  known: ${k}`));
-  byHand(abs);
-  writeFileSync(abs, lines.join(eol));
-  return { status: 200, body: await contractsInfo(root, env) };
-}
-
-/** A folder's first contract: the sections, empty, and an example in a comment. */
-export function starterContract(dir: string, project: string): string {
-  const name = (dir.split("/").pop() || project).replace(/[-_.]+/g, " ").trim() || "project";
-  const id = name.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "APP";
-  return `# ${name[0]!.toUpperCase()}${name.slice(1)}
-
-What this part of the app does, in a sentence or two.
-
-<!--
-Each line starts with an ID. A test proves it when the test's name starts with the same ID.
-
-  ${id}-1 the order is confirmed
-
-  ## Scenario ${id}-2 The customer clicks Pay twice
-  Given an order with 250 PLN left to pay
-  When the customer pays twice
-  Then the customer is charged once
-
-A rule can check imports by itself:
-
-  ${id}-R1 other folders use only the service
-    outside uses only: service.ts
-  ${id}-R2 no UI code here
-    never imports: src/ui, react
-  ${id}-R3 one file talks to the provider
-    only client.ts imports: some-package
--->
-
-## Requires
-
-## Ensures
-
-## Always
-
-## Assumes
-
-## Rules
-`;
-}
-
-function create(root: string, dir: unknown): Answer {
-  if (typeof dir !== "string") return fail(400, "dir is required");
-  if (dir && !relPathOk(root, dir)) return fail(400, "Not a folder of this project");
-  const abs = join(root, dir);
-  if (!existsSync(abs) || !statSync(abs).isDirectory()) return fail(400, "Not a folder of this project");
-  if (dir.split("/").includes(CONTRACTS_DIR)) return fail(400, "A contract's own folder can't have one");
-  const folder = dir ? `${dir}/${CONTRACTS_DIR}` : CONTRACTS_DIR;
-  // a link out of the project under that name
-  if (existsSync(join(root, folder)) && !relPathOk(root, folder)) return fail(400, "Not a folder of this project");
-  mkdirSync(join(root, folder), { recursive: true });
-  const file = `${folder}/contract.md`;
-  byHand(join(root, file));
-  try {
-    writeFileSync(join(root, file), starterContract(dir, root.split("/").pop() ?? ""), { flag: "wx" });
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-  }
-  return { status: 200, body: { file } };
-}
-
-export interface NewRule {
-  dir: string;
-  kind: ImportCheck["kind"];
-  text: string;
-  /** What is imported ("never", "only"). */
-  targets?: string;
-  /** Who may import it ("only"), or what others may use ("outside"). */
-  files?: string;
-}
-/** Writes an import rule you made into the folder's contract (a new one when it has none). Nothing is written when the rule can't be checked. */
-async function addRule(root: string, r: Record<string, unknown>, env: ContractsContext["env"]): Promise<Answer> {
-  const { dir, kind } = r;
-  // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
-  const line = (v: unknown, max: number) => (typeof v === "string" && v.length <= max && !/[\0-\x1f\x7f]|<!--/.test(v) ? v.trim() : "");
-  if (typeof dir !== "string" || (dir && !relPathOk(root, dir)) || !existsSync(join(root, dir)) || !statSync(join(root, dir)).isDirectory() || dir.split("/").includes(CONTRACTS_DIR)) return fail(400, "Not a folder of this project");
-  const [text, targets, files] = [line(r.text, 200), line(r.targets, 400), line(r.files, 400)];
-  if (!text) return fail(400, "Say in a few words what the rule protects");
-  if (kind !== "outside" && !targets) return fail(400, "Say what must not be imported: folders, files or packages");
-  if (kind !== "never" && !files) return fail(400, "Say which files");
-  const setting = kind === "never" ? `never imports: ${targets}` : kind === "only" ? `only ${files} imports: ${targets}` : kind === "outside" ? `outside uses only: ${files}` : undefined;
-  if (!setting) return fail(400, "kind: never, only or outside");
-  const { info, texts } = await contractsCheck(root, env, undefined, { tests: false });
-  const ids = info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => l.id)));
-  const own = info.folders.find((f) => f.dir === dir)?.files ?? [];
-  const prefix = own.flatMap((c) => c.lines).map((l) => /^(.+)-[A-Z]?\d+$/.exec(l.id)?.[1]).find(Boolean) ?? ((dir.split("/").pop() || root.split("/").pop() || "").replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "APP");
-  const id = `${prefix}-R${Math.max(0, ...ids.flatMap((x) => (x.startsWith(`${prefix}-R`) ? [Number(x.slice(prefix.length + 2)) || 0] : []))) + 1}`;
-  const folder = dir ? `${dir}/${CONTRACTS_DIR}` : CONTRACTS_DIR;
-  if (existsSync(join(root, folder)) && !relPathOk(root, folder)) return fail(400, "Not a folder of this project");
-  const at = own.find((c) => /^## Rules\s*$/m.test(texts[c.file]!)) ?? own[0];
-  const file = at?.file ?? `${folder}/contract.md`;
-  const name = (dir.split("/").pop() || root.split("/").pop() || "Project").replace(/[-_.]+/g, " ").trim();
-  const was = at ? texts[file]! : `# ${name[0]?.toUpperCase() ?? ""}${name.slice(1)}\n`;
-  const eol = was.includes("\r\n") ? "\r\n" : "\n";
-  const lines = was.replace(/\s+$/, "").split(/\r?\n/);
-  let i = lines.findLastIndex((l) => /^## Rules\s*$/.test(l));
-  if (i < 0) i = lines.push("", "## Rules") - 1;
-  let end = lines.findIndex((l, j) => j > i && /^#{1,6}\s/.test(l));
-  if (end < 0) end = lines.length;
-  while (end > i + 1 && !lines[end - 1]!.trim()) end--;
-  lines.splice(end, 0, `${id} ${text}`, `  ${setting}`);
-  const next = `${lines.join(eol)}${eol}`;
-  const after = (await contractsCheck(root, env, { ...texts, [file]: next }, { tests: false })).info;
-  const made = after.folders.flatMap((f) => f.files).find((c) => c.file === file)?.lines.find((l) => l.id === id);
-  if (!made?.checks?.length || made.unchecked) return fail(400, made?.unchecked ?? "The contract doesn't read this as a rule");
-  const abs = join(root, file);
-  // written while the check ran
-  if ((read(root, file) ?? undefined) !== (at ? was : undefined)) return fail(409, "The contract changed meanwhile. Try again");
-  byHand(abs);
-  mkdirSync(dirname(abs), { recursive: true });
-  writeFileSync(abs, next);
-  return { status: 200, body: { file, id } };
-}
-
 /** A contract file inside the project (it may be gone: then the nearest folder that is there decides). */
 export function contractPath(root: string, file: unknown): file is string {
   if (typeof file !== "string" || !isContract(file) || /^[/\\]|^[a-zA-Z]:|\0/.test(file) || file.split(/[\\/]/).includes("..")) return false;
@@ -551,52 +413,6 @@ export function contractPath(root: string, file: unknown): file is string {
   while (at !== "." && !existsSync(join(root, at))) at = dirname(at);
   return at === "." || relPathOk(root, at);
 }
-const areTexts = (root: string, v: unknown): v is ContractTexts => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([f, t]) => typeof t === "string" && contractPath(root, f));
-
-/** Puts a contract file back as it was before an AI's turn, when nobody changed it since. */
-function restore(root: string, file: unknown, text: unknown, now: unknown): Answer {
-  if (!contractPath(root, file)) return fail(400, "Not a contract of this project");
-  if ((typeof text !== "string" && text !== null) || (typeof now !== "string" && now !== null)) return fail(400, "text and now are required");
-  if ((read(root, file) ?? null) !== now) return fail(409, `${file} changed since then, so it was left as it is`);
-  const abs = join(root, file);
-  byHand(abs);
-  if (text === null) {
-    if (existsSync(abs)) unlinkSync(abs);
-  } else {
-    mkdirSync(dirname(abs), { recursive: true });
-    writeFileSync(abs, text);
-  }
-  return { status: 200, body: {} };
-}
 
 // ── the API ─────────────────────────────────────────────────────────────────────────────────────
 
-/** 404 · 405 · 415, before a body is read (both servers call it first, as for /api/tests). */
-export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
-  if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
-  if (sub === "/draft" && method === "GET") return undefined;
-  if (!["/known", "/create", "/rule", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
-  if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
-  return undefined;
-}
-
-export async function contractsRequest(sub: string, method: string | undefined, params: URLSearchParams, contentType: string, body: unknown, ctx: ContractsContext): Promise<Answer> {
-  const gate = contractsGate(sub, method, contentType);
-  if (gate) return gate;
-  const b = method === "POST" ? (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined) : { path: params.get("path") };
-  if (!b) return fail(400, "Invalid JSON body");
-  if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
-  const root = resolve(b.path);
-  if (!ctx.knownRoot(root)) return fail(403, "Not a project open in the app");
-  if (sub.startsWith("/draft")) return (await import("./contractsDraft.ts")).draftRequest(sub, method, root, b, { env: ctx.env });
-  if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
-  if (sub === "/create") return create(root, b.dir);
-  if (sub === "/rule") return addRule(root, b, ctx.env);
-  if (sub === "/restore") return restore(root, b.file, b.text, b.now);
-  if (sub === "/check") {
-    if (b.texts !== undefined && !areTexts(root, b.texts)) return fail(400, "texts: contract files of this project with their text");
-    return { status: 200, body: await contractsCheck(root, ctx.env, b.texts) };
-  }
-  return { status: 200, body: await contractsInfo(root, ctx.env) };
-}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { loopHere, onlyBackground, useAgent, useAiName } from "../../lib/agent.ts";
 import { openFromSummary, screenKey, summarySegments, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { PILL_DWELL_MS } from "../../lib/followClaude.ts";
-import { StatusIcon } from "../StatusBar.tsx";
+import { StatusIcon } from "../StatusIcon.tsx";
 
 /** What Claude is doing, in a few words: nothing when it isn't. */
 function useActivityText(): { text: string; waiting: boolean } {

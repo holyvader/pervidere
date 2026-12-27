@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconEdit, IconKey, IconPlus, IconTrash } from "@pervidere/design-system/icons";
 import type { PreviewLogin } from "@pervidere/schema";
-import { groups } from "./elementMenu.tsx";
+import { groups } from "./menuParts.ts";
 
 /** The key button's menu, also "Logins" in the address bar's menus: fill · save, edit · delete last. */
 export interface LoginMenuContext {

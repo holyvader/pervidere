@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { closeRunName, runNameOk } from "../../lib/runName.ts";
-import { copyText } from "../menus/elementMenu.tsx";
+import { copyText } from "../menus/menuParts.ts";
 
 /** The dialog's menu: Keep / Rename · Cancel │ Copy the name. */
 export function renameRunMenu(name: string, save: () => void, pinned: boolean): MenuEntry[] {

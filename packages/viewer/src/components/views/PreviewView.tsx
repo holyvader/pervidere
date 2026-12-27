@@ -16,13 +16,13 @@ import { CHANGE_LETTER, CHANGE_WORD, changeOf, isComparison, sourceOf } from "..
 import { changedInWorkingTree, type ElementChange } from "../../lib/changedElements.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { crumbsOf, marksOf, matchItems, type RouteContext, routeAt } from "../../lib/preview.ts";
+import { copyText, groups, later } from "../menus/menuParts.ts";
 import { PreviewCrumbs } from "./PreviewCrumbs.tsx";
 import { type ConnState, PreviewAddressBar } from "./PreviewAddressBar.tsx";
 import { addRecent, addressFor, clampSize, DEFAULT_PHONE, type FrameSize, frameScaleFor, frameViewport, normalizeFrameSize, type PreviewAddress, RESPONSIVE_DEFAULT, type RecentPage } from "../../lib/previewAddress.ts";
 import type { FrameMenuContext } from "../menus/previewAddressMenu.tsx";
 import { ResponsiveHandles } from "./PreviewFrameSize.tsx";
 import type { Filled } from "../../lib/previewLogins.ts";
-import { copyText } from "../menus/elementMenu.tsx";
 import { isInstall, useScripts } from "../../lib/scripts.ts";
 import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { useExplorer } from "../../store.ts";
@@ -53,7 +53,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { NodeTooltip, type TipState } from "../NodeTooltip.tsx";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { showDetails } from "../../lib/showDetails.ts";
-import { elementMenu, groups, later } from "../menus/elementMenu.tsx";
+import { elementMenu } from "../menus/elementMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import "./preview.css";
 

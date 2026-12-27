@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconCopy, IconFocus } from "@pervidere/design-system/icons";
 import type { Snapshot } from "@pervidere/schema";
 import { servedName } from "../../graph/served.ts";
-import { copyText, I } from "../menus/elementMenu.tsx";
+import { copyText, I } from "../menus/menuParts.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
 
 /* The right-click menus of the endpoints a file answers (ServedSection.tsx). Tested in test/served.test.ts. */

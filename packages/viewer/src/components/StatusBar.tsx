@@ -7,6 +7,7 @@ import { countProblems, openProblems, showProblems } from "../lib/problems.ts";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
+import { StatusIcon } from "./StatusIcon.tsx";
 import { ScriptsChips } from "./scripts/ScriptsChips.tsx";
 import { FlowsStatusItem } from "./flows/FlowsStatusItem.tsx";
 import { ContractsStatusItem } from "./contracts/ContractsStatusItem.tsx";
@@ -31,9 +32,6 @@ import "./statusBar.css";
  * `<StatusSlot>` (a portal into the bar), so its state stays where it lives; a view not on screen
  * renders none. Controls in it are 20px high (`STATUS_CONTROL`).
  */
-
-/** The height of a button, chip or field in the status bar. */
-export const STATUS_CONTROL = "20px";
 
 const useSlots = create<{ left: HTMLElement | null; right: HTMLElement | null; tools: HTMLElement | null }>(() => ({ left: null, right: null, tools: null }));
 
@@ -147,23 +145,6 @@ export function StatusKeys({ title, shortcuts, note, area }: { /** The part of t
         )}
       </Box>
     </Popover>
-  );
-}
-
-/** An icon button in the status bar (20px). */
-export function StatusIcon({ pressed, ...props }: { label: string; icon: ReactNode; onClick?: () => void; disabled?: boolean; pressed?: boolean }) {
-  return (
-    <ActionIconButton
-      size="2xs"
-      w={STATUS_CONTROL}
-      h={STATUS_CONTROL}
-      minW={STATUS_CONTROL}
-      color="kind.module.fg"
-      bg={pressed ? "bg.muted" : undefined}
-      aria-pressed={pressed}
-      css={{ "& svg": { width: "14px", height: "14px" } }}
-      {...props}
-    />
   );
 }
 

@@ -5,8 +5,8 @@ import { IconComment } from "@pervidere/design-system/icons";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { ago, useReview } from "../../lib/review.ts";
 import { useExplorer } from "../../store.ts";
+import { copyText, groups } from "../menus/menuParts.ts";
 import "./review.css";
-import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 

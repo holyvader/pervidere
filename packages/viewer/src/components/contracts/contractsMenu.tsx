@@ -7,8 +7,8 @@ import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeCon
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { showTests, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 

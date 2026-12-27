@@ -1,7 +1,7 @@
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { McpCommand } from "@pervidere/schema";
 import { homedir } from "node:os";
-import { findClaude, withoutServers } from "../agent.ts";
+import { findClaude, withoutServers } from "../assistantRun.ts";
 import { claudeEnv } from "../engines.ts";
 import { fakeAgentOn } from "../fakeAgent.ts";
 import { unanswered } from "./approval.ts";

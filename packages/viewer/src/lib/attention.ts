@@ -110,6 +110,8 @@ export function tellApart(root: string, title: string, text: string, show: () =>
   }
 }
 
+/** Shows a flow's run in the Flows view (lib/flowRuns.ts puts itself here: it tells through this file). */
+export const runView: { show?: (run: string) => void } = {};
 /** Brings a thread's conversation on screen, opening its project if another one is. */
 async function showThread(root: string, thread: string) {
   const here = () => {
@@ -119,7 +121,7 @@ async function showThread(root: string, thread: string) {
   // a flow's run outside the chat is in the Flows view
   if (useThreads.getState().byProject[root]?.list.find((t) => t.id === thread)?.flow) {
     if (screenKey()?.root !== root) await switchTo(root);
-    return void (await import("./flowRuns.ts")).showFlows(thread);
+    return runView.show?.(thread);
   }
   if (!here()) {
     if (screenKey()?.root !== root) await switchTo(root);

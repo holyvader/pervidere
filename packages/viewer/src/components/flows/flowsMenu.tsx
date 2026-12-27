@@ -8,7 +8,7 @@ import { finishRun, type FlowRun, flowId, runNow, askPlace, showFlows, talkAbout
 import { startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { openWorkspace } from "../../lib/threads.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /** The right-click menus of the Flows view: a flow, a run. */
 

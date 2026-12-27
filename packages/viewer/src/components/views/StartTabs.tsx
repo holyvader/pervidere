@@ -1,10 +1,11 @@
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { ContextMenu, type MenuEntry } from "@pervidere/design-system";
 import { type ReactNode, useState } from "react";
-import { copySubmenu, groups, showInSubmenu } from "../menus/elementMenu.tsx";
+import { copySubmenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { useExplorer } from "../../store.ts";
+import { groups } from "../menus/menuParts.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
 
 /** A start's tab label: `<Name />` for a component, a route's URL, an entry file by its path. */

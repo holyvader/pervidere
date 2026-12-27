@@ -3,7 +3,7 @@ import { IconCopy, IconEdit } from "@pervidere/design-system/icons";
 import type { FlowChange, FlowNote } from "../../lib/flowDraft.ts";
 import { type DrawnFlow } from "../../lib/flowDraft.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
-import { copyText, groups, I } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /* The right-click menus of what an assistant drew (CLAUDE.md: every surface has one): its changes, its notes, its card in the chat. */
 

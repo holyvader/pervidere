@@ -5,8 +5,8 @@ import { switchTo } from "../../lib/openProjects.ts";
 import { projectName } from "../../lib/paths.ts";
 import { packageLabel, useProjectLabels } from "../../lib/projectLabels.ts";
 import { useExplorer, showCode } from "../../store.ts";
-import { copyText, groups, I } from "./elementMenu.tsx";
 import { revealEntries } from "./fileMenu.tsx";
+import { copyText, groups, I } from "./menuParts.ts";
 
 /*
  * The menu of a project wherever it is named (a project tab, the folder switcher, a recent folder,

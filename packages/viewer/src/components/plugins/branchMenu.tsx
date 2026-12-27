@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconCheck } from "@pervidere/design-system/icons";
-import { I, copyText, groups } from "../menus/elementMenu.tsx";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /** Where Start work puts the ticket's branch: a new worktree (the open checkout stays as it is) or this checkout. */
 export type BranchWhere = "worktree" | "here";

@@ -26,8 +26,9 @@ import { Section } from "./Section.tsx";
 import { FolderCoverage } from "./coverage/DetailsCoverage.tsx";
 import { openElementMenu } from "./menus/elementMenuHost.ts";
 import { openMenu } from "../lib/menuHost.ts";
+import { groups } from "./menus/menuParts.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
-import { elementMenu, groups } from "./menus/elementMenu.tsx";
+import { elementMenu } from "./menus/elementMenu.tsx";
 
 /** Rows listed before "+N more" (the rest stays reachable via "Show the files inside"). */
 const MAX_FILES = 120;

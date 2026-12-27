@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import type { FlowFileHit, FlowFileRule } from "@pervidere/schema";
 import { type AgentEvent, runAgent } from "../src/agent.ts";
 import { cyclesIn, loosenedRules, newCycles } from "../src/architecture.ts";
-import { contractsRequest } from "../src/contracts.ts";
+import { contractsRequest } from "../src/contractsRoutes.ts";
 import { flowFilesRequest, previewRule, rangeHits, stillThere, takeMark, turnHits } from "../src/flowFiles.ts";
 import { loopVersion, parseLoop } from "../src/agentLoops.ts";
 

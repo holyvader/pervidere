@@ -13,7 +13,8 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
-import { copyText, groups, I, later, showInSubmenu } from "../menus/elementMenu.tsx";
+import { showInSubmenu } from "../menus/elementMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
 
 /*

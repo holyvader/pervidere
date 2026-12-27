@@ -1,16 +1,18 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { FlowFileHit, FlowFileRule } from "@pervidere/schema";
 import { type AgentEvent, runAgent } from "../src/agent.ts";
-import { loosenedRules } from "../src/architecture.ts";
+import { cyclesIn, loosenedRules, newCycles } from "../src/architecture.ts";
 import { contractsRequest } from "../src/contracts.ts";
 import { flowFilesRequest, previewRule, rangeHits, stillThere, takeMark, turnHits } from "../src/flowFiles.ts";
 import { loopVersion, parseLoop } from "../src/agentLoops.ts";
 
 /* A flow's events about the import rules (src/architecture.ts), on a copy of the sample shop. */
+
+setDefaultTimeout(30_000);
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();
@@ -139,6 +141,87 @@ describe("a loosened rule", () => {
     expect((await ask("/restore", { file: ORDERS, text: "# Orders\n", now: was })).status).toBe(200);
     expect(await turnHits(r, mark, BOTH, RAN)).toEqual([]);
   });
+});
+
+describe("circles", () => {
+  const FILES = rule("importCycle");
+  const FOLDERS = rule("importCycle", { folders: true });
+  const E = (s: string) => s.split(" ").map((x) => ({ from: x.split(">")[0]!, to: x.split(">")[1]!, specifier: x, line: 1 }));
+  test("IDE-39 only one a change closed: not one that was there, nor a longer way round in it", () => {
+    const mine = new Set(["a", "b", "c"]);
+    expect(newCycles(E("a>b b>c"), E("a>b b>c c>a"), mine, false).map((c) => c.cycle)).toEqual([["a", "b", "c", "a"]]);
+    expect(newCycles(E("a>b b>a"), E("a>b b>a"), mine, false)).toEqual([]);
+    expect(newCycles(E("a>b b>c c>a"), E("a>b b>c c>a a>c"), mine, false)).toEqual([]);
+    // somebody else's import closed it
+    expect(newCycles(E("a>b"), E("a>b b>a"), new Set(["x"]), false)).toEqual([]);
+    expect(cyclesIn(E("a>b b>a b>c c>d d>b x>a"), false)).toEqual([["a", "b", "a"], ["b", "c", "d", "b"]]);
+    // folders: one inside another is the same place
+    expect(cyclesIn(E("p/a>q/b q/c>p/d p/a>p/in/x p/in/x>p/a"), true)).toEqual([["p", "q", "p"]]);
+  });
+  test("IDE-39 in a turn and in a commit, with the line that closed it; types only don't", async () => {
+    const r = shop();
+    put(r, "src/m/a.ts", `import "../n/b";\n`);
+    put(r, "src/n/b.ts", "export const b = 1;\n");
+    put(r, "src/n/c.ts", "export const c = 1;\n");
+    git(r, "add", "-A");
+    git(r, "commit", "-qm", "two");
+    const from = git(r, "rev-parse", "HEAD");
+    const rules = [FILES, FOLDERS];
+    const mark = await takeMark(r, rules);
+    put(r, "src/n/b.ts", `import type { A } from "../m/a";\nexport const b = 1;\n`);
+    expect(await turnHits(r, mark, rules, RAN)).toEqual([]);
+    put(r, "src/n/c.ts", `// x\nimport "../m/a";\n`);
+    const folders = await turnHits(r, mark, rules, RAN);
+    expect(folders.map((h) => h.files.map((f) => f.cycle))).toEqual([[["src/n", "src/m", "src/n"]]]);
+    put(r, "src/n/b.ts", `import "../m/a";\nexport const b = 1;\n`);
+    const both = await turnHits(r, mark, rules, RAN);
+    expect(both[0]!.files).toEqual([{ file: "src/n/b.ts", line: 1, to: "src/m/a.ts", cycle: ["src/n/b.ts", "src/m/a.ts", "src/n/b.ts"] }]);
+    expect(await stillThere(r, both)).toEqual(both);
+    git(r, "add", "-A");
+    git(r, "commit", "-qm", "three");
+    const to = git(r, "rev-parse", "HEAD");
+    // what is on disk since doesn't matter
+    put(r, "src/m/a.ts", "export {};\n");
+    expect(await stillThere(r, both)).toEqual([]);
+    expect((await rangeHits(r, from, to, rules)).map((h) => h.files[0]!.cycle)).toEqual(both.map((h) => h.files[0]!.cycle));
+    expect((await previewRule(r, FILES)).cycles).toEqual([]);
+    expect(await rangeHits(r, to, from, rules)).toEqual([]);
+  });
+});
+
+test("IDE-40 a package a package.json didn't list; the project's own and, unless asked, devDependencies don't count", async () => {
+  const r = shop();
+  const rules = [rule("packageAdded"), rule("packageAdded", { dev: true })];
+  const json = JSON.parse(readFileSync(join(r, "package.json"), "utf8")) as { dependencies?: object; devDependencies?: object };
+  const from = git(r, "rev-parse", "HEAD");
+  const mark = await takeMark(r, rules);
+  const write = (more: object) => put(r, "package.json", JSON.stringify({ ...json, ...more }));
+  write({ version: "9.9.9" });
+  expect(await turnHits(r, mark, rules, RAN)).toEqual([]);
+  write({ dependencies: { ...json.dependencies, "left-pad": "^1.0.0", mine: "workspace:*" }, devDependencies: { ...json.devDependencies, tiny: "2" } });
+  const hits = await turnHits(r, mark, rules, RAN);
+  expect(hits.map((h) => h.files.map((f) => `${f.to} ${f.note}`))).toEqual([["left-pad ^1.0.0"], ["left-pad ^1.0.0", "tiny devDependencies 2"]]);
+  git(r, "commit", "-qam", "two");
+  expect(await rangeHits(r, from, git(r, "rev-parse", "HEAD"), rules)).toEqual(hits);
+  expect(await stillThere(r, hits)).toEqual(hits);
+  write({});
+  expect(await stillThere(r, hits)).toEqual([]);
+  expect((await previewRule(r, rules[0]!)).packages).toHaveLength(1);
+});
+
+test("IDE-41 a limit on imports: how many files one imports, and how many import it, also when only the others changed", async () => {
+  const r = shop();
+  for (const f of ["a", "b"]) put(r, `src/m/${f}.ts`, `import "./hub";\n`);
+  put(r, "src/m/hub.ts", "export {};\n");
+  put(r, "src/m/c.ts", "export {};\n");
+  const limit = (measure: "imports" | "importedBy", n: number) => rule("fileOver", { where: "src/m/**", measure, limit: n });
+  const rules = [limit("importedBy", 2), limit("imports", 1)];
+  const mark = await takeMark(r, rules);
+  put(r, "src/m/c.ts", `import "./hub";\nimport type { X } from "./a";\nimport "react";\n`);
+  const hits = await turnHits(r, mark, rules, RAN);
+  expect(hits.map((h) => h.files)).toEqual([[{ file: "src/m/hub.ts", before: 2, now: 3 }], [{ file: "src/m/c.ts", before: 0, now: 2 }]]);
+  expect(await stillThere(r, hits)).toEqual(hits);
+  expect((await previewRule(r, rules[0]!)).over).toEqual([{ file: "src/m/hub.ts", now: 3 }]);
 });
 
 test("IDE-38 a rule added from the editor: its two lines in the folder's contract, and nothing when it can't be checked", async () => {

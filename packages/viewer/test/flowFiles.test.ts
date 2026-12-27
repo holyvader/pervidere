@@ -141,6 +141,20 @@ describe("what starts a flow", () => {
     expect(await until(() => ran().length === 2)).toBe(true);
     expect(sent.map((s) => /do (a|b)/.exec(s)![1])).toEqual(["a", "b"]);
   });
+  test("IDE-35 two events that lead to the same step are one run, told both", async () => {
+    const pkg: FlowFiles = { where: "**", after: "turn" };
+    const g = chain(file(), agent());
+    g.nodes.push({ id: "p", kind: "event", on: "packageAdded", files: pkg, label: "p", x: 0, y: 0 });
+    g.edges.push({ id: "z", from: "p", to: "a", when: "always" });
+    await armed(g);
+    flowFileHooks.found!(ROOT, [hit(["src/a.ts"]), { rule: { on: "packageAdded", ...pkg }, files: [{ file: "package.json", to: "left-pad", note: "1" }] }]);
+    expect(await until(() => ran().length === 1)).toBe(true);
+    await wait(1300);
+    expect(ran()).toHaveLength(1);
+    expect(ran()[0]!.why).toBe("File changed: src/a.ts, and 1 more");
+    expect(sent[0]).toContain("- src/a.ts");
+    expect(sent[0]).toContain("- left-pad (1) in package.json");
+  });
   test("IDE-34 a flow that pushes doesn't run in a copy that begins with uncommitted work", async () => {
     const g = chain(file(), agent(), { id: "p", kind: "action", do: "push", label: "Push", x: 0, y: 0 });
     const starts = [g.nodes[0]] as never;
@@ -191,6 +205,22 @@ describe("the architecture", () => {
     const [copy] = ruleEntries({ id: "PAY-R1", text: "no cart", file: "c.md" }) as Extract<MenuEntry, { type: "submenu" }>[];
     expect(copy!.entries.map((e) => "label" in e && e.label)).toEqual(["Rule's ID", "Rule", "Contract's path"]);
   });
+});
+
+test("circles and packages, as the next step is told, and in the settings' words", () => {
+  const cycle = filesEvent("f", { rule: { on: "importCycle", where: "**", after: "turn" }, files: [{ file: "a.ts", line: 2, to: "b.ts", cycle: ["a.ts", "b.ts", "a.ts"] }] });
+  expect(cycle.title).toBe("Import cycle: a.ts");
+  expect(cycle.text).toContain("- a.ts:2 imports b.ts, which closes a circle: a.ts → b.ts → a.ts");
+  const pkg = filesEvent("f", { rule: { on: "packageAdded", where: "**", after: "commit" }, files: [{ file: "package.json", to: "left-pad", note: "^1.0.0" }] });
+  expect(pkg.title).toBe("Package added: left-pad");
+  expect(pkg.text).toContain("- left-pad (^1.0.0) in package.json");
+  const ev = (on: "importCycle" | "fileOver", files: FlowFiles): LoopGraph => chain({ id: "f", kind: "event", on, files, label: "f", x: 0, y: 0 }, agent());
+  const folders = ev("importCycle", { where: "**", after: "turn", folders: true });
+  expect(startsWords(folders)).toBe("When imports go in a circle between folders, once an assistant has finished");
+  expect(secondLine(folders.nodes[0]!)).toBe("folders, any file");
+  expect(loopVersion(folders)).toBe(10);
+  // a limit on imports is an event about files as before, but older versions don't know what it counts
+  expect(loopVersion(ev("fileOver", { where: "src/**", after: "turn", measure: "importedBy", limit: 20 }))).toBe(10);
 });
 
 test("the range of a commit and of a push, also a branch's first one", () => {

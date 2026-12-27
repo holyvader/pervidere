@@ -1,4 +1,4 @@
-import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, type FlowEventKind, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, type LoopGraph, type LoopNode } from "@pervidere/schema";
+import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, type FlowEventKind, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, type LoopGraph, type LoopNode, RULE_KINDS } from "@pervidere/schema";
 import type { FlowEvent } from "./flowEvents.ts";
 
 /*
@@ -9,6 +9,8 @@ import type { FlowEvent } from "./flowEvents.ts";
 
 export const isFileKind = (k: FlowEventKind): k is FlowFileEventKind => (FILE_EVENT_KINDS as readonly string[]).includes(k);
 export const isArchitecture = (k: FlowEventKind): boolean => (ARCHITECTURE_KINDS as readonly string[]).includes(k);
+/** Those with import rules to choose from. */
+export const isAboutRules = (k: FlowEventKind): boolean => (RULE_KINDS as readonly string[]).includes(k);
 export const AFTERS: { value: FlowFiles["after"]; label: string; words: string }[] = [
   { value: "turn", label: "An assistant finishes its work", words: "once an assistant has finished" },
   { value: "commit", label: "A commit", words: "at a commit" },
@@ -19,32 +21,38 @@ export const MEASURES: { value: FlowMeasure; label: string; unit: string; limit:
   { value: "functions", label: "Functions and methods in a file", unit: "functions", limit: 15 },
   { value: "methods", label: "Methods in a class", unit: "methods in a class", limit: 10 },
   { value: "functionLines", label: "Lines in a function", unit: "lines in a function", limit: 60 },
+  { value: "imports", label: "Files it imports", unit: "files imported", limit: 15 },
+  { value: "importedBy", label: "Files that import it", unit: "files importing it", limit: 20 },
 ];
 const unitOf = (m: FlowMeasure | undefined) => MEASURES.find((x) => x.value === m)?.unit ?? "lines";
 /** What a new step starts with. */
 export const defaultFiles = (on: FlowFileEventKind): FlowFiles => ({ where: isArchitecture(on) ? "**" : on === "folderAdded" ? "src/*" : "src/**", after: "turn", ...(on === "fileOver" ? { measure: "lines", limit: 300 } : {}) });
 
 /** `src/** over 300 lines, at a commit`: the settings on a card. */
-export const filesLine = (f: FlowFiles) => `${f.rules ? `${f.rules.join(", ")} in ` : ""}${f.where === "**" ? "any file" : f.where}${f.limit ? ` over ${f.limit} ${unitOf(f.measure)}` : ""}${f.uncovered ? ", no contract" : ""}${f.after === "turn" ? "" : `, ${AFTERS.find((a) => a.value === f.after)!.words}`}`;
+export const filesLine = (f: FlowFiles, on?: FlowEventKind) => `${f.rules ? `${f.rules.join(", ")} in ` : ""}${f.folders ? "folders, " : ""}${f.where === "**" ? (on === "packageAdded" ? "any package.json" : on === "ruleLoosened" ? "any contract" : "any file") : f.where}${f.limit ? ` over ${f.limit} ${unitOf(f.measure)}` : ""}${f.uncovered ? ", no contract" : ""}${f.after === "turn" ? "" : `, ${AFTERS.find((a) => a.value === f.after)!.words}`}`;
 /** "When a file is changed in src/**, once an assistant has finished". */
-export const filesWhen = (when: string, f: FlowFiles) => `${when}${f.limit ? ` (over ${f.limit} ${unitOf(f.measure)})` : ""}${f.rules ? ` (${f.rules.join(", ")})` : ""}${f.where === "**" ? "" : ` in ${f.where}`}${f.uncovered ? " with no contract" : ""}, ${AFTERS.find((a) => a.value === f.after)!.words}`;
+export const filesWhen = (when: string, f: FlowFiles) => `${when}${f.folders ? " between folders" : ""}${f.limit ? ` (over ${f.limit} ${unitOf(f.measure)})` : ""}${f.rules ? ` (${f.rules.join(", ")})` : ""}${f.where === "**" ? "" : ` in ${f.where}`}${f.uncovered ? " with no contract" : ""}, ${AFTERS.find((a) => a.value === f.after)!.words}`;
 
 /** The rules a flow starts by, with the step each belongs to. */
 export const rulesOf = (starts: readonly Extract<LoopNode, { kind: "event" }>[]): { node: string; rule: FlowFileRule }[] => starts.flatMap((n) => (n.files && isFileKind(n.on) ? [{ node: n.id, rule: { on: n.on, ...n.files } }] : []));
-export const ruleKey = (r: FlowFileRule) => JSON.stringify([r.on, r.where, r.after, !!r.uncovered, r.measure, r.limit, r.rules]);
+export const ruleKey = (r: FlowFileRule) => JSON.stringify([r.on, r.where, r.after, !!r.uncovered, r.measure, r.limit, r.rules, !!r.folders, !!r.dev]);
 
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const line = (s: string) => s.replace(/[\0-\x1f\x7f]+/g, " ");
-const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"], importForbidden: ["Forbidden import", "forbidden imports"], ruleLoosened: ["Rule loosened", "import rules loosened"] };
+const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"], importForbidden: ["Forbidden import", "forbidden imports"], ruleLoosened: ["Rule loosened", "import rules loosened"], importCycle: ["Import cycle", "import cycles"], packageAdded: ["Package added", "packages added"] };
 const byRule = (f: FlowFileFound) => `${line(f.rule ?? "")} "${line(f.text ?? "")}"`;
 /** One found thing, as the next step is told. */
 function foundLine(on: FlowFileEventKind, f: FlowFileFound, unit: string): string {
   if (on === "importForbidden") return `- ${line(f.file)}:${f.line} imports ${line(f.to ?? "")}, against ${byRule(f)} (${line(f.source ?? "")})`;
   if (on === "ruleLoosened") return `- ${byRule(f)} in ${line(f.file)}: ${line(f.note ?? "")}`;
+  if (on === "importCycle") return `- ${line(f.file)}:${f.line} imports ${line(f.to ?? "")}, which closes a circle: ${(f.cycle ?? []).map((c) => line(c) || "(the project's folder)").join(" → ")}`;
+  if (on === "packageAdded") return `- ${line(f.to ?? "")} (${line(f.note ?? "")}) in ${line(f.file)}`;
   return `- ${line(f.file)}${f.now === undefined ? "" : `: ${f.now} ${unit}${f.name ? ` (${line(f.name)})` : ""}${f.before === undefined ? "" : `, ${f.before} before`}`}`;
 }
 const ADVICE: Partial<Record<FlowFileEventKind, string>> = {
   importForbidden: "Put the code right, not the rule.",
+  importCycle: "Break each circle where the dependency is least natural, for example by moving what both sides need to a place of its own.",
+  packageAdded: "See whether each one is needed, and whether the project already has something that does the same.",
   ruleLoosened: "A rule may be loosened on purpose. If the code should have been put right instead, bring the rule back and fix the code.",
 };
 /** What makes two found things the same one. */
@@ -63,7 +71,7 @@ export function filesEvent(node: string, hit: FlowFileHit): FlowEvent {
     node,
     hit,
     ...(rule.after === "turn" ? { dirty: true as const } : {}),
-    title: files.length === 1 ? `${one}: ${rule.on === "ruleLoosened" ? line(first.rule ?? "") : line(first.file)}` : `${files.length} ${many}`,
+    title: files.length === 1 ? `${one}: ${rule.on === "ruleLoosened" ? line(first.rule ?? "") : rule.on === "packageAdded" ? line(first.to ?? "") : line(first.file)}` : `${files.length} ${many}`,
     text: `${said} ${files.length === 1 ? one : `${files.length} ${many}`}${rule.limit ? ` (at most ${rule.limit} ${unit})` : ""}${rule.where === "**" ? "" : `, in ${line(rule.where)}`}:\n${each.join("\n")}${ADVICE[rule.on] ? `\n${ADVICE[rule.on]}` : ""}`,
   };
 }

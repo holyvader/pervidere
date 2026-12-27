@@ -1,7 +1,7 @@
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowFileEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, onlyStarts } from "@pervidere/schema";
+import { FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, onlyStarts } from "@pervidere/schema";
 import { parseFlowFiles } from "./flowFiles.ts";
 import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 
@@ -186,7 +186,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   if (v.version < 7 && (v.limit !== undefined || nodes.some((n) => n.kind === "event" && n.on === "schedule"))) return "version: 7 is needed for a schedule or a time limit";
   if (v.version < 8 && nodes.some((n) => n.kind === "agent" && n.skill)) return "version: 8 is needed for a step with a skill";
   if (v.version < 9 && nodes.some((n) => n.kind === "event" && n.files)) return "version: 9 is needed for an event about files";
-  if (v.version < 10 && nodes.some((n) => n.kind === "event" && ARCHITECTURE_KINDS.includes(n.on as FlowFileEventKind))) return "version: 10 is needed for an event about the architecture";
+  if (v.version < 10 && nodes.some(needsVersion10)) return "version: 10 is needed for an event about the architecture";
   if (v.version < 5 && nodes.some((n) => n.kind === "action")) return "version: 5 is needed for an action step";
   if (nodes.some((n) => n.kind === "event" && onlyStarts(n.on) && edges.some((e) => e.to === n.id))) return "edges: a schedule or an event about files only starts a flow, nothing leads to it";
   if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "start: not the contracts step";
@@ -220,7 +220,7 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
 }
 
 /** The version a graph is saved as: 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 7 for a schedule, more than one start or a time limit, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && ARCHITECTURE_KINDS.includes(n.on as FlowFileEventKind)) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;

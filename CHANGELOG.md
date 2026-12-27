@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.63
-- New: Security (OWASP) and accessibility (WCAG) reviews for your flows
+- New: Security (OWASP) and accessibility (WCAG) reviews for your flows (#205)
   Two built-in roles for a flow's step or a conversation: security-reviewer goes through the OWASP Top 10:2025,
   accessibility-reviewer through WCAG 2.2, levels A and AA. They only read, and end with a verdict your flow can follow.
   New skill has the same two checks under Start from: they fill in the form, for you to change and save.

@@ -205,7 +205,7 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     yield voice.init(session, o.model ?? (str(obj(opened.models).currentModelId) || "gemini"));
     const input = await readPrompt(prompt);
     // a skill the message names is handed over whole: Gemini has no way to be told to start one
-    const about = [appendedPrompt(o), ...skills.map((s) => `The user asks for the skill "${s.name}" (/${s.name} in their message). Follow it; its other files are in ${dirname(s.file)}:\n<skill name="${s.name}">\n${s.body ?? ""}\n</skill>`)].filter(Boolean).join("\n\n");
+    const about = [appendedPrompt(o), ...skills.map((s) => `${s.role ? `Your role works with the skill "${s.name}": use it whenever the work calls for it.` : `The user asks for the skill "${s.name}" (/${s.name} in their message). Follow it.`} Its other files are in ${dirname(s.file)}:\n<skill name="${s.name}">\n${s.body ?? ""}\n</skill>`)].filter(Boolean).join("\n\n");
     const parts = [...input.images.map((i) => ({ type: "image", mimeType: i.type, data: i.data })), { type: "text", text: about ? `<pervidere>\n${about}\n</pervidere>\n\n${input.text}` : input.text }];
     if (signal?.aborted) return;
     live = true;

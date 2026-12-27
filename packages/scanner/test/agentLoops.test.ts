@@ -222,9 +222,16 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     writeFileSync(join(proj, ".claude", "loops", "pipe.json"), JSON.stringify(graph({ version: 2 } as never)));
     expect(list().loops[0]!.graph!.version).toBe(2);
   });
+  test("a step with a skill needs version 8, and is saved as it", () => {
+    const g = graph();
+    const nodes = g.nodes.map((n) => (n.kind === "agent" ? { ...n, skill: "notes" } : n));
+    expect(err(save({ ...g, nodes, version: 1 }))).toBe("version: 8 is needed for a step with a skill");
+    expect(save({ ...g, nodes, version: 8 }).status).toBe(200);
+    expect(err(save({ ...g, version: 8, nodes: nodes.map((n) => ({ ...n, ...(n.kind === "agent" ? { skill: "../x" } : {}) })) } as never))).toContain("skill: a skill's name");
+  });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
-    expect(err(save({ ...graph(), version: 8 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 9 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("a contracts step: version 4, saved without settings, never the start", () => {

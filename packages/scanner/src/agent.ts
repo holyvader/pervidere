@@ -5,7 +5,7 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "no
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
-import { builtinFor, ENTRY_NAME, roleFor, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
+import { builtinFor, ENTRY_NAME, readLibrary, roleFor, skillsCalled, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
 import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
@@ -15,7 +15,7 @@ import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { codexModels, codexQuery } from "./codexQuery.ts";
-import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, modeWith, type OtherEngine, roleText } from "./engines.ts";
+import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, modeWith, type OtherEngine, roleSkillsText, roleText } from "./engines.ts";
 import { geminiModels, geminiQuery } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
@@ -851,6 +851,12 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   if (role) req = { ...req, mode: modeWith(req.mode ?? "edit", role), ...(req.model || !role.model ? {} : { model: role.model }) };
   // the skills the message names (Codex uses one it found in the folder it works in; Gemini is given the text; Claude Code finds its own)
   const skills = skillsNamed(engine, engine === "codex" ? dir : (turn.configRoot ?? dir), req.prompt, req.skillsOff);
+  // those its role works with: whole when the session starts, by name after that
+  const at = turn.configRoot ?? dir;
+  const wanted = role?.skills ?? (engine === "claude" && req.agent ? readLibrary(at).agents.find((a) => a.name === req.agent && a.source !== "builtin")?.skills : undefined) ?? [];
+  const roles = skillsCalled(engine, engine === "codex" ? dir : at, wanted, req.skillsOff).filter((s) => !skills.includes(s) && !skills.some((x) => x.name === s.name));
+  const roleSkills = req.resume ? [] : roles.filter((s) => s.source !== "builtin").map((s) => ({ ...s, role: true as const }));
+  const builtin = withBuiltinSkills("", req.resume ? [] : roles).text.replaceAll("The user asks for the skill", "Your role works with the skill");
   // the app's own: their text goes along, for every assistant
   const own = withBuiltinSkills(req.prompt, skills);
   req = { ...req, prompt: own.prompt };
@@ -1116,7 +1122,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (roles.length ? `\n\n${roleSkillsText(roles.map((s) => s.name), engine === "codex" ? "$" : "")}` : "") + (builtin ? `\n\n${builtin}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
@@ -1145,7 +1151,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, {
       path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm,
       ...(role ? { role } : {}),
-      skills: skills.filter((s) => s.source !== "builtin"),
+      skills: [...skills.filter((s) => s.source !== "builtin"), ...roleSkills],
       skillsOff: req.skillsOff ?? [],
       // a parallel step's limits: Claude Code has them as hooks
       ...(turn.scope !== undefined ? { lane: "scope" as const, denied: (file: string) => scopeDenial(dir, turn.scope!, "Edit", { file_path: file }, { configRoot: turn.configRoot }) } : {}),

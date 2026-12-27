@@ -695,6 +695,8 @@ export interface SendOverrides {
   resume?: string | null;
   mode?: AgentMode;
   agent?: string;
+  /** The skill a flow's step starts with: used even where it's switched off. */
+  skill?: string;
   /** Who works (a flow: whoever it started with), else the conversation's assistant. */
   engine?: AgentEngine;
   /** A loop step's role model (else the composer's / the AI settings'). */
@@ -1018,7 +1020,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     // AI settings (user < project < the thread's composer: lib/aiSettings.ts)
     const ai = threadHooks.settings(key.root);
     const model = over.model ?? (isClaude ? get().modelChoice || ai.model || undefined : ownModel(engine));
-    const skillsOff = sendableSkillsOff(get().skillsOff);
+    const skillsOff = sendableSkillsOff(get().skillsOff).filter((n) => n !== over.skill);
     if (onScreen && !alone) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
     apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
@@ -1284,6 +1286,8 @@ export interface LaneTurn {
   mode: AgentMode;
   agent?: string;
   model?: string;
+  /** The skill it starts with. */
+  skill?: string;
   /** null: a new session. */
   resume?: string | null;
   scope?: string;
@@ -1314,7 +1318,7 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
   const engine = o.engine ?? "claude";
   const isClaude = engine === "claude";
   const model = o.model ?? (isClaude ? ai.model : ownModel(engine));
-  const skillsOff = sendableSkillsOff(useAgent.getState().skillsOff);
+  const skillsOff = sendableSkillsOff(useAgent.getState().skillsOff).filter((n) => n !== o.skill);
   let outcome: TurnOutcome = { ok: false, stopped: false };
   let lastText: string | undefined;
   const apply = (e: AgentEvent) => {

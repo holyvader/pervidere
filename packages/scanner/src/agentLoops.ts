@@ -94,6 +94,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
   if (v.kind !== "agent") return `${at}.kind: agent, script, human, contracts, event, action, parallel or end`;
   if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return `${at}.agent: an agent's name or ""`;
+  if (v.skill !== undefined && (typeof v.skill !== "string" || !ENTRY_NAME.test(v.skill))) return `${at}.skill: a skill's name`;
   if (v.readOnly !== undefined && typeof v.readOnly !== "boolean") return `${at}.readOnly: true or false`;
   if (v.fresh !== undefined && typeof v.fresh !== "boolean") return `${at}.fresh: true or false`;
   let verdict: { pass: string; fail: string } | undefined;
@@ -114,6 +115,7 @@ function parseNode(v: unknown, i: number): LoopNode | string {
     kind: "agent",
     label,
     agent: v.agent,
+    ...(typeof v.skill === "string" ? { skill: v.skill } : {}),
     instructions: v.instructions,
     ...(v.readOnly ? { readOnly: true } : {}),
     ...(v.fresh ? { fresh: true } : {}),
@@ -139,7 +141,7 @@ function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
 export function parseLoop(v: unknown): LoopGraph | string {
   if (!isObj(v)) return "graph: an object";
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7) return typeof v.version === "number" && v.version > 7 ? "made by a newer version of the app" : "version: 1 to 7";
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7 && v.version !== 8) return typeof v.version === "number" && v.version > 8 ? "made by a newer version of the app" : "version: 1 to 8";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
   if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
   if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
@@ -176,6 +178,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   if (v.version < 5 && nodes.some((n) => n.kind === "event")) return "version: 5 is needed for an event step";
   if (v.version < 6 && nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on))) return "version: 6 is needed for this event step";
   if (v.version < 7 && (v.limit !== undefined || nodes.some((n) => n.kind === "event" && n.on === "schedule"))) return "version: 7 is needed for a schedule or a time limit";
+  if (v.version < 8 && nodes.some((n) => n.kind === "agent" && n.skill)) return "version: 8 is needed for a step with a skill";
   if (v.version < 5 && nodes.some((n) => n.kind === "action")) return "version: 5 is needed for an action step";
   if (nodes.some((n) => n.kind === "event" && n.on === "schedule" && edges.some((e) => e.to === n.id))) return "edges: a schedule only starts a flow, nothing leads to it";
   if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "start: not the contracts step";
@@ -208,8 +211,8 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
   return undefined;
 }
 
-/** The version a graph is saved as: 7 for a schedule, more than one start or a time limit, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 8 when a step names a skill, 7 for a schedule, more than one start or a time limit, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;

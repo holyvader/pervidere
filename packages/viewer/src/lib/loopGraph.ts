@@ -276,7 +276,8 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
     blocks.push(`From the previous step, "${p.label}" (${p.outcome}):\n${body}`);
   }
   if (asksVerdict(g, node.id)) blocks.push(verdictLine((node.verdict ?? DEFAULT_VERDICT).pass, (node.verdict ?? DEFAULT_VERDICT).fail));
-  return blocks.join("\n\n");
+  // at the very start: Claude Code reads a skill's name only there
+  return `${node.skill ? `/${node.skill} ` : ""}${blocks.join("\n\n")}`;
 }
 
 // ── Validation ───────────────────────────────────────────────────────────────────────────────────
@@ -290,6 +291,7 @@ export interface LoopProblem {
 /** What `validateLoop` checks roles and scripts against (undefined: not known yet, not checked). */
 export interface LoopContext {
   agents?: readonly string[];
+  skills?: readonly string[];
   scripts?: readonly string[];
   /** Whether the project has contracts. */
   contracts?: boolean;
@@ -342,6 +344,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
     }
     if (n.kind === "agent") {
       if (n.agent && (!AGENT_RE.test(n.agent) || (ctx.agents && !ctx.agents.includes(n.agent)))) err(`Missing role "${n.agent}": it isn't in the Library.`, n.id);
+      if (n.skill !== undefined && (!AGENT_RE.test(n.skill) || (ctx.skills && !ctx.skills.includes(n.skill)))) err(`Missing skill "${n.skill}": it isn't in the Library.`, n.id);
       if (n.writes !== undefined) {
         if (!g.handoff) err("Writes file needs a handoff folder (set it on the flow).", n.id);
         else if (!writesOk(n.writes)) err("Writes file: a file name (letters, digits, . _ -), {round} allowed.", n.id);
@@ -484,8 +487,8 @@ export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" 
 export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
-/** The version a graph is saved as: 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -497,7 +500,7 @@ export const isFixed = (n: LoopNode | undefined) => n?.kind === "contracts" || n
 
 /** A step's second line on its card and in the step list. */
 export function secondLine(n: LoopNode, model?: string): string {
-  if (n.kind === "agent") return n.agent ? (model ? `${n.agent} · ${model}` : n.agent) : "Default";
+  if (n.kind === "agent") return [n.agent || "Default", ...(n.agent && model ? [model] : []), ...(n.skill ? [`/${n.skill}`] : [])].join(" · ");
   if (n.kind === "script") return n.script;
   if (n.kind === "human") return "Waits for you";
   if (n.kind === "contracts") return "Do they still hold?";
@@ -524,8 +527,8 @@ export function nodeAria(g: LoopGraph, n: LoopNode): string {
     return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
   }
   const grp = groupOf(g, n.id);
-  if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
-  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${n.every ? scheduleWords(n.every).toLowerCase() : whenWord(n.on)}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
+  if (n.kind === "agent" && grp) return `Step ${n.label}, role ${n.agent || "Default"}${n.skill ? `, skill ${n.skill}` : ""}, in parallel group ${grp.label}, ${n.tree ? `edits its own copy${n.writes ? `, writes ${n.writes}` : ""}` : n.writes ? `writes ${n.writes}` : "read only"}.`;
+  const head = n.kind === "agent" ? `Step ${n.label}, role ${n.agent || "Default"}${n.skill ? `, skill ${n.skill}` : ""}${start}.` : n.kind === "script" ? `Check ${n.label}, script ${n.script}${start}.` : n.kind === "human" ? `Checkpoint ${n.label}, waits for you.` : n.kind === "event" ? `Event ${n.label}, ${n.every ? scheduleWords(n.every).toLowerCase() : whenWord(n.on)}${start}.` : n.kind === "action" ? `Action ${n.label}${start}.` : n.kind === "contracts" ? `Contracts, do they still hold.` : `End ${n.label}.`;
   return goes.length ? `${head} Goes to ${goes.join(", ")}.` : head;
 }
 

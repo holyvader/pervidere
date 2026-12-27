@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { AGENT_ENGINES, type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
 import { codexRole, writeCodexRole } from "./codexRole.ts";
 import { BUILTIN_SKILLS } from "./contractSkill.ts";
+import { joinSkills, splitSkills } from "./roleSkills.ts";
 import { shown } from "./mcp/files.ts";
 import { accessibilityPrompt, SKILL_TEMPLATES, securityPrompt } from "./reviewChecklists.ts";
 
@@ -113,6 +114,8 @@ const PLACES: Record<AgentEngine, { agents: string[]; ext: ".md" | ".toml"; skil
   codex: { agents: [".codex", "agents"], ext: ".toml", skills: [[".agents", "skills"]], newSkills: [".agents", "skills"], userSkills: [[".codex", "skills"]] },
   gemini: { agents: [".gemini", "agents"], ext: ".md", skills: [[".agents", "skills"], [".gemini", "skills"]], newSkills: [".gemini", "skills"] },
 };
+/** Where an assistant keeps new skills, under the project or the home folder. */
+export const skillsFolder = (engine: AgentEngine) => PLACES[engine].newSkills.join("/");
 /** Where an assistant keeps its agents, under the project or the home folder. */
 export const agentsFolder = (engine: AgentEngine) => PLACES[engine].agents.join("/");
 const skillPlaces = (engine: AgentEngine, scope: Scope) => [...PLACES[engine].skills, ...(scope === "user" ? (PLACES[engine].userSkills ?? []) : [])];
@@ -203,7 +206,7 @@ export function yamlScalar(v: string): string {
 }
 
 /** The keys the form writes, in the order they're appended. */
-const KNOWN = ["name", "description", "model", "tools"] as const;
+const KNOWN = ["name", "description", "model", "tools", "skills"] as const;
 export type KnownKey = (typeof KNOWN)[number];
 
 /**
@@ -226,6 +229,14 @@ export function writeFrontmatter(text: string, values: Partial<Record<KnownKey, 
     const line = `${key}: ${Array.isArray(given) ? `[${given.map((x) => JSON.stringify(x)).join(", ")}]` : yamlScalar(given ?? "")}`;
     const at = lines.findIndex((l) => KEY_LINE.exec(l)?.[1] === key);
     if (at >= 0) {
+      // a list a line: one line now, unless it says the same
+      if (key === "skills" && Array.isArray(given)) {
+        if (parseFrontmatter(text).complex.skills?.join() === given.join()) continue;
+        while (/^\s*-\s/.test(lines[at + 1] ?? "")) {
+          lines.splice(at + 1, 1);
+          crs.splice(at + 1, 1);
+        }
+      }
       // a block value (a list, a map) is never rewritten: the caller should have locked it
       const next = lines[at + 1];
       if (next !== undefined && /^(\s+\S|-\s|-$)/.test(next) && !lines[at]!.split(":").slice(1).join(":").trim()) continue;
@@ -293,6 +304,12 @@ export function agentFromText(text: string, fallbackName: string, source: AgentD
   if (toolsText !== undefined && !(toolsOf(toolsText) ?? []).every((t) => VALUE_RE.test(t)) && !locked.includes("tools")) locked.push("tools");
   // Gemini's tools are a YAML list: one of plain names on one line can be edited
   if (engine === "gemini" && fm.inline.includes("tools") && fm.complex.tools?.every((t) => VALUE_RE.test(t) && !t.includes(","))) locked.splice(locked.indexOf("tools"), 1);
+  // Claude Code's `skills`: a list of names, however it's written; the others' are in the instructions
+  const own = engine === "claude" ? undefined : splitSkills(fm.body);
+  const skills = own ? own.skills : "skills" in fm.complex ? fm.complex.skills : toolsOf(fm.data.skills);
+  if (skills?.every((s) => ENTRY_NAME.test(s))) {
+    if (locked.includes("skills")) locked.splice(locked.indexOf("skills"), 1);
+  } else if (skills && !locked.includes("skills")) locked.push("skills");
   const tools = "tools" in fm.complex ? fm.complex.tools : toolsOf(toolsText);
   // the name Claude Code knows it by: its frontmatter's, else the file's
   const name = fm.data.name || fallbackName;
@@ -302,7 +319,8 @@ export function agentFromText(text: string, fallbackName: string, source: AgentD
     source,
     ...(model ? { model } : {}),
     ...(tools?.length ? { tools } : {}),
-    prompt: fm.body.trim(),
+    ...(skills?.length ? { skills } : {}),
+    prompt: own ? own.prompt : fm.body.trim(),
     ...(file ? { file, id: fallbackName } : {}),
     ...(locked.length ? { locked } : {}),
     ...(ENTRY_NAME.test(name) ? {} : { invalid: invalidName(engine) }),
@@ -387,6 +405,8 @@ export interface TurnRole {
   effort?: string;
   /** It only reads: the turn runs in Read only, whatever the panel's mode. */
   readOnly: boolean;
+  /** Skills it works with, by name. */
+  skills?: string[];
   /** The only tools it may use (Gemini's names and wildcards). */
   tools?: string[];
 }
@@ -398,7 +418,7 @@ export function roleFor(engine: Exclude<AgentEngine, "claude">, project: string,
   if (!a) return undefined;
   const effort = engine === "codex" && a.file ? codexRole(readSmall(a.file).text ?? "", a.name, a.source).effort : undefined;
   const model = a.model && a.model !== "inherit" ? a.model : undefined;
-  return { name: a.name, prompt: a.prompt, ...(model ? { model } : {}), ...(effort ? { effort } : {}), readOnly: onlyReads(a), ...(engine === "gemini" && a.tools?.length ? { tools: a.tools } : {}) };
+  return { name: a.name, prompt: a.prompt, ...(model ? { model } : {}), ...(effort ? { effort } : {}), readOnly: onlyReads(a), ...(a.skills?.length ? { skills: a.skills } : {}), ...(engine === "gemini" && a.tools?.length ? { tools: a.tools } : {}) };
 }
 
 /** A message without the slash of the app's own skills it names, and their text: they have no file an assistant could start. */
@@ -412,7 +432,11 @@ export function withBuiltinSkills(prompt: string, named: readonly SkillDef[]): {
 
 /** The skills a message names (`/name`, a word of its own) that the assistant has here and that aren't off. */
 export function skillsNamed(engine: AgentEngine, project: string, prompt: string, off: readonly string[] = [], home?: string): SkillDef[] {
-  const words = new Set(Array.from(prompt.matchAll(/(?<=^|\s)\/([\w:.-]+)(?=\s|$)/g), (m) => m[1]!));
+  return skillsCalled(engine, project, Array.from(prompt.matchAll(/(?<=^|\s)\/([\w:.-]+)(?=\s|$)/g), (m) => m[1]!), off, home);
+}
+/** The skills of these names that the assistant has here and that aren't off. */
+export function skillsCalled(engine: AgentEngine, project: string, names: readonly string[], off: readonly string[] = [], home?: string): SkillDef[] {
+  const words = new Set(names);
   if (!words.size) return [];
   const all = readLibrary(project, home, engine).skills.filter((s) => !s.invalid && words.has(s.name) && !off.includes(s.name));
   // the project's over the user's of the same name
@@ -451,6 +475,8 @@ export interface SaveRequest {
   tools?: string[];
   /** Codex's agents: it only reads. */
   readOnly?: boolean;
+  /** An agent's skills, by name. */
+  skills?: string[];
 }
 
 const isEngine = (v: unknown): v is AgentEngine => AGENT_ENGINES.includes(v as AgentEngine);
@@ -482,6 +508,7 @@ export function parseSave(body: unknown): SaveRequest | Answer {
   if (b.prompt.length > FILE_MAX) return fail(400, `prompt must be up to ${FILE_MAX / 1024} KB`);
   if (b.model !== undefined && b.model !== "" && (typeof b.model !== "string" || !oneLine(b.model) || !VALUE_RE.test(b.model))) return fail(400, "model must be a model name");
   if (b.tools !== undefined && (!Array.isArray(b.tools) || b.tools.length > 100 || !b.tools.every((t) => typeof t === "string" && oneLine(t) && VALUE_RE.test(t)))) return fail(400, "tools must be tool names");
+  if (b.skills !== undefined && (!Array.isArray(b.skills) || b.skills.length > 20 || !b.skills.every((x) => typeof x === "string" && ENTRY_NAME.test(x)))) return fail(400, "skills must be up to 20 skill names");
   if (b.readOnly !== undefined && typeof b.readOnly !== "boolean") return fail(400, "readOnly must be true or false");
   return {
     path: b.path,
@@ -497,6 +524,7 @@ export function parseSave(body: unknown): SaveRequest | Answer {
     ...(typeof b.model === "string" && b.model ? { model: b.model } : {}),
     ...(Array.isArray(b.tools) ? { tools: b.tools as string[] } : {}),
     ...(b.readOnly ? { readOnly: true } : {}),
+    ...(Array.isArray(b.skills) ? { skills: b.skills as string[] } : {}),
   };
 }
 
@@ -688,13 +716,15 @@ export function saveEntry(body: unknown, ctx: WriteContext = {}): Answer {
   const base = old ?? `---\n---\n`;
   if (req.kind === "agent" && engine === "codex") {
     try {
-      text = writeCodexRole(old ?? "", { ...named, description: req.description, prompt: req.prompt, model: req.model, readOnly: req.readOnly });
+      text = writeCodexRole(old ?? "", { ...named, description: req.description, prompt: req.prompt, model: req.model, readOnly: req.readOnly, skills: req.skills ?? (old === undefined ? [] : codexRole(old, "", "project").skills) });
     } catch (e) {
       return fail(400, (e as Error).message);
     }
   } else if (req.kind === "agent") {
-    const locked = old !== undefined ? (agentFromText(old, key, "project", undefined, engine).locked ?? []) : [];
-    text = writeFrontmatter(base, { ...named, description: req.description, model: req.model ?? "", tools: engine === "gemini" ? (req.tools ?? []) : (req.tools?.join(", ") ?? "") }, locked, req.prompt);
+    const was = old !== undefined ? agentFromText(old, key, "project", undefined, engine) : undefined;
+    const locked = was?.locked ?? [];
+    const skills = req.skills ?? was?.skills ?? [];
+    text = writeFrontmatter(base, { ...named, description: req.description, model: req.model ?? "", tools: engine === "gemini" ? (req.tools ?? []) : (req.tools?.join(", ") ?? ""), ...(engine === "claude" ? { skills } : {}) }, locked, engine === "claude" ? req.prompt : joinSkills(req.prompt.trim(), skills));
   } else {
     text = writeFrontmatter(base, { ...named, description: req.description }, [], req.prompt);
   }
@@ -810,9 +840,12 @@ export function copyEntry(body: unknown, ctx: WriteContext = {}): Answer {
   if (kind === "agent") {
     const a = e as AgentDef;
     const reads = onlyReads(a);
+    const there = new Set(readLibrary(root, home, to).skills.map((x) => x.name));
+    const strangers = (a.skills ?? []).filter((x) => !there.has(x));
     const left = [...(a.model && a.model !== "inherit" ? ["its model"] : []), ...(a.tools?.length && !reads ? ["its list of tools"] : [])];
-    const r = saveEntry({ path: root, engine: to, kind, create: true, scope, name: a.name, description, prompt: a.prompt, ...(!reads ? {} : to === "codex" ? { readOnly: true } : { tools: to === "gemini" ? GEMINI_READS : ["Read", "Grep", "Glob"] }) }, ctx);
-    return r.status === 200 && left.length ? { status: 200, body: { ...(r.body as object), warning: `Without ${left.join(" and ")}: set ${left.length > 1 ? "them" : "it"} there` } } : r;
+    const r = saveEntry({ path: root, engine: to, kind, create: true, scope, name: a.name, description, prompt: a.prompt, ...(a.skills?.length ? { skills: a.skills } : {}), ...(!reads ? {} : to === "codex" ? { readOnly: true } : { tools: to === "gemini" ? GEMINI_READS : ["Read", "Grep", "Glob"] }) }, ctx);
+    const said = [...(left.length ? [`Without ${left.join(" and ")}: set ${left.length > 1 ? "them" : "it"} there`] : []), ...(strangers.length ? [`${ENGINE_NAME[to]} doesn't have its ${strangers.length > 1 ? "skills" : "skill"} ${strangers.join(", ")} yet`] : [])];
+    return r.status === 200 && said.length ? { status: 200, body: { ...(r.body as object), warning: said.join(". ") } } : r;
   }
   if (to !== "claude" && !description) return fail(400, `Write a description first: ${ENGINE_NAME[to]} leaves out skills without one`);
   const from = entryDir(engine, root, scope, kind, id, home);

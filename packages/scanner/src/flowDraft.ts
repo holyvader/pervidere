@@ -1,5 +1,5 @@
 import { AGENT_ENGINES, type AgentEngine, type LoopGraph } from "@pervidere/schema";
-import { agentsFolder, BUILTIN_AGENTS } from "./agentLibrary.ts";
+import { agentsFolder, BUILTIN_AGENTS, skillsFolder } from "./agentLibrary.ts";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
 import { type LoopsContext, parseLoop } from "./agentLoops.ts";
 import { MODEL_NAME } from "./askOnce.ts";
@@ -25,7 +25,7 @@ export const FLOW_FORMAT = [
   "name: lowercase letters, digits and dashes. description: one line. max: rounds per step, 1 to 10 (5 when it doesn't matter). limit: optional, minutes of work before a run stops, 5 to 480. start: the id of the first step: an event, an action, an agent or a script.",
   "nodes: at most 30, each with id (lowercase letters, digits, dashes), kind and label (a short name, one line). The kinds:",
   '- {"kind": "event", "on"}: starts the flow, or waits in the middle of it. on: "schedule" (only starts a flow, with "every": {"every": "hours", "hours": 1|2|3|4|6|8|12} or {"every": "day"|"weekdays", "at": "HH:MM"} or {"every": "week", "day": 0 to 6 with 0 = Sunday, "at": "HH:MM"}, in this computer\'s time), "commit", "push", "request" (a PR / MR opened), "merged" (into main), "ciFailed", "feedback" (someone answered on the user\'s PR / MR), "reviewAsked", "mainMoved", "testsFailed", "contractBroken", "appError", "ticket" (assigned to the user in Jira or Linear).',
-  `- {"kind": "agent", "agent", "instructions", "readOnly"?, "fresh"?}: an AI step. agent: a role the project or the user has, or one of the app's own (${ROLES}), by its exact name, or "" for the default. instructions: what to do in this step. readOnly: true when it must not edit. fresh: true to start without remembering its earlier rounds.`,
+  `- {"kind": "agent", "agent", "skill"?, "instructions", "readOnly"?, "fresh"?}: an AI step. agent: a role the project or the user has, or one of the app's own (${ROLES}), by its exact name, or "" for the default. skill: a skill the project or the user has, by its exact name, when the step is that skill's job; left out otherwise. instructions: what to do in this step. readOnly: true when it must not edit. fresh: true to start without remembering its earlier rounds.`,
   '- {"kind": "script", "script"}: runs a package.json script by its exact name; passes on exit 0.',
   '- {"kind": "contracts"}: checks that the project\'s contracts still hold; never the start, only in a project that has contracts.',
   '- {"kind": "human", "instructions"}: a checkpoint: the flow waits for the user\'s yes; instructions is the question.',
@@ -40,7 +40,7 @@ export const FLOW_FORMAT = [
 /** Told to the assistant in every conversation (agent.ts). */
 export const flowRule = (engine: AgentEngine = "claude") => [
   "Flows: this app runs flows, chains of steps that start by hand, on a schedule or when something happens (a commit, a failed CI, a broken contract). Only when the user asks you to make or change a flow, answer with a sentence or two about it and then exactly one fenced block whose language is " + FLOW_FENCE + " and whose content is the flow. The app draws it and opens it in its flow editor as an unsaved draft: the user looks at it, saves it, and turns it on or runs it. So never write into .claude/loops yourself, and never say that the flow is saved, on or running.",
-  `Before you draw, read package.json for the scripts and ${agentsFolder(engine)} and ~/${agentsFolder(engine)} for the roles. To change a flow, read .claude/loops/<name>.json (or ~/.claude/loops/<name>.json) and answer with the whole flow under the same name, keeping the ids and every step the user didn't ask to change.`,
+  `Before you draw, read package.json for the scripts and ${agentsFolder(engine)} and ~/${agentsFolder(engine)} for the roles, and ${skillsFolder(engine)} and ~/${skillsFolder(engine)} for the skills. To change a flow, read .claude/loops/<name>.json (or ~/.claude/loops/<name>.json) and answer with the whole flow under the same name, keeping the ids and every step the user didn't ask to change.`,
   FLOW_FORMAT,
 ].join("\n");
 
@@ -56,6 +56,8 @@ export interface FlowAsk {
   graph: LoopGraph;
   /** "name: what it does". */
   roles: string[];
+  /** "name: what it does". */
+  skills?: string[];
   scripts: string[];
   contracts: boolean;
   /** What was wrong with the last answer, and that answer. */
@@ -71,6 +73,7 @@ export function flowPrompt(a: FlowAsk): string {
     FLOW_FORMAT,
     `This project's scripts: ${a.scripts.join(", ") || "none"}.`,
     `The roles there are: ${a.roles.length ? `\n${a.roles.map((r) => `- ${r}`).join("\n")}` : 'none, so every agent is "".'}`,
+    `The skills there are: ${a.skills?.length ? `\n${a.skills.map((r) => `- ${r}`).join("\n")}` : "none."}`,
     a.contracts ? "The project has contracts." : "The project has no contracts: no contracts step.",
     nodes.length
       ? `The flow as it is now:\n${JSON.stringify({ ...rest, nodes, edges }, null, 1)}\n\nChange it as the user asks and answer with the whole flow, under the same name. Keep the ids, and every step and connection the user didn't ask to change exactly as they are. Notes only about what you changed.`
@@ -156,7 +159,7 @@ export async function flowDraftRequest(method: string | undefined, contentType: 
   const { askOnce } = await import("./askOnce.ts");
   const text = await askOnce({
     root,
-    prompt: flowPrompt({ ask, graph, roles: names(body.roles, 100), scripts: names(body.scripts, 200), contracts: body.contracts === true, ...(again ? { again } : {}) }),
+    prompt: flowPrompt({ ask, graph, roles: names(body.roles, 100), skills: names(body.skills, 100), scripts: names(body.scripts, 200), contracts: body.contracts === true, ...(again ? { again } : {}) }),
     system: SYSTEM,
     engine: engine as AgentEngine,
     ...(typeof body.model === "string" ? { model: body.model } : {}),

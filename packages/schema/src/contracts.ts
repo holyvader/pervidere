@@ -615,7 +615,7 @@ export function contractFolderOf(folders: readonly ContractFolder[], path: strin
 
 const TITLE: Record<Exclude<SectionKind, "exempt" | "scenario">, string> = { requires: "Requires (must be true first)", ensures: "Ensures (is true afterwards)", always: "Always (is true at every moment)", assumes: "Assumes (taken on trust)", rules: "Rules (how the code is built)" };
 /** How a line works, why, and its tickets, in words; the same in the app, a copy and what an AI reads. */
-export const toldText = (l: ContractLine): string[] => [...(l.how ? [`How: ${l.how}`] : []), ...(l.because ? [`Because ${l.because}`] : []), ...(l.tickets?.length ? [`Tickets: ${l.tickets.join(", ")}`] : [])];
+export const toldText = (l: ContractLine): string[] => [...(l.how ? [`How: ${l.how}`] : []), ...(l.because ? [/^\p{Lu}/u.test(l.because) ? `Why: ${l.because}` : `Because ${l.because}`] : []), ...(l.tickets?.length ? [`Tickets: ${l.tickets.join(", ")}`] : [])];
 /** Whether a line has a reason or tickets that an AI is only told of (`[why]`): it gets them when they matter (`reasonText`). */
 export const reasonApart = (l: ContractLine) => !!l.why || reasonInline(l);
 const mark = (l: ContractLine) => (reasonApart(l) ? " [why]" : "");

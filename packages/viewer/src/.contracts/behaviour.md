@@ -46,5 +46,6 @@ IDE-42 a public API changed when an export is gone or has another shape, also th
 IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, asks why, or its work broke the line
 IDE-44 a ticket or an ID looked up in the contracts finds its own lines, never those of a number it is the start of
 IDE-45 a ticket an assistant writes into a new contract that nothing in the project's history, files or your words names is pointed out before you save
+IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder; when none fits, or none is written down, it is told so
 IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
 IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already

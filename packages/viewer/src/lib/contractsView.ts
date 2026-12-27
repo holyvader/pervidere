@@ -177,7 +177,7 @@ const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/
 export function searchContracts(views: readonly FolderView[], query: string): Found[] {
   const q = query.trim();
   if (!q) return [];
-  if (/^(?:[A-Z][A-Z0-9_]*(?:-[A-Z][A-Z0-9_]*)*-[A-Z]?\d+|[#!]\d+)$/i.test(q)) {
+  {
     const is = (x: string) => x.toLowerCase() === q.toLowerCase();
     const exact = views.map((v) => ({ dir: v.folder.dir, lines: v.files.flatMap((f) => f.lines).filter((l) => is(l.line.id) || l.line.tickets?.some(is)), concepts: [] })).filter((f) => f.lines.length);
     if (exact.length) return exact;
@@ -185,7 +185,8 @@ export function searchContracts(views: readonly FolderView[], query: string): Fo
   const words = plain(q).split(/\s+/);
   const holds = (...texts: (string | undefined)[]) => {
     const all = plain(texts.filter(Boolean).join("\n"));
-    return words.every((w) => all.includes(w));
+    // a number is whole: #4 isn't found in #45
+    return words.every((w) => (/\d$/.test(w) ? new RegExp(`${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`).test(all) : all.includes(w)));
   };
   return views
     .map((v) => ({

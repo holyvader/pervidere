@@ -8,3 +8,6 @@ a made-up reason in a knowledge base is worse than none
 
 ## IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
 two files drift apart quietly
+
+## IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder; when none fits, or none is written down, it is told so
+People ask in their own words and don't know the IDs. Before 0.8.74 such a question brought the whole project's general reasons instead of the one asked about. An assistant that isn't told that a reason is missing tends to make one up.

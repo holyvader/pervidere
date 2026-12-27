@@ -167,6 +167,8 @@ describe("the knowledge in them", () => {
     expect(find("zaplata")).toEqual([["src/pay", "PAY-1"]]);
     expect(find("minus")).toEqual([["", "Left to pay"]]);
     expect(find("nothing like it")).toEqual([]);
+    expect(find("#2")).toEqual([]);
+    expect(find("SHOP-2")).toEqual([]);
     expect(find(" ")).toEqual([]);
   });
   test("an issue's number opens on the project's host; a tracker's needs the tracker", () => {

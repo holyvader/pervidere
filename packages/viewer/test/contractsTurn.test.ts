@@ -7,7 +7,7 @@ import { itemEntries } from "../src/components/agent/conversationMenu.tsx";
 import { contractsItemMenu, editMenu, findingMenu, sentMenu } from "../src/components/agent/contractsItemMenu.tsx";
 import { type AgentItem, useAgent } from "../src/lib/agent.ts";
 import { acceptEdit } from "../src/lib/contractsGuard.ts";
-import { briefing, checkNotes, checksOf, sentText, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
+import { asksWhy, linesAsked, namesTicket, briefing, checkNotes, checksOf, sentText, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
 import { conversationEntries, stepText } from "../src/lib/conversationGroups.ts";
 import { feedBubbles } from "../src/lib/liteBubbles.ts";
 import { threadState } from "../src/lib/threads.ts";
@@ -216,8 +216,56 @@ describe("IDE-43 AI-1 reasons on demand, the same for every assistant", () => {
   });
   test("a broken line goes back with its reason; a ticket brings its folder", () => {
     expect(checksOf({ info: { folders: f } } as unknown as ContractsCheck)("PAY-1")).toEqual(["How: it is read again", "Because two pages paid twice", "Tickets: SHOP-214, #45"]);
+    // a reason of several paragraphs stays one finding: findings are parted by empty lines
+    expect(checksOf({ info: { folders: [folder("a", [line("A-1", { because: "One.\n\nTwo.\n- three" })])] } } as unknown as ContractsCheck)("A-1")).toEqual(["Why: One.", "Two.", "- three"]);
     expect(foldersFor(f, "What came out of SHOP-214?", [])).toEqual(["src/pay"]);
     expect(foldersFor(f, "see #45", [])).toEqual(["src/pay"]);
     expect(foldersFor(f, "see #450 and SHOP-21", [])).toEqual([]);
+  });
+});
+
+describe("a question why, in a person's words", () => {
+  const shop = [
+    folder("", [line("APP-1", { text: "money is shown with two decimals", because: "a customer misread 5 as 50" })]),
+    folder("src/stock", [
+      line("STO-1", { text: "a reserved item is let go after 30 minutes", because: "abandoned baskets blocked the shelf", tickets: ["#12"] }),
+      line("STO-2", { text: "stock is counted again every night" }),
+    ]),
+    folder("src/mail", [line("MAI-1", { text: "a newsletter goes out at most once a week", because: "people unsubscribed", tickets: ["https://github.com/acme/shop/pull/45"] })]),
+  ];
+  const said = (q: string, dirs = [""]) => briefing(shop, dirs, new Map(), q)!;
+  const only = (q: string) => (said(q).text.split("# Why, for what this message is about\n")[1] ?? "").match(/[A-Z]{3}-\d(?= )/g) ?? [];
+  test("IDE-48 the line its words are about, in whichever folder; not the project's general ones", () => {
+    expect(only("Why do we let a reserved item go so quickly?")).toEqual(["STO-1"]);
+    expect(only("People complain about the newsletters going out weekly at most. What is the reason?")).toEqual(["MAI-1"]);
+    expect(said("Why do we let a reserved item go so quickly?").sent).toMatchObject({ folders: ["", "src/stock"], reasons: 1 });
+  });
+  test("IDE-48 a line without a reason says so; nothing that fits says so, in any language", () => {
+    const none = said("Why is the stock counted again each night?");
+    expect(none.text).toContain("STO-2 stock is counted again every night\n  (no reason is written down; contract: src/stock/.contracts/c.md)");
+    expect(none.sent.reasons).toBeUndefined();
+    const polish = said("Dlaczego rezerwacja tak szybko wygasa?");
+    expect(polish.text).toContain("No line fits this question by its words");
+    expect(polish.text).toContain(".contracts/why/*.md");
+    expect(polish.sent.reasons).toBeUndefined();
+    expect(only("Dlaczego rezerwacja tak szybko wygasa?")).toEqual([]);
+  });
+  test("at most three, the closest first", () => {
+    const many = [folder("src/a", Array.from({ length: 6 }, (_, i) => line(`A-${i}`, { text: `orders are archived nightly ${i === 4 ? "after invoices close" : ""}`, because: "x" })))];
+    const all = many[0]!.files[0]!.lines.map((l) => ({ folder: "src/a", file: "f", line: l }));
+    const got = linesAsked(all, "Why are orders archived nightly only after invoices close?", []).map((l) => l.line.id);
+    expect(got[0]).toBe("A-4");
+    expect(got.length).toBeLessThanOrEqual(3);
+  });
+  test("asking, and only using the word", () => {
+    for (const q of ["Why?", "why is it so", "What was the reason for this?", "Explain the rationale", "jaki jest powód", "Czemu to tak działa?", "Podaj przyczynę", "warum ist das so"]) expect([q, asksWhy(q)]).toEqual([q, true]);
+    for (const q of ["For some reason the test fails", "That's why I want it gone", "which is why it broke", "Add a reason field to the cancel form", "open .contracts/why/orders.md", "rename `why` to note", "> why is this so\n\nfix the typo", "Z jakiegoś powodu nie działa", "```\n// why\n```\nformat it"]) expect([q, asksWhy(q)]).toEqual([q, false]);
+  });
+  test("IDE-44 a ticket is found however it is written, and whole", () => {
+    const yes: [string, string][] = [["see acme/shop#45", "acme/shop#45"], ["https://github.com/acme/shop/pull/45/files", "acme/shop#45"], ["https://gitlab.com/a/b/c/-/merge_requests/3", "a/b/c!3"], ["acme/shop#45?", "https://github.com/acme/shop/issues/45"], ["https://x.atlassian.net/browse/SHOP-9", "SHOP-9"], ["what is SHOP-9?", "https://x.atlassian.net/browse/SHOP-9"], ["https://notes.dev/i/7.", "https://notes.dev/i/7"], ["(#45)", "#45"]];
+    for (const [text, t] of yes) expect([text, t, namesTicket(text, t)]).toEqual([text, t, true]);
+    const no: [string, string][] = [["#450", "#45"], ["other/shop#45", "#45"], ["my-acme/shop#45", "acme/shop#45"], ["SHOP-90", "SHOP-9"], ["ESHOP-9", "SHOP-9"], ["https://notes.dev/i/71", "https://notes.dev/i/7"]];
+    for (const [text, t] of no) expect([text, t, namesTicket(text, t)]).toEqual([text, t, false]);
+    expect(foldersFor(shop, "what did https://github.com/acme/shop/pull/45 bring?", [])).toEqual(["src/mail"]);
   });
 });

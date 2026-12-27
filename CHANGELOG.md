@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.68
-- New: Flows can guard your architecture
+- New: Flows can guard your architecture (#210)
   Start one when an assistant adds an import your contracts forbid, or loosens such a rule.
   The next step gets the file, the line and the rule. You can add an import rule right in the flow editor.
 

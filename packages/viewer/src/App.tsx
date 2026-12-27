@@ -65,6 +65,7 @@ import { FileTree } from "./components/FileTree.tsx";
 import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { startContracts } from "./lib/contracts.ts";
+import { startContractsDraft } from "./lib/contractsDraft.ts";
 import "./lib/contractsGuard.ts";
 import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
 import { FlowsWorkspace } from "./components/flows/FlowsWorkspace.tsx";
@@ -245,6 +246,7 @@ export function App() {
     startTests();
     // the .contracts folders, read and checked (lib/contracts.ts)
     startContracts();
+    startContractsDraft();
     window.addEventListener("keydown", onMenuKey);
     // Esc Esc: out of a comparison, back to the project as it was (lib/leaveWorkspace.ts)
     window.addEventListener("keydown", onWorkspaceEscape, true);

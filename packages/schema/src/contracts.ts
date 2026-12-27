@@ -1,3 +1,4 @@
+import type { AgentEngine } from "./index.ts";
 import { templateRe, type TestFileResult, type TestNode, type TestResult, type TestsInfo } from "./tests.ts";
 
 /*
@@ -294,6 +295,25 @@ export interface ContractsInfo {
 
 /** Contract files by path, with their text. */
 export type ContractTexts = Record<string, string>;
+
+/** Contracts an assistant is writing, or wrote, for you to save (scanner/src/contractsDraft.ts). */
+export interface ContractsDraft {
+  id: string;
+  state: "working" | "ready" | "failed";
+  engine: AgentEngine;
+  /** The folder it was asked for ("" is the whole project). */
+  dir: string;
+  /** When it was asked (ms). */
+  at: number;
+  /** What it does now. */
+  doing?: string;
+  /** The new files, their lines checked against the code. Nothing of it is saved. */
+  files: ContractFile[];
+  problems: ContractProblem[];
+  /** Files left out, and why. */
+  left: string[];
+  error?: string;
+}
 
 /** What a check of an AI's turn compares with the one before it. */
 export interface ContractsCheck {

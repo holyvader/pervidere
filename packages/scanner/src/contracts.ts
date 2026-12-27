@@ -23,6 +23,7 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *     texts instead of the ones on disk (an AI's turn can't pass by editing the contract)
  *   POST /api/contracts/restore {path, file, text, now} → {}: a contract file put back (`null`: it wasn't there), unless
  *     it no longer reads `now`
+ *   /api/contracts/draft*                  → contracts written by an assistant, to look at first (contractsDraft.ts)
  */
 
 /** The most a request's body may be: a check and a restore carry contract texts. */
@@ -250,7 +251,7 @@ function declaredPackages(root: string, files: readonly string[]): Set<string> {
 export const contractsInfo = async (root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> => (await contractsCheck(root, env)).info;
 
 /** A contract itself (not a concept or a skill beside it). */
-const isContract = (file: string) => {
+export const isContract = (file: string) => {
   const place = placeOf(file);
   return !!place && file.endsWith(".md") && !place.rest.includes("/");
 };
@@ -450,7 +451,7 @@ function create(root: string, dir: unknown): Answer {
 }
 
 /** A contract file inside the project (it may be gone: then the nearest folder that is there decides). */
-function contractPath(root: string, file: unknown): file is string {
+export function contractPath(root: string, file: unknown): file is string {
   if (typeof file !== "string" || !isContract(file) || /^[/\\]|^[a-zA-Z]:|\0/.test(file) || file.split(/[\\/]/).includes("..")) return false;
   let at = file;
   while (at !== "." && !existsSync(join(root, at))) at = dirname(at);
@@ -478,7 +479,8 @@ function restore(root: string, file: unknown, text: unknown, now: unknown): Answ
 /** 404 · 405 · 415, before a body is read (both servers call it first, as for /api/tests). */
 export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
   if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
-  if (!["/known", "/create", "/check", "/restore"].includes(sub)) return fail(404, "not found");
+  if (sub === "/draft" && method === "GET") return undefined;
+  if (!["/known", "/create", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   return undefined;
@@ -492,6 +494,7 @@ export async function contractsRequest(sub: string, method: string | undefined, 
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
   const root = resolve(b.path);
   if (!ctx.knownRoot(root)) return fail(403, "Not a project open in the app");
+  if (sub.startsWith("/draft")) return (await import("./contractsDraft.ts")).draftRequest(sub, method, root, b, { env: ctx.env });
   if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
   if (sub === "/create") return create(root, b.dir);
   if (sub === "/restore") return restore(root, b.file, b.text, b.now);

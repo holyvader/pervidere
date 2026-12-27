@@ -1,8 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan } from "@pervidere/design-system/icons";
-import type { ContractNote, ContractProblem, TestProof, Violation } from "@pervidere/schema/contracts";
+import type { ContractFile, ContractNote, ContractProblem, TestProof, Violation } from "@pervidere/schema/contracts";
 import { checkAll, createContract, loadContracts, pickFolder, pickLine, recordKnown, runLines, showContracts, useContracts } from "../../lib/contracts.ts";
 import { askText, checkText, evidence, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
+import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { showTests, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
@@ -32,6 +33,9 @@ export async function newContract(dir: string) {
   if (file) openInCode(file);
 }
 
+/** Named for the assistant in use, and gone without one (lib/assistantMenus.ts). */
+const writeEntry = (label: string, dir?: string): MenuEntry[] => (canChangeFiles() ? [item("write", label, () => writeContracts(dir), { icon: <IconAgent size={I} /> })] : []);
+
 /** The view's own entries, on its empty space and the status bar's item. */
 export function areaMenu(): MenuEntry[] {
   const { info, checking } = useContracts.getState();
@@ -43,6 +47,7 @@ export function areaMenu(): MenuEntry[] {
       item("refresh", "Read the contracts again", () => void loadContracts(), { icon: <IconRescan size={I} /> }),
       ...(canChangeFiles() && !info?.folders.some((f) => !f.dir) ? [item("new-root", "New contract for the whole project", () => void newContract(""), { icon: <IconPlus size={I} /> })] : []),
     ],
+    writeEntry("Write contracts with Claude"),
   );
 }
 
@@ -53,6 +58,7 @@ export function folderMenu(v: FolderView): MenuEntry[] {
     [item("show-folder", "Show contract", () => showContracts({ folder: v.folder.dir }), { icon: <IconContracts size={I} /> }), ...v.files.map(({ file }) => item(`open:${file.file}`, `Open ${file.file.split("/").pop()}`, () => openInCode(file.file), { icon: <IconOpen size={I} /> }))],
     [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() })],
     [pathCopySubmenu(v.folder.dir || "."), ...revealEntries(v.folder.dir || ".")],
+    writeEntry("Write more of its contracts with Claude", v.folder.dir),
   );
 }
 
@@ -109,5 +115,24 @@ export function folderContractEntry(dir: string): MenuEntry[] {
   const has = useContracts.getState().info?.folders.some((f) => f.dir === dir);
   if (has) return [item("show-contract", "Show contract", () => showContracts({ folder: dir }), { icon: <IconContracts size={I} /> })];
   if (!canChangeFiles() || dir.split("/").includes(".contracts")) return [];
-  return [item("new-contract", "New contract", () => void newContract(dir), { icon: <IconContracts size={I} /> })];
+  return [item("new-contract", "New contract", () => void newContract(dir), { icon: <IconContracts size={I} /> }), ...writeEntry("Write its contract with Claude", dir)];
+}
+
+/** Write contracts' own page, and the side panel's line about it. */
+export function draftMenu(): MenuEntry[] {
+  const { open, draft, busy } = useContractsDraft.getState();
+  return groups(
+    [open ? item("back", "Back to the contracts", closeDraft, { icon: <IconContracts size={I} /> }) : item("show-draft", "Show them", () => writeContracts(), { icon: <IconContracts size={I} /> })],
+    draft?.state === "ready" && [item("save-draft", "Save the ticked ones", () => void saveDraft(), { disabled: busy })],
+    !!draft && [item("drop-draft", draft.state === "working" ? "Stop" : draft.state === "ready" ? "Discard" : "Try again", () => void dropDraft(), { disabled: busy })],
+  );
+}
+const textOf = (f: ContractFile, rows: readonly LineView[]) => [f.title, f.intro ?? "", ...rows.map(lineText)].filter(Boolean).join("\n");
+export const draftFileMenu = (f: ContractFile, rows: readonly LineView[], on: boolean): MenuEntry[] =>
+  groups([item("tick", on ? "Leave it out" : "Save it too", () => tickFile(f.file, !on))], [item("copy-file", "Copy its lines", () => copyText(textOf(f, rows), "the lines"), { icon: <IconCopy size={I} /> }), item("copy-place", "Copy its path", () => copyText(f.file, "the path"))]);
+export function draftLineMenu(l: LineView): MenuEntry[] {
+  return groups(
+    l.proof.violations.length > 0 && l.proof.violations.slice(0, 5).map((v, i) => item(`import:${i}`, `Open ${v.from.split("/").pop()}:${v.line}`, () => openInCode(v.from, v.line), { icon: <IconOpen size={I} /> })),
+    [item("copy-line", "Copy the line", () => copyText(lineText(l), "the line"), { icon: <IconCopy size={I} /> }), item("copy-id", "Copy the ID", () => copyText(l.line.id, "the ID"))],
+  );
 }

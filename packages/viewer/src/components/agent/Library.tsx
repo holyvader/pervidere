@@ -224,44 +224,57 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
   const engine = useLibrary((s) => s.engine);
   return (
     <Box role="list" aria-label="Skills">
-      {skills.map((sk) => (
-        <Row
-          key={`${sk.source}:${sk.id ?? sk.name}`}
-          menu={() =>
-            groups(
-              [
-                { type: "item", value: "use", label: "Use", disabled: !!sk.invalid, onSelect: () => useAgent.getState().insertText(`/${sk.name} `) },
-                { type: "item", value: "toggle", label: off.includes(sk.name) ? "Turn on" : "Turn off", disabled: !!sk.invalid, onSelect: () => useAgent.getState().setSkillOff(sk.name, !off.includes(sk.name)) },
-              ],
-              [
-                { type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(sk, false) },
-                { type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(sk, true) },
-                ...copyEntries("skill", sk, disabled),
-              ],
-              [
-                { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(sk.name, "the name") },
-                { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(sk), "the path") },
-              ],
-              [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${sk.source}:${sk.id ?? sk.name}`) }],
-            )
-          }
-          name={sk.name}
-          description={sk.description}
-          source={sk.source}
-          invalid={sk.invalid}
-          confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} file={entryPath(sk)} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
-          {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
-          <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
-          <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>
-            Use
-          </Button>
-          <ActionIconButton label={`Edit ${sk.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
-          <ActionIconButton label={`Delete ${sk.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(`${sk.source}:${sk.id ?? sk.name}`)} />
-        </Row>
-      ))}
-      {!skills.length && (
+      {skills.map((sk) => {
+        const key = `${sk.source}:${sk.id ?? sk.name}`;
+        const { source } = sk;
+        return (
+          <Row
+            key={key}
+            menu={() =>
+              groups(
+                [
+                  { type: "item", value: "use", label: "Use", disabled: !!sk.invalid, onSelect: () => useAgent.getState().insertText(`/${sk.name} `) },
+                  { type: "item", value: "toggle", label: off.includes(sk.name) ? "Turn on" : "Turn off", disabled: !!sk.invalid, onSelect: () => useAgent.getState().setSkillOff(sk.name, !off.includes(sk.name)) },
+                ],
+                source === "builtin"
+                  ? [{ type: "item", value: "own", label: "Replace with your own", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(sk, true) }]
+                  : [
+                      { type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(sk, false) },
+                      { type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(sk, true) },
+                      ...copyEntries("skill", sk, disabled),
+                    ],
+                [
+                  { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(sk.name, "the name") },
+                  ...(source === "builtin" ? [] : [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(sk), "the path") }]),
+                ],
+                source === "builtin" ? [] : [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(key) }],
+              )
+            }
+            name={sk.name}
+            description={sk.description}
+            source={source}
+            invalid={sk.invalid}
+            confirm={source !== "builtin" && deleting === key ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} file={entryPath(sk)} scope={source} onCancel={() => setDeleting(undefined)} /> : undefined}
+          >
+            {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
+            <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
+            <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>
+              Use
+            </Button>
+            {source === "builtin" ? (
+              <ActionIconButton label={`Replace ${sk.name} with your own`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, true)} />
+            ) : (
+              <>
+                <ActionIconButton label={`Edit ${sk.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
+                <ActionIconButton label={`Delete ${sk.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(key)} />
+              </>
+            )}
+          </Row>
+        );
+      })}
+      {!skills.some((s) => s.source !== "builtin") && (
         <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>
-          No skills yet. New skill saves one in this project's {libraryFolder(engine, "skill", "project")} or in your {libraryFolder(engine, "skill", "user")}.
+          No skills of your own yet. New skill saves one in this project's {libraryFolder(engine, "skill", "project")} or in your {libraryFolder(engine, "skill", "user")}.
         </Text>
       )}
     </Box>

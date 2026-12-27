@@ -5,7 +5,7 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "no
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
-import { builtinFor, ENTRY_NAME, roleFor, skillsNamed } from "./agentLibrary.ts";
+import { builtinFor, ENTRY_NAME, roleFor, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
 import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
@@ -849,6 +849,11 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     return emit({ type: "done" });
   }
   if (role) req = { ...req, mode: modeWith(req.mode ?? "edit", role), ...(req.model || !role.model ? {} : { model: role.model }) };
+  // the skills the message names (Codex uses one it found in the folder it works in; Gemini is given the text; Claude Code finds its own)
+  const skills = skillsNamed(engine, engine === "codex" ? dir : (turn.configRoot ?? dir), req.prompt, req.skillsOff);
+  // the app's own: their text goes along, for every assistant
+  const own = withBuiltinSkills(req.prompt, skills);
+  req = { ...req, prompt: own.prompt };
   // only Main follows the diagram (isolated threads' changes are seen in their own workspace tab); lanes
   // never do (A1): several at once would each take a baseline and refresh the same snapshot
   if (turn.thread !== "main" || turn.lane) opts = { ...opts, refresh: undefined };
@@ -1111,7 +1116,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
@@ -1140,8 +1145,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, {
       path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm,
       ...(role ? { role } : {}),
-      // (Codex uses a skill it found in the folder it works in; Gemini is given the text)
-      skills: skillsNamed(engine, engine === "codex" ? dir : (turn.configRoot ?? dir), req.prompt, req.skillsOff),
+      skills: skills.filter((s) => s.source !== "builtin"),
       skillsOff: req.skillsOff ?? [],
       // a parallel step's limits: Claude Code has them as hooks
       ...(turn.scope !== undefined ? { lane: "scope" as const, denied: (file: string) => scopeDenial(dir, turn.scope!, "Edit", { file_path: file }, { configRoot: turn.configRoot }) } : {}),

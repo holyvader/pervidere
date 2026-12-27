@@ -3,7 +3,8 @@ import type { MenuEntry } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
 import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
-import { areaMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { useContractsDraft } from "../src/lib/contractsDraft.ts";
+import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
 import { contractViews, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
 import { askText, countLine, evidence, explain, folderViews, headline, totals } from "../src/lib/contractsView.ts";
@@ -114,21 +115,37 @@ describe("menus", () => {
     expect(labels(lineMenu(contractViews()[1]!.inherited[0]!))).toContain("Show in Whole project");
   });
   test("a folder, the empty space, a test, an import, a note, a problem", () => {
-    expect(labels(folderMenu(contractViews()[1]!))).toEqual(["Show contract", "Open c.md", "|", "Run its tests", "|", "Copy"]);
-    expect(labels(areaMenu())).toEqual(["Show Contracts", "|", "Check all", "Read the contracts again"]);
+    expect(labels(folderMenu(contractViews()[1]!))).toEqual(["Show contract", "Open c.md", "|", "Run its tests", "|", "Copy", "|", "Write more of its contracts with Claude"]);
+    expect(labels(areaMenu())).toEqual(["Show Contracts", "|", "Check all", "Read the contracts again", "|", "Write contracts with Claude"]);
     useExplorer.getState().enterPluginSpace("contracts");
-    expect(labels(areaMenu())).toEqual(["Check all", "Read the contracts again"]);
+    expect(labels(areaMenu())).toEqual(["Check all", "Read the contracts again", "|", "Write contracts with Claude"]);
     expect(labels(testMenu(view(1).proof.tests[0]!))).toEqual(["Open test", "Show in Tests", "|", "Copy", "Copy the message"]);
     expect(labels(violationMenu(breaks))).toEqual(["Open the import", "|", "Copy"]);
     expect(labels(noteMenu({ name: "n", file: "a.md" }))).toEqual(["Open", "|", "Copy"]);
     expect(labels(problemMenu({ file: "a.md", line: 1, message: "m" }))).toEqual(["Open in the contract", "|", "Copy the message", "Copy"]);
   });
+  test("IDE-31 written contracts: save or let go, a contract in or out, a line and what breaks it", () => {
+    const line = view(4);
+    useContractsDraft.setState({ open: true, draft: undefined, off: [] });
+    expect(labels(draftMenu())).toEqual(["Back to the contracts"]);
+    const draft = { id: "d", engine: "claude" as const, dir: "", at: 0, files: [], problems: [], left: [] };
+    useContractsDraft.setState({ open: false, draft: { ...draft, state: "working" } });
+    expect(labels(draftMenu())).toEqual(["Show them", "|", "Stop"]);
+    useContractsDraft.setState({ open: true, draft: { ...draft, state: "ready" } });
+    expect(labels(draftMenu())).toEqual(["Back to the contracts", "|", "Save the ticked ones", "|", "Discard"]);
+    const file = contractViews()[1]!.files[0]!.file;
+    expect(labels(draftFileMenu(file, [line], true))).toEqual(["Leave it out", "|", "Copy its lines", "Copy its path"]);
+    expect(labels(draftFileMenu(file, [line], false))[0]).toBe("Save it too");
+    expect(labels(draftLineMenu(line)).slice(-2)).toEqual(["Copy the line", "Copy the ID"]);
+    expect(labels(draftLineMenu(line))[0]).toStartWith("Open ");
+    useContractsDraft.setState({ open: false, draft: undefined });
+  });
   test("the Files tree: a folder's contract, or a first one; not inside .contracts", () => {
     expect(labels(folderContractEntry("src/pay"))).toEqual(["Show contract"]);
-    expect(labels(folderContractEntry("src/ui"))).toEqual(["New contract"]);
+    expect(labels(folderContractEntry("src/ui"))).toEqual(["New contract", "Write its contract with Claude"]);
     expect(folderContractEntry("src/pay/.contracts")).toEqual([]);
   });
   test("the palette", () => {
-    expect(contractsCommands().map((c) => c.id)).toEqual(["contracts.show", "contracts.checkAll"]);
+    expect(contractsCommands().map((c) => c.id)).toEqual(["contracts.show", "contracts.checkAll", "contracts.write"]);
   });
 });

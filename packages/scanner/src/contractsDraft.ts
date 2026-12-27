@@ -1,0 +1,216 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { AGENT_ENGINES, type AgentEngine, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
+import { type ContractFile, type ContractProblem, CONTRACTS_DIR, type ContractsDraft, type ContractsInfo, type ContractTexts, inDir } from "@pervidere/schema/contracts";
+import { type Answer, readLibrary } from "./agentLibrary.ts";
+import { MODEL_NAME, type Question } from "./askOnce.ts";
+import { CONTRACT_FORMAT, CONTRACT_SKILL_NAME } from "./contractSkill.ts";
+import { contractPath, contractsCheck, isContract } from "./contracts.ts";
+import { relPathOk } from "./tests.ts";
+
+/*
+ * Contracts written by an assistant, outside any conversation (the Contracts view's "Write contracts"):
+ * it reads the code, can change nothing, and answers with whole files after the `write-contracts` skill
+ * (contractSkill.ts, or the project's or user's own of that name). The app checks them against the code,
+ * sends them back once with what's wrong, and keeps them as a draft until you save the ones you want.
+ *
+ *   GET  /api/contracts/draft?path=                              → { draft?: ContractsDraft }
+ *   POST /api/contracts/draft {path, dir, engine?, model?, words?} → { draft }: starts one (409 while one is being written)
+ *   POST /api/contracts/draft/stop {path}                        → {}
+ *   POST /api/contracts/draft/save {path, id, files}             → { saved, left }: the named ones, never over a file there
+ *   POST /api/contracts/draft/forget {path}                      → {}
+ */
+
+const WORDS_MAX = 4000;
+const FILES_MAX = 30;
+const TIMEOUT = 20 * 60_000;
+
+interface Job {
+  draft: ContractsDraft;
+  texts: Map<string, string>;
+  abort: AbortController;
+}
+/** One a project, while the app runs. */
+const jobs: Map<string, Job> = ((globalThis as { __pvContractDrafts?: Map<string, Job> }).__pvContractDrafts ??= new Map());
+
+const fail = (status: number, error: string): Answer => ({ status, body: { error } });
+
+/** The skill as this assistant has it here: the project's, the user's, else the app's. */
+export function contractSkill(root: string, engine: AgentEngine, home = homedir()): SkillDef {
+  const all = readLibrary(root, home, engine).skills.filter((s) => s.name === CONTRACT_SKILL_NAME && !s.invalid);
+  return all.find((s) => s.source === "project") ?? all[0]!;
+}
+
+const FILE = /^=== FILE (.+?) ===[ \t]*\r?\n([\s\S]*?)^=== END ===[ \t]*$/gm;
+/** The files of an answer, by path; a file wrapped in a code fence loses the fence. */
+export function answeredFiles(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of text.matchAll(FILE)) {
+    const body = m[2]!.trim();
+    const fenced = /^(`{3,})[\w-]*\r?\n([\s\S]*?)\r?\n\1$/.exec(body);
+    out.set(m[1]!.trim().replace(/^`|`$/g, "").replace(/^\.\//, ""), `${(fenced?.[2] ?? body).trim()}\n`);
+  }
+  return out;
+}
+
+export function draftPrompt(a: { dir: string; words?: string; existing: ContractsInfo; again?: { text: string; problems: string[] } }): string {
+  const there = a.existing.folders.flatMap((f) => f.files.map((x) => `- ${x.file}: ${x.lines.map((l) => l.id).join(", ") || "nothing yet"}`));
+  return [
+    a.dir ? `Write the contracts of the folder ${a.dir} and, where one needs its own, of the folders inside it. Only there.` : "Write the contracts of this project.",
+    there.length ? `The contracts there are, with their IDs:\n${there.join("\n")}\nThey stay as they are. Write only new files, under names that aren't taken, with IDs that aren't.` : "The project has no contracts yet.",
+    a.words ? `The user adds:\n${a.words}` : "",
+    a.again ? `You answered this before:\n${a.again.text}\n\nThe app checked it against the code and found:\n${a.again.problems.map((p) => `- ${p}`).join("\n")}\nAnswer with every file again, with that put right. A rule the code doesn't follow is only right when the code is wrong.` : "",
+    `Read the code first; you can't change anything. Then answer with the whole files, each like this and with nothing around it:
+
+=== FILE src/payments/${CONTRACTS_DIR}/processing.md ===
+# Processing a payment
+…
+=== END ===
+
+When nothing here needs a contract, say why in one sentence instead.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+interface Judged {
+  files: ContractFile[];
+  texts: Map<string, string>;
+  problems: ContractProblem[];
+  /** What was left out, and why. */
+  left: string[];
+}
+/** The answered files that can be saved, checked against the code beside the contracts there are. */
+export async function judge(root: string, dir: string, answered: ReadonlyMap<string, string>, env?: Record<string, string | undefined>): Promise<Judged> {
+  const { texts: now } = await contractsCheck(root, env);
+  const texts = new Map<string, string>();
+  const left: string[] = [];
+  for (const [file, text] of [...answered].slice(0, FILES_MAX)) {
+    const of = file.slice(0, Math.max(0, file.lastIndexOf(CONTRACTS_DIR) - 1));
+    if (!isContract(file) || !contractPath(root, file) || (of && !existsSync(join(root, of)))) left.push(`${file} isn't a contract's place in this project`);
+    else if (!inDir(dir, of)) left.push(`${file} is outside ${dir}`);
+    else if (file in now || existsSync(join(root, file))) left.push(`${file} is there already`);
+    else texts.set(file, text);
+  }
+  if (answered.size > FILES_MAX) left.push(`${answered.size - FILES_MAX} more files: too many at once`);
+  if (!texts.size) return { files: [], texts, problems: [], left };
+  const { info } = await contractsCheck(root, env, { ...now, ...Object.fromEntries(texts) } as ContractTexts);
+  const files = info.folders.flatMap((f) => f.files).filter((f) => texts.has(f.file));
+  for (const f of files)
+    if (!f.lines.length) {
+      left.push(`${f.file} says nothing`);
+      texts.delete(f.file);
+    }
+  // (one ID in two files is told about the second, which may be one of yours)
+  const problems = info.problems.filter((p) => texts.has(p.file) || [...texts.keys()].some((f) => p.message.includes(f)));
+  return { files: files.filter((f) => texts.has(f.file)), texts, problems, left };
+}
+
+/** What goes back to the assistant: what's wrong, and the rules the code doesn't follow. */
+const faults = (j: Judged): string[] => [
+  ...j.left,
+  ...j.problems.map((p) => `${p.file}:${p.line}: ${p.message}`),
+  ...j.files.flatMap((f) => f.lines.flatMap((l) => (l.imports?.violations.length ? [`${f.file}: ${l.id} is broken now by ${l.imports.violations.slice(0, 5).map((v) => `${v.from}:${v.line} (imports ${v.to})`).join(", ")}${l.imports.violations.length > 5 ? ` and ${l.imports.violations.length - 5} more` : ""}`] : []))),
+];
+
+type Ask = (q: Question) => Promise<string | Answer>;
+
+/** Writes the draft into `job` as it goes. `ask`: tests stand in for the assistant. */
+async function write(job: Job, root: string, o: { words?: string; model?: string; ask: Ask; env?: Record<string, string | undefined> }): Promise<void> {
+  const { draft } = job;
+  const { signal } = job.abort;
+  const skill = contractSkill(root, draft.engine);
+  const own = skill.source !== "builtin";
+  const existing = (await contractsCheck(root, o.env)).info;
+  // the user's own may say nothing of the format, and the app can only read that one
+  const system = `You write contracts for Pervidere, an app that shows them and proves them line by line. Work as this skill says.\n\n${skill.body ?? ""}${own ? `\n\n${CONTRACT_FORMAT}` : ""}`;
+  const once = (again?: { text: string; problems: string[] }) =>
+    o.ask({ root, system, prompt: draftPrompt({ dir: draft.dir, existing, ...(o.words ? { words: o.words } : {}), ...(again ? { again } : {}) }), engine: draft.engine, what: "write the contracts", reads: true, timeout: TIMEOUT, signal, onTool: (doing) => (draft.doing = doing), ...(o.model ? { model: o.model } : {}) });
+  const first = await once();
+  if (signal.aborted) return;
+  if (typeof first !== "string") throw new Error((first.body as { error?: string }).error ?? "No answer");
+  draft.doing = "Checking them against the code";
+  let best = await judge(root, draft.dir, answeredFiles(first), o.env);
+  const wrong = faults(best);
+  if (wrong.length) {
+    draft.doing = "Putting right what the check found";
+    const second = await once({ text: first, problems: wrong });
+    if (signal.aborted) return;
+    if (typeof second === "string") {
+      const next = await judge(root, draft.dir, answeredFiles(second), o.env);
+      if (next.files.length && faults(next).length <= wrong.length) best = next;
+    }
+  }
+  if (!best.files.length && !best.left.length) {
+    // no file at all: its sentence says why
+    throw new Error(first.trim().replace(/\s+/g, " ").slice(0, 400) || `${ENGINE_NAME[draft.engine]} wrote nothing`);
+  }
+  job.texts = best.texts;
+  Object.assign(draft, { files: best.files, problems: best.problems, left: best.left, state: "ready" });
+}
+
+/** The fake assistant's (PERVIDERE_FAKE_AGENT=1): two files, one rule of which the code breaks. `[[slow]]` waits to be stopped, `[[none]]` writes nothing. */
+const fakeAsk: Ask = async (q) => {
+  q.onTool?.("Reading src/main.tsx");
+  await new Promise<void>((ok) => {
+    setTimeout(ok, q.prompt.includes("[[slow]]") ? 20_000 : 600);
+    q.signal?.addEventListener("abort", () => ok());
+  });
+  if (q.prompt.includes("[[none]]")) return "This project is too small to need a contract.";
+  const dir = /of the folder (\S+) and/.exec(q.prompt)?.[1] ?? "src";
+  const mine = q.system.includes("[[mine]]") ? "MIN" : "DRA";
+  return `=== FILE ${dir}/${CONTRACTS_DIR}/drafted.md ===\n# Drafted\n\nWhat this part does.\n\n## Always\n${mine}-1 a price is never below zero\n\n## Rules\n${mine}-R1 no server code here\n  never imports: node:fs\n${mine}-R2 no React here\n  never imports: react\n=== END ===\n=== FILE ${CONTRACTS_DIR}/drafted.md ===\n# The whole app\n\n## Assumes\n${mine}-A1 the clock is right\n  because: the server sets it\n=== END ===`;
+};
+
+/** Answers /api/contracts/draft* (contracts.ts has checked the method, the body and the project). */
+export async function draftRequest(sub: string, method: string | undefined, root: string, b: Record<string, unknown>, o: { env?: Record<string, string | undefined>; ask?: Ask } = {}): Promise<Answer> {
+  const job = jobs.get(root);
+  if (sub === "/draft" && method === "GET") return { status: 200, body: job ? { draft: job.draft } : {} };
+  if (sub === "/draft/stop" || sub === "/draft/forget") {
+    job?.abort.abort();
+    jobs.delete(root);
+    return { status: 200, body: {} };
+  }
+  if (sub === "/draft/save") {
+    if (!job || job.draft.state !== "ready" || job.draft.id !== b.id) return fail(409, "This draft is gone: write a new one");
+    if (!Array.isArray(b.files) || !b.files.length || !b.files.every((f): f is string => typeof f === "string" && job.texts.has(f))) return fail(400, "files: the draft's own");
+    const saved: string[] = [];
+    const left: string[] = [];
+    for (const file of b.files as string[]) {
+      if (!contractPath(root, file)) {
+        left.push(`${file} isn't inside the project any more`);
+        continue;
+      }
+      try {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), job.texts.get(file)!, { flag: "wx" });
+        saved.push(file);
+      } catch (e) {
+        left.push((e as NodeJS.ErrnoException).code === "EEXIST" ? `${file} is there already` : `${file}: ${(e as Error).message}`);
+      }
+    }
+    // what couldn't be saved stays, to be seen
+    if (left.length) {
+      for (const f of saved) job.texts.delete(f);
+      job.draft = { ...job.draft, files: job.draft.files.filter((f) => !saved.includes(f.file)), left };
+    } else jobs.delete(root);
+    return { status: 200, body: { saved, left } };
+  }
+  const dir = b.dir ?? "";
+  if (typeof dir !== "string" || (dir && (!relPathOk(root, dir) || !existsSync(join(root, dir)) || !statSync(join(root, dir)).isDirectory() || dir.split("/").includes(CONTRACTS_DIR)))) return fail(400, "Not a folder of this project");
+  const engine = (b.engine ?? "claude") as AgentEngine;
+  if (!AGENT_ENGINES.includes(engine)) return fail(400, `engine must be one of ${AGENT_ENGINES.join(", ")}`);
+  if (b.model !== undefined && (typeof b.model !== "string" || !MODEL_NAME.test(b.model))) return fail(400, "model must be a model name");
+  if (b.words !== undefined && (typeof b.words !== "string" || b.words.length > WORDS_MAX)) return fail(400, `words: up to ${WORDS_MAX} characters`);
+  if (job?.draft.state === "working") return fail(409, "Contracts are being written already");
+  const { fakeAgentOn } = await import("./fakeAgent.ts");
+  const ask = o.ask ?? (fakeAgentOn() ? fakeAsk : (await import("./askOnce.ts")).askOnce);
+  const next: Job = { draft: { id: randomUUID(), state: "working", engine, dir, at: Date.now(), files: [], problems: [], left: [] }, texts: new Map(), abort: new AbortController() };
+  jobs.set(root, next);
+  void write(next, root, { ask, env: o.env, ...(typeof b.words === "string" && b.words.trim() ? { words: b.words.trim() } : {}), ...(typeof b.model === "string" ? { model: b.model } : {}) }).catch((e: Error) => {
+    Object.assign(next.draft, { state: "failed", error: e.message });
+  });
+  return { status: 200, body: { draft: next.draft } };
+}

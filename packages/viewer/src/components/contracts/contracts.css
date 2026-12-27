@@ -57,6 +57,9 @@
 .pv-ct-side__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
 /* a long path loses its start, not the folder's own name */
 .pv-ct-side__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.pv-ct-side__draft { all: unset; box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 4px 10px 8px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; }
+.pv-ct-side__draft:hover { background: var(--chakra-colors-bg-muted); }
+.pv-ct-side__draft:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-ct-side .pv-ct__hint { margin: 12px 10px 0; }
 
 .pv-status__contracts { all: unset; font-size: calc(11.5px * var(--pv-text-scale, 1)); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
@@ -69,3 +72,19 @@
   .pv-ct__proof { grid-column: 2; grid-row: 2; }
 }
 .pv-ct__main { container-type: inline-size; }
+
+/* Write contracts: the page that asks, and the drafts to save. */
+.pv-ct-draft { max-width: 980px; display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
+.pv-ct-draft > section { display: flex; flex-direction: column; gap: 14px; }
+.pv-ct-draft__head h1 { margin-top: 6px !important; font-size: calc(18px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.4; }
+.pv-ct-draft__head button { display: inline-flex; align-items: center; gap: 4px; }
+.pv-ct-draft__form { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
+.pv-ct-draft__working { display: flex; align-items: center; gap: 12px; }
+.pv-ct-draft__file { outline: none; }
+.pv-ct-draft__file[data-off] .pv-ct__row, .pv-ct-draft__file[data-off] .pv-ct__intro { opacity: 0.55; }
+.pv-ct-draft__title { display: flex; align-items: baseline; gap: 10px; }
+.pv-ct-draft__title h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-ct-draft__file .pv-ct__intro { margin-bottom: 8px !important; }
+.pv-ct-draft__row { margin: 0; padding-inline: 0; cursor: default; }
+.pv-ct-draft__more { display: block; color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-ct-draft__foot { position: sticky; bottom: -48px; padding: 10px 0; background: var(--chakra-colors-bg); border-top: 1px solid var(--chakra-colors-border); }

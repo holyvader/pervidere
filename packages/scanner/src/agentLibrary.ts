@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { AGENT_ENGINES, type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
 import { codexRole, writeCodexRole } from "./codexRole.ts";
+import { BUILTIN_SKILLS } from "./contractSkill.ts";
 import { shown } from "./mcp/files.ts";
 import { accessibilityPrompt, SKILL_TEMPLATES, securityPrompt } from "./reviewChecklists.ts";
 
@@ -366,7 +367,8 @@ export function readLibrary(project: string, home: string = homedir(), engine: A
     }
   }
   const fileNames = new Set(agents.map((a) => a.name));
-  return { agents: [...builtinsOf(engine).filter((b) => !fileNames.has(b.name)), ...agents], skills, skillTemplates: SKILL_TEMPLATES, ...(truncated ? { truncated } : {}) };
+  const skillNames = new Set(skills.map((s) => s.name));
+  return { agents: [...builtinsOf(engine).filter((b) => !fileNames.has(b.name)), ...agents], skills: [...BUILTIN_SKILLS.filter((b) => !skillNames.has(b.name)), ...skills], skillTemplates: SKILL_TEMPLATES, ...(truncated ? { truncated } : {}) };
 }
 
 /** A built-in agent's definition for the SDK's `agents`, when no file agent has that name. */
@@ -397,6 +399,15 @@ export function roleFor(engine: Exclude<AgentEngine, "claude">, project: string,
   const effort = engine === "codex" && a.file ? codexRole(readSmall(a.file).text ?? "", a.name, a.source).effort : undefined;
   const model = a.model && a.model !== "inherit" ? a.model : undefined;
   return { name: a.name, prompt: a.prompt, ...(model ? { model } : {}), ...(effort ? { effort } : {}), readOnly: onlyReads(a), ...(engine === "gemini" && a.tools?.length ? { tools: a.tools } : {}) };
+}
+
+/** A message without the slash of the app's own skills it names, and their text: they have no file an assistant could start. */
+export function withBuiltinSkills(prompt: string, named: readonly SkillDef[]): { prompt: string; text: string } {
+  const own = named.filter((s) => s.source === "builtin");
+  return {
+    prompt: own.reduce((t, s) => t.replace(new RegExp(`(?<=^|\\s)/${s.name}(?=\\s|$)`, "g"), `the skill "${s.name}"`), prompt),
+    text: own.map((s) => `The user asks for the skill "${s.name}". Follow it:\n<skill name="${s.name}">\n${s.body ?? ""}\n</skill>`).join("\n\n"),
+  };
 }
 
 /** The skills a message names (`/name`, a word of its own) that the assistant has here and that aren't off. */

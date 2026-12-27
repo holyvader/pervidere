@@ -6,13 +6,15 @@ import { openCoverageSplit } from "./coverageSplit.ts";
 import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCompareOpen.ts";
 import { runChangedTests } from "./testsChanged.ts";
 import { checkAll, showContracts, useContracts } from "./contracts.ts";
+import { writeContracts } from "./contractsDraft.ts";
 import { runNow, showFlows } from "./flowRuns.ts";
 import { useLoopFiles } from "./loopFiles.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
 import { stepUncoveredInEditor } from "./coverageGutter.ts";
 import { allThemes, getThemeState, setAppTheme } from "@pervidere/design-system";
-import { aiName, toggleClaude, useAgent } from "./agent.ts";
+import { aiName, currentEngine, toggleClaude, useAgent } from "./agent.ts";
+import { canChangeFiles } from "./fileOps.ts";
 import { useAssistants } from "./assistants.ts";
 import { openClassic, openLite, useLite } from "./claudeLite.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
@@ -108,6 +110,7 @@ export function contractsCommands(): Command[] {
   return [
     { id: "contracts.show", label: "Contracts: Show", run: () => showContracts() },
     ...(useContracts.getState().info?.folders.length ? [{ id: "contracts.checkAll", label: "Contracts: Check all", run: () => (showContracts(), void checkAll()) }] : []),
+    ...(currentEngine() && canChangeFiles() ? [{ id: "contracts.write", label: `Contracts: Write them with ${aiName()}`, run: () => writeContracts() }] : []),
   ];
 }
 

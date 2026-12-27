@@ -793,7 +793,8 @@ export interface AgentDef {
 export interface SkillDef {
   name: string;
   description: string;
-  source: "project" | "user";
+  /** `builtin`: the app's own (it has no file). */
+  source: "builtin" | "project" | "user";
   file: string;
   body?: string;
   /** Codex's and Gemini's: the file as the user reads it. */

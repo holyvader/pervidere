@@ -12,6 +12,8 @@ import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { areaMenu, canRecord, folderMenu, lineMenu, newContract, noteMenu, openLine, problemMenu, testMenu, violationMenu } from "./contractsMenu.tsx";
+import { useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
+import { ContractsDraft } from "./ContractsDraft.tsx";
 import { StateBadge } from "./StateBadge.tsx";
 import "../tests/tests.css";
 import "./contracts.css";
@@ -28,6 +30,12 @@ const SECTION_ORDER = Object.keys(SECTION) as (keyof typeof SECTION)[];
 
 /** The Contracts view: a folder's contract in business words, what proves each line, and the picked line beside it. */
 export function ContractsWorkspace() {
+  const drafting = useContractsDraft((s) => s.open);
+  return drafting ? <ContractsDraft /> : <SavedContracts />;
+}
+
+function SavedContracts() {
+  const engine = useEngine();
   const views = useContractViews();
   const info = useContracts((s) => s.info);
   const error = useContracts((s) => s.error);
@@ -50,9 +58,14 @@ export function ContractsWorkspace() {
               title="No contracts yet"
               description="A contract says in business words what a folder must do, such as “a payment can be processed only if the order is confirmed”. Tests and import checks prove it, line by line. It is a Markdown file in the folder's .contracts folder."
             >
+              {canChangeFiles() && engine && (
+                <button type="button" className="pv-tests__btn" data-act="write" onClick={() => writeContracts("")}>
+                  <IconAgent size={13} /> Write them with {nameOf(engine)}
+                </button>
+              )}
               {canChangeFiles() && (
                 <button type="button" className="pv-tests__btn" data-act="new-root" onClick={() => void newContract("")}>
-                  Start with the whole project
+                  Start with an empty one
                 </button>
               )}
               <p className="pv-ct__hint">For one folder, right-click it in the Explorer and choose New contract.</p>

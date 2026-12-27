@@ -87,7 +87,7 @@ describe("readLibrary", () => {
     const lib = readLibrary(p, home);
     expect(lib.agents.filter((a) => a.source === "builtin").map((a) => a.name)).toEqual(BUILTIN_AGENTS.map((a) => a.name));
     expect(lib.agents.find((a) => a.name === "mine")).toMatchObject({ source: "project", tools: ["Read", "Grep"], prompt: "Do it." });
-    expect(lib.skills).toEqual([{ name: "greet", description: "Says hi", source: "project", file: join(p, ".claude", "skills", "greet", "SKILL.md"), body: "Say hi.", id: "greet" }]);
+    expect(lib.skills.filter((s) => s.source !== "builtin")).toEqual([{ name: "greet", description: "Says hi", source: "project", file: join(p, ".claude", "skills", "greet", "SKILL.md"), body: "Say hi.", id: "greet" }]);
   });
 
   test("names Claude Code can't be asked for are flagged invalid; the file or folder is the entry's id", () => {
@@ -362,7 +362,7 @@ describe("the built-in security and accessibility reviews", () => {
       const r = await libraryRequest("/save", "POST", new URLSearchParams(), "application/json", { path: p, kind: "skill", create: true, name: t.name, description: t.description, prompt: t.body }, { home });
       expect(r.status).toBe(200);
     }
-    expect(readLibrary(p, home).skills.map((s) => [s.name, s.body])).toEqual(skillTemplates.map((t) => [t.name, t.body]).toSorted() as [string, string][]);
+    expect(readLibrary(p, home).skills.filter((s) => s.source !== "builtin").map((s) => [s.name, s.body])).toEqual(skillTemplates.map((t) => [t.name, t.body]).toSorted() as [string, string][]);
   });
 });
 

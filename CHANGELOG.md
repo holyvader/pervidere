@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.65
+- New: Have your project's contracts written for you
+  Write contracts in the Contracts view: the assistant you use reads the code and drafts them, no chat needed. Each line is checked against the code first, and only the ones you save are written.
+  It follows the skill write-contracts. Replace it with your own on that page or in Agents & skills; it works in the chat too, as /write-contracts.
+  A contract that is there is never replaced.
+
 ## 0.8.64
 - New: Agents, skills and flows work with Codex and Gemini as they do with Claude (#206)
   Agents & skills shows, adds and changes the ones in each assistant's own files, and gives one to another assistant (Add to Codex, Add to Gemini).

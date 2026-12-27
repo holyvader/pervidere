@@ -319,3 +319,4 @@ tRPC (`frameworks/trpc`): a procedure is an `api` route by its path (`QUERY post
 point there. Solid (`frameworks/solid`) uses the React component model with its control flow read as conditions (`react/jsx.ts`),
 Solid Router through `code-routes`, SolidStart's files in its own adapter.
 A handler taken out of its place by a `prepare` hook is no longer under `program`: a pass over the whole file walks `moved` too.
+- The app's own skill `write-contracts` (`contractSkill.ts`, listed as `builtin` by `readLibrary`): one of the project's or user's with that name replaces it everywhere. The Contracts view runs it outside the chat (`contractsDraft.ts`: `askOnce` with `reads`, the answer checked by `contractsCheck`, sent back once, saved only on /draft/save); in a conversation its text goes along (`withBuiltinSkills`). A change of the contract format changes `CONTRACT_FORMAT` too.

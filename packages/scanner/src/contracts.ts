@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, type LinkedTest, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
+import { type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, joinReasons, type LinkedTest, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
 import { projectFiles } from "./codeNav.ts";
@@ -17,6 +17,7 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *
  *   GET  /api/contracts?path=              → ContractsInfo
  *   POST /api/contracts/known {path, file, id} → ContractsInfo: the rule's violations written down as known
+ *   POST /api/contracts/reasons {path, file} → ContractsInfo: the reasons and tickets under its lines moved to `why/<name>.md`
  *   POST /api/contracts/create {path, dir} → { file }: a starter contract for a folder (an existing one is left as it is)
  *   POST /api/contracts/rule {path, dir, kind, text, targets?, files?} → { file, id }: an import rule added to a folder's contract
  *   POST /api/contracts/check {path, texts?} → ContractsCheck: with `texts`, the project checked against those contract
@@ -284,11 +285,13 @@ export const contractDir = (file: string): string | undefined => (isContract(fil
 /** Everything the project's contracts say, checked against the files on disk. */
 export const contractsInfo = async (root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> => (await contractsCheck(root, env)).info;
 
-/** A contract itself (not a concept or a skill beside it). */
+/** A contract itself, or its file of reasons (not a concept or a skill beside it): what an AI's edit of counts only once accepted. */
 export const isContract = (file: string) => {
   const place = placeOf(file);
-  return !!place && file.endsWith(".md") && !place.rest.includes("/");
+  return !!place && file.endsWith(".md") && (!place.rest.includes("/") || isWhy(file));
 };
+/** A contract's file of reasons. */
+export const isWhy = (file: string) => /^why\/[^/]+\.md$/.test(placeOf(file)?.rest ?? "");
 
 /**
  * The same, with what a turn's check compares; `held`: these contracts instead of the ones on disk. `then`: the
@@ -303,14 +306,14 @@ export async function contractsCheck(root: string, env?: Record<string, string |
   }
   const files = held ? [...onDisk.filter((f) => !isContract(f)), ...Object.keys(held)] : onDisk;
   const problems: ContractProblem[] = [];
-  const folders = new Map<string, ContractFolder & { raw: { file: string; title: string; intro?: string; lines: ContractLine[] }[] }>();
+  const folders = new Map<string, ContractFolder & { raw: { file: string; title: string; intro?: string; lines: ContractLine[] }[]; whys: { file: string; text: string }[] }>();
   for (const file of files) {
     const place = placeOf(file);
     if (!place || !file.endsWith(".md")) continue;
     const text = isContract(file) ? (held ?? texts)[file] : read(root, file);
     if (text === undefined) continue;
     let folder = folders.get(place.dir);
-    if (!folder) folders.set(place.dir, (folder = { dir: place.dir, files: [], raw: [], concepts: [], skills: [], exempt: [] }));
+    if (!folder) folders.set(place.dir, (folder = { dir: place.dir, files: [], raw: [], whys: [], concepts: [], skills: [], exempt: [] }));
     const parts = place.rest.split("/");
     const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
     const note = (name: string): ContractNote => ({ name, file });
@@ -319,7 +322,8 @@ export async function contractsCheck(root: string, env?: Record<string, string |
       // one skill is a file, or a folder with SKILL.md (its other files are its own business)
       if (parts.length === 2) folder.skills.push(note(parts[1]!.replace(/\.md$/, "")));
       else if (parts.length === 3 && parts[2] === "SKILL.md") folder.skills.push(note(parts[1]!));
-    } else if (parts.length === 1) {
+    } else if (isWhy(file)) folder.whys.push({ file, text });
+    else if (parts.length === 1) {
       const c = parseContract(text, parts[0]!.replace(/\.md$/, ""));
       folder.raw.push({ file, title: c.title, ...(c.intro ? { intro: c.intro } : {}), lines: c.lines });
       folder.exempt.push(...c.exempt.map((e) => ({ ...e, file })));
@@ -338,6 +342,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
     if (first) problems.push({ file: x.file, line: x.line.line, message: `${x.line.id} is already used in ${first.file}, line ${first.line.line}` });
     else seen.set(x.line.id, x);
   }
+  for (const f of sorted) problems.push(...joinReasons(f.raw.flatMap((c) => c.lines), f.whys));
   // an exemption: a rule from a folder above, not locked, with a reason
   for (const f of sorted)
     f.exempt = f.exempt.filter((e) => {
@@ -384,7 +389,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
     out.imports = { seen: count, violations };
     return out;
   };
-  info.folders = sorted.map(({ raw, ...f }) => ({ ...f, files: raw.map((c) => ({ ...c, lines: c.lines.map((l) => checked(f, c.file, l)) })) }));
+  info.folders = sorted.map(({ raw, whys: _, ...f }) => ({ ...f, files: raw.map((c) => ({ ...c, lines: c.lines.map((l) => checked(f, c.file, l)) })) }));
   info.scanned = imports.size;
 
   // the newest change behind each linked test: itself, or any project file it reaches

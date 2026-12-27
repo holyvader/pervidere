@@ -1,9 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan, IconTicket } from "@pervidere/design-system/icons";
 import { toldText, type ContractFile, type ContractNote, type ContractProblem, type TestProof, type Violation } from "@pervidere/schema/contracts";
-import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, recordKnown, runLines, searchFor, showContracts, useContracts } from "../../lib/contracts.ts";
+import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, moveReasons, recordKnown, runLines, searchFor, showContracts, useContracts } from "../../lib/contracts.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
+import { askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView, withReasonsInline } from "../../lib/contractsView.ts";
 import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { showTests, useTests } from "../../lib/tests.ts";
@@ -58,9 +58,10 @@ export function areaMenu(): MenuEntry[] {
 export function folderMenu(v: FolderView): MenuEntry[] {
   const lines = v.files.flatMap((f) => f.lines);
   const tested = lines.filter((l) => l.line.tests.length);
+  const inline = withReasonsInline(v);
   return groups(
     [item("show-folder", "Show contract", () => showContracts({ folder: v.folder.dir }), { icon: <IconContracts size={I} /> }), ...v.files.map(({ file }) => item(`open:${file.file}`, `Open ${file.file.split("/").pop()}`, () => openInCode(file.file), { icon: <IconOpen size={I} /> }))],
-    [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() })],
+    [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() }), ...(canChangeFiles() && inline.length ? [item("move-reasons", "Move the reasons to their own file", () => void moveReasons(inline))] : [])],
     [pathCopySubmenu(v.folder.dir || "."), ...revealEntries(v.folder.dir || ".")],
     writeEntry("Write more of its contracts with Claude", v.folder.dir),
   );
@@ -70,6 +71,7 @@ export function lineMenu(v: LineView): MenuEntry[] {
   return groups(
     [
       item("open-line", "Open in the contract", () => openLine(v), { icon: <IconOpen size={I} /> }),
+      ...(v.line.why ? [item("open-why", "Open its reason", () => openInCode(v.line.why!.file, v.line.why!.line), { icon: <IconOpen size={I} /> })] : []),
       ...v.line.tests.map((t) => item(`test:${t.id}`, `Open test in ${t.file.split("/").pop()}${t.line ? `:${t.line}` : ""}`, () => openInCode(t.file, t.line), { icon: <IconOpen size={I} /> })),
       ...(v.from !== undefined ? [item("show-from", `Show in ${folderName(v.from)}`, () => (pickFolder(v.from!), pickLine(`${v.file}#${v.line.id}`)), { icon: <IconContracts size={I} /> })] : []),
     ],

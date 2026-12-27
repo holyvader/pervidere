@@ -7,9 +7,6 @@ PAY-1 confirmed: the order is confirmed
 PAY-2 free: the order isn't paid, and no other payment for it is running
 PAY-3 amount: the amount equals what is left to pay
   how: what is left is read again when the payment starts, not taken from the page
-  because: two people paying one order from two pages
-    used to charge it twice (SHOP-214)
-  tickets: SHOP-214, #45
 
 ## Ensures
 PAY-8 what is left to pay goes down by exactly the amount charged

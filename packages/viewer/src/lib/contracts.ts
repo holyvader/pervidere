@@ -175,6 +175,20 @@ export async function recordKnown(v: LineView) {
   }
 }
 
+/** Moves the reasons and tickets between contracts' lines to files of their own. */
+export async function moveReasons(files: readonly string[]) {
+  try {
+    for (const file of files) {
+      const info = await post<ContractsInfo>("/reasons", { file });
+      if (rootNow() !== info.root) return;
+      asked++;
+      useContracts.setState({ info, loading: false });
+    }
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+  }
+}
+
 /** Makes a folder's first contract from the starter; the file's path (undefined: it failed, and said why). */
 export async function createContract(dir: string): Promise<string | undefined> {
   try {

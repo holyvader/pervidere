@@ -43,8 +43,8 @@ IDE-39 an import cycle is told once, when a change closes it, between files or b
 IDE-40 a package added is one that its package.json didn't list before
 IDE-41 a limit on imports is about the file that went over it, also when only the files that import it changed
 IDE-42 a public API changed when an export is gone or has another shape, also through a re-export; a new export, a body or a way of writing isn't a change
-IDE-43 what a contract says of how a line works, why and by which ticket reaches every assistant with the line
-  because: Bart (2026-12-27): the contracts are the knowledge base of the business rules, for developers and assistants
+IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, asks why, or its work broke the line
 IDE-44 a ticket or an ID looked up in the contracts finds its own lines, never those of a number it is the start of
 IDE-45 a ticket an assistant writes into a new contract that nothing in the project's history, files or your words names is pointed out before you save
-  because: a made-up reason in a knowledge base is worse than none
+IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
+IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already

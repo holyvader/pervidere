@@ -4,8 +4,8 @@ import type { ContractNote, SectionKind } from "@pervidere/schema/contracts";
 import { type KeyboardEvent, type ReactNode, useMemo } from "react";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
-import { checkAll, pickFolder, pickLine, recordKnown, runLines, searchFor, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
-import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, type LineView, searchContracts } from "../../lib/contractsView.ts";
+import { checkAll, moveReasons, pickFolder, pickLine, recordKnown, runLines, searchFor, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
+import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, folderProblems, type LineView, searchContracts, withReasonsInline } from "../../lib/contractsView.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { useTests } from "../../lib/tests.ts";
 import { TicketText } from "../agent/TicketLink.tsx";
@@ -87,7 +87,7 @@ function SavedContracts() {
         {hit && <Detail v={hit} found />}
       </div>
     );
-  const problems = info!.problems.filter((p) => v.files.some((f) => f.file.file === p.file));
+  const problems = folderProblems(info, v.folder.dir);
   return (
     <div className="pv-ct" data-testid="contracts-workspace">
       <div className="pv-ct__main" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => folderMenu(v))}>
@@ -128,11 +128,26 @@ function SavedContracts() {
             </section>
           )}
         </div>
+        <InlineReasons v={v} />
         <Notes title="Concepts" notes={v.folder.concepts} />
         <Notes title="Skills" notes={v.folder.skills} />
       </div>
       {line && <Detail v={line} />}
     </div>
+  );
+}
+
+/** Reasons between the rules: they could have a file of their own. */
+function InlineReasons({ v }: { v: FolderView }) {
+  const files = withReasonsInline(v);
+  if (!files.length || !canChangeFiles()) return null;
+  return (
+    <p className="pv-ct__hint">
+      Some reasons and tickets stand between the rules.{" "}
+      <button type="button" className="pv-tests__link" data-act="move-reasons" onClick={() => void moveReasons(files)}>
+        Move them to their own file
+      </button>
+    </p>
   );
 }
 
@@ -257,7 +272,9 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
       )}
       {line.because && (
         <Block title={line.section === "assumes" ? "Why it is accepted" : "Why"}>
-          <TicketText text={line.because} />
+          <div className="pv-ct__why">
+            <TicketText text={line.because} />
+          </div>
         </Block>
       )}
       {!!line.tickets?.length && (
@@ -337,6 +354,11 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
         <button type="button" className="pv-tests__btn" data-act="open-line" onClick={() => openLine(v)}>
           <IconOpen size={13} /> Open in the contract
         </button>
+        {line.why && (
+          <button type="button" className="pv-tests__btn" data-act="open-why" onClick={() => openInCode(line.why!.file, line.why!.line)}>
+            <IconOpen size={13} /> Open its reason
+          </button>
+        )}
         {found && (
           <button type="button" className="pv-tests__btn" data-act="show-folder" onClick={() => (pickFolder(v.file.slice(0, Math.max(0, v.file.lastIndexOf(".contracts") - 1))), pickLine(v.key))}>
             Show in its contract

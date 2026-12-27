@@ -57,6 +57,8 @@ export interface ContractLine {
   how?: string;
   /** Why it is so; for an assumption, why it is accepted. */
   because?: string;
+  /** Where the reason and the tickets are, when they have a file of their own (`why/<name>.md`): it goes to an AI only when wanted. */
+  why?: { file: string; line: number };
   /** Where it was decided, as written: `SHOP-214`, `#45`, `acme/shop#45` or a web address. */
   tickets?: string[];
 }
@@ -75,6 +77,8 @@ export interface ParsedContract {
   lines: ContractLine[];
   exempt: { id: string; reason: string; line: number }[];
   problems: Omit<ContractProblem, "file">[];
+  /** The file's lines (from 1) where a line's reason and tickets are written, by its ID. */
+  asides: Record<string, number[]>;
 }
 
 /** `PAY-11`, `PAY-A1`, `APP-WEB-3`: capitals, then a number with at most one letter before it. */
@@ -122,7 +126,7 @@ function settingOf(text: string): Setting | undefined {
 
 /** Reads one contract file. Never throws: what it can't read is in `problems`. */
 export function parseContract(text: string, fallbackTitle = "Contract"): ParsedContract {
-  const out: ParsedContract = { title: "", lines: [], exempt: [], problems: [] };
+  const out: ParsedContract = { title: "", lines: [], exempt: [], problems: [], asides: {} };
   const problem = (line: number, message: string) => out.problems.push({ line, message });
   let section: SectionKind | undefined;
   let heading = "";
@@ -134,7 +138,9 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
   let comment = false;
   let introDone = false;
 
-  const tell = (l: ContractLine, s: Setting | undefined): boolean => {
+  const aside = (l: ContractLine, n: number) => (out.asides[l.id] ??= []).push(n);
+  const tell = (l: ContractLine, s: Setting | undefined, n: number): boolean => {
+    if (s && ("tickets" in s || ("told" in s && s.told === "because"))) aside(l, n);
     if (s && "told" in s) l[(told = s.told)] = s.text;
     else if (s && "tickets" in s) {
       told = undefined;
@@ -212,11 +218,13 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
         at.steps.push(body);
       } else {
         const s = settingOf(body);
-        if (tell(at, s)) {
+        if (tell(at, s, n)) {
           // said
         } else if (s && "error" in s) problem(n, s.error);
-        else if (told) at[told] += ` ${body}`;
-        else if (at.steps.length) at.steps[at.steps.length - 1] += ` ${body}`;
+        else if (told) {
+          at[told] += ` ${body}`;
+          if (told === "because") aside(at, n);
+        } else if (at.steps.length) at.steps[at.steps.length - 1] += ` ${body}`;
         else at.text = `${at.text} ${body}`.trim();
       }
       at.endLine = n;
@@ -241,10 +249,12 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
     }
     at.endLine = n;
     const s = settingOf(body);
-    if (tell(at, s)) return;
+    if (tell(at, s, n)) return;
     if (!s) {
-      if (told) at[told] += ` ${body}`;
-      else at.text = `${at.text} ${body}`.trim();
+      if (told) {
+        at[told] += ` ${body}`;
+        if (told === "because") aside(at, n);
+      } else at.text = `${at.text} ${body}`.trim();
       return;
     }
     told = undefined;
@@ -255,6 +265,96 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
   });
   out.title ||= fallbackTitle;
   return out;
+}
+
+// ── reasons in a file of their own ──────────────────────────────────────────────────────────────
+
+export const WHY_DIR = "why";
+/** The file a contract's reasons are kept in: `src/pay/.contracts/a.md` → `src/pay/.contracts/why/a.md`. */
+export const whyFileOf = (file: string) => file.replace(/([^/]+)$/, `${WHY_DIR}/$1`);
+
+export interface Reason {
+  id: string;
+  /** What the line said when the reason was written; none: not compared. */
+  text?: string;
+  because?: string;
+  tickets?: string[];
+  line: number;
+}
+
+/** Reads a file of reasons: `## PAY-3 what the line says`, then why, in as many words as it takes, and `tickets:`. */
+export function parseReasons(text: string): { reasons: Reason[]; problems: Omit<ContractProblem, "file">[] } {
+  const reasons: Reason[] = [];
+  const problems: Omit<ContractProblem, "file">[] = [];
+  let at: Reason | undefined;
+  let gap = false;
+  text
+    .replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ""))
+    .split(/\r?\n/)
+    .forEach((raw, i) => {
+      const h = /^(#{1,2})\s+(.*?)\s*#*$/.exec(raw);
+      if (h) {
+        at = undefined;
+        gap = false;
+        if (h[1] === "#") return;
+        const m = LINE.exec(h[2]!);
+        if (!m) return void problems.push({ line: i + 1, message: `“${h[2]}” doesn't say whose reason it is. Start it with the line's ID, such as “## PAY-3 …”` });
+        reasons.push((at = { id: m[1]!, ...(m[2] ? { text: m[2] } : {}), line: i + 1 }));
+        return;
+      }
+      const body = raw.trim();
+      if (!at) return;
+      if (!body) return void (gap = true);
+      const s = /^tickets?:/.test(body) ? settingOf(body) : undefined;
+      if (s && "error" in s) return void problems.push({ line: i + 1, message: s.error });
+      if (s && "tickets" in s) return void (at.tickets = [...new Set([...(at.tickets ?? []), ...s.tickets])]);
+      const own = body.replace(/^because:\s+/, "");
+      // a paragraph's lines are one; a list's stay apart
+      at.because = at.because === undefined ? own : `${at.because}${gap ? "\n\n" : /^(?:[-*]|\d+\.)\s/.test(own) ? "\n" : " "}${own}`;
+      gap = false;
+    });
+  return { reasons, problems };
+}
+
+const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+/** Gives a folder's lines the reasons written beside them. Said: one whose line is gone, and one whose line says something else now. */
+export function joinReasons(lines: readonly ContractLine[], files: readonly { file: string; text: string }[]): ContractProblem[] {
+  const problems: ContractProblem[] = [];
+  const by = new Map(lines.map((l) => [l.id, l]));
+  for (const { file, text } of files) {
+    const read = parseReasons(text);
+    problems.push(...read.problems.map((p) => ({ ...p, file })));
+    for (const r of read.reasons) {
+      const l = by.get(r.id);
+      const say = (message: string) => problems.push({ file, line: r.line, message });
+      if (!l) say(`${r.id} isn't a line of this folder's contracts any more. Is its reason still needed?`);
+      else if (l.why) say(`${r.id} has its reason in ${l.why.file}, line ${l.why.line} already`);
+      else {
+        if (r.text && !same(r.text, l.text) && !(l.name && same(r.text, `${l.name}: ${l.text}`))) say(`${r.id} says something else now. See whether this reason still holds, then write here what the line says`);
+        if (!r.because && !r.tickets) say(`${r.id} has no reason and no ticket here yet`);
+        l.why = { file, line: r.line };
+        if (r.because) l.because = l.because ? `${l.because}\n\n${r.because}` : r.because;
+        if (r.tickets) l.tickets = [...new Set([...(l.tickets ?? []), ...r.tickets])];
+      }
+    }
+  }
+  return problems;
+}
+
+/** Whether a line's reason or tickets stand under it in the contract, and could have a file of their own. What an assumption rests on stays with it. */
+export const reasonInline = (l: ContractLine) => l.section !== "assumes" && !l.why && !!(l.because || l.tickets?.length);
+
+/** Moves the reasons and tickets under a contract's lines into its file of reasons (`why`: that file now). Undefined: nothing to move. */
+export function splitReasons(contract: string, why: string | undefined): { contract: string; why: string } | undefined {
+  const eol = contract.includes("\r\n") ? "\r\n" : "\n";
+  const c = parseContract(contract);
+  const taken = new Set(why === undefined ? [] : parseReasons(why).reasons.map((r) => r.id));
+  const moved = c.lines.filter((l, i) => reasonInline(l) && !taken.has(l.id) && c.lines.findIndex((x) => x.id === l.id) === i && c.lines.findLastIndex((x) => x.id === l.id) === i);
+  if (!moved.length) return undefined;
+  const drop = new Set(moved.flatMap((l) => c.asides[l.id] ?? []));
+  const parts = moved.map((l) => [`## ${l.id} ${l.text}`, ...(l.because ? [l.because] : []), ...(l.tickets?.length ? [`tickets: ${l.tickets.join(", ")}`] : [])].join(eol));
+  const head = why?.trimEnd() || `# Why: ${c.title || "contract"}`;
+  return { contract: contract.split(/\r?\n/).filter((_, i) => !drop.has(i + 1)).join(eol), why: `${[head, ...parts].join(eol + eol)}${eol}` };
 }
 
 /** The IDs a test's title starts with: `PAY-2 PAY-11 a second click…` → both. */
@@ -516,7 +616,13 @@ export function contractFolderOf(folders: readonly ContractFolder[], path: strin
 const TITLE: Record<Exclude<SectionKind, "exempt" | "scenario">, string> = { requires: "Requires (must be true first)", ensures: "Ensures (is true afterwards)", always: "Always (is true at every moment)", assumes: "Assumes (taken on trust)", rules: "Rules (how the code is built)" };
 /** How a line works, why, and its tickets, in words; the same in the app, a copy and what an AI reads. */
 export const toldText = (l: ContractLine): string[] => [...(l.how ? [`How: ${l.how}`] : []), ...(l.because ? [`Because ${l.because}`] : []), ...(l.tickets?.length ? [`Tickets: ${l.tickets.join(", ")}`] : [])];
-const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}`, ...[...(l.checks ?? []).map(checkText), ...toldText(l)].map((x) => `  ${x}`)].join("\n");
+/** Whether a line has a reason or tickets that an AI is only told of (`[why]`): it gets them when they matter (`reasonText`). */
+export const reasonApart = (l: ContractLine) => !!l.why || reasonInline(l);
+const mark = (l: ContractLine) => (reasonApart(l) ? " [why]" : "");
+const underLine = (l: ContractLine) => toldText(reasonApart(l) ? { ...l, because: undefined, tickets: undefined } : l);
+const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}${mark(l)}`, ...[...(l.checks ?? []).map(checkText), ...underLine(l)].map((x) => `  ${x}`)].join("\n");
+/** A line's reason and tickets, for an AI that needs them. */
+export const reasonText = (l: ContractLine) => [`${l.id} ${l.text}`, ...toldText({ ...l, how: undefined }).flatMap((x) => x.split("\n")).filter(Boolean).map((x) => `  ${x}`)].join("\n");
 
 /** A folder's contract as an AI reads it, any AI: its lines, the rules from above that hold here, where its concepts and skills are. */
 export function contractText(folders: readonly ContractFolder[], dir: string): { text: string; lines: number } {
@@ -533,13 +639,15 @@ export function contractText(folders: readonly ContractFolder[], dir: string): {
       lines += of.length;
     }
     for (const s of file.lines.filter((l) => l.section === "scenario")) {
-      out.push(`Scenario ${s.id} ${s.text}`, ...[...(s.steps ?? []), ...toldText(s)].map((x) => `  ${x}`));
+      out.push(`Scenario ${s.id} ${s.text}${mark(s)}`, ...[...(s.steps ?? []), ...underLine(s)].map((x) => `  ${x}`));
       lines++;
     }
   }
   const above = inheritedLines(folders, dir).filter((i) => !i.exempt);
   if (above.length) out.push("## Rules from the folders above, they hold here too", ...above.map((i) => lineText(i.line)));
   lines += above.length;
+  const whys = [...new Set([...f.files.flatMap((c) => c.lines.map((line) => ({ line, file: c.file }))), ...above].filter((x) => reasonApart(x.line)).map((x) => x.line.why?.file ?? x.file))];
+  if (whys.length) out.push(`A line marked [why] has its reason and tickets in ${whys.join(", ")}. Read them there before you change what the line is about, however odd it looks.`);
   const notes = [...f.concepts.map((n) => `concept “${n.name}”: ${n.file}`), ...f.skills.map((n) => `skill “${n.name}”: ${n.file}`)];
   if (notes.length) out.push("## Read these when they help", ...notes.map((n) => `- ${n}`));
   return { text: out.join("\n"), lines };

@@ -1,5 +1,5 @@
 import { remoteParts, type ChatRemote } from "./chatLinks.ts";
-import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, reasonInline, type ProofResults, type ProofState, resultsByFile, STATE_WORD, toldText, whyFileOf } from "@pervidere/schema/contracts";
 
 /*
  * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
@@ -44,6 +44,11 @@ export const TONE: Record<ProofState, "held" | "broken" | "open" | "trusted" | "
   tested: "held",
   checked: "held",
 };
+
+/** What there is to look at in a folder's contracts and their reasons. */
+export const folderProblems = (info: Pick<ContractsInfo, "problems"> | undefined, dir: string) => info?.problems.filter((p) => p.file.startsWith(`${dir ? `${dir}/` : ""}.contracts/`)) ?? [];
+/** The folder's contracts that have reasons or tickets between their lines, which could have a file of their own. */
+export const withReasonsInline = (v: FolderView) => v.files.filter((f) => f.lines.some((l) => reasonInline(l.line))).map((f) => f.file.file);
 
 export const folderName = (dir: string) => dir || "Whole project";
 
@@ -194,10 +199,11 @@ export function searchContracts(views: readonly FolderView[], query: string): Fo
 /** Asks an AI, any of them, to find out why a line is so and write it under it. */
 export const askWhyText = ({ line, file }: LineView): string =>
   [
-    `Please find out why this is so and write it down under the line, in ${file}, line ${line.line}.`,
+    `Please find out why this is so and write it down in ${whyFileOf(file)} (make it when it isn't there).`,
     `${line.id} ${line.text}`,
     ...(line.steps ?? []),
-    "Look in the git history of the code that does it (commit messages, the tickets and pull requests they name), in comments and in the docs. Add, indented under the line, only what you can point to: `how:` when the line doesn't tell how it works, `because:` with the reason, `tickets:` with the numbers. Leave the line itself as it is. If you find no reason, say so and write nothing.",
+    `(The contract: ${file}, line ${line.line})`,
+    `Look in the git history of the code that does it (commit messages, the tickets and pull requests they name), in comments and in the docs. Write only what you can point to, like this: a heading "## ${line.id} ${line.text}", the reason under it, then a line "tickets: …" with the numbers. Leave the contract as it is. If you find no reason, say so and write nothing.`,
   ].join("\n");
 
 /** What the AI gets when asked to prove or fix a line: business words first. */
@@ -208,7 +214,7 @@ export function askText(v: LineView): string {
   if (proof.state === "broken") {
     const bad = proof.tests.filter((t) => t.state === "failed").map((t) => `Test ${t.test.file}${t.failedLine ? `:${t.failedLine}` : ""} fails${t.message ? `: ${t.message}` : ""}`);
     const imports = proof.violations.filter((x) => !x.known).map((x) => `${x.from}:${x.line} imports ${x.to}`);
-    return ["This is broken. Please fix the code, not the contract or its test.", ...said, ...(line.checks ?? []).map(checkText), ...bad, ...imports, where].join("\n");
+    return ["This is broken. Please fix the code, not the contract or its test.", ...said, ...(line.checks ?? []).map(checkText), ...toldText(line), ...bad, ...imports, where].join("\n");
   }
   return [`Please write a test for this. Start the test's name with ${line.id}.`, ...said, where].join("\n");
 }

@@ -107,8 +107,15 @@ try {
   await row("PAY-3").click();
   const detail = page.locator(".pv-ct__detail");
   const told = await detail.innerText();
-  check(told.includes("How it works") && told.includes("two people paying one order from two pages used to charge it twice") && told.includes("SHOP-214"), "a line says how it works, why, and its tickets");
+  check(told.includes("How it works") && told.includes("used to charge it twice") && told.includes("We thought of locking") && told.includes("SHOP-214"), "a line says how it works, why, and its tickets");
   await shot("01b-why");
+  await row("PAY-3").click({ button: "right" });
+  check(has(await labels(), "Open its reason"), "right-click on a line with a reason leads to it");
+  const back = await change("src/payments/.contracts/processing.md", "PAY-1 confirmed: the order is confirmed", "PAY-1 confirmed: the order is confirmed\n  because: drafts were paid");
+  await page.locator('[data-act="move-reasons"]').click();
+  await page.locator('[data-act="move-reasons"]').waitFor({ state: "detached" });
+  check(!readFileSync(join(proj, "src/payments/.contracts/processing.md"), "utf8").includes("drafts were") && readFileSync(join(proj, "src/payments/.contracts/why/processing.md"), "utf8").includes("## PAY-1 the order is confirmed\ndrafts were paid"), "a reason between the rules moves to their own file");
+  back();
   await detail.locator(".pv-ct__tickets [data-menu]").first().click({ button: "right" });
   check(has(await labels(), "Show its contract lines", "Copy number"), "right-click on a ticket");
   const search = page.getByRole("textbox", { name: "Search the contracts" });

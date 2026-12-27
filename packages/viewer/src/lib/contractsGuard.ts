@@ -180,7 +180,7 @@ async function start(t: GuardTurn): Promise<TurnGuard | undefined> {
   const { cwd, before, held } = b;
   const { folders } = before.info;
   const dirs = foldersFor(folders, t.text, pathsNow(t));
-  const brief = briefing(folders, dirs, (t.session && briefed.get(t.session)) || new Map());
+  const brief = briefing(folders, dirs, (t.session && briefed.get(t.session)) || new Map(), t.text);
   const wanted = idsIn(t.text);
   let round = 0;
   let stamp = before.stamp;
@@ -205,7 +205,7 @@ async function start(t: GuardTurn): Promise<TurnGuard | undefined> {
     return sent ? sendBackText(found.broken, checksOf(now)) : undefined;
   };
   return {
-    ...(brief ? { add: brief.text, ...(brief.sent.lines ? { sent: brief.sent } : {}) } : {}),
+    ...(brief ? { add: brief.text, ...(brief.sent.lines || brief.sent.reasons ? { sent: brief.sent } : {}) } : {}),
     delivered: (session) => brief && session && void briefed.set(session, brief.now),
     check: async () => {
       try {

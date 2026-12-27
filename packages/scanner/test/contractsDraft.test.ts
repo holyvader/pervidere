@@ -178,3 +178,12 @@ test("IDE-45 a ticket that the history, the files and your words don't name goes
   expect(made.asked[1]!.prompt).toContain("UI-1 names SHOP-3");
   expect(made.d.problems.map((x) => x.message)).toEqual([expect.stringContaining("UI-1 names SHOP-3")]);
 });
+
+test("IDE-47 saved, a draft's reasons get their own file, unless one is there", async () => {
+  const p = shop();
+  const text = file("src/ui/.contracts/screens.md", "# Screens\n\n## Always\nUI-1 a price is never below zero\n  because: a refund showed -5\n  tickets: SHOP-214");
+  const { d } = await draft(p, [text]);
+  await draftRequest("/draft/save", "POST", p, { id: d.id, files: ["src/ui/.contracts/screens.md"] });
+  expect(readFileSync(join(p, "src/ui/.contracts/screens.md"), "utf8")).toBe("# Screens\n\n## Always\nUI-1 a price is never below zero\n");
+  expect(readFileSync(join(p, "src/ui/.contracts/why/screens.md"), "utf8")).toBe("# Why: Screens\n\n## UI-1 a price is never below zero\na refund showed -5\ntickets: SHOP-214\n");
+});

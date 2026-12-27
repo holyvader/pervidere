@@ -56,8 +56,8 @@ const git = (root: string, ...args: string[]) => execFileSync("git", args, { cwd
 export function sinceBase(root: string, base: string): { texts: ContractTexts; changed: string[] } {
   const from = git(root, "merge-base", "--end-of-options", base, "HEAD").trim();
   const files = git(root, "ls-tree", "-r", "-z", "--name-only", from, "--", ".").split("\0");
-  // as contracts.ts reads them: the .md files of a .contracts folder itself, not its concepts and skills
-  const texts = Object.fromEntries(files.filter((f) => /(^|\/)\.contracts\/[^/]+\.md$/.test(f)).map((f) => [f, git(root, "show", `${from}:./${f}`)]));
+  // as contracts.ts reads them: the .md files of a .contracts folder itself, and their reasons, not its concepts and skills
+  const texts = Object.fromEntries(files.filter((f) => /(^|\/)\.contracts\/(?:why\/)?[^/]+\.md$/.test(f)).map((f) => [f, git(root, "show", `${from}:./${f}`)]));
   return { texts, changed: git(root, "diff", "--relative", "--name-only", "-z", from, "--", ".").split("\0").filter(Boolean) };
 }
 

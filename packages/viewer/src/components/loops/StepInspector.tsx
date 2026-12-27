@@ -8,7 +8,7 @@ import { agentOptions, type FormState, formOf, skillOptions, useLibrary } from "
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
-import { isArchitecture, isFileKind } from "../../lib/flowFiles.ts";
+import { isAboutRules, isFileKind } from "../../lib/flowFiles.ts";
 import { flowId, type FlowPlace, LIMIT_DEFAULT, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
 import { capital, DAYS, nextRuns, SCHEDULE_HOURS, timeWords } from "../../lib/flowSchedule.ts";
 import { PLACES } from "../../lib/flowRunView.ts";
@@ -81,7 +81,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
         {node.kind === "contracts" && <ContractsStep />}
         {node.kind === "action" && <ActionStep kind={node.do} />}
-        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isArchitecture(node.on) ? <ArchitectureStep id={node.id} on={node.on as FlowFileEventKind} files={node.files} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
+        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isAboutRules(node.on) ? <ArchitectureStep id={node.id} on={node.on as FlowFileEventKind} files={node.files} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
         {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>}

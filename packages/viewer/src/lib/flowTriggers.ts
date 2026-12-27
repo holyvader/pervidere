@@ -196,6 +196,35 @@ export function lookAtClock(now = new Date()) {
   void drain();
 }
 
+/**
+ * What a run is told: its event, with the others that wait for the same step after another start (one piece of
+ * work that closed a circle and added a package is one run). Undefined: nothing of it is so any more, since the
+ * chat may have had it put right (its own check of the contracts).
+ */
+async function toldNow(at: string, id: string, first: FlowEvent, g: LoopGraph): Promise<FlowEvent | undefined> {
+  if (!first.hit) return first;
+  const goes = (e: FlowEvent) => g.edges.find((x) => x.from === e.node)?.to;
+  const waiting = pending.get(id) ?? [];
+  const with_ = waiting.filter((e) => e.hit && !!e.dirty === !!first.dirty && goes(e) !== undefined && goes(e) === goes(first));
+  if (with_.length) {
+    const rest = waiting.filter((e) => !with_.includes(e));
+    if (rest.length) pending.set(id, rest);
+    else pending.delete(id);
+    told();
+  }
+  const now: FlowEvent[] = [];
+  for (const e of [first, ...with_]) {
+    if (!e.dirty) {
+      now.push(e);
+      continue;
+    }
+    const hit = await stillFiles(at, e.hit!).catch(() => e.hit);
+    if (hit) now.push(filesEvent(e.node!, hit));
+  }
+  const [a, ...more] = now;
+  return a && more.length ? { ...a, title: `${a.title}, and ${more.length} more`, text: now.map((e) => e.text).join("\n\n") } : a;
+}
+
 /** Runs what waits, one flow at a time. */
 async function drain() {
   if (draining) return;
@@ -212,13 +241,6 @@ async function drain() {
       if (later.length) pending.set(id, later);
       else pending.delete(id);
       told();
-      let event: FlowEvent = first;
-      if (first.dirty && first.hit) {
-        // the chat may have had it put right since (its own check of the contracts)
-        const hit = await stillFiles(at, first.hit).catch(() => first.hit);
-        if (!hit) continue;
-        event = filesEvent(first.node!, hit);
-      }
       // as the file is now, and only as it was turned on
       await useLoopFiles.getState().load(at, true);
       const l = flowsOn().find((x) => flowId(at, x.scope, x.name) === id);
@@ -229,6 +251,8 @@ async function drain() {
         useExplorer.getState().notify(`The flow ${l.name} changed since you turned it on, so it didn't run. Look at it and turn it on again.`);
         continue;
       }
+      const event = await toldNow(at, id, first, l.graph);
+      if (!event || root !== at) continue;
       useExplorer.getState().notify(`${event.title}: the flow ${l.name} started`);
       // turned on before there was a choice: in the project's folder, as it was then
       await startRun(at, l.graph, scope, useFlowRuns.getState().place[id] ?? "project", event);

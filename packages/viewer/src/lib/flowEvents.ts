@@ -31,6 +31,8 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   fileOver: { label: "File over a limit", when: "When a file gets too big", waiting: "waiting for a file to get too big…", about: "A file went over the limit you set here. It counts once, and again only after it was back within the limit." },
   importForbidden: { label: "Forbidden import", when: "When a forbidden import appears", waiting: "waiting for a forbidden import…", about: "Code got an import that an import rule in your contracts forbids. The rules count as they were before the change, and an import that was there already doesn't." },
   ruleLoosened: { label: "Rule loosened", when: "When an import rule is loosened", waiting: "waiting for a loosened rule…", about: "An import rule in your contracts is gone, covers less than before, or got an exception. It catches a change of the rule made instead of a change of the code." },
+  importCycle: { label: "Import cycle", when: "When imports go in a circle", waiting: "waiting for an import cycle…", about: "A change made files, or folders, import each other in a circle. Circles that were there before don't count, nor do imports of types only." },
+  packageAdded: { label: "Package added", when: "When a package is added", waiting: "waiting for a new package…", about: "A package.json got a dependency it didn't list. The project's own packages (workspace:) don't count." },
   schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
@@ -38,7 +40,7 @@ export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 export const EVENT_GROUPS: FlowEventKind[][] = [
   ["schedule"],
   ["folderAdded", "fileAdded", "fileChanged", "fileOver"],
-  ["importForbidden", "ruleLoosened"],
+  ["importForbidden", "ruleLoosened", "importCycle", "packageAdded"],
   ["commit", "push", "merged", "mainMoved"],
   ["request", "ciFailed", "feedback", "reviewAsked"],
   ["testsFailed", "contractBroken", "appError", "ticket"],

@@ -1398,12 +1398,15 @@ export interface HostRequestRow extends GitRequest {
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
 export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule" | FlowFileEventKind;
 /** What happened to files: they only start a flow, and each has settings (`files`). */
-export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver" | "importForbidden" | "ruleLoosened";
+export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver" | "importForbidden" | "ruleLoosened" | "importCycle" | "packageAdded";
 /** Those about the project's structure: a flow's file holds them from version 10. */
-export const ARCHITECTURE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened"];
+export const ARCHITECTURE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened", "importCycle", "packageAdded"];
+/** Those about the import rules in the contracts: `rules` chooses some. */
+export const RULE_KINDS: readonly FlowFileEventKind[] = ["importForbidden", "ruleLoosened"];
 export const FILE_EVENT_KINDS: readonly FlowFileEventKind[] = ["folderAdded", "fileAdded", "fileChanged", "fileOver", ...ARCHITECTURE_KINDS];
-/** What is counted in a file: its lines, its functions and methods, the methods of one class, the lines of one function. */
-export type FlowMeasure = "lines" | "functions" | "methods" | "functionLines";
+/** What is counted in a file: its lines, its functions and methods, the methods of one class, the lines of one function, the project's files it imports, those that import it. */
+export type FlowMeasure = "lines" | "functions" | "methods" | "functionLines" | "imports" | "importedBy";
+export const FLOW_MEASURES: readonly FlowMeasure[] = ["lines", "functions", "methods", "functionLines", "imports", "importedBy"];
 /** A file event's settings. It is never told of a change you made by hand: an assistant's finished work, or what a commit or a push holds. */
 export interface FlowFiles {
   /** Which files, or folders for "folderAdded": a path from the project's folder; `*` a name, `**` any depth. */
@@ -1417,6 +1420,10 @@ export interface FlowFiles {
   limit?: number;
   /** "importForbidden", "ruleLoosened": only these import rules, by their IDs in the contracts; absent: every one. */
   rules?: string[];
+  /** "importCycle": folders that import each other in a circle, instead of files. */
+  folders?: true;
+  /** "packageAdded": devDependencies too. */
+  dev?: true;
 }
 export interface FlowFileRule extends FlowFiles {
   on: FlowFileEventKind;
@@ -1430,9 +1437,11 @@ export function flowFilesProblem(on: FlowFileEventKind, f: Partial<FlowFiles> | 
   if (f!.after !== "turn" && f!.after !== "commit" && f!.after !== "push") return "Say when to look: after an assistant's work, at a commit or at a push.";
   if (f!.rules !== undefined && (!Array.isArray(f!.rules) || !f!.rules.length || f!.rules.length > 50 || !f!.rules.every((r) => typeof r === "string" && /^[A-Z][A-Z0-9-]{0,60}$/.test(r)))) return "Choose at least one rule, or every rule.";
   if (on !== "fileOver") return undefined;
-  if (!["lines", "functions", "methods", "functionLines"].includes(f!.measure as string)) return "Say what to count.";
+  if (!FLOW_MEASURES.includes(f!.measure as FlowMeasure)) return "Say what to count.";
   return Number.isInteger(f!.limit) && f!.limit! >= 1 && f!.limit! <= 100_000 ? undefined : "The limit is a whole number from 1 to 100000.";
 }
+/** An event about the architecture, or a limit on imports: a flow's file holds them from version 10. */
+export const needsVersion10 = (n: LoopNode): boolean => n.kind === "event" && (ARCHITECTURE_KINDS.includes(n.on as FlowFileEventKind) || n.files?.measure === "imports" || n.files?.measure === "importedBy");
 /** Events that only start a flow: nothing leads to them. */
 export const onlyStarts = (on: FlowEventKind): boolean => on === "schedule" || (FILE_EVENT_KINDS as readonly string[]).includes(on);
 /** What a rule found. Folders end with no slash; `name`: the class or function that is over. */
@@ -1457,6 +1466,8 @@ export interface FlowFileFound {
   source?: string;
   /** What changed, in words. */
   note?: string;
+  /** A circle of imports, from this file or folder back to it. */
+  cycle?: string[];
 }
 /** POST /api/agent/flow-files/preview: what a rule's place holds now. */
 export interface FlowFilesPreview {
@@ -1467,6 +1478,10 @@ export interface FlowFilesPreview {
   over?: { file: string; now: number; name?: string }[];
   /** The import rules there are, with how many imports break each now. */
   rules?: { id: string; text: string; file: string; broken: number; unchecked?: string }[];
+  /** "importCycle": the circles there are already, the shortest first. */
+  cycles?: string[][];
+  /** "packageAdded": how many packages each package.json lists. */
+  packages?: { file: string; count: number }[];
 }
 /** When a schedule starts a flow, in this computer's time. `missed`: what happens when the app was closed then (absent: one run when it opens). */
 export type FlowSchedule = ({ every: "hours"; hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 } | { every: "day"; at: string } | { every: "weekdays"; at: string } | { every: "week"; /** 0 = Sunday. */ day: number; at: string }) & { missed?: "skip" };

@@ -1,4 +1,4 @@
-import { IconAgent, IconUnavailable, IconBranch, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEdit, IconEnd, IconError, IconIssues, IconMerge, IconNewFile, IconNewFolder, IconParallel, IconPullRequest, IconPush, IconRuler, IconSchedule, IconScripts, IconTests, IconTicket, IconUnlock, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconUnavailable, IconBranch, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEdit, IconEnd, IconError, IconExternal, IconIssues, IconMerge, IconNewFile, IconNewFolder, IconParallel, IconPullRequest, IconPush, IconRepeat, IconRuler, IconSchedule, IconScripts, IconTests, IconTicket, IconUnlock, IconWarning } from "@pervidere/design-system/icons";
 import type { LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
@@ -9,7 +9,7 @@ import { isFixed, secondLine } from "../../lib/loopGraph.ts";
 export type StepFlowNode = Node<{ step: LoopNode; model?: string; missing?: boolean; problem?: string; start: boolean; layout: "LR" | "TB"; /** A parallel step: no handles, one access word (D5). */ branch?: boolean; /** Waiting for Keep or Undo. */ change?: StepChange }, "step">;
 
 const ICONS = { agent: IconAgent, script: IconScripts, human: IconCheckpoint, end: IconEnd, parallel: IconParallel, contracts: IconContracts };
-const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge, ciFailed: IconWarning, feedback: IconComment, reviewAsked: IconIssues, mainMoved: IconBranch, testsFailed: IconTests, contractBroken: IconContracts, appError: IconError, ticket: IconTicket, schedule: IconSchedule, folderAdded: IconNewFolder, fileAdded: IconNewFile, fileChanged: IconEdit, fileOver: IconRuler, importForbidden: IconUnavailable, ruleLoosened: IconUnlock };
+const EVENT_ICONS = { commit: IconCommit, push: IconPush, request: IconPullRequest, merged: IconMerge, ciFailed: IconWarning, feedback: IconComment, reviewAsked: IconIssues, mainMoved: IconBranch, testsFailed: IconTests, contractBroken: IconContracts, appError: IconError, ticket: IconTicket, schedule: IconSchedule, folderAdded: IconNewFolder, fileAdded: IconNewFile, fileChanged: IconEdit, fileOver: IconRuler, importForbidden: IconUnavailable, ruleLoosened: IconUnlock, importCycle: IconRepeat, packageAdded: IconExternal };
 
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch, change } = data;

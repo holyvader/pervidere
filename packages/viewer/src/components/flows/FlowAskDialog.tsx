@@ -1,9 +1,10 @@
 import { Button, Flex, Modal, Text } from "@pervidere/design-system";
-import type { LoopGraph } from "@pervidere/schema";
+import { flowStarts, type LoopGraph } from "@pervidere/schema";
 import { useState } from "react";
 import { engineOf } from "../../lib/agent.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { flowId, type FlowPlace, runNow, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
+import { PUBLISHES, publishesWork } from "../../lib/flowFiles.ts";
 import { PLACES, startsWords } from "../../lib/flowRunView.ts";
 import { timeWords } from "../../lib/flowSchedule.ts";
 import { nextOf, turnFlowOn } from "../../lib/flowTriggers.ts";
@@ -38,7 +39,10 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
   const id = flowId(root, scope, graph.name);
   // a run has a conversation of its own: it starts with the assistant picked last
   const ai = nameOf(useAssistants((s) => engineOf({}, s)));
-  const [place, pick] = useState<FlowPlace | undefined>(() => useFlowRuns.getState().place[id]);
+  const [picked, pick] = useState<FlowPlace | undefined>(() => useFlowRuns.getState().place[id]);
+  // a copy that begins with your uncommitted work must not be pushed
+  const noCopy = !!on && publishesWork(graph, flowStarts(graph));
+  const place = noCopy && picked === "copy" ? undefined : picked;
   const close = () => useFlowRuns.setState({ asking: undefined });
   const go = async () => {
     if (!place) return;
@@ -83,23 +87,23 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
             </div>
           ))}
         </dl>
-        <PlaceChoice value={place} onChange={pick} />
+        <PlaceChoice value={place} onChange={pick} noCopy={noCopy} />
         <p className="pv-fl__quiet">{ai}'s edits are accepted without asking.{on ? " It turns off after 3 failed runs in a row, or when its file changes outside the app." : ""}</p>
       </div>
     </Modal>
   );
 }
 
-export function PlaceChoice({ value, onChange }: { value: FlowPlace | undefined; onChange: (p: FlowPlace) => void }) {
+export function PlaceChoice({ value, onChange, noCopy }: { value: FlowPlace | undefined; onChange: (p: FlowPlace) => void; noCopy?: boolean }) {
   return (
     <fieldset className="pv-fl-place">
       <legend>Where should it work?</legend>
       {PLACES.map((p) => (
         <label key={p.value} data-picked={value === p.value || undefined}>
-          <input type="radio" name="flow-place" checked={value === p.value} onChange={() => onChange(p.value)} />
+          <input type="radio" name="flow-place" checked={value === p.value} disabled={noCopy && p.value === "copy"} onChange={() => onChange(p.value)} />
           <span>
             <b>{p.label}</b>
-            <span>{p.text}</span>
+            <span>{noCopy && p.value === "copy" ? PUBLISHES : p.text}</span>
           </span>
         </label>
       ))}

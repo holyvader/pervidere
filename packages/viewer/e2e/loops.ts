@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` (or `flows`, `draw`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `flows`, `draw`, `files`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -213,7 +213,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -600,10 +600,100 @@ async function flowsPart() {
   check(!(await side.isVisible()), "RUN the Flows item again leaves the view");
 }
 
+/** Events about files: set up with what is there now, started by an assistant's work and by a commit, never by a save of yours. */
+async function filesPart() {
+  const runsNow = () => L<any[]>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir] ?? []");
+  const side = page.locator(".pv-fl-side");
+  const ranBy = async (flow: string, n: number) => {
+    for (let i = 0; i < 100; i++) {
+      const r = (await runsNow()).filter((x) => x.flow === flow && x.state !== "running");
+      if (r.length >= n) return r;
+      await page.waitForTimeout(200);
+    }
+    return (await runsNow()).filter((x) => x.flow === flow);
+  };
+  const turnOn = async (name: string, copy: boolean) => {
+    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+    const row = side.getByRole("listitem", { name, exact: true });
+    await row.locator("label, [data-part=control]").last().click();
+    const on = page.getByRole("dialog", { name: `Let ${name} run by itself?` });
+    await on.getByRole("radio", { name: copy ? /^Its own copy/ : /^The project folder/ }).check();
+    await shot(`files-turn-on-${name}`);
+    await on.getByRole("button", { name: "Turn on", exact: true }).click();
+    await on.waitFor({ state: "hidden" });
+    return row.innerText();
+  };
+  mkdirSync(join(proj, "src/big"), { recursive: true });
+  writeFileSync(join(proj, "src/big/full.ts"), "// x\n".repeat(9));
+  writeFileSync(join(proj, "src/big/over.ts"), "// x\n".repeat(20));
+  git("add", "-A");
+  git("commit", "-qm", "sizes");
+  await openPanel();
+  await newLoop("too-big");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await inspector().getByRole("textbox", { name: "Instructions" }).fill("[[echo]] Split it.").catch(async () => void (await inspector().locator("textarea").first().fill("[[echo]] Split it.")));
+  await dialog().getByRole("button", { name: "When…" }).click();
+  await page.getByRole("menuitem", { name: "When a file gets too big" }).click();
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  await inspector().getByLabel("Which files", { exact: true }).last().fill("src/big/*.ts");
+  await inspector().getByLabel("At most", { exact: true }).last().fill("10");
+  const now = inspector().locator("[data-files-now]");
+  await now.getByText("1 over the limit").waitFor({ timeout: 8000 }).catch(() => {});
+  check(/2 files there now, 1 over the limit[\s\S]*src\/big\/over\.ts: 20/.test(await now.innerText()), `FILES what is there now, as you type (${(await now.innerText()).replace(/\n/g, " · ")})`);
+  await page.waitForTimeout(400);
+  await shot("files-editor");
+  await dialog().locator('.pv-loop-step[data-kind="event"]').click({ button: "right" });
+  await page.locator('[role="dialog"] [role="menu"]').waitFor();
+  const menu = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!).join(", ");
+  check(menu.startsWith("Edit, ") && menu.includes("Copy name") && menu.endsWith("Remove step"), `FILES right-click on its card (${menu})`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await saveDialog();
+  await closeDialog();
+  const saved = JSON.parse(readFileSync(loopFile("too-big"), "utf8"));
+  check(saved.version === 9 && saved.nodes.some((n: any) => n.files?.where === "src/big/*.ts" && n.files.limit === 10 && n.files.after === "turn"), "FILES saved with its settings, as version 9");
+  await turnOn("too-big", true);
+  // by hand, in the app: nothing
+  await api("code/save", { path: proj, file: "src/big/full.ts", text: "// x\n".repeat(30) });
+  writeFileSync(join(proj, "src/big/hand.ts"), "// x\n".repeat(30));
+  await page.waitForTimeout(5000);
+  check((await runsNow()).every((r) => r.flow !== "too-big"), "FILES files made too big by hand start nothing");
+  git("checkout", "-q", "--", "src/big/full.ts");
+  // an assistant goes over the limit: once it has finished, once
+  await L("L.agent.getState().showLibrary(false)");
+  await type("[[write src/big/full.ts]] [[write src/big/full.ts]] [[write src/big/over.ts]]");
+  const first = await ranBy("too-big", 1);
+  check(first.length === 1 && first[0].state === "passed" && first[0].why === "File over its limit: src/big/full.ts" && first[0].where === "copy", `FILES an assistant's work started it, about the one file that went over (${JSON.stringify(first.map((r) => [r.why, r.state, r.detail]))})`);
+  await page.waitForTimeout(4000);
+  check((await runsNow()).filter((r) => r.flow === "too-big").length === 1, "FILES once");
+  await shot("files-ran");
+  // at a commit: a new folder, whoever made it
+  const step = (id: string, more: object) => ({ id, label: id, x: 0, y: 0, ...more });
+  await api("agent/loops/save", { path: proj, create: true, graph: { version: 9, name: "new-feature", max: 5, layout: "LR", start: "f", nodes: [step("f", { kind: "event", on: "folderAdded", files: { where: "src/features/*", after: "commit", uncovered: true } }), step("a", { kind: "agent", agent: "", instructions: "[[say Looked.]]", x: 260 })], edges: [{ id: "c", from: "f", to: "a", when: "always" }] } });
+  await open();
+  const said = await turnOn("new-feature", false);
+  check(/When a folder is added in src\/features\/\*/.test(said) || said.includes("new-feature"), `FILES its row says what starts it (${said.replace(/\n/g, " · ")})`);
+  await page.waitForTimeout(5000);
+  mkdirSync(join(proj, "src/features/pay"), { recursive: true });
+  writeFileSync(join(proj, "src/features/pay/index.ts"), "export const pay = 1;\n");
+  await page.waitForTimeout(5000);
+  check((await runsNow()).every((r) => r.flow !== "new-feature"), "FILES a folder made by hand starts nothing");
+  git("add", "-A");
+  git("commit", "-qm", "pay");
+  const second = await ranBy("new-feature", 1);
+  check(second.length === 1 && second[0].state === "passed" && second[0].why === "Folder added: src/features/pay", `FILES committed, it does (${JSON.stringify(second.map((r) => [r.why, r.state, r.detail]))})`);
+  // off again, and the view closed: the next part starts from the Explorer
+  for (const name of ["too-big", "new-feature"]) await side.getByRole("listitem", { name, exact: true }).locator("label, [data-part=control]").last().click();
+  check((await L<number>("Object.keys(L.triggers.getState().on).length")) === 0, "FILES both are off again");
+  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await side.waitFor({ state: "hidden" });
+}
+
 try {
   await open();
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "draw") throw await drawPart().then(() => "done", (e: Error) => e);
+  if (process.env.ONLY === "files") throw await filesPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "events") throw await eventsPart().then(() => "done", (e: Error) => e);
   // ── F2: the file API's gates (the dev server; the unit tests cover the rules) ───────────────────
   const evil = await api("agent/loops/save", { path: proj, create: true, graph: { version: 1, name: "evil", max: 1, layout: "LR", start: "", nodes: [], edges: [] } }, { Origin: "http://evil.example" });
@@ -1123,6 +1213,7 @@ try {
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
   await eventsPart();
+  await filesPart();
   await flowsPart();
   await drawPart();
 } catch (e) {

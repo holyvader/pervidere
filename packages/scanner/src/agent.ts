@@ -3,7 +3,8 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
+import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type FlowFileRule, type Snapshot } from "@pervidere/schema";
+import { type FileMark, parseRules, takeMark, turnHits } from "./flowFiles.ts";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
 import { builtinFor, ENTRY_NAME, readLibrary, roleFor, skillsCalled, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
@@ -44,6 +45,8 @@ export type { AgentEvent, AgentStatus };
 
 /** Tools that write files, and where their input names the file. */
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+/** Tools that change no file; any other may (a command, an MCP server, an agent of its own). */
+const READ_TOOLS = new Set(["Read", "Glob", "Grep", "LS", "NotebookRead", "WebFetch", "WebSearch", "TodoWrite", "AskUserQuestion", "ExitPlanMode", "EnterPlanMode", "ToolSearch"]);
 
 /** Told to Claude, after Claude Code's own system prompt. */
 const APPEND_PROMPT = [
@@ -124,6 +127,8 @@ export interface AgentRequest {
   scope?: string;
   /** A writer lane's fork (scanner/src/forks.ts): the lane runs in its own copy of the project (L1c). */
   fork?: string;
+  /** What the flows that are on wait for in this turn's work (flowFiles.ts); only for a turn in the project's own folder. */
+  fileRules?: FlowFileRule[];
   /** Images and files sent with the message (agentAttachments.ts): saved, listed under the prompt, images / PDFs inline. */
   attachments?: AgentAttachment[];
 }
@@ -1071,12 +1076,39 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   if (freshBaseline) lastChanges = "";
   else await readChanges(false);
 
+  // What flows wait for in this turn's work: the project as it is now, compared at every answer that ended well
+  const fileRules = !turn.isolated && !turn.lane && !turn.fork ? (req.fileRules ?? []) : [];
+  let mark: FileMark | undefined;
+  let wrote = new Set<string>();
+  let ran = false;
+  const markFiles = async () => {
+    wrote = new Set();
+    ran = false;
+    mark = fileRules.length ? await takeMark(dir, fileRules).catch((e: Error) => void log(`agent: no mark for the flows: ${e.message}`)) : undefined;
+  };
+  const tellFlows = async () => {
+    if (!mark || (!wrote.size && !ran)) return;
+    try {
+      const hits = await turnHits(dir, mark, fileRules, { own: wrote, ran });
+      if (hits.length) emit({ type: "flow_files", hits });
+    } catch (e) {
+      log(`agent: couldn't tell the flows what changed: ${(e as Error).message}`);
+    }
+    await markFiles();
+  };
+  await markFiles();
+
   // Files Claude wrote: the hook names them exactly.
   const onEdited: HookCallback = async (input) => {
     if (input.hook_event_name === "PostToolUse" && EDIT_TOOLS.has(input.tool_name)) {
       const i = (input.tool_input ?? {}) as Record<string, unknown>;
       const p = (typeof i.file_path === "string" && i.file_path) || (typeof i.notebook_path === "string" && i.notebook_path);
-      if (p) report(isAbsolute(p) ? p : resolve(dir, p), input.tool_name);
+      if (p) {
+        const abs = isAbsolute(p) ? p : resolve(dir, p);
+        const rel = relative(dir, abs).split(sep).join("/");
+        if (!rel.startsWith("../")) wrote.add(rel);
+        report(abs, input.tool_name);
+      }
     }
     return { continue: true };
   };
@@ -1179,6 +1211,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       for (const e of toEvents(dir, m)) {
         if (e.type === "text") lastText = e.text;
         if (e.type === "tool_result") scheduleChanges();
+        if (e.type === "tool" && !READ_TOOLS.has(e.name) && !EDIT_TOOLS.has(e.name)) ran = true;
         if (e.type === "result") {
           if (resulted && (planned || answered)) continue;
           resulted = true;
@@ -1192,6 +1225,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
             emit({ ...e, ok: true, text: "Plan ready" });
             continue;
           }
+          if (e.ok && !planned && answered) await tellFlows();
         }
         if (e.type === "delta" || e.type === "text" || e.type === "tool") answered = false;
         if (e.type === "session" && req.agent) emit({ ...e, agent: req.agent });
@@ -1262,6 +1296,8 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: "fork must be a fork id" };
   const attachments = b.attachments === undefined ? undefined : parseAttachments(b.attachments);
   if (attachments && "error" in attachments) return { error: attachments.error };
+  const fileRules = b.fileRules === undefined ? undefined : parseRules(b.fileRules);
+  if (typeof fileRules === "string") return { error: fileRules };
   if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: "skillsOff must be up to 100 skill names" };
   return {
     path: b.path,
@@ -1281,6 +1317,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(typeof b.scope === "string" ? { scope: b.scope } : {}),
     ...(typeof b.fork === "string" ? { fork: b.fork } : {}),
     ...(attachments?.length ? { attachments } : {}),
+    ...(fileRules?.length ? { fileRules } : {}),
   };
 }
 

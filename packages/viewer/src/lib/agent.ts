@@ -14,6 +14,7 @@ import type { ContractsItem, SentContracts } from "./contractsTurn.ts";
 import { openView, read } from "./projects.ts";
 import { isFolder } from "../graph/drawn.ts";
 import { goesAlone, isReport } from "./slashCommands.ts";
+import { flowFileHooks } from "./flowFiles.ts";
 import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TICK_MS, userBusy } from "./followClaude.ts";
 
 /**
@@ -537,6 +538,7 @@ function reduceItems(c: Conversation, e: AgentEvent): Conversation {
     case "limits":
       return c; // the plan's, not the conversation's (noteLimits)
     case "background":
+    case "flow_files":
       return c;
     case "done":
       return c.draft ? { ...c, draft: "", items: [...c.items, { kind: "text", text: c.draft }] } : c;
@@ -1028,6 +1030,8 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (follow) followTurnStart();
     // a flow runs in this page: its steps end with it
     const keeps = !loopHere(get(), key);
+    // what the flows that are on wait for; a flow's own turns never start one
+    const rules = keeps ? (flowFileHooks.rules?.(key.root) ?? []) : [];
     const turnOnce = (prompt: string, session: string | undefined, sent?: AgentFile[]) => {
       const id = keeps ? newId() : undefined;
       apply(() => ({ turn: id ? { id, seen: 0 } : undefined }));
@@ -1045,6 +1049,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(engine !== "gemini" && ai.effort ? { effort: ai.effort } : {}),
           ...(ai.instructions ? { instructions: ai.instructions } : {}),
           ...(skillsOff.length ? { skillsOff } : {}),
+          ...(rules.length ? { fileRules: rules } : {}),
           ...(follow && snapshotName ? { snapshot: snapshotName, baseline: cur().baseline?.id } : {}),
           ...(id ? { turn: id } : {}),
         },
@@ -1052,6 +1057,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           if (e.type === "refresh" && follow) void followRefresh(e);
           if (e.type === "mcp_commands") mcpHooks.commands?.(key.root, e.commands);
           if (e.type === "text") lastText = e.text;
+          if (e.type === "flow_files") flowFileHooks.found?.(key.root, e.hits);
           outcome = outcomeAfter(outcome, e);
           applyEvent(apply, e);
           // Claude Code started in another mode than asked: said once, in the conversation
@@ -1605,6 +1611,7 @@ async function resumeTurn({ id, root, thread }: { id: string; root: string; thre
     const got = await attachTurn(id, record.turn.seen, open, (e) => {
       // the diagram follows while its project is the one on screen (a replayed refresh reads the newest)
       if (e.type === "refresh" && follow && useExplorer.getState().snapshotName === e.file) void followRefresh(e);
+      if (e.type === "flow_files") flowFileHooks.found?.(root, e.hits);
       outcome = outcomeAfter(outcome, e);
       applyEvent(apply, e);
     }, control.signal);

@@ -750,6 +750,8 @@ export type AgentEvent =
   | { type: "limits"; rows: AgentLimit[]; complete: boolean }
   /** Commands and agents Claude left running in the background (all of them, in words). After a `result` they hold the turn open: Claude goes on by itself when they end. */
   | { type: "background"; tasks: string[] }
+  /** What this turn did that a flow's file events wait for (`fileRules` in the request), once it ended well. */
+  | { type: "flow_files"; hits: FlowFileHit[] }
   | { type: "error"; message: string }
   | { type: "cancelled" }
   /** Claude finished planning (plan mode's ExitPlanMode): the plan, shown as a card; the turn then ends as "Plan ready". */
@@ -842,7 +844,7 @@ export type LoopNode =
   /** The project's contracts, held against what the flow did. Nothing to set: its connections say what happens next. */
   | { id: string; kind: "contracts"; label: string; x: number; y: number }
   /** Something that happens in the project. As a start it can run the flow by itself; later on the flow waits for it. Nothing to set, but a schedule's times (`every`, only with "schedule"). */
-  | { id: string; kind: "event"; label: string; on: FlowEventKind; every?: FlowSchedule; x: number; y: number }
+  | { id: string; kind: "event"; label: string; on: FlowEventKind; every?: FlowSchedule; /** A file event's settings (version 9). */ files?: FlowFiles; x: number; y: number }
   /** Something the app does in git itself: done, or not (refused, declined, failed). Nothing to set. */
   | { id: string; kind: "action"; label: string; do: FlowActionKind; x: number; y: number }
   | { id: string; kind: "end"; label: string; x: number; y: number }
@@ -857,8 +859,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill, 9 for an event about files (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   /** = the file name. */
   name: string;
   description?: string;
@@ -1394,7 +1396,53 @@ export interface HostRequestRow extends GitRequest {
 }
 
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
-export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule";
+export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule" | FlowFileEventKind;
+/** What happened to files: they only start a flow, and each has settings (`files`). */
+export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver";
+export const FILE_EVENT_KINDS: readonly FlowFileEventKind[] = ["folderAdded", "fileAdded", "fileChanged", "fileOver"];
+/** What is counted in a file: its lines, its functions and methods, the methods of one class, the lines of one function. */
+export type FlowMeasure = "lines" | "functions" | "methods" | "functionLines";
+/** A file event's settings. It is never told of a change you made by hand: an assistant's finished work, or what a commit or a push holds. */
+export interface FlowFiles {
+  /** Which files, or folders for "folderAdded": a path from the project's folder; `*` a name, `**` any depth. */
+  where: string;
+  /** When it is looked at: an assistant finished, a commit, a push. */
+  after: "turn" | "commit" | "push";
+  /** "folderAdded": only a folder with no contract of its own. */
+  uncovered?: true;
+  /** "fileOver": what is counted, and the most there may be. */
+  measure?: FlowMeasure;
+  limit?: number;
+}
+export interface FlowFileRule extends FlowFiles {
+  on: FlowFileEventKind;
+}
+/** Why a file event's settings can't be used, in a sentence. */
+export function flowFilesProblem(on: FlowFileEventKind, f: Partial<FlowFiles> | undefined): string | undefined {
+  const w = f?.where;
+  // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
+  if (typeof w !== "string" || !w.trim() || w.length > 200 || /[\0-\x1f\x7f\\]/.test(w)) return "Say which files: a path of up to 200 characters.";
+  if (w.startsWith("/") || /^[a-zA-Z]:/.test(w) || w.split("/").some((s) => s === "" || s === "." || s === "..")) return "Start the path from the project's folder, with no . or .. and no / at its ends.";
+  if (f!.after !== "turn" && f!.after !== "commit" && f!.after !== "push") return "Say when to look: after an assistant's work, at a commit or at a push.";
+  if (on !== "fileOver") return undefined;
+  if (!["lines", "functions", "methods", "functionLines"].includes(f!.measure as string)) return "Say what to count.";
+  return Number.isInteger(f!.limit) && f!.limit! >= 1 && f!.limit! <= 100_000 ? undefined : "The limit is a whole number from 1 to 100000.";
+}
+/** Events that only start a flow: nothing leads to them. */
+export const onlyStarts = (on: FlowEventKind): boolean => on === "schedule" || (FILE_EVENT_KINDS as readonly string[]).includes(on);
+/** What a rule found. Folders end with no slash; `name`: the class or function that is over. */
+export interface FlowFileHit {
+  rule: FlowFileRule;
+  files: { file: string; before?: number; now?: number; name?: string }[];
+}
+/** POST /api/agent/flow-files/preview: what a rule's place holds now. */
+export interface FlowFilesPreview {
+  total: number;
+  /** The first of them. */
+  files: string[];
+  /** "fileOver": those over the limit already, the furthest first. */
+  over?: { file: string; now: number; name?: string }[];
+}
 /** When a schedule starts a flow, in this computer's time. `missed`: what happens when the app was closed then (absent: one run when it opens). */
 export type FlowSchedule = ({ every: "hours"; hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 } | { every: "day"; at: string } | { every: "weekdays"; at: string } | { every: "week"; /** 0 = Sunday. */ day: number; at: string }) & { missed?: "skip" };
 /** What someone else wrote on your request: a comment, a review, or one that asks for changes. */

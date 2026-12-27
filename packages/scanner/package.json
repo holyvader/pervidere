@@ -44,6 +44,7 @@
     "./mcp": "./src/mcp/servers.ts",
     "./agent-loops": "./src/agentLoops.ts",
     "./flow-draft": "./src/flowDraft.ts",
+    "./flow-files": "./src/flowFiles.ts",
     "./fake-agent": "./src/fakeAgent.ts",
     "./branch-run": "./src/branchRun.ts",
     "./threads": "./src/threads.ts",

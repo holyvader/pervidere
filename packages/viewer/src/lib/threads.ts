@@ -224,9 +224,9 @@ export async function createThread(title: string, isolated: boolean): Promise<Th
   return data;
 }
 
-/** The conversation of a flow's run outside the chat (lib/flowRuns.ts): made without showing it. */
-export async function createFlowThread(root: string, title: string, isolated: boolean): Promise<ThreadRecord> {
-  const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, title, isolated, flow: true }) });
+/** The conversation of a flow's run outside the chat (lib/flowRuns.ts): made without showing it. `uncommitted`: its copy begins with what the project has now, not with the last commit. */
+export async function createFlowThread(root: string, title: string, isolated: boolean, uncommitted?: boolean): Promise<ThreadRecord> {
+  const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, title, isolated, flow: true, ...(isolated && uncommitted ? { uncommitted } : {}) }) });
   const data = (await res.json()) as ThreadRecord & { error?: string };
   if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't start the run (${res.status})`);
   patchProject(root, (p) => ({ list: [...p.list, data] }));

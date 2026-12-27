@@ -1,6 +1,7 @@
-import { type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
+import { type FlowFiles, flowFilesProblem, type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { ACTION_KINDS, ACTIONS } from "./flowActionWords.ts";
 import { EVENT_KINDS, EVENTS } from "./flowEvents.ts";
+import { filesLine, isFileKind } from "./flowFiles.ts";
 import { SCHEDULE_HOURS, scheduleWords } from "./flowSchedule.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, EDGES_MAX, groupOf, groupSize, ID_RE, INSTRUCTIONS_MAX, LABEL_MAX, LOOP_MAX, LOOP_NAME_RE, loopVersion, NODES_MAX, whenWords } from "./loopGraph.ts";
 
@@ -57,6 +58,11 @@ function stepOf(v: unknown, i: number, was: (id: string) => LoopNode | undefined
     case "event": {
       const on = EVENT_KINDS.find((k) => k === v.on);
       if (!on) return `${who}: there is no event "${String(v.on)}".`;
+      if (isFileKind(on)) {
+        const f = (isObj(v.files) ? v.files : {}) as Partial<FlowFiles>;
+        const bad = flowFilesProblem(on, f);
+        return bad ? `${who}: ${bad}` : { ...base, kind: "event", on, label: EVENTS[on].label, files: { where: f.where!, after: f.after!, ...(on === "folderAdded" && f.uncovered === true ? { uncovered: true as const } : {}), ...(on === "fileOver" ? { measure: f.measure!, limit: f.limit! } : {}) } };
+      }
       if (on !== "schedule") return { ...base, kind: "event", on, label: EVENTS[on].label };
       const every = scheduleOf(v.every);
       return every ? { ...base, kind: "event", on, label: EVENTS.schedule.label, every } : `${who}: its times can't be read.`;
@@ -226,7 +232,9 @@ function stepWords(a: LoopNode, b: LoopNode): string[] {
   if (a.label !== b.label) out.push(`${a.label} → ${b.label}`);
   if (a.kind === "event" && b.kind === "event") {
     if (a.on !== b.on) out.push(`${EVENTS[a.on].when} → ${EVENTS[b.on].when}`);
-    else if (a.every && b.every) {
+    else if (a.files && b.files) {
+      if (filesLine(a.files) !== filesLine(b.files)) out.push(`${filesLine(a.files)} → ${filesLine(b.files)}`);
+    } else if (a.every && b.every) {
       if (scheduleWords(a.every) !== scheduleWords(b.every)) out.push(`${scheduleWords(a.every)} → ${scheduleWords(b.every)}`);
       if (a.every.missed !== b.every.missed) out.push(flag(!!b.every.missed, "A missed time is skipped", "A missed time runs once"));
     }

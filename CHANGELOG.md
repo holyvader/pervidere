@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.74
-- Fixed: Ask why something works as it does, and the assistant gets the reason of the right rule
+- Fixed: Ask why something works as it does, and the assistant gets the reason of the right rule (#216)
   It is found by the words of your question, in any folder. When no reason is written down, the assistant is told so.
   Saying "for some reason" no longer sends reasons, and tickets are recognised as links and as acme/shop#45.
   A long reason stays whole when a broken rule goes back to the assistant.

@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.69
-- New: Flows can start on an import cycle or a new package
+- New: Flows can start on an import cycle or a new package (#211)
   Get told when a change makes files or folders import each other in a circle, or adds a dependency.
   A file's limit can also count how many files it imports, and how many import it.
 

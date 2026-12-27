@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.73
-- Better: Reasons and tickets have a file of their own beside each contract
+- Better: Reasons and tickets have a file of their own beside each contract (#215)
   Assistants get the rules every time, and a reason only when you ask why, name the rule or its ticket, or their work breaks it.
   You still see and search everything in Contracts, and one click moves the reasons you already wrote.
   When a rule changes, the app says that its reason needs another look.

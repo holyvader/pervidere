@@ -26,7 +26,7 @@ export const MEASURES: { value: FlowMeasure; label: string; unit: string; limit:
 ];
 const unitOf = (m: FlowMeasure | undefined) => MEASURES.find((x) => x.value === m)?.unit ?? "lines";
 /** What a new step starts with. */
-export const defaultFiles = (on: FlowFileEventKind): FlowFiles => ({ where: isArchitecture(on) ? "**" : on === "folderAdded" ? "src/*" : "src/**", after: "turn", ...(on === "fileOver" ? { measure: "lines", limit: 300 } : {}) });
+export const defaultFiles = (on: FlowFileEventKind): FlowFiles => ({ where: on === "apiChanged" ? "src/**/index.ts" : isArchitecture(on) ? "**" : on === "folderAdded" ? "src/*" : "src/**", after: "turn", ...(on === "fileOver" ? { measure: "lines", limit: 300 } : {}) });
 
 /** `src/** over 300 lines, at a commit`: the settings on a card. */
 export const filesLine = (f: FlowFiles, on?: FlowEventKind) => `${f.rules ? `${f.rules.join(", ")} in ` : ""}${f.folders ? "folders, " : ""}${f.where === "**" ? (on === "packageAdded" ? "any package.json" : on === "ruleLoosened" ? "any contract" : "any file") : f.where}${f.limit ? ` over ${f.limit} ${unitOf(f.measure)}` : ""}${f.uncovered ? ", no contract" : ""}${f.after === "turn" ? "" : `, ${AFTERS.find((a) => a.value === f.after)!.words}`}`;
@@ -39,19 +39,21 @@ export const ruleKey = (r: FlowFileRule) => JSON.stringify([r.on, r.where, r.aft
 
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const line = (s: string) => s.replace(/[\0-\x1f\x7f]+/g, " ");
-const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"], importForbidden: ["Forbidden import", "forbidden imports"], ruleLoosened: ["Rule loosened", "import rules loosened"], importCycle: ["Import cycle", "import cycles"], packageAdded: ["Package added", "packages added"] };
+const WHAT: Record<FlowFileEventKind, [one: string, many: string]> = { folderAdded: ["Folder added", "folders added"], fileAdded: ["File added", "files added"], fileChanged: ["File changed", "files changed"], fileOver: ["File over its limit", "files over their limit"], importForbidden: ["Forbidden import", "forbidden imports"], ruleLoosened: ["Rule loosened", "import rules loosened"], importCycle: ["Import cycle", "import cycles"], packageAdded: ["Package added", "packages added"], apiChanged: ["Public API changed", "public API changes"] };
 const byRule = (f: FlowFileFound) => `${line(f.rule ?? "")} "${line(f.text ?? "")}"`;
 /** One found thing, as the next step is told. */
 function foundLine(on: FlowFileEventKind, f: FlowFileFound, unit: string): string {
   if (on === "importForbidden") return `- ${line(f.file)}:${f.line} imports ${line(f.to ?? "")}, against ${byRule(f)} (${line(f.source ?? "")})`;
   if (on === "ruleLoosened") return `- ${byRule(f)} in ${line(f.file)}: ${line(f.note ?? "")}`;
   if (on === "importCycle") return `- ${line(f.file)}:${f.line} imports ${line(f.to ?? "")}, which closes a circle: ${(f.cycle ?? []).map((c) => line(c) || "(the project's folder)").join(" → ")}`;
+  if (on === "apiChanged") return `- ${line(f.file)}: ${line(f.to ?? "")} ${line(f.note ?? "")}`;
   if (on === "packageAdded") return `- ${line(f.to ?? "")} (${line(f.note ?? "")}) in ${line(f.file)}`;
   return `- ${line(f.file)}${f.now === undefined ? "" : `: ${f.now} ${unit}${f.name ? ` (${line(f.name)})` : ""}${f.before === undefined ? "" : `, ${f.before} before`}`}`;
 }
 const ADVICE: Partial<Record<FlowFileEventKind, string>> = {
   importForbidden: "Put the code right, not the rule.",
   importCycle: "Break each circle where the dependency is least natural, for example by moving what both sides need to a place of its own.",
+  apiChanged: "Other code may rely on these. Find what uses each one, then bring the old shape back or put its users right.",
   packageAdded: "See whether each one is needed, and whether the project already has something that does the same.",
   ruleLoosened: "A rule may be loosened on purpose. If the code should have been put right instead, bring the rule back and fix the code.",
 };

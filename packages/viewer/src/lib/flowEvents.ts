@@ -33,6 +33,7 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   ruleLoosened: { label: "Rule loosened", when: "When an import rule is loosened", waiting: "waiting for a loosened rule…", about: "An import rule in your contracts is gone, covers less than before, or got an exception. It catches a change of the rule made instead of a change of the code." },
   importCycle: { label: "Import cycle", when: "When imports go in a circle", waiting: "waiting for an import cycle…", about: "A change made files, or folders, import each other in a circle. Circles that were there before don't count, nor do imports of types only." },
   packageAdded: { label: "Package added", when: "When a package is added", waiting: "waiting for a new package…", about: "A package.json got a dependency it didn't list. The project's own packages (workspace:) don't count." },
+  apiChanged: { label: "Public API changed", when: "When a public API changes", waiting: "waiting for an API to change…", about: "An export of these files is gone, or its parameters, types or public members are different. New exports don't count, and a type nobody wrote down isn't seen." },
   schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
@@ -40,7 +41,7 @@ export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 export const EVENT_GROUPS: FlowEventKind[][] = [
   ["schedule"],
   ["folderAdded", "fileAdded", "fileChanged", "fileOver"],
-  ["importForbidden", "ruleLoosened", "importCycle", "packageAdded"],
+  ["importForbidden", "ruleLoosened", "importCycle", "packageAdded", "apiChanged"],
   ["commit", "push", "merged", "mainMoved"],
   ["request", "ciFailed", "feedback", "reviewAsked"],
   ["testsFailed", "contractBroken", "appError", "ticket"],

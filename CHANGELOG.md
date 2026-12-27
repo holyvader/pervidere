@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.70
+- New: Flows can start when a public API changes (#212)
+  Choose the files others rely on, such as src/features/*/index.ts.
+  Get told when an export is gone or its signature is different, also behind a re-export.
+
 ## 0.8.69
 - New: Flows can start on an import cycle or a new package (#211)
   Get told when a change makes files or folders import each other in a circle, or adds a dependency.

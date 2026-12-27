@@ -5,12 +5,14 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { ARCHITECTURE_KINDS, FILE_EVENT_KINDS, flowFilesProblem, type FlowFileEventKind, type FlowFileFound, type FlowFileHit, type FlowFileRule, type FlowFiles, type FlowFilesPreview, type FlowMeasure, RULE_KINDS } from "@pervidere/schema";
 import { CONTRACTS_DIR, type ContractTexts } from "@pervidere/schema/contracts";
+import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
 import { cycleNow, cyclesIn, forbiddenImports, importCounts, isPackageJson, loosenedRules, type Moment, newCycles, newPackages, packagesOf } from "./architecture.ts";
 import { projectFiles } from "./codeNav.ts";
-import { contractsCheck, type Edge, edgesOf, type Import, importsOf, isContract, readImports } from "./contracts.ts";
+import { contractsCheck, type Edge, edgesOf, type Import, importsOf, isContract, leadsIn, readImports } from "./contracts.ts";
 import { wroteSince } from "./handWrites.ts";
+import { type Api, apiChanges, apisOf } from "./publicApi.ts";
 import { SOURCE_EXT } from "./resolve.ts";
 
 /*
@@ -197,7 +199,7 @@ export async function takeMark(root: string, rules: readonly FlowFileRule[]): Pr
   if (!about.length) return { files, sizes, at, head };
   const all = [...files.keys()];
   const imports = about.some((r) => r.on === "importForbidden" || needsGraph(r)) ? (await readImports(root, all)).imports : new Map<string, readonly Import[]>();
-  return { files, sizes, at, head, then: { files: all, texts: contractTexts(root, all), imports, packages: packageTexts(root, all) } };
+  return { files, sizes, at, head, then: { files: all, texts: contractTexts(root, all), imports, packages: packageTexts(root, all), apis: await apisNow(root, all, rules) } };
 }
 
 const textOf = (root: string, file: string): string | undefined => {
@@ -212,23 +214,41 @@ const textsOf = (root: string, files: readonly string[], which: (f: string) => b
 const contractTexts = (root: string, files: readonly string[]): ContractTexts => textsOf(root, files, isContract);
 const packageTexts = (root: string, files: readonly string[]) => textsOf(root, files, isPackageJson);
 
-/** Contracts as they were before a change, for a second look at its rules (`stillThere`): the last few changes'. */
-const bases: Map<string, ContractTexts> = ((globalThis as { __pvFlowBases?: Map<string, ContractTexts> }).__pvFlowBases ??= new Map());
-function keepBase(texts: ContractTexts): string {
+/** The app's own source files: what a public API is read from. */
+const isApiSource = (f: string) => SOURCE_EXT.test(f) && !/\.d\.[cm]?ts$/.test(f) && !isTestFile(f);
+/** The files the rules about the public API are about. */
+const apiFiles = (rules: readonly FlowFileRule[], files: readonly string[]) => {
+  const places = rules.filter((r) => r.on === "apiChanged").map((r) => placeRe(r.where));
+  return places.length ? files.filter((f) => isApiSource(f) && places.some((re) => re.test(f))) : [];
+};
+const apisNow = (root: string, files: readonly string[], rules: readonly FlowFileRule[]): Promise<Map<string, Api>> => {
+  const wanted = apiFiles(rules, files);
+  if (!wanted.length) return Promise.resolve(new Map());
+  return apisOf(wanted, { read: async (fs) => new Map(Object.entries(textsOf(root, fs, () => true))), resolve: leadsIn(root) }, isApiSource);
+};
+
+/** What a second look at a turn's findings compares with (`stillThere`): the contracts and the APIs before it, for the last few turns. */
+interface Base {
+  texts: ContractTexts;
+  apis: ReadonlyMap<string, Api>;
+}
+const bases: Map<string, Base> = ((globalThis as { __pvFlowBases?: Map<string, Base> }).__pvFlowBases ??= new Map());
+function keepBase(before: Moment): string {
   const id = randomUUID();
-  bases.set(id, texts);
+  bases.set(id, { texts: before.texts, apis: before.apis ?? new Map() });
   while (bases.size > 30) bases.delete(bases.keys().next().value!);
   return id;
 }
 /**
  * The rules about the project as a whole, before and after a change to `mine`. The moments' imports hold every
- * file when a rule needs the whole graph (`needsGraph`), else only the changed ones.
+ * file when a rule needs the whole graph (`needsGraph`), else only the changed ones. `gone`: files the change took away.
  */
-async function wholeHits(root: string, rules: readonly FlowFileRule[], before: Moment, now: Moment, mine: ReadonlySet<string>): Promise<FlowFileHit[]> {
+async function wholeHits(root: string, rules: readonly FlowFileRule[], before: Moment, now: Moment, mine: ReadonlySet<string>, gone: readonly string[]): Promise<FlowFileHit[]> {
   const wants = (on: FlowFileEventKind) => rules.some((r) => r.on === on);
   const found: Partial<Record<FlowFileEventKind, FlowFileFound[]>> = {
     importForbidden: wants("importForbidden") ? await forbiddenImports(root, before, now, mine) : [],
     ruleLoosened: wants("ruleLoosened") ? loosenedRules(before.texts, now.texts) : [],
+    apiChanged: wants("apiChanged") ? apiChanges(before.apis ?? new Map(), now.apis ?? new Map(), new Set([...mine, ...gone])) : [],
   };
   let is: Edge[] = [];
   let was: Edge[] = [];
@@ -251,7 +271,7 @@ async function wholeHits(root: string, rules: readonly FlowFileRule[], before: M
   return rules.flatMap((rule): FlowFileHit[] => {
     const re = placeRe(rule.where);
     const files = of(rule, re).filter((f) => re.test(f.file) && (!rule.rules || !f.rule || rule.rules.includes(f.rule))).slice(0, HIT_FILES);
-    return files.length ? [{ rule, files, ...(rule.on === "ruleLoosened" ? { base: (base ??= keepBase(before.texts)) } : {}) }] : [];
+    return files.length ? [{ rule, files, ...(rule.on === "ruleLoosened" || rule.on === "apiChanged" ? { base: (base ??= keepBase(before)) } : {}) }] : [];
   });
 }
 /** What of a turn's findings is still so: the assistant may have put it right since, asked by the chat's own check. */
@@ -270,8 +290,15 @@ export async function stillThere(root: string, hits: readonly FlowFileHit[]): Pr
       });
     } else if (h.rule.on === "ruleLoosened") {
       const base = h.base ? bases.get(h.base) : undefined;
-      const now = base && loosenedRules(base, contractTexts(root, await projectFiles(root)));
+      const now = base && loosenedRules(base.texts, contractTexts(root, await projectFiles(root)));
       if (now) files = files.flatMap((f) => now.find((x) => x.rule === f.rule && x.file === f.file) ?? []);
+    } else if (h.rule.on === "apiChanged") {
+      const base = h.base ? bases.get(h.base) : undefined;
+      if (base) {
+        const names = new Set(files.map((f) => f.file));
+        const now = apiChanges(new Map([...base.apis].filter(([f]) => names.has(f))), await apisNow(root, [...names].filter((f) => existsSync(join(root, f))), [h.rule]), new Set([...base.apis.values()].flatMap((a) => [...a.files])));
+        files = files.flatMap((f) => now.find((x) => x.file === f.file && x.to === f.to) ?? []);
+      }
     } else if (h.rule.on === "importCycle") {
       const edges = await graph();
       files = files.flatMap((f) => {
@@ -377,8 +404,8 @@ export async function turnHits(root: string, mark: FileMark, rules: readonly Flo
   const texts = Object.fromEntries([...new Set([...Object.keys(then.texts), ...Object.keys(disk)])].flatMap((f) => [[f, mine(f) ? disk[f] : then.texts[f]] as const].filter((x): x is [string, string] => x[1] !== undefined)));
   const graph = rules.some(needsGraph);
   const imports = graph ? then.imports : new Map([...then.imports].filter(([f]) => written.has(f) || !kept.has(f)));
-  const now = { files: here, texts, imports: (await readImports(root, graph ? here : [...written], graph)).imports, packages: packageTexts(root, here) };
-  return [...hits, ...(await wholeHits(root, rules, { ...then, imports }, now, written))];
+  const now = { files: here, texts, imports: (await readImports(root, graph ? here : [...written], graph)).imports, packages: packageTexts(root, here), apis: await apisNow(root, here, rules) };
+  return [...hits, ...(await wholeHits(root, rules, { ...then, imports }, now, written, before.filter((f) => !kept.has(f) && mine(f))))];
 }
 
 /** Files as a commit has them, read by one git process; those that aren't in it, or are too big, are left out. */
@@ -443,7 +470,9 @@ export async function rangeHits(root: string, from: string | undefined, to: stri
       if (t !== undefined) imports.set(f, importsOf(f, t));
       else imports.delete(f);
     }
-    return { files, texts, imports, packages };
+    const wanted = apiFiles(rules, files);
+    const apis = wanted.length ? await apisOf(wanted, { read: (fs) => filesAt(root, c, fs), resolve: leadsIn(root, new Set(files)) }, isApiSource) : new Map<string, Api>();
+    return { files, texts, imports, packages, apis };
   };
   const mine = [...added, ...changed];
   let same: Map<string, readonly Import[]> | undefined;
@@ -457,7 +486,7 @@ export async function rangeHits(root: string, from: string | undefined, to: stri
   const now = await at(to, after!, [...new Set([...mine, ...other])], same);
   const kept = new Set(before!);
   const then = await at(base, before!, [...changed, ...gone], same && new Map([...now.imports].filter(([f]) => kept.has(f) && !changed.includes(f))));
-  return [...hits, ...(await wholeHits(root, rules, then, now, new Set(mine)))];
+  return [...hits, ...(await wholeHits(root, rules, then, now, new Set(mine), gone))];
 }
 
 /** What a rule's place holds now (the flow editor shows it as you type). */
@@ -474,6 +503,10 @@ export async function previewRule(root: string, rule: FlowFileRule): Promise<Flo
   if (rule.on === "packageAdded") {
     const packages = all.filter(isPackageJson).map((file) => ({ file, count: packagesOf(textOf(root, file), !!rule.dev).size }));
     return { total: packages.length, files: packages.slice(0, 5).map((p) => p.file), packages: packages.slice(0, 50) };
+  }
+  if (rule.on === "apiChanged") {
+    const exports = [...(await apisNow(root, files, [rule]))].map(([file, a]) => ({ file, count: a.names.size }));
+    return { total: exports.length, files: exports.slice(0, 5).map((e) => e.file), exports: exports.slice(0, 50) };
   }
   if (needsGraph(rule)) {
     const edges = await edgesOf(root, (await readImports(root, files)).imports);

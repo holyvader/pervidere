@@ -1,5 +1,6 @@
 import { type ContractLine, type ContractTexts, inDir, parseContract } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
+import type { Api } from "./publicApi.ts";
 import { contractDir, contractsCheck, type Edge, type Import } from "./contracts.ts";
 
 /*
@@ -15,6 +16,8 @@ export interface Moment {
   imports: ReadonlyMap<string, readonly Import[]>;
   /** The package.json files' text. */
   packages: Readonly<Record<string, string>>;
+  /** What the files a rule is about offer to others. */
+  apis?: ReadonlyMap<string, Api>;
 }
 export interface ForbiddenImport {
   file: string;

@@ -166,6 +166,7 @@ export {
   Quote as IconQuote,
   FilePlus as IconNewFile,
   Ruler as IconRuler,
+  Unplug as IconApi,
   FolderPlus as IconNewFolder,
   CopyPlus as IconDuplicate,
   GitGraph as IconGitGraph,

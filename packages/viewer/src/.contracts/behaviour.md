@@ -42,3 +42,4 @@ IDE-38 an import rule you add in the flow editor goes into the folder's contract
 IDE-39 an import cycle is told once, when a change closes it, between files or between folders; imports of types only don't make one
 IDE-40 a package added is one that its package.json didn't list before
 IDE-41 a limit on imports is about the file that went over it, also when only the files that import it changed
+IDE-42 a public API changed when an export is gone or has another shape, also through a re-export; a new export, a body or a way of writing isn't a change

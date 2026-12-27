@@ -213,7 +213,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When imports go in a circle", "When a package is added", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When imports go in a circle", "When a package is added", "When a public API changes", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -816,6 +816,28 @@ async function architecturePart() {
   const fourth = await ranBy("tangle", 2);
   check(fourth.length === 2 && fourth[0].why === "Package added: left-pad", `ARCH and a package it added (${JSON.stringify(fourth.map((r) => [r.why, r.state, r.detail]))})`);
   await flip("tangle", false);
+  // an export others use, taken away behind the folder's index
+  mkdirSync(join(proj, "src/api"), { recursive: true });
+  writeFileSync(join(proj, "src/api/index.ts"), "export * from './calls';\n");
+  writeFileSync(join(proj, "src/api/calls.ts"), "export function load(id: string): void {}\n");
+  await openPanel();
+  await newLoop("api");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await dialog().getByRole("button", { name: "When…" }).click();
+  await page.getByRole("menuitem", { name: "When a public API changes" }).click();
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  await now.getByText("src/api/index.ts: 1").waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot("arch-api");
+  check((await graph()).nodes.some((n: any) => n.on === "apiChanged" && n.files.where === "src/**/index.ts"), `ARCH the files with a public API there are (${(await now.innerText()).replace(/\n/g, " · ")})`);
+  await saveDialog();
+  await closeDialog();
+  await flip("api", true);
+  await say("[[put src/api/calls.ts export function load(id: number): void {}]]");
+  const fifth = await ranBy("api", 1);
+  check(fifth[0]?.why === "Public API changed: src/api/index.ts" && fifth[0].state === "passed", `ARCH an export with another signature is told (${JSON.stringify(fifth.map((r) => [r.why, r.state, r.detail]))})`);
+  await flip("api", false);
+  rmSync(join(proj, "src/api"), { recursive: true });
   git("checkout", "-q", "--", "package.json");
   rmSync(join(proj, "src/cart/one.ts"));
   rmSync(join(proj, "src/cart/two.ts"));

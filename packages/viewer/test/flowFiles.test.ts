@@ -214,6 +214,9 @@ test("circles and packages, as the next step is told, and in the settings' words
   const pkg = filesEvent("f", { rule: { on: "packageAdded", where: "**", after: "commit" }, files: [{ file: "package.json", to: "left-pad", note: "^1.0.0" }] });
   expect(pkg.title).toBe("Package added: left-pad");
   expect(pkg.text).toContain("- left-pad (^1.0.0) in package.json");
+  const api = filesEvent("f", { base: "b", rule: { on: "apiChanged", where: "src/*/index.ts", after: "turn" }, files: [{ file: "src/pay/index.ts", to: "pay", note: "is gone" }, { file: "src/pay/index.ts", to: "Pay", note: "is gone" }] });
+  expect(api.title).toBe("2 public API changes");
+  expect(api.text).toContain("- src/pay/index.ts: pay is gone\n- src/pay/index.ts: Pay is gone\nOther code may rely on these.");
   const ev = (on: "importCycle" | "fileOver", files: FlowFiles): LoopGraph => chain({ id: "f", kind: "event", on, files, label: "f", x: 0, y: 0 }, agent());
   const folders = ev("importCycle", { where: "**", after: "turn", folders: true });
   expect(startsWords(folders)).toBe("When imports go in a circle between folders, once an assistant has finished");

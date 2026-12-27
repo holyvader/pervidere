@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.66
-- New: Skills in your flows and your roles
+- New: Skills in your flows and your roles (#208)
   A step of a flow can start with a skill: pick it under Role in the flow editor.
   An agent can have skills of its own, ticked in Agents & skills. It uses them whenever its work calls for them.
   With Claude, Codex and Gemini alike, kept in each one's own files.

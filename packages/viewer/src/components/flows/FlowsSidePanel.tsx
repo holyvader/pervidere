@@ -2,6 +2,7 @@ import { ActionIconButton, Alert, Box, Button, Flex, PanelBar, Switch, Text, tex
 import { IconPanelClose, IconPlay, IconPlus } from "@pervidere/design-system/icons";
 import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { useEffect, useState } from "react";
+import { useAiName } from "../../lib/agent.ts";
 import { scopeFolder } from "../../lib/agentLibrary.ts";
 import { flowId, type FlowRun, runNow, showFlows, useFlowRuns } from "../../lib/flowRuns.ts";
 import { STATE_WORDS, startsWords } from "../../lib/flowRunView.ts";
@@ -19,6 +20,7 @@ import "./flows.css";
 /** The Flows side panel: the project's flows, each with what starts it and a switch, then their runs. */
 export function FlowsSidePanel() {
   const { root, runs, waiting } = useRuns();
+  const ai = useAiName();
   const loops = useLoopFiles((s) => (s.root === root ? s.loops : undefined));
   const error = useLoopFiles((s) => s.error);
   const shown = useFlowRuns((s) => s.shown) ?? runs[0]?.id;
@@ -61,7 +63,7 @@ export function FlowsSidePanel() {
         </div>
         {loops && !loops.length && !making && (
           <Flex direction="column" align="flex-start" gap="2" px="3.5" py="3" color="fg.muted" fontSize={textPx(12.5)}>
-            <Text>A flow is steps that Claude and the app go through: by hand, on a schedule, or when something happens.</Text>
+            <Text>A flow is steps that {ai} and the app go through: by hand, on a schedule, or when something happens.</Text>
             <Button size="xs" variant="outline" onClick={() => setMaking(true)}>
               New flow
             </Button>

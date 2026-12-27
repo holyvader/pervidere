@@ -1,5 +1,5 @@
 import { useAiName, useEngine } from "../../lib/agent.ts";
-import { nameOf, useAssistants } from "../../lib/assistants.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconComment, IconPlay } from "@pervidere/design-system/icons";
 import type { ReviewThread, Snapshot } from "@pervidere/schema";
@@ -178,8 +178,7 @@ function SubmitReview({ snapshot, drafts, github }: { snapshot: Snapshot; drafts
 function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Comparison; snapshot: Snapshot; threads: ReviewThread[]; menuHost: RefObject<HTMLDivElement | null> }) {
   const engine = useEngine();
   const ai = nameOf(engine);
-  // flows are run by Claude, whoever is asked here
-  const flows = useAssistants((a) => a.on.includes("claude"));
+  const flows = !!engine;
   const [question, setQuestion] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [note, setNote] = useState<{ text: string; bad?: boolean }>();
@@ -229,7 +228,7 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
             const r = e.currentTarget.getBoundingClientRect();
             setMenu({ x: r.left, y: r.bottom + 4 });
           }}
-          title={flows ? "Run a flow on this change in a new Claude thread" : "Flows run with Claude, and Claude is off (Settings › Plugins)"}
+          title={flows ? `Run a flow on this change in a new ${ai} thread` : "Every assistant is off (Settings › Plugins)"}
         >
           <IconPlay size={11} /> Run flow <IconChevronDown size={11} />
         </button>

@@ -2,7 +2,7 @@ import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { create } from "zustand";
 import { currentEngine, engineOf, loopHere, threadHooks, useAgent } from "./agent.ts";
 import { useLibrary } from "./agentLibrary.ts";
-import { nameOf } from "./assistants.ts";
+import { nameOf, useAssistants } from "./assistants.ts";
 import { useContracts } from "./contracts.ts";
 import { drawnFlow, flowBlocks, type DrawnFlow, sameFlow } from "./flowDraft.ts";
 import { flowSaved } from "./flowTriggers.ts";
@@ -49,7 +49,7 @@ export async function drawInEditor(ask: string): Promise<void> {
   const by = nameOf(engine);
   const ctx = context();
   const had = new Set(errorsOf(graph, ctx));
-  const model = threadHooks.settings(root).model;
+  const model = engine === "claude" ? threadHooks.settings(root).model : useAssistants.getState().model[engine] || undefined;
   const abort = new AbortController();
   asks.set(key, abort);
   setFailed(key);

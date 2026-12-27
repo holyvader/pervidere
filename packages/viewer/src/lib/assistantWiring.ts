@@ -1,6 +1,6 @@
 import { setMenuEntriesFilter } from "@pervidere/design-system";
+import { libraryHooks, useLibrary } from "./agentLibrary.ts";
 import { currentEngine, useAgent } from "./agent.ts";
-import { useLoop } from "./agentLoop.ts";
 import { menuFor } from "./assistantMenus.ts";
 import { useAssistants } from "./assistants.ts";
 import { touchViews } from "./viewContainers.ts";
@@ -13,17 +13,17 @@ import { touchViews } from "./viewContainers.ts";
 
 setMenuEntriesFilter((entries) => menuFor(entries, currentEngine()));
 
+libraryHooks.engine = () => currentEngine() ?? "claude";
+
 let shown = currentEngine();
 function follow() {
   const now = currentEngine();
   if (now === shown) return;
   shown = now;
   touchViews();
-  // agents, skills and flows are Claude Code's: what was armed or open for it goes
-  if (now !== "claude") {
-    useLoop.setState({ armed: undefined, armedGraph: undefined });
-    if (useAgent.getState().libraryOpen) useAgent.getState().showLibrary(false);
-  }
+  // each has its own agents and skills
+  const { root } = useLibrary.getState();
+  if (root) void useLibrary.getState().load(root);
 }
 useAgent.subscribe(follow);
 useAssistants.subscribe((s, prev) => {

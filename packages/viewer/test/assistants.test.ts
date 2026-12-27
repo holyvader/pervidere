@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { PluginInfo } from "@pervidere/schema/plugins";
-import { type AgentItem, EMPTY_CONVERSATION, engineOf, fromRecord, modeFor, modesOffered, claudeSession, toRecord, useAgent } from "../src/lib/agent.ts";
+import { type AgentItem, EMPTY_CONVERSATION, engineOf, fromRecord, modeFor, modesOffered, sessionOf, toRecord, useAgent } from "../src/lib/agent.ts";
 import { aiCommands } from "../src/lib/commands.ts";
 import { menuFor } from "../src/lib/assistantMenus.ts";
 import { assistantsOn, chooseAssistant, sayAs, setAssistants, toolStatus, useAssistants } from "../src/lib/assistants.ts";
@@ -48,8 +48,9 @@ describe("the assistant a conversation goes on with", () => {
   test("is kept with the conversation, and a flow never goes on in another assistant's session", () => {
     const c = { ...EMPTY_CONVERSATION, conversationId: "c", items: [], sessionId: "s", engine: "codex" as const };
     expect(fromRecord(toRecord(c)).engine).toBe("codex");
-    expect(claudeSession(c)).toBeUndefined();
-    expect(claudeSession({ sessionId: "s" })).toBe("s");
+    expect(sessionOf(c, "claude")).toBeUndefined();
+    expect(sessionOf({ sessionId: "s" }, "claude")).toBe("s");
+    expect(sessionOf({ sessionId: "s" }, "codex")).toBeUndefined();
   });
   test("Auto isn't offered for Gemini, which has nothing like it", () => {
     expect(modesOffered(false, "auto", "gemini")).not.toContain("auto");

@@ -216,7 +216,7 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
       placement="top-end"
       width="240px"
       trigger={
-        <Box display="inline-flex" ml={isClaude ? undefined : "auto"}>
+        <Box display="inline-flex">
           <ActionIconButton label="More options" icon={<IconMore />} size="xs" color="fg.subtle" aria-pressed={open} disabled={disabled} />
         </Box>
       }

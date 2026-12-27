@@ -1,5 +1,5 @@
 import { useExplorer } from "../store.ts";
-import { MODEL_CHOICES, useAgent } from "./agent.ts";
+import { aiName, MODEL_CHOICES, useAgent } from "./agent.ts";
 import type { SlashCommand } from "./slashCommands.ts";
 
 /**
@@ -12,7 +12,7 @@ export function runAppCommand({ command, args }: { command: SlashCommand; args: 
   switch (command.name) {
     case "clear":
       if (busy) {
-        x.notify("Claude is still working: stop it first, then /clear");
+        x.notify(`${aiName()} is still working: stop it first, then /clear`);
         return { keep: true };
       }
       a.reset();

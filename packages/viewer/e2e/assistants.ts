@@ -155,7 +155,7 @@ try {
   await idle();
   check(sent.at(-1)!.engine === undefined && (await page.getByRole("combobox", { name: "Agent" }).isVisible()), "A3 Claude answers as before, with its agents");
   await pick("Codex");
-  check((await box("Codex").getAttribute("placeholder")) === "Ask Codex to change the project" && !(await page.getByRole("combobox", { name: "Agent" }).isVisible()), "A3 Codex picked: the box says so; Claude's agents go");
+  check((await box("Codex").getAttribute("placeholder")) === "Ask Codex to change the project" && (await page.getByRole("combobox", { name: "Agent" }).isVisible()), "A3 Codex picked: the box says so, with its agents");
   await send("Codex", "now you [[write made-by-codex.txt]]");
   await idle();
   check(sent.at(-1)!.engine === "codex" && sent.at(-1)!.resume === undefined, "A4 the message goes to Codex, not in Claude's session");
@@ -197,6 +197,68 @@ try {
   check(await page.getByRole("button", { name: /^Codex · / }).isVisible(), "A6 the status bar names it");
   await pick("Gemini");
   check(!(await page.getByRole("combobox", { name: "Mode" }).locator("option").allTextContents()).includes("Auto"), "A6 Gemini has no Auto mode");
+  await pick("Codex");
+
+  // Codex's own agents and skills, in its own files
+  const library = page.getByRole("region", { name: "Agents and skills" });
+  const openLibrary = async () => (await page.getByRole("button", { name: "Agents & skills" }).click(), library.waitFor());
+  await openLibrary();
+  check(await library.getByText("Codex: agents & skills").isVisible(), "B1 the library says whose it is");
+  await library.getByRole("button", { name: "New agent" }).click();
+  await library.getByLabel("Name").fill("planner");
+  await library.getByRole("textbox", { name: "Description" }).fill("Plans the work");
+  await library.getByRole("radio", { name: "Read only" }).or(library.getByText("Read only", { exact: true })).first().click();
+  await library.getByRole("textbox", { name: "Prompt" }).fill("Plan it first.\nThen stop.");
+  await shot("codex-agent");
+  await library.getByRole("button", { name: "Save" }).click();
+  const planner = library.getByRole("listitem", { name: "planner" });
+  await planner.waitFor();
+  const toml = readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8");
+  check(toml.includes('sandbox_mode = "read-only"') && toml.includes("Plan it first.\nThen stop."), `B1 LIB-2 saved as Codex's own file (${toml})`);
+  const itsMenu = await menuOf(planner);
+  check(/Edit/.test(itsMenu) && /Add to Claude/.test(itsMenu) && /Add to Gemini/.test(itsMenu) && !/Add to Codex/.test(itsMenu), `B2 its menu gives it to the others (${itsMenu})`);
+  await planner.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add to Gemini" }).click();
+  await page.getByText("planner added to Gemini.").first().waitFor();
+  check(readFileSync(join(proj, ".gemini/agents/planner.md"), "utf8").includes("read_file"), "B2 LIB-3 in Gemini's own file, still read only");
+  await library.getByText("Skills", { exact: true }).click();
+  await library.getByRole("button", { name: "New skill" }).click();
+  await library.getByLabel("Name").fill("notes");
+  await library.getByRole("textbox", { name: "Description" }).fill("Writes notes");
+  await library.getByRole("textbox", { name: "Instructions" }).fill("Write in verse.");
+  await library.getByRole("button", { name: "Save" }).click();
+  await library.getByRole("listitem", { name: "notes" }).waitFor();
+  check(readFileSync(join(proj, ".agents/skills/notes/SKILL.md"), "utf8").includes("Write in verse."), "B3 LIB-2 a skill in the folder Codex reads");
+  await shot("codex-skills");
+  await library.getByRole("button", { name: "Back to the conversation" }).click();
+  await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "planner" });
+  await box("Codex").fill("/");
+  const slash = page.locator("#pv-slash-skills");
+  await slash.getByText("notes").first().waitFor();
+  check(!/compact|init/.test(await slash.innerText()), "B4 ENG-2 / lists its skills, none of Claude Code's commands");
+  await box("Codex").fill("");
+  await send("Codex", "/notes please");
+  await idle();
+  check(sent.at(-1)!.agent === "planner" && sent.at(-1)!.engine === "codex" && sent.at(-1)!.prompt!.toString().startsWith("/notes please"), "B4 ENG-1 the message goes with the role and the skill");
+  await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "Default agent" });
+
+  // a flow, its steps by Codex and then by Gemini
+  mkdirSync(join(proj, ".claude/loops"), { recursive: true });
+  const step = (id: string, more: object) => ({ id, kind: "agent", label: id, agent: "", instructions: `Do ${id}`, x: 0, y: 0, ...more });
+  writeFileSync(join(proj, ".claude/loops/duo.json"), JSON.stringify({ version: 2, name: "duo", max: 2, layout: "LR", start: "plan", nodes: [step("plan", { agent: "planner" }), { id: "both", kind: "parallel", join: "all", label: "both", x: 0, y: 0 }, step("one", { group: "both", readOnly: true }), step("two", { group: "both", readOnly: true })], edges: [{ id: "e1", from: "plan", to: "both", when: "always" }] }));
+  for (const [name, engine] of [["Codex", "codex"], ["Gemini", "gemini"]] as const) {
+    await pick(name);
+    await openLibrary();
+    await library.getByText("Flows", { exact: true }).click();
+    await library.getByRole("listitem", { name: "duo" }).getByRole("button", { name: /^Run/ }).first().click();
+    const from = sent.length;
+    await send(name, "go through it");
+    for (let i = 0; i < 300 && sent.length < from + 3; i++) await page.waitForTimeout(100);
+    await page.waitForFunction(() => !(window as any).__pvAgent.getState().loopAt, null, { timeout: 60_000 });
+    const went = sent.slice(from);
+    check(went.length === 3 && went.every((t) => t.engine === engine) && went[0]!.agent === "planner" && went.filter((t) => t.lane).length === 2, `B5 IDE-30 the flow's steps go to ${name} (${JSON.stringify(went.map((t) => [t.engine, t.agent, t.lane]))})`);
+    await shot(`flow-${engine}`);
+  }
   await pick("Codex");
 
   // working: it can't be turned off

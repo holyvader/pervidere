@@ -103,7 +103,6 @@ export function AgentPanel() {
 
 function AgentBody() {
   const engine = useEngine() ?? "claude";
-  const isClaude = engine === "claude";
   const status = useAgent((s) => s.status);
   const statusError = useAgent((s) => s.statusError);
   const running = useAgent((s) => s.running);
@@ -143,7 +142,7 @@ function AgentBody() {
       </Flex>
     );
   else if (historyOpen) body = <History />;
-  else if (libraryOpen && isClaude) body = <Library />;
+  else if (libraryOpen) body = <Library />;
   else
     body = (
       <>
@@ -164,7 +163,7 @@ function AgentBody() {
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
           Lite
         </Button>
-        {isClaude && <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />}
+        <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
           icon={historyOpen ? <IconBack /> : <IconHistory />}
@@ -859,7 +858,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     unsent = text;
   }, [text]);
   const box = useRef<HTMLTextAreaElement>(null);
-  // "/" lists Claude Code's commands and the skills (the `/word` at the caret), until Esc or a pick
+  // "/" lists the commands (Claude Code's; with another assistant the app's own) and the skills (the `/word` at the caret), until Esc or a pick
   const [caret, setCaret] = useState(0);
   const [slashActive, setSlashActive] = useState(0);
   const [slashClosed, setSlashClosed] = useState<number>();
@@ -870,9 +869,9 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const mcpCommands = useMcp((s) => (root ? s.commands[root] : undefined));
   const mcpAsking = useMcp((s) => s.asking);
   const mcpToAsk = useMcp((s) => s.root === root && claudeHasServers(s.list));
-  const slash = isClaude ? slashQuery(text, caret) : undefined;
+  const slash = slashQuery(text, caret);
   const slashOpen = !!slash && slashClosed !== slash.start;
-  const slashList = slashOpen ? slashItems(slash!, lib?.skills ?? [], skillsOff, { commands: mcpCommands, ask: mcpAsking ? "asking" : mcpToAsk ? "ask" : undefined }) : [];
+  const slashList = slashOpen ? slashItems(slash!, lib?.skills ?? [], skillsOff, { commands: isClaude ? mcpCommands : undefined, ask: !isClaude ? undefined : mcpAsking ? "asking" : mcpToAsk ? "ask" : undefined }, isClaude) : [];
   useEffect(() => {
     if (slashOpen && root) void useLibrary.getState().load(root);
   }, [slashOpen, root]);
@@ -905,7 +904,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const ready = (!!text.trim() || files.length > 0) && !reading;
   const submit = (message = text) => {
     if (!ready) return;
-    const built = isClaude ? commandOf(message) : undefined;
+    const built = commandOf(message, isClaude);
     if (built?.command.kind === "app") {
       // /help: the list itself, with everything in it
       const next = built.command.name === "help" ? "/" : runAppCommand(built, busy).keep ? message : "";
@@ -1133,9 +1132,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           />
         </Box>
         <AssistantPicker disabled={busy} />
-        {/* agents and flows are Claude Code's */}
-        {isClaude && <AgentPicker disabled={busy} />}
-        {isClaude && <LoopOptions disabled={busy} />}
+        <AgentPicker disabled={busy} />
+        <LoopOptions disabled={busy} />
         <MoreOptions disabled={busy} />
       </Flex>
     </Box>

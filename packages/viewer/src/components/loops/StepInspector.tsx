@@ -2,7 +2,8 @@ import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, Segmen
 import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
 import { type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
-import { useAgent } from "../../lib/agent.ts";
+import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { sayAs } from "../../lib/assistants.ts";
 import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
@@ -209,12 +210,13 @@ function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
 
 /** An action: what the app does, and when it asks. */
 function ActionStep({ kind }: { kind: FlowActionKind }) {
+  const engine = useEngine();
   return (
     <Box data-loop-action={kind} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
       <Text color="fg" fontWeight="medium">
         {ACTIONS[kind].label}
       </Text>
-      <Text mt="1">{ACTIONS[kind].about}</Text>
+      <Text mt="1">{sayAs(ACTIONS[kind].about, engine)}</Text>
       <Text mt="1.5">There is nothing to set here. Choose what follows with its connections: "if done", and "if not" for when it couldn't or you said no. The next step is told which, and why.</Text>
     </Box>
   );
@@ -267,9 +269,10 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
   const turn = useAgent((s) => s.running);
   const looping = useLoop((s) => s.running);
   const busy = turn || looping;
+  const ai = useAiName();
   const def = lib?.agents.find((a) => a.name === node.agent && !a.invalid);
   const patch = (p: Partial<LoopNode>) => useLoopEditor.getState().patchStep(node.id, p);
-  const reason = !node.agent ? "Default has no role file to edit" : !def ? "This role isn't in the Library" : busy ? "Claude is working: edit roles when it's done" : undefined;
+  const reason = !node.agent ? "Default has no role file to edit" : !def ? `${ai} has no role of this name` : busy ? "An assistant is working: edit roles when it's done" : undefined;
   const [pass, setPass] = useState(node.verdict?.pass ?? "");
   const [fail, setFail] = useState(node.verdict?.fail ?? "");
   const [was, setWas] = useState(node.id);

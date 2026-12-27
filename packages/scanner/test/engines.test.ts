@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { AgentEvent } from "@pervidere/schema";
 import { agentStatusFor, answerPermission, engineModels, parseAgentRequest, runAgent } from "../src/agent.ts";
 import { RpcProcess } from "../src/jsonRpc.ts";
-import { plainCommand } from "../src/codexQuery.ts";
+import { codexMode, plainCommand } from "../src/codexQuery.ts";
 import { findEngine } from "../src/engines.ts";
 import { filesOf, toolOf } from "../src/geminiQuery.ts";
 
@@ -26,7 +26,8 @@ const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }
 const waiting = new Map(); let n = 900;
 const ask = (method, params) => new Promise((ok) => { waiting.set(++n, ok); send({ id: n, method, params }); });
 const say = (method, params) => send({ method, params });
-appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2) }) + "\\n");
+const rules = process.argv.indexOf("--admin-policy");
+appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), ...(rules > 0 ? { policy: await Bun.file(process.argv[rules + 1]).text() } : {}) }) + "\\n");
 createInterface({ input: process.stdin }).on("line", async (l) => {
   const m = JSON.parse(l);
   if (m.method) appendFileSync(${JSON.stringify(log)}, l + "\\n");
@@ -143,12 +144,16 @@ afterAll(() => {
 
 let n = 0;
 /** One turn in a fresh folder; `answer`: what the user says to its questions (none expected: they'd never be answered). */
-async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: string; resume?: string; answer?: boolean } = {}) {
+async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: string; resume?: string; answer?: boolean; files?: Record<string, string>; more?: Record<string, unknown> } = {}) {
   const dir = join(tmp, `proj${n++}`);
   mkdirSync(dir);
+  for (const [f, text] of Object.entries(o.files ?? {})) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true });
+    writeFileSync(join(dir, f), text);
+  }
   rmSync(log, { force: true });
   rmSync(join(tmp, "outside.txt"), { force: true });
-  const req = parseAgentRequest({ path: dir, prompt, engine, mode: o.mode ?? "edit", ...(o.resume ? { resume: o.resume } : {}) });
+  const req = parseAgentRequest({ path: dir, prompt, engine, mode: o.mode ?? "edit", ...(o.resume ? { resume: o.resume } : {}), ...o.more });
   if ("error" in req) throw new Error(req.error);
   const events: AgentEvent[] = [];
   await runAgent(req, (e) => {
@@ -165,8 +170,8 @@ async function turn(engine: "codex" | "gemini", prompt: string, o: { mode?: stri
     if (e.type === "permission" && o.answer !== undefined) setTimeout(() => answerPermission(e.id, o.answer!), 5);
   }, { watch: false });
   const of = <T extends AgentEvent["type"]>(t: T) => events.filter((e): e is Extract<AgentEvent, { type: T }> => e.type === t);
-  const sent = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { method?: string; params?: Record<string, unknown>; args?: string[] });
-  return { events, of, form: existsSync(join(dir, "form.json")) ? JSON.parse(readFileSync(join(dir, "form.json"), "utf8")) : undefined, made: existsSync(join(dir, "made.txt")), outside: existsSync(join(tmp, "outside.txt")), sent };
+  const sent = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { method?: string; params?: Record<string, unknown>; args?: string[]; policy?: string });
+  return { dir, events, of, form: existsSync(join(dir, "form.json")) ? JSON.parse(readFileSync(join(dir, "form.json"), "utf8")) : undefined, made: existsSync(join(dir, "made.txt")), outside: existsSync(join(tmp, "outside.txt")), sent };
 }
 
 for (const engine of ["codex", "gemini"] as const)
@@ -232,8 +237,9 @@ test("the sandbox and approvals Codex starts with, and Gemini's refusal of write
   const start = async (mode: string) => (await turn("codex", "hi", { mode })).sent.find((m) => m.method === "thread/start")!.params;
   expect(await start("ask")).toMatchObject({ sandbox: "read-only", approvalPolicy: "never" });
   expect(await start("default")).toMatchObject({ sandbox: "workspace-write", approvalPolicy: "untrusted" });
-  expect((await turn("gemini", "hi", { mode: "ask" })).sent[0]!.args).toContain("--admin-policy");
-  expect((await turn("gemini", "hi")).sent[0]!.args).toEqual(["--acp"]);
+  const rules = async (mode?: string) => (await turn("gemini", "hi", { mode })).sent[0]!.policy;
+  expect(await rules("ask")).toContain("read-only mode");
+  expect(await rules()).not.toContain("deny");
 });
 
 test("a stop while a question waits ends the turn as stopped", async () => {
@@ -248,8 +254,78 @@ test("a stop while a question waits ends the turn as stopped", async () => {
   }
 });
 
-test("what's Claude Code's own is refused for the others; an unknown assistant too", () => {
-  for (const extra of [{ agent: "reviewer" }, { skillsOff: ["x"] }, { lane: "a" }]) expect(parseAgentRequest({ path: tmp, prompt: "hi", engine: "codex", ...extra })).toHaveProperty("error");
+const CODEX_ROLE = 'name = "planner"\ndescription = "Plans"\nmodel = "gpt-b"\nmodel_reasoning_effort = "high"\ndeveloper_instructions = """\nPlan it first."""\n';
+const GEMINI_ROLE = "---\nname: planner\ndescription: Plans\nmodel: gemini-x\ntools: [read_file, write_file]\n---\n\nPlan it first.\n";
+const SKILL = "---\nname: notes\ndescription: Notes\n---\n\nWrite the notes in verse.\n";
+
+test("ENG-1 Codex and Gemini take on a role of their own: its instructions, model and limits", async () => {
+  const c = await turn("codex", "hi", { files: { ".codex/agents/planner.toml": CODEX_ROLE }, more: { agent: "planner" } });
+  const start = c.sent.find((m) => m.method === "thread/start")!.params!;
+  expect(start.model).toBe("gpt-b");
+  expect(start.developerInstructions).toContain("Plan it first.");
+  expect(c.sent.find((m) => m.method === "turn/start")!.params!.effort).toBe("high");
+  expect(c.of("session")[0]!.agent).toBe("planner");
+  // the effort set in the app, in Codex's words
+  expect((await turn("codex", "hi", { more: { effort: "max" } })).sent.find((m) => m.method === "turn/start")!.params!.effort).toBe("xhigh");
+  // the model picked for the conversation wins
+  expect((await turn("codex", "hi", { files: { ".codex/agents/planner.toml": CODEX_ROLE }, more: { agent: "planner", model: "gpt-a" } })).sent.find((m) => m.method === "thread/start")!.params!.model).toBe("gpt-a");
+
+  const g = await turn("gemini", "hi", { files: { ".gemini/agents/planner.md": GEMINI_ROLE }, more: { agent: "planner" } });
+  expect(g.sent[0]!.args).toContain("gemini-x");
+  expect(JSON.stringify(g.sent.find((m) => m.method === "session/prompt")!.params!.prompt)).toContain("Plan it first.");
+  const refused = g.sent[0]!.policy!;
+  expect(refused).toContain('"run_shell_command"');
+  expect(refused).toContain('"mcp_*"');
+  expect(refused).not.toContain('"write_file"');
+});
+
+test("ENG-1 a role that only reads can't write in any mode, and one that isn't there is said", async () => {
+  for (const mode of ["edit", "auto", "bypass"]) {
+    const c = await turn("codex", "patch in", { mode, more: { agent: "reviewer" } });
+    expect(c.sent.find((m) => m.method === "thread/start")!.params).toMatchObject({ sandbox: "read-only", approvalPolicy: "never" });
+    expect(c.made).toBe(false);
+    expect((await turn("gemini", "patch in", { mode, more: { agent: "reviewer" } })).made).toBe(false);
+  }
+  const none = await turn("codex", "hi", { files: { ".claude/agents/mine.md": "---\nname: mine\n---\nx" }, more: { agent: "mine" } }).catch((e: Error) => e);
+  // nothing was started at all: the stand-in wrote no log
+  expect(none).toBeInstanceOf(Error);
+});
+
+test("ENG-2 a skill named with / is handed over, and one switched off isn't", async () => {
+  const files = { ".agents/skills/notes/SKILL.md": SKILL };
+  const c = await turn("codex", "use /notes on src/notes", { files });
+  expect(c.sent.find((m) => m.method === "turn/start")!.params!.input).toEqual([
+    { type: "skill", name: "notes", path: join(c.dir, ".agents/skills/notes/SKILL.md") },
+    { type: "text", text: "use $notes on src/notes", text_elements: [] },
+  ]);
+  const off = await turn("codex", "/notes", { files, more: { skillsOff: ["notes"] } });
+  expect(off.sent[0]!.args).toEqual(["-c", 'skills.config=[{name="notes",enabled=false}]', "app-server"]);
+  expect(off.sent.find((m) => m.method === "turn/start")!.params!.input).toHaveLength(1);
+
+  const g = await turn("gemini", "/notes please", { files: { ".gemini/skills/notes/SKILL.md": SKILL } });
+  expect(JSON.stringify(g.sent.find((m) => m.method === "session/prompt")!.params!.prompt)).toContain("Write the notes in verse.");
+  expect(g.sent[0]!.args).toContain(join(g.dir, ".gemini/skills/notes"));
+  const gOff = await turn("gemini", "/notes please", { files: { ".gemini/skills/notes/SKILL.md": SKILL }, more: { skillsOff: ["notes"] } });
+  expect(gOff.sent[0]!.policy).toContain('\\"name\\":\\"(?:notes)\\"');
+  expect(JSON.stringify(gOff.sent.find((m) => m.method === "session/prompt")!.params!.prompt)).not.toContain("in verse");
+});
+
+test("ENG-3 a parallel step writes its one file and nothing else, in every mode", async () => {
+  for (const engine of ["codex", "gemini"] as const)
+    for (const mode of ["edit", "auto", "bypass"]) {
+      expect((await turn(engine, "patch in", { mode, more: { lane: "a", scope: "made.txt" } })).made).toBe(true);
+      const other = await turn(engine, "patch in", { mode, more: { lane: "a", scope: "other.txt" } });
+      expect([other.made, other.of("permission").length]).toEqual([false, 0]);
+    }
+  // Codex: no edit goes ahead by the sandbox alone, and a copy's sandbox is the copy
+  expect(codexMode("auto", "scope")).toEqual({ approvalPolicy: "untrusted", sandbox: "read-only" });
+  expect(codexMode("bypass", "copy")).toMatchObject({ sandbox: "workspace-write", config: { "sandbox_workspace_write.writable_roots": [] } });
+  expect(codexMode("ask", "scope").sandbox).toBe("read-only");
+  // Gemini: asked even where the user always allows edits
+  expect((await turn("gemini", "hi", { more: { lane: "a", scope: "made.txt" } })).sent[0]!.policy).toContain('decision = "ask_user"');
+});
+
+test("an unknown assistant is refused", () => {
   expect(parseAgentRequest({ path: tmp, prompt: "hi", engine: "other" })).toHaveProperty("error");
   expect(parseAgentRequest({ path: tmp, prompt: "hi", engine: "codex", model: "gpt-6.2-sol" })).not.toHaveProperty("error");
 });

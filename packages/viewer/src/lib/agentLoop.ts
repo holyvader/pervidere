@@ -1,10 +1,10 @@
 import { asksText } from "./questions.ts";
-import { flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
+import { type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
-import { useAssistants } from "./assistants.ts";
-import { type AgentItem, claudeSession, drainQueue, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { nameOf, sayAs } from "./assistants.ts";
+import { type AgentItem, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
-import { useLibrary } from "./agentLibrary.ts";
+import { readLibrary, useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { useThreads } from "./threads.ts";
 import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
@@ -208,11 +208,11 @@ function refuseSecond(key: { root: string; thread: string }): boolean {
   threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: secondLoopNote(useAgent.getState().loopAt, key) }] }));
   return true;
 }
-/** Flows are Claude's: with it off, the thread says so instead of starting one. */
-function refuseOff(key: { root: string; thread: string }): boolean {
-  if (useAssistants.getState().on.includes("claude")) return false;
-  threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: "Flows run with Claude, and Claude is off: turn it on in Settings › Plugins." }] }));
-  return true;
+/** Who a flow runs with, to its end: the conversation's assistant. With every one off, the thread says so instead of starting it. */
+function engineFor(key: { root: string; thread: string }): AgentEngine | undefined {
+  const engine = engineOf(threadHooks.get(key.root, key.thread));
+  if (!engine) threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, { kind: "note", text: "Flows run with an assistant, and every one is off: turn one on in Settings › Plugins." }] }));
+  return engine;
 }
 /** The note for a loop refused because another one runs (pure: tested). */
 export function secondLoopNote(at: { root: string; thread: string } | undefined, here: { root: string; thread: string }): string {
@@ -231,8 +231,9 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
   if (!key) return;
   // the loop's thread, on screen or not: every turn, item and session goes to it (S6)
   const a = () => threadHooks.get(key.root, key.thread);
-  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine: "claude", target: key });
-  if (refuseOff(key) || refuseSecond(key) || a().running) return;
+  const engine = engineFor(key);
+  if (!engine || refuseSecond(key) || a().running) return;
+  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine, target: key });
   bound = key;
   const max = Math.min(MAX_ITERATIONS, Math.max(1, Math.round(config.max)));
   useLoop.setState({ running: true, stopRequested: false, armed: undefined });
@@ -267,7 +268,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
           if (!pass && !halted) show("failed", `\`${config.until.script}\` failed (exit ${res.code ?? "?"})`);
         } else {
           // a separate session (the reviewer's), then the worker's goes on where it was
-          const worker = claudeSession(a());
+          const worker = sessionOf(a(), engine);
           const review = await send(reviewPrompt(state.iteration, prompt, a().changed), { resume: null, agent: config.until.agent, mode: "ask" });
           threadHooks.update(key.root, key.thread, () => ({ sessionId: worker }));
           halted = review.stopped || stopped() || !review.ok;
@@ -287,7 +288,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
     const end = action;
     show(
       end.phase,
-      end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? "Flow stopped: Claude's turn didn't finish" : "Flow stopped",
+      end.phase === "passed" ? `Passed after ${end.iteration} ${end.iteration === 1 ? "iteration" : "iterations"}` : end.phase === "max" ? `Stopped at the maximum of ${max} iterations` : end.reason === "turn" ? `Flow stopped: ${nameOf(engine)}'s turn didn't finish` : "Flow stopped",
     );
   } finally {
     const at = useAgent.getState().loopAt;
@@ -425,18 +426,19 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   if (!key) return;
   const a = () => threadHooks.get(key.root, key.thread);
   const add = (item: AgentItem) => threadHooks.update(key.root, key.thread, (s) => ({ items: [...s.items, item] }));
-  if (refuseOff(key) || refuseSecond(key) || a().running) return;
+  const engine = engineFor(key);
+  if (!engine || refuseSecond(key) || a().running) return;
   // running from here (N4): a second Send, or a Stop, during the loads below finds the loop started
   useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
   useAgent.setState({ loopAt: key });
   // A14: the Library and the scripts as they are now
+  let lib: AgentLibrary | undefined;
   try {
-    await useLibrary.getState().load(key.root, true);
+    lib = await readLibrary(key.root, engine);
     await useScripts.getState().load(key.root);
   } catch {
     // validated against what is known (an unknown Library refuses the roles below)
   }
-  const lib = useLibrary.getState().lib;
   const agents = (lib?.agents ?? []).filter((x) => !x.invalid);
   const problems = validateLoop(graph, { agents: agents.map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
   if (problems.length) {
@@ -497,15 +499,15 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
     await events.ready;
   }
   // what was changed before the flow is yours: its Commit asks before taking any of it
-  const actions = g.nodes.some((n) => n.kind === "action") ? await startActions(threadHooks.cwdOf(key.root, key.thread), () => a().changed) : undefined;
+  const actions = g.nodes.some((n) => n.kind === "action") ? await startActions(threadHooks.cwdOf(key.root, key.thread), () => a().changed, engine) : undefined;
   const models: Record<string, string> = {};
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
-  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine: "claude", target: key });
+  const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine, target: key });
   bound = key;
   const workMode = a().mode === "ask" || a().mode === "plan" ? "edit" : a().mode;
   const stopped = () => useLoop.getState().stopRequested;
   const sessions: Record<string, string> = {};
-  let home = claudeSession(a());
+  let home = sessionOf(a(), engine);
   let homeSet = false;
   const notes: PromptCtx["notes"] = [];
   let written: PromptCtx["written"] = [];
@@ -599,6 +601,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
             const prompt = stepPrompt(g, b, { visit, task, taken: at.taken, notes: at.notes, written: at.written, changed, ...(at.prev ? { prev: at.prev } : {}) });
             patchLane(key.root, key.thread, k, () => ({ state: "working", startedAt: Date.now() }));
             const out = await sendLane(key, prompt, {
+              engine,
               block,
               lane: b.id,
               mode: b.readOnly ? "ask" : workMode,
@@ -816,7 +819,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
       } else r = { kind: "stop" };
       action = graphNext(g, state, stopped() ? { kind: "stop" } : r);
     }
-    add({ kind: "loop", iteration: stepsTaken(g, state), max: g.max, phase: action.phase, detail: endText(g, state, action) });
+    add({ kind: "loop", iteration: stepsTaken(g, state), max: g.max, phase: action.phase, detail: sayAs(endText(g, state, action), engine) });
     // a conflict with no step to resolve it: where the work is (D9)
     const kept = action.reason === "conflict" ? prev?.branches?.find((b) => b.merge?.outcome === "conflict")?.merge?.branch : undefined;
     if (kept) add({ kind: "note", text: `Its work is kept on branch ${kept}. The other steps' changes are in the project.` });
@@ -834,12 +837,13 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   }
 }
 
-/** The usable Library agents' names (what a step's role must be). */
-export const usableAgents = () => (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid).map((a) => a.name);
 /** Whether a flow can run now: with problems, the editor opens on the first one. */
 export async function canRun(root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope, chat = false) {
-  const [, , info] = await Promise.all([useLibrary.getState().load(root, true), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);
-  const problems = validateLoop(graph, { agents: usableAgents(), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
+  // the assistant it will run with: the conversation's, or for a run of its own the one a new conversation starts with
+  const engine = engineOf(chat ? useAgent.getState() : {});
+  const [lib, , info] = await Promise.all([engine && readLibrary(root, engine).catch(() => undefined), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);
+  const problems = validateLoop(graph, { agents: (lib?.agents ?? []).filter((x) => !x.invalid).map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
+  void useLibrary.getState().load(root, true);
   const ed = useLoopEditor.getState();
   if (problems.length) {
     if (ed.open !== root || currentGraph(ed)?.name !== graph.name) ed.openLoop(root, graph, saved, scope);

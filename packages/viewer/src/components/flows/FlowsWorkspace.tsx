@@ -2,7 +2,8 @@ import { Alert, Button, EmptyState, Spinner, Text } from "@pervidere/design-syst
 import { IconCheck, IconClose } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import type { Lane } from "../../lib/agent.ts";
-import { ensureHistory, useAgent } from "../../lib/agent.ts";
+import { engineOf, ensureHistory, useAgent } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { finishRun, type FlowRun, LIMIT_DEFAULT, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
@@ -49,6 +50,7 @@ export function FlowsWorkspace() {
 function Run({ root, r }: { root: string; r: FlowRun }) {
   const now = useNow(10_000);
   const c = convOf(root, r.id);
+  const ai = nameOf(engineOf(c ?? {}));
   const loop = useLoopFiles((s) => s.loops?.find((x) => x.name === r.flow && (x.scope ?? "project") === r.scope));
   const graph = loop && "graph" in loop ? loop.graph : undefined;
   const queued = useFlowTriggers((s) => s.waiting).filter((k) => k.startsWith(`${root}\n`)).map((k) => k.slice(k.lastIndexOf(":") + 1));
@@ -84,7 +86,7 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
         )}
         {!live && (
           <Button size="xs" variant="outline" onClick={() => talkAbout(root, r)}>
-            Ask Claude about it
+            Ask {ai} about it
           </Button>
         )}
         {live && (
@@ -98,7 +100,7 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
           {before.map((it, i) => (it.kind === "note" ? <p key={i} className="pv-fl__note">{it.text}</p> : null))}
           <ol aria-label="Steps" aria-live="polite">
             {steps.map((s) => (
-              <Step key={s.key} s={s} last={s === steps.at(-1)} lanes={c?.lanes} link={link} draft={live && s === steps.at(-1) ? c?.draft : undefined} checking={live && s === steps.at(-1) ? c?.checking : undefined} />
+              <Step key={s.key} s={s} ai={ai} last={s === steps.at(-1)} lanes={c?.lanes} link={link} draft={live && s === steps.at(-1) ? c?.draft : undefined} checking={live && s === steps.at(-1) ? c?.checking : undefined} />
             ))}
           </ol>
           {live && !steps.length && (
@@ -191,7 +193,7 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
   );
 }
 
-function Step({ s, last, lanes, link, draft, checking }: { s: RunStep; last: boolean; lanes?: Record<string, Lane>; link: boolean; draft?: string; checking?: string }) {
+function Step({ s, ai, last, lanes, link, draft, checking }: { s: RunStep; ai: string; last: boolean; lanes?: Record<string, Lane>; link: boolean; draft?: string; checking?: string }) {
   const [open, setOpen] = useState(false);
   const activity = useAgent((a) => a.loopRun?.step === s.name && a.loopRun.phase === "wait");
   const said = s.items.findLast((it) => it.kind === "text");
@@ -227,7 +229,7 @@ function Step({ s, last, lanes, link, draft, checking }: { s: RunStep; last: boo
           ) : it.kind === "error" ? (
             <Alert key={i} status="error">{it.text}</Alert>
           ) : it.kind === "end" ? (
-            <Alert key={i} status="error">{`Claude's turn didn't finish: ${it.text ?? "unknown error"}`}</Alert>
+            <Alert key={i} status="error">{`${ai}'s turn didn't finish: ${it.text ?? "unknown error"}`}</Alert>
           ) : it.kind === "note" ? (
             <p key={i} className="pv-fl__note">{it.text}</p>
           ) : null,
@@ -239,7 +241,7 @@ function Step({ s, last, lanes, link, draft, checking }: { s: RunStep; last: boo
         )}
         {worked && (
           <button type="button" className="pv-fl__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Show less" : "Show everything Claude did"}
+            {open ? "Show less" : `Show everything ${ai} did`}
           </button>
         )}
       </div>

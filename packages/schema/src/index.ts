@@ -774,14 +774,18 @@ export interface AgentDef {
   source: "builtin" | "project" | "user";
   model?: string;
   tools?: string[];
+  /** Codex's agents: `sandbox_mode = "read-only"`. */
+  readOnly?: boolean;
   prompt: string;
   /** The file it was read from (project and user ones). */
   file?: string;
   /** Frontmatter keys kept as written (not a single-line value the form can edit): shown read-only, never rewritten. */
   locked?: string[];
-  /** The file's name without `.md` (project and user agents): what Edit and Delete address, whatever `name` says. */
+  /** Codex's and Gemini's: the file as the user reads it (`.codex/agents/x.toml`, `~/…`). */
+  place?: string;
+  /** The file's name without its ending (project and user agents): what Edit and Delete address, whatever `name` says. */
   id?: string;
-  /** Why the app can't ask Claude Code for it by this name (not offered, never sent); absent when it can. */
+  /** Why the app can't ask the assistant for it by this name (not offered, never sent); absent when it can. */
   invalid?: string;
 }
 
@@ -792,6 +796,8 @@ export interface SkillDef {
   source: "project" | "user";
   file: string;
   body?: string;
+  /** Codex's and Gemini's: the file as the user reads it. */
+  place?: string;
   /** Its folder's name: what Edit and Delete address, whatever `name` says. */
   id?: string;
   /** Why the app can't switch it off by this name (no switch, never sent); absent when it can. */
@@ -886,7 +892,7 @@ export interface SkillTemplate {
   body: string;
 }
 
-/** GET /api/agent/library: the agents and skills Claude Code reads for a project. */
+/** GET /api/agent/library: the agents and skills an assistant has in a project. */
 export interface AgentLibrary {
   agents: AgentDef[];
   skills: SkillDef[];

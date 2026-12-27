@@ -18,6 +18,7 @@ import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
 import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import { DrawnInfo, FlowAsk, FlowStart } from "./FlowDraw.tsx";
 import { LoopCanvas } from "./LoopCanvas.tsx";
 import { StepInspector } from "./StepInspector.tsx";
@@ -181,7 +182,7 @@ export function LoopEditorDialog() {
               Save
             </Button>
           </Tooltip>
-          <Tooltip content="Run with a message: the Claude panel takes your words as the task">
+          <Tooltip content={`Run with a message: the ${nameOf(engine)} panel takes your words as the task`}>
             <Button size="xs" variant="outline" px="2" aria-label="Run with a message" disabled={!!held} onClick={() => void armLoop(root, graph, undefined, scope)}>
               <IconComment size={13} />
             </Button>

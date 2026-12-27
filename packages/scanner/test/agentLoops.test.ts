@@ -231,7 +231,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
-    expect(err(save({ ...graph(), version: 9 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 10 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("a contracts step: version 4, saved without settings, never the start", () => {
@@ -247,7 +247,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const g = graph();
     const ev = (on: string, version = 5) => ({ ...g, version, start: "e", nodes: [...g.nodes, { id: "e", kind: "event", label: "Push", on, script: "rm", x: 0, y: 0 }] });
     expect(err(save(ev("push", 4)))).toBe("version: 5 is needed for an event step");
-    expect(err(save(ev("reboot")))).toBe(`nodes[${g.nodes.length}].on: commit, push, request, merged, ciFailed, feedback, reviewAsked, mainMoved, testsFailed, contractBroken, appError, ticket, schedule`);
+    expect(err(save(ev("reboot")))).toBe(`nodes[${g.nodes.length}].on: commit, push, request, merged, ciFailed, feedback, reviewAsked, mainMoved, testsFailed, contractBroken, appError, ticket, schedule, folderAdded, fileAdded, fileChanged, fileOver`);
     expect(err(save(ev("ciFailed")))).toBe("version: 6 is needed for this event step");
     expect(save(ev("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "e", kind: "event", label: "Push", on: "push", x: 0, y: 0 });
@@ -260,7 +260,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const sch = (every: unknown, over: object = {}) => ({ ...g, version: 7, nodes: [...g.nodes, { id: "s", kind: "event", label: "Schedule", on: "schedule", every, rm: 1, x: 0, y: 0 }], edges: [...g.edges, { id: "cs", from: "s", to: first, when: "always" }], ...over });
     for (const bad of [undefined, { every: "hours", hours: 5 }, { every: "day", at: "24:00" }, { every: "day", at: "9:00" }, { every: "week", at: "09:00" }, { every: "week", day: 7, at: "09:00" }, { every: "month", at: "09:00" }, { every: "day", at: "09:00", missed: "maybe" }]) expect(err(save(sch(bad)))).toStartWith(at);
     expect(err(save({ ...sch({ every: "day", at: "09:00" }), version: 6 }))).toBe("version: 7 is needed for a schedule or a time limit");
-    expect(err(save(sch({ every: "day", at: "09:00" }, { edges: [...g.edges, { id: "cx", from: first, to: "s", when: "always" }] })))).toBe("edges: a schedule only starts a flow, nothing leads to it");
+    expect(err(save(sch({ every: "day", at: "09:00" }, { edges: [...g.edges, { id: "cx", from: first, to: "s", when: "always" }] })))).toBe("edges: a schedule or an event about files only starts a flow, nothing leads to it");
     expect(save(sch({ every: "week", day: 1, at: "09:45", missed: "skip", rm: 1 })).status).toBe(200);
     expect(list().loops[0]!.graph).toMatchObject({ version: 7 });
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "s", kind: "event", label: "Schedule", on: "schedule", every: { every: "week", day: 1, at: "09:45", missed: "skip" }, x: 0, y: 0 });

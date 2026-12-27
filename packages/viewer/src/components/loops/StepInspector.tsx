@@ -8,6 +8,7 @@ import { agentOptions, type FormState, formOf, skillOptions, useLibrary } from "
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
+import { isFileKind } from "../../lib/flowFiles.ts";
 import { flowId, type FlowPlace, LIMIT_DEFAULT, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
 import { capital, DAYS, nextRuns, SCHEDULE_HOURS, timeWords } from "../../lib/flowSchedule.ts";
 import { PLACES } from "../../lib/flowRunView.ts";
@@ -15,6 +16,7 @@ import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts"
 import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { EntryEditor } from "../agent/Library.tsx";
+import { FilesStep } from "./FilesStep.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";
 
 /*
@@ -78,7 +80,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
         {node.kind === "contracts" && <ContractsStep />}
         {node.kind === "action" && <ActionStep kind={node.do} />}
-        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
+        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
         {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>}
@@ -158,7 +160,7 @@ function withoutMissed(s: FlowSchedule): FlowSchedule {
   delete rest.missed;
   return rest;
 }
-/** A schedule: the one built-in step with something to set. */
+/** A schedule: when it repeats, and its next times. */
 function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
   const [now] = useState(() => new Date());
   const missed = s.missed ? { missed: s.missed } : {};

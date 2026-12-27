@@ -1,6 +1,7 @@
 import { flowStarts, type LoopGraph } from "@pervidere/schema";
 import type { AgentItem, LoopPhase } from "./agent.ts";
-import { EVENTS, whenWord } from "./flowEvents.ts";
+import { EVENTS } from "./flowEvents.ts";
+import { filesWhen } from "./flowFiles.ts";
 import { scheduleWords } from "./flowSchedule.ts";
 
 /*
@@ -76,15 +77,15 @@ export function runOutcome(items: readonly AgentItem[]): { state: "passed" | "fa
 export function startsWords(g: LoopGraph): string {
   return flowStarts(g)
     .map((n, i) => {
-      const s = n.every ? scheduleWords(n.every) : EVENTS[n.on].when;
-      return i ? (n.every ? s.charAt(0).toLowerCase() + s.slice(1) : whenWord(n.on)) : s;
+      const s = n.every ? scheduleWords(n.every) : n.files ? filesWhen(EVENTS[n.on].when, n.files) : EVENTS[n.on].when;
+      return i ? s.charAt(0).toLowerCase() + s.slice(1) : s;
     })
     .join(", or ");
 }
 
 /** Where a flow may work, and what that means. */
 export const PLACES: { value: "copy" | "project"; label: string; text: string }[] = [
-  { value: "copy", label: "Its own copy of the project", text: "Your files stay as they are, and you decide after the run whether to take its changes. Its commits go to a branch of its own, and it doesn't see changes you haven't committed." },
+  { value: "copy", label: "Its own copy of the project", text: "Your files stay as they are, and you decide after the run whether to take its changes. Its commits go to a branch of its own, and it doesn't see changes you haven't committed, unless it starts after an assistant's work: then it begins with everything you have." },
   { value: "project", label: "The project folder", text: "It sees everything you have now, and changes your files while you work." },
 ];
 export const STATE_WORDS = { running: "Running", passed: "Passed", failed: "Failed", stopped: "Stopped" };

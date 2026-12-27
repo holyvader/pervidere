@@ -8,6 +8,7 @@ import { SyntaxKind } from "typescript/ast";
 import { getNameOfDeclaration } from "typescript/ast/utils";
 import { API, type Project, type Signature as TsSignature, SignatureKind, TypeFlags, type Snapshot as TsSnapshot, type Symbol as TsSymbol, SymbolFlags, type Type as TsType, TypeFormatFlags } from "typescript/async";
 import { type CompletionGroup, rankCompletions } from "@pervidere/schema/match";
+import { byHand } from "./handWrites.ts";
 import { formatterFor, formatText } from "./formatter.ts";
 import { isOpenableFile, isReadableSource } from "./gitApi.ts";
 import { legacyConfigLayer } from "./tsconfigCompat.ts";
@@ -298,6 +299,7 @@ export function saveFile(root: string, file: string, text: string, expected?: st
       if (textHash(now) !== expected) return { saved: false, conflict: true };
     }
     writeFileSync(`${path}.pv-save`, text);
+    byHand(path);
     renameSync(`${path}.pv-save`, path);
     setBuffer(root, file, null);
     return { saved: true };
@@ -389,6 +391,7 @@ export function fileAction(root: string, action: FileAction, file: unknown, to?:
     if (!insideProject(top, path)) return { ok: false, error: "That isn't inside the project" };
     if (action === "new-file" || action === "new-folder") {
       if (existsSync(path)) return { ok: false, error: `${file} already exists` };
+      byHand(path);
       mkdirSync(action === "new-folder" ? path : dirname(path), { recursive: true });
       if (action === "new-file") writeFileSync(path, "", { flag: "wx" });
       return { ok: true, path: file };
@@ -407,6 +410,7 @@ export function fileAction(root: string, action: FileAction, file: unknown, to?:
     if (dest === path) return { ok: false, error: "That's the same place" };
     if (existsSync(dest)) return { ok: false, error: `${to} already exists` };
     if (lstatSync(path).isDirectory() && (dest + sep).startsWith(path + sep)) return { ok: false, error: "A folder can't go inside itself" };
+    byHand(dest);
     mkdirSync(dirname(dest), { recursive: true });
     if (action === "rename") {
       renameSync(path, dest);
@@ -1899,6 +1903,7 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
           out = out.slice(0, at) + e.insert + out.slice(at + (e.endCol - e.col));
         }
         writeFileSync(`${path}.pv-rename`, out);
+        byHand(path);
         renameSync(`${path}.pv-rename`, path);
       }
       // the checker reads the files again on the next question

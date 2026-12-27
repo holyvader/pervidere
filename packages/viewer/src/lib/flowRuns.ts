@@ -5,6 +5,7 @@ import { type AgentItem, ensureHistory, threadHooks, useAgent } from "./agent.ts
 import { canRun, runGraph, runScriptIn, stopLoop, useLoop } from "./agentLoop.ts";
 import { tellApart } from "./attention.ts";
 import type { FlowEvent } from "./flowEvents.ts";
+import { PUBLISHES, publishesWork } from "./flowFiles.ts";
 import { runOutcome } from "./flowRunView.ts";
 import { useLoopEditor } from "./loopEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -159,9 +160,10 @@ export function folderBusy(root: string): boolean {
 export async function startRun(root: string, graph: LoopGraph, scope: LibraryScope, where: FlowPlace, event?: FlowEvent): Promise<FlowRun | undefined> {
   const notify = (text: string) => useExplorer.getState().notify(text);
   if (useLoop.getState().running) return void notify("Another flow is running. One flow runs at a time: stop it or wait for it to end.");
+  if (event?.dirty && where === "copy" && publishesWork(graph, flowStarts(graph))) return void notify(`${graph.name} didn't start. ${PUBLISHES}`);
   let rec: Awaited<ReturnType<typeof createFlowThread>>;
   try {
-    rec = await createFlowThread(root, graph.name, where === "copy");
+    rec = await createFlowThread(root, graph.name, where === "copy", event?.dirty);
   } catch (e) {
     return void notify(`${graph.name} didn't start: ${(e as Error).message}`);
   }

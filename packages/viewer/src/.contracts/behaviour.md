@@ -32,3 +32,7 @@ IDE-28 the built-in security and accessibility roles only read, name the OWASP a
 IDE-29 a new skill's starting point only fills in the form: it keeps what you typed, and nothing is saved until you save it
 IDE-30 a flow runs to its end with the assistant its conversation has, in that one's sessions and with its own roles
 IDE-31 contracts an assistant writes are checked against the code and only shown: you save the ones you want, and none ever replaces one that is there
+IDE-32 a flow's event about files tells what an assistant's finished turn did, never what you changed by hand, what a checkout brought or what a flow did
+IDE-33 set to a commit or a push, an event about files goes by what those commits hold, whoever wrote them
+IDE-34 a flow that starts after an assistant's work sees that work also in its own copy, and never pushes it from there
+IDE-35 one series of an assistant's changes starts a flow once, with every file in one list

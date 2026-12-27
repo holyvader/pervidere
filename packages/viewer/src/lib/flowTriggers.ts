@@ -1,14 +1,16 @@
-import { type FlowEventKind, flowStarts, type LibraryScope, type LoopGraph } from "@pervidere/schema";
+import { type FlowEventKind, type FlowFileHit, type FlowFiles, flowStarts, type LibraryScope, type LoopGraph, onlyStarts } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useLoop } from "./agentLoop.ts";
 import { useAssistants } from "./assistants.ts";
 import { type EventWatch, type FlowEvent, watchEvents } from "./flowEvents.ts";
+import { addEvent, filesEvent, flowFileHooks, rangeFiles, ruleKey, rulesOf } from "./flowFiles.ts";
 import { flowId, type FlowPlace, folderBusy, runningIn, runsOf, setPlace, startKinds, startRun, STRIKES, strikesOf, useFlowRuns } from "./flowRuns.ts";
 import { nextRun, scheduleWords, timeWords } from "./flowSchedule.ts";
 import { type LoopEntry, useLoopFiles } from "./loopFiles.ts";
 import { graphKey } from "./loopEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { convOf, useThreads } from "./threads.ts";
 
 /*
  * Flows that start by themselves: one with an event or a schedule as a start, turned on by you on this
@@ -81,7 +83,8 @@ export function nextOf(g: LoopGraph, now = new Date()): Date | undefined {
   return times.length ? new Date(Math.min(...times)) : undefined;
 }
 
-const pending = new Map<string, FlowEvent>();
+const pending = new Map<string, FlowEvent[]>();
+const wait = (id: string, e: FlowEvent) => pending.set(id, addEvent(pending.get(id) ?? [], e));
 const told = () => useFlowTriggers.setState({ waiting: [...pending.keys()] });
 let root: string | undefined;
 let watch: EventWatch | undefined;
@@ -108,7 +111,10 @@ function follow() {
     told();
     if (root && Object.keys(useFlowTriggers.getState().on).some((k) => k.startsWith(`${root}\n`))) void useLoopFiles.getState().load(root);
   }
-  const kinds = aiOn() ? [...new Set(flowsOn().flatMap((l) => startKinds(l.graph)))].filter((k) => k !== "schedule").sort() : [];
+  const kinds = aiOn() ? [...new Set(flowsOn().flatMap((l) => startKinds(l.graph)))].filter((k) => !onlyStarts(k)) : [];
+  // files looked at in a commit or a push: git is asked for those
+  if (aiOn()) for (const { rule } of flowsOn().flatMap((l) => rulesOf(flowStarts(l.graph)))) if (rule.after !== "turn" && !kinds.includes(rule.after)) kinds.push(rule.after);
+  kinds.sort();
   const key = root && kinds.length ? `${root}\n${kinds.join()}` : "";
   if (key === watched) return;
   watch?.stop();
@@ -122,10 +128,38 @@ function happened(event: FlowEvent) {
   const run = runningIn(root);
   const apart = run?.where === "copy" && NOT_ITS.includes(event.on);
   if ((useLoop.getState().running || settling) && !apart) return;
-  for (const l of flowsOn()) if (startKinds(l.graph).includes(event.on)) pending.set(flowId(root!, l.scope, l.name), event);
+  for (const l of flowsOn()) if (startKinds(l.graph).includes(event.on)) wait(flowId(root!, l.scope, l.name), event);
+  told();
+  void drain();
+  if ((event.on === "commit" || event.on === "push") && event.range) void lookInRange(root!, event.on, event.range);
+}
+/** The rules of the flows that are on, for one moment. */
+const rulesFor = (after: FlowFiles["after"]) => {
+  const all = flowsOn().flatMap((l) => rulesOf(flowStarts(l.graph)).map((r) => r.rule).filter((r) => r.after === after));
+  return [...new Map(all.map((r) => [ruleKey(r), r])).values()];
+};
+async function lookInRange(at: string, after: "commit" | "push", range: NonNullable<FlowEvent["range"]>) {
+  const rules = rulesFor(after);
+  if (!rules.length) return;
+  try {
+    found(at, await rangeFiles(at, range, rules));
+  } catch (e) {
+    if (at === root) useExplorer.getState().notify(`Couldn't look for a flow's files in the ${after}: ${(e as Error).message}`);
+  }
+}
+/** What an assistant's turn, a commit or a push did that flows wait for: one event for each step it is about. */
+function found(at: string, hits: readonly FlowFileHit[]) {
+  if (at !== root || !aiOn()) return;
+  for (const l of flowsOn())
+    for (const { node, rule } of rulesOf(flowStarts(l.graph))) {
+      const hit = hits.find((h) => ruleKey(h.rule) === ruleKey(rule));
+      if (hit) wait(flowId(at, l.scope, l.name), filesEvent(node, hit));
+    }
   told();
   void drain();
 }
+/** An assistant still works in the folder, or its next message is about to go: its series of changes isn't over. */
+const stillWorking = (at: string) => folderBusy(at) || !!useThreads.getState().byProject[at]?.list.some((t) => !t.isolated && !t.archived && convOf(at, t.id)?.queue?.length) || !!convOf(at, "main")?.queue?.length;
 
 /** Later than this, the app was closed or asleep at its time. */
 const LATE_MS = 90_000;
@@ -154,7 +188,7 @@ export function lookAtClock(now = new Date()) {
     const d = due[0];
     if (!d) continue;
     const late = now.getTime() - d.at.getTime() > LATE_MS;
-    pending.set(id, { on: "schedule", node: d.n.id, title: late ? `Its time was ${timeWords(d.at, now)}` : "On schedule", text: `It runs on a schedule: ${scheduleWords(d.n.every!)}. Now is ${now.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.${late ? ` Its time was ${timeWords(d.at, now)}, when the app was closed or busy.` : ""}` });
+    wait(id, { on: "schedule", node: d.n.id, title: late ? `Its time was ${timeWords(d.at, now)}` : "On schedule", text: `It runs on a schedule: ${scheduleWords(d.n.every!)}. Now is ${now.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.${late ? ` Its time was ${timeWords(d.at, now)}, when the app was closed or busy.` : ""}` });
     any = true;
   }
   if (!any) return;
@@ -172,10 +206,11 @@ async function drain() {
       const at = root;
       const { place } = useFlowRuns.getState();
       // one that works in the project's folder waits until nothing else does; a copy needn't
-      const id = [...pending.keys()].find((k) => place[k] === "copy" || !folderBusy(at));
+      const id = [...pending.keys()].find((k) => (pending.get(k)![0]!.dirty ? !stillWorking(at) : place[k] === "copy" || !folderBusy(at)));
       if (!id) return;
-      const event = pending.get(id)!;
-      pending.delete(id);
+      const [event, ...later] = pending.get(id)! as [FlowEvent, ...FlowEvent[]];
+      if (later.length) pending.set(id, later);
+      else pending.delete(id);
       told();
       // as the file is now, and only as it was turned on
       await useLoopFiles.getState().load(at, true);
@@ -202,6 +237,8 @@ async function drain() {
 
 /** App.tsx, once. Returns the cleanup. */
 export function startFlowTriggers(): () => void {
+  flowFileHooks.rules = (at) => (at === root && aiOn() ? rulesFor("turn") : []);
+  flowFileHooks.found = found;
   follow();
   const offs = [
     useExplorer.subscribe((s, p) => s.snapshot?.rootDir !== p.snapshot?.rootDir && follow()),

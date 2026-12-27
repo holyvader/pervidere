@@ -44,6 +44,7 @@ import { BACKENDS_BODY_MAX, backendsRequest } from "@pervidere/scanner/backends"
 import { MCP_BODY_MAX, mcpRequest } from "@pervidere/scanner/mcp";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
+import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "@pervidere/scanner/flow-files";
 import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
@@ -1150,6 +1151,19 @@ async function api(req: Request, url: URL): Promise<Response> {
       body = undefined;
     }
     const r = await flowDraftRequest(req.method, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, req.signal);
+    return json(r.body, r.status);
+  }
+  // What a flow's file events find in a commit or a push, and what their place holds now (scanner/src/flowFiles.ts)
+  if (path.startsWith("/api/agent/flow-files/")) {
+    const text = req.method === "POST" ? await readCapped(req, FLOW_FILES_BODY_MAX) : "";
+    if (text === null) return json({ error: "Request body too large" }, 413);
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = undefined;
+    }
+    const r = await flowFilesRequest(path.slice("/api/agent/flow-files".length), req.method, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
     return json(r.body, r.status);
   }
   // Discard: the files Claude changed in a conversation put back as they were (its baseline, in this server's memory)

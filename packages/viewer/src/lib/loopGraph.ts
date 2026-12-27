@@ -1,7 +1,8 @@
 import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS, whenWord } from "./flowEvents.ts";
+import { filesLine, isFileKind } from "./flowFiles.ts";
 import { scheduleWords } from "./flowSchedule.ts";
-import { type FlowEventKind, flowStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
+import { type FlowEventKind, flowFilesProblem, flowStarts, onlyStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*
@@ -367,7 +368,11 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
       else if (count > GROUP_MAX) err(`At most ${GROUP_MAX} steps run in parallel.`, n.id);
     }
     if (n.kind === "event" && outOf(g, n.id).some((e) => e.when !== "always")) err("An event has no result: use one connection, always.", n.id);
-    if (n.kind === "event" && n.on === "schedule" && g.edges.some((e) => e.to === n.id)) err("A schedule only starts a flow: nothing can lead to it.", n.id);
+    if (n.kind === "event" && onlyStarts(n.on) && g.edges.some((e) => e.to === n.id)) err(n.on === "schedule" ? "A schedule only starts a flow: nothing can lead to it." : "This event only starts a flow: nothing can lead to it.", n.id);
+    if (n.kind === "event" && isFileKind(n.on)) {
+      const bad = flowFilesProblem(n.on, n.files);
+      if (bad) err(bad, n.id);
+    }
     if (n.kind === "contracts" && ctx.contracts === false) err("This project has no contracts yet: a folder gets one in the Contracts view.", n.id);
     if (n.kind === "script") {
       if (!n.script || n.script.length > 200 || CONTROL.test(n.script)) err("Script: one line, up to 200 characters.", n.id);
@@ -487,8 +492,8 @@ export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" 
 export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
-/** The version a graph is saved as: 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 9 for an event about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -504,7 +509,7 @@ export function secondLine(n: LoopNode, model?: string): string {
   if (n.kind === "script") return n.script;
   if (n.kind === "human") return "Waits for you";
   if (n.kind === "contracts") return "Do they still hold?";
-  if (n.kind === "event") return n.every ? scheduleWords(n.every) : EVENTS[n.on].when;
+  if (n.kind === "event") return n.every ? scheduleWords(n.every) : n.files ? filesLine(n.files) : EVENTS[n.on].when;
   if (n.kind === "action") return ACTIONS[n.do].second;
   if (n.kind === "parallel") return "Parallel group";
   return "End";

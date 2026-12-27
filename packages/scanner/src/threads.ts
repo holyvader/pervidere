@@ -240,7 +240,7 @@ export class HttpError extends Error {
   }
 }
 
-export async function createThread(ctx: ThreadsCtx, path: string, title: string, isolated: boolean, flow = false): Promise<ThreadRecord> {
+export async function createThread(ctx: ThreadsCtx, path: string, title: string, isolated: boolean, flow = false, uncommitted = false): Promise<ThreadRecord> {
   if (!validTitle(title)) throw new HttpError(400, "title must be 1–120 characters without control characters");
   const rootDir = real(path);
   if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) throw new HttpError(400, `Not a folder: ${path}`);
@@ -276,6 +276,11 @@ export async function createThread(ctx: ThreadsCtx, path: string, title: string,
     base = (await git(repo, ["rev-parse", "--verify", "HEAD"])).trim();
   } catch {
     throw new HttpError(400, "This project isn't in git (or has no commit yet), so its threads share the working tree");
+  }
+  // a flow after an assistant's work: its copy begins with the project as it is, new files too (nothing in the checkout moves)
+  if (flow && uncommitted) {
+    const now = await worktreeCommit(repo, "What wasn't committed when the flow started");
+    if ((await git(repo, ["rev-parse", `${now}^{tree}`])).trim() !== (await git(repo, ["rev-parse", `${base}^{tree}`])).trim()) base = now;
   }
   mkdirSync(ctx.threadsRoot, { recursive: true });
   const troot = real(ctx.threadsRoot);
@@ -597,7 +602,7 @@ export async function threadsRequest(subPath: string, method: string, query: URL
     if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
     if (typeof b.path !== "string" || !b.path) return { status: 400, body: { error: "path is required" } };
-    if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true) };
+    if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true, b.uncommitted === true) };
     if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a thread id" } };
     if (sub === "/finish") {
       if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard or tidy" } };

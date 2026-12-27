@@ -1,4 +1,4 @@
-import type { FailedCheckLogs, FlowEventKind, GitMove, GitMoves, HostRequestRow, HostRequestRows, RemoteMain, RequestNews, RequestsNews } from "@pervidere/schema";
+import type { FailedCheckLogs, FlowEventKind, FlowFileHit, GitMove, GitMoves, HostRequestRow, HostRequestRows, RemoteMain, RequestNews, RequestsNews } from "@pervidere/schema";
 
 /*
  * What a flow's event steps wait for. This file compares two reads (`gitEvents`, `hostEvents`, `newsEvents`,
@@ -25,12 +25,17 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   contractBroken: { label: "Contract broken", when: "When a contract line breaks", waiting: "waiting for a contract line to break…", about: "A line of the project's contracts broke: an import against a rule, or a linked test that failed. Import rules are checked as files change; tests when they run." },
   appError: { label: "App error", when: "When the running app reports an error", waiting: "waiting for an error of the app…", about: "An error in the output of the dev server shown in Scripts, or in the page open in Preview. The same error counts once until it has been quiet for 10 minutes." },
   ticket: { label: "Ticket assigned", when: "When a ticket is assigned to you", waiting: "waiting for a ticket…", about: "A new ticket in your list in the Jira or Linear plugin. The plugin has to be on and connected, and its list filtered to you (Assignee: Me, as it starts). Looked at every two minutes." },
+  folderAdded: { label: "Folder added", when: "When a folder is added", waiting: "waiting for a folder…", about: "A folder that held no file before got one, made by an assistant, or in a commit or a push." },
+  fileAdded: { label: "File added", when: "When a file is added", waiting: "waiting for a file…", about: "A new file made by an assistant, or in a commit or a push." },
+  fileChanged: { label: "File changed", when: "When a file is changed", waiting: "waiting for a change…", about: "A file that was there before, changed by an assistant, or in a commit or a push." },
+  fileOver: { label: "File over a limit", when: "When a file gets too big", waiting: "waiting for a file to get too big…", about: "A file went over the limit you set here. It counts once, and again only after it was back within the limit." },
   schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 /** The menus' groups: git here, the host, the app. */
 export const EVENT_GROUPS: FlowEventKind[][] = [
   ["schedule"],
+  ["folderAdded", "fileAdded", "fileChanged", "fileOver"],
   ["commit", "push", "merged", "mainMoved"],
   ["request", "ciFailed", "feedback", "reviewAsked"],
   ["testsFailed", "contractBroken", "appError", "ticket"],
@@ -49,6 +54,11 @@ export interface FlowEvent {
   text: string;
   /** The start it is about, when a flow has more than one of its kind (a schedule). */
   node?: string;
+  /** A commit's or a push's commits: from (none: the first one) to. `onto`: a branch's first push, counted from where it left that one. */
+  range?: { from?: string; onto?: string; to: string };
+  /** What a file event found (lib/flowFiles.ts), and whether it is work not committed yet. */
+  hit?: FlowFileHit;
+  dirty?: true;
 }
 
 const short = (sha: string) => sha.slice(0, 9);
@@ -79,10 +89,13 @@ export function gitEvents(prev: GitMoves, now: GitMoves): FlowEvent[] {
   const commits = moves.filter((m) => COMMIT_RE.test(m.what));
   if (commits.length) {
     const last = commits[0]!;
+    // what HEAD was before the first of them (an amended commit: what it replaced)
+    const from = now.head[now.head.indexOf(commits.at(-1)!) + 1]?.sha;
     out.push({
       on: "commit",
       title: commits.length === 1 ? `Committed "${line(last.subject)}"${on}` : `${count(commits.length, "commit")}${on}`,
       text: `${count(commits.length, "commit")}${on}:\n${commits.map((m) => `- ${short(m.sha)} ${line(m.subject)}`).join("\n")}\nSee one with \`git show <sha>\`.`,
+      range: { ...(from ? { from } : {}), to: last.sha },
     });
   }
   // pushed: the remote's copy of the branch moved by a push (a fetch moves it too, and isn't one)
@@ -93,7 +106,7 @@ export function gitEvents(prev: GitMoves, now: GitMoves): FlowEvent[] {
     const from = now.remote[now.remote.indexOf(pushes.at(-1)!) + 1];
     const branch = line(now.branch);
     const range = from ? `${short(from.sha)}..${short(to.sha)}` : now.defaultBranch && now.defaultBranch !== now.branch ? `${now.remoteName}/${now.defaultBranch}..${short(to.sha)}` : short(to.sha);
-    out.push({ on: "push", title: `Pushed ${branch}`, text: `Branch ${branch} was pushed to ${now.remoteName}; its newest commit is ${short(to.sha)} "${line(to.subject)}".\nSee what went with \`git log --oneline ${range}\`.` });
+    out.push({ on: "push", title: `Pushed ${branch}`, text: `Branch ${branch} was pushed to ${now.remoteName}; its newest commit is ${short(to.sha)} "${line(to.subject)}".\nSee what went with \`git log --oneline ${range}\`.`, ...(from ? { range: { from: from.sha, to: to.sha } } : now.defaultBranch && now.defaultBranch !== now.branch ? { range: { onto: `${now.remoteName}/${now.defaultBranch}`, to: to.sha } } : {}) });
   }
   if (isMain(now.branch, now.defaultBranch)) {
     // `git merge x`, or its commit after a conflict; bringing main up to date from its own remote isn't a merge

@@ -11,6 +11,7 @@ import { copySubmenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { installEntries, openPackagesSettings, type PackagesActions } from "../packages/packagesMenus.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { ticketLinesEntry } from "../contracts/contractsMenu.tsx";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { askClaudePath } from "../menus/fileTreeMenu.tsx";
 
@@ -86,6 +87,7 @@ export function ticketEntries(issue: BranchIssue, o: { url?: string; open: () =>
       item("ticket", "Open the ticket", o.open, { icon: <IconTicket size={I} /> }),
       ...(o.url ? [item("browser", "Open in the browser", o.browser, { icon: <IconExternal size={I} /> })] : []),
     ],
+    ticketLinesEntry(issue.kicker),
     attachEntries(issue, o),
     [
       ...(o.url ? [item("copy-link", "Copy the link", () => copyText(o.url!, "the link"), { icon: <IconCopy size={I} /> })] : []),

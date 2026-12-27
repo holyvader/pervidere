@@ -144,7 +144,7 @@ describe("the sample shop", () => {
     const info = await contractsInfo(shop());
     expect(messages(info)).toEqual([]);
     expect(info.folders.map((f) => f.dir)).toEqual(["", "src/orders", "src/payments", "src/reports"]);
-    expect(info.folders[0]!.concepts).toEqual([{ name: "Left to pay", file: ".contracts/concepts/left-to-pay.md" }]);
+    expect(info.folders[0]!.concepts).toEqual([{ name: "Left to pay", file: ".contracts/concepts/left-to-pay.md", text: expect.any(String) }]);
     for (const l of info.folders.flatMap((f) => f.files.flatMap((c) => c.lines))) if (l.imports) expect(broken(l)).toEqual([]);
     expect(lineOf(info, "PAY-R1").imports!.violations).toEqual([{ from: "src/reports/daily.ts", line: 3, to: "src/payments/ledger.ts", known: true }]);
     expect(lineOf(info, "PAY-11").tests.map((t) => t.titles)).toEqual([["PAY-2 PAY-11 the customer clicks Pay twice"]]);
@@ -391,5 +391,24 @@ describe("a check of an AI's turn", () => {
     expect(lines).toBe(text.match(/^(?:- [A-Z]+-|Scenario )/gm)!.length);
     expect(contractFolderOf(folders, "src/payments/deep/x.ts")?.dir).toBe("src/payments");
     expect(contractFolderOf(folders, "src/money.ts")?.dir).toBe("");
+  });
+});
+
+describe("how, why and tickets", () => {
+  test("any line has them; how and why go on in the next lines, and a scenario's steps after them stay steps", () => {
+    const c = parseContract("# A\n\n## Ensures\nPAY-1 it is\n  paid\n  how: when the provider\n    confirms\n  because: a declined card\n    was paid\n  tickets: SHOP-214, #45, https://acme.dev/i/7\n  ticket: #45\nPAY-2 next\n\n## Scenario PAY-3 Twice\nGiven a\n  because: they did\n    it often\nThen b\n  c\ntickets: acme/shop#9");
+    expect(c.problems).toEqual([]);
+    expect(c.lines[0]).toMatchObject({ text: "it is paid", how: "when the provider confirms", because: "a declined card was paid", tickets: ["SHOP-214", "#45", "https://acme.dev/i/7"] });
+    expect(c.lines[1]).toEqual({ id: "PAY-2", section: "ensures", text: "next", line: 12, endLine: 12 });
+    expect(c.lines[2]).toMatchObject({ because: "they did it often", steps: ["Given a", "Then b c"], tickets: ["acme/shop#9"] });
+  });
+  test("what isn't a ticket, and why: instead of because:, are said", () => {
+    const c = parseContract("# A\n## Always\nPAY-1 x\n  tickets: SHOP-1, soon\n  why: y");
+    expect(c.lines[0]!.tickets).toBeUndefined();
+    expect(c.problems.map((p) => p.message)).toEqual([expect.stringContaining("“soon” isn't one"), expect.stringContaining("“because:”")]);
+  });
+  test("a concept's text comes along, without its title", async () => {
+    const info = await contractsInfo(shop());
+    expect(info.folders.find((f) => !f.dir)!.concepts[0]).toMatchObject({ name: "Left to pay", text: expect.stringMatching(/^The order's total/) });
   });
 });

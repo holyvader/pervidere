@@ -27,6 +27,8 @@ import { relPathOk, testsInfo } from "./tests.ts";
  */
 
 const MAX_FILE = 2_000_000;
+/** Of a concept's text, what the app gets. */
+const CONCEPT_MAX = 20_000;
 
 export interface ContractsContext {
   knownRoot: (root: string) => boolean;
@@ -312,7 +314,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
     const parts = place.rest.split("/");
     const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
     const note = (name: string): ContractNote => ({ name, file });
-    if (parts[0] === "concepts") folder.concepts.push(note(title ?? parts.at(-1)!.replace(/\.md$/, "")));
+    if (parts[0] === "concepts") folder.concepts.push({ ...note(title ?? parts.at(-1)!.replace(/\.md$/, "")), text: text.replace(/^#\s+.+$/m, "").trim().slice(0, CONCEPT_MAX) });
     else if (parts[0] === "skills") {
       // one skill is a file, or a folder with SKILL.md (its other files are its own business)
       if (parts.length === 2) folder.skills.push(note(parts[1]!.replace(/\.md$/, "")));

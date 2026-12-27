@@ -4,10 +4,10 @@ import type { Snapshot } from "@pervidere/schema";
 import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
 import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
 import { useContractsDraft } from "../src/lib/contractsDraft.ts";
-import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
-import { contractViews, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
-import { askText, countLine, evidence, explain, folderViews, headline, totals } from "../src/lib/contractsView.ts";
+import { contractViews, pickFolder, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
+import { askText, askWhyText, countLine, evidence, explain, folderViews, headline, searchContracts, ticketPage, totals } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -107,9 +107,9 @@ test("the status bar's item opens the first broken line", () => {
 describe("menus", () => {
   const view = (i: number) => contractViews()[1]!.files[0]!.lines[i]!;
   test("a line: open, run, record, copy, ask", () => {
-    expect(labels(lineMenu(view(0)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy"]);
-    expect(labels(lineMenu(view(1)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to fix"]);
-    expect(labels(lineMenu(view(2)))).toEqual(["Open in the contract", "|", "Copy", "|", "Ask Claude to write the test"]);
+    expect(labels(lineMenu(view(0)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to write down why"]);
+    expect(labels(lineMenu(view(1)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to fix", "Ask Claude to write down why"]);
+    expect(labels(lineMenu(view(2)))).toEqual(["Open in the contract", "|", "Copy", "|", "Ask Claude to write the test", "Ask Claude to write down why"]);
     expect(labels(lineMenu(view(4)))).toContain("Record as known");
     // a rule from above also leads to its own folder
     expect(labels(lineMenu(contractViews()[1]!.inherited[0]!))).toContain("Show in Whole project");
@@ -147,5 +147,50 @@ describe("menus", () => {
   });
   test("the palette", () => {
     expect(contractsCommands().map((c) => c.id)).toEqual(["contracts.show", "contracts.checkAll", "contracts.write"]);
+  });
+});
+
+describe("the knowledge in them", () => {
+  const known: ContractsInfo = {
+    ...info,
+    folders: [
+      folder("src/pay", [line("PAY-1", { text: "zapłata tylko raz", because: "two pages paid twice", tickets: ["SHOP-21", "#4"] }), line("PAY-11", { how: "read again", tickets: ["SHOP-214", "#45"] })]),
+      folder("", [line("APP-1")], { concepts: [{ name: "Left to pay", file: ".contracts/concepts/l.md", text: "The total minus payments." }] }),
+    ],
+  };
+  const find = (q: string) => searchContracts(folderViews(known, results()), q).map((f) => [f.dir, ...f.lines.map((l) => l.line.id), ...f.concepts.map((c) => c.name)]);
+  test("IDE-44 a ticket or an ID finds its own lines, not those it is the start of; words are looked for in all that's written", () => {
+    expect(find("SHOP-21")).toEqual([["src/pay", "PAY-1"]]);
+    expect(find("#45")).toEqual([["src/pay", "PAY-11"]]);
+    expect(find("pay-1")).toEqual([["src/pay", "PAY-1"]]);
+    expect(find("twice pages")).toEqual([["src/pay", "PAY-1"]]);
+    expect(find("zaplata")).toEqual([["src/pay", "PAY-1"]]);
+    expect(find("minus")).toEqual([["", "Left to pay"]]);
+    expect(find("nothing like it")).toEqual([]);
+    expect(find(" ")).toEqual([]);
+  });
+  test("an issue's number opens on the project's host; a tracker's needs the tracker", () => {
+    const gh = { url: "git@github.com:acme/shop.git", provider: "github" as const };
+    expect(ticketPage("#45", gh)).toBe("https://github.com/acme/shop/issues/45");
+    expect(ticketPage("acme/other#2", gh)).toBe("https://github.com/acme/other/issues/2");
+    expect(ticketPage("!3", { url: "https://gitlab.com/a/b", provider: "gitlab" })).toBe("https://gitlab.com/a/b/-/merge_requests/3");
+    expect(ticketPage("SHOP-1", gh)).toBeUndefined();
+    expect(ticketPage("#45", undefined)).toBeUndefined();
+  });
+  test("a ticket's menus lead to its lines, and picking a folder ends the search", () => {
+    useContracts.setState({ info: known });
+    expect(labels(ticketNoteMenu("#45", "https://x.dev/45"))).toEqual(["Open in browser", "|", "Show its contract lines", "|", "Copy number", "Copy link"]);
+    expect(labels(ticketNoteMenu("SHOP-9"))).toEqual(["Copy number"]);
+    const [entry] = ticketLinesEntry("SHOP-214");
+    (entry as { onSelect: () => void }).onSelect();
+    expect(useContracts.getState().query).toBe("SHOP-214");
+    expect(isSpaceView(useExplorer.getState().pluginSpace!.view as never)).toBe(true);
+    pickFolder("src/pay");
+    expect(useContracts.getState().query).toBeUndefined();
+  });
+  test("asking why wants a source, and nothing written without one", () => {
+    const l = folderViews(known, results())[0]!.files[0]!.lines[1]!;
+    expect(askWhyText(l)).toContain("only what you can point to");
+    expect(askWhyText(l)).toContain("src/pay/.contracts/c.md, line 3");
   });
 });

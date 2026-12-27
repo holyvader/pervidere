@@ -1,7 +1,7 @@
-import { ActionIconButton, PanelBar } from "@pervidere/design-system";
+import { ActionIconButton, PanelBar, SearchInput } from "@pervidere/design-system";
 import { IconAgent, IconPanelClose, IconRescan } from "@pervidere/design-system/icons";
 import type { KeyboardEvent } from "react";
-import { loadContracts, pickFolder, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
+import { loadContracts, pickFolder, searchFor, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
 import { type FolderView, folderName, headline } from "../../lib/contractsView.ts";
 import { useAiName, useEngine } from "../../lib/agent.ts";
 import { closeDraft, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
@@ -17,11 +17,12 @@ export function ContractsSidePanel() {
   const views = useContractViews();
   const info = useContracts((s) => s.info);
   const folder = useContracts((s) => s.folder);
+  const query = useContracts((s) => s.query);
   const engine = useEngine();
   const ai = useAiName();
   const drafting = useContractsDraft((s) => s.open);
   const draft = useContractsDraft((s) => s.draft?.state);
-  const shown = drafting ? undefined : shownFolder(views, folder);
+  const shown = drafting || query?.trim() ? undefined : shownFolder(views, folder);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -44,6 +45,11 @@ export function ContractsSidePanel() {
           <button type="button" className="pv-ct-side__draft" data-menu="" onClick={() => writeContracts()} onContextMenu={(e) => openMenu(e, draftMenu, "Written contracts")}>
             {draft === "working" ? "Contracts are being written…" : draft === "ready" ? "New contracts to look at" : "No contracts were written"}
           </button>
+        )}
+        {views.length > 0 && (
+          <div className="pv-ct-side__search">
+            <SearchInput size="xs" value={query ?? ""} placeholder="How, why or a ticket" aria-label="Search the contracts" onValueChange={(v) => (closeDraft(), searchFor(v))} onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), searchFor(""))} />
+          </div>
         )}
         <div role="listbox" aria-label="Folders with a contract" onKeyDown={onKey}>
           {views.map((v) => (

@@ -1,8 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan } from "@pervidere/design-system/icons";
-import type { ContractFile, ContractNote, ContractProblem, TestProof, Violation } from "@pervidere/schema/contracts";
-import { checkAll, createContract, loadContracts, pickFolder, pickLine, recordKnown, runLines, showContracts, useContracts } from "../../lib/contracts.ts";
-import { askText, checkText, evidence, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
+import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan, IconTicket } from "@pervidere/design-system/icons";
+import { toldText, type ContractFile, type ContractNote, type ContractProblem, type TestProof, type Violation } from "@pervidere/schema/contracts";
+import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, recordKnown, runLines, searchFor, showContracts, useContracts } from "../../lib/contracts.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
+import { askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
 import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { showTests, useTests } from "../../lib/tests.ts";
@@ -21,10 +22,13 @@ const item = (value: string, label: string, onSelect: () => void, extra: Partial
 const testsBusy = () => useTests.getState().run?.status === "running";
 
 /** What a line says, as it goes to the clipboard. */
-export const lineText = (v: LineView) => [`${v.line.id} ${v.line.text}`, ...(v.line.steps ?? []), ...(v.line.checks ?? []).map(checkText)].join("\n");
+export const lineText = (v: LineView) => [`${v.line.id} ${v.line.text}`, ...(v.line.steps ?? []), ...(v.line.checks ?? []).map(checkText), ...toldText(v.line)].join("\n");
 
 /** Every new import violation can be written down (a rule of a folder above is written where it lives). */
 export const canRecord = (v: LineView) => canChangeFiles() && v.proof.violations.some((x) => !x.known);
+
+/** Nobody wrote down why, and it can be: in the contract's own folder, by an assistant. */
+export const canAskWhy = (v: LineView) => canChangeFiles() && !v.exempt && v.from === undefined && !v.line.because;
 
 export const openLine = (v: LineView) => openInCode(v.file, v.line.line);
 
@@ -87,8 +91,26 @@ export function lineMenu(v: LineView): MenuEntry[] {
         ],
       },
     ],
-    !v.exempt && (v.state === "broken" || (v.state === "noproof" && !v.line.checks)) && [item("ask-line", v.state === "broken" ? "Ask Claude to fix" : "Ask Claude to write the test", () => askClaudeAbout(askText(v)), { icon: <IconAgent size={I} /> })],
+    [
+      ...(!v.exempt && (v.state === "broken" || (v.state === "noproof" && !v.line.checks)) ? [item("ask-line", v.state === "broken" ? "Ask Claude to fix" : "Ask Claude to write the test", () => askClaudeAbout(askText(v)), { icon: <IconAgent size={I} /> })] : []),
+      ...(canAskWhy(v) ? [item("ask-why", "Ask Claude to write down why", () => askClaudeAbout(askWhyText(v)), { icon: <IconAgent size={I} /> })] : []),
+    ],
   );
+}
+
+/** A ticket's entry elsewhere (the chat, the branch's ticket): the lines that came from it, when there are any. */
+export function ticketLinesEntry(key: string): MenuEntry[] {
+  return hasTicket(key) ? [item("contract-lines", "Show its contract lines", () => showLinesOf(key), { icon: <IconContracts size={I} /> })] : [];
+}
+export function showLinesOf(key: string) {
+  closeDraft();
+  showContracts();
+  searchFor(key);
+}
+
+/** A ticket no tracker in the app opens. */
+export function ticketNoteMenu(t: string, url?: string): MenuEntry[] {
+  return groups(!!url && [item("open-browser", "Open in browser", () => openInBrowser(url), { icon: <IconTicket size={I} /> })], ticketLinesEntry(t), [item("copy-key", "Copy number", () => copyText(t, "the number"), { icon: <IconCopy size={I} /> }), ...(url ? [item("copy-link", "Copy link", () => copyText(url, "the link"))] : [])]);
 }
 
 export function testMenu(t: TestProof): MenuEntry[] {

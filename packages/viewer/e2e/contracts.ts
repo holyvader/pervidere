@@ -103,6 +103,30 @@ try {
   check(((await page.locator(".pv-ct__steps li").count()) === 5), "the picked scenario shows its Given / When / Then");
   await shot("01-payments");
 
+  // ── how, why and tickets ──
+  await row("PAY-3").click();
+  const detail = page.locator(".pv-ct__detail");
+  const told = await detail.innerText();
+  check(told.includes("How it works") && told.includes("two people paying one order from two pages used to charge it twice") && told.includes("SHOP-214"), "a line says how it works, why, and its tickets");
+  await shot("01b-why");
+  await detail.locator(".pv-ct__tickets [data-menu]").first().click({ button: "right" });
+  check(has(await labels(), "Show its contract lines", "Copy number"), "right-click on a ticket");
+  const search = page.getByRole("textbox", { name: "Search the contracts" });
+  await search.fill("SHOP-214");
+  await page.getByRole("listbox", { name: "Lines found" }).waitFor();
+  check((await page.locator(".pv-ct__row").evaluateAll((rs) => rs.map((r) => (r as HTMLElement).dataset.id).join())) === "PAY-3", "a ticket finds the lines that came from it");
+  await row("PAY-3").click({ button: "right" });
+  check(has(await labels(), "Open in the contract", "Copy"), "right-click on a line found");
+  await search.fill("refund minus");
+  check(await page.locator(".pv-ct__note", { hasText: "Never below zero" }).waitFor().then(() => true, () => false), "words find a concept, with its text");
+  await shot("01c-search");
+  await search.fill("no such thing");
+  check(await page.getByText("No contract says anything about it").waitFor().then(() => true, () => false), "nothing found says so");
+  await search.fill("charge it twice");
+  await row("PAY-3").click();
+  await page.locator('[data-act="show-folder"]').click();
+  check((await search.inputValue()) === "" && (await row("PAY-3").getAttribute("aria-selected")) === "true" && (await row("PAY-1").isVisible()), "Show in its contract ends the search at the line");
+
   // ── right-click and ⇧F10 ──
   await row("PAY-11").click({ button: "right" });
   check(has(await labels(), "Open in the contract", "Open test in", "Run its test", "Copy"), "right-click on a line");

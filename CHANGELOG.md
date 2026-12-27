@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.75
+- Fixed: A reason found by the words of your question comes as a guess (#217)
+  The assistant is told that the rule you mean may be another one, and where to look for it.
+
 ## 0.8.74
 - Fixed: Ask why something works as it does, and the assistant gets the reason of the right rule (#216)
   It is found by the words of your question, in any folder. When no reason is written down, the assistant is told so.

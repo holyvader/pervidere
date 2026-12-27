@@ -167,6 +167,7 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
   const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, or say how something there works or why, read the files in its .contracts folder.` : "";
   const ids = idsIn(asked);
   const reasons: string[] = [];
+  const from = new Set<string>();
   let [room, pointers] = [REASONS_MAX, 0];
   const lines = linesOf(folders);
   const named = lines.filter(({ line }) => ids.has(line.id) || line.tickets?.some((t) => namesTicket(asked, t)));
@@ -187,9 +188,13 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
     reasons.push(t);
     if (!told) continue;
     sent.reasons = (sent.reasons ?? 0) + 1;
-    if (!sent.folders.includes(folder)) sent.folders.push(folder);
+    from.add(folder);
   }
-  if (why && !about.length && lines.some((l) => reasonApart(l.line))) reasons.push(`${here.length ? "These are the reasons of the folders you are in. The" : "No line fits this question by its words. The"} project's other reasons are in the files .contracts/why/*.md of its folders: search them, also in the language they are written in, before you answer. If none says why, say that it isn't written down.`);
+  if (from.size && !sent.lines) sent.folders = [...from];
+  if (why && lines.some((l) => reasonApart(l.line)))
+    reasons.push(
+      `${about.length ? "These were picked by the words of the message, so the one asked about may be another. If none of them answers it, the" : here.length ? "These are the reasons of the folders you are in. The" : "No line fits this question by its words. The"} project's other reasons are in the files .contracts/why/*.md of its folders: search them, also in other words and in the language they are written in, before you answer. If none says why, say that it isn't written down.`,
+    );
   if (!parts.length && !reasons.length && (!hint || has.has("\0hint"))) return undefined;
   if (hint) now.set("\0hint", hint);
   const text = [

@@ -8,6 +8,7 @@ import { type Answer, readLibrary } from "./agentLibrary.ts";
 import { MODEL_NAME, type Question } from "./askOnce.ts";
 import { CONTRACT_FORMAT, CONTRACT_SKILL_NAME } from "./contractSkill.ts";
 import { contractPath, contractsCheck, isContract } from "./contracts.ts";
+import { byHand } from "./handWrites.ts";
 import { relPathOk } from "./tests.ts";
 
 /*
@@ -185,6 +186,7 @@ export async function draftRequest(sub: string, method: string | undefined, root
       }
       try {
         mkdirSync(dirname(join(root, file)), { recursive: true });
+        byHand(join(root, file));
         writeFileSync(join(root, file), job.texts.get(file)!, { flag: "wx" });
         saved.push(file);
       } catch (e) {

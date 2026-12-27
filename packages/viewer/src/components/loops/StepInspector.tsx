@@ -1,6 +1,6 @@
 import { ActionIconButton, Box, Button, Flex, FormField, Input, PanelBar, SegmentedControl, Select, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { IconEdit, IconForward, IconParallel, IconPlus, IconRelations, IconRemove, IconWarning } from "@pervidere/design-system/icons";
-import { type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
+import { type FlowActionKind, type FlowEventKind, type FlowFileEventKind, type FlowSchedule, flowStarts, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
 import { useRef, useState } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { sayAs } from "../../lib/assistants.ts";
@@ -8,7 +8,7 @@ import { agentOptions, type FormState, formOf, skillOptions, useLibrary } from "
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
-import { isFileKind } from "../../lib/flowFiles.ts";
+import { isArchitecture, isFileKind } from "../../lib/flowFiles.ts";
 import { flowId, type FlowPlace, LIMIT_DEFAULT, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
 import { capital, DAYS, nextRuns, SCHEDULE_HOURS, timeWords } from "../../lib/flowSchedule.ts";
 import { PLACES } from "../../lib/flowRunView.ts";
@@ -16,6 +16,7 @@ import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts"
 import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { EntryEditor } from "../agent/Library.tsx";
+import { ArchitectureStep } from "./ArchitectureStep.tsx";
 import { FilesStep } from "./FilesStep.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";
 
@@ -80,7 +81,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         )}
         {node.kind === "contracts" && <ContractsStep />}
         {node.kind === "action" && <ActionStep kind={node.do} />}
-        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
+        {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isArchitecture(node.on) ? <ArchitectureStep id={node.id} on={node.on as FlowFileEventKind} files={node.files} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
         {!isFixed(node) && <FormField label="Name">
           <Input data-loop-step-name="" size="sm" value={node.label} maxLength={60} onChange={(e) => patch({ label: e.target.value.replace(/[\r\n]/g, "") })} />
         </FormField>}

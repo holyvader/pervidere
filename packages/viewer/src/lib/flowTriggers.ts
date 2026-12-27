@@ -4,7 +4,7 @@ import { useExplorer } from "../store.ts";
 import { useLoop } from "./agentLoop.ts";
 import { useAssistants } from "./assistants.ts";
 import { type EventWatch, type FlowEvent, watchEvents } from "./flowEvents.ts";
-import { addEvent, filesEvent, flowFileHooks, rangeFiles, ruleKey, rulesOf } from "./flowFiles.ts";
+import { addEvent, filesEvent, flowFileHooks, rangeFiles, ruleKey, rulesOf, stillFiles } from "./flowFiles.ts";
 import { flowId, type FlowPlace, folderBusy, runningIn, runsOf, setPlace, startKinds, startRun, STRIKES, strikesOf, useFlowRuns } from "./flowRuns.ts";
 import { nextRun, scheduleWords, timeWords } from "./flowSchedule.ts";
 import { type LoopEntry, useLoopFiles } from "./loopFiles.ts";
@@ -208,10 +208,17 @@ async function drain() {
       // one that works in the project's folder waits until nothing else does; a copy needn't
       const id = [...pending.keys()].find((k) => (pending.get(k)![0]!.dirty ? !stillWorking(at) : place[k] === "copy" || !folderBusy(at)));
       if (!id) return;
-      const [event, ...later] = pending.get(id)! as [FlowEvent, ...FlowEvent[]];
+      const [first, ...later] = pending.get(id)! as [FlowEvent, ...FlowEvent[]];
       if (later.length) pending.set(id, later);
       else pending.delete(id);
       told();
+      let event: FlowEvent = first;
+      if (first.dirty && first.hit) {
+        // the chat may have had it put right since (its own check of the contracts)
+        const hit = await stillFiles(at, first.hit).catch(() => first.hit);
+        if (!hit) continue;
+        event = filesEvent(first.node!, hit);
+      }
       // as the file is now, and only as it was turned on
       await useLoopFiles.getState().load(at, true);
       const l = flowsOn().find((x) => flowId(at, x.scope, x.name) === id);

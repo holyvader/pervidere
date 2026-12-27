@@ -21,7 +21,7 @@ export class LoopFileError extends Error {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const isGraph = (v: unknown): v is LoopGraph => isObj(v) && typeof v.version === "number" && v.version >= 1 && v.version <= 9 && typeof v.name === "string" && typeof v.start === "string" && typeof v.max === "number" && (v.layout === "LR" || v.layout === "TB") && Array.isArray(v.nodes) && Array.isArray(v.edges);
+const isGraph = (v: unknown): v is LoopGraph => isObj(v) && typeof v.version === "number" && v.version >= 1 && v.version <= 10 && typeof v.name === "string" && typeof v.start === "string" && typeof v.max === "number" && (v.layout === "LR" || v.layout === "TB") && Array.isArray(v.nodes) && Array.isArray(v.edges);
 
 /** The list's entries that have the expected shape (anything else is dropped). */
 export function loopEntries(data: unknown): LoopEntry[] | undefined {

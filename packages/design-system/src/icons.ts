@@ -104,6 +104,7 @@ export {
   FileDiff as IconCodeDiff,
   Code as IconCode,
   Lock as IconLock,
+  LockOpen as IconUnlock,
   Columns2 as IconSplit,
   Rows2 as IconSplitStack,
   Info as IconDetails,

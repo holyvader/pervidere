@@ -130,7 +130,7 @@ test("idsOfTitle: the IDs a name starts with, whole ones only", () => {
 
 test("importsOf: imports, re-exports and import() with their lines", () => {
   expect(importsOf("a.tsx", `import type { A } from "./a";\n// import "./no"\nexport * from "./b";\nexport { c } from "./c";\nconst d = () => import("./d");\nimport(x);\nimport(\`./e\`);\n`)).toEqual([
-    { specifier: "./a", line: 1 },
+    { specifier: "./a", line: 1, type: true },
     { specifier: "./b", line: 3 },
     { specifier: "./c", line: 4 },
     { specifier: "./d", line: 5 },

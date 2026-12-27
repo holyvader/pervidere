@@ -400,6 +400,7 @@ export function fileAction(root: string, action: FileAction, file: unknown, to?:
     if (action === "delete") {
       if (path === top) return { ok: false, error: "The project itself can't be deleted here" };
       const folder = lstatSync(path).isDirectory();
+      byHand(path);
       const trashed = trashOrRemove(path, "trash" in opts ? opts.trash : undefined);
       if (!folder) setBuffer(root, file, null);
       return { ok: true, path: file, trashed };

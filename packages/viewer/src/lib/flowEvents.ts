@@ -29,6 +29,8 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   fileAdded: { label: "File added", when: "When a file is added", waiting: "waiting for a file…", about: "A new file made by an assistant, or in a commit or a push." },
   fileChanged: { label: "File changed", when: "When a file is changed", waiting: "waiting for a change…", about: "A file that was there before, changed by an assistant, or in a commit or a push." },
   fileOver: { label: "File over a limit", when: "When a file gets too big", waiting: "waiting for a file to get too big…", about: "A file went over the limit you set here. It counts once, and again only after it was back within the limit." },
+  importForbidden: { label: "Forbidden import", when: "When a forbidden import appears", waiting: "waiting for a forbidden import…", about: "Code got an import that an import rule in your contracts forbids. The rules count as they were before the change, and an import that was there already doesn't." },
+  ruleLoosened: { label: "Rule loosened", when: "When an import rule is loosened", waiting: "waiting for a loosened rule…", about: "An import rule in your contracts is gone, covers less than before, or got an exception. It catches a change of the rule made instead of a change of the code." },
   schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
@@ -36,6 +38,7 @@ export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 export const EVENT_GROUPS: FlowEventKind[][] = [
   ["schedule"],
   ["folderAdded", "fileAdded", "fileChanged", "fileOver"],
+  ["importForbidden", "ruleLoosened"],
   ["commit", "push", "merged", "mainMoved"],
   ["request", "ciFailed", "feedback", "reviewAsked"],
   ["testsFailed", "contractBroken", "appError", "ticket"],

@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
+import { CONTRACTS_DIR, type CheckedLine, type ContractFolder, type ContractLine, type ContractNote, type ContractProblem, type ContractsCheck, type ContractsInfo, type ContractTexts, type ImportCheck, inDir, type LinkedTest, parseContract, testsById, type Violation } from "@pervidere/schema/contracts";
 import { isTestFile } from "@pervidere/schema/tests";
 import { parseSync } from "oxc-parser";
 import type { Answer } from "./agentLibrary.ts";
 import { projectFiles } from "./codeNav.ts";
+import { byHand } from "./handWrites.ts";
 import { createResolver, SOURCE_EXT } from "./resolve.ts";
 import { relPathOk, testsInfo } from "./tests.ts";
 
@@ -19,6 +20,7 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *   GET  /api/contracts?path=              → ContractsInfo
  *   POST /api/contracts/known {path, file, id} → ContractsInfo: the rule's violations written down as known
  *   POST /api/contracts/create {path, dir} → { file }: a starter contract for a folder (an existing one is left as it is)
+ *   POST /api/contracts/rule {path, dir, kind, text, targets?, files?} → { file, id }: an import rule added to a folder's contract
  *   POST /api/contracts/check {path, texts?} → ContractsCheck: with `texts`, the project checked against those contract
  *     texts instead of the ones on disk (an AI's turn can't pass by editing the contract)
  *   POST /api/contracts/restore {path, file, text, now} → {}: a contract file put back (`null`: it wasn't there), unless
@@ -35,9 +37,11 @@ export interface ContractsContext {
   env?: Record<string, string | undefined>;
 }
 
-interface Import {
+export interface Import {
   specifier: string;
   line: number;
+  /** Only types: nothing of it is left when the code runs. */
+  type?: true;
 }
 interface Parsed {
   stamp: string;
@@ -45,11 +49,12 @@ interface Parsed {
   imports: Import[];
 }
 /** An import with where it leads: a project file, or a package. */
-interface Edge {
+export interface Edge {
   from: string;
   line: number;
   specifier: string;
   to?: string;
+  type?: true;
 }
 
 const parsed: Map<string, Map<string, Parsed>> = ((globalThis as { __pvContractImports?: Map<string, Map<string, Parsed>> }).__pvContractImports ??= new Map());
@@ -63,10 +68,11 @@ export function importsOf(file: string, text: string): Import[] {
   } catch {
     return [];
   }
-  const found: { specifier: string; at: number }[] = mod.staticImports.map((i) => ({ specifier: i.moduleRequest.value, at: i.start }));
+  const types = (entries: readonly { isType: boolean }[]) => (entries.length && entries.every((e) => e.isType) ? { type: true as const } : {});
+  const found: { specifier: string; at: number; type?: true }[] = mod.staticImports.map((i) => ({ specifier: i.moduleRequest.value, at: i.start, ...types(i.entries) }));
   for (const e of mod.staticExports) {
     const r = e.entries.find((x) => x.moduleRequest)?.moduleRequest;
-    if (r) found.push({ specifier: r.value, at: e.start });
+    if (r) found.push({ specifier: r.value, at: e.start, ...types(e.entries) });
   }
   for (const d of mod.dynamicImports) {
     const s = /^(["'`])([^"'`$\\]+)\1$/.exec(text.slice(d.moduleRequest.start, d.moduleRequest.end).trim());
@@ -77,17 +83,16 @@ export function importsOf(file: string, text: string): Import[] {
   let at = 0;
   return found.map((f) => {
     for (; at < f.at; at++) if (text.charCodeAt(at) === 10) line++;
-    return { specifier: f.specifier, line };
+    return { specifier: f.specifier, line, ...(f.type ? { type: true as const } : {}) };
   });
 }
 
-/** Every import of the project's sources (tests too), resolved. Unchanged files aren't parsed again. */
-async function projectImports(root: string, files: readonly string[]): Promise<{ edges: Edge[]; mtimes: Map<string, number>; scanned: number }> {
+/** The imports of the project's sources (tests too) as written. Unchanged files aren't parsed again. `all`: these are the whole project's, so what is known of others goes. */
+export async function readImports(root: string, files: readonly string[], all = true): Promise<{ imports: Map<string, readonly Import[]>; mtimes: Map<string, number> }> {
   const real = realpathSync(root);
   const cache = parsed.get(root) ?? new Map<string, Parsed>();
   parsed.set(root, cache);
-  const resolveImport = createResolver();
-  const edges: Edge[] = [];
+  const imports = new Map<string, readonly Import[]>();
   const mtimes = new Map<string, number>();
   let busy = 0;
   for (const file of files) {
@@ -108,17 +113,35 @@ async function projectImports(root: string, files: readonly string[]): Promise<{
       continue;
     }
     mtimes.set(file, hit!.mtimeMs);
-    for (const i of hit!.imports) {
-      const r = resolveImport(abs, i.specifier);
-      const to = r.kind === "external" ? undefined : relative(real, r.path).split("\\").join("/");
-      edges.push({ from: file, line: i.line, specifier: i.specifier, ...(to !== undefined && !to.startsWith("..") ? { to } : {}) });
-    }
+    imports.set(file, hit!.imports);
     // a first read of a big project gives other requests their turn
     if (++busy % 100 === 0) await new Promise((ok) => setImmediate(ok));
   }
-  for (const k of cache.keys()) if (!mtimes.has(k)) cache.delete(k);
-  return { edges, mtimes, scanned: mtimes.size };
+  if (all) for (const k of cache.keys()) if (!mtimes.has(k)) cache.delete(k);
+  return { imports, mtimes };
 }
+/** Where imports lead. `files`: the project's then, for an import of a file that isn't on disk any more. */
+export async function edgesOf(root: string, imports: ReadonlyMap<string, readonly Import[]>, files?: ReadonlySet<string>): Promise<Edge[]> {
+  const real = realpathSync(root);
+  const resolveImport = createResolver();
+  const edges: Edge[] = [];
+  let busy = 0;
+  for (const [file, list] of imports) {
+    for (const i of list) {
+      const r = resolveImport(join(real, file), i.specifier);
+      let to = r.kind === "external" ? undefined : relative(real, r.path).split("\\").join("/");
+      if (r.kind === "missing" && files) to = fileThen(files, to!) ?? to;
+      edges.push({ from: file, line: i.line, specifier: i.specifier, ...(to !== undefined && !to.startsWith("..") ? { to } : {}), ...(i.type ? { type: true as const } : {}) });
+    }
+    if (++busy % 100 === 0) await new Promise((ok) => setImmediate(ok));
+  }
+  return edges;
+}
+const fileThen = (files: ReadonlySet<string>, at: string) => {
+  const bare = at.replace(/\.[cm]?jsx?$/, "");
+  const ends = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".vue", ".svelte"];
+  return [at, ...ends.map((e) => bare + e), ...ends.map((e) => `${at}/index${e}`)].find((f) => files.has(f));
+};
 
 interface Project {
   files: readonly string[];
@@ -247,6 +270,9 @@ function declaredPackages(root: string, files: readonly string[]): Set<string> {
   return out;
 }
 
+/** The folder a contract is for; undefined for any other file. */
+export const contractDir = (file: string): string | undefined => (isContract(file) ? placeOf(file)!.dir : undefined);
+
 /** Everything the project's contracts say, checked against the files on disk. */
 export const contractsInfo = async (root: string, env?: Record<string, string | undefined>): Promise<ContractsInfo> => (await contractsCheck(root, env)).info;
 
@@ -256,9 +282,12 @@ export const isContract = (file: string) => {
   return !!place && file.endsWith(".md") && !place.rest.includes("/");
 };
 
-/** The same, with what a turn's check compares; `held`: these contracts instead of the ones on disk. */
-export async function contractsCheck(root: string, env?: Record<string, string | undefined>, held?: ContractTexts): Promise<ContractsCheck> {
-  const onDisk = await projectFiles(root);
+/**
+ * The same, with what a turn's check compares; `held`: these contracts instead of the ones on disk. `then`: the
+ * project at another moment (its files, and the imports to look at; with `held`), and `tests: false`: not linked to tests.
+ */
+export async function contractsCheck(root: string, env?: Record<string, string | undefined>, held?: ContractTexts, then: { files?: readonly string[]; imports?: ReadonlyMap<string, readonly Import[]>; tests?: false } = {}): Promise<ContractsCheck> {
+  const onDisk = then.files ?? (await projectFiles(root));
   const texts: ContractTexts = {};
   for (const f of onDisk) {
     const t = isContract(f) ? read(root, f) : undefined;
@@ -310,7 +339,8 @@ export async function contractsCheck(root: string, env?: Record<string, string |
       return !why;
     });
 
-  const [{ edges, mtimes, scanned }, tests] = await Promise.all([projectImports(root, files), testsInfo(root, env)]);
+  const [{ imports, mtimes }, tests] = await Promise.all([then.imports ? { imports: then.imports, mtimes: new Map<string, number>() } : readImports(root, files), then.tests === false ? undefined : testsInfo(root, env)]);
+  const edges = await edgesOf(root, imports, then.files && new Set(files));
   const dirs = new Set<string>();
   for (const f of files) for (let i = f.lastIndexOf("/"); i > 0; i = f.lastIndexOf("/", i - 1)) dirs.add(f.slice(0, i));
   // rules are about the app's code: a test may reach into what it tests
@@ -318,7 +348,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
   const packages = declaredPackages(root, files);
   for (const e of code) if (e.to === undefined) packages.add(packageOfSpecifier(e.specifier));
   const project: Project = { files, fileSet: new Set(files), dirs, edges: code, packages };
-  const linked = testsById(tests.info);
+  const linked = tests ? testsById(tests.info) : new Map<string, LinkedTest[]>();
 
   const checked = (f: ContractFolder, file: string, line: ContractLine): CheckedLine => {
     const out: CheckedLine = { ...line, tests: linked.get(line.id) ?? [] };
@@ -347,7 +377,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
     return out;
   };
   info.folders = sorted.map(({ raw, ...f }) => ({ ...f, files: raw.map((c) => ({ ...c, lines: c.lines.map((l) => checked(f, c.file, l)) })) }));
-  info.scanned = scanned;
+  info.scanned = imports.size;
 
   // the newest change behind each linked test: itself, or any project file it reaches
   const testsAt: Record<string, number> = {};
@@ -387,6 +417,7 @@ async function recordKnown(root: string, file: unknown, id: unknown, env: Contra
   // written while the check ran: the place may have moved
   if (!lines[line.line - 1]?.includes(id)) return fail(409, "The contract changed meanwhile. Try again");
   lines.splice(line.endLine, 0, ...add.map((k) => `  known: ${k}`));
+  byHand(abs);
   writeFileSync(abs, lines.join(eol));
   return { status: 200, body: await contractsInfo(root, env) };
 }
@@ -442,12 +473,66 @@ function create(root: string, dir: unknown): Answer {
   if (existsSync(join(root, folder)) && !relPathOk(root, folder)) return fail(400, "Not a folder of this project");
   mkdirSync(join(root, folder), { recursive: true });
   const file = `${folder}/contract.md`;
+  byHand(join(root, file));
   try {
     writeFileSync(join(root, file), starterContract(dir, root.split("/").pop() ?? ""), { flag: "wx" });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
   }
   return { status: 200, body: { file } };
+}
+
+export interface NewRule {
+  dir: string;
+  kind: ImportCheck["kind"];
+  text: string;
+  /** What is imported ("never", "only"). */
+  targets?: string;
+  /** Who may import it ("only"), or what others may use ("outside"). */
+  files?: string;
+}
+/** Writes an import rule you made into the folder's contract (a new one when it has none). Nothing is written when the rule can't be checked. */
+async function addRule(root: string, r: Record<string, unknown>, env: ContractsContext["env"]): Promise<Answer> {
+  const { dir, kind } = r;
+  // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
+  const line = (v: unknown, max: number) => (typeof v === "string" && v.length <= max && !/[\0-\x1f\x7f]|<!--/.test(v) ? v.trim() : "");
+  if (typeof dir !== "string" || (dir && !relPathOk(root, dir)) || !existsSync(join(root, dir)) || !statSync(join(root, dir)).isDirectory() || dir.split("/").includes(CONTRACTS_DIR)) return fail(400, "Not a folder of this project");
+  const [text, targets, files] = [line(r.text, 200), line(r.targets, 400), line(r.files, 400)];
+  if (!text) return fail(400, "Say in a few words what the rule protects");
+  if (kind !== "outside" && !targets) return fail(400, "Say what must not be imported: folders, files or packages");
+  if (kind !== "never" && !files) return fail(400, "Say which files");
+  const setting = kind === "never" ? `never imports: ${targets}` : kind === "only" ? `only ${files} imports: ${targets}` : kind === "outside" ? `outside uses only: ${files}` : undefined;
+  if (!setting) return fail(400, "kind: never, only or outside");
+  const { info, texts } = await contractsCheck(root, env, undefined, { tests: false });
+  const ids = info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => l.id)));
+  const own = info.folders.find((f) => f.dir === dir)?.files ?? [];
+  const prefix = own.flatMap((c) => c.lines).map((l) => /^(.+)-[A-Z]?\d+$/.exec(l.id)?.[1]).find(Boolean) ?? ((dir.split("/").pop() || root.split("/").pop() || "").replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "APP");
+  const id = `${prefix}-R${Math.max(0, ...ids.flatMap((x) => (x.startsWith(`${prefix}-R`) ? [Number(x.slice(prefix.length + 2)) || 0] : []))) + 1}`;
+  const folder = dir ? `${dir}/${CONTRACTS_DIR}` : CONTRACTS_DIR;
+  if (existsSync(join(root, folder)) && !relPathOk(root, folder)) return fail(400, "Not a folder of this project");
+  const at = own.find((c) => /^## Rules\s*$/m.test(texts[c.file]!)) ?? own[0];
+  const file = at?.file ?? `${folder}/contract.md`;
+  const name = (dir.split("/").pop() || root.split("/").pop() || "Project").replace(/[-_.]+/g, " ").trim();
+  const was = at ? texts[file]! : `# ${name[0]?.toUpperCase() ?? ""}${name.slice(1)}\n`;
+  const eol = was.includes("\r\n") ? "\r\n" : "\n";
+  const lines = was.replace(/\s+$/, "").split(/\r?\n/);
+  let i = lines.findLastIndex((l) => /^## Rules\s*$/.test(l));
+  if (i < 0) i = lines.push("", "## Rules") - 1;
+  let end = lines.findIndex((l, j) => j > i && /^#{1,6}\s/.test(l));
+  if (end < 0) end = lines.length;
+  while (end > i + 1 && !lines[end - 1]!.trim()) end--;
+  lines.splice(end, 0, `${id} ${text}`, `  ${setting}`);
+  const next = `${lines.join(eol)}${eol}`;
+  const after = (await contractsCheck(root, env, { ...texts, [file]: next }, { tests: false })).info;
+  const made = after.folders.flatMap((f) => f.files).find((c) => c.file === file)?.lines.find((l) => l.id === id);
+  if (!made?.checks?.length || made.unchecked) return fail(400, made?.unchecked ?? "The contract doesn't read this as a rule");
+  const abs = join(root, file);
+  // written while the check ran
+  if ((read(root, file) ?? undefined) !== (at ? was : undefined)) return fail(409, "The contract changed meanwhile. Try again");
+  byHand(abs);
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, next);
+  return { status: 200, body: { file, id } };
 }
 
 /** A contract file inside the project (it may be gone: then the nearest folder that is there decides). */
@@ -465,6 +550,7 @@ function restore(root: string, file: unknown, text: unknown, now: unknown): Answ
   if ((typeof text !== "string" && text !== null) || (typeof now !== "string" && now !== null)) return fail(400, "text and now are required");
   if ((read(root, file) ?? null) !== now) return fail(409, `${file} changed since then, so it was left as it is`);
   const abs = join(root, file);
+  byHand(abs);
   if (text === null) {
     if (existsSync(abs)) unlinkSync(abs);
   } else {
@@ -480,7 +566,7 @@ function restore(root: string, file: unknown, text: unknown, now: unknown): Answ
 export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
   if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
   if (sub === "/draft" && method === "GET") return undefined;
-  if (!["/known", "/create", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
+  if (!["/known", "/create", "/rule", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   return undefined;
@@ -497,6 +583,7 @@ export async function contractsRequest(sub: string, method: string | undefined, 
   if (sub.startsWith("/draft")) return (await import("./contractsDraft.ts")).draftRequest(sub, method, root, b, { env: ctx.env });
   if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
   if (sub === "/create") return create(root, b.dir);
+  if (sub === "/rule") return addRule(root, b, ctx.env);
   if (sub === "/restore") return restore(root, b.file, b.text, b.now);
   if (sub === "/check") {
     if (b.texts !== undefined && !areTexts(root, b.texts)) return fail(400, "texts: contract files of this project with their text");

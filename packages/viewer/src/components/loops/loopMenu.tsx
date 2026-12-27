@@ -76,3 +76,17 @@ export function paneEntries(fit: () => void): MenuEntry[] {
     ],
   );
 }
+
+/** An import rule, in the settings of an event about the architecture. */
+export const ruleEntries = (r: { id: string; text: string; file: string }): MenuEntry[] => [
+  {
+    type: "submenu",
+    value: "copy",
+    label: "Copy",
+    entries: [
+      { type: "item", value: "copy:id", label: "Rule's ID", onSelect: () => copyText(r.id, "the ID") },
+      { type: "item", value: "copy:text", label: "Rule", onSelect: () => copyText(`${r.id} ${r.text}`, "the rule") },
+      { type: "item", value: "copy:file", label: "Contract's path", onSelect: () => copyText(r.file, "the path") },
+    ],
+  },
+];

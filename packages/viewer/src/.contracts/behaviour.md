@@ -36,3 +36,6 @@ IDE-32 a flow's event about files tells what an assistant's finished turn did, n
 IDE-33 set to a commit or a push, an event about files goes by what those commits hold, whoever wrote them
 IDE-34 a flow that starts after an assistant's work sees that work also in its own copy, and never pushes it from there
 IDE-35 one series of an assistant's changes starts a flow once, with every file in one list
+IDE-36 a forbidden import starts a flow only when it is new, by the import rules from before the change, and still there once the assistant is done
+IDE-37 an import rule that lets more through than before is told, whether it was removed, narrowed, or got an exception
+IDE-38 an import rule you add in the flow editor goes into the folder's contract, and only when it can be checked

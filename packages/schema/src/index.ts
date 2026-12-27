@@ -774,6 +774,8 @@ export interface AgentDef {
   source: "builtin" | "project" | "user";
   model?: string;
   tools?: string[];
+  /** Skills it works with, by name: Claude Code's own `skills`, for the others a line at the end of its instructions. */
+  skills?: string[];
   /** Codex's agents: `sandbox_mode = "read-only"`. */
   readOnly?: boolean;
   prompt: string;
@@ -817,6 +819,8 @@ export type LoopNode =
       label: string;
       /** A Library agent's name; "" = Default. */
       agent: string;
+      /** A skill the step starts with, by name (version 8). */
+      skill?: string;
       instructions: string;
       /** Runs in mode "ask". */
       readOnly?: boolean;
@@ -853,8 +857,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   /** = the file name. */
   name: string;
   description?: string;

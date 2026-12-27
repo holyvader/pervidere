@@ -433,6 +433,42 @@ describe("Codex's and Gemini's own files", () => {
     expect(removeEntry({ path: p, engine: "codex", kind: "agent", id: "doc-writer", scope: "user" }, ctx()).status).toBe(200);
   });
 
+  test("ENG-4 a role's skills are kept in each assistant's own way, and an edit changes only them", () => {
+    const p = project();
+    const save = (engine: string, extra: Record<string, unknown> = {}) => saveEntry(agent(p, { engine, skills: ["notes", "tests"], ...extra }), ctx());
+    for (const e of ["claude", "codex", "gemini"] as const) {
+      expect(save(e).status).toBe(200);
+      expect(readLibrary(p, home, e).agents.find((a) => a.name === "doc-writer")).toMatchObject({ skills: ["notes", "tests"], prompt: "Write the docs." });
+    }
+    expect(read(p, ".claude/agents/doc-writer.md")).toContain('skills: ["notes", "tests"]');
+    // Codex and Gemini have no such field: a line of the instructions, which works without the app too
+    for (const f of [".codex/agents/doc-writer.toml", ".gemini/agents/doc-writer.md"]) expect(read(p, f)).toContain("Skills of this role: notes, tests. Use them");
+    expect(read(p, ".gemini/agents/doc-writer.md").split("---")[1]).not.toContain("skills");
+    const edit = (engine: string, extra: Record<string, unknown>) => saveEntry({ path: p, engine, kind: "agent", create: false, id: "doc-writer", name: "doc-writer", description: "Writes docs", prompt: "Write the docs.", ...extra }, ctx());
+    for (const e of ["claude", "codex", "gemini"] as const) {
+      // an edit that says nothing of them leaves them
+      expect(edit(e, {}).status).toBe(200);
+      expect(readLibrary(p, home, e).agents.find((a) => a.name === "doc-writer")?.skills).toEqual(["notes", "tests"]);
+      expect(edit(e, { skills: [] }).status).toBe(200);
+      expect(readLibrary(p, home, e).agents.find((a) => a.name === "doc-writer")).toMatchObject({ prompt: "Write the docs." });
+      expect(readLibrary(p, home, e).agents.find((a) => a.name === "doc-writer")?.skills).toBeUndefined();
+    }
+    // Claude Code's docs write them one a line: kept as they are until they change
+    const listed = "---\nname: l\nskills:\n  - notes\n  - tests\nhooks:\n  x: y\n---\n\nP\n";
+    put(p, ".claude/agents/l.md", listed);
+    const l = (skills: string[]) => saveEntry({ path: p, kind: "agent", create: false, id: "l", name: "l", description: "", prompt: "P", skills }, ctx());
+    l(["notes", "tests"]);
+    expect(read(p, ".claude/agents/l.md")).toBe(listed);
+    l(["notes"]);
+    expect(read(p, ".claude/agents/l.md")).toBe('---\nname: l\nskills: ["notes"]\nhooks:\n  x: y\n---\n\nP\n');
+    expect(save("codex", { name: "bad", skills: ["../x"] }).status).toBe(400);
+    // given to another: with its skills, saying which of them that one lacks
+    save("claude", { name: "giver" });
+    const r = copyEntry({ path: p, kind: "agent", id: "giver", scope: "project", engine: "claude", to: "codex" }, ctx());
+    expect((r.body as { warning: string }).warning).toBe("Codex doesn't have its skills notes, tests yet");
+    expect(lib(p, "codex").agents.find((a) => a.name === "giver")?.skills).toEqual(["notes", "tests"]);
+  });
+
   test("LIB-3 one assistant's agent or skill is given to another, never over one it has, saying what stayed behind", () => {
     const p = project();
     put(p, ".claude/agents/checker.md", "---\nname: checker\ndescription: Checks\ntools: Read, Grep\n---\n\nCheck.\n");

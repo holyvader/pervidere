@@ -86,6 +86,7 @@ function stepOf(v: unknown, i: number, was: (id: string) => LoopNode | undefined
         ...base,
         kind: "agent",
         agent: oneLine(v.agent, 64),
+        ...(oneLine(v.skill, 64) ? { skill: oneLine(v.skill, 64).replace(/^\//, "") } : {}),
         instructions,
         ...(group !== undefined ? (special ? {} : { readOnly: true }) : v.readOnly === true ? { readOnly: true } : {}),
         ...(v.fresh === true ? { fresh: true } : {}),
@@ -235,6 +236,7 @@ function stepWords(a: LoopNode, b: LoopNode): string[] {
   if (a.kind === "parallel" && b.kind === "parallel" && a.join !== b.join) out.push(b.join === "any" ? "Any approves" : "All approve");
   if (a.kind === "agent" && b.kind === "agent") {
     if (a.agent !== b.agent) out.push(`Role: ${a.agent || "Default"} → ${b.agent || "Default"}`);
+    if (a.skill !== b.skill) out.push(`Skill: ${a.skill ?? "none"} → ${b.skill ?? "none"}`);
     if (a.instructions !== b.instructions) out.push(b.instructions ? "New instructions" : "No instructions");
     if (!!a.readOnly !== !!b.readOnly) out.push(flag(b.readOnly, "Read only", "Can edit files"));
     if (!!a.fresh !== !!b.fresh) out.push(flag(b.fresh, "Starts fresh each round", "Remembers its rounds"));

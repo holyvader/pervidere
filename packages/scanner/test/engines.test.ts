@@ -310,6 +310,28 @@ test("ENG-2 a skill named with / is handed over, and one switched off isn't", as
   expect(JSON.stringify(gOff.sent.find((m) => m.method === "session/prompt")!.params!.prompt)).not.toContain("in verse");
 });
 
+test("ENG-4 a role's skills go with it: whole when the session starts, by name after that, and not when switched off", async () => {
+  const line = "Skills of this role: notes, write-contracts, gone. Use them whenever the work calls for them.";
+  const cx = { ".codex/agents/planner.toml": `name = "planner"\ndescription = "P"\ndeveloper_instructions = """\nPlan.\n\n${line}"""\n`, ".agents/skills/notes/SKILL.md": SKILL };
+  const input = (t: Awaited<ReturnType<typeof turn>>) => t.sent.find((m) => m.method === "turn/start")!.params!.input as { type: string; name?: string }[];
+  const dev = (t: Awaited<ReturnType<typeof turn>>) => String(t.sent.find((m) => /^thread\/(start|resume)$/.test(m.method ?? ""))!.params!.developerInstructions);
+  const c = await turn("codex", "hi", { files: cx, more: { agent: "planner" } });
+  expect(input(c).filter((i) => i.type === "skill").map((i) => i.name)).toEqual(["notes"]);
+  expect(dev(c)).toContain("Your role works with these skills: $write-contracts, $notes.");
+  // the app's own has no file: its text goes along
+  expect(dev(c)).toContain("## Find what matters");
+  const again = await turn("codex", "hi", { files: cx, resume: "0123abcd-0000", more: { agent: "planner" } });
+  expect(input(again)).toHaveLength(1);
+  expect(dev(again)).toContain("$notes");
+  expect(dev(again)).not.toContain("## Find what matters");
+  const off = await turn("codex", "hi", { files: cx, more: { agent: "planner", skillsOff: ["notes"] } });
+  expect(input(off)).toHaveLength(1);
+  const g = await turn("gemini", "hi", { files: { ".gemini/agents/planner.md": `---\nname: planner\ndescription: P\n---\n\nPlan.\n\n${line}\n`, ".gemini/skills/notes/SKILL.md": SKILL }, more: { agent: "planner" } });
+  const said = JSON.stringify(g.sent.find((m) => m.method === "session/prompt")!.params!.prompt);
+  expect(said).toContain("Write the notes in verse.");
+  expect(said).toContain("Your role works with the skill");
+});
+
 test("ENG-3 a parallel step writes its one file and nothing else, in every mode", async () => {
   for (const engine of ["codex", "gemini"] as const)
     for (const mode of ["edit", "auto", "bypass"]) {

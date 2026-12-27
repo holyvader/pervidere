@@ -10,3 +10,5 @@ LIB-4 the app's own skill gives way to one of yours with the same name, wherever
 ENG-1 every assistant takes on a role with its instructions, model and limits; one that only reads changes nothing, whatever the mode
 ENG-2 a skill you name with / is handed to the assistant in use, and one you switched off isn't used
 ENG-3 a flow's parallel step edits only the file it may write, or only its own copy of the project, whichever assistant runs it
+ENG-4 a role works with the skills you gave it, whichever assistant takes it on, and they are kept in that assistant's own file
+ENG-5 a flow's step that names a skill starts with it, with every assistant, also where the skill is switched off

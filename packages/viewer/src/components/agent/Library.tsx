@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
 import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@pervidere/design-system/icons";
 import { type AgentDef, type AgentEngine, ENGINE_NAME, type LibraryScope, type SkillDef } from "@pervidere/schema";
 import { useEffect, useState } from "react";
@@ -291,6 +291,9 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
   const agent = form.kind === "agent";
   const templates = useLibrary((s) => s.lib?.skillTemplates);
   const engine = useLibrary((s) => s.engine);
+  const skills = useLibrary((s) => s.lib?.skills);
+  const has = new Set((skills ?? []).filter((s) => !s.invalid).map((s) => s.name));
+  const skillNames = [...new Set([...has, ...(form.skills ?? [])])];
   const known = useAssistants((s) => s.models[engine]?.list) ?? NONE;
   useEffect(() => {
     if (agent) void loadModels(engine);
@@ -318,7 +321,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
         name: form.name,
         description: form.description,
         prompt: form.prompt,
-        ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(engine === "codex" ? { readOnly: !!form.readOnly } : form.locked.includes("tools") ? {} : { tools }) } : {}),
+        ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(engine === "codex" ? { readOnly: !!form.readOnly } : form.locked.includes("tools") ? {} : { tools }), ...(form.locked.includes("skills") ? {} : { skills: form.skills ?? [] }) } : {}),
       });
       onSaved?.(form.name);
       setForm(undefined);
@@ -396,6 +399,24 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
         <FormField label="Tools" locked={lockedTools} hint={`Comma-separated, e.g. ${engine === "gemini" ? "read_file, grep_search" : "Read, Grep"}. Empty: all tools.`}>
           <Input size="sm" fontFamily="mono" value={form.toolsText} readOnly={lockedTools} onChange={(e) => set({ toolsText: e.target.value })} />
         </FormField>
+      )}
+      {/* not a FormField: that is one control's, and every box in it would answer to the same label */}
+      {agent && (
+        <Box role="group" aria-label="Skills">
+          <Text mb="1.5" fontSize={textPx(12)} fontWeight="medium" color="fg.muted">
+            Skills
+          </Text>
+          <Flex direction="column" gap="1" maxH="180px" overflowY="auto">
+            {skillNames.map((n) => (
+              <Checkbox key={n} size="sm" disabled={form.locked.includes("skills")} checked={!!form.skills?.includes(n)} onCheckedChange={(on) => set({ skills: on ? [...(form.skills ?? []), n] : (form.skills ?? []).filter((x) => x !== n) })}>
+                {has.has(n) ? n : `${n} (missing)`}
+              </Checkbox>
+            ))}
+          </Flex>
+          <Text mt="1.5" fontSize={textPx(11.5)} color="fg.muted">
+            {form.locked.includes("skills") ? "Set in the file." : "It uses them whenever its work calls for them."}
+          </Text>
+        </Box>
       )}
       <FormField label={agent ? "Prompt" : "Instructions"}>
         <Textarea size="sm" rows={10} value={form.prompt} onChange={(e) => set({ prompt: e.target.value })} />

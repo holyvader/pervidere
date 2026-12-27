@@ -230,6 +230,13 @@ try {
   await library.getByRole("listitem", { name: "notes" }).waitFor();
   check(readFileSync(join(proj, ".agents/skills/notes/SKILL.md"), "utf8").includes("Write in verse."), "B3 LIB-2 a skill in the folder Codex reads");
   await shot("codex-skills");
+  await library.getByText("Agents", { exact: true }).click();
+  await planner.getByRole("button", { name: "Edit planner" }).click();
+  await library.getByRole("group", { name: "Skills" }).getByText("notes", { exact: true }).click();
+  await shot("codex-role-skills");
+  await library.getByRole("button", { name: "Save" }).click();
+  await planner.waitFor();
+  check(readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes."), "B3 ENG-4 a role gets a skill, in its own file");
   await library.getByRole("button", { name: "Back to the conversation" }).click();
   await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "planner" });
   await box("Codex").fill("/");
@@ -245,7 +252,7 @@ try {
   // a flow, its steps by Codex and then by Gemini
   mkdirSync(join(proj, ".claude/loops"), { recursive: true });
   const step = (id: string, more: object) => ({ id, kind: "agent", label: id, agent: "", instructions: `Do ${id}`, x: 0, y: 0, ...more });
-  writeFileSync(join(proj, ".claude/loops/duo.json"), JSON.stringify({ version: 2, name: "duo", max: 2, layout: "LR", start: "plan", nodes: [step("plan", { agent: "planner" }), { id: "both", kind: "parallel", join: "all", label: "both", x: 0, y: 0 }, step("one", { group: "both", readOnly: true }), step("two", { group: "both", readOnly: true })], edges: [{ id: "e1", from: "plan", to: "both", when: "always" }] }));
+  writeFileSync(join(proj, ".claude/loops/duo.json"), JSON.stringify({ version: 8, name: "duo", max: 2, layout: "LR", start: "plan", nodes: [step("plan", { agent: "planner", skill: "write-contracts" }), { id: "both", kind: "parallel", join: "all", label: "both", x: 0, y: 0 }, step("one", { group: "both", readOnly: true }), step("two", { group: "both", readOnly: true })], edges: [{ id: "e1", from: "plan", to: "both", when: "always" }] }));
   for (const [name, engine] of [["Codex", "codex"], ["Gemini", "gemini"]] as const) {
     await pick(name);
     await openLibrary();
@@ -256,7 +263,7 @@ try {
     for (let i = 0; i < 300 && sent.length < from + 3; i++) await page.waitForTimeout(100);
     await page.waitForFunction(() => !(window as any).__pvAgent.getState().loopAt, null, { timeout: 60_000 });
     const went = sent.slice(from);
-    check(went.length === 3 && went.every((t) => t.engine === engine) && went[0]!.agent === "planner" && went.filter((t) => t.lane).length === 2, `B5 IDE-30 the flow's steps go to ${name} (${JSON.stringify(went.map((t) => [t.engine, t.agent, t.lane]))})`);
+    check(went.length === 3 && went.every((t) => t.engine === engine) && went[0]!.agent === "planner" && went.filter((t) => t.lane).length === 2 && String(went[0]!.prompt).startsWith("/write-contracts "), `B5 IDE-30 the flow's steps go to ${name} (${JSON.stringify(went.map((t) => [t.engine, t.agent, t.lane]))})`);
     await shot(`flow-${engine}`);
   }
   await pick("Codex");

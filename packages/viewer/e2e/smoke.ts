@@ -242,6 +242,8 @@ await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null
 await page.waitForTimeout(500);
 if ((await drawnIds()) !== "") fail("the diagram must start empty");
 await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
+// the panel has just opened: it takes the focus as it settles, and a menu opened before that closes
+await page.waitForTimeout(800);
 await page.locator(".react-flow__pane").click({ button: "right", position: { x: 40, y: 40 } });
 await page.getByRole("menuitem", { name: "Bring back last diagram" }).click();
 await page.locator(".react-flow__node").first().waitFor();

@@ -79,8 +79,8 @@ export interface EngineTurn {
   askForm?: (request: FormRequest, signal: AbortSignal) => Promise<FormAnswer>;
   /** The role it has taken on (its prompt is in the instructions already). */
   role?: TurnRole;
-  /** The skills the message names (`/name`). */
-  skills?: readonly SkillDef[];
+  /** The skills the message names (`/name`), and those its role works with (`role`). */
+  skills?: readonly (SkillDef & { role?: true })[];
   /** Skills switched off, by name. */
   skillsOff?: readonly string[];
   /** A flow's parallel step: the one path it may write ("scope"), or its own copy of the project ("copy"). */
@@ -93,6 +93,8 @@ export interface EngineTurn {
 export const modeWith = (mode: AgentMode, role: TurnRole | undefined): AgentMode => (role?.readOnly && mode !== "plan" ? "ask" : mode);
 /** A role as the instructions have it. */
 export const roleText = (r: TurnRole) => `Your role in this turn is "${r.name}". Work as it says:\n${r.prompt}`;
+/** The skills it works with, as said to an assistant (`$name` for Codex). */
+export const roleSkillsText = (names: readonly string[], sign = "") => (names.length ? `Your role works with these skills: ${names.map((n) => sign + n).join(", ")}. Use them whenever the work calls for them.` : "");
 
 /** How each mode is put to an assistant that isn't Claude Code (its tools have other names, and commands run where it reads files with them). */
 export const ENGINE_MODE_RULES: Record<AgentMode, string> = {

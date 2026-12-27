@@ -411,6 +411,7 @@ export function laneActivity(l: Lane): string {
 /** The A8 line: up to 5 paths, then how many more. */
 export const outsideText = (paths: string[]) => `Changed outside the handoff folder: ${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}`;
 
+const skillNames = (lib: AgentLibrary | undefined) => (lib?.skills ?? []).filter((s) => !s.invalid).map((s) => s.name);
 /** A model the servers accept (scanner/src/agent.ts). */
 const MODEL_RE = /^\w[\w.[\]-]{0,99}$/;
 
@@ -440,7 +441,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
     // validated against what is known (an unknown Library refuses the roles below)
   }
   const agents = (lib?.agents ?? []).filter((x) => !x.invalid);
-  const problems = validateLoop(graph, { agents: agents.map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
+  const problems = validateLoop(graph, { agents: agents.map((x) => x.name), skills: skillNames(lib), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}) }).filter((p) => p.level === "error");
   if (problems.length) {
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
@@ -606,6 +607,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
               lane: b.id,
               mode: b.readOnly ? "ask" : workMode,
               agent: b.agent,
+              ...(b.skill ? { skill: b.skill } : {}),
               ...(model ? { model } : {}),
               // a writer's copy is new at every visit, and Claude Code keeps a session under the folder it ran in:
               // a writer always starts fresh, its last round's result reaching it through `prev` (code review S7)
@@ -731,7 +733,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
         const first = visit === 1;
         const resume = n.fresh ? null : n.id === g.start && first ? undefined : (sessions[n.id] ?? null);
         const model = n.agent ? models[n.agent] : undefined;
-        const out = await send(stepPrompt(g, n, ctx), { mode: n.readOnly ? "ask" : workMode, agent: n.agent, ...(resume !== undefined ? { resume } : {}), ...(model ? { model } : {}) });
+        const out = await send(stepPrompt(g, n, ctx), { mode: n.readOnly ? "ask" : workMode, agent: n.agent, ...(n.skill ? { skill: n.skill } : {}), ...(resume !== undefined ? { resume } : {}), ...(model ? { model } : {}) });
         if (out.sessionId) {
           sessions[n.id] = out.sessionId;
           // a flow that started by itself leaves your conversation's session as it was
@@ -842,7 +844,7 @@ export async function canRun(root: string, graph: LoopGraph, saved?: LoopGraph, 
   // the assistant it will run with: the conversation's, or for a run of its own the one a new conversation starts with
   const engine = engineOf(chat ? useAgent.getState() : {});
   const [lib, , info] = await Promise.all([engine && readLibrary(root, engine).catch(() => undefined), useScripts.getState().load(root), graph.nodes.some((n) => n.kind === "contracts") ? loadContracts() : undefined]);
-  const problems = validateLoop(graph, { agents: (lib?.agents ?? []).filter((x) => !x.invalid).map((x) => x.name), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
+  const problems = validateLoop(graph, { agents: (lib?.agents ?? []).filter((x) => !x.invalid).map((x) => x.name), skills: skillNames(lib), scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: info && info.folders.length > 0 }).filter((p) => p.level === "error");
   void useLibrary.getState().load(root, true);
   const ed = useLoopEditor.getState();
   if (problems.length) {

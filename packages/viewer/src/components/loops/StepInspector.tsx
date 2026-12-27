@@ -4,7 +4,7 @@ import { type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts,
 import { useRef, useState } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { sayAs } from "../../lib/assistants.ts";
-import { agentOptions, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
+import { agentOptions, type FormState, formOf, skillOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
@@ -309,6 +309,11 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
             />
           </span>
         </Flex>
+      </FormField>
+      <FormField label="Skill" hint={node.skill ? "The step starts with it; the instructions below say what to use it on." : "A way of working the step starts with."}>
+        <Box onPointerDownCapture={reload}>
+          <Select size="sm" label="Skill" value={node.skill ?? ""} onValueChange={(v) => patch({ skill: v || undefined })} options={skillOptions(lib, node.skill ?? "")} />
+        </Box>
       </FormField>
       <FormField label="Extra instructions for this step" hint={`${node.instructions.length.toLocaleString("en-US")} / 8,000`} error={node.instructions.length > INSTRUCTIONS_MAX ? "Instructions: up to 8,000 characters." : undefined}>
         <Textarea size="sm" rows={6} fontFamily="mono" fontSize={textPx(12)} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />

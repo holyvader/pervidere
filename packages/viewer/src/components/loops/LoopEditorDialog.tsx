@@ -70,7 +70,7 @@ export function LoopEditorDialog() {
   const agents = useMemo(() => (lib?.agents ?? []).filter((a) => !a.invalid), [lib]);
   // undefined: not read yet
   const contracts = useContracts((c) => (c.info ? c.info.folders.length > 0 : undefined));
-  const problems = useMemo(() => (graph ? validateLoop(graph, { agents: lib ? agents.map((a) => a.name) : undefined, scripts: scripts ? Object.keys(scripts) : undefined, contracts }) : []), [graph, lib, agents, scripts, contracts]);
+  const problems = useMemo(() => (graph ? validateLoop(graph, { agents: lib ? agents.map((a) => a.name) : undefined, skills: lib?.skills.filter((s) => !s.invalid).map((s) => s.name), scripts: scripts ? Object.keys(scripts) : undefined, contracts }) : []), [graph, lib, agents, scripts, contracts]);
   const info = useMemo(() => {
     const first = new Map<string, string>();
     for (const p of problems) if (p.level === "error" && p.node && !first.has(p.node)) first.set(p.node, p.message);

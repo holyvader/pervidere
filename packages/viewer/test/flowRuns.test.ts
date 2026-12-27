@@ -8,7 +8,7 @@ import { useAssistants } from "../src/lib/assistants.ts";
 import { type FlowRun, flowId, runNow, runsOf, runTiming, startRun, strikesOf, useFlowRuns } from "../src/lib/flowRuns.ts";
 import { lookAtClock, startFlowTriggers, turnFlowOn, useFlowTriggers } from "../src/lib/flowTriggers.ts";
 import { currentGraph, useLoopEditor } from "../src/lib/loopEditor.ts";
-import { useLoopFiles } from "../src/lib/loopFiles.ts";
+import { loopEntries, useLoopFiles } from "../src/lib/loopFiles.ts";
 import { loopVersion, newLoop, startIds, validateLoop } from "../src/lib/loopGraph.ts";
 import { useScripts } from "../src/lib/scripts.ts";
 import { convOf, threadsWithState, useThreads } from "../src/lib/threads.ts";
@@ -115,6 +115,20 @@ describe("a run by hand", () => {
     const r = await startRun(ROOT, chain(agent("a")), "project", "project");
     expect(sent).toEqual([]);
     expect(convOf(ROOT, r!.id)!.items.some((it) => it.kind === "note" && it.text.includes("every one is off"))).toBe(true);
+  });
+  test("ENG-5 a step starts with its skill, by name at the very start; one the assistant doesn't have stops the flow before it begins", async () => {
+    const other = globalThis.fetch;
+    globalThis.fetch = (async (u: string, o?: { body?: string }) => (String(u).startsWith("/api/agent/library") ? Response.json({ agents: [], skills: [{ name: "notes", description: "", source: "project", file: "x" }] }) : other(u, o as RequestInit))) as unknown as typeof fetch;
+    const g = chain({ ...agent("a"), skill: "notes" } as LoopNode);
+    expect(loopVersion(g)).toBe(8);
+    // what the server lists with that version is shown
+    expect(loopEntries({ loops: [{ name: "notes", steps: 1, graph: { ...g, version: loopVersion(g) } }] })).toHaveLength(1);
+    expect((await startRun(ROOT, g, "project", "project"))!.state).toBe("passed");
+    expect(sent[0]!.text).toStartWith("/notes Round 1 of");
+    sent = [];
+    expect((await startRun(ROOT, chain({ ...agent("a"), skill: "gone" } as LoopNode), "project", "project"))!.state).not.toBe("passed");
+    expect(sent).toEqual([]);
+    expect(validateLoop(g, { skills: ["notes"] })).toEqual([]);
   });
   test("IDE-18 where it works is asked the first time, then kept", async () => {
     const g = chain(agent("a"));

@@ -30,11 +30,12 @@ const asks = new Map<string, AbortController>();
 const context = () => {
   const agents = (useLibrary.getState().lib?.agents ?? []).filter((a) => !a.invalid);
   const c = useContracts.getState().info;
-  return { agents, scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: !!c && c.folders.length > 0 };
+  const skills = (useLibrary.getState().lib?.skills ?? []).filter((s) => !s.invalid);
+  return { agents, skills, scripts: Object.keys(useScripts.getState().info?.scripts ?? {}), contracts: !!c && c.folders.length > 0 };
 };
 /** What the app itself finds wrong with a graph, in words that name the step. */
 const errorsOf = (g: LoopGraph, ctx: ReturnType<typeof context>) =>
-  validateLoop(g, { agents: ctx.agents.map((a) => a.name), scripts: ctx.scripts, contracts: ctx.contracts })
+  validateLoop(g, { agents: ctx.agents.map((a) => a.name), skills: ctx.skills.map((s) => s.name), scripts: ctx.scripts, contracts: ctx.contracts })
     .filter((p) => p.level === "error")
     .map((p) => `${p.node ? `step "${p.node}": ` : ""}${p.message}`);
 
@@ -62,7 +63,7 @@ export async function drawInEditor(ask: string): Promise<void> {
       const res = await fetch("/api/agent/flow-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: root, ask: words, graph, engine, ...(model ? { model } : {}), roles: ctx.agents.map((a) => `${a.name}: ${a.description ?? ""}`.slice(0, 400)), scripts: ctx.scripts, contracts: ctx.contracts, ...(again ? { again } : {}) }),
+        body: JSON.stringify({ path: root, ask: words, graph, engine, ...(model ? { model } : {}), roles: ctx.agents.map((a) => `${a.name}: ${a.description ?? ""}`.slice(0, 400)), skills: ctx.skills.map((s) => `${s.name}: ${s.description}`.slice(0, 400)), scripts: ctx.scripts, contracts: ctx.contracts, ...(again ? { again } : {}) }),
         signal: abort.signal,
       });
       const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };

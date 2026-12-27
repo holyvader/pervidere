@@ -60,6 +60,8 @@ export interface EntryForm {
   tools?: string[];
   /** Codex's agents: it only reads. */
   readOnly?: boolean;
+  /** An agent's skills, by name. */
+  skills?: string[];
 }
 
 /** A failed write: its status (409 exists, 404 gone…) and why. */
@@ -152,6 +154,17 @@ export function agentOptions(lib: AgentLibrary | undefined, current: string, mis
   return options;
 }
 
+/** The skill options of a flow's step: none, then the assistant's own and the app's; one that's gone stays listed. */
+export function skillOptions(lib: AgentLibrary | undefined, current: string): { value: string; label: string; group?: string }[] {
+  const seen = new Set<string>();
+  const options: { value: string; label: string; group?: string }[] = [
+    { value: "", label: "None" },
+    ...(lib?.skills ?? []).flatMap((s) => (s.invalid || seen.has(s.name) || !seen.add(s.name) ? [] : [{ value: s.name, label: s.name, group: s.source === "builtin" ? "Built-in" : s.source === "project" ? "Project" : "User" }])),
+  ];
+  if (current && !seen.has(current)) options.splice(1, 0, { value: current, label: `${current} (missing)` });
+  return options;
+}
+
 /** The Library's form state: the entry plus what the form shows as text. */
 export interface FormState extends EntryForm {
   locked: string[];
@@ -178,6 +191,7 @@ export const formOf = (e: AgentDef | SkillDef, create: boolean): FormState => ({
   model: "model" in e && e.model ? e.model : "",
   toolsText: "tools" in e && e.tools ? e.tools.join(", ") : "",
   ...("readOnly" in e && e.readOnly ? { readOnly: true } : {}),
+  ...("skills" in e && e.skills ? { skills: e.skills } : {}),
   // a duplicate is a new file: what was locked in the old one is written as the form has it
   locked: create ? [] : "locked" in e ? (e.locked ?? []) : [],
 });

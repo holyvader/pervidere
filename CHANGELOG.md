@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.67
-- New: Flows can start when an assistant adds a folder or file, changes one, or makes one too big
+- New: Flows can start when an assistant adds a folder or file, changes one, or makes one too big (#209)
   Choose which files, and a limit on lines, functions or methods. It can also look at a commit or a push.
   One piece of work starts the flow once, with the list of files. What you change by hand never starts it.
 - Fixed: A flow with an event such as "CI failed" or "Tests fail" can be saved from the editor

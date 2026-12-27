@@ -28,3 +28,5 @@ IDE-24 the tour is offered once, at the app's first start; after that it opens o
 IDE-25 a tour step is ticked by what you do while it is shown, never by what a project brings back when it opens or by an assistant
 IDE-26 the tour runs no script, changes no file and sends no message to an assistant: its buttons only show a place
 IDE-27 the keys that open a file, a symbol or a command work while you type to an assistant, and Esc goes back to your message
+IDE-28 the built-in security and accessibility roles only read, name the OWASP and WCAG points they check, and end with a verdict a flow can follow
+IDE-29 a new skill's starting point only fills in the form: it keeps what you typed, and nothing is saved until you save it

@@ -1,4 +1,4 @@
-import type { AgentDef, AgentLibrary, LibraryScope, SkillDef } from "@pervidere/schema";
+import type { AgentDef, AgentLibrary, LibraryScope, SkillDef, SkillTemplate } from "@pervidere/schema";
 import { create } from "zustand";
 
 /*
@@ -118,6 +118,12 @@ export function agentOptions(lib: AgentLibrary | undefined, current: string, mis
 export interface FormState extends EntryForm {
   locked: string[];
   toolsText: string;
+}
+
+/** A new skill's form started from a template, or emptied again: what the user typed or changed over it stays. */
+export function startFrom(form: FormState, to: SkillTemplate | undefined, was: SkillTemplate | undefined): FormState {
+  const pick = (now: string, old: string | undefined, next: string | undefined) => (!now || now === old ? (next ?? "") : now);
+  return { ...form, name: pick(form.name, was?.name, to?.name), description: pick(form.description, was?.description, to?.description), prompt: pick(form.prompt, was?.body, to?.body) };
 }
 
 /** The form for an agent or skill: an edit of the file it was listed from, or (`create`) a duplicate (of a built-in: in the project). */

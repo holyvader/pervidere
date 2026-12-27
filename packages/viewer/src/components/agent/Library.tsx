@@ -3,7 +3,7 @@ import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@pervidere/de
 import type { AgentDef, LibraryScope, SkillDef } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
-import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, useLibrary } from "../../lib/agentLibrary.ts";
+import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, startFrom, useLibrary } from "../../lib/agentLibrary.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
@@ -252,6 +252,8 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
   const [saveError, setSaveError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const agent = form.kind === "agent";
+  const templates = useLibrary((s) => s.lib?.skillTemplates);
+  const [from, setFrom] = useState("");
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   const save = async () => {
     // an edit keeps the file's name (read-only); only a new entry's must be one the app can write
@@ -302,6 +304,20 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
         void save();
       }}
     >
+      {!agent && form.create && !!templates?.length && (
+        <FormField label="Start from" hint="Fills in the fields below. What you typed yourself stays, and nothing is saved until you press Save.">
+          <Select
+            size="sm"
+            label="Start from"
+            value={from}
+            onValueChange={(v) => {
+              setForm(startFrom(form, templates.find((t) => t.name === v), templates.find((t) => t.name === from)));
+              setFrom(v);
+            }}
+            options={[{ value: "", label: "Empty" }, ...templates.map((t) => ({ value: t.name, label: t.label }))]}
+          />
+        </FormField>
+      )}
       <FormField label="Name" required error={nameError} hint={form.create ? NAME_HINT : undefined} readOnly={!form.create}>
         <Input size="sm" fontFamily="mono" value={form.name} readOnly={!form.create} onChange={(e) => set({ name: e.target.value.trim() })} />
       </FormField>

@@ -1,4 +1,5 @@
 import { AGENT_ENGINES, type AgentEngine, type LoopGraph } from "@pervidere/schema";
+import { BUILTIN_AGENTS } from "./agentLibrary.ts";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
 import { type LoopsContext, parseLoop } from "./agentLoops.ts";
 import { MODEL_NAME } from "./askOnce.ts";
@@ -15,13 +16,16 @@ export const FLOW_FENCE = "pervidere-flow";
 export const FLOW_DRAFT_BODY_MAX = 256 * 1024;
 export const ASK_MAX = 8000;
 
+/** The app's own roles a step can have. */
+const ROLES = BUILTIN_AGENTS.map((a) => `${a.name}: ${a.description.replace(/\.$/, "")}`).join("; ");
+
 /** What a flow is made of, as told to an assistant. The app's own steps, nothing else. */
 export const FLOW_FORMAT = [
   'A flow is JSON: {"name", "description", "max", "limit", "start", "nodes": [], "edges": [], "notes": []}.',
   "name: lowercase letters, digits and dashes. description: one line. max: rounds per step, 1 to 10 (5 when it doesn't matter). limit: optional, minutes of work before a run stops, 5 to 480. start: the id of the first step: an event, an action, an agent or a script.",
   "nodes: at most 30, each with id (lowercase letters, digits, dashes), kind and label (a short name, one line). The kinds:",
   '- {"kind": "event", "on"}: starts the flow, or waits in the middle of it. on: "schedule" (only starts a flow, with "every": {"every": "hours", "hours": 1|2|3|4|6|8|12} or {"every": "day"|"weekdays", "at": "HH:MM"} or {"every": "week", "day": 0 to 6 with 0 = Sunday, "at": "HH:MM"}, in this computer\'s time), "commit", "push", "request" (a PR / MR opened), "merged" (into main), "ciFailed", "feedback" (someone answered on the user\'s PR / MR), "reviewAsked", "mainMoved", "testsFailed", "contractBroken", "appError", "ticket" (assigned to the user in Jira or Linear).',
-  '- {"kind": "agent", "agent", "instructions", "readOnly"?, "fresh"?}: an AI step. agent: a role the project or the user has, by its exact name, or "" for the default. instructions: what to do in this step. readOnly: true when it must not edit. fresh: true to start without remembering its earlier rounds.',
+  `- {"kind": "agent", "agent", "instructions", "readOnly"?, "fresh"?}: an AI step. agent: a role the project or the user has, or one of the app's own (${ROLES}), by its exact name, or "" for the default. instructions: what to do in this step. readOnly: true when it must not edit. fresh: true to start without remembering its earlier rounds.`,
   '- {"kind": "script", "script"}: runs a package.json script by its exact name; passes on exit 0.',
   '- {"kind": "contracts"}: checks that the project\'s contracts still hold; never the start, only in a project that has contracts.',
   '- {"kind": "human", "instructions"}: a checkpoint: the flow waits for the user\'s yes; instructions is the question.',

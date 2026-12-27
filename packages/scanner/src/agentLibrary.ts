@@ -3,6 +3,7 @@ import { closeSync, constants as fsc, linkSync, lstatSync, mkdirSync, openSync, 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AgentDef, AgentLibrary, SkillDef } from "@pervidere/schema";
+import { accessibilityPrompt, SKILL_TEMPLATES, securityPrompt } from "./reviewChecklists.ts";
 
 /*
  * The agents and skills Claude Code reads for a project, as the files it reads them from:
@@ -55,6 +56,20 @@ export const BUILTIN_AGENTS: AgentDef[] = [
     source: "builtin",
     tools: ["Read", "Grep", "Glob"],
     prompt: `You review changes to a React / Next.js project. Read the task and the changed files, look for bugs, missing pieces and broken conventions, and list concrete problems. Never edit files. ${VERDICT_PROTOCOL}`,
+  },
+  {
+    name: "security-reviewer",
+    description: "Reviews changes against the OWASP Top 10 security risks, and gives a verdict.",
+    source: "builtin",
+    tools: ["Read", "Grep", "Glob"],
+    prompt: `${securityPrompt}\n\n${VERDICT_PROTOCOL}`,
+  },
+  {
+    name: "accessibility-reviewer",
+    description: "Reviews the interface against WCAG 2.2, levels A and AA, and gives a verdict.",
+    source: "builtin",
+    tools: ["Read", "Grep", "Glob"],
+    prompt: `${accessibilityPrompt}\n\n${VERDICT_PROTOCOL}`,
   },
   {
     name: "refactorer",
@@ -282,7 +297,7 @@ export function readLibrary(project: string, home: string = homedir()): AgentLib
     readSkills(join(userDir, "skills"), "user");
   }
   const fileNames = new Set(agents.map((a) => a.name));
-  return { agents: [...BUILTIN_AGENTS.filter((b) => !fileNames.has(b.name)), ...agents], skills, ...(truncated ? { truncated } : {}) };
+  return { agents: [...BUILTIN_AGENTS.filter((b) => !fileNames.has(b.name)), ...agents], skills, skillTemplates: SKILL_TEMPLATES, ...(truncated ? { truncated } : {}) };
 }
 
 /** A built-in agent's definition for the SDK's `agents`, when no file agent has that name. */

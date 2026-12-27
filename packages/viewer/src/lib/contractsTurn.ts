@@ -1,4 +1,4 @@
-import { type CheckedLine, checkText, type ContractFolder, contractFolderOf, contractText, type ContractsCheck, type ContractTexts, type LinkedTest, type Proof, proofOf, type ProofResults, resultsByFile } from "@pervidere/schema/contracts";
+import { type CheckedLine, checkText, type ContractFolder, contractFolderOf, contractText, type ContractsCheck, type ContractTexts, type LinkedTest, type Proof, proofOf, type ProofResults, reasonApart, reasonText, resultsByFile, toldText } from "@pervidere/schema/contracts";
 import type { TestsState } from "@pervidere/schema/tests";
 
 /*
@@ -61,12 +61,21 @@ export interface SentContracts {
   folders: string[];
   lines: number;
   tokens: number;
+  /** Lines whose reason and tickets went too. */
+  reasons?: number;
 }
 
 const linesOf = (folders: readonly ContractFolder[]) => folders.flatMap((f) => f.files.flatMap((file) => file.lines.map((line) => ({ folder: f.dir, file: file.file, line }))));
 const ID = /\b[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[A-Z]?\d+\b/g;
 /** Contract IDs a message names. */
 export const idsIn = (text: string): Set<string> => new Set(text.match(ID) ?? []);
+
+/** Contract IDs and tickets a message names. */
+const namesIn = (text: string): Set<string> => new Set([...idsIn(text), ...(text.match(/(?<![\w/&])[#!]\d+\b/g) ?? [])]);
+/** Asks for a reason, in the languages people write to an assistant in most. */
+const ASKS_WHY = /(?<!\p{L})(?:why|reasons?|rationale|how come|dlaczego|czemu|po co|skąd|pow[oó]d\p{L}*|przyczyn\p{L}*|uzasadn\p{L}*|warum|wieso|weshalb|pourquoi|por qu[eé]|perch[eé])(?!\p{L})/iu;
+/** Of the reasons that go with one message, the most letters; the rest are read where they are. */
+const REASONS_MAX = 8000;
 
 /** The folders whose contracts matter for a message: where the paths given lie, and what its words name (a path, a folder, an ID). */
 export function foldersFor(folders: readonly ContractFolder[], text: string, paths: readonly string[]): string[] {
@@ -82,15 +91,18 @@ export function foldersFor(folders: readonly ContractFolder[], text: string, pat
     if (name.length > 3 && words.has(name)) out.add(f.dir);
   }
   // a line's ID, or a ticket it came from
-  const ids = new Set([...idsIn(text), ...(text.match(/(?<![\w/&])[#!]\d+\b/g) ?? [])]);
+  const ids = namesIn(text);
   if (ids.size) for (const l of linesOf(folders)) if (l.folder && (ids.has(l.line.id) || l.line.tickets?.some((t) => ids.has(t)))) out.add(l.folder);
   // nothing in particular: the project's own
   if (!out.size && folders.some((f) => !f.dir)) out.add("");
   return [...out].sort();
 }
 
-/** What is put after a message: the folders' contracts the session doesn't have yet (`has`: by folder, what it was sent). */
-export function briefing(folders: readonly ContractFolder[], dirs: readonly string[], has: ReadonlyMap<string, string>): { text: string; sent: SentContracts; now: Map<string, string> } | undefined {
+/**
+ * What is put after a message: the folders' contracts the session doesn't have yet (`has`: by folder, what it was sent).
+ * A line's reason and tickets go only when the message (`asked`) names the line or one of its tickets, or asks why.
+ */
+export function briefing(folders: readonly ContractFolder[], dirs: readonly string[], has: ReadonlyMap<string, string>, asked = ""): { text: string; sent: SentContracts; now: Map<string, string> } | undefined {
   const now = new Map(has);
   const parts: string[] = [];
   const sent: SentContracts = { folders: [], lines: 0, tokens: 0 };
@@ -104,12 +116,34 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
   }
   const others = folders.map((f) => f.dir).filter((d) => d && !now.has(d));
   const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, or say how something there works or why, read the files in its .contracts folder.` : "";
-  if (!parts.length && (!hint || has.has("\0hint"))) return undefined;
+  const names = namesIn(asked);
+  const why = ASKS_WHY.test(asked);
+  const reasons: string[] = [];
+  let room = REASONS_MAX;
+  const apart = linesOf(folders).filter((l) => reasonApart(l.line));
+  const named = apart.filter(({ line }) => names.has(line.id) || line.tickets?.some((t) => names.has(t)));
+  // asked why of a line or a ticket: of that one; of nothing in particular: of the folders' lines
+  for (const { folder, file, line } of named.length ? named : why ? apart.filter((l) => dirs.includes(l.folder)) : []) {
+    const key = `\0why:${file}#${line.id}`;
+    const t = reasonText(line);
+    if (has.get(key) === t) continue;
+    if (t.length > room) {
+      reasons.push(`${line.id}: read it in ${line.why?.file ?? file}`);
+      continue;
+    }
+    room -= t.length;
+    now.set(key, t);
+    reasons.push(t);
+    sent.reasons = (sent.reasons ?? 0) + 1;
+    if (!sent.folders.includes(folder)) sent.folders.push(folder);
+  }
+  if (!parts.length && !reasons.length && (!hint || has.has("\0hint"))) return undefined;
   if (hint) now.set("\0hint", hint);
   const text = [
     "<project-contracts>",
-    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. A line may say how it works, why, and the tickets it was decided in: answer such questions from here, and name the line. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
+    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Asked how something works or why, answer from the contracts and their reasons, and name the line. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
     ...parts,
+    ...(reasons.length ? [`# Why, for what this message is about\n${reasons.join("\n")}`] : []),
     ...(hint ? [hint] : []),
     "</project-contracts>",
   ].join("\n\n");
@@ -216,8 +250,14 @@ export function sendBackText(broken: readonly TurnFinding[], checks: (id: string
     ...broken.map((b) => [`${b.id} ${b.text}`, ...(b.steps ?? []).map((s) => `  ${s}`), ...checks(b.id).map((c) => `  ${c}`), ...b.why.map((w) => `  → ${w}`), `  (contract: ${b.file}:${b.line})`].join("\n")),
   ].join("\n\n");
 }
-/** A line's import checks in words, by its ID. */
-export const checksOf = (now: ContractsCheck) => (id: string) => linesOf(now.info.folders).find((l) => l.line.id === id)?.line.checks?.map(checkText) ?? [];
+/** A line's import checks, reason and tickets in words, by its ID: what it takes to put it right without breaking what it's for. */
+export const checksOf = (now: ContractsCheck) => (id: string) => {
+  const line = linesOf(now.info.folders).find((l) => l.line.id === id)?.line;
+  return line ? [...(line.checks ?? []).map(checkText), ...toldText(line)] : [];
+};
+
+/** What went with a message, in words: "12 lines and 1 reason". */
+export const sentText = (s: SentContracts) => [s.lines ? some(s.lines, "line") : "", s.reasons ? some(s.reasons, "reason") : ""].filter(Boolean).join(" and ");
 
 const some = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const list = (ids: readonly string[]) => (ids.length > 3 ? `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more` : ids.length > 1 ? `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}` : (ids[0] ?? ""));

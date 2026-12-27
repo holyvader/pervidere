@@ -7,7 +7,7 @@ import { useContractsDraft } from "../src/lib/contractsDraft.ts";
 import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
 import { contractViews, pickFolder, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
-import { askText, askWhyText, countLine, evidence, explain, folderViews, headline, searchContracts, ticketPage, totals } from "../src/lib/contractsView.ts";
+import { askText, askWhyText, countLine, evidence, explain, folderProblems, folderViews, headline, searchContracts, ticketPage, totals } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -188,9 +188,17 @@ describe("the knowledge in them", () => {
     pickFolder("src/pay");
     expect(useContracts.getState().query).toBeUndefined();
   });
+  test("a line with a reason of its own opens it; reasons between the lines can be moved; what's wrong in either file is the folder's", () => {
+    const [pay] = folderViews({ ...known, folders: [folder("src/pay", [line("PAY-1", { because: "a", why: { file: "src/pay/.contracts/why/c.md", line: 3 } })])] }, results());
+    expect(labels(lineMenu(pay!.files[0]!.lines[0]!))).toContain("Open its reason");
+    expect(labels(folderMenu(pay!))).not.toContain("Move the reasons to their own file");
+    expect(labels(folderMenu(folderViews(known, results())[0]!))).toContain("Move the reasons to their own file");
+    expect(folderProblems({ problems: [{ file: "src/pay/.contracts/why/c.md", line: 1, message: "m" }, { file: ".contracts/a.md", line: 1, message: "n" }] }, "src/pay")).toHaveLength(1);
+  });
   test("asking why wants a source, and nothing written without one", () => {
     const l = folderViews(known, results())[0]!.files[0]!.lines[1]!;
     expect(askWhyText(l)).toContain("only what you can point to");
+    expect(askWhyText(l)).toContain("src/pay/.contracts/why/c.md");
     expect(askWhyText(l)).toContain("src/pay/.contracts/c.md, line 3");
   });
 });

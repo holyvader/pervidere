@@ -7,7 +7,7 @@ import { itemEntries } from "../src/components/agent/conversationMenu.tsx";
 import { contractsItemMenu, editMenu, findingMenu, sentMenu } from "../src/components/agent/contractsItemMenu.tsx";
 import { type AgentItem, useAgent } from "../src/lib/agent.ts";
 import { acceptEdit } from "../src/lib/contractsGuard.ts";
-import { briefing, checkNotes, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
+import { briefing, checkNotes, checksOf, sentText, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
 import { conversationEntries, stepText } from "../src/lib/conversationGroups.ts";
 import { feedBubbles } from "../src/lib/liteBubbles.ts";
 import { threadState } from "../src/lib/threads.ts";
@@ -182,14 +182,42 @@ describe("menus", () => {
   });
 });
 
-test("IDE-43 AI-1 how, why and tickets go with the line to whichever assistant, and a ticket named brings its folder", () => {
-  const f = [folder("src/pay", [line("PAY-1", { how: "it is read again", because: "two pages paid twice", tickets: ["SHOP-214", "#45"] }), line("PAY-2", { section: "scenario", steps: ["When a"], because: "of b" })]), folder("src/ui", [line("UI-1")])];
-  // the text is made without knowing who reads it
-  expect(briefing).toHaveLength(3);
-  const t = briefing(f, ["src/pay"], new Map())!.text;
-  expect(t).toContain("- PAY-1 PAY-1 text\n  How: it is read again\n  Because two pages paid twice\n  Tickets: SHOP-214, #45");
-  expect(t).toContain("  When a\n  Because of b");
-  expect(foldersFor(f, "What came out of SHOP-214?", [])).toEqual(["src/pay"]);
-  expect(foldersFor(f, "see #45", [])).toEqual(["src/pay"]);
-  expect(foldersFor(f, "see #450 and SHOP-21", [])).toEqual([]);
+describe("IDE-43 AI-1 reasons on demand, the same for every assistant", () => {
+  const paid = line("PAY-1", { how: "it is read again", because: "two pages paid twice", tickets: ["SHOP-214", "#45"], why: { file: "src/pay/.contracts/why/c.md", line: 3 } });
+  const f = [folder("src/pay", [paid, line("PAY-2", { section: "scenario", steps: ["When a"], because: "of b" }), line("PAY-A1", { section: "assumes", because: "they say so" })]), folder("src/ui", [line("UI-1", { because: "it was slow" })])];
+  const said = (asked: string, dirs = ["src/pay"], has = new Map<string, string>()) => briefing(f, dirs, has, asked);
+  test("a line goes with how it works and a mark; an assumption keeps what it rests on", () => {
+    const b = said("make it faster")!;
+    expect(b.text).toContain("- PAY-1 PAY-1 text [why]\n  How: it is read again\n");
+    expect(b.text).toContain("Scenario PAY-2 PAY-2 text [why]\n  When a\n");
+    expect(b.text).toContain("- PAY-A1 PAY-A1 text\n  Because they say so");
+    expect(b.text).toContain("src/pay/.contracts/why/c.md, src/pay/.contracts/c.md");
+    expect(b.text).not.toMatch(/twice|SHOP-214|of b/);
+    expect(b.sent.reasons).toBeUndefined();
+    expect(sentText(b.sent)).toBe("3 lines");
+  });
+  test("a line or a ticket named brings that reason; why brings the folder's; once a conversation", () => {
+    const b = said("What about SHOP-214?")!;
+    expect(b.text).toContain("PAY-1 PAY-1 text\n  Because two pages paid twice\n  Tickets: SHOP-214, #45");
+    expect(b.text).not.toContain("of b");
+    expect(sentText(b.sent)).toBe("3 lines and 1 reason");
+    expect(said("PAY-1 again", ["src/pay"], b.now)).toBeUndefined();
+    const later = said("Dlaczego tak?", ["src/pay"], b.now)!;
+    expect(later.text).toContain("of b");
+    expect(later.text).not.toContain("twice");
+    expect(later.sent).toMatchObject({ folders: ["src/pay"], lines: 0, reasons: 1 });
+    expect(sentText(later.sent)).toBe("1 reason");
+    for (const q of ["Why is it so?", "jaki jest powód", "Skąd ta zasada", "warum?"]) expect(said(q)!.sent.reasons).toBe(2);
+    for (const q of ["reasoning about it", "add a whyever field"]) expect(said(q)!.sent.reasons).toBeUndefined();
+  });
+  test("too long for a message: where to read it", () => {
+    const long = [folder("src/pay", [line("PAY-1", { because: "x".repeat(9000), why: { file: "src/pay/.contracts/why/c.md", line: 3 } })])];
+    expect(briefing(long, ["src/pay"], new Map(), "why PAY-1")!.text).toContain("PAY-1: read it in src/pay/.contracts/why/c.md");
+  });
+  test("a broken line goes back with its reason; a ticket brings its folder", () => {
+    expect(checksOf({ info: { folders: f } } as unknown as ContractsCheck)("PAY-1")).toEqual(["How: it is read again", "Because two pages paid twice", "Tickets: SHOP-214, #45"]);
+    expect(foldersFor(f, "What came out of SHOP-214?", [])).toEqual(["src/pay"]);
+    expect(foldersFor(f, "see #45", [])).toEqual(["src/pay"]);
+    expect(foldersFor(f, "see #450 and SHOP-21", [])).toEqual([]);
+  });
 });

@@ -2,7 +2,7 @@ import { ActionIconButton, PanelBar, SearchInput } from "@pervidere/design-syste
 import { IconAgent, IconPanelClose, IconRescan } from "@pervidere/design-system/icons";
 import type { KeyboardEvent } from "react";
 import { loadContracts, pickFolder, searchFor, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
-import { type FolderView, folderName, headline } from "../../lib/contractsView.ts";
+import { type FolderView, folderName, folderProblems, headline } from "../../lib/contractsView.ts";
 import { useAiName, useEngine } from "../../lib/agent.ts";
 import { closeDraft, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
@@ -53,7 +53,7 @@ export function ContractsSidePanel() {
         )}
         <div role="listbox" aria-label="Folders with a contract" onKeyDown={onKey}>
           {views.map((v) => (
-            <FolderRow key={v.folder.dir} v={v} picked={v === shown} problems={info?.problems.filter((p) => v.files.some((f) => f.file.file === p.file)).length ?? 0} />
+            <FolderRow key={v.folder.dir} v={v} picked={v === shown} problems={folderProblems(info, v.folder.dir).length} />
           ))}
         </div>
         {views.length > 0 && <p className="pv-ct__hint">To give another folder a contract, right-click it in the Explorer and choose New contract.</p>}

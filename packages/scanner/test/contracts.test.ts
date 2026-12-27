@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, proofOf } from "@pervidere/schema/contracts";
+import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, parseReasons, proofOf, splitReasons } from "@pervidere/schema/contracts";
 import type { TestResult } from "@pervidere/schema/tests";
 import { contractsCheck, contractsInfo, importsOf } from "../src/contracts.ts";
 import { contractsRequest } from "../src/contractsRoutes.ts";
@@ -410,5 +410,55 @@ describe("how, why and tickets", () => {
   test("a concept's text comes along, without its title", async () => {
     const info = await contractsInfo(shop());
     expect(info.folders.find((f) => !f.dir)!.concepts[0]).toMatchObject({ name: "Left to pay", text: expect.stringMatching(/^The order's total/) });
+  });
+});
+
+describe("reasons in a file of their own", () => {
+  const WHY = "src/payments/.contracts/why/processing.md";
+  const FILE = "src/payments/.contracts/processing.md";
+  test("paragraphs, lists and tickets are read; a heading without an ID is said", () => {
+    const { reasons, problems } = parseReasons("# Why\nfree text\n## PAY-3 the amount\nOne\ntwo.\n\nThen:\n- a\n- b\ntickets: #4, SHOP-1\n## Later\nx\n## PAY-4\ntickets: soon");
+    expect(reasons).toEqual([{ id: "PAY-3", text: "the amount", line: 3, because: "One two.\n\nThen:\n- a\n- b", tickets: ["#4", "SHOP-1"] }, { id: "PAY-4", line: 13 }]);
+    expect(problems.map((p) => p.line)).toEqual([11, 14]);
+  });
+  test("a line has the reason from the file beside its contract", async () => {
+    const l = lineOf(await contractsInfo(shop()), "PAY-3");
+    expect(l).toMatchObject({ why: { file: WHY, line: 3 }, tickets: ["SHOP-214", "#45"], because: expect.stringContaining("both were right then.\n\nWe thought") });
+  });
+  test("IDE-46 a reason left over from a line that is gone, or that says something else now, is said where it stands", async () => {
+    const other = await contractsInfo(shop({ [FILE]: (t) => t.replace("the amount equals what is left to pay", "the amount is at most what is left to pay") }));
+    expect(messages(other)).toEqual([expect.stringMatching(/why\/processing\.md:3 PAY-3 says something else now/)]);
+    const twice = await contractsInfo(shop({ [WHY]: (t) => `${t}\n## PAY-99 gone\nx\n## PAY-3\ny\n` }));
+    expect(messages(twice)).toEqual([expect.stringContaining("PAY-99 isn't a line"), expect.stringContaining("PAY-3 has its reason in")]);
+  });
+  test("IDE-47 moving them keeps every word, what is there already, how, assumptions and the rest of the contract", async () => {
+    const root = shop({ [FILE]: (t) => t.replace("PAY-1 confirmed: the order is confirmed\n", "PAY-1 confirmed: the order is confirmed\n  how: by the shop\n  because: drafts were\n    paid\n  tickets: SHOP-9\n").replace("And both requests return the same payment\n", "And both requests return the same payment\n  because: people click twice\n") });
+    const ctx = { knownRoot: () => true };
+    const move = () => contractsRequest("/reasons", "POST", new URLSearchParams(), "application/json", { path: root, file: FILE }, ctx);
+    const before = await contractsInfo(root);
+    const was = readFileSync(join(root, WHY), "utf8");
+    const r = await move();
+    expect(r.status).toBe(200);
+    const told = (i: ContractsInfo) => i.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => [l.id, l.text, l.how, l.because, l.tickets, l.steps])));
+    const after = await contractsInfo(root);
+    expect(told(after)).toEqual(told(before));
+    expect(messages(after)).toEqual([]);
+    const why = readFileSync(join(root, WHY), "utf8");
+    expect(why.startsWith(was.trimEnd())).toBe(true);
+    expect(why).toContain("## PAY-1 the order is confirmed\ndrafts were paid\ntickets: SHOP-9\n\n## PAY-11 The customer clicks Pay twice\npeople click twice\n");
+    const contract = readFileSync(join(root, FILE), "utf8");
+    expect(contract).toContain("  how: by the shop\nPAY-2");
+    expect(contract).toContain("because: the provider's documentation says so");
+    expect(contract).not.toMatch(/drafts were|SHOP-9|click twice\n/);
+    // nothing left to move
+    await move();
+    expect(readFileSync(join(root, WHY), "utf8")).toBe(why);
+    expect((await contractsRequest("/reasons", "POST", new URLSearchParams(), "application/json", { path: root, file: WHY }, ctx)).status).toBe(400);
+  });
+  test("a reason already in the file stays, and the one under the line stays too", () => {
+    expect(splitReasons("# A\n## Always\nPAY-1 x\n  because: new", "# Why\n\n## PAY-1 x\nold\n")).toBeUndefined();
+  });
+  test("IDE-10 a changed file of reasons is a contract's edit: it's among the texts a turn is compared by", async () => {
+    expect(Object.keys((await contractsCheck(shop())).texts)).toContain(WHY);
   });
 });

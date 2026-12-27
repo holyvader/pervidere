@@ -2,7 +2,7 @@ import { Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-syste
 import { IconContracts } from "@pervidere/design-system/icons";
 import { aiName } from "../../lib/agent.ts";
 import { acceptEdit, undoEdit } from "../../lib/contractsGuard.ts";
-import { type ContractEdit, type ContractsItem, checkNotes, checkTitle, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
+import { type ContractEdit, type ContractsItem, checkNotes, checkTitle, sentText, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
 import { folderName } from "../../lib/contractsView.ts";
 import { showContracts } from "../../lib/contracts.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -44,7 +44,7 @@ export function SentContractsLine({ sent }: { sent: SentContracts }) {
         <IconContracts size={13} />
       </Box>
       <Text as="span" css={{ overflowWrap: "anywhere" }}>
-        With the contract of {names}: {sent.lines} {sent.lines === 1 ? "line" : "lines"}
+        With the contract of {names}: {sentText(sent)}
       </Text>
     </chakra.button>
   );

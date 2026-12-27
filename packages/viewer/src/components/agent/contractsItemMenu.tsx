@@ -3,7 +3,7 @@ import { IconAgent, IconCheck, IconCodeDiff, IconContracts, IconCopy, IconOpen, 
 import { aiName } from "../../lib/agent.ts";
 import { checkAll, showContracts, useContracts } from "../../lib/contracts.ts";
 import { acceptEdit, undoEdit } from "../../lib/contractsGuard.ts";
-import { checkAsText, type ContractEdit, type ContractsItem, sendBackText, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
+import { checkAsText, type ContractEdit, type ContractsItem, sendBackText, sentText, type SentContracts, type TurnFinding } from "../../lib/contractsTurn.ts";
 import { folderName } from "../../lib/contractsView.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
 import { pathCopySubmenu } from "../menus/fileMenu.tsx";
@@ -25,7 +25,7 @@ export function showFinding(b: TurnFinding) {
 export const showEdit = (e: ContractEdit) => (e.before === null ? openInCode(e.file) : openDiff(e.file));
 
 export const sentMenu = (s: SentContracts): MenuEntry[] =>
-  groups(s.folders.map((f) => item(`show:${f}`, `Show the contract of ${folderName(f)}`, () => showContracts({ folder: f }), { icon: <IconContracts size={I} /> })), [item("copy", "Copy", () => copyText(`${s.folders.map(folderName).join(", ")}: ${s.lines} lines, about ${s.tokens} tokens`, "the text"), { icon: <IconCopy size={I} /> })]);
+  groups(s.folders.map((f) => item(`show:${f}`, `Show the contract of ${folderName(f)}`, () => showContracts({ folder: f }), { icon: <IconContracts size={I} /> })), [item("copy", "Copy", () => copyText(`${s.folders.map(folderName).join(", ")}: ${sentText(s)}, about ${s.tokens} tokens`, "the text"), { icon: <IconCopy size={I} /> })]);
 
 export const findingMenu = (b: TurnFinding): MenuEntry[] =>
   groups(

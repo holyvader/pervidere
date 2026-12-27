@@ -70,12 +70,60 @@ const ID = /\b[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[A-Z]?\d+\b/g;
 /** Contract IDs a message names. */
 export const idsIn = (text: string): Set<string> => new Set(text.match(ID) ?? []);
 
-/** Contract IDs and tickets a message names. */
-const namesIn = (text: string): Set<string> => new Set([...idsIn(text), ...(text.match(/(?<![\w/&])[#!]\d+\b/g) ?? [])]);
-/** Asks for a reason, in the languages people write to an assistant in most. */
-const ASKS_WHY = /(?<!\p{L})(?:why|reasons?|rationale|how come|dlaczego|czemu|po co|skąd|pow[oó]d\p{L}*|przyczyn\p{L}*|uzasadn\p{L}*|warum|wieso|weshalb|pourquoi|por qu[eé]|perch[eé])(?!\p{L})/iu;
+/** An issue's or a request's page → how it's written short: `https://github.com/acme/shop/pull/45` → `acme/shop#45`. */
+const PAGE = /https?:\/\/[^/\s]+\/([\w.-]+(?:\/[\w.-]+)+?)\/(?:-\/)?(issues|pull|merge_requests)\/(\d+)/g;
+const short = (_: string, repo: string, kind: string, n: string) => `${repo}${kind === "merge_requests" ? "!" : "#"}${n}`;
+const TICKET_KEY = /[A-Z][A-Z0-9_]*-[1-9]\d*(?=$|[/?#])/;
+/** The ways one ticket is written: as it stands in the contract, and for an address its number. */
+function waysOf(ticket: string): string[] {
+  if (!/^https?:/.test(ticket)) return [ticket];
+  const key = TICKET_KEY.exec(ticket)?.[0];
+  const page = new RegExp(PAGE.source).exec(ticket);
+  return [ticket.replace(/\/$/, ""), ...(key ? [key] : []), ...(page ? [short("", page[1]!, page[2]!, page[3]!)] : [])];
+}
+/** Whether a message names a ticket, whole: `#45` isn't in `#450`, nor in another project's `acme/shop#45`. */
+export function namesTicket(text: string, ticket: string): boolean {
+  const all = `${text}\n${text.replace(PAGE, short)}`;
+  return waysOf(ticket).some((t) => new RegExp(`(?<![\\w${/^[#!]/.test(t) ? "/&.-" : /^[A-Z]/.test(t) ? "-" : "/.-"}])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`).test(all));
+}
+
+/** The words that ask for a reason, in the languages people write to an assistant in most. */
+const WHY = /(?<![\p{L}\p{N}_./-])(?:why|how come|what for|dlaczego|czemu|po co|skąd|warum|wieso|weshalb|pourquoi|por qu[eé]|perch[eé])(?![\p{L}\p{N}_/-]|\.\p{L})/iu;
+/** The same said with a noun: only asked for ("what was the reason"), since code has reasons too ("add a reason field"). */
+const REASON = /(?<!\p{L})(?:what(?:'s| is| was| were| are)|explain|tell me|give me|jak(?:i|a|ie)|podaj|wyjaśnij|opisz|was ist|quelle? est|cu[aá]l es)\s(?:\S+\s){0,4}?(?:reasons?|rationale|pow[oó]d\p{L}*|przyczyn\p{L}*|uzasadnieni\p{L}*|grund|raison|raz[oó]n)(?!\p{L})/iu;
+const NOT_ASKED = /(?:that|this|which|it)(?:['’]s| is| was) why/giu;
+/** Whether the person asks for a reason, in their own words: not in quoted text or code. */
+export function asksWhy(text: string): boolean {
+  const own = text.replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/`[^`\n]*`/g, " ").replace(/^>.*$/gm, " ").replace(NOT_ASKED, " ");
+  return WHY.test(own) || REASON.test(own);
+}
+
+/** The start of each word that says something: "cancelled" and "cancel" are one, and so are most endings of other languages. */
+const stems = (text: string) => new Set((text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.slice(0, 5)));
+const COMMON = new Set("that this then than them they there their these those with without from into onto have having does doing done been being were will would should could must when what where which while about after before because just only also some such like much more most very even still ever never always every each other another here your yours mine ours know tell want need make made makes work works working thing things happen happens built build code rule rules reason reasons dlaczego czemu jest jego jeszcze tylko moze mozna trzeba dziala robi kiedy gdzie ktory ktora ktore przez oraz albo zeby".split(" "));
+type Line = ReturnType<typeof linesOf>[number];
+const FIT_MAX = 3;
+/** The lines a question is about, by its words: rare words count more, the line's own more than its reason's, and the folders the message is in a little. */
+export function linesAsked(lines: readonly Line[], question: string, dirs: readonly string[]): Line[] {
+  const asked = stems(question);
+  const rows = lines.map((l) => ({ l, own: stems([l.line.text, l.line.name, l.line.how, ...(l.line.steps ?? [])].join(" ")), why: stems(l.line.because ?? "") }));
+  const weight = new Map([...asked].map((w) => [w, Math.log(1 + rows.length / (1 + rows.filter((r) => r.own.has(w) || r.why.has(w)).length))]));
+  const scored = rows.map(({ l, own, why }) => {
+    let [score, words] = [0, 0];
+    for (const [w, n] of weight) {
+      if (!own.has(w) && !why.has(w)) continue;
+      words++;
+      score += own.has(w) ? 2 * n : n;
+    }
+    return { l, words, score: l.folder && dirs.includes(l.folder) ? score * 1.25 : score };
+  });
+  // one word in common says little, unless the question has no more
+  const fit = scored.filter((s) => s.words >= Math.min(2, asked.size) && s.words > 0).sort((a, b) => b.score - a.score);
+  return fit.filter((s) => s.score >= 0.6 * fit[0]!.score).slice(0, FIT_MAX).map((s) => s.l);
+}
 /** Of the reasons that go with one message, the most letters; the rest are read where they are. */
 const REASONS_MAX = 8000;
+const POINTERS_MAX = 10;
 
 /** The folders whose contracts matter for a message: where the paths given lie, and what its words name (a path, a folder, an ID). */
 export function foldersFor(folders: readonly ContractFolder[], text: string, paths: readonly string[]): string[] {
@@ -91,8 +139,8 @@ export function foldersFor(folders: readonly ContractFolder[], text: string, pat
     if (name.length > 3 && words.has(name)) out.add(f.dir);
   }
   // a line's ID, or a ticket it came from
-  const ids = namesIn(text);
-  if (ids.size) for (const l of linesOf(folders)) if (l.folder && (ids.has(l.line.id) || l.line.tickets?.some((t) => ids.has(t)))) out.add(l.folder);
+  const ids = idsIn(text);
+  for (const l of linesOf(folders)) if (l.folder && (ids.has(l.line.id) || l.line.tickets?.some((t) => namesTicket(text, t)))) out.add(l.folder);
   // nothing in particular: the project's own
   if (!out.size && folders.some((f) => !f.dir)) out.add("");
   return [...out].sort();
@@ -100,7 +148,8 @@ export function foldersFor(folders: readonly ContractFolder[], text: string, pat
 
 /**
  * What is put after a message: the folders' contracts the session doesn't have yet (`has`: by folder, what it was sent).
- * A line's reason and tickets go only when the message (`asked`) names the line or one of its tickets, or asks why.
+ * A line's reason and tickets go only when the message (`asked`) names the line or one of its tickets, or asks why:
+ * then of the lines its words are about, wherever they are, else of the folders it is in.
  */
 export function briefing(folders: readonly ContractFolder[], dirs: readonly string[], has: ReadonlyMap<string, string>, asked = ""): { text: string; sent: SentContracts; now: Map<string, string> } | undefined {
   const now = new Map(has);
@@ -116,27 +165,31 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
   }
   const others = folders.map((f) => f.dir).filter((d) => d && !now.has(d));
   const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, or say how something there works or why, read the files in its .contracts folder.` : "";
-  const names = namesIn(asked);
-  const why = ASKS_WHY.test(asked);
+  const ids = idsIn(asked);
   const reasons: string[] = [];
-  let room = REASONS_MAX;
-  const apart = linesOf(folders).filter((l) => reasonApart(l.line));
-  const named = apart.filter(({ line }) => names.has(line.id) || line.tickets?.some((t) => names.has(t)));
-  // asked why of a line or a ticket: of that one; of nothing in particular: of the folders' lines
-  for (const { folder, file, line } of named.length ? named : why ? apart.filter((l) => dirs.includes(l.folder)) : []) {
+  let [room, pointers] = [REASONS_MAX, 0];
+  const lines = linesOf(folders);
+  const named = lines.filter(({ line }) => ids.has(line.id) || line.tickets?.some((t) => namesTicket(asked, t)));
+  const why = !named.length && asksWhy(asked);
+  const about = why ? linesAsked(lines, asked, dirs) : [];
+  const here = why && !about.length ? lines.filter((l) => l.folder && dirs.includes(l.folder) && reasonApart(l.line)) : [];
+  for (const { folder, file, line } of [...named.filter((l) => reasonApart(l.line)), ...about, ...here]) {
     const key = `\0why:${file}#${line.id}`;
-    const t = reasonText(line);
+    const told = !!(line.because || line.tickets?.length);
+    const t = `${reasonText(line)}\n  (${told ? "" : "no reason is written down; "}contract: ${file})`;
     if (has.get(key) === t) continue;
     if (t.length > room) {
-      reasons.push(`${line.id}: read it in ${line.why?.file ?? file}`);
+      if (++pointers <= POINTERS_MAX) reasons.push(`${line.id}: read it in ${line.why?.file ?? file}`);
       continue;
     }
     room -= t.length;
     now.set(key, t);
     reasons.push(t);
+    if (!told) continue;
     sent.reasons = (sent.reasons ?? 0) + 1;
     if (!sent.folders.includes(folder)) sent.folders.push(folder);
   }
+  if (why && !about.length && lines.some((l) => reasonApart(l.line))) reasons.push(`${here.length ? "These are the reasons of the folders you are in. The" : "No line fits this question by its words. The"} project's other reasons are in the files .contracts/why/*.md of its folders: search them, also in the language they are written in, before you answer. If none says why, say that it isn't written down.`);
   if (!parts.length && !reasons.length && (!hint || has.has("\0hint"))) return undefined;
   if (hint) now.set("\0hint", hint);
   const text = [
@@ -253,7 +306,7 @@ export function sendBackText(broken: readonly TurnFinding[], checks: (id: string
 /** A line's import checks, reason and tickets in words, by its ID: what it takes to put it right without breaking what it's for. */
 export const checksOf = (now: ContractsCheck) => (id: string) => {
   const line = linesOf(now.info.folders).find((l) => l.line.id === id)?.line;
-  return line ? [...(line.checks ?? []).map(checkText), ...toldText(line)] : [];
+  return line ? [...(line.checks ?? []).map(checkText), ...toldText(line)].flatMap((t) => t.split("\n")).filter((t) => t.trim()) : [];
 };
 
 /** What went with a message, in words: "12 lines and 1 reason". */

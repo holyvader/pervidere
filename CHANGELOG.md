@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.71
-- Better: Tidied up inside, with nothing new on screen
+- Better: Tidied up inside, with nothing new on screen (#213)
   The app's own files no longer depend on each other in circles, and its contracts now make sure of it.
 
 ## 0.8.70

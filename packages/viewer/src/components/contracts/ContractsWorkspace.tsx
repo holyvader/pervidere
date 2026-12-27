@@ -4,16 +4,19 @@ import type { ContractNote, SectionKind } from "@pervidere/schema/contracts";
 import { type KeyboardEvent, type ReactNode, useMemo } from "react";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
-import { checkAll, pickFolder, pickLine, recordKnown, runLines, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
-import { askText, checkText, countLine, evidence, explain, type FolderView, folderName, type LineView } from "../../lib/contractsView.ts";
+import { checkAll, pickFolder, pickLine, recordKnown, runLines, searchFor, shownFolder, useContracts, useContractViews } from "../../lib/contracts.ts";
+import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, type LineView, searchContracts } from "../../lib/contractsView.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { useTests } from "../../lib/tests.ts";
+import { TicketText } from "../agent/TicketLink.tsx";
+import { Markdown } from "../agent/Markdown.tsx";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
-import { areaMenu, canRecord, folderMenu, lineMenu, newContract, noteMenu, openLine, problemMenu, testMenu, violationMenu } from "./contractsMenu.tsx";
+import { areaMenu, canAskWhy, canRecord, folderMenu, lineMenu, newContract, noteMenu, openLine, problemMenu, testMenu, violationMenu } from "./contractsMenu.tsx";
 import { useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { ContractsDraft } from "./ContractsDraft.tsx";
+import { LineTickets } from "./LineTickets.tsx";
 import { StateBadge } from "./StateBadge.tsx";
 import "../tests/tests.css";
 import "./contracts.css";
@@ -41,7 +44,10 @@ function SavedContracts() {
   const error = useContracts((s) => s.error);
   const folder = useContracts((s) => s.folder);
   const picked = useContracts((s) => s.picked);
+  const query = useContracts((s) => s.query);
   const v = shownFolder(views, folder);
+  const found = useMemo(() => (query?.trim() ? searchContracts(views, query) : undefined), [views, query]);
+  const hit = useMemo(() => found?.flatMap((f) => f.lines).find((l) => l.key === picked), [found, picked]);
   const line = useMemo(() => v && [...v.files.flatMap((f) => f.lines), ...v.inherited].find((l) => l.key === picked), [v, picked]);
 
   if (!v)
@@ -72,6 +78,13 @@ function SavedContracts() {
             </EmptyState>
           )}
         </div>
+      </div>
+    );
+  if (found)
+    return (
+      <div className="pv-ct" data-testid="contracts-workspace">
+        <Results found={found} query={query!.trim()} picked={hit} />
+        {hit && <Detail v={hit} found />}
       </div>
     );
   const problems = info!.problems.filter((p) => v.files.some((f) => f.file.file === p.file));
@@ -123,6 +136,30 @@ function SavedContracts() {
   );
 }
 
+/** What the search found, by folder. */
+function Results({ found, query, picked }: { found: readonly Found[]; query: string; picked?: LineView }) {
+  const n = found.reduce((a, f) => a + f.lines.length + f.concepts.length, 0);
+  return (
+    <div className="pv-ct__main" data-menu="" tabIndex={-1} onContextMenu={menuOn(areaMenu)}>
+      <header className="pv-ct__head">
+        <div>
+          <h1>{query}</h1>
+          <p className="pv-ct__quiet" role="status">
+            {n ? `${n} found, in what the contracts say, how, why and their tickets` : "No contract says anything about it"}
+          </p>
+        </div>
+        <button type="button" className="pv-tests__btn" onClick={() => searchFor("")}>
+          Close the search
+        </button>
+      </header>
+      <div role="listbox" aria-label="Lines found" onKeyDown={onRowsKey}>
+        {found.map((f) => f.lines.length > 0 && <Rows key={f.dir} title={folderName(f.dir)} note={`${f.lines.length} ${f.lines.length === 1 ? "line" : "lines"}`} rows={f.lines} picked={picked} />)}
+      </div>
+      <Notes title="Concepts" notes={found.flatMap((f) => f.concepts)} />
+    </div>
+  );
+}
+
 /** ↑ / ↓ between lines, across the sections. */
 function onRowsKey(e: KeyboardEvent<HTMLDivElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -164,6 +201,7 @@ function Rows({ title, note, rows, picked }: { title: string; note: string; rows
           <span className="pv-ct__id">{l.line.id}</span>
           <span className="pv-ct__text">
             {l.line.text}
+            {!!l.line.tickets?.length && <span className="pv-ct__quiet"> {l.line.tickets.map((t) => t.replace(/^https?:\/\/.*\/(?=[^/]+\/?$)/, "")).join(", ")}</span>}
             {l.from !== undefined && <span className="pv-ct__quiet"> from {folderName(l.from).toLowerCase() === "whole project" ? "the whole project" : l.from}</span>}
           </span>
           <span className="pv-ct__proof">{evidence(l)}</span>
@@ -180,9 +218,12 @@ function Notes({ title, notes }: { title: string; notes: readonly ContractNote[]
     <section className="pv-ct__notes" aria-label={title}>
       <h3>{title}</h3>
       {notes.map((n) => (
-        <button key={n.file} type="button" className="pv-tests__link" data-menu="" onClick={() => openInCode(n.file)} onContextMenu={(e) => openMenu(e, () => noteMenu(n), n.name)}>
-          {n.name}
-        </button>
+        <div key={n.file} className="pv-ct__note">
+          <button type="button" className="pv-tests__link" data-menu="" onClick={() => openInCode(n.file)} onContextMenu={(e) => openMenu(e, () => noteMenu(n), n.name)}>
+            {n.name}
+          </button>
+          {n.text && <Markdown text={n.text} />}
+        </div>
       ))}
     </section>
   );
@@ -191,7 +232,7 @@ function Notes({ title, notes }: { title: string; notes: readonly ContractNote[]
 const TEST_WORD = { passed: "passed", failed: "failed", outdated: "passed before the last change", notrun: "not run", skipped: "skipped", running: "running" } as const;
 
 /** The picked line: what it says, what its state means, the proof, and what to do about it. */
-function Detail({ v }: { v: LineView }) {
+function Detail({ v, found }: { v: LineView; found?: true }) {
   const engine = useEngine();
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
   const { line, proof } = v;
@@ -209,7 +250,21 @@ function Detail({ v }: { v: LineView }) {
       <h2>{line.text}</h2>
       <p>{explain(v)}</p>
       {v.exempt && <p>Reason: {v.exempt}</p>}
-      {line.because && <Block title="Why it is accepted">{line.because}</Block>}
+      {line.how && (
+        <Block title="How it works">
+          <TicketText text={line.how} />
+        </Block>
+      )}
+      {line.because && (
+        <Block title={line.section === "assumes" ? "Why it is accepted" : "Why"}>
+          <TicketText text={line.because} />
+        </Block>
+      )}
+      {!!line.tickets?.length && (
+        <Block title={line.tickets.length === 1 ? "Ticket" : "Tickets"}>
+          <LineTickets tickets={line.tickets} />
+        </Block>
+      )}
       {!!line.steps?.length && (
         <Block title="What must happen">
           <ol className="pv-ct__steps">
@@ -269,6 +324,11 @@ function Detail({ v }: { v: LineView }) {
             <IconAgent size={13} /> Ask {nameOf(engine)} to {v.state === "broken" ? "fix it" : "write the test"}
           </button>
         )}
+        {engine && canAskWhy(v) && (
+          <button type="button" className="pv-tests__btn" data-act="ask-why" title={`${nameOf(engine)} looks in the git history and the docs, and writes the reason under the line`} onClick={() => askClaudeAbout(askWhyText(v))}>
+            <IconAgent size={13} /> Ask {nameOf(engine)} why
+          </button>
+        )}
         {canRecord(v) && !v.exempt && (
           <button type="button" className="pv-tests__btn" data-act="record-known" title="Writes these imports into the contract. Only new ones break the rule then." onClick={() => void recordKnown(v)}>
             Record as known
@@ -277,6 +337,11 @@ function Detail({ v }: { v: LineView }) {
         <button type="button" className="pv-tests__btn" data-act="open-line" onClick={() => openLine(v)}>
           <IconOpen size={13} /> Open in the contract
         </button>
+        {found && (
+          <button type="button" className="pv-tests__btn" data-act="show-folder" onClick={() => (pickFolder(v.file.slice(0, Math.max(0, v.file.lastIndexOf(".contracts") - 1))), pickLine(v.key))}>
+            Show in its contract
+          </button>
+        )}
         {v.from !== undefined && (
           <button type="button" className="pv-tests__btn" onClick={() => (pickFolder(v.from!), pickLine(`${v.file}#${line.id}`))}>
             Show in {folderName(v.from)}

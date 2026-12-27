@@ -24,6 +24,8 @@ interface ContractsStore {
   folder?: string;
   /** The line shown at the side (LineView.key). */
   picked?: string;
+  /** What is searched for in every contract; the results stand in for the folder. */
+  query?: string;
   /** Check all is on its way through the packages. */
   checking?: true;
 }
@@ -38,7 +40,7 @@ export async function loadContracts(): Promise<ContractsInfo | undefined> {
   const root = rootNow();
   if (!root) return undefined;
   const mine = ++asked;
-  if (useContracts.getState().root !== root) useContracts.setState({ root, info: undefined, error: undefined, folder: undefined, picked: undefined, checking: undefined });
+  if (useContracts.getState().root !== root) useContracts.setState({ root, info: undefined, error: undefined, folder: undefined, picked: undefined, query: undefined, checking: undefined });
   useContracts.setState({ loading: true });
   try {
     const info = await getJson<ContractsInfo>(`/api/contracts?path=${encodeURIComponent(root)}`);
@@ -72,8 +74,12 @@ export function useContractViews(): FolderView[] {
 
 /** The folder on screen: the one picked, else the first. */
 export const shownFolder = (views: readonly FolderView[], folder: string | undefined) => views.find((v) => v.folder.dir === folder) ?? views[0];
-export const pickFolder = (dir: string) => useContracts.setState({ folder: dir, picked: undefined });
+export const pickFolder = (dir: string) => useContracts.setState({ folder: dir, picked: undefined, query: undefined });
 export const pickLine = (key: string | undefined) => useContracts.setState({ picked: key });
+
+export const searchFor = (query: string) => useContracts.setState({ query: query || undefined, picked: undefined });
+/** Whether a line names this ticket. */
+export const hasTicket = (key: string) => !!useContracts.getState().info?.folders.some((f) => f.files.some((x) => x.lines.some((l) => l.tickets?.includes(key))));
 
 /** Opens the Contracts view, at a folder (the nearest one above it that has a contract) or a line. */
 export function showContracts(at?: { folder?: string; line?: string }) {
@@ -209,7 +215,7 @@ export function startContracts() {
     if (now === root) return;
     root = now;
     if (now) void loadContracts();
-    else useContracts.setState({ root: undefined, info: undefined, folder: undefined, picked: undefined, checking: undefined });
+    else useContracts.setState({ root: undefined, info: undefined, folder: undefined, picked: undefined, query: undefined, checking: undefined });
   });
   let written = useCodeEditor.getState().written;
   useCodeEditor.subscribe((s) => {

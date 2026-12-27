@@ -53,8 +53,12 @@ export interface ContractLine {
   known?: KnownImport[];
   /** No folder below may exempt itself. */
   locked?: true;
-  /** Why an assumption is accepted. */
+  /** How it works, where the line alone doesn't tell. */
+  how?: string;
+  /** Why it is so; for an assumption, why it is accepted. */
   because?: string;
+  /** Where it was decided, as written: `SHOP-214`, `#45`, `acme/shop#45` or a web address. */
+  tickets?: string[];
 }
 
 /** Something in a contract file that isn't read the way its writer meant. */
@@ -80,7 +84,12 @@ const NAME = /^([a-z][\w-]*):\s+(.+)$/;
 const STEP = /^(Given|When|Then|And|But)\b/;
 const list = (s: string) => s.split(",").map((x) => x.trim().replace(/^`(.*)`$/, "$1")).filter(Boolean);
 
-type Setting = { check: ImportCheck } | { known: KnownImport } | { locked: true } | { because: string } | { error: string };
+/** A ticket's number (`SHOP-214`), an issue's or a pull request's (`#45`, `acme/shop#45`, `!45`), or a page. */
+const TICKET = /^(?:[A-Z][A-Z0-9_]*-[1-9]\d*|(?:[\w.-]+\/[\w./-]+)?[#!][1-9]\d*|https?:\/\/\S+)$/;
+
+/** What people wrote about a line: a longer one goes on in the next lines. */
+type Told = "how" | "because";
+type Setting = { check: ImportCheck } | { known: KnownImport } | { locked: true } | { told: Told; text: string } | { tickets: string[] } | { error: string };
 
 /** A setting under a line (`never imports: …`); undefined when the text is only the line going on. */
 function settingOf(text: string): Setting | undefined {
@@ -98,9 +107,16 @@ function settingOf(text: string): Setting | undefined {
     return k ? { known: { from: k[1]!, to: k[2]! } } : need("“file -> imported file”");
   }
   if (key === "locked") return value === "yes" ? { locked: true } : need("“yes”");
-  if (key === "because") return value ? { because: value } : need("a reason");
+  if (key === "because") return value ? { told: "because", text: value } : need("a reason");
+  if (key === "how") return value ? { told: "how", text: value } : need("how it works");
+  if (key === "tickets" || key === "ticket") {
+    const all = list(value);
+    const wrong = all.find((t) => !TICKET.test(t));
+    if (!all.length || wrong) return need(`ticket numbers, such as SHOP-214, #45 or a web address${wrong ? `: “${wrong}” isn't one` : ""}`);
+    return { tickets: all };
+  }
   // close to one of ours: said, rather than silently read as prose
-  if (/\bimports?\b|^outside\b|^(?:lock|reason)\b/.test(key)) return { error: `“${key}:” isn't a setting. Use “never imports:”, “only <file> imports:”, “outside uses only:”, “known:”, “locked:” or “because:”` };
+  if (/\bimports?\b|^outside\b|^(?:lock|reason|why)\b/.test(key)) return { error: `“${key}:” isn't a setting. Use “never imports:”, “only <file> imports:”, “outside uses only:”, “known:”, “locked:”, “how:”, “because:” or “tickets:”` };
   return undefined;
 }
 
@@ -111,10 +127,21 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
   let section: SectionKind | undefined;
   let heading = "";
   let at: ContractLine | undefined;
+  /** The how or why being written: the next line may go on with it. */
+  let told: Told | undefined;
   let exempt: ParsedContract["exempt"][number] | undefined;
   let fence: string | undefined;
   let comment = false;
   let introDone = false;
+
+  const tell = (l: ContractLine, s: Setting | undefined): boolean => {
+    if (s && "told" in s) l[(told = s.told)] = s.text;
+    else if (s && "tickets" in s) {
+      told = undefined;
+      l.tickets = [...new Set([...(l.tickets ?? []), ...s.tickets])];
+    } else return false;
+    return true;
+  };
 
   text.split(/\r?\n/).forEach((raw, i) => {
     const n = i + 1;
@@ -146,6 +173,7 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
     const h = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
     if (h) {
       at = undefined;
+      told = undefined;
       exempt = undefined;
       introDone = true;
       if (h[1]!.length === 1) {
@@ -179,10 +207,15 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
       return;
     }
     if (section === "scenario" && at?.steps) {
-      if (STEP.test(body)) at.steps.push(body);
-      else {
+      if (STEP.test(body)) {
+        told = undefined;
+        at.steps.push(body);
+      } else {
         const s = settingOf(body);
-        if (s && "because" in s) at.because = s.because;
+        if (tell(at, s)) {
+          // said
+        } else if (s && "error" in s) problem(n, s.error);
+        else if (told) at[told] += ` ${body}`;
         else if (at.steps.length) at.steps[at.steps.length - 1] += ` ${body}`;
         else at.text = `${at.text} ${body}`.trim();
       }
@@ -195,6 +228,7 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
       return;
     }
     if (m) {
+      told = undefined;
       const named = NAME.exec(m[2]!);
       at = { id: m[1]!, section, ...(named ? { name: named[1]! } : {}), text: named ? named[2]! : m[2]!, line: n, endLine: n };
       if (!at.text) problem(n, `${at.id} says nothing yet`);
@@ -207,12 +241,17 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
     }
     at.endLine = n;
     const s = settingOf(body);
-    if (!s) at.text = `${at.text} ${body}`.trim();
-    else if ("error" in s) problem(n, s.error);
+    if (tell(at, s)) return;
+    if (!s) {
+      if (told) at[told] += ` ${body}`;
+      else at.text = `${at.text} ${body}`.trim();
+      return;
+    }
+    told = undefined;
+    if ("error" in s) problem(n, s.error);
     else if ("check" in s) (at.checks ??= []).push(s.check);
     else if ("known" in s) (at.known ??= []).push(s.known);
     else if ("locked" in s) at.locked = true;
-    else at.because = s.because;
   });
   out.title ||= fallbackTitle;
   return out;
@@ -271,6 +310,8 @@ export interface ContractFile {
 export interface ContractNote {
   name: string;
   file: string;
+  /** A concept's text without its title, for reading and searching in the app. */
+  text?: string;
 }
 
 export interface ContractFolder {
@@ -473,7 +514,9 @@ export function contractFolderOf(folders: readonly ContractFolder[], path: strin
 }
 
 const TITLE: Record<Exclude<SectionKind, "exempt" | "scenario">, string> = { requires: "Requires (must be true first)", ensures: "Ensures (is true afterwards)", always: "Always (is true at every moment)", assumes: "Assumes (taken on trust)", rules: "Rules (how the code is built)" };
-const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}`, ...(l.checks ?? []).map((c) => `  ${checkText(c)}`)].join("\n");
+/** How a line works, why, and its tickets, in words; the same in the app, a copy and what an AI reads. */
+export const toldText = (l: ContractLine): string[] => [...(l.how ? [`How: ${l.how}`] : []), ...(l.because ? [`Because ${l.because}`] : []), ...(l.tickets?.length ? [`Tickets: ${l.tickets.join(", ")}`] : [])];
+const lineText = (l: ContractLine) => [`- ${l.id} ${l.text}`, ...[...(l.checks ?? []).map(checkText), ...toldText(l)].map((x) => `  ${x}`)].join("\n");
 
 /** A folder's contract as an AI reads it, any AI: its lines, the rules from above that hold here, where its concepts and skills are. */
 export function contractText(folders: readonly ContractFolder[], dir: string): { text: string; lines: number } {
@@ -490,7 +533,7 @@ export function contractText(folders: readonly ContractFolder[], dir: string): {
       lines += of.length;
     }
     for (const s of file.lines.filter((l) => l.section === "scenario")) {
-      out.push(`Scenario ${s.id} ${s.text}`, ...(s.steps ?? []).map((x) => `  ${x}`));
+      out.push(`Scenario ${s.id} ${s.text}`, ...[...(s.steps ?? []), ...toldText(s)].map((x) => `  ${x}`));
       lines++;
     }
   }

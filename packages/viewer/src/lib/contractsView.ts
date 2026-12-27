@@ -1,4 +1,5 @@
-import { type CheckedLine, type ContractFile, type ContractFolder, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
+import { remoteParts, type ChatRemote } from "./chatLinks.ts";
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, type ProofResults, type ProofState, resultsByFile, STATE_WORD } from "@pervidere/schema/contracts";
 
 /*
  * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
@@ -145,6 +146,59 @@ export function explain(v: LineView): string {
       return "Every import in the code follows this rule.";
   }
 }
+
+/** The page of a ticket written as an issue's number or an address; undefined when only a tracker would know it. */
+export function ticketPage(t: string, remote: ChatRemote | undefined): string | undefined {
+  if (/^https?:\/\//.test(t)) return t;
+  const m = /^(?:([\w.-]+\/[\w./-]+))?([#!])(\d+)$/.exec(t);
+  const own = remoteParts(remote?.url);
+  if (!m || !own || !remote?.provider) return undefined;
+  const at = `https://${own.host}/${m[1] ?? own.path}`;
+  // GitHub sends /issues/N on to the pull request when it is one
+  if (remote.provider === "github") return `${at}/issues/${m[3]}`;
+  return `${at}/-/${m[2] === "!" ? "merge_requests" : "issues"}/${m[3]}`;
+}
+
+// ── finding ─────────────────────────────────────────────────────────────────────────────────────
+
+export interface Found {
+  dir: string;
+  lines: LineView[];
+  concepts: ContractNote[];
+}
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/Ł/g, "L").toLowerCase();
+
+/** The lines and concepts that hold every word asked for: in what a line says, how, why, its tickets, its file's title or its folder. A ticket or an ID asked for alone is that one, not one it is the start of. */
+export function searchContracts(views: readonly FolderView[], query: string): Found[] {
+  const q = query.trim();
+  if (!q) return [];
+  if (/^(?:[A-Z][A-Z0-9_]*(?:-[A-Z][A-Z0-9_]*)*-[A-Z]?\d+|[#!]\d+)$/i.test(q)) {
+    const is = (x: string) => x.toLowerCase() === q.toLowerCase();
+    const exact = views.map((v) => ({ dir: v.folder.dir, lines: v.files.flatMap((f) => f.lines).filter((l) => is(l.line.id) || l.line.tickets?.some(is)), concepts: [] })).filter((f) => f.lines.length);
+    if (exact.length) return exact;
+  }
+  const words = plain(q).split(/\s+/);
+  const holds = (...texts: (string | undefined)[]) => {
+    const all = plain(texts.filter(Boolean).join("\n"));
+    return words.every((w) => all.includes(w));
+  };
+  return views
+    .map((v) => ({
+      dir: v.folder.dir,
+      lines: v.files.flatMap(({ file, lines }) => lines.filter(({ line: l }) => holds(l.id, l.name, l.text, l.how, l.because, ...(l.steps ?? []), ...(l.tickets ?? []), ...(l.checks ?? []).map(checkText), file.title, file.intro, v.folder.dir))),
+      concepts: v.folder.concepts.filter((c) => holds(c.name, c.text, v.folder.dir)),
+    }))
+    .filter((f) => f.lines.length || f.concepts.length);
+}
+
+/** Asks an AI, any of them, to find out why a line is so and write it under it. */
+export const askWhyText = ({ line, file }: LineView): string =>
+  [
+    `Please find out why this is so and write it down under the line, in ${file}, line ${line.line}.`,
+    `${line.id} ${line.text}`,
+    ...(line.steps ?? []),
+    "Look in the git history of the code that does it (commit messages, the tickets and pull requests they name), in comments and in the docs. Add, indented under the line, only what you can point to: `how:` when the line doesn't tell how it works, `because:` with the reason, `tickets:` with the numbers. Leave the line itself as it is. If you find no reason, say so and write nothing.",
+  ].join("\n");
 
 /** What the AI gets when asked to prove or fix a line: business words first. */
 export function askText(v: LineView): string {

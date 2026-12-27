@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.72
+- New: Contracts say how things work, why, and by which ticket
+  Write how:, because: and tickets: under any line. Tickets open from there, and a ticket's menu leads to its lines.
+  Search all of it in the Contracts panel. Every assistant gets it with the rules, so you can ask why something works the way it does.
+  Write contracts takes reasons and tickets from the git history, and points out a ticket it can't find there.
+
 ## 0.8.71
 - Better: Tidied up inside, with nothing new on screen (#213)
   The app's own files no longer depend on each other in circles, and its contracts now make sure of it.

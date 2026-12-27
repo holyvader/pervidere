@@ -5,6 +5,7 @@ import { openChatRequest } from "../../lib/chatRemote.ts";
 import { openTicketTarget, type TicketTarget } from "../../lib/openTicketLink.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
+import { ticketLinesEntry } from "../contracts/contractsMenu.tsx";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /**
@@ -25,13 +26,14 @@ export function chatLinkMenu(url: string, request?: ChatRequest): MenuEntry[] {
   );
 }
 
-/** A ticket in the chat: Open in Jira (while its plugin is on) · Open in browser │ Copy key · Copy link │ Ask Claude about it. */
+/** A ticket in the chat: Open in Jira (while its plugin is on) · Open in browser │ Show its contract lines │ Copy key · Copy link │ Ask Claude about it. */
 export function ticketMenu(t: TicketTarget): MenuEntry[] {
   return groups(
     [
       ...(t.app ? [{ type: "item" as const, value: "open", label: `Open in ${t.app.name}`, icon: <IconTicket size={I} />, onSelect: later(() => openTicketTarget(t)) }] : []),
       { type: "item", value: "open-browser", label: "Open in browser", icon: <IconOpen size={I} />, onSelect: () => openInBrowser(t.url) },
     ],
+    ticketLinesEntry(t.key),
     [
       { type: "item", value: "copy-key", label: "Copy key", icon: <IconCopy size={I} />, onSelect: () => copyText(t.key, "the key") },
       { type: "item", value: "copy-link", label: "Copy link", onSelect: () => copyText(t.url, "the link") },

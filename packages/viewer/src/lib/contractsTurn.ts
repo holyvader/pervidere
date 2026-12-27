@@ -81,8 +81,9 @@ export function foldersFor(folders: readonly ContractFolder[], text: string, pat
     const name = f.dir.split("/").at(-1)!.toLowerCase();
     if (name.length > 3 && words.has(name)) out.add(f.dir);
   }
-  const ids = idsIn(text);
-  if (ids.size) for (const l of linesOf(folders)) if (l.folder && ids.has(l.line.id)) out.add(l.folder);
+  // a line's ID, or a ticket it came from
+  const ids = new Set([...idsIn(text), ...(text.match(/(?<![\w/&])[#!]\d+\b/g) ?? [])]);
+  if (ids.size) for (const l of linesOf(folders)) if (l.folder && (ids.has(l.line.id) || l.line.tickets?.some((t) => ids.has(t)))) out.add(l.folder);
   // nothing in particular: the project's own
   if (!out.size && folders.some((f) => !f.dir)) out.add("");
   return [...out].sort();
@@ -102,12 +103,12 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
     sent.lines += c.lines;
   }
   const others = folders.map((f) => f.dir).filter((d) => d && !now.has(d));
-  const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, read the files in its .contracts folder.` : "";
+  const hint = others.length ? `Other folders have a contract of their own: ${others.join(", ")}. Before you change code in one, or say how something there works or why, read the files in its .contracts folder.` : "";
   if (!parts.length && (!hint || has.has("\0hint"))) return undefined;
   if (hint) now.set("\0hint", hint);
   const text = [
     "<project-contracts>",
-    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Don't edit a contract, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
+    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. A line may say how it works, why, and the tickets it was decided in: answer such questions from here, and name the line. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
     ...parts,
     ...(hint ? [hint] : []),
     "</project-contracts>",

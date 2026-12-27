@@ -181,3 +181,15 @@ describe("menus", () => {
     expect(stepText({ ...q, state: "denied" })).toBe("Run 2 tests to check the contracts: skipped");
   });
 });
+
+test("IDE-43 AI-1 how, why and tickets go with the line to whichever assistant, and a ticket named brings its folder", () => {
+  const f = [folder("src/pay", [line("PAY-1", { how: "it is read again", because: "two pages paid twice", tickets: ["SHOP-214", "#45"] }), line("PAY-2", { section: "scenario", steps: ["When a"], because: "of b" })]), folder("src/ui", [line("UI-1")])];
+  // the text is made without knowing who reads it
+  expect(briefing).toHaveLength(3);
+  const t = briefing(f, ["src/pay"], new Map())!.text;
+  expect(t).toContain("- PAY-1 PAY-1 text\n  How: it is read again\n  Because two pages paid twice\n  Tickets: SHOP-214, #45");
+  expect(t).toContain("  When a\n  Because of b");
+  expect(foldersFor(f, "What came out of SHOP-214?", [])).toEqual(["src/pay"]);
+  expect(foldersFor(f, "see #45", [])).toEqual(["src/pay"]);
+  expect(foldersFor(f, "see #450 and SHOP-21", [])).toEqual([]);
+});

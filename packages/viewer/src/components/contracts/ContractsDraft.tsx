@@ -1,3 +1,4 @@
+import { toldText } from "@pervidere/schema/contracts";
 import { Alert, Button, Checkbox, FormField, Select, Spinner, Textarea } from "@pervidere/design-system";
 import { IconAgent, IconBack, IconCheck } from "@pervidere/design-system/icons";
 import type { ContractsDraft as Draft } from "@pervidere/schema/contracts";
@@ -213,7 +214,7 @@ function DraftLine({ l }: { l: LineView }) {
         {l.line.text}
         {l.line.steps?.map((s) => <span key={s} className="pv-ct-draft__more">{s}</span>)}
         {l.line.checks?.map((c) => <span key={checkText(c)} className="pv-ct-draft__more">{checkText(c)}</span>)}
-        {l.line.because && <span className="pv-ct-draft__more">Because {l.line.because}</span>}
+        {toldText(l.line).map((t) => <span key={t} className="pv-ct-draft__more">{t}</span>)}
         {l.proof.violations.slice(0, 5).map((v) => (
           <span key={`${v.from}:${v.line}:${v.to}`} className="pv-ct-draft__more">
             {v.from}:{v.line} imports {v.to}

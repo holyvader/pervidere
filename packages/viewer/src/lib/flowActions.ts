@@ -1,5 +1,6 @@
-import type { FlowActionKind, GitMoves, GitStatusFile } from "@pervidere/schema";
+import type { AgentEngine, FlowActionKind, GitMoves, GitStatusFile } from "@pervidere/schema";
 import { commitFiles, fetchGitStatus, generateCommitMessage, openRequest, planRequest, pushBranch } from "./api.ts";
+import { useAssistants } from "./assistants.ts";
 import { noteAppGitWrite } from "./appGitWrites.ts";
 import { refOf } from "./commitDialog.ts";
 import { useCodeEditor } from "./codeEditor.ts";
@@ -58,8 +59,8 @@ async function patient<T>(act: () => Promise<T>, signal: AbortSignal): Promise<T
   }
 }
 
-/** Reads what is changed now, before the flow's first step. `changed`: the files the conversation's turns edited. */
-export async function startActions(dir: string, changed: () => readonly string[]): Promise<FlowActions> {
+/** Reads what is changed now, before the flow's first step. `changed`: the files the conversation's turns edited; `engine`: who writes the commit messages. */
+export async function startActions(dir: string, changed: () => readonly string[], engine: AgentEngine = "claude"): Promise<FlowActions> {
   // unreadable: nothing is surely the flow's own
   let known = true;
   const before = new Set(await fetchGitStatus(dir, "head").then((s) => ((known = !s.error), s.files.map((f) => f.path)), () => ((known = false), [])));
@@ -83,7 +84,7 @@ export async function startActions(dir: string, changed: () => readonly string[]
     if (unsaved.length) return { ok: false, title: `unsaved changes in ${unsaved[0]}`, text: `Nothing was committed: ${unsaved.join(", ")} has unsaved changes in the editor.` };
     const plan = commitPlan(status.files, before, known ? changed() : []);
     const refs = plan.files.map(refOf);
-    const message = await generateCommitMessage(dir, refs);
+    const message = await generateCommitMessage(dir, refs, engine === "claude" ? undefined : useAssistants.getState().model[engine] || undefined, engine);
     if (signal.aborted) return halted;
     if (plan.others.length) {
       const a = await ask(commitQuestion(plan, message, status.repo?.branch ?? undefined), "Commit");

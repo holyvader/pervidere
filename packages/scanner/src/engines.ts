@@ -3,7 +3,8 @@ import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HookCallback, Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { AgentEngine, AgentMode, AgentQuestion, EngineStatus } from "@pervidere/schema";
+import type { AgentEngine, AgentMode, AgentQuestion, EngineStatus, SkillDef } from "@pervidere/schema";
+import type { TurnRole } from "./agentLibrary.ts";
 import { fakeAgentOn } from "./fakeAgent.ts";
 import { userPath } from "./scripts.ts";
 import type { FormAnswer, FormRequest } from "./questions.ts";
@@ -76,7 +77,22 @@ export interface EngineTurn {
   askQuestions?: (questions: AgentQuestion[], signal: AbortSignal) => Promise<string | undefined>;
   /** An MCP server's form, page or yes/no (questions.ts). */
   askForm?: (request: FormRequest, signal: AbortSignal) => Promise<FormAnswer>;
+  /** The role it has taken on (its prompt is in the instructions already). */
+  role?: TurnRole;
+  /** The skills the message names (`/name`). */
+  skills?: readonly SkillDef[];
+  /** Skills switched off, by name. */
+  skillsOff?: readonly string[];
+  /** A flow's parallel step: the one path it may write ("scope"), or its own copy of the project ("copy"). */
+  lane?: "scope" | "copy";
+  /** Why such a step may not write a file (undefined: the mode decides): asked before every edit, whatever the mode. */
+  denied?: (file: string) => string | undefined;
 }
+
+/** The mode a turn runs in: a role that only reads never writes, whatever the panel says. */
+export const modeWith = (mode: AgentMode, role: TurnRole | undefined): AgentMode => (role?.readOnly && mode !== "plan" ? "ask" : mode);
+/** A role as the instructions have it. */
+export const roleText = (r: TurnRole) => `Your role in this turn is "${r.name}". Work as it says:\n${r.prompt}`;
 
 /** How each mode is put to an assistant that isn't Claude Code (its tools have other names, and commands run where it reads files with them). */
 export const ENGINE_MODE_RULES: Record<AgentMode, string> = {

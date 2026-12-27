@@ -934,7 +934,7 @@ try {
   await loopsTab();
   await panel().getByRole("listitem", { name: "roles" }).getByRole("button", { name: "Open" }).click();
   await selectStep("work");
-  check((await inspector().locator("span[data-reason]").first().getAttribute("title")) === "Claude is working: edit roles when it's done", "F4.5 while a turn runs Edit role is disabled, its tooltip says Claude is working");
+  check((await inspector().locator("span[data-reason]").first().getAttribute("title")) === "An assistant is working: edit roles when it's done", "F4.5 while a turn runs Edit role is disabled, its tooltip says why");
   await closeDialog();
   await panel().getByRole("button", { name: "Back to the conversation" }).click();
   await idle();

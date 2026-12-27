@@ -1,0 +1,80 @@
+import type { AgentDef } from "@pervidere/schema";
+import { parse, TomlError } from "smol-toml";
+import { equal, isRecord, type Raw } from "./mcp/format.ts";
+import { setInTable, type TomlValue } from "./mcp/toml.ts";
+
+/*
+ * Codex's own agents: one TOML file each (`.codex/agents/<name>.toml`), `name`, `description` and
+ * `developer_instructions`, and any of Codex's settings for it (`model`, `sandbox_mode`…). A change
+ * touches the keys the form has and is read back before it's written; everything else stays as it was.
+ */
+
+const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+/** An agent file read. `locked`: what the form can't edit; `broken`: why it can't be read at all. */
+export function codexRole(toml: string, fallbackName: string, source: AgentDef["source"], file?: string): AgentDef & { effort?: string; broken?: true } {
+  const at = { source, ...(file ? { file, id: fallbackName } : {}) };
+  let raw: Raw;
+  try {
+    raw = parse(toml) as Raw;
+  } catch (e) {
+    const line = e instanceof TomlError ? ` (line ${e.line})` : "";
+    return { name: fallbackName, description: "", prompt: "", ...at, broken: true, invalid: `The file isn't valid TOML${line}: fix it there` };
+  }
+  const access = text(raw.sandbox_mode);
+  const effort = text(raw.model_reasoning_effort);
+  const locked = [
+    ...(/[\r\n]/.test(text(raw.description) ?? "") ? ["description"] : []),
+    ...(raw.model !== undefined && text(raw.model) === undefined ? ["model"] : []),
+    ...(raw.sandbox_mode !== undefined && access !== "read-only" ? ["access"] : []),
+  ];
+  return {
+    name: text(raw.name) || fallbackName,
+    description: text(raw.description) ?? "",
+    ...at,
+    ...(text(raw.model) ? { model: text(raw.model) } : {}),
+    ...(effort ? { effort } : {}),
+    ...(access === "read-only" ? { readOnly: true } : {}),
+    prompt: (text(raw.developer_instructions) ?? "").trim(),
+    ...(locked.length ? { locked } : {}),
+  };
+}
+
+export interface CodexRoleForm {
+  name?: string;
+  description: string;
+  prompt: string;
+  model?: string;
+  readOnly?: boolean;
+}
+
+/** The file with the form's values (`old`: as it is now); throws when it can't be changed safely. */
+export function writeCodexRole(old: string, form: CodexRoleForm): string {
+  const was = codexRole(old, "", "project");
+  if (was.broken) throw new Error(was.invalid);
+  const locked = new Set(was.locked);
+  const keys: Record<string, TomlValue | undefined> = {
+    ...(form.name ? { name: form.name } : {}),
+    ...(locked.has("description") ? {} : { description: form.description }),
+    ...(locked.has("model") ? {} : { model: form.model || undefined }),
+    ...(locked.has("access") ? {} : { sandbox_mode: form.readOnly ? "read-only" : undefined }),
+    // the same text as it was: its own quotes and line breaks stay
+    ...(old && was.prompt === form.prompt.trim() ? {} : { developer_instructions: form.prompt.trim() }),
+  };
+  const before = parse(old) as Raw;
+  for (const [k, v] of Object.entries(keys)) if (before[k] === v) delete keys[k];
+  // keys go to the file's top: a file that starts with a table needs a line there first
+  const base = /^\s*\[/.test(old) ? `\n${old}` : old;
+  const next = setInTable(base, [], keys).replace(/^\r?\n/, "");
+  const want: Raw = { ...before };
+  for (const [k, v] of Object.entries(keys)) if (v === undefined) delete want[k];
+    else want[k] = v;
+  let got: unknown;
+  try {
+    got = parse(next);
+  } catch {
+    /* compared below */
+  }
+  if (!isRecord(got) || !equal(got, want)) throw new Error("The file is written in a way Pervidere can't change safely: change it there");
+  return next;
+}

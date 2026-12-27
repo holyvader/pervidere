@@ -1,9 +1,10 @@
 import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Select, Spinner, Switch, TagChip, Text, Textarea, textPx } from "@pervidere/design-system";
 import { IconBack, IconCopy, IconEdit, IconPlus, IconTrash } from "@pervidere/design-system/icons";
-import type { AgentDef, LibraryScope, SkillDef } from "@pervidere/schema";
+import { type AgentDef, type AgentEngine, ENGINE_NAME, type LibraryScope, type SkillDef } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES, useAgent } from "../../lib/agent.ts";
-import { type FormState, formOf, LibraryError, NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder, startFrom, useLibrary } from "../../lib/agentLibrary.ts";
+import { copiedText, entryPath, type FormState, formOf, libraryFolder, libraryHint, LibraryError, NAME_RE, SCOPE_OPTIONS, startFrom, useLibrary } from "../../lib/agentLibrary.ts";
+import { type EngineModel, loadModels, useAssistants } from "../../lib/assistants.ts";
 import { useExplorer } from "../../store.ts";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
@@ -11,8 +12,8 @@ import { copyText, groups } from "../menus/elementMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 
 /*
- * Agents & skills (the Claude panel's header button; opens like History, with a back arrow): the
- * agents and skills Claude Code reads, as the files it reads them from. Project and user entries can be
+ * Agents & skills (the assistant panel's header button; opens like History, with a back arrow): the
+ * agents and skills the assistant in use reads, as the files it reads them from; the menu gives one to another assistant. Project and user entries can be
  * edited, moved between the two (Save in) and deleted; built-in ones duplicated. Skills have a switch (off: the
  * project's deny-list, sent as `skillsOff`) and Use (puts `/<name> ` in the composer).
  */
@@ -23,11 +24,26 @@ const SOURCE_LABEL: Record<string, string> = { builtin: "built-in", project: "pr
 
 const MODEL_OPTIONS = [{ value: "", label: "Default" }, ...MODEL_CHOICES.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))];
 
+const NONE: EngineModel[] = [];
+
+/** "Add to Codex": an entry given to another assistant that's on, in that one's own files. */
+const copyEntries = (kind: "agent" | "skill", e: AgentDef | SkillDef, disabled: boolean): MenuEntry[] => {
+  const { engine } = useLibrary.getState();
+  if (e.source === "builtin") return [];
+  const { source } = e;
+  const give = (to: AgentEngine) => {
+    const say = useExplorer.getState().notify;
+    void useLibrary.getState().copyTo(kind, e.id ?? e.name, source, to).then((left) => say(copiedText(e.name, to, left)), (err: Error) => say(err.message));
+  };
+  return useAssistants.getState().on.filter((x) => x !== engine).map((to) => ({ type: "item", value: `to-${to}`, label: `Add to ${ENGINE_NAME[to]}`, disabled: disabled || !!e.invalid, onSelect: () => give(to) }));
+};
+
 export function Library() {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const lib = useLibrary((s) => s.lib);
   const loading = useLibrary((s) => s.loading);
   const error = useLibrary((s) => s.error);
+  const engine = useLibrary((s) => s.engine);
   const running = useAgent((s) => s.running);
   const [form, setForm] = useState<FormState>();
   const [making, setMaking] = useState(false);
@@ -37,6 +53,12 @@ export function Library() {
   useEffect(() => {
     if (root) void useLibrary.getState().load(root, true);
   }, [root]);
+  // another assistant's list: a form open for the one before isn't its
+  const [of, setOf] = useState(engine);
+  if (of !== engine) {
+    setOf(engine);
+    setForm(undefined);
+  }
 
   const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, scope: "project", name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
   const edit = (e: AgentDef | SkillDef, create: boolean) => setForm(formOf(e, create));
@@ -46,7 +68,7 @@ export function Library() {
       <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
         <ActionIconButton label={form || making ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : making ? setMaking(false) : useAgent.getState().showLibrary(false))} />
         <Text fontWeight="medium" flex="1" truncate>
-          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New flow" : "Agents & skills"}
+          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New flow" : engine === "claude" ? "Agents & skills" : `${ENGINE_NAME[engine]}: agents & skills`}
         </Text>
         {!form && !making && (
           <>
@@ -128,9 +150,8 @@ function Row({ name, description, source, invalid, children, confirm, menu }: { 
 }
 
 /** `id`: the file (agents) or folder (skills) it was listed from, which is what goes. */
-function DeleteConfirm({ kind, name, id, scope, onCancel }: { kind: "agent" | "skill"; name: string; id: string; scope: LibraryScope; onCancel: () => void }) {
+function DeleteConfirm({ kind, name, id, file, scope, onCancel }: { kind: "agent" | "skill"; name: string; id: string; file: string; scope: LibraryScope; onCancel: () => void }) {
   const [err, setErr] = useState<string>();
-  const file = `${scopeFolder(scope)}/${kind === "agent" ? `agents/${id}.md` : `skills/${id}/SKILL.md`}`;
   return (
     <Box py="1">
       <Text mb="1.5">
@@ -156,6 +177,7 @@ function DeleteConfirm({ kind, name, id, scope, onCancel }: { kind: "agent" | "s
 function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (e: AgentDef, create: boolean) => void; disabled: boolean }) {
   const [deleting, setDeleting] = useState<string>();
   const own = agents.filter((a) => a.source !== "builtin");
+  const engine = useLibrary((s) => s.engine);
   return (
     <Box role="list" aria-label="Agents">
       {agents.map((a) => (
@@ -164,10 +186,10 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
           menu={() =>
             groups(
               a.source !== "builtin" ? [{ type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(a, false) }] : [],
-              [{ type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(a, true) }],
+              [{ type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(a, true) }, ...copyEntries("agent", a, disabled)],
               [
                 { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(a.name, "the name") },
-                ...(a.source !== "builtin" ? [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(a.source as LibraryScope)}/agents/${a.id ?? a.name}.md`, "the path") }] : []),
+                ...(a.source !== "builtin" ? [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(a), "the path") }] : []),
               ],
               a.source !== "builtin" ? [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${a.source}:${a.id ?? a.name}`) }] : [],
             )
@@ -176,7 +198,7 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
           description={a.description}
           source={a.source}
           invalid={a.invalid}
-          confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+          confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} file={entryPath(a)} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {a.source !== "builtin" ? (
             <>
               <ActionIconButton label={`Edit ${a.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, false)} />
@@ -189,7 +211,7 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
       ))}
       {!own.length && (
         <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>
-          No agents of your own yet. New agent saves one in this project's .claude/agents or in your ~/.claude/agents.
+          No agents of your own yet. New agent saves one in this project's {libraryFolder(engine, "agent", "project")} or in your {libraryFolder(engine, "agent", "user")}.
         </Text>
       )}
     </Box>
@@ -199,6 +221,7 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
 function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (e: SkillDef, create: boolean) => void; disabled: boolean }) {
   const [deleting, setDeleting] = useState<string>();
   const off = useAgent((s) => s.skillsOff);
+  const engine = useLibrary((s) => s.engine);
   return (
     <Box role="list" aria-label="Skills">
       {skills.map((sk) => (
@@ -213,10 +236,11 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
               [
                 { type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(sk, false) },
                 { type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(sk, true) },
+                ...copyEntries("skill", sk, disabled),
               ],
               [
                 { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(sk.name, "the name") },
-                { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(sk.source)}/skills/${sk.id ?? sk.name}/SKILL.md`, "the path") },
+                { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(sk), "the path") },
               ],
               [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${sk.source}:${sk.id ?? sk.name}`) }],
             )
@@ -225,7 +249,7 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
           description={sk.description}
           source={sk.source}
           invalid={sk.invalid}
-          confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+          confirm={deleting === `${sk.source}:${sk.id ?? sk.name}` ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} file={entryPath(sk)} scope={sk.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
           <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
           <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>
@@ -237,7 +261,7 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
       ))}
       {!skills.length && (
         <Text px="4" py="3" color="fg.muted" fontSize={textPx(12)}>
-          No skills yet. New skill saves one in this project's .claude/skills or in your ~/.claude/skills.
+          No skills yet. New skill saves one in this project's {libraryFolder(engine, "skill", "project")} or in your {libraryFolder(engine, "skill", "user")}.
         </Text>
       )}
     </Box>
@@ -253,6 +277,12 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
   const [saving, setSaving] = useState(false);
   const agent = form.kind === "agent";
   const templates = useLibrary((s) => s.lib?.skillTemplates);
+  const engine = useLibrary((s) => s.engine);
+  const known = useAssistants((s) => s.models[engine]?.list) ?? NONE;
+  useEffect(() => {
+    if (agent) void loadModels(engine);
+  }, [agent, engine]);
+  const models = engine === "claude" ? MODEL_OPTIONS : [{ value: "", label: "Default" }, ...known.map((m) => ({ value: m.id, label: m.label })), ...(form.model && !known.some((m) => m.id === form.model) ? [{ value: form.model, label: form.model }] : [])];
   const [from, setFrom] = useState("");
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   const save = async () => {
@@ -275,13 +305,13 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
         name: form.name,
         description: form.description,
         prompt: form.prompt,
-        ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(form.locked.includes("tools") ? {} : { tools }) } : {}),
+        ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(engine === "codex" ? { readOnly: !!form.readOnly } : form.locked.includes("tools") ? {} : { tools }) } : {}),
       });
       onSaved?.(form.name);
       setForm(undefined);
     } catch (e) {
       const status = e instanceof LibraryError ? e.status : 0;
-      if (status === 409) setNameError(`An ${form.kind} named ${form.name} already exists ${form.scope === "user" ? "in your ~/.claude" : "in this project"}.`);
+      if (status === 409) setNameError(`An ${form.kind} named ${form.name} already exists ${form.scope === "user" ? `in your ${libraryFolder(engine, form.kind, "user")}` : "in this project"}.`);
       else if (status === 404) setSaveError(`This ${form.kind} no longer exists.`);
       else setSaveError((e as Error).message);
     } finally {
@@ -321,21 +351,36 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
       <FormField label="Name" required error={nameError} hint={form.create ? NAME_HINT : undefined} readOnly={!form.create}>
         <Input size="sm" fontFamily="mono" value={form.name} readOnly={!form.create} onChange={(e) => set({ name: e.target.value.trim() })} />
       </FormField>
-      <FormField label="Save in" hint={moving ? `Save moves it from ${scopeFolder(form.from)} to ${scopeFolder(scope)}.` : SCOPE_HINT[scope]}>
+      <FormField label="Save in" hint={moving ? `Save moves it from ${libraryFolder(engine, form.kind, form.from)} to ${libraryFolder(engine, form.kind, scope)}.` : libraryHint(engine, form.kind, scope)}>
         <Flex>
           <SegmentedControl label="Save in" value={scope} onValueChange={(v) => set({ scope: v as LibraryScope })} options={SCOPE_OPTIONS} />
         </Flex>
       </FormField>
-      <FormField label="Description">
+      <FormField label="Description" required={engine !== "claude"} hint={engine === "claude" ? undefined : `${ENGINE_NAME[engine]} leaves out one that doesn't say what it's for.`}>
         <Input size="sm" value={form.description} onChange={(e) => set({ description: e.target.value.replace(/[\r\n]+/g, " ") })} />
       </FormField>
       {agent && (
         <FormField label="Model" locked={lockedModel}>
-          {lockedModel ? <Input size="sm" fontFamily="mono" value={form.model ?? ""} readOnly /> : <Select size="sm" label="Model" value={form.model ?? ""} onValueChange={(v) => set({ model: v })} options={MODEL_OPTIONS} />}
+          {lockedModel ? <Input size="sm" fontFamily="mono" value={form.model ?? ""} readOnly /> : <Select size="sm" label="Model" value={form.model ?? ""} onValueChange={(v) => set({ model: v })} options={models} />}
         </FormField>
       )}
-      {agent && (
-        <FormField label="Tools" locked={lockedTools} hint="Comma-separated, e.g. Read, Grep. Empty: all tools.">
+      {agent && engine === "codex" && (
+        <FormField label="Access" locked={form.locked.includes("access")} hint={form.locked.includes("access") ? "Set in the file (sandbox_mode)." : "Read only: it can't change files, whatever the mode."}>
+          <Flex>
+            <SegmentedControl
+              label="Access"
+              value={form.readOnly ? "read" : "mode"}
+              onValueChange={(v) => !form.locked.includes("access") && set({ readOnly: v === "read" })}
+              options={[
+                { value: "mode", label: "As the mode says" },
+                { value: "read", label: "Read only" },
+              ]}
+            />
+          </Flex>
+        </FormField>
+      )}
+      {agent && engine !== "codex" && (
+        <FormField label="Tools" locked={lockedTools} hint={`Comma-separated, e.g. ${engine === "gemini" ? "read_file, grep_search" : "Read, Grep"}. Empty: all tools.`}>
           <Input size="sm" fontFamily="mono" value={form.toolsText} readOnly={lockedTools} onChange={(e) => set({ toolsText: e.target.value })} />
         </FormField>
       )}

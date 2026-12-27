@@ -1,10 +1,10 @@
-import type { AgentDef, AgentLibrary, LibraryScope, SkillDef, SkillTemplate } from "@pervidere/schema";
+import { type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type LibraryScope, type SkillDef, type SkillTemplate } from "@pervidere/schema";
 import { create } from "zustand";
 
 /*
- * The agents and skills Claude Code reads for the open project (both servers' /api/agent/library,
+ * The agents and skills the assistant in use has for the open project (both servers' /api/agent/library,
  * scanner/src/agentLibrary.ts): listed by the Library page and the composer's Agent picker, saved and
- * deleted as `.claude` files of the project or of the user (`~/.claude`, every project), as picked.
+ * deleted as that assistant's own files, in the project or in the user's home folder (every project), as picked.
  */
 
 /** The "Save in" choice (Library form, New loop, the loop editor): its options and what each means. */
@@ -19,9 +19,24 @@ export const SCOPE_HINT: Record<LibraryScope, string> = {
 /** The folder a scope's files are in, as the user reads it. */
 export const scopeFolder = (scope: LibraryScope | undefined) => (scope === "user" ? "~/.claude" : ".claude");
 
+/** Where each assistant keeps its agents and its new skills (scanner agentLibrary.ts has the whole of it). */
+const FOLDERS: Record<AgentEngine, { agent: string; skill: string }> = {
+  claude: { agent: ".claude/agents", skill: ".claude/skills" },
+  codex: { agent: ".codex/agents", skill: ".agents/skills" },
+  gemini: { agent: ".gemini/agents", skill: ".gemini/skills" },
+};
+export const libraryFolder = (e: AgentEngine, kind: "agent" | "skill", scope: LibraryScope | undefined) => `${scope === "user" ? "~/" : ""}${FOLDERS[e][kind]}`;
+export const libraryHint = (e: AgentEngine, kind: "agent" | "skill", scope: LibraryScope) =>
+  scope === "user" ? `In your ${libraryFolder(e, kind, scope)}: yours, in every project.` : `In the project's ${libraryFolder(e, kind, scope)}: anyone with the repository gets it.`;
+/** An entry's file as the user reads it. */
+export const entryPath = (e: AgentDef | SkillDef): string => e.place ?? `${scopeFolder(e.source === "user" ? "user" : "project")}/${"prompt" in e ? `agents/${e.id ?? e.name}.md` : `skills/${e.id ?? e.name}/SKILL.md`}`;
+
+/** Whose library is asked for when it isn't said: the assistant in use (lib/assistantWiring.ts). */
+export const libraryHooks: { engine: () => AgentEngine } = { engine: () => "claude" };
+
 /** An agent's or skill's name (also its file's). */
 export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-/** A name a turn may send Claude Code (`agent`, `skillsOff`): the servers refuse any other (scanner agentLibrary.ts ENTRY_NAME). */
+/** A name a turn may send (`agent`, `skillsOff`): the servers refuse any other (scanner agentLibrary.ts ENTRY_NAME). */
 export const ENTRY_NAME = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
 /** The skills switched off that a turn can send: names the servers would refuse (an old setting, a renamed skill) are left out. */
@@ -43,6 +58,8 @@ export interface EntryForm {
   prompt: string;
   model?: string;
   tools?: string[];
+  /** Codex's agents: it only reads. */
+  readOnly?: boolean;
 }
 
 /** A failed write: its status (409 exists, 404 gone…) and why. */
@@ -58,6 +75,8 @@ export class LibraryError extends Error {
 interface LibraryState {
   /** The project listed. */
   root?: string;
+  /** Whose it is. */
+  engine: AgentEngine;
   lib?: AgentLibrary;
   loading: boolean;
   error?: string;
@@ -65,49 +84,68 @@ interface LibraryState {
   save: (form: EntryForm) => Promise<void>;
   /** `id`: the entry's file (agents) or folder (skills) name, as listed; `scope`: where it is. */
   remove: (kind: "agent" | "skill", id: string, scope?: LibraryScope) => Promise<void>;
+  /** Gives an entry to another assistant, in that one's own files; what of it stayed behind, if anything. */
+  copyTo: (kind: "agent" | "skill", id: string, scope: LibraryScope, to: AgentEngine) => Promise<string | undefined>;
 }
 
 const post = async (path: string, body: unknown) => {
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  const data = (await res.json().catch(() => ({}))) as { error?: string; warning?: string };
   if (!res.ok) throw new LibraryError(data.error ?? `${path} failed (${res.status})`, res.status);
   return data;
 };
 
+/** An assistant's agents and skills as they are now (a flow's, whoever is on screen). */
+export async function readLibrary(root: string, engine: AgentEngine): Promise<AgentLibrary> {
+  const res = await fetch(`/api/agent/library?${new URLSearchParams({ path: root, ...(engine === "claude" ? {} : { engine }) })}`);
+  const data = (await res.json()) as AgentLibrary | { error: string };
+  if ("error" in data) throw new Error(data.error);
+  return data;
+}
+
 export const useLibrary = create<LibraryState>((set, get) => ({
+  engine: "claude",
   loading: false,
   load: async (root, again) => {
-    if (!again && get().root === root && (get().lib || get().loading)) return;
-    set({ root, loading: true, error: undefined, ...(get().root !== root ? { lib: undefined } : {}) });
+    const engine = libraryHooks.engine();
+    const same = get().root === root && get().engine === engine;
+    if (!again && same && (get().lib || get().loading)) return;
+    set({ root, engine, loading: true, error: undefined, ...(same ? {} : { lib: undefined }) });
+    const current = () => get().root === root && get().engine === engine;
     try {
-      const res = await fetch(`/api/agent/library?path=${encodeURIComponent(root)}`);
-      const data = (await res.json()) as AgentLibrary | { error: string };
-      if (get().root !== root) return;
-      if ("error" in data) set({ error: data.error, loading: false });
-      else set({ lib: data, loading: false });
+      const lib = await readLibrary(root, engine);
+      if (current()) set({ lib, loading: false });
     } catch (e) {
-      if (get().root === root) set({ error: (e as Error).message, loading: false });
+      if (current()) set({ error: (e as Error).message, loading: false });
     }
   },
   save: async (form) => {
-    const root = get().root;
+    const { root, engine } = get();
     if (!root) return;
-    await post("/api/agent/library/save", { path: root, ...form });
+    await post("/api/agent/library/save", { path: root, engine, ...form });
     await get().load(root, true);
   },
   remove: async (kind, id, scope = "project") => {
-    const root = get().root;
+    const { root, engine } = get();
     if (!root) return;
-    await post("/api/agent/library/delete", { path: root, kind, id, scope });
+    await post("/api/agent/library/delete", { path: root, engine, kind, id, scope });
     await get().load(root, true);
   },
+  copyTo: async (kind, id, scope, to) => {
+    const { root, engine } = get();
+    if (!root) return undefined;
+    return (await post("/api/agent/library/copy", { path: root, engine, to, kind, id, scope })).warning;
+  },
 }));
+
+/** What the app says once an entry was given to another assistant. */
+export const copiedText = (name: string, to: AgentEngine, warning?: string) => `${name} added to ${ENGINE_NAME[to]}.${warning ? ` ${warning}.` : ""}`;
 
 /** The role options (the composer's Agent picker, a loop step's Role): Default, then built-in, project and user agents; one that's gone stays listed. */
 export function agentOptions(lib: AgentLibrary | undefined, current: string, missingLabel = (n: string) => n): { value: string; label: string; group?: string }[] {
   const options: { value: string; label: string; group?: string }[] = [
     { value: "", label: "Default" },
-    // a name Claude Code can't be asked for from here isn't offered (the Library flags it)
+    // a name the assistant can't be asked for from here isn't offered (the Library flags it)
     ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: a.name, label: a.name, group: a.source === "builtin" ? "Built-in" : a.source === "project" ? "Project" : "User" })),
   ];
   if (current && !options.some((o) => o.value === current)) options.splice(1, 0, { value: current, label: missingLabel(current) });
@@ -139,6 +177,7 @@ export const formOf = (e: AgentDef | SkillDef, create: boolean): FormState => ({
   prompt: "prompt" in e ? e.prompt : (e.body ?? ""),
   model: "model" in e && e.model ? e.model : "",
   toolsText: "tools" in e && e.tools ? e.tools.join(", ") : "",
+  ...("readOnly" in e && e.readOnly ? { readOnly: true } : {}),
   // a duplicate is a new file: what was locked in the old one is written as the form has it
   locked: create ? [] : "locked" in e ? (e.locked ?? []) : [],
 });

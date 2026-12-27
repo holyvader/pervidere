@@ -101,7 +101,12 @@ const keyText = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(
 export type TomlValue = string | number | boolean | string[] | Record<string, string>;
 export function tomlValue(v: TomlValue): string {
   // JSON's strings are TOML's basic strings, but for DEL
-  if (typeof v === "string") return JSON.stringify(v).replaceAll("\u007f", "\\u007F");
+  if (typeof v === "string") {
+    if (!v.includes("\n")) return JSON.stringify(v).replaceAll("\u007f", "\\u007F");
+    // a text of several lines, as a person would write it
+    const body = v.split("\n").map((l) => JSON.stringify(l).slice(1, -1).replaceAll("\u007f", "\\u007F").replace(/\\"(?!\\"|$)/g, '"')).join("\n");
+    return `"""\n${body}"""`;
+  }
   if (Array.isArray(v)) return `[${v.map(tomlValue).join(", ")}]`;
   if (typeof v === "object") return `{ ${Object.entries(v).map(([k, x]) => `${keyText(k)} = ${tomlValue(x)}`).join(", ")} }`;
   return String(v);

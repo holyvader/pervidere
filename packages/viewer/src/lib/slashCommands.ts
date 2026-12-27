@@ -38,13 +38,16 @@ export const COMMANDS: readonly SlashCommand[] = [
   { name: "help", kind: "app", description: "List the commands and skills" },
 ];
 
-/** The built-in command a message is, with what follows it; none when it's something else. */
-export function commandOf(text: string): { command: SlashCommand; args: string } | undefined {
+/** With another assistant: only what the app does itself (`/model` names Claude's models; "…" has the others'). */
+const forOthers = (c: SlashCommand) => c.kind === "app" && c.name !== "model";
+
+/** The built-in command a message is, with what follows it; none when it's something else. `claude`: Claude Code is who it's for. */
+export function commandOf(text: string, claude = true): { command: SlashCommand; args: string } | undefined {
   const m = /^\/([\w:.-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
   if (!m) return undefined;
   const name = m[1]!.toLowerCase();
   const command = COMMANDS.find((c) => c.name === name || c.aliases?.includes(name));
-  return command && { command, args: (m[2] ?? "").trim() };
+  return !command || (!claude && !forOthers(command)) ? undefined : { command, args: (m[2] ?? "").trim() };
 }
 
 /** The commands for a query: names (or other names) starting with it first, then holding it, then descriptions. */
@@ -82,12 +85,12 @@ export function matchMcp(commands: readonly McpCommand[], query: string): McpCom
 }
 
 /** The "/" list: the commands where a command can be (the message's start), then the skills. A command only its description matches is listed when no name does. */
-export function slashItems(q: { start: number; query: string }, skills: readonly SkillDef[], off: readonly string[] = [], mcp: { commands?: readonly McpCommand[]; ask?: "ask" | "asking" } = {}): SlashItem[] {
+export function slashItems(q: { start: number; query: string }, skills: readonly SkillDef[], off: readonly string[] = [], mcp: { commands?: readonly McpCommand[]; ask?: "ask" | "asking" } = {}, claude = true): SlashItem[] {
   const own = matchSkills(skills, q.query, off);
   const word = q.query.toLowerCase();
   const named = (n: string) => n.toLowerCase().includes(word);
   // a skill of the project's or yours with a command's name stands in for the ones Claude Code runs as prompts
-  const commands = q.start === 0 ? matchCommands(q.query).filter((c) => c.kind !== "prompt" || !skills.some((s) => !s.invalid && s.name === c.name)) : [];
+  const commands = q.start === 0 ? matchCommands(q.query).filter((c) => claude || forOthers(c)).filter((c) => c.kind !== "prompt" || !skills.some((s) => !s.invalid && s.name === c.name)) : [];
   const byName = commands.filter((c) => named(c.name) || c.aliases?.some(named));
   const shown = byName.length || own.some((s) => named(s.name)) ? byName : commands;
   // an MCP command is one only at the message's start, as Claude Code reads it

@@ -220,7 +220,7 @@ export async function runNow(root: string, graph: LoopGraph, scope: LibraryScope
   const where = useFlowRuns.getState().place[flowId(root, scope, graph.name)];
   useLoopEditor.getState().close();
   if (!where) return askPlace({ root, graph, scope });
-  if (where === "project" && folderBusy(root)) return useExplorer.getState().notify(`${graph.name} works in the project folder, and Claude is working there now: run it when it's done.`);
+  if (where === "project" && folderBusy(root)) return useExplorer.getState().notify(`${graph.name} works in the project folder, and an assistant is working there now: run it when it's done.`);
   await startRun(root, graph, scope, where);
 }
 

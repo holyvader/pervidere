@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentFromText, BUILTIN_AGENTS, FILE_MAX, LIST_MAX, libraryRequest, parseFrontmatter, readLibrary, removeEntry, saveEntry, VERDICT_PROTOCOL, writeFrontmatter, yamlScalar } from "../src/agentLibrary.ts";
+import { agentFromText, BUILTIN_AGENTS, copyEntry, FILE_MAX, LIST_MAX, libraryRequest, parseFrontmatter, readLibrary, removeEntry, saveEntry, VERDICT_PROTOCOL, writeFrontmatter, yamlScalar } from "../src/agentLibrary.ts";
 
 let root: string;
 let home: string;
@@ -363,5 +363,96 @@ describe("the built-in security and accessibility reviews", () => {
       expect(r.status).toBe(200);
     }
     expect(readLibrary(p, home).skills.map((s) => [s.name, s.body])).toEqual(skillTemplates.map((t) => [t.name, t.body]).toSorted() as [string, string][]);
+  });
+});
+
+describe("Codex's and Gemini's own files", () => {
+  const put = (p: string, f: string, text: string) => {
+    mkdirSync(join(p, f, ".."), { recursive: true });
+    writeFileSync(join(p, f), text);
+  };
+  const read = (p: string, f: string) => readFileSync(join(p, f), "utf8");
+  const lib = (p: string, e: "codex" | "gemini") => readLibrary(p, home, e);
+
+  test("LIB-1 each assistant's agents and skills are listed from its own folders", () => {
+    const p = project();
+    put(p, ".claude/agents/a-claude.md", "---\nname: a-claude\n---\nx");
+    put(p, ".codex/agents/a-codex.toml", 'name = "a-codex"\ndescription = "C"\nsandbox_mode = "read-only"\ndeveloper_instructions = "Do C."\n');
+    put(p, ".gemini/agents/a-gemini.md", "---\nname: a-gemini\ndescription: G\n---\nDo G.");
+    put(p, ".agents/skills/both/SKILL.md", "---\nname: both\ndescription: S\n---\nshared");
+    put(p, ".gemini/skills/both/SKILL.md", "---\nname: both\ndescription: S\n---\nown");
+    put(p, ".gemini/skills/mine/SKILL.md", "---\nname: mine\ndescription: S\n---\nown");
+    const own = (e: "codex" | "gemini") => lib(p, e).agents.filter((a) => a.source === "project").map((a) => [a.name, a.place, a.prompt, a.readOnly]);
+    expect(own("codex")).toEqual([["a-codex", ".codex/agents/a-codex.toml", "Do C.", true]]);
+    expect(own("gemini")).toEqual([["a-gemini", ".gemini/agents/a-gemini.md", "Do G.", undefined]]);
+    expect(lib(p, "codex").skills.filter((s) => s.source === "project").map((s) => s.name)).toEqual(["both"]);
+    // one name in both of Gemini's folders: the one it uses
+    expect(lib(p, "gemini").skills.filter((s) => s.source === "project").map((s) => [s.name, s.body])).toEqual([["both", "shared"], ["mine", "own"]]);
+    // the built-in ones, limited in each one's own words
+    expect(lib(p, "codex").agents.find((a) => a.name === "reviewer")).toMatchObject({ readOnly: true });
+    expect(lib(p, "gemini").agents.find((a) => a.name === "reviewer")?.tools).toContain("read_file");
+    put(p, ".codex/agents/broken.toml", "name = = 1\n");
+    expect(lib(p, "codex").agents.find((a) => a.name === "broken")?.invalid).toContain("isn't valid TOML");
+  });
+
+  test("LIB-2 an agent is saved in the assistant's own format, and an edit keeps the rest of its file", () => {
+    const p = project();
+    const save = (engine: string, extra: Record<string, unknown> = {}) => saveEntry(agent(p, { engine, ...extra }), ctx());
+    expect(save("codex", { prompt: 'Say """hi""" and C:\\temp\tnow.\nThen "stop"', readOnly: true, model: "gpt-x" }).status).toBe(200);
+    expect(lib(p, "codex").agents.find((a) => a.name === "doc-writer")).toMatchObject({ prompt: 'Say """hi""" and C:\\temp\tnow.\nThen "stop"', readOnly: true, model: "gpt-x", description: "Writes docs" });
+    expect(read(p, ".codex/agents/doc-writer.toml")).toContain('developer_instructions = """\n');
+    expect(save("codex", {}).status).toBe(409);
+    expect(save("codex", { name: "other", description: " " }).status).toBe(400);
+
+    const kept = '# mine\nname = "k"\ndescription = "K"\ndeveloper_instructions = \'\'\'\nOld\'\'\'\nnickname_candidates = ["Ada"]\n\n[mcp_servers.x]\ncommand = "y"\n';
+    put(p, ".codex/agents/k.toml", kept);
+    const edit = (extra: Record<string, unknown>) => saveEntry({ path: p, engine: "codex", kind: "agent", create: false, id: "k", name: "k", description: "K", prompt: "Old", ...extra }, ctx());
+    expect(edit({ description: "New" }).status).toBe(200);
+    expect(read(p, ".codex/agents/k.toml")).toBe(kept.replace('"K"', '"New"'));
+    // a file that starts with a table
+    put(p, ".codex/agents/t.toml", '[mcp_servers.x]\ncommand = "y"\n');
+    expect(saveEntry({ path: p, engine: "codex", kind: "agent", create: false, id: "t", name: "t", description: "T", prompt: "Do T" }, ctx()).status).toBe(200);
+    expect(lib(p, "codex").agents.find((a) => a.id === "t")).toMatchObject({ description: "T", prompt: "Do T" });
+    expect(read(p, ".codex/agents/t.toml")).toContain('[mcp_servers.x]\ncommand = "y"\n');
+
+    expect(save("gemini", { tools: ["read_file", "mcp_*"] }).status).toBe(200);
+    expect(read(p, ".gemini/agents/doc-writer.md")).toContain('tools: ["read_file", "mcp_*"]');
+    const g = lib(p, "gemini").agents.find((a) => a.name === "doc-writer")!;
+    expect([g.tools, g.locked]).toEqual([["read_file", "mcp_*"], undefined]);
+    expect(saveEntry({ path: p, engine: "gemini", kind: "skill", create: true, name: "s", description: "S", prompt: "Do" }, ctx()).status).toBe(200);
+    expect(existsSync(join(p, ".gemini/skills/s/SKILL.md"))).toBe(true);
+    expect(saveEntry({ path: p, engine: "codex", kind: "skill", create: true, name: "s", description: "S", prompt: "Do" }, ctx()).status).toBe(200);
+    expect(existsSync(join(p, ".agents/skills/s/SKILL.md"))).toBe(true);
+    // Gemini reads that folder too: it is edited and deleted where it is
+    expect(saveEntry({ path: p, engine: "gemini", kind: "skill", create: true, name: "s", description: "S", prompt: "Do" }, ctx()).status).toBe(409);
+    expect(removeEntry({ path: p, engine: "codex", kind: "agent", id: "k" }, ctx()).status).toBe(200);
+    expect(existsSync(join(p, ".codex/agents/k.toml"))).toBe(false);
+    // moved to the user's folder
+    expect(saveEntry({ path: p, engine: "codex", kind: "agent", create: false, id: "doc-writer", name: "doc-writer", description: "D", prompt: "P", from: "project", scope: "user" }, ctx()).status).toBe(200);
+    expect(existsSync(join(home, ".codex/agents/doc-writer.toml"))).toBe(true);
+    expect(removeEntry({ path: p, engine: "codex", kind: "agent", id: "doc-writer", scope: "user" }, ctx()).status).toBe(200);
+  });
+
+  test("LIB-3 one assistant's agent or skill is given to another, never over one it has, saying what stayed behind", () => {
+    const p = project();
+    put(p, ".claude/agents/checker.md", "---\nname: checker\ndescription: Checks\ntools: Read, Grep\n---\n\nCheck.\n");
+    put(p, ".claude/agents/runner.md", "---\nname: runner\ndescription: Runs\nmodel: opus\ntools: Read, Bash\n---\n\nRun.\n");
+    put(p, ".claude/skills/pack/SKILL.md", "---\nname: pack\ndescription: Packs\n---\n\nPack.\n");
+    put(p, ".claude/skills/pack/scripts/go.sh", "echo go\n");
+    const copy = (kind: string, id: string, to: string, engine = "claude") => copyEntry({ path: p, kind, id, scope: "project", engine, to }, ctx());
+    expect(copy("agent", "checker", "codex")).toMatchObject({ status: 200, body: { ok: true } });
+    expect(lib(p, "codex").agents.find((a) => a.name === "checker")).toMatchObject({ readOnly: true, prompt: "Check." });
+    expect(copy("agent", "checker", "gemini").status).toBe(200);
+    expect(lib(p, "gemini").agents.find((a) => a.name === "checker")?.tools).toContain("grep_search");
+    expect(copy("agent", "checker", "codex").status).toBe(409);
+    expect((copy("agent", "runner", "codex").body as { warning: string }).warning).toBe("Without its model and its list of tools: set them there");
+    expect(copy("skill", "pack", "codex").status).toBe(200);
+    expect(read(p, ".agents/skills/pack/scripts/go.sh")).toBe("echo go\n");
+    // Gemini reads .agents/skills: it has it now
+    expect(copy("skill", "pack", "gemini").status).toBe(409);
+    symlinkSync("/etc/hosts", join(p, ".claude/skills/pack/link"));
+    rmSync(join(p, ".agents"), { recursive: true });
+    expect(copy("skill", "pack", "codex").status).toBe(400);
+    expect(existsSync(join(p, ".agents/skills/pack"))).toBe(false);
   });
 });

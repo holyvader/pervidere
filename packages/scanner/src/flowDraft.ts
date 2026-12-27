@@ -1,12 +1,12 @@
 import { AGENT_ENGINES, type AgentEngine, type LoopGraph } from "@pervidere/schema";
-import { BUILTIN_AGENTS } from "./agentLibrary.ts";
+import { agentsFolder, BUILTIN_AGENTS } from "./agentLibrary.ts";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
 import { type LoopsContext, parseLoop } from "./agentLoops.ts";
 import { MODEL_NAME } from "./askOnce.ts";
 
 /*
  * Flows drawn by an assistant (Bart, 2026-12-25). Two ways, one format (`FLOW_FORMAT`): in a conversation
- * the assistant ends its answer with a ```pervidere-flow block (`FLOW_RULE`, in every turn's rules), and
+ * the assistant ends its answer with a ```pervidere-flow block (`flowRule`, in every turn's rules), and
  * the flow editor asks for one with POST /api/agent/flow-draft {path, ask, graph?, …} → {text}, a question
  * outside any conversation. The viewer reads both (lib/flowDraft.ts), and only ever makes an unsaved draft.
  */
@@ -38,9 +38,9 @@ export const FLOW_FORMAT = [
 ].join("\n");
 
 /** Told to the assistant in every conversation (agent.ts). */
-export const FLOW_RULE = [
+export const flowRule = (engine: AgentEngine = "claude") => [
   "Flows: this app runs flows, chains of steps that start by hand, on a schedule or when something happens (a commit, a failed CI, a broken contract). Only when the user asks you to make or change a flow, answer with a sentence or two about it and then exactly one fenced block whose language is " + FLOW_FENCE + " and whose content is the flow. The app draws it and opens it in its flow editor as an unsaved draft: the user looks at it, saves it, and turns it on or runs it. So never write into .claude/loops yourself, and never say that the flow is saved, on or running.",
-  "Before you draw, read package.json for the scripts and .claude/agents and ~/.claude/agents for the roles. To change a flow, read .claude/loops/<name>.json (or ~/.claude/loops/<name>.json) and answer with the whole flow under the same name, keeping the ids and every step the user didn't ask to change.",
+  `Before you draw, read package.json for the scripts and ${agentsFolder(engine)} and ~/${agentsFolder(engine)} for the roles. To change a flow, read .claude/loops/<name>.json (or ~/.claude/loops/<name>.json) and answer with the whole flow under the same name, keeping the ids and every step the user didn't ask to change.`,
   FLOW_FORMAT,
 ].join("\n");
 

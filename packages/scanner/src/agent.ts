@@ -5,17 +5,17 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "no
 import { query as sdkQuery, type CanUseTool, type HookCallback, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AGENT_ENGINES, AGENT_MODES, ENGINE_NAME, type AgentEngine, type AgentEvent, type AgentLimit, type AgentMode, type AgentQuestion, type AgentTokens, type AgentStatus, type AgentTodo, type Snapshot } from "@pervidere/schema";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
-import { builtinFor, ENTRY_NAME } from "./agentLibrary.ts";
+import { builtinFor, ENTRY_NAME, roleFor, skillsNamed } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
 import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
-import { FLOW_RULE } from "./flowDraft.ts";
+import { flowRule } from "./flowDraft.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { codexModels, codexQuery } from "./codexQuery.ts";
-import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, type OtherEngine } from "./engines.ts";
+import { claudeEnv, ENGINE_MODE_RULES, type EngineTurn, findEngine, modeWith, type OtherEngine, roleText } from "./engines.ts";
 import { geminiModels, geminiQuery } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
@@ -29,8 +29,8 @@ export type { AgentEvent, AgentStatus };
  * sidecar and the Vite dev plugin) run this in-process and stream its `AgentEvent`s as NDJSON.
  *
  * - Runs the user's installed `claude` (their login, settings and CLAUDE.md), never a bundled one.
- * - Or another assistant (`engine`: Codex, Gemini; engines.ts), whose turn yields the same messages. Lanes,
- *   subagents and switched-off skills are Claude Code's own, so those need Claude.
+ * - Or another assistant (`engine`: Codex, Gemini; engines.ts), whose turn yields the same messages. Its role
+ *   (`roleFor`), skills and a parallel step's limits are handed over in `EngineTurn`: the SDK's options for them mean nothing there.
  * - `acceptEdits`: file edits inside the project go ahead; anything else that would prompt (Bash, edits
  *   elsewhere, web) becomes a `permission` event that the viewer answers (`answerPermission`).
  * - Every file Claude writes is reported (`file`, from a PostToolUse hook; edits made through Bash from a
@@ -152,6 +152,9 @@ export const MODE_RULES: Record<AgentMode, string> = {
 
 /** The text appended to Claude Code's system prompt for a mode (another assistant's: the same, its modes in its own terms). */
 export const appendPrompt = (mode: AgentMode | undefined, engine: AgentEngine = "claude") => `${APPEND_PROMPT}${engine === "claude" ? ` ${ASK_RULE}` : ""}\n\n${(engine === "claude" ? MODE_RULES : ENGINE_MODE_RULES)[mode ?? "edit"]}`;
+
+/** What only Claude Code understands, left out for another assistant (its role and skills go through `EngineTurn`). */
+const forOthers = (o: Partial<Options>): Partial<Options> => ({ ...o, agent: undefined, agents: undefined, settings: undefined });
 
 /** Runs another assistant as the SDK's `query` (its plan-limits request, which only Claude has, is missing). */
 export const engineQuery = (engine: OtherEngine, turn: EngineTurn) =>
@@ -839,6 +842,13 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     return emit({ type: "done" });
   }
   const dir = turn.cwd;
+  // another assistant's role: found here and handed over (Claude Code finds its own)
+  const role = engine !== "claude" && req.agent ? roleFor(engine, turn.configRoot ?? dir, req.agent) : undefined;
+  if (engine !== "claude" && req.agent && !role) {
+    emit({ type: "error", message: `${ENGINE_NAME[engine]} has no agent named ${req.agent} here: add it in Agents & skills, or pick another` });
+    return emit({ type: "done" });
+  }
+  if (role) req = { ...req, mode: modeWith(req.mode ?? "edit", role), ...(req.model || !role.model ? {} : { model: role.model }) };
   // only Main follows the diagram (isolated threads' changes are seen in their own workspace tab); lanes
   // never do (A1): several at once would each take a baseline and refresh the same snapshot
   if (turn.thread !== "main" || turn.lane) opts = { ...opts, refresh: undefined };
@@ -1101,7 +1111,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${FLOW_RULE}`) + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
@@ -1127,7 +1137,16 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   let answered = false;
   let cost = 0;
   try {
-    const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, { path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm }));
+    const query = opts.query ?? (fake ? fakeQuery : engine === "claude" ? sdkQuery : engineQuery(engine, {
+      path: claude, mode: req.mode ?? "edit", log, askQuestions, askForm,
+      ...(role ? { role } : {}),
+      // (Codex uses a skill it found in the folder it works in; Gemini is given the text)
+      skills: skillsNamed(engine, engine === "codex" ? dir : (turn.configRoot ?? dir), req.prompt, req.skillsOff),
+      skillsOff: req.skillsOff ?? [],
+      // a parallel step's limits: Claude Code has them as hooks
+      ...(turn.scope !== undefined ? { lane: "scope" as const, denied: (file: string) => scopeDenial(dir, turn.scope!, "Edit", { file_path: file }, { configRoot: turn.configRoot }) } : {}),
+      ...(turn.fork ? { lane: "copy" as const, denied: (file: string) => treeDenial(turn.fork!.tree, turn.fork!.guarded, "Edit", { file_path: file }, { cwd: dir }) } : {}),
+    }));
     // attachments: saved where Claude may read them (their own folders only), images and PDFs inline too
     let prompt: Parameters<typeof sdkQuery>[0]["prompt"] = req.prompt;
     if (req.attachments?.length) {
@@ -1136,7 +1155,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       options.additionalDirectories = [...(options.additionalDirectories ?? []), ...saved.map((s) => dirname(s.path))];
       log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline === "image" || (engine === "claude" && s.inline === "document")).length} inline`);
     }
-    const q = query({ prompt, options });
+    const q = query({ prompt, options: engine === "claude" ? options : (forOthers(options) as Options) });
     for await (const m of q) {
       const tasks = backgroundOf(m);
       if (tasks && tasks.join("\n") !== background.join("\n")) emit({ type: "background", tasks: (background = tasks) });
@@ -1218,8 +1237,6 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (typeof b.path !== "string" || !b.path) return { error: "path is required" };
   if (typeof b.prompt !== "string" || !b.prompt.trim()) return { error: "prompt is required" };
   if (b.engine !== undefined && !AGENT_ENGINES.includes(b.engine as AgentEngine)) return { error: `engine must be one of ${AGENT_ENGINES.join(", ")}` };
-  // flows' parallel steps, subagents and skills are Claude Code's: another assistant would run without their limits
-  if (b.engine !== undefined && b.engine !== "claude") for (const k of ["lane", "scope", "fork", "agent", "skillsOff"]) if (b[k] !== undefined) return { error: `${k} works with Claude only` };
   // both end up as `claude` arguments: never one that starts with a dash (an option)
   if (b.resume !== undefined && (typeof b.resume !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(b.resume))) return { error: "resume must be a session id" };
   if (b.model !== undefined && (typeof b.model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(b.model))) return { error: "model must be a model name" };

@@ -139,8 +139,13 @@ export function mainWorkingIn(dir: string): boolean {
   return false;
 }
 
+/** Who the running flow goes with (it keeps its conversation's assistant to the end). */
+const flowEngine = (): AgentEngine | undefined => {
+  const at = useAgent.getState().loopAt;
+  return at && engineOf(threadHooks.get(at.root, at.thread));
+};
 /** Whether an assistant works now, in any thread (a flow between two turns too): it can't be turned off then. */
-export const engineWorking = (e: AgentEngine): boolean => [...turns.keys()].some((k) => (turnEngines.get(k) ?? "claude") === e) || (e === "claude" && !!useAgent.getState().loopAt);
+export const engineWorking = (e: AgentEngine): boolean => [...turns.keys()].some((k) => (turnEngines.get(k) ?? "claude") === e) || e === flowEngine();
 
 /** A turn the server refused before it started: its HTTP status (429: no free slot, 409: busy…). */
 export class TurnRefused extends Error {
@@ -678,8 +683,10 @@ export function pickAssistant(e: AgentEngine) {
   chooseAssistant(e);
   useAgent.setState({ pick: e });
 }
-/** A conversation's session when it's Claude's (a flow goes on in it), else none. */
-export const claudeSession = (c: Pick<Conversation, "engine" | "sessionId">) => (!c.engine || c.engine === "claude" ? c.sessionId : undefined);
+/** A conversation's session when it's this assistant's (a flow goes on in it), else none. */
+export const sessionOf = (c: Pick<Conversation, "engine" | "sessionId">, engine: AgentEngine) => ((c.engine ?? "claude") === engine ? c.sessionId : undefined);
+/** The model picked for an assistant other than Claude. */
+const ownModel = (e: AgentEngine) => useAssistants.getState().model[e] || undefined;
 
 export const MODEL_CHOICES = ["opus", "sonnet", "haiku", "fable"];
 
@@ -688,7 +695,7 @@ export interface SendOverrides {
   resume?: string | null;
   mode?: AgentMode;
   agent?: string;
-  /** Who works (a flow: Claude), else the conversation's assistant. */
+  /** Who works (a flow: whoever it started with), else the conversation's assistant. */
   engine?: AgentEngine;
   /** A loop step's role model (else the composer's / the AI settings'). */
   model?: string;
@@ -1002,17 +1009,16 @@ export const useAgent = create<AgentState>((set, get) => ({
     const refs = alone ? [] : (over.refs ?? (over.target ? [] : get().refs));
     const files = over.files ?? (onScreen && !alone ? get().files : []);
     const mode = modeFor(over.mode ?? get().mode, engine);
-    // agents, skills and effort are Claude Code's own
     const isClaude = engine === "claude";
-    const agent = isClaude ? sendableAgent(over.agent ?? (get().agentName || undefined)) : undefined;
+    const agent = sendableAgent(over.agent ?? (get().agentName || undefined));
     // another assistant can't go on in this one's session: it starts its own
     const before = cur();
     const switched = !!before.sessionId && (before.engine ?? "claude") !== engine;
     const resume = over.resume === null ? undefined : (over.resume ?? (switched ? undefined : before.sessionId));
     // AI settings (user < project < the thread's composer: lib/aiSettings.ts)
     const ai = threadHooks.settings(key.root);
-    const model = isClaude ? (over.model ?? (get().modelChoice || ai.model || undefined)) : useAssistants.getState().model[engine] || undefined;
-    const skillsOff = isClaude ? sendableSkillsOff(get().skillsOff) : [];
+    const model = over.model ?? (isClaude ? get().modelChoice || ai.model || undefined : ownModel(engine));
+    const skillsOff = sendableSkillsOff(get().skillsOff);
     if (onScreen && !alone) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
     apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
@@ -1034,7 +1040,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(key.thread !== "main" ? { thread: key.thread } : {}),
           ...(agent ? { agent } : {}),
           ...(model ? { model } : {}),
-          ...(isClaude && ai.effort ? { effort: ai.effort } : {}),
+          ...(engine !== "gemini" && ai.effort ? { effort: ai.effort } : {}),
           ...(ai.instructions ? { instructions: ai.instructions } : {}),
           ...(skillsOff.length ? { skillsOff } : {}),
           ...(follow && snapshotName ? { snapshot: snapshotName, baseline: cur().baseline?.id } : {}),
@@ -1271,6 +1277,8 @@ export function patchLane(root: string, thread: string, k: string, fn: (l: Lane)
 }
 
 export interface LaneTurn {
+  /** Who works (default Claude). */
+  engine?: AgentEngine;
   block: string;
   lane: string;
   mode: AgentMode;
@@ -1303,7 +1311,9 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
   turns.set(tk, ctl);
   const ai = threadHooks.settings(key.root);
   const agent = sendableAgent(o.agent || undefined);
-  const model = o.model ?? ai.model;
+  const engine = o.engine ?? "claude";
+  const isClaude = engine === "claude";
+  const model = o.model ?? (isClaude ? ai.model : ownModel(engine));
   const skillsOff = sendableSkillsOff(useAgent.getState().skillsOff);
   let outcome: TurnOutcome = { ok: false, stopped: false };
   let lastText: string | undefined;
@@ -1319,13 +1329,14 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
       {
         path: key.root,
         prompt,
-        mode: o.mode,
+        ...(isClaude ? {} : { engine }),
+        mode: modeFor(o.mode, engine),
         lane: o.lane,
         ...(key.thread !== "main" ? { thread: key.thread } : {}),
         ...(o.resume ? { resume: o.resume } : {}),
         ...(agent ? { agent } : {}),
         ...(model ? { model } : {}),
-        ...(ai.effort ? { effort: ai.effort } : {}),
+        ...(engine !== "gemini" && ai.effort ? { effort: ai.effort } : {}),
         ...(ai.instructions ? { instructions: ai.instructions } : {}),
         ...(skillsOff.length ? { skillsOff } : {}),
         ...(o.scope ? { scope: o.scope } : {}),

@@ -33,6 +33,18 @@ export const CODEX_MODE: Record<AgentMode, { approvalPolicy: string; sandbox: st
   bypass: { approvalPolicy: "never", sandbox: "danger-full-access" },
 };
 
+/**
+ * A parallel step's: every edit comes here to be checked, so none goes ahead by the sandbox alone. One that
+ * may write a single path has a sandbox that writes nothing (an edit allowed here still lands); one with its
+ * own copy writes only in there, whatever folders the user's settings add.
+ */
+export function codexMode(mode: AgentMode, lane?: "scope" | "copy"): { approvalPolicy: string; sandbox: string; config?: Record<string, unknown> } {
+  const own = CODEX_MODE[mode];
+  if (!lane || own.sandbox === "read-only") return own;
+  if (lane === "scope") return { approvalPolicy: "untrusted", sandbox: "read-only" };
+  return { approvalPolicy: mode === "auto" || mode === "bypass" ? "on-request" : own.approvalPolicy, sandbox: "workspace-write", config: { "sandbox_workspace_write.writable_roots": [] } };
+}
+
 /** A command as the user would write it: without the shell Codex wraps it in. */
 export function plainCommand(item: Obj): string {
   const actions = Array.isArray(item.commandActions) ? item.commandActions.map((a) => str(obj(a).command)).filter(Boolean) : [];
@@ -82,6 +94,9 @@ const changesOf = (item: Obj): Change[] =>
     return { kind: moved ? "move" : str(obj(c.kind).type), path: str(c.path), diff: str(c.diff), ...(moved ? { moved } : {}) };
   });
 const pathsOf = (changes: Change[]) => changes.flatMap((c) => [c.path, ...(c.moved ? [c.moved] : [])]);
+
+/** Codex's arguments: skills switched off are off for this run only, over the user's own settings. */
+export const codexArgs = (skillsOff: readonly string[] = []) => [...(skillsOff.length ? ["-c", `skills.config=[${skillsOff.map((n) => `{name=${JSON.stringify(n)},enabled=false}`).join(",")}]`] : []), "app-server"];
 
 /** Runs one turn of Codex, yielding the Agent SDK's messages. */
 export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Options, turn: EngineTurn): AsyncGenerator<SDKMessage> {
@@ -210,13 +225,20 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     const id = str(p.approvalId) || itemId || randomUUID();
     if (method === "item/fileChange/requestApproval") {
       if (readOnly || request.aborted) return decide(false);
-      if (mode === "bypass") return decide(true);
+      if (mode === "bypass" && !turn.denied) return decide(true);
       // An answer applies only to the exact revision the reviewer saw.
       while (!request.aborted) {
         const changes = patches.get(itemId) ?? [];
         if (!changes.length || changes.some((c) => !c.path || !c.kind)) return decide(false);
         const paths = pathsOf(changes);
-        if (mode === "edit" && !p.grantRoot && paths.every((f) => inFolder(cwd, f))) return decide(true);
+        // a parallel step's limits: no answer lifts them
+        const why = turn.denied && (p.grantRoot ? "it asks for a whole folder" : paths.map(turn.denied).find(Boolean));
+        if (why) {
+          turn.log(`codex: edit refused: ${why}`);
+          return decide(false);
+        }
+        if (mode === "bypass") return decide(true);
+        if ((mode === "edit" || (mode === "auto" && turn.lane)) && !p.grantRoot && paths.every((f) => inFolder(cwd, f))) return decide(true);
         const label = (f: string) => isAbsolute(f) && inFolder(cwd, f) ? relative(cwd, f) : f;
         const named = changes.map((c) => `${c.kind} ${label(c.path)}${c.moved ? " → " + label(c.moved) : ""}`).join(", ");
         const review = new AbortController();
@@ -281,7 +303,7 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   const rpc = new RpcProcess({
     command: turn.path,
     requestTimeoutMs: RPC_TIMEOUT,
-    args: ["app-server"],
+    args: codexArgs(turn.skillsOff),
     cwd,
     env: await engineEnv(turn.path),
     onNotification,
@@ -302,7 +324,7 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     rpc.notify("initialized");
     const account = await rpc.request("account/read", {});
     if (!account.account && account.requiresOpenaiAuth) throw new Error(CODEX_SIGN_IN);
-    const setup = { cwd, ...CODEX_MODE[mode], approvalsReviewer: "user", developerInstructions: appendedPrompt(o), ...(o.model ? { model: o.model } : {}) };
+    const setup = { cwd, ...codexMode(mode, turn.lane), approvalsReviewer: "user", developerInstructions: appendedPrompt(o), ...(o.model ? { model: o.model } : {}) };
     const started = await (o.resume ? rpc.request("thread/resume", { threadId: o.resume, excludeTurns: true, ...setup }) : rpc.request("thread/start", { ...setup, ...(o.persistSession === false ? { ephemeral: true } : {}) }));
     threadId = str(obj(started.thread).id);
     const digest = createHash("sha256").update(setup.developerInstructions).digest("hex");
@@ -316,8 +338,13 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     if (instructions.size > 256) instructions.delete(instructions.keys().next().value!);
     yield voice.init(threadId, str(started.model));
     const { text, images } = await readPrompt(prompt);
-    const input = [...images.map((i) => ({ type: "image", url: `data:${i.type};base64,${i.data}` })), { type: "text", text, text_elements: [] }];
-    const t = await rpc.request("turn/start", { threadId, input, ...(o.effort ? { effort: o.effort } : {}) });
+    // a skill is named with `$` here, and its file goes along
+    const skills = turn.skills ?? [];
+    const said = skills.reduce((t, s) => t.replace(new RegExp(`(?<=^|\\s)/${s.name}(?=\\s|$)`, "g"), () => `$${s.name}`), text);
+    const input = [...images.map((i) => ({ type: "image", url: `data:${i.type};base64,${i.data}` })), ...skills.map((s) => ({ type: "skill", name: s.name, path: s.file })), { type: "text", text: said, text_elements: [] }];
+    // (its highest is "xhigh")
+    const effort = o.effort === "max" ? "xhigh" : (o.effort ?? turn.role?.effort);
+    const t = await rpc.request("turn/start", { threadId, input, ...(effort ? { effort } : {}) });
     turnId = str(obj(t.turn).id);
     streaming = true;
     activity();

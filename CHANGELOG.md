@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.64
+- New: Agents, skills and flows work with Codex and Gemini as they do with Claude (#206)
+  Agents & skills shows, adds and changes the ones in each assistant's own files, and gives one to another assistant (Add to Codex, Add to Gemini).
+  Pick an agent, name a skill with / or run a flow, its parallel steps included: whoever you chat with does it.
+  A step that may write one file, or works in its own copy, is held to it with every assistant.
+
 ## 0.8.63
 - New: Security (OWASP) and accessibility (WCAG) reviews for your flows (#205)
   Two built-in roles for a flow's step or a conversation: security-reviewer goes through the OWASP Top 10:2025,

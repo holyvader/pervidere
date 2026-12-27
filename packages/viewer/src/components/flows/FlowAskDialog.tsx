@@ -1,6 +1,8 @@
 import { Button, Flex, Modal, Text } from "@pervidere/design-system";
 import type { LoopGraph } from "@pervidere/schema";
 import { useState } from "react";
+import { engineOf } from "../../lib/agent.ts";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { flowId, type FlowPlace, runNow, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
 import { PLACES, startsWords } from "../../lib/flowRunView.ts";
 import { timeWords } from "../../lib/flowSchedule.ts";
@@ -34,6 +36,8 @@ function facts(g: LoopGraph, on: boolean): [string, string][] {
 
 function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope: "project" | "user"; on?: true }) {
   const id = flowId(root, scope, graph.name);
+  // a run has a conversation of its own: it starts with the assistant picked last
+  const ai = nameOf(useAssistants((s) => engineOf({}, s)));
   const [place, pick] = useState<FlowPlace | undefined>(() => useFlowRuns.getState().place[id]);
   const close = () => useFlowRuns.setState({ asking: undefined });
   const go = async () => {
@@ -80,7 +84,7 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
           ))}
         </dl>
         <PlaceChoice value={place} onChange={pick} />
-        <p className="pv-fl__quiet">Claude's edits are accepted without asking.{on ? " It turns off after 3 failed runs in a row, or when its file changes outside the app." : ""}</p>
+        <p className="pv-fl__quiet">{ai}'s edits are accepted without asking.{on ? " It turns off after 3 failed runs in a row, or when its file changes outside the app." : ""}</p>
       </div>
     </Modal>
   );

@@ -37,6 +37,16 @@ test("applySkill replaces the /word and puts the caret after the space", () => {
   expect(applySkill("go /de now", 3, 6, "deploy")).toEqual({ text: "go /deploy now", caret: 11 });
 });
 
+test("ENG-2 with another assistant \"/\" lists its skills and what the app does itself, and nothing of Claude Code's", () => {
+  const skill = { name: "notes", description: "Notes", source: "project", file: "x" } as SkillDef;
+  const all = slashItems({ start: 0, query: "" }, [skill], [], {}, false).map((i) => i.command?.name ?? i.skill!.name);
+  expect(all).toContain("notes");
+  expect(all).toContain("skills");
+  for (const n of ["compact", "context", "init", "model"]) expect(all).not.toContain(n);
+  expect(commandOf("/compact", false)).toBeUndefined();
+  expect(commandOf("/clear", false)?.command.name).toBe("clear");
+});
+
 test("a skill's menu: Use · Show in Agents & skills · Copy · switch", () => {
   expect(labels(skillMenu(sk("review"), () => {}))).toEqual(["Use", "|", "Show in Agents & skills", "|", "Copy name", "|", "Switch off for this project"]);
 });

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fakeFlow, FLOW_FENCE, FLOW_RULE, flowDraftRequest, flowPrompt } from "../src/flowDraft.ts";
+import { fakeFlow, FLOW_FENCE, flowDraftRequest, flowPrompt, flowRule } from "../src/flowDraft.ts";
 
 const empty = { version: 1 as const, name: "nightly", max: 5, layout: "LR" as const, start: "", nodes: [], edges: [] };
 const full = { ...empty, version: 7 as const, start: "a", nodes: [{ id: "a", kind: "agent" as const, label: "A", agent: "", instructions: "x", x: 12345, y: 0 }] };
@@ -44,7 +44,8 @@ test("the prompt has what the project has, never the steps' places", () => {
 });
 
 test("in a conversation it's told to hand the flow over, not to write or start it", () => {
-  expect(FLOW_RULE).toContain(FLOW_FENCE);
-  expect(FLOW_RULE).toContain("never write into .claude/loops");
-  expect(FLOW_RULE).toContain("never say that the flow is saved, on or running");
+  expect(flowRule()).toContain(FLOW_FENCE);
+  expect(flowRule()).toContain("never write into .claude/loops");
+  expect(flowRule()).toContain("never say that the flow is saved, on or running");
+  expect(flowRule("codex")).toContain("~/.codex/agents for the roles");
 });

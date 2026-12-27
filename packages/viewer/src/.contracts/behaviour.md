@@ -30,3 +30,4 @@ IDE-26 the tour runs no script, changes no file and sends no message to an assis
 IDE-27 the keys that open a file, a symbol or a command work while you type to an assistant, and Esc goes back to your message
 IDE-28 the built-in security and accessibility roles only read, name the OWASP and WCAG points they check, and end with a verdict a flow can follow
 IDE-29 a new skill's starting point only fills in the form: it keeps what you typed, and nothing is saved until you save it
+IDE-30 a flow runs to its end with the assistant its conversation has, in that one's sessions and with its own roles

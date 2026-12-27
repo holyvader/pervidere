@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice } from "./engines.ts";
 import { Feed, RpcError, RpcProcess } from "./jsonRpc.ts";
@@ -32,6 +32,29 @@ decision = "deny"
 priority = 999
 denyMessage = "The user chose a read-only mode in Pervidere: answer without changing anything."
 `;
+
+/** Gemini CLI's own tools (its docs' tools reference, 0.74): what a role's list leaves out is refused by name. */
+const GEMINI_TOOLS = ["run_shell_command", "glob", "grep_search", "list_directory", "read_file", "read_many_files", "replace", "write_file", "ask_user", "write_todos", "tracker_create_task", "tracker_update_task", "tracker_get_task", "tracker_list_tasks", "tracker_add_dependency", "tracker_visualize", "list_mcp_resources", "read_mcp_resource", "google_web_search", "web_fetch"];
+const matches = (tool: string, pattern: string) => new RegExp(`^${pattern.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(tool);
+
+/**
+ * The turn's rules for Gemini's policy engine, above the user's own. Skills are used without asking, as
+ * Claude Code and Codex do, but for those switched off; a role with a list of tools has no others.
+ */
+export function geminiPolicy(turn: Pick<EngineTurn, "mode" | "role" | "skillsOff" | "lane">): string {
+  const off = turn.skillsOff ?? [];
+  const tools = turn.role?.tools;
+  const refused = tools ? [...GEMINI_TOOLS.filter((t) => !tools.some((p) => matches(t, p))), ...(tools.some((p) => p === "*" || p.startsWith("mcp_")) ? [] : ["mcp_*"])] : [];
+  const only = `Your role "${turn.role?.name}" doesn't use this tool.`;
+  return [
+    ...(turn.mode === "ask" || turn.mode === "plan" ? [READ_ONLY_POLICY] : []),
+    ...(refused.length ? [`[[rule]]\ntoolName = ${JSON.stringify(refused)}\ndecision = "deny"\npriority = 998\ndenyMessage = ${JSON.stringify(only)}\n`] : []),
+    ...(off.length ? [`[[rule]]\ntoolName = "activate_skill"\nargsPattern = ${JSON.stringify(`"name":"(?:${off.join("|")})"`)}\ndecision = "deny"\npriority = 997\ndenyMessage = "The user switched this skill off in Pervidere."\n`] : []),
+    // a parallel step's edits are always asked about, so its limits hold even where the user always allows edits
+    ...(turn.lane ? [`[[rule]]\ntoolName = ["write_file", "replace"]\ndecision = "ask_user"\npriority = 900\n`] : []),
+    `[[rule]]\ntoolName = "activate_skill"\ndecision = "allow"\npriority = 500\n`,
+  ].join("\n");
+}
 
 const EDITS = new Set(["edit", "delete", "move"]);
 
@@ -144,7 +167,9 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     const files = filesOf(call);
     const isEdit = EDITS.has(str(call.kind));
     let yes: boolean;
-    if (readOnly || !once) yes = false;
+    const why = isEdit && turn.denied ? (files.length ? files.map(turn.denied).find(Boolean) : "it doesn't say which file") : undefined;
+    if (why) turn.log(`gemini: edit refused: ${why}`);
+    if (readOnly || !once || why) yes = false;
     else if (mode === "bypass") yes = true;
     // (Gemini has no sandbox to leave Auto to: it acts as Accept edits)
     else if ((mode === "edit" || mode === "auto") && isEdit && files.length > 0 && files.every((f) => inFolder(cwd, f))) yes = true;
@@ -157,7 +182,7 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
   };
 
   if (signal?.aborted) return;
-  const temp = readOnly ? mkdtempSync(join(tmpdir(), "pv-gemini-")) : undefined;
+  const temp = mkdtempSync(join(tmpdir(), "pv-gemini-"));
   let rpc: RpcProcess | undefined;
   let session = "";
   let force: ReturnType<typeof setTimeout> | undefined;
@@ -168,8 +193,10 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    if (temp) writeFileSync(join(temp, "read-only.toml"), READ_ONLY_POLICY);
-    const args = [...(o.model ? ["--model", o.model] : []), ...(temp ? ["--admin-policy", join(temp, "read-only.toml")] : []), ...(o.additionalDirectories?.length ? ["--include-directories", o.additionalDirectories.join(",")] : [])];
+    writeFileSync(join(temp, "turn.toml"), geminiPolicy(turn));
+    const skills = turn.skills ?? [];
+    const folders = [...(o.additionalDirectories ?? []), ...skills.map((s) => dirname(s.file))];
+    const args = [...(o.model ? ["--model", o.model] : []), "--admin-policy", join(temp, "turn.toml"), ...(folders.length ? ["--include-directories", folders.join(",")] : [])];
     rpc = await open(turn.path, cwd, args, { update, ask, exit: (why) => feed.fail(new Error(`Gemini: ${why}`)), log: (l) => turn.log(`gemini stderr: ${l.slice(0, 500)}`) });
     const at = { cwd, mcpServers: [] };
     const opened = await (o.resume ? rpc.request("session/load", { sessionId: o.resume, ...at }) : rpc.request("session/new", at)).catch((e: unknown) => Promise.reject(signIn(e)));
@@ -177,7 +204,8 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     await rpc.request("session/set_mode", { sessionId: session, modeId: "default" });
     yield voice.init(session, o.model ?? (str(obj(opened.models).currentModelId) || "gemini"));
     const input = await readPrompt(prompt);
-    const about = appendedPrompt(o);
+    // a skill the message names is handed over whole: Gemini has no way to be told to start one
+    const about = [appendedPrompt(o), ...skills.map((s) => `The user asks for the skill "${s.name}" (/${s.name} in their message). Follow it; its other files are in ${dirname(s.file)}:\n<skill name="${s.name}">\n${s.body ?? ""}\n</skill>`)].filter(Boolean).join("\n\n");
     const parts = [...input.images.map((i) => ({ type: "image", mimeType: i.type, data: i.data })), { type: "text", text: about ? `<pervidere>\n${about}\n</pervidere>\n\n${input.text}` : input.text }];
     if (signal?.aborted) return;
     live = true;
@@ -205,7 +233,7 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     clearTimeout(force);
     signal?.removeEventListener("abort", onAbort);
     rpc?.close();
-    if (temp) rmSync(temp, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 

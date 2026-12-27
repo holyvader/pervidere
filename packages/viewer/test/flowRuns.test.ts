@@ -26,7 +26,7 @@ const DAILY: FlowSchedule = { every: "day", at: "09:00" };
 
 const real = { fetch: globalThis.fetch, key: threadHooks.key, send: useAgent.getState().send, load: useLoopFiles.getState().load, on: useAssistants.getState().on, notify: useExplorer.getState().notify };
 const scripts = { load: useScripts.getState().load, info: useScripts.getState().info };
-let sent: { text: string; thread?: string }[];
+let sent: { text: string; thread?: string; engine?: string; model?: string; resume?: string | null }[];
 let said: string[];
 let posts: { url: string; body: Record<string, unknown> }[];
 let kept: boolean;
@@ -67,7 +67,7 @@ beforeEach(() => {
     if (u.startsWith("/api/scripts/log")) return new Response(`${JSON.stringify({ type: "out", seq: 0, text: "said\n" })}\n${JSON.stringify({ type: "exit", run: { status: exit ? "failed" : "exited", exitCode: u.includes("install") ? exit : 0 } })}\n`);
     return new Response("{}", { status: 404 });
   }) as unknown as typeof fetch;
-  useAgent.setState({ running: false, items: [], send: async (text: string, over: { target?: { thread: string } }) => (sent.push({ text, thread: over.target?.thread }), { ...(await turn()), lastText: "done", sessionId: "flow" }) } as never);
+  useAgent.setState({ running: false, items: [], send: async (text: string, over: { target?: { thread: string }; engine?: string; model?: string; resume?: string | null }) => (sent.push({ text, thread: over.target?.thread, ...(over.engine === "claude" ? {} : { engine: over.engine, model: over.model, resume: over.resume }) }), { ...(await turn()), lastText: "done", sessionId: "flow" }) } as never);
 });
 afterEach(() => {
   globalThis.fetch = real.fetch;
@@ -94,6 +94,27 @@ describe("a run by hand", () => {
     expect(threadsWithState(ROOT).map((t) => t.rec.id)).not.toContain(r!.id);
     expect(threadsWithState(ROOT, true).map((t) => t.rec.id)).toContain(r!.id);
     expect(useExplorer.getState().pluginSpace?.view).toBe("flows");
+  });
+  test("IDE-30 with Codex or Gemini in use, its steps, roles and session are that one's; with every assistant off it says so", async () => {
+    const other = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (u: string, o?: { body?: string }) => (String(u).startsWith("/api/agent/library") ? (asked.push(u), Response.json({ agents: [{ name: "planner", description: "", source: "project", model: "gpt-b", prompt: "" }], skills: [] })) : other(u, o as RequestInit))) as unknown as typeof fetch;
+    for (const engine of ["codex", "gemini"] as const) {
+      sent = [];
+      useAssistants.setState({ on: [engine] });
+      const g = chain({ ...agent("a"), agent: "planner" } as LoopNode, agent("b"));
+      expect((await startRun(ROOT, g, "project", "project"))!.state).toBe("passed");
+      expect(sent).toMatchObject([{ engine, model: "gpt-b" }, { engine, resume: null }]);
+      expect(asked.at(-1)).toContain(`engine=${engine}`);
+      // a role only another assistant has
+      const none = await startRun(ROOT, chain({ ...agent("a"), agent: "elsewhere" } as LoopNode), "project", "project");
+      expect(none!.state).not.toBe("passed");
+    }
+    sent = [];
+    useAssistants.setState({ on: [] });
+    const r = await startRun(ROOT, chain(agent("a")), "project", "project");
+    expect(sent).toEqual([]);
+    expect(convOf(ROOT, r!.id)!.items.some((it) => it.kind === "note" && it.text.includes("every one is off"))).toBe(true);
   });
   test("IDE-18 where it works is asked the first time, then kept", async () => {
     const g = chain(agent("a"));
@@ -137,7 +158,7 @@ describe("a run by hand", () => {
     useAgent.setState({ running: true });
     await runNow(ROOT, chain(agent("a")), "project");
     expect(sent).toEqual([]);
-    expect(said.at(-1)).toContain("Claude is working there now");
+    expect(said.at(-1)).toContain("an assistant is working there now");
     useAgent.setState({ running: false });
   });
   test("IDE-19 it stops after its time of work, and that is a failure; waiting for you doesn't count", async () => {

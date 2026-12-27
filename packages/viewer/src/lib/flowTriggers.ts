@@ -97,8 +97,8 @@ const flowsOn = (): Entry[] => {
   return root && of === root ? (loops ?? []).flatMap((l) => ("graph" in l && on[flowId(root!, l.scope, l.name)] && startEvent(l.graph) ? [l] : [])) : [];
 };
 /** The flows that start by themselves in a project, while it is the one open. */
-export const flowsOnIn = (at: string): Entry[] => (at === root && claudeOn() ? flowsOn() : []);
-const claudeOn = () => useAssistants.getState().on.includes("claude");
+export const flowsOnIn = (at: string): Entry[] => (at === root && aiOn() ? flowsOn() : []);
+const aiOn = () => useAssistants.getState().on.length > 0;
 /** Follows the open project and what is on in it. */
 function follow() {
   const now = useExplorer.getState().snapshot?.rootDir;
@@ -108,7 +108,7 @@ function follow() {
     told();
     if (root && Object.keys(useFlowTriggers.getState().on).some((k) => k.startsWith(`${root}\n`))) void useLoopFiles.getState().load(root);
   }
-  const kinds = claudeOn() ? [...new Set(flowsOn().flatMap((l) => startKinds(l.graph)))].filter((k) => k !== "schedule").sort() : [];
+  const kinds = aiOn() ? [...new Set(flowsOn().flatMap((l) => startKinds(l.graph)))].filter((k) => k !== "schedule").sort() : [];
   const key = root && kinds.length ? `${root}\n${kinds.join()}` : "";
   if (key === watched) return;
   watch?.stop();
@@ -131,7 +131,7 @@ function happened(event: FlowEvent) {
 const LATE_MS = 90_000;
 /** The schedules whose time has come since they were last looked at: once, however many times went by. */
 export function lookAtClock(now = new Date()) {
-  if (!root || !claudeOn()) return;
+  if (!root || !aiOn()) return;
   let any = false;
   for (const l of flowsOn()) {
     const id = flowId(root, l.scope, l.name);

@@ -238,7 +238,10 @@ describe("a question why, in a person's words", () => {
   test("IDE-48 the line its words are about, in whichever folder; not the project's general ones", () => {
     expect(only("Why do we let a reserved item go so quickly?")).toEqual(["STO-1"]);
     expect(only("People complain about the newsletters going out weekly at most. What is the reason?")).toEqual(["MAI-1"]);
-    expect(said("Why do we let a reserved item go so quickly?").sent).toMatchObject({ folders: ["", "src/stock"], reasons: 1 });
+    expect(said("Why do we let a reserved item go so quickly?").sent).toMatchObject({ folders: [""], lines: 1, reasons: 1 });
+    // the words may fit another line than the one meant, so it never comes as the answer
+    expect(said("Why do we let a reserved item go so quickly?").text).toContain("the one asked about may be another");
+    expect(said("What about #12?").text).not.toContain("may be another");
   });
   test("IDE-48 a line without a reason says so; nothing that fits says so, in any language", () => {
     const none = said("Why is the stock counted again each night?");

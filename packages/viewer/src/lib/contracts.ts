@@ -1,5 +1,5 @@
 import type { ContractsInfo, ProofResults } from "@pervidere/schema/contracts";
-import { isE2eRunner, type TestScope } from "@pervidere/schema/tests";
+import { isE2eRunner, type TestRunSummary, type TestScope, type TestsInfo } from "@pervidere/schema/tests";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
@@ -7,7 +7,8 @@ import { useAgent } from "./agent.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
 import { type FolderView, folderOfContract, folderViews, type LineView, type TagGroup, tagGroups } from "./contractsView.ts";
 import { readSetting, writeSetting } from "./settings.ts";
-import { getJson, runTests, useTests } from "./tests.ts";
+import { getJson, runTests, useTests, installRunner } from "./tests.ts";
+import { packageOfFile } from "./testsView.ts";
 import { changeListeners } from "./watch.ts";
 
 /*
@@ -74,9 +75,33 @@ export async function loadContracts(): Promise<ContractsInfo | undefined> {
   }
 }
 
-function resultsNow(s: Pick<ReturnType<typeof useTests.getState>, "results" | "fileResults" | "run" | "done">): ProofResults {
+type TestsNow = Pick<ReturnType<typeof useTests.getState>, "results" | "fileResults" | "run" | "done" | "runs" | "info">;
+
+/** Test files that couldn't run, and why: their package isn't ready, or the last run of them ended before it got to them. */
+export function cantRunNow({ info, runs, fileResults }: { info?: TestsInfo; runs: readonly TestRunSummary[]; fileResults: TestsNow["fileResults"] }): NonNullable<ProofResults["cantRun"]> {
+  const out: NonNullable<ProofResults["cantRun"]> = {};
+  for (const f of info?.files ?? []) {
+    const p = packageOfFile(info, f);
+    if (p && p.state !== "ready") out[f.file] = { message: p.why ?? "Its tests can't be run from here", at: 0 };
+  }
+  const seen = new Set<string>();
+  // newest first: only a file's last run says how it is now
+  for (const r of [...runs].sort((a, b) => b.startedAt - a.startedAt)) {
+    if (r.status === "running" || r.status === "stopped") continue;
+    const nothing = r.status === "crashed" || !!r.installHint || (!!r.note && !r.counts.total);
+    const why = r.installHint ? `${r.installHint.why}. Run: ${r.installHint.command}` : (r.note ?? "The test runner stopped before it got to this file");
+    for (const f of r.files) {
+      if (seen.has(f)) continue;
+      seen.add(f);
+      if (nothing && fileResults[f]?.run !== r.id) out[f] = { message: why, at: r.endedAt ?? r.startedAt };
+    }
+  }
+  return out;
+}
+
+function resultsNow(s: TestsNow): ProofResults {
   const running = s.run?.status === "running" ? new Set(s.run.files.filter((f) => !s.done[f])) : undefined;
-  return { results: s.results, fileResults: s.fileResults, ...(running ? { running } : {}) };
+  return { results: s.results, fileResults: s.fileResults, cantRun: cantRunNow(s), ...(running ? { running } : {}) };
 }
 /** The folders with their lines' states now. */
 export function contractViews(): FolderView[] {
@@ -89,7 +114,9 @@ export function useContractViews(): FolderView[] {
   const fileResults = useTests((s) => s.fileResults);
   const run = useTests((s) => s.run);
   const done = useTests((s) => s.done);
-  return useMemo(() => (info ? folderViews(info, resultsNow({ results, fileResults, run, done })) : []), [info, results, fileResults, run, done]);
+  const runs = useTests((s) => s.runs);
+  const tests = useTests((s) => s.info);
+  return useMemo(() => (info ? folderViews(info, resultsNow({ results, fileResults, run, done, runs, info: tests })) : []), [info, results, fileResults, run, done, runs, tests]);
 }
 
 // ── the view ────────────────────────────────────────────────────────────────────────────────────
@@ -188,7 +215,12 @@ async function runScopes(scopes: readonly TestScope[]) {
 /** Runs the tests linked to some lines. */
 export function runLines(lines: readonly LineView[]) {
   const scopes = scopesFor(lines, false);
-  if (!scopes.length) return void useExplorer.getState().notify("These tests can't be run from here: see Tests for the reason");
+  if (!scopes.length) {
+    const { info } = useTests.getState();
+    const file = info?.files.find((f) => lines.some((l) => l.line.tests.some((t) => t.file === f.file)));
+    const p = file && packageOfFile(info, file);
+    return void useExplorer.getState().notify(p?.why ?? "These tests can't be run from here: see Tests for the reason", p?.state === "notInstalled" ? { label: "Install packages", run: installRunner } : undefined);
+  }
   return runScopes(scopes);
 }
 

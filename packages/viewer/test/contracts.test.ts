@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
-import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
+import { type TestResult, type TestRunSummary, type TestsInfo, testId } from "@pervidere/schema/tests";
 import { useContractsDraft } from "../src/lib/contractsDraft.ts";
-import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, fileContractsMenu, folderMenu, contractMenu, lineInCodeMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, fileContractsMenu, folderMenu, contractMenu, lineInCodeMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu, cantRunMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
-import { contractViews, listBy, pickFolder, pickTag, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
-import { allTags, askTagsText, askText, askWhyText, breaksIn, countLine, evidence, explain, fileContracts, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals } from "../src/lib/contractsView.ts";
+import { contractViews, listBy, pickFolder, pickTag, scopesFor, showBroken, useContracts, cantRunNow } from "../src/lib/contracts.ts";
+import { allTags, askTagsText, askText, askWhyText, breaksIn, countLine, evidence, explain, fileContracts, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals, cantRun } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -51,7 +51,7 @@ afterEach(() => {
   useExplorer.getState().leavePluginSpace(false);
   useExplorer.setState({ snapshot: was.snapshot });
   useContracts.setState({ root: undefined, info: undefined });
-  useTests.setState({ results: {}, fileResults: {}, info: undefined, run: undefined });
+  useTests.setState({ results: {}, fileResults: {}, info: undefined, run: undefined, runs: [] });
 });
 
 describe("the view", () => {
@@ -83,6 +83,58 @@ describe("the view", () => {
     expect(askText(two!)).toBe(["This is broken. Please fix the code, not the contract or its test.", "PAY-2 PAY-2 text", "When twice", "Then once", `Test ${T} fails: 2 charges`, "Contract: src/pay/.contracts/c.md, line 3"].join("\n"));
     expect(askText(three!)).toStartWith("Please write a test for this. Start the test's name with PAY-3.");
     expect(askText(rule!)).toContain("src/ui/a.ts:2 imports src/pay/ledger.ts");
+  });
+});
+
+describe("IDE-52 a linked test that couldn't run says why", () => {
+  const run = (over: Partial<TestRunSummary>): TestRunSummary => ({ id: "r1", root: "/p", package: "", runner: "bun", mode: "run", label: "x", status: "crashed", counts: { passed: 0, failed: 0, skipped: 0, todo: 0, total: 0 }, files: [T], startedAt: 3000, endedAt: 3100, exitCode: 1, command: "", ...over });
+  const lines = (...rs: TestResult[]) => {
+    useTests.setState({ ...results(...rs) });
+    return contractViews()[1]!.files[0]!.lines;
+  };
+
+  test("the runner didn't start: Not run with the reason, also over an older pass; an older failure stays", () => {
+    useTests.setState({ runs: [run({ note: "Error: Cannot find module 'vite'" })] });
+    const [one, two] = lines(res("PAY-1 a", "passed"), res("PAY-2 b", "failed"));
+    expect([one!.state, two!.state]).toEqual(["notrun", "broken"]);
+    expect(evidence(one!)).toBe("1 test couldn't run");
+    expect(explain(one!)).toContain("couldn't run");
+    expect(cantRun([one!, two!])).toEqual([{ message: "Error: Cannot find module 'vite'", title: "Error: Cannot find module 'vite'", tests: 1, install: true }]);
+    // a result that came later counts again
+    expect(lines(res("PAY-1 a", "passed", 4000))[0]!.state).toBe("tested");
+  });
+
+  test("a package that isn't installed says so before any run", () => {
+    const why = "vitest isn't installed here. Run install.";
+    useTests.setState((s) => ({ runs: [], info: { ...s.info!, packages: [{ ...pkg, state: "notInstalled" as const, why }] } }));
+    const all = lines();
+    expect(cantRun(all)).toEqual([{ message: why, title: why, tests: 2, install: true }]);
+    expect(all[0]!.state).toBe("notrun");
+  });
+
+  test("a test file that didn't load: its error, once for every file with the same one", () => {
+    useTests.setState({ runs: [] });
+    const at = (file: string) => ({ file, status: "failed" as const, run: "r9", at: 5000, errors: [{ message: `error: Cannot find package 'react' from '/p/${file}'`, frames: [] }] });
+    useTests.setState({ results: {}, fileResults: { [T]: at(T), "b.test.ts": at("b.test.ts") } });
+    const own = contractViews()[1]!.files[0]!.lines;
+    const other = folderViews({ ...info, folders: [folder("b", [line("B-1", { tests: [linked("B-1 x", "b.test.ts")] })])] }, { results: {}, fileResults: useTests.getState().fileResults })[0]!.files[0]!.lines;
+    expect(evidence(own[0]!)).toBe("1 test couldn't run");
+    expect(explain(own[0]!)).toContain("before the test could run");
+    expect(cantRun([...own, ...other])).toMatchObject([{ title: "error: Cannot find package 'react'", tests: 3, install: true }]);
+  });
+
+  test("only a file's last run counts, and one stopped by you says nothing", () => {
+    const of = (...runs: TestRunSummary[]) => cantRunNow({ runs, fileResults: {} });
+    expect(of(run({ note: "boom" }), run({ id: "r2", startedAt: 5000, status: "passed", counts: { passed: 1, failed: 0, skipped: 0, todo: 0, total: 1 } }))).toEqual({});
+    expect(of(run({ status: "stopped" }))).toEqual({});
+    expect(of(run({ status: "passed", note: "No test matched: refresh the tests" }))).toEqual({ [T]: { message: "No test matched: refresh the tests", at: 3100 } });
+    expect(of(run({ status: "failed", installHint: { why: "Browsers aren't installed for chromium", command: "npx playwright install chromium" } }))[T]!.message).toContain("npx playwright install chromium");
+  });
+
+  test("its menu", () => {
+    const r = { message: "m", title: "m", tests: 1, install: true };
+    expect(labels(cantRunMenu(r))).toEqual(["Show output", "|", "Install packages", "|", "Copy the message", "|", "Ask Claude to fix"]);
+    expect(labels(cantRunMenu({ ...r, install: false }))).not.toContain("Install packages");
   });
 });
 

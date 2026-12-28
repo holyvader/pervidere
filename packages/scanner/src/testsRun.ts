@@ -7,7 +7,7 @@ import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode,
 import { type PathTitle, pathMatches, testId } from "@pervidere/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
 import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit, userPath, which } from "./scripts.ts";
-import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases, PLAYWRIGHT_REPORTER_SOURCE, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
+import { bunFileErrors, nodeFileErrors, parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases, PLAYWRIGHT_REPORTER_SOURCE, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
 import { templateRe } from "./testsDiscover.ts";
 
 /*
@@ -238,6 +238,10 @@ export interface EndingInput {
 export function stderrLine(text: string): string | undefined {
   return text.split("\n").map((l) => l.replace(/[\u2500-\u257F]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean).at(-1);
 }
+/** The line of a crash's output that says what went wrong: the last error in it, else its last line. */
+export function crashLine(text: string): string | undefined {
+  return stderrLine(text.split("\n").filter((l) => /^\s*(?:error|[\w$.]*Error)\b.*:\s*\S/.test(l)).join("\n")) ?? stderrLine(text);
+}
 /** How a run ended, by the rules of A11, in order. */
 export function endingOf(i: EndingInput): { status: TestRunSummary["status"]; note?: string } {
   if (i.stopped) return { status: "stopped" };
@@ -398,6 +402,7 @@ const shared: Shared = ((globalThis as { __pvTestRuns?: Shared }).__pvTestRuns ?
 shared.starting ??= new Set();
 const OUT_LIMIT = 1_000_000;
 const KEEP_FINISHED = 5;
+const STDERR_KEEP = 1_000_000;
 
 const rel = (root: string, abs: string) => relative(root, abs).split("\\").join("/");
 const emptyCounts = (): TestCounts => ({ passed: 0, failed: 0, skipped: 0, todo: 0, total: 0 });
@@ -590,7 +595,8 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     else endFile(e.file, e.failed);
   });
 
-  let lastStderr = "";
+  /** The end of what the runner said on stderr. */
+  let stderr = "";
   let provider: string | undefined;
   let bunNone = false;
   const scan =
@@ -631,10 +637,7 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
     noteMissingBrowsers(text);
     // bun's own line only (N17), not a test's printout mentioning it
     if (i.pkg.runner === "bun" && /^\s*(?:error: .*matched 0 tests\b|No tests found!?\s*$)/im.test(text)) bunNone = true;
-    if (stream === "stderr") {
-      const last = stderrLine(text);
-      if (last) lastStderr = last;
-    }
+    if (stream === "stderr") stderr = (stderr + text).slice(-STDERR_KEEP);
     emit(run, { type: "out", seq: next(), text, stream });
   };
 
@@ -653,8 +656,12 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
       if (!existsSync(file)) resultFileMissing = true;
       else {
         try {
-          const parsed = parseNodeJunit(readFileSync(file, "utf8"), i.root, i.pkg.abs);
-          const placed = placeNodeCases(parsed, i.files, i.titlesByFile ?? new Map());
+          const parsed = nodeFileErrors(parseNodeJunit(readFileSync(file, "utf8"), i.root, i.pkg.abs), i.files, i.root, i.pkg.abs);
+          for (const f of parsed.files) {
+            startFile(f.file);
+            endFile(f.file, f);
+          }
+          const placed = placeNodeCases(parsed.cases, i.files, i.titlesByFile ?? new Map());
           for (const [f, list] of placed.byFile) {
             const abs = join(i.root, f);
             startFile(abs);
@@ -687,9 +694,19 @@ async function setUpRun(i: StartInput): Promise<TestRunSummary | { error: string
         }
       }
     }
+    if (i.pkg.runner === "bun") {
+      const failed = bunFileErrors(stderr, i.root, i.pkg.abs).filter((f) => run.guard.files.has(rel(i.root, f.file)));
+      for (const f of failed) {
+        startFile(f.file);
+        endFile(f.file, f);
+      }
+      // bun writes no junit when nothing it ran had a test: that's not a crash once the files say why
+      if (failed.length) resultFileMissing = false;
+    }
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
+    const lastStderr = crashLine(stderr);
     const filesWithoutResult = i.files.filter((f) => !run.seenFiles.has(f) && !fileCases.has(f)).length;
-    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, lastStderr, browserMissing: !!summary.installHint });
+    const ending = spawnError ? { status: "crashed" as const, note: spawnError } : run.overflow ? { status: "crashed" as const, note: "Too much output from the reporter" } : endingOf({ stopped: !!run.stopping, provider, exitCode: code, runner: i.pkg.runner, results: run.stored, filesWithoutResult, resultFileMissing, bunMatchedNone: bunNone, anyFailed: run.anyFailed, ...(lastStderr ? { lastStderr } : {}), browserMissing: !!summary.installHint });
     const finish = (extraNote?: string) => {
       summary.status = ending.status;
       if (ending.status === "passed" || ending.status === "failed") {

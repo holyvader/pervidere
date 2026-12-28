@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.88
+- Fixed: Contracts show the error when a test can't run (#223)
+  A missing package or a runner that doesn't start is named over the list and beside the line, with Install packages and Show output.
+  Bun's own errors for a test file that doesn't load now show in Tests too.
+- Fixed: Fold arrows of the code editor no longer show through Contracts, Tests, Flows and Git (#223)
+
 ## 0.8.87
 - Fixed: The address suggestions in the Live preview are no longer hidden behind the route bar (#221)
   Pages, recent addresses and dev servers show in full over the page, also in a narrow panel.

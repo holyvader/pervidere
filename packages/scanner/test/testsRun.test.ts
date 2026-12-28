@@ -3,8 +3,8 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testId } from "@pervidere/schema/tests";
-import { buildArgv, childEnv, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, staleResults, stderrLine, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
-import { parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases } from "../src/testsReporters.ts";
+import { buildArgv, childEnv, crashLine, debugEnv, endingOf, type EndingInput, inScope, missingBrowsers, MISSING_PROVIDER, namePattern, nodeNamePattern, nodeScriptArgs, PATTERN_MAX, playwrightGrep, staleResults, stderrLine, sweepOld, tailer, titlePattern } from "../src/testsRun.ts";
+import { bunFileErrors, nodeFileErrors, parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases } from "../src/testsReporters.ts";
 import { inspectorScan, INSPECTOR_ENDING } from "../src/scripts.ts";
 
 /* F3 / F7: the run engine's pure parts and the result parsers (recorded real runner output). */
@@ -118,6 +118,28 @@ describe("how a run ends (A11, AC13)", () => {
     expect(stderrLine("║     npx playwright install chromium     ║\n╚══════════╝\n")).toBe("npx playwright install chromium");
     expect(stderrLine("out of memory\n")).toBe("out of memory");
     expect(stderrLine("╔══╗\n")).toBeUndefined();
+  });
+  test("a crash note is the last error said, not the lines printed after it", () => {
+    expect(crashLine("node:internal/modules/cjs/loader:1386\n  throw err;\n\nError: Cannot find module 'vite'\n    at Module._load (node:internal:1:2)\n\nNode.js v22.1.0\n")).toBe("Error: Cannot find module 'vite'");
+    expect(crashLine("fake runner: out of memory\n")).toBe("fake runner: out of memory");
+    expect(crashLine("\n")).toBeUndefined();
+  });
+  test("bun: a file that didn't load fails with its error (its junit leaves it out)", () => {
+    const dash = "-------------------------------";
+    const text = `\nsrc/a.test.ts:\n\n# Unhandled error between tests\n${dash}\nerror: Cannot find package 'react' from '/p/app/src/a.test.ts'\n${dash}\n\n\nsrc/b.test.ts:\n(pass) fine [0.1ms]\n\nsrc/c.test.ts:\n\n# Unhandled error between tests\n${dash}\n1 | throw new TypeError("no: way");\n          ^\nTypeError: no: way\n      at /p/app/src/c.test.ts:1:7\n${dash}\n\n 1 pass\n 2 fail\nRan 3 tests across 3 files. [9.00ms]\n`;
+    const files = bunFileErrors(text, "/p", "/p/app");
+    expect(files.map((f) => [f.file, f.status, f.errors.map((e) => e.message)])).toEqual([
+      ["/p/app/src/a.test.ts", "failed", ["error: Cannot find package 'react' from '/p/app/src/a.test.ts'"]],
+      ["/p/app/src/c.test.ts", "failed", ["TypeError: no: way"]],
+    ]);
+    expect(files[1]!.errors[0]!.frames).toMatchObject([{ file: "app/src/c.test.ts", line: 1, own: true }]);
+    expect(bunFileErrors("src/a.test.ts:\n(fail) x\n", "/p", "/p")).toEqual([]);
+  });
+  test("node --test: a file that didn't load isn't taken for a test", () => {
+    const c = (title: string) => ({ file: "", titles: [title], status: "failed" as const, errors: [] });
+    const r = nodeFileErrors([c("src/a.test.mjs"), c("a real test")], ["app/src/a.test.mjs"], "/p", "/p/app");
+    expect(r.cases.map((x) => x.titles)).toEqual([["a real test"]]);
+    expect(r.files.map((x) => [x.file, x.status])).toEqual([["/p/app/src/a.test.mjs", "failed"]]);
   });
   test("stale results: older ones of a file this run ran whole and reported on (tester issue 5)", () => {
     const r = (file: string, t: string, run: string) => ({ id: `${file}::${t}`, file, titles: [t], status: "passed" as const, run, at: 0 });

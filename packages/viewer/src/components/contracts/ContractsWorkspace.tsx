@@ -15,6 +15,7 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { openInCode } from "../tests/testsMenu.tsx";
 import { areaMenu, canAskWhy, canRecord, contractMenu, folderMenu, lineMenu, newContract, noteMenu, openLine, problemMenu, tagLine, tagMenu, testMenu, violationMenu } from "./contractsMenu.tsx";
 import { useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
+import { CantRunNote } from "./CantRunNote.tsx";
 import { ContractsDraft } from "./ContractsDraft.tsx";
 import { LineTickets } from "./LineTickets.tsx";
 import { StateBadge } from "./StateBadge.tsx";
@@ -138,6 +139,7 @@ function SavedContracts() {
             onValueChange={(x) => linesBy(x as typeof by)}
           />
         )}
+        <CantRunNote lines={v.files.flatMap((f) => f.lines)} />
         <div role="listbox" aria-label="Contract lines" onKeyDown={onRowsKey}>
           {v.files.map(({ file, lines }) => (
             <section key={file.file} className="pv-ct__file">
@@ -222,6 +224,7 @@ function TagPage({ g, file, picked }: { g: TagGroup; file?: string; picked?: Lin
           Show all {g.contracts.length} contracts
         </button>
       )}
+      <CantRunNote lines={tested} />
       <div role="listbox" aria-label="Contract lines" onKeyDown={onRowsKey}>
         {contracts.map((c) => (
           <section key={c.file.file} className="pv-ct__file">
@@ -409,13 +412,13 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
       {proof.tests.length > 0 && (
         <Block title={proof.tests.length === 1 ? "Its test" : "Its tests"}>
           {proof.tests.map((t) => (
-            <button key={t.test.id} type="button" className="pv-ct__place" data-tone={t.state === "failed" ? "broken" : undefined} data-menu="" onClick={() => openInCode(t.test.file, t.failedLine ?? t.test.line)} onContextMenu={(e) => openMenu(e, () => testMenu(t))}>
+            <button key={t.test.id} type="button" className="pv-ct__place" data-tone={t.state === "failed" || t.didntRun ? "broken" : undefined} data-menu="" onClick={() => openInCode(t.test.file, t.failedLine ?? t.test.line)} onContextMenu={(e) => openMenu(e, () => testMenu(t))}>
               {t.test.titles.at(-1)}
               <span className="pv-ct__quiet">
                 {t.test.file.split("/").pop()}
-                {(t.failedLine ?? t.test.line) ? `:${t.failedLine ?? t.test.line}` : ""} · {t.old ? "failed before the last change" : TEST_WORD[t.state]}
+                {(t.failedLine ?? t.test.line) ? `:${t.failedLine ?? t.test.line}` : ""} · {t.didntRun ? "couldn't run" : t.old ? "failed before the last change" : TEST_WORD[t.state]}
               </span>
-              {t.state === "failed" && t.message && <pre>{t.message}</pre>}
+              {(t.state === "failed" || t.didntRun) && t.message && <pre>{t.message}</pre>}
             </button>
           ))}
         </Block>

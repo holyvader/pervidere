@@ -5,6 +5,7 @@ import { listBy, runLines, showContracts, showLine, useContractViews } from "../
 import { countLine, evidence, type FileContracts as Lines, fileContracts, folderName, headline, type LineView } from "../../lib/contractsView.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useTests } from "../../lib/tests.ts";
+import { CantRunNote } from "./CantRunNote.tsx";
 import { fileContractsMenu, lineInCodeMenu } from "./contractsMenu.tsx";
 import { StateBadge } from "./StateBadge.tsx";
 import "./contracts.css";
@@ -41,6 +42,7 @@ function FileLines({ of, file, close }: { of: Lines; file: string; close: () => 
   return (
     <div className="pv-ct-file__pop" onContextMenu={(e) => openMenu(e, () => fileContractsMenu(of, file), "Contracts")}>
       <div className="pv-ct-file__list">
+        <CantRunNote lines={tested} />
         {of.about.length > 0 && <Group title="About this file" lines={of.about} close={close} />}
         {of.rules.length > 0 && <Group title={of.about.length ? "Other rules that hold here" : "Rules that hold here"} lines={of.rules} close={close} />}
       </div>

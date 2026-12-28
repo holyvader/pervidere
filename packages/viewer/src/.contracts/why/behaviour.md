@@ -42,3 +42,6 @@ Bart (2026-12-28): he doesn't want duplicated views. The items stay in the menu 
 
 ## IDE-60 folded code says how many lines it hides and keeps its arrow in sight; the arrow of an open block shows with the pointer over the gutter
 Bart (2026-12-28): the arrows typed as text looked poor, so they are the app's chevron icon. From four drawings he picked the chevron on a small tile with the logo's cut corners, tinted where code is folded so it is easy to find. The number of lines replaced a bare "…"
+
+## IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
+Bart (2026-12-28): long paths ran out of the bubble or broke over two lines. He asked for "/.../" in the middle to make them fit, with the full path in the tooltip. The path you are asked to allow is never shortened: there you must see all of it

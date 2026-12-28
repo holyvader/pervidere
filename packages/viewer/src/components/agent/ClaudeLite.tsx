@@ -108,7 +108,7 @@ function Lite() {
       // Esc puts it to rest (the skills list takes its own first)
       onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), (document.activeElement as HTMLElement | null)?.blur())}
     >
-      <Box className="pv-lite__log" onPointerDownCapture={press} role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
+      <Box className="pv-lite__log" data-path-room="" onPointerDownCapture={press} role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
         {next.bubbles.map((b) =>
           items[b.index] ? (
             <Row key={b.key} leaving={b.leaving}>

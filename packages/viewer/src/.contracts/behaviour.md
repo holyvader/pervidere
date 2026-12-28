@@ -117,3 +117,5 @@ IDE-59 code opens in the Code view only: Show code and Show file code do what Sh
   tags: editor
 IDE-60 folded code says how many lines it hides and keeps its arrow in sight; the arrow of an open block shows with the pointer over the gutter
   tags: editor
+IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
+  tags: assistants

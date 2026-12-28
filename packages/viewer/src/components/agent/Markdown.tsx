@@ -7,6 +7,7 @@ import { FLOW_FENCE } from "../../lib/flowDraft.ts";
 import { type Block, parseBlocks } from "../../lib/markdown.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
+import { FitPath } from "./FitPath.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { Mention } from "./Mention.tsx";
 import { TicketCode, TicketLink, TicketText } from "./TicketLink.tsx";
@@ -50,15 +51,17 @@ function linked(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
 
 /** Plain text with the file paths and the ticket numbers it names as links. */
 function prose(text: string, linkOf?: LinkOf): ReactNode[] {
-  if (!linkOf) return [<TicketText key="0" text={text} />];
   return text.split(PATH).map((part, i) => {
-    const id = i % 2 ? linkOf(part) : undefined;
+    if (!(i % 2)) return <TicketText key={i} text={part} />;
+    const id = linkOf?.(part);
     return id ? (
-      <Mention key={i} id={id}>
-        {part}
+      <Mention key={i} id={id} path={part}>
+        <FitPath path={part} plain />
       </Mention>
     ) : (
-      <TicketText key={i} text={part} />
+      <FitPath key={i} path={part}>
+        <TicketText text={part} />
+      </FitPath>
     );
   });
 }
@@ -75,18 +78,19 @@ const LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)$/;
 function inline(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      const said = part.slice(1, -1);
+      const id = linkOf?.(said);
       const code = (
         <chakra.code key={i} fontFamily="mono" fontSize="0.92em" bg="bg.muted" px="1" py="0.5" rounded="l1">
-          {part.slice(1, -1)}
+          <FitPath path={said} plain={!!id} />
         </chakra.code>
       );
-      const id = linkOf?.(part.slice(1, -1));
       return id ? (
-        <Mention key={i} id={id}>
+        <Mention key={i} id={id} path={said}>
           {code}
         </Mention>
       ) : (
-        <TicketCode key={i} text={part.slice(1, -1)}>
+        <TicketCode key={i} text={said}>
           {code}
         </TicketCode>
       );

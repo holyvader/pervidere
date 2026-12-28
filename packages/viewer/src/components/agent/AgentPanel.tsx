@@ -44,6 +44,7 @@ import { copyText, groups } from "../menus/menuParts.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
+import { FitPath } from "./FitPath.tsx";
 import { SlashList } from "./SlashList.tsx";
 import { applySkill, slashQuery } from "../../lib/slashSkills.ts";
 import { commandOf, goesAlone, runsAtOnce, slashItems, slashName, type SlashItem } from "../../lib/slashCommands.ts";
@@ -62,7 +63,13 @@ function useLinkOf(): LinkOf | undefined {
 /** A path, as a link when the diagram has its element. */
 function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
   const id = linkOf?.(path);
-  return id ? <Mention id={id}>{path}</Mention> : <>{path}</>;
+  return id ? (
+    <Mention id={id} path={path}>
+      <FitPath path={path} plain />
+    </Mention>
+  ) : (
+    <FitPath path={path} />
+  );
 }
 
 /*
@@ -380,7 +387,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       }}
     >
       {/* a column in the middle of a wide panel, so lines stay readable */}
-      <Flex ref={list} direction="column" maxW="760px" mx="auto">
+      <Flex ref={list} direction="column" maxW="760px" mx="auto" data-path-room="">
         {!items.length && !readOnly && (
           <Flex direction="column" gap="2" color="fg.muted">
             <Text color="fg" fontWeight="medium">

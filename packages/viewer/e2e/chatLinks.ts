@@ -1,6 +1,7 @@
 /**
  * PR 3 of Bart's feedback (2026-12-21), end to end against the fake agent (PERVIDERE_FAKE_AGENT=1):
  *  AI1  a file a Bash command changed is in Claude's changed-files list (git since the baseline);
+ *  IDE-61  a long path is cut in its middle to fit its line, whole in its tooltip and when copied;
  *  AI5  links in Claude's replies: a bare URL is a link (trailing punctuation left out), the project's own
  *       pull request link opens in the Compare dialog, the right-click menus (web link and request link).
  * Its own copy of packages/fixtures/next-app (git repo with a GitHub origin, never fetched), scanned, and a
@@ -129,6 +130,31 @@ try {
   check(readFileSync(join(proj, "docs/notes.md"), "utf8") === "made by a command\n", "AI1 …the fake Bash command really wrote docs/notes.md");
   check(await log().getByRole("button", { name: /docs\/notes\.md$/ }).first().isVisible().catch(() => false), "AI1 the conversation says which file changed outside the edit tools");
   await shot("ai1-changed-files");
+
+  // ── IDE-61: long paths ─────────────────────────────────────────────────────────────────────────
+  const long = "packages/core/offers/src/containers/ProductDetails/containers/shared/requests/ProductCustomerRequest.tsx:60";
+  const deep = "packages/core/offers/src/containers/ProductDetails/containers/shared/requests/deep.ts";
+  await send(`[[shput ${deep} export {}]] [[say The logic is in \`${long}\` (legacy), ${long} and \`components/Header.tsx\`.]]`);
+  const paths = log().locator("[data-path-cut]", { hasText: "ProductCustomerRequest" });
+  const bubble = log().locator(".pv-ai-bubble", { hasText: "(legacy)" }).last();
+  check(await until(async () => (await paths.count()) === 2), `IDE-61 a long path is cut, as code and in prose (${await paths.count()})`);
+  const fitted = async () => (await paths.evaluateAll((els) => els.map((el) => ({ lines: new Set([...el.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.bottom / 8))).size, right: el.getBoundingClientRect().right, room: el.closest(".pv-ai-bubble")!.getBoundingClientRect().right, gone: el.querySelector(".pv-path__gone")!.textContent!.length }))));
+  const narrow = await fitted();
+  check(narrow.every((p) => p.lines === 1 && p.right <= p.room), `IDE-61 …on one line inside its bubble (${JSON.stringify(narrow)})`);
+  check((await paths.first().getAttribute("title")) === long, "IDE-61 …with the whole path as its tooltip");
+  check((await bubble.locator("button", { hasText: "Header.tsx" }).getAttribute("title")) === "components/Header.tsx\nShow on the diagram", "IDE-61 a linked path's tooltip has the path and what a click does");
+  const copied = await bubble.evaluate((el) => (getSelection()!.selectAllChildren(el), getSelection()!.toString()));
+  check(copied.split(long).length === 3 && !copied.includes("..."), `IDE-61 copying the text gives the whole path (${copied})`);
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  const dir = log().locator('.pv-ai-file[aria-label$="deep.ts"]').first();
+  check((await dir.locator("[data-path-cut]").count()) === 1, "IDE-61 the changed file's folder is cut in its middle too");
+  await shot("ide61-long-paths");
+  // a wider conversation brings folders back, and its first width takes them again
+  const widen = (w: string) => page.evaluate((w) => { (document.querySelector("[data-ai-log]") as HTMLElement).style.width = w; }, w);
+  await widen("620px");
+  check(await until(async () => { const now = await fitted(); return now.length === 2 && now.every((p, i) => p.gone < narrow[i]!.gone && p.lines === 1 && p.right <= p.room); }), `IDE-61 a wider conversation brings folders back (${JSON.stringify(await fitted())})`);
+  await widen("");
+  check(await until(async () => JSON.stringify((await fitted()).map((p) => p.gone)) === JSON.stringify(narrow.map((p) => p.gone))), "IDE-61 …and its first width leaves them out again");
 
   // ── AI5: links ─────────────────────────────────────────────────────────────────────────────────
   await send("[[say See https://example.com/docs/page. and the PR https://github.com/acme/shop/pull/12, or (https://github.com/other/repo/pull/3).]]");

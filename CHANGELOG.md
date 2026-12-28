@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.81
-- New: Tag contracts and group them by topic, whatever folder they are in
+- New: Tag contracts and group them by topic, whatever folder they are in (#)
   Switch the Contracts list from Folders to Tags; a tag shows its contracts and lines from the whole project.
   A contract or a single line gets tags from its right-click menu, or from “tags: payments, refunds” in the file.
   A folder's lines group by tag too, the search finds tags, and the assistant can tag a whole project for you.

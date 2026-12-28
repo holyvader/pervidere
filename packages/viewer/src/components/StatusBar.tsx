@@ -18,6 +18,8 @@ import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { IntroStatusItem } from "./intro/IntroCard.tsx";
+import { ServerDownStatusItem } from "./ServerDown.tsx";
+import { countNodes } from "../graph/packages.ts";
 import { ScanStatus } from "./ScanStatus.tsx";
 import { PreviewOutStatusItem } from "./views/PreviewOutStatusItem.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
@@ -76,6 +78,7 @@ export function StatusBar() {
       <FlowsStatusItem />
       <PreviewOutStatusItem />
       <CoverageStatusItem />
+      <ServerDownStatusItem />
       <ProblemsChip />
       <WarningsChip />
       <SyncChip />
@@ -151,7 +154,7 @@ export function StatusKeys({ title, shortcuts, note, area }: { /** The part of t
 /** The open project, at the bar's right end (while it is read, ScanStatus has the place): what was read (files, elements) and whether types are in. */
 function ProjectStats() {
   const stats = useExplorer((s) => s.snapshot?.stats);
-  const elements = useExplorer((s) => (s.snapshot ? Object.keys(s.snapshot.nodes).length : 0));
+  const elements = useExplorer((s) => countNodes(s.snapshot?.nodes));
   if (!stats) return null;
   return (
     <>

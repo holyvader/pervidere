@@ -171,14 +171,14 @@ await dialog().getByRole("navigation", { name: "Settings sections" }).getByRole(
 await row("Linear").waitFor({ timeout: 8000 });
 check(await dialog().getByText("Test mode: plugin network and keychain are simulated.").isVisible(), "F0.4 the test banner on the Plugins page");
 const linearRow = await row("Linear").innerText();
-check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
+check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts assistant threads", "1 view", "Linear API key", "Not set"].every((t) => linearRow.includes(t)), `design §2 Linear's row: network chip, permissions, 1 view, its secret line "Not set"`);
 for (const name of ["Linear", "Jira"]) check((await row(name).innerText()).includes("Built in") && (await row(name).getByRole("button", { name: "Remove" }).count()) === 0, `built in: ${name} is listed with Built in and no Remove (the plugins folder has neither)`);
 check(!readdirSync(pluginsDir).includes("linear") && !readdirSync(pluginsDir).includes("jira"), "built in: neither is in the plugins folder");
 await row("Linear").getByRole("switch", { name: "Turn Linear on" }).or(row("Linear").getByRole("checkbox", { name: "Turn Linear on" })).click({ force: true });
 const consent = page.getByRole("dialog", { name: "Allow Linear" });
 await consent.waitFor({ timeout: 5000 });
 const consentText = await consent.innerText();
-check(["Runs its own code, isolated from your files and the rest of the app.", "Connect to these sites", "api.linear.app", "Opens links to linear.app in your browser", "Send your Linear API key to api.linear.app, uploads.linear.app (Authorization header)", "uploads.linear.app", "Create a branch and switch to it", "Start a Claude thread"].every((t) => consentText.includes(t)), "F1 / A1 / A2 the consent shows the sites, the links, the key's site and header");
+check(["Runs its own code, isolated from your files and the rest of the app.", "Connect to these sites", "api.linear.app", "Opens links to linear.app in your browser", "Send your Linear API key to api.linear.app, uploads.linear.app (Authorization header)", "uploads.linear.app", "Create a branch and switch to it", "Start an assistant thread"].every((t) => consentText.includes(t)), "F1 / A1 / A2 the consent shows the sites, the links, the key's site and header");
 await consent.getByRole("button", { name: "Allow and turn on" }).click();
 await page.keyboard.press("Escape");
 await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
@@ -537,7 +537,7 @@ async function jiraSection() {
   await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Plugins"));
   await row("Jira").waitFor({ timeout: 8000 });
   const jiraRow = await row("Jira").innerText();
-  check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts Claude threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: 2 sites (yours and Jira's media service), its secret line Not set");
+  check(["Network: 2 sites", "Uses a saved key", "Creates branches", "Starts assistant threads", "1 view", "Jira API token", "Not set"].every((t) => jiraRow.includes(t)), "J6 Jira's row: Network: 2 sites (yours and Jira's media service), its secret line Not set");
   check(!(await row("Linear").innerText()).includes("Needs review") && (await row("Linear").innerText()).includes("Network: 2 sites"), "A3 / J20 Linear's row is unchanged after the upgrade (no review asked)");
   await row("Jira").getByRole("switch", { name: "Turn Jira on" }).or(row("Jira").getByRole("checkbox", { name: "Turn Jira on" })).click({ force: true });
   const allow = page.getByRole("dialog", { name: "Allow Jira" });

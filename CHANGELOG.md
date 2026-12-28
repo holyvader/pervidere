@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.90
+- New: Ask any of your assistants from every menu
+  With several on, each "Ask…" menu also has "Ask another assistant" with Claude, Codex or Gemini.
+  New threads, questions about a change, contracts and flow drawing let you pick who does it.
+  Messages no longer say Claude when another assistant is the one at work.
+
 ## 0.8.89
 - New: YAML files fold, have their colours, and show where you are in them (#227)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.

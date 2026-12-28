@@ -464,7 +464,7 @@ const timed = (before: Conversation, after: Conversation, at = Date.now()): Conv
 function compactedNote(e: Extract<AgentEvent, { type: "compacted" }>): string {
   const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
   const size = e.before && e.after ? ` from ${k(e.before)} to ${k(e.after)} tokens` : e.before ? ` (it had ${k(e.before)} tokens)` : "";
-  return `${e.auto ? "The conversation got long, so Claude summarised it" : "Conversation summarised"}${size}. Claude goes on from the summary.`;
+  return `${e.auto ? "The conversation got long, so it was summarised" : "Conversation summarised"}${size}. It goes on from the summary.`;
 }
 
 export function reduceAgent(c: Conversation, e: AgentEvent): Conversation {
@@ -650,7 +650,7 @@ export const modeHint = (mode: AgentMode, engine: AgentEngine = "claude"): strin
 /** A note when Claude Code started in another mode than asked (auto mode not available, settings that forbid bypass). */
 export function modeMismatch(asked: AgentMode, reported: string | undefined): string | undefined {
   if (!reported || reported === PERMISSION_MODE[asked]) return undefined;
-  return `${TOOL_NAME[currentEngine() ?? "claude"]} ran in ${PERMISSION_LABEL[reported] ?? reported}, not ${MODE_LABEL[asked]}: ${asked === "auto" ? "auto mode isn't available for this account or project" : asked === "bypass" ? "this project's or your Claude Code settings don't allow bypassing permissions" : "its settings chose another mode"}.`;
+  return `${TOOL_NAME[currentEngine() ?? "claude"]} ran in ${PERMISSION_LABEL[reported] ?? reported}, not ${MODE_LABEL[asked]}: ${asked === "auto" ? "auto mode isn't available for this account or project" : asked === "bypass" ? "this project's or your own settings don't allow bypassing permissions" : "its settings chose another mode"}.`;
 }
 
 /** Sent by a plan's Implement: the plan's session goes on, in the mode picked. */
@@ -671,8 +671,10 @@ export function engineOf(c: Pick<Conversation, "pick" | "engine" | "sessionId">,
   const want = c.pick ?? c.engine ?? (c.sessionId ? "claude" : s.choice);
   return s.on.includes(want) ? want : s.on.includes(s.choice) ? s.choice : s.on[0];
 }
-/** The assistant of the conversation on screen. */
-export const currentEngine = () => engineOf(useAgent.getState());
+/** Who a menu's entry was put to, while that entry runs (`askAs`). */
+let asked: AgentEngine | undefined;
+/** The assistant in use: the one a menu's entry was just put to, else the one of the conversation on screen. */
+export const currentEngine = () => asked ?? engineOf(useAgent.getState());
 export const aiName = () => nameOf(currentEngine());
 export function useEngine(): AgentEngine | undefined {
   const s = useAssistants();
@@ -684,6 +686,20 @@ export function pickAssistant(e: AgentEngine) {
   if (useAgent.getState().running) return;
   chooseAssistant(e);
   useAgent.setState({ pick: e });
+}
+/**
+ * Runs what asks an assistant, asking `e`: `run` sees it as `currentEngine()`, and the conversation it
+ * leaves on screen goes on with it. `apart`: what `run` starts isn't in that conversation (a new
+ * thread, a commit message), so the conversation keeps the assistant it has.
+ */
+export function askAs(e: AgentEngine, run: () => void, apart = false) {
+  asked = e;
+  try {
+    run();
+  } finally {
+    asked = undefined;
+  }
+  if (!apart) pickAssistant(e);
 }
 /** A conversation's session when it's this assistant's (a flow goes on in it), else none. */
 export const sessionOf = (c: Pick<Conversation, "engine" | "sessionId">, engine: AgentEngine) => ((c.engine ?? "claude") === engine ? c.sessionId : undefined);

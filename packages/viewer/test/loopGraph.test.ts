@@ -98,7 +98,7 @@ describe("graphNext (the engine)", () => {
   test("F1.4: a failed turn, a stop anywhere", () => {
     const g = workCheck();
     expect(drive(g, { work: [{ kind: "agent", ok: false }] }).end).toMatchObject({ phase: "stopped", reason: "turn" });
-    expect(drive(g, { work: [{ kind: "agent", ok: false }] }).text).toBe("Flow stopped: Claude's turn didn't finish");
+    expect(drive(g, { work: [{ kind: "agent", ok: false }] }).text).toBe("Flow stopped: the assistant's turn didn't finish");
     const stop = drive(g, { check: [{ kind: "stop" }] });
     expect(stop.end).toMatchObject({ phase: "stopped" });
     expect(stop.end.kind === "end" && stop.end.reason).toBeUndefined();

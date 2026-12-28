@@ -194,6 +194,26 @@ try {
   await idle();
   check(sent.at(-1)!.model === "fake-codex", "A5 …and the picked one is used");
   check(/Ask Codex/.test(await menuOf(file())) && !/Claude/.test(await menuOf(file())), "A6 menus ask Codex");
+  // AI-2: the others that are on, one step away, in the menu and where new work starts
+  await file().click({ button: "right" });
+  check(await item("Ask another assistant").isVisible(), "A6 AI-2 a menu offers the others too");
+  await item("Ask another assistant").hover();
+  await item("Ask Gemini about this file").waitFor();
+  check(await item("Ask Claude about this file").isVisible(), "A6 AI-2 each one that is on is there");
+  await shot("ask-another");
+  await item("Ask Gemini about this file").click();
+  await box("Gemini").waitFor();
+  check(/package\.json/.test(await page.evaluate(() => JSON.stringify([(window as any).__pvAgent.getState().refs, document.activeElement?.textContent, [...document.querySelectorAll("textarea")].map((t) => t.value)]))), "A6 AI-2 the file waits in Gemini's message box");
+  await page.evaluate(() => (window as any).__pvAgent.setState({ refs: [] }));
+  await box("Gemini").fill("");
+  await page.getByRole("button", { name: "New thread" }).first().click();
+  const newThread = page.getByRole("dialog", { name: /^New thread/ });
+  await newThread.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Claude" });
+  check(await newThread.getByPlaceholder("What should Claude do?").isVisible(), "A6 AI-2 a new thread's assistant is picked in its dialog");
+  await shot("new-thread");
+  await newThread.getByRole("button", { name: "Cancel" }).click();
+  await box("Gemini").waitFor();
+  await pick("Codex");
   check(await page.getByRole("button", { name: /^Codex · / }).isVisible(), "A6 the status bar names it");
   await pick("Gemini");
   check(!(await page.getByRole("combobox", { name: "Mode" }).locator("option").allTextContents()).includes("Auto"), "A6 Gemini has no Auto mode");

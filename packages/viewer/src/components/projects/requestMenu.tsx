@@ -1,5 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCopy, IconExternal, IconPullRequest } from "@pervidere/design-system/icons";
+import { currentEngine } from "../../lib/agent.ts";
 import type { HostRequestRow } from "@pervidere/schema";
 import { openGitWorkspace } from "../../lib/gitWorkspace.ts";
 import { loadMergeRequests, mrMark, mrNoun } from "../../lib/mergeRequests.ts";
@@ -48,12 +49,16 @@ export function requestNumberMenu(r: HostRequestRow, dir: string): MenuEntry[] {
           item(
             "ask-review",
             "Ask Claude to review",
-            later(() =>
-              void inProject(dir, async () => {
-                await loadMergeRequests(dir);
-                await askReview(r);
-              }),
-            ),
+            () => {
+              // (who is asked is known only while the entry runs)
+              const by = currentEngine();
+              later(() =>
+                void inProject(dir, async () => {
+                  await loadMergeRequests(dir);
+                  await askReview(r, by);
+                }),
+              )();
+            },
             { icon: <IconAgent size={I} /> },
           ),
         ]

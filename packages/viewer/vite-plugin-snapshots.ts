@@ -328,7 +328,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             // the Changes view's selected files: [{file, from?}]
             const many = Array.isArray(body.files) && body.files.length <= 5000 && body.files.every((x) => !!x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" && (x as { file: string }).file && ((x as { from?: unknown }).from === undefined || typeof (x as { from?: unknown }).from === "string")) ? (body.files as { file: string; from?: string }[]) : undefined;
             if (body.files !== undefined && !many) return json(res, 400, { error: "files must be a list of {file, from?}" });
-            if (agentRunning(at)) return json(res, 409, { error: "Claude is working on the project: stop it first" });
+            if (agentRunning(at)) return json(res, 409, { error: "An assistant is working on the project: stop it first" });
             if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
             try {
               // one file (the Changes view), else the whole project folder
@@ -862,7 +862,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           if (files && "error" in files) return json(res, 400, files);
           const snapshot = parseDiscardSnapshot(body.snapshot);
           if (snapshot && typeof snapshot === "object") return json(res, 400, snapshot);
-          if (agentRunning(body.path)) return json(res, 409, { error: "Claude is still working: stop it first" });
+          if (agentRunning(body.path)) return json(res, 409, { error: "An assistant is still working: stop it first" });
           if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
           const baseline = getBaseline(body.baseline, resolve(body.path));
           if (!baseline) return json(res, 404, { error: "That conversation's starting point is gone (the server restarted): nothing to discard against" });
@@ -878,7 +878,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           const snapshot = parseDiscardSnapshot(body.snapshot);
           if (!snapshot || typeof snapshot === "object") return json(res, 400, snapshot ?? { error: "snapshot is required" });
           // (only Main's turns send refreshes: another thread's don't stand in the way)
-          if (threadRunning(body.path, "main")) return json(res, 409, { error: "Claude is working: its own refreshes follow the project" });
+          if (threadRunning(body.path, "main")) return json(res, 409, { error: "An assistant is working: its own refreshes follow the project" });
           if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
           const baseline = getBaseline(body.baseline, resolve(body.path));
           if (!baseline) return json(res, 404, { error: "That conversation's starting point is gone (the server restarted)" });

@@ -1,10 +1,12 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_ENGINES } from "@pervidere/schema";
-import { useAssistants } from "../src/lib/assistants.ts";
-import { EMPTY_CONVERSATION, engineWorking, threadHooks, useAgent } from "../src/lib/agent.ts";
+import type { MenuEntry } from "@pervidere/design-system";
+import { menuFor } from "../src/lib/assistantMenus.ts";
+import { chooseAssistant, setAssistants, useAssistants } from "../src/lib/assistants.ts";
+import { askAs, currentEngine, EMPTY_CONVERSATION, engineWorking, threadHooks, useAgent } from "../src/lib/agent.ts";
 
 /*
  * AI-1: what the app does with Claude it does with Codex and Gemini. Every line of the code that treats
@@ -62,4 +64,75 @@ test("AI-1 an assistant whose flow runs is at work, whichever it is", () => {
     useAssistants.setState({ on });
     useAgent.setState({ loopAt: undefined });
   }
+});
+
+/*
+ * What the app says: a text names Claude only where it is about Claude itself. A menu's "Ask Claude …" and
+ * "… with Claude" are renamed and offered for each assistant (lib/assistantMenus.ts); a text about whoever
+ * answers uses aiName() / useAiName() / sayAs, or says "the assistant" where that isn't known.
+ */
+const SAYS_CLAUDE: Record<string, [lines: number, why: string]> = {
+  "components/agent/ClaudeActivity.tsx": [3, "the name of the one at work replaces it where it is shown"],
+  "components/mcp/McpAsk.tsx": [1, "only Claude Code asks about a repository's MCP servers"],
+  "components/mcp/McpSettings.tsx": [2, "only Claude Code asks about a repository's MCP servers"],
+  "components/settings/SettingsModal.tsx": [4, "Claude's own setting for the model, the three tools' files by name, and which one is on at first"],
+  "lib/assistantMenus.ts": [2, "finds the menu entries to rename"],
+  "lib/assistants.ts": [1, "the tools' names"],
+  "lib/slashCommands.ts": [2, "Claude Code's own / commands"],
+  "lib/viewLayout.ts": [1, "the view's title, renamed where the views are listed"],
+};
+const spoken = (line: string) => line.replace(/\/\*.*?\*\//g, "").replace(/(^|[^:])\/\/.*$/, "$1");
+const RENAMED = /"Ask Claude\b|`Ask Claude\b|\bwith Claude"|\bsayAs\(/;
+
+test("AI-2 no text says Claude where it means whichever assistant is in use", () => {
+  const src = join(import.meta.dir, "../src");
+  const found: Record<string, number> = {};
+  for (const f of new Glob("**/*.{ts,tsx}").scanSync(src)) {
+    const n = readFileSync(join(src, f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\/?\*)/.test(l) && /\bClaude\b/.test(spoken(l)) && !RENAMED.test(l)).length;
+    if (n) found[f.replaceAll("\\", "/")] = n;
+  }
+  expect(found).toEqual(Object.fromEntries(Object.entries(SAYS_CLAUDE).map(([f, [n]]) => [f, n])));
+});
+
+describe("AI-2 what can be asked of one assistant can be asked of each that is on", () => {
+  const item = (value: string, label: string, onSelect = () => {}): MenuEntry => ({ type: "item", value, label, onSelect });
+  const shape = (es: MenuEntry[]): unknown[] => es.map((e) => (e.type === "separator" ? "-" : e.type === "submenu" ? [e.label, shape(e.entries)] : e.type === "item" ? `${e.label}${e.disabled ? " (off)" : ""}` : e.label));
+  const none = () => {};
+
+  test("AI-2 the one in use stays one click away, the others are in one submenu", () => {
+    const menu = [item("open", "Open"), item("write", "Write contracts with Claude"), item("ask", "Ask Claude about this"), item("copy", "Copy")];
+    expect(shape(menuFor(menu, "codex", { on: AGENT_ENGINES, busy: false, askAs: none }))).toEqual([
+      "Open",
+      "Write contracts with Codex",
+      "Ask Codex about this",
+      ["Ask another assistant", ["Write contracts with Claude", "Ask Claude about this", "Write contracts with Gemini", "Ask Gemini about this"]],
+      "Copy",
+    ]);
+    // alone, nothing is added
+    expect(shape(menuFor(menu, "claude", { on: ["claude"], busy: false, askAs: none }))).toEqual(shape(menu));
+  });
+  test("AI-2 while one answers, its message box can't be handed over, but a review of its own can start", () => {
+    const menu = [item("ask", "Ask Claude about this"), item("ask-review", "Ask Claude to review")];
+    expect(shape(menuFor(menu, "claude", { on: ["claude", "codex"], busy: true, askAs: none }))[2]).toEqual(["Ask another assistant", ["Ask Codex about this (off)", "Ask Codex to review"]]);
+  });
+  test("AI-2 the picked one is asked, and the conversation goes on with it unless the entry starts its own", () => {
+    const seen: unknown[] = [];
+    try {
+      setAssistants(AGENT_ENGINES);
+      useAgent.setState({ ...EMPTY_CONVERSATION, running: false });
+      const pick = (value: string) => {
+        const sub = menuFor([item(value, "Ask Claude to review", () => seen.push(currentEngine()))], currentEngine(), { on: AGENT_ENGINES, busy: false, askAs })[1]!;
+        const e = sub.type === "submenu" && sub.entries.find((x) => x.type === "item" && x.value === `codex:${value}`);
+        if (e && e.type === "item") e.onSelect();
+      };
+      pick("ask-review");
+      expect([seen, currentEngine()]).toEqual([["codex"], "claude"]);
+      pick("ask");
+      expect([seen, currentEngine()]).toEqual([["codex", "codex"], "codex"]);
+    } finally {
+      setAssistants(["claude"]);
+      chooseAssistant("claude");
+      useAgent.setState({ ...EMPTY_CONVERSATION });
+    }
+  });
 });

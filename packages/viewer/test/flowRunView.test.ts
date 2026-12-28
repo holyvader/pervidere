@@ -47,7 +47,7 @@ test("while it runs the last step works, or waits for you", () => {
 
 test("how it ended: a stop of yours isn't a failure, a turn that broke off is", () => {
   const cut: AgentItem = { kind: "end", ok: false, text: "no credit" } as AgentItem;
-  const broke = [div("Fix", "work"), cut, div(undefined, "stopped", "Flow stopped: Claude's turn didn't finish")];
+  const broke = [div("Fix", "work"), cut, div(undefined, "stopped", "Flow stopped: the assistant's turn didn't finish")];
   expect(shape(broke)[0]![2]).toBe("failed");
   expect(runOutcome(broke).state).toBe("failed");
   expect(runOutcome([div("Fix", "work"), div(undefined, "stopped", "Flow stopped")]).state).toBe("stopped");

@@ -31,5 +31,5 @@ export const RECOVERY: Record<"diagram" | "tree" | "calls" | "code" | "preview" 
   tests: { reset: { label: "Reset Tests", keys: starts("pervidere.testsFilter", "pervidere.testsOpen:", "pervidere.testsPicked:", "pervidere.testsTab", "pervidere.testsSpace:", "pervidere.coverageMode", "pervidere.coverageLast", "pervidere.coverageSort"), what: "the Tests workspace's filter, open rows, pick and tab, whether it's open, and the coverage lens and table sort, for every project" } },
   projects: { reset: { label: "Reset the Projects panel", keys: starts("pervidere.projectsCollapsed"), what: "which repositories are folded in the Projects panel" } },
   intro: { reset: { label: "Reset the tour", keys: starts("pervidere.intro"), what: "how far you are in the Tour of Pervidere" } },
-  agent: { reset: { label: "Reset the Claude panel", keys: starts("pervidere.agentOpen", "pervidere.agentWidth"), what: "the Claude panel's width and whether it's open" } },
+  agent: { reset: { label: "Reset the assistant panel", keys: starts("pervidere.agentOpen", "pervidere.agentWidth"), what: "the assistant panel's width and whether it's open" } },
 };

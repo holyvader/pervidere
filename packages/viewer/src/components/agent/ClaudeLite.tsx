@@ -366,7 +366,7 @@ function Queued({ queue }: { queue: QueuedMessage[] }) {
   const q = queue[0]!;
   const { sendQueuedNow, unqueue } = useAgent.getState();
   return (
-    <Flex className="pv-lite__item" role="group" aria-label="Queued messages" alignSelf="flex-end" align="center" gap="1" maxW="80%" h="34px" pl="3.5" pr="1" rounded="full" bg="bg.panel" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" fontSize={textPx(13)} title={`${q.text}\n\nSent when Claude finishes`} tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}>
+    <Flex className="pv-lite__item" role="group" aria-label="Queued messages" alignSelf="flex-end" align="center" gap="1" maxW="80%" h="34px" pl="3.5" pr="1" rounded="full" bg="bg.panel" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" fontSize={textPx(13)} title={`${q.text}\n\nSent when ${aiName()} finishes`} tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}>
       <IconQueued size={13} />
       <Text as="span" truncate minW="0" ml="1">
         {q.text || q.files?.map((f) => f.name).join(", ")}

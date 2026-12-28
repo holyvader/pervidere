@@ -1,6 +1,6 @@
 import { setMenuEntriesFilter } from "@pervidere/design-system";
 import { libraryHooks, useLibrary } from "./agentLibrary.ts";
-import { currentEngine, useAgent } from "./agent.ts";
+import { askAs, currentEngine, useAgent } from "./agent.ts";
 import { menuFor } from "./assistantMenus.ts";
 import { useAssistants } from "./assistants.ts";
 import { touchViews } from "./viewContainers.ts";
@@ -11,7 +11,7 @@ import { touchViews } from "./viewContainers.ts";
  * assistant off, the panel put away.
  */
 
-setMenuEntriesFilter((entries) => menuFor(entries, currentEngine()));
+setMenuEntriesFilter((entries) => menuFor(entries, currentEngine(), { on: useAssistants.getState().on, busy: useAgent.getState().running, askAs }));
 
 libraryHooks.engine = () => currentEngine() ?? "claude";
 

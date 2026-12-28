@@ -161,7 +161,7 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
   if (a.reason === "failed-end") return `Flow ended at "${label(a.at)}" after "${label(a.from)}" failed`;
   if (a.reason === "no-route") return `Flow ended at "${label(a.at)}": it failed and no connection says what comes next`;
   if (a.reason === "conflict") return `Flow stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
-  if (a.reason === "turn") return a.branch ? `Flow stopped: "${label(a.branch)}" didn't finish` : "Flow stopped: Claude's turn didn't finish";
+  if (a.reason === "turn") return a.branch ? `Flow stopped: "${label(a.branch)}" didn't finish` : "Flow stopped: the assistant's turn didn't finish";
   return "Flow stopped";
 }
 

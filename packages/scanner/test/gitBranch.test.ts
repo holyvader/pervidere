@@ -50,7 +50,7 @@ describe("gitCreateBranch", () => {
     const outside = join(tmp, `plain${n++}`);
     mkdirSync(outside);
     expect((await gitCreateBranch(ctx(), outside, "ok-name")).body).toMatchObject({ code: "not_repo" });
-    expect(await gitCreateBranch(ctx({ workingIn: () => true }), dir, "ok-name")).toMatchObject({ status: 409, body: { code: "busy", error: "Claude is working in this project. Try again when it's done." } });
+    expect(await gitCreateBranch(ctx({ workingIn: () => true }), dir, "ok-name")).toMatchObject({ status: 409, body: { code: "busy", error: "An assistant is working in this project. Try again when it's done." } });
     writeFileSync(join(dir, ".git", "MERGE_HEAD"), g(dir, "rev-parse", "HEAD"));
     expect((await gitCreateBranch(ctx(), dir, "ok-name")).body).toMatchObject({ code: "busy", error: "A merge is in progress. Finish it first." });
     rmSync(join(dir, ".git", "MERGE_HEAD"));

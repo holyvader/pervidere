@@ -15,7 +15,7 @@ export async function finishThread(ctx: ThreadsCtx, path: string, id: string, ac
   const k = `${root}\n${id}`;
   if (finishing.has(k)) throw new HttpError(409, "This thread is being finished already");
   // the check and the mark in one step (no await between): a turn's resolveTurn sees it from here on
-  if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
+  if (ctx.running?.(root, id)) throw new HttpError(409, "An assistant is working in this thread: stop it first");
   if (openForkOf(ctx, root, id)) throw new HttpError(409, FORK_OPEN_TEXT);
   finishing.add(k);
   try {
@@ -40,8 +40,8 @@ export async function finishOnce(ctx: ThreadsCtx, root: string, id: string, acti
   if (rec.archived && rec.archived !== "lost") throw new HttpError(409, "That thread is finished already");
   // before the first await: a fork of this thread's folder being made now has no record yet (code review S3)
   if (forkStarting(rec.dir)) throw new HttpError(409, "Parallel steps are starting in this thread: try again");
-  if (ctx.running?.(root, id)) throw new HttpError(409, "Claude is working in this thread: stop it first");
-  if (action === "apply" && ctx.workingIn?.(root)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
+  if (ctx.running?.(root, id)) throw new HttpError(409, "An assistant is working in this thread: stop it first");
+  if (action === "apply" && ctx.workingIn?.(root)) throw new HttpError(409, "An assistant is working in your project: wait for it before applying");
   const folder = dirname(rec.tree);
   const m = readMarker(folder);
   if (!m || m.id !== id) throw new HttpError(409, "The thread's folder isn't ours any more: nothing was touched");

@@ -486,7 +486,7 @@ function DraftView({ draft: d, review, flash }: { draft: DraftComment; review: C
     >
       <header className="pv-thread__head">
         <span className="pv-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
-          {d.fromClaude ? "Claude's suggestion" : "Pending"}
+          {d.fromClaude ? "Assistant's suggestion" : "Pending"}
         </span>
         <span className="pv-thread__where">not posted yet: Submit review sends it</span>
       </header>

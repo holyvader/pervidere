@@ -323,7 +323,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   ...([1, 2, 3, 4] as const).map((i) => ({ key: `previewTag${i}` as const, label: `Address tag ${i}`, group: "Live preview" as const })),
   { key: "projectJira", label: "Jira ticket", group: "Projects" },
   { key: "projectLinear", label: "Linear ticket", group: "Projects" },
-  { key: "projectClaude", label: "Claude thread", group: "Projects" },
+  { key: "projectClaude", label: "Assistant thread", group: "Projects" },
   { key: "projectParallel", label: "Parallel step", group: "Projects" },
   { key: "httpRead", label: "GET (reads)", group: "API calls" },
   { key: "httpWrite", label: "POST / PUT / PATCH", group: "API calls" },

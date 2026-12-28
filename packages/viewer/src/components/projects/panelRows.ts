@@ -115,7 +115,7 @@ export const groupTip = (g: PanelGroup): Tip => ({
   facts: [...(g.remote ? [pathFact(g.provider ? PROVIDER[g.provider]! : "Repository", g.remote)] : []), pathFact("Folder", tilde(g.path))],
 });
 
-const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: "Claude thread", parallel: "Parallel step's copy", worktree: "Worktree", folder: "Folder without git" };
+const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: "Assistant thread", parallel: "Parallel step's copy", worktree: "Worktree", folder: "Folder without git" };
 /** The row's tooltip: everything that identifies it, one fact a line. */
 export function rowTip(r: PanelRow, project?: string): Tip {
   const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];

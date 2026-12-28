@@ -117,7 +117,7 @@ function originOf(w: Pick<WorktreeInfo, "kind" | "issue">): Origin {
   if (w.issue) return w.issue.plugin === "jira" ? "jira" : w.issue.plugin === "linear" ? "linear" : "ticket";
   return w.kind === "main" ? "main" : w.kind === "thread" ? "claude" : w.kind === "parallel" ? "parallel" : "worktree";
 }
-const BADGE: Record<WorktreeInfo["kind"], string> = { main: "Main checkout", thread: "Claude thread", parallel: "Parallel step", worktree: "Worktree" };
+const BADGE: Record<WorktreeInfo["kind"], string> = { main: "Main checkout", thread: "Assistant thread", parallel: "Parallel step", worktree: "Worktree" };
 
 /** The panel's rows from the server's list and the app's state. Rows of a repository: main, then the rest by kind, then name. */
 export function panelModel(list: WorktreeList | undefined, ctx: PanelContext): PanelModel {

@@ -29,7 +29,8 @@ import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { TicketText } from "./TicketLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
-import { AnsweredCard, QuestionCard } from "./QuestionCard.tsx";
+import { BOX_BUTTON } from "./boxButton.ts";
+import { AnsweredCard, AnswerInput, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
 import { FinishBar, ThreadStrip } from "./Threads.tsx";
@@ -716,7 +717,7 @@ function DenyWith({ id }: { id: string }) {
   const said = text.trim();
   return (
     <chakra.form display="flex" gap="2" mt="2.5" onSubmit={(e) => { e.preventDefault(); if (said) void useAgent.getState().answer(id, false, false, `The user said no, and: ${said}`); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest("input")) e.stopPropagation(); }}>
-      <chakra.input aria-label="No, do this instead" placeholder="Or say what to do instead" autoComplete="off" flex="1" minW="0" px="2" py="1" fontSize={textPx(12.5)} borderWidth="1px" rounded="md" value={text} onChange={(e) => setText(e.currentTarget.value)} />
+      <AnswerInput aria-label="No, do this instead" placeholder="Or say what to do instead" flex="1" minW="0" py="1" fontSize={textPx(12.5)} value={text} onChange={(e) => setText(e.currentTarget.value)} />
       {said && <Button type="submit" size="sm" variant="subtle">Deny and send</Button>}
     </chakra.form>
   );
@@ -805,11 +806,6 @@ function PointedRow() {
     </Flex>
   );
 }
-
-/** Send and Stop, the box's main button: a hexagon. */
-const MAIN = { size: "sm", className: "pv-hex", minW: "31px", w: "31px", h: "36px", mx: "2.5px" } as const;
-/** The message box's other buttons, round. */
-const ROUND = { size: "sm", rounded: "full", minW: "36px", w: "36px", h: "36px" } as const;
 
 /** What's written and not sent, while the box moves between the panel and lite mode. */
 let unsent = "";
@@ -1094,11 +1090,11 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           // grows with what's written, up to maxH
           css={{ fieldSizing: "content" }}
         />
-        {busy && ready && <ActionIconButton label={background ? "Send (Enter)" : "Add to the queue (Enter)"} icon={<IconArrowUp />} {...ROUND} variant="subtle" onClick={() => submit()} />}
+        {busy && ready && <ActionIconButton label={background ? "Send (Enter)" : "Add to the queue (Enter)"} icon={<IconArrowUp />} {...BOX_BUTTON} variant="subtle" onClick={() => submit()} />}
         {busy ? (
-          <ActionIconButton label={looping ? "Stop flow" : background ? "Stop the background command" : "Stop"} icon={<IconStop />} {...MAIN} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
+          <ActionIconButton label={looping ? "Stop flow" : background ? "Stop the background command" : "Stop"} icon={<IconStop />} {...BOX_BUTTON} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
         ) : lite?.small && !ready ? null : (
-          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...MAIN} variant="solid" colorPalette="accent" disabled={!ready} onClick={() => submit()} />
+          <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...BOX_BUTTON} variant="solid" colorPalette="accent" disabled={!ready} onClick={() => submit()} />
         )}
         {!lite?.small && lite?.tail}
       </Flex>

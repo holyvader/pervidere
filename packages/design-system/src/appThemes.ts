@@ -925,8 +925,6 @@ export function themeTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
     "border.muted": mix(c.border, bg, 0.3),
     "border.subtle": mix(c.border, bg, 0.3),
     "border.emphasized": mix(c.border, fg, 0.1),
-    "gray.subtle": raised(0.06),
-    "gray.muted": raised(0.1),
     "gray.emphasized": mix(c.border, fg, 0.15),
     "shell.bg": c.sidebar,
     "shell.border": c.border,

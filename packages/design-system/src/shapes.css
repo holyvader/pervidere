@@ -8,7 +8,8 @@
  * .pv-cut--mirror  the other two corners: what you say, beside what an assistant says.
  * .pv-cut--sm / --md / --lg / --xl   controls 9 · inputs 10 · cards and bubbles 16 · dialogs 24.
  * .pv-hex          a hexagon standing on its point. Its box must be about 0.87 as wide as it is high.
- *                  Only for the one active or main thing: the active view, send, the avatar, state dots.
+ *                  Only for the one active or main thing: the active view, the avatar, state dots. Never for
+ *                  a button inside a field: that one is cut like the field (.pv-cut--sm).
  */
 .pv-cut {
   --cut: 10px;

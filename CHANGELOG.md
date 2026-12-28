@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.85
+- Fixed: Buttons and answer fields take their colours from the theme
+  Cancel, Remove and other outlined buttons have a visible edge in every theme.
+  The field for your own answer no longer has a reddish grey background when Claude asks something.
+  Send, Stop and the other buttons in the message box are cut like the box.
+
 ## 0.8.82
 - New: The open file shows the contract lines about it, and whether they hold (#224)
   A chip by the file's path in Code lists what its tests prove and the rules of its folder.

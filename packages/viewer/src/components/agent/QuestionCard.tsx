@@ -1,7 +1,7 @@
 import { Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-system";
 import { IconCheck } from "@pervidere/design-system/icons";
 import type { AgentQuestion } from "@pervidere/schema";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { answerPermission } from "../../lib/agent.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { answered, answerMessage, type Draft, emptyDraft, type PermissionItem, pick, typeIn } from "../../lib/questions.ts";
@@ -39,6 +39,11 @@ function Option({ q, o, on, disabled, onPick }: { q: AgentQuestion; o: AgentQues
       {on && o.preview && <Preview text={o.preview} />}
     </>
   );
+}
+
+/** Where you write an answer of your own, on a card an assistant waits on. */
+export function AnswerInput(props: ComponentProps<typeof chakra.input>) {
+  return <chakra.input className="pv-cut pv-cut--sm" autoComplete="off" spellCheck={false} px="2.5" borderWidth="1px" borderColor="border.emphasized" outline="none" _focusVisible={{ borderColor: "accent.solid" }} {...props} />;
 }
 
 /** Questions to answer: choices, several of them where they may be combined, and room for another answer. Also an MCP server's form, page or yes/no. */
@@ -92,9 +97,9 @@ export function QuestionCard({ item, who }: { item: PermissionItem; /** Who asks
             </Text>
             {q.options.map((o) => <Option key={o.label} q={q} o={o} on={v.picked.includes(o.label)} disabled={sending} onPick={() => change(i, pick(q, v, o.label))} />)}
             {(!q.options.length || q.isOther) && (
-              <chakra.input aria-label={q.question} type={q.isSecret ? "password" : numeric ? "number" : (q.input ?? "text")} autoComplete="off" spellCheck={false}
+              <AnswerInput aria-label={q.question} type={q.isSecret ? "password" : numeric ? "number" : (q.input ?? "text")}
                 {...(numeric ? { min: q.min, max: q.max, step: q.input === "integer" ? 1 : "any" } : { minLength: q.min, maxLength: q.max })}
-                placeholder={q.options.length ? (q.multiSelect ? "Add another answer" : "Or type another answer") : "Your answer"} w="full" px="2" py="1.5" borderWidth="1px" rounded="md"
+                placeholder={q.options.length ? (q.multiSelect ? "Add another answer" : "Or type another answer") : "Your answer"} w="full" py="1.5"
                 disabled={sending} value={v.typed} onChange={(e) => change(i, typeIn(q, v, e.currentTarget.value))} />
             )}
           </Box>

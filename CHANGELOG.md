@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.95
+- Better: Clearer folding arrows in the code editor (#231)
+  They are the app's chevron icon now. Folded code has a coloured tile beside its line number, and says how many lines it hides.
+  Right-click an arrow to fold, unfold, fold all or unfold all.
+
 ## 0.8.94
 - Better: Show code and Show file code open the file in the Code view (#230)
   The separate code window is gone, so a file's code is in one place. A line number, a card's code button and a diff's Open in Code go there too.

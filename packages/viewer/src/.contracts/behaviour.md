@@ -115,3 +115,5 @@ IDE-58 Show details brings the Details in front wherever they are: a folded side
   tags: menus
 IDE-59 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
   tags: editor
+IDE-60 folded code says how many lines it hides and keeps its arrow in sight; the arrow of an open block shows with the pointer over the gutter
+  tags: editor

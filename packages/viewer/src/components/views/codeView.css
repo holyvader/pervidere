@@ -206,7 +206,7 @@
 .pv-codev__hover-value:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .pv-codev__hover-value .pv-live__row { white-space: pre; }
 
-/* the Code dialog's Code tab: the read-only editor (DialogCodeEditor.tsx) */
+/* a backend's code in its dialog, read-only (backends/BackendsDialog.tsx) */
 .pv-codedlg__code { --pv-codev-text: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }
 .pv-codedlg__code[hidden] { display: none; }
 

@@ -536,9 +536,9 @@ if ((await page.locator(".pv-codev__group-pane").count()) !== 1) fail("closing a
       .catch(() => fail(why));
   await page.evaluate(() => {
     const st = (window as any).__pv.getState();
-    st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
+    (window as any).__pvCode.showNodeCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
   });
-  if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open the code dialog");
+  if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open a dialog");
   await codeTab("Button.tsx", "Show code should open in the Code group");
   if ((await callsPane.locator(".pv-rtree__tab[aria-selected=true] .pv-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
   await panes.nth(1).getByRole("button", { name: "Close this group" }).click();

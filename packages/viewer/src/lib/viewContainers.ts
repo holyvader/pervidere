@@ -88,7 +88,9 @@ export function revealView(id: ViewId) {
   else if (c === "bottom") showPanel(panelTabOf(id));
   else if (c === "right") {
     if (!detailsShown(ex)) ex.setDetailsOpen(true);
-    if (layout().split && splitPair(layout(), rightViews())?.includes(id)) return;
+    const pair = layout().split ? splitPair(layout(), rightViews()) : undefined;
+    // split: already one of the two, or it takes the bottom half
+    if (pair) return pair.includes(id) ? undefined : showInHalf(1, id);
     if (id === "claude") {
       if (!useAgent.getState().open) useAgent.getState().setOpen(true);
     } else {

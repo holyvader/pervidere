@@ -38,7 +38,8 @@ import { useNodeDrag } from "./canvas/useNodeDrag.ts";
 import { useNodeTooltip } from "./canvas/useNodeTooltip.ts";
 import { ConditionEdge, type ConditionFlowEdge } from "./ConditionEdge.tsx";
 import { edgeHoverProps } from "./canvas/edgeHover.ts";
-import { NodeCodeDialog } from "./NodeCodeDialog.tsx";
+import { changeOf } from "../lib/diff.ts";
+import { NodeDiffDialog } from "./NodeDiffDialog.tsx";
 import { collapseLevelOf, type Lod, LodContext, lodOf, nextLod } from "./lod.ts";
 import { edgeMenuEntries, nodeMenuEntries, paneMenuEntries } from "./nodeMenu.tsx";
 import { ElementMenuTitle } from "./menus/ElementMenuTitle.tsx";
@@ -62,7 +63,7 @@ const edgeTypes = { condition: ConditionEdge };
 const SHORTCUTS: Shortcut[] = [
   { keys: ["Space"], does: "Add elements" },
   { keys: ["Right-click"], does: "On an element, all its actions and relations" },
-  { keys: ["⌘ F", "Ctrl F"], does: "Find an element in the view (in the code dialog: in the code)" },
+  { keys: ["⌘ F", "Ctrl F"], does: "Find an element in the view (in the code diff: in the code)" },
   { keys: ["Double-click"], does: "Zoom in (also inside a frame)" },
   { keys: ["Drag"], does: "Pan, also inside a file or folder frame" },
   { keys: ["⌘", "Ctrl", "⇧"], does: "With a click, add to the selection" },
@@ -107,9 +108,9 @@ const onScreen = (el: HTMLElement | null) => !!el?.clientWidth && !!el.clientHei
 
 export function Canvas() {
   const snapshot = useExplorer((s) => s.snapshot);
-  // the code dialog: the element its history is at, as code or as its diff (components/codeNav.tsx)
+  // the code diff dialog: the element its history is at (components/codeNav.tsx); not one that's back as it was
   const codeEntry = useExplorer((s) => s.codeView?.stack[s.codeView.at]);
-  const codeNode = codeEntry ? snapshot?.nodes[codeEntry.id] : undefined;
+  const diffNode = codeEntry && changeOf(snapshot, codeEntry.id) ? snapshot?.nodes[codeEntry.id] : undefined;
   const index = useExplorer((s) => s.index);
   const graph = useExplorer((s) => s.graph);
   const placed = useExplorer((s) => s.placed);
@@ -469,10 +470,10 @@ export function Canvas() {
           </EdgeLabelLayer.Provider>
         </LodContext.Provider>
         {/* a removed element takes its tooltip with it (the pointer never "left" it) */}
-        {!drag.dragging && !menu && !codeNode && (
+        {!drag.dragging && !menu && !diffNode && (
           <NodeTooltip tip={tip && placed.some((p) => p.element.id === tip.id) ? tip : null} snapshot={snapshot} index={index} {...tooltip.tooltipProps} />
         )}
-        {codeNode && codeEntry && snapshot && <NodeCodeDialog node={codeNode} snapshot={snapshot} diff={codeEntry.diff} line={codeEntry.line} />}
+        {diffNode && snapshot && <NodeDiffDialog node={diffNode} snapshot={snapshot} />}
         {marquee.box && <div className="pv-marquee" style={marquee.box} />}
         <AddElements />
         <ReviewPopover snapshot={snapshot} />

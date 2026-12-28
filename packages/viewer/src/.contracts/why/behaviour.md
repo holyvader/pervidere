@@ -27,3 +27,9 @@ Bart (2026-12-28): with node_modules missing he ran a line's test and saw no err
 
 ## IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
 Bart (2026-12-28) picked it from three ways to make contracts more useful: the rules were only in their own view, away from where people work. The folder's other lines, how a service behaves, aren't listed for a file nothing links to them: in a big folder that would be every line for every file
+
+## IDE-57 Show details brings the Details in front wherever they are: a folded sidebar opens, and another tab over them, an assistant's too, gives way
+Bart (2026-12-28): with the assistant's tab in front the menu item did nothing. Only what asks for the details does this; a click that picks an element leaves the conversation in front
+
+## IDE-58 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
+Bart (2026-12-28): he doesn't want duplicated views. The items stay in the menu as a shortcut; All changes stays as it is

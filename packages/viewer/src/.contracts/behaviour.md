@@ -107,3 +107,7 @@ IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as
   tags: security
 IDE-55 in a YAML file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
   tags: editor
+IDE-57 Show details brings the Details in front wherever they are: a folded sidebar opens, and another tab over them, an assistant's too, gives way
+  tags: menus
+IDE-58 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
+  tags: editor

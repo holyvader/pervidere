@@ -15,7 +15,7 @@ export function sashKeyWidth(key: string, shift: boolean, w: number, min: number
   return undefined;
 }
 
-/** The Code dialog's tree sash, right-clicked (CM2): Reset width · Hide the project tree. */
+/** The code diff dialog's tree sash, right-clicked (CM2): Reset width · Hide the project tree. */
 export function treeSashMenu(width: number, defaultWidth: number, a: { reset: () => void; hide: () => void }): MenuEntry[] {
   return [
     { type: "item", value: "reset", label: "Reset width", hint: "double-click", disabled: width === defaultWidth, onSelect: a.reset },

@@ -3,6 +3,7 @@ import { IconAgent, IconCheck, IconCode, IconCopy, IconCoverage, IconDebug, Icon
 import { type CoverageSnapshotInfo, type CoverageSummary, type CoverageSummaryRow, lineRanges, type MissingBranch, missingWords, pctText } from "@pervidere/schema/coverage";
 import type { TestFile } from "@pervidere/schema/tests";
 import { nodePos, openCode } from "../../lib/codeEditor.ts";
+import { openDetails } from "../../lib/openDetails.ts";
 import { againScope, clearCoverage, elementCoverageNow, deleteSnapshot, pinSnapshot, type ProviderCallout, rowFor, setCoverageMode, showSnapshot, shownSummaries, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { coverageLine, type ElementCov } from "../../lib/coverageLens.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -298,15 +299,14 @@ export function callPillMenu(file: string, line: number, text: string): MenuEntr
 
 /**
  * Opens an element (or file) in Code with the lens on: an element in the Code view (or the Code
- * beside), where the lens draws; never the read-only code dialog, which has no lens (N4).
+ * beside), where the lens draws (N4).
  */
 export function openWithLens(id: string) {
   if (useCoverage.getState().mode === "off") setCoverageMode("all");
   const n = useExplorer.getState().snapshot?.nodes[id];
   const pos = n && nodePos(n);
   if (pos) openInCode(pos.file, pos.line);
-  else if (n) useExplorer.getState().showCode(id);
-  else openCode({ file: id, line: 1 });
+  else if (!n) openCode({ file: id, line: 1 });
 }
 
 /**
@@ -317,10 +317,7 @@ export function elementCoverageGroup(id: string, cov: ElementCov | undefined = e
   const n = useExplorer.getState().snapshot?.nodes[id];
   if (!n || n.kind === "external" || n.kind === "type" || n.kind === "route" || !rowFor(n.filePath)) return [];
   return [
-    item("cov-missing", "Show what's missing", () => {
-      useExplorer.getState().setDetailsOpen(true);
-      useExplorer.getState().select(id);
-    }),
+    item("cov-missing", "Show what's missing", () => openDetails(id)),
     item("cov-open", "Open in Code with the lens", later(() => openWithLens(id)), { icon: <IconCode size={I} /> }),
     runTestsItem(n.filePath),
     item("cov-copy", "Copy coverage", () => copyText(`${n.name}: ${cov ? coverageLine(cov) : "not measured"}`, "the coverage"), { icon: <IconCopy size={I} />, disabled: !cov }),

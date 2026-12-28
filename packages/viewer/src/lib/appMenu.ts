@@ -106,7 +106,7 @@ const palette = (id: string, extra: Partial<MenuAction> = {}): MenuAction => ({
 /** A palette command that needs the open project's repository too (the Git menu greys outside one). */
 const inRepo = (id: string, extra: Partial<MenuAction> = {}): MenuAction => palette(id, { enabled: (c) => c.palette.has(id) && projectRepoState() === "repo", ...extra });
 const caretMove = (action: CaretAction, key: Parameters<typeof keyHint>[0]): MenuAction => ({ run: () => void runAtCaret(action), enabled: (c) => c.caret, keys: () => keyHint(key) });
-/** The pickers (⌘P …) under the same rule as their keys (QuickOpen.tsx): a project, no code dialog, no settings. */
+/** The pickers (⌘P …) under the same rule as their keys (QuickOpen.tsx): a project, no code diff dialog, no settings. */
 const picker = (which: "files" | "symbols" | "project" | "line", keys: string): MenuAction => ({
   run: () => openPalette(which),
   enabled: (c) => c.project && !st().codeView && !st().settingsOpen,
@@ -134,7 +134,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "project.close": palette("project.close"),
   // Edit
   "edit.find": {
-    // a dialog's own find first (the Code dialog, All changes' Code tab), then the view's
+    // a dialog's own find first (the code diff, All changes' Code tab), then the view's
     run: () => (runFindHandler() ? undefined : st().viewMode === "code" && session.current ? findInCurrent() : window.dispatchEvent(new Event(OPEN_FIND))),
     enabled: (c) => c.project,
     keys: () => `${MOD}F`,

@@ -27,7 +27,7 @@ export function FindBar({
   onClose: () => void;
   placeholder: string;
   inputRef: RefObject<HTMLInputElement | null>;
-  /** "code": under the code dialog's navigation row, not over it. */
+  /** "code": under the code diff dialog's navigation row, not over it. */
   place?: "code";
 }) {
   useEffect(() => {

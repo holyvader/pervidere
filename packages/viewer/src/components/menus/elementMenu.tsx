@@ -27,7 +27,7 @@ import { revealInTree } from "../../lib/treeReveal.ts";
 import { VIEWS } from "../../lib/views.tsx";
 import { useExplorer, diagramShown, diagramOpen } from "../../store.ts";
 import { openInView } from "../../lib/follow.ts";
-import { showDetails } from "../../lib/showDetails.ts";
+import { openDetails } from "../../lib/openDetails.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { historyEntries } from "./historyMenu.tsx";
 import { toggleBaseCompare, useBaseCompare, whereOf } from "../../lib/baseCompare.ts";
@@ -45,12 +45,6 @@ import { copyText, groups, I, later } from "./menuParts.ts";
  *   6 copy and reveal (Copy ▸, Show in ▸, Reveal in Finder) · 7 Claude · 8 destructive (Remove, Delete file…)
  * A group with nothing for the element is left out, and its separator with it.
  */
-
-/** A pick from the menu shows the details: the panel opens if it was collapsed. */
-export const reveal = (id: string) => {
-  useExplorer.getState().setDetailsOpen(true);
-  showDetails(id);
-};
 
 export interface ElementMenuParts {
   /** The view's own actions (expand, pin, focus the call tree…). */
@@ -116,7 +110,7 @@ export function apartFromCopy(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((e) => (e.type === "submenu" && e.label === "Copy" ? { ...e, label: COPY_REFERENCE } : e));
 }
 
-/** Show details · Show code · Show file code · Show diff · Show file diff. */
+/** Show details · Show code · Show file code (both: Show in ▸ Code, one click away) · Show diff · Show file diff. */
 export function navigateGroup(id: string): MenuEntry[] {
   const st = useExplorer.getState();
   const s = st.snapshot;
@@ -125,11 +119,11 @@ export function navigateGroup(id: string): MenuEntry[] {
   const file = node.moduleId && node.moduleId !== id ? s.nodes[node.moduleId] : undefined;
   const comparing = isComparison(s);
   const out: MenuEntry[] = [];
-  if (node.kind !== "external") out.push({ type: "item", value: "details", label: "Show details", icon: <IconSelect size={I} />, onSelect: () => reveal(id) });
-  if (hasCode(node)) out.push({ type: "item", value: "code", label: node.kind === "module" ? "Show file code" : "Show code", icon: <IconCode size={I} />, onSelect: later(() => st.showCode(id)) });
+  if (node.kind !== "external") out.push({ type: "item", value: "details", label: "Show details", icon: <IconSelect size={I} />, onSelect: () => openDetails(id) });
+  if (hasCode(node)) out.push({ type: "item", value: "code", label: node.kind === "module" ? "Show file code" : "Show code", icon: <IconCode size={I} />, onSelect: later(() => openInView(id, "code")) });
   // a route written in code: the line it's written on
   if (node.kind === "route" && node.loc) out.push({ type: "item", value: "code", label: "Show code", icon: <IconCode size={I} />, onSelect: later(() => openInView(id, "code")) });
-  if (file && hasCode(file)) out.push({ type: "item", value: "file-code", label: "Show file code", icon: <IconFile size={I} />, hint: file.name, onSelect: later(() => st.showCode(file.id)) });
+  if (file && hasCode(file)) out.push({ type: "item", value: "file-code", label: "Show file code", icon: <IconFile size={I} />, hint: file.name, onSelect: later(() => openInView(file.id, "code")) });
   if (comparing && hasCode(node) && changeOf(s, id)) out.push({ type: "item", value: "diff", label: "Show diff", icon: <IconCodeDiff size={I} />, onSelect: later(() => st.showCodeDiff(id)) });
   if (comparing && file && hasCode(file) && changeOf(s, file.id))
     out.push({ type: "item", value: "file-diff", label: "Show file diff", icon: <IconCodeDiff size={I} />, hint: file.name, onSelect: later(() => st.showCodeDiff(file.id)) });

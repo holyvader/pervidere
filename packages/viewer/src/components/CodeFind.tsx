@@ -6,7 +6,7 @@ import { FindBar } from "./FindBar.tsx";
 const LINES = ".pv-code-view__line .pv-code, .pv-cdiff__code";
 
 /**
- * ⌘F in the code dialog: find in the code shown (either tab), every match marked, the current one
+ * ⌘F in the code diff dialog and All changes: find in the code shown, every match marked, the current one
  * stronger and scrolled to. Enter / ⇧Enter step, Esc closes (the dialog stays). Follows the code as
  * it loads or changes (another element, the other tab).
  */

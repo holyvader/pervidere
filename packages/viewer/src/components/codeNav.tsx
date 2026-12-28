@@ -9,13 +9,13 @@ import { KIND_META } from "../lib/kinds.tsx";
 import type { Tok } from "../lib/syntax.ts";
 import { useExplorer, diagramOpen } from "../store.ts";
 import { openLinked } from "../lib/follow.ts";
+import { openFromDiff } from "../lib/codeEditor.ts";
 
 /*
- * Moving through code: the code view and the code diff share a history (store `codeView`). A name
- * in the code that refers to another element is a link: it opens that element's code (its diff, when
- * looking at a diff and it changed) in the same dialog. Back / Forward walk the history.
+ * Moving through the code diff dialog (its history: store `codeView`). A name in the code that
+ * refers to another element is a link: to its diff in the same dialog when it changed, else to its
+ * code in the Code view. Back / Forward walk the history.
  */
-
 
 /** Token kinds that may be a name referring to another element. */
 const NAMES = new Set<Tok["k"]>(["type", "fn", "plain", "tag", "name"]);
@@ -31,7 +31,7 @@ export function CodeToken({ tok, prev, before }: { tok: Tok; prev?: Tok; before?
   const n = nav.snapshot.nodes[id];
   const what = n ? `${displayName(n)} (${KIND_META[n.kind].label.toLowerCase()}, ${n.filePath})` : id;
   return (
-    <button type="button" className={`pv-tok--${tok.k} pv-code-view__link`} title={`Open ${what}`} onClick={() => useExplorer.getState().codeGo(id)}>
+    <button type="button" className={`pv-tok--${tok.k} pv-code-view__link`} title={`Open ${what}`} onClick={() => openFromDiff(id)}>
       {tok.t}
     </button>
   );
@@ -41,7 +41,7 @@ export function CodeToken({ tok, prev, before }: { tok: Tok; prev?: Tok; before?
 export function CodeNavBar({ id }: { id: NodeId }) {
   const view = useExplorer((s) => s.codeView);
   const diagram = useExplorer((s) => diagramOpen(s));
-  const { codeStep, showCode } = useExplorer.getState();
+  const { codeStep, showCodeDiff } = useExplorer.getState();
   if (!view) return null;
   const canBack = view.at > 0;
   const canForward = view.at < view.stack.length - 1;
@@ -60,7 +60,7 @@ export function CodeNavBar({ id }: { id: NodeId }) {
         rounded="l2"
         gap="1.5"
         onClick={() => {
-          showCode(undefined);
+          showCodeDiff(undefined);
           openLinked(id);
         }}
       >

@@ -11,9 +11,11 @@ import { editorLanguage } from "../../lib/editorThemes.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { pinnedTree, type StackNode } from "../../graph/renderStack.ts";
 import { pageComponent } from "../../lib/preview.ts";
+import { showNodeCode } from "../../lib/codeEditor.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { pinsOf } from "../../lib/treeTabs.ts";
 import { StartTabs } from "./StartTabs.tsx";
+import { openDetails } from "../../lib/openDetails.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
@@ -398,7 +400,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     const c = ccov?.get(callKey({ id: callee, ...(site ? { site } : {}) }));
     const file = site ? snapshot.nodes[site.from]?.filePath : undefined;
     const lens: MenuEntry[] = c
-      ? [...treeRowCoverageOwn(site && file ? { file, line: site.line } : undefined, "Go to this call in Code", () => (useExplorer.getState().setDetailsOpen(true), showDetails(callee))).map((x) => (x.type === "item" && x.value === "cov-missing-in" ? { ...x, label: "Show what's missing in the callee" } : x)), copyCoverageLineItem(callLine(snapshot.nodes[id]?.name ?? id, site, c, file))]
+      ? [...treeRowCoverageOwn(site && file ? { file, line: site.line } : undefined, "Go to this call in Code", () => openDetails(callee)).map((x) => (x.type === "item" && x.value === "cov-missing-in" ? { ...x, label: "Show what's missing in the callee" } : x)), copyCoverageLineItem(callLine(snapshot.nodes[id]?.name ?? id, site, c, file))]
       : [];
     setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(id, [{ type: "item", value: "start", label: "Focus call tree here", icon: <IconFocus size={14} />, onSelect: () => setRoot(id) }, ...(pin ? [pin] : []), ...lens]), title: <ElementMenuTitle id={id} /> });
   };
@@ -414,7 +416,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         aria-label={`Open ${n.filePath} at line ${line}`}
         onClick={(e) => {
           e.stopPropagation();
-          useExplorer.getState().showCode(n.id, line);
+          showNodeCode(n.id, line);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
       >
@@ -436,7 +438,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         aria-label={`Open ${n.filePath} at line ${line}`}
         onClick={(e) => {
           e.stopPropagation();
-          useExplorer.getState().showCode(n.id, line);
+          showNodeCode(n.id, line);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
       >

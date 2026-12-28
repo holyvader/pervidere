@@ -231,7 +231,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   const activate = (n: TreeNode, how: Activation = "open") => {
     // browse: a click on a file opens it (never closes it: only its chevron or ← does); folders and
-    // groups open / close; the row is then shown (details, or its code in the code dialog)
+    // groups open / close; the row is then shown (details, or its diff in the code diff dialog)
     if (n.placeholder) return;
     if (mode === "browse") {
       if (n.children.length) toggleOpen(n.key, n.kind === "file" ? true : undefined);

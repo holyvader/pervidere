@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, Checkbox, Flex, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
-import { IconPanelClose, IconPanelOpen } from "@pervidere/design-system/icons";
+import { ActionIconButton, Box, Button, Checkbox, Flex, Modal, Text, textPx } from "@pervidere/design-system";
+import { IconCode, IconPanelClose, IconPanelOpen } from "@pervidere/design-system/icons";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { type PointerEvent as ReactPointerEvent, useCallback, useMemo, useRef } from "react";
 import type { TreeNode } from "../graph/tree.ts";
@@ -9,15 +9,10 @@ import { hasCode } from "../lib/nodeDiff.ts";
 import { usePersistentState } from "../lib/settings.ts";
 import { useExplorer, showCode } from "../store.ts";
 import { CodeFind } from "./CodeFind.tsx";
-import { EditorView } from "@codemirror/view";
-import { DialogCodeEditor } from "./DialogCodeEditor.tsx";
-import { declarationStep } from "../lib/dialogCodeNav.ts";
-import { lineCol, nameAt } from "../lib/codeMirror.ts";
 import { NodeDiffView } from "./NodeDiffView.tsx";
-import { copyText, groups } from "./menus/menuParts.ts";
+import { copyText, groups, later } from "./menus/menuParts.ts";
 import { ElementTree } from "./picker/ElementTree.tsx";
-import { openCode } from "../lib/codeEditor.ts";
-import { keyHint } from "../lib/keymap.ts";
+import { openCode, openFromDiff, showNodeCode } from "../lib/codeEditor.ts";
 import { openMenu } from "../lib/menuHost.ts";
 import { selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { clampWidth, sashKeyWidth, treeSashMenu } from "../lib/sash.ts";
@@ -35,16 +30,12 @@ const TREE_MIN = 180;
 const treeMax = () => Math.max(TREE_MIN, Math.round(window.innerWidth * 0.6));
 
 /**
- * One dialog for an element's code, two tabs: Code (as it is now) and Diff (before → after, only
- * for what the comparison changed). The node's code and diff buttons open it on their tab
- * (`showCode` / `showCodeDiff`); the tab is the code view's current entry (`codeView`, `codeTab`),
- * so Back / Forward keep each step's tab. On the left, the project's tree (collapsible): a row with
- * code opens it here, as a step of the same history (`codeGo`).
+ * An element's code diff (before → after), for what a diff changed. Code as it is now is only in the
+ * Code view (Bart, 2026-12-28: no second view of the same file): "Open in Code" goes there. On the
+ * left, the project's tree (collapsible): a changed row opens its diff here, as a step of the same
+ * history (`codeGo`), any other its code in the Code view.
  */
-export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode; snapshot: Snapshot; diff: boolean; line?: number }) {
-  const change = changeOf(snapshot, node.id);
-  const canDiff = !!change && hasCode(node);
-  const tab = diff && canDiff ? "diff" : "code";
+export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: Snapshot }) {
   const [treeOpen, setTreeOpen] = usePersistentState(TREE_KEY, true);
   const [treeWidth, setTreeWidth] = usePersistentState(TREE_WIDTH_KEY, TREE_WIDTH);
   const shownWidth = clampWidth(treeWidth, TREE_MIN, treeMax());
@@ -72,10 +63,18 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
   const open = useCallback(
     (n: TreeNode) => {
       const target = n.id ? snapshot.nodes[n.id] : undefined;
-      if (target && hasCode(target)) useExplorer.getState().codeGo(target.id);
+      if (target && hasCode(target)) openFromDiff(target.id);
     },
     [snapshot],
   );
+
+  // (removed: no file to open)
+  const gone = changeOf(snapshot, node.id) === "removed";
+  const close = () => useExplorer.getState().showCodeDiff(undefined);
+  const openCodeView = () => {
+    close();
+    showNodeCode(node.id);
+  };
 
   const title = (
     <Flex align="center" gap="3" minW="0" pr="8">
@@ -83,24 +82,15 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
       <Text as="span" fontFamily="mono" fontSize={textPx(12)} color="fg.subtle" fontWeight="normal" truncate>
         {node.filePath}
       </Text>
-      <SegmentedControl
-        label="Code or diff"
-        value={tab}
-        onValueChange={(v) => useExplorer.getState().codeTab(v === "diff")}
-        options={[
-          { value: "code", label: "Code" },
-          {
-            value: "diff",
-            label: "Diff",
-            disabled: !canDiff,
-            title: canDiff ? "What changed in this diff" : snapshot.diff ? "Not changed in this diff" : "Compare (in the toolbar) to see what changed",
-          },
-        ]}
-      />
+      {!gone && (
+        <Button size="xs" variant="outline" rounded="l2" gap="1.5" flexShrink={0} onClick={openCodeView}>
+          <IconCode size={13} /> Open in Code
+        </Button>
+      )}
     </Flex>
   );
   return (
-    <Modal open onOpenChange={(o) => !o && useExplorer.getState().showCode(undefined)} title={title} size="cover">
+    <Modal open onOpenChange={(o) => !o && close()} title={title} size="cover">
       {/* the window less the dialog's margins and title: the tree and the code scroll each on their own */}
       <Flex h="calc(100dvh - 190px)" minH="0" gap="3">
         {treeOpen ? (
@@ -139,24 +129,11 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
             overflowY="auto"
             onContextMenu={(e) => {
               const t = e.target as HTMLElement;
-              // the Code tab's editor: the line and name at the point (CM3)
-              const cm = t.closest<HTMLElement>(".cm-editor");
-              const view = cm ? EditorView.findFromDOM(cm) : null;
-              const at = view?.posAtCoords({ x: e.clientX, y: e.clientY }) ?? null;
-              const cmLine = view && at !== null ? view.state.doc.lineAt(at) : undefined;
-              const cmName = view && at !== null ? nameAt(view.state, at) : undefined;
-              const row = cmLine ? cm : t.closest<HTMLElement>("[data-line], tr[data-type]");
-              const line = cmLine?.number ?? (Number(row?.dataset.line ?? row?.dataset.b) || undefined);
-              const text = cmLine?.text ?? row?.querySelector(".pv-code, .pv-cdiff__code")?.textContent ?? "";
-              const goDecl = async () => {
-                if (!view || !cmName) return;
-                const { line: l, col } = lineCol(view.state.doc, cmName.from);
-                const step = await declarationStep(snapshot, node.filePath, l, col, cmName.name);
-                if (step) useExplorer.getState().codeGo(step.id, step.line);
-                else useExplorer.getState().notify(`No other declaration of ${cmName.name} to go to`);
-              };
+              const row = t.closest<HTMLElement>("[data-line], tr[data-type]");
+              const line = Number(row?.dataset.line ?? row?.dataset.b) || undefined;
+              const text = row?.querySelector(".pv-code, .pv-cdiff__code")?.textContent ?? "";
               const goCode = (l: number) => {
-                useExplorer.getState().showCode(undefined);
+                close();
                 showCode();
                 openCode({ file: node.filePath, line: l });
               };
@@ -164,7 +141,6 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
                 e,
                 () =>
                   groups(
-                    cmName ? [{ type: "item" as const, value: "decl", label: `Go to declaration of ${cmName.name}`, hint: keyHint("declaration"), onSelect: () => void goDecl() }] : [],
                     selectionGroup(selectedTextAt(t)),
                     row
                       ? [
@@ -174,7 +150,7 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
                         ]
                       : [],
                     [
-                      { type: "item", value: "tab", label: tab === "diff" ? "Show code" : "Show diff", disabled: tab !== "diff" && !canDiff, onSelect: () => useExplorer.getState().codeTab(tab !== "diff") },
+                      ...(gone ? [] : [{ type: "item" as const, value: "code", label: "Open in Code", icon: <IconCode size={14} />, onSelect: later(openCodeView) }]),
                       { type: "item", value: "tree", label: treeOpen ? "Hide the project tree" : "Show the project tree", onSelect: () => setTreeOpen(!treeOpen) },
                     ],
                   ),
@@ -182,10 +158,9 @@ export function NodeCodeDialog({ node, snapshot, diff, line }: { node: GraphNode
               );
             }}
           >
-            {tab === "diff" ? <NodeDiffView node={node} snapshot={snapshot} /> : <DialogCodeEditor node={node} snapshot={snapshot} line={line} />}
+            <NodeDiffView node={node} snapshot={snapshot} />
           </Flex>
-          {/* the Code tab's editor has its own search (⌘F there) */}
-          {tab === "diff" && <CodeFind area={codeArea} />}
+          <CodeFind area={codeArea} />
         </Box>
       </Flex>
     </Modal>

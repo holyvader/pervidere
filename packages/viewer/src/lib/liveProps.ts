@@ -1,7 +1,7 @@
-import { useAgent } from "./agent.ts";
 import { usePreviewDebug } from "./previewDebug.ts";
 import { useExplorer } from "../store.ts";
 import { showDetails } from "./showDetails.ts";
+import { revealView } from "./viewContainers.ts";
 
 /*
  * Edit props, wherever a component on the live preview's page is (Bart: "I didn't see any option to
@@ -21,11 +21,10 @@ export function turnDebugOn() {
   useExplorer.getState().notify(NOTE);
 }
 
-/** Shows the component in the details (the Details tab, not Claude's), Debug on. */
+/** Shows the component in the details (brought in front), Debug on. */
 export function showLiveValues(id: string) {
   turnDebugOn();
-  if (useAgent.getState().open) useAgent.getState().setOpen(false);
-  useExplorer.getState().setDetailsOpen(true);
+  revealView("details");
   const st = useExplorer.getState();
   if ((st.inspectedId ?? st.selectedId) !== id) showDetails(id);
 }

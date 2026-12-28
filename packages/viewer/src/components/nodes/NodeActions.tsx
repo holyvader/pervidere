@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { undrawnDeclarations } from "../../graph/drawn.ts";
 import { CHANGE_WORD } from "../../lib/diff.ts";
 import { hasCode } from "../../lib/nodeDiff.ts";
+import { showNodeCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
 import type { ElementNodeData } from "./types.ts";
 
@@ -33,12 +34,12 @@ const I = 12;
  * node's other actions are in the details panel (details/NodeActionBar.tsx, nodeActionList.tsx).
  */
 export function NodeTab({ data, frame, inline }: { data: ElementNodeData; frame?: boolean; inline?: boolean }) {
-  const { hideNode, showCodeDiff, showCode } = useExplorer.getState();
+  const { hideNode, showCodeDiff } = useExplorer.getState();
   const { element, node, change } = data;
   const id = element.id;
   return (
     <span className={`${inline ? "pv-actions pv-actions--pinned" : "pv-tab"} nodrag nopan`}>
-      {node && hasCode(node) && <IconBtn label="Show the code" icon={<IconCode size={I} />} onClick={() => showCode(id)} />}
+      {node && hasCode(node) && <IconBtn label="Show the code" icon={<IconCode size={I} />} onClick={() => showNodeCode(id)} />}
       {/* diff view on: what changed in its code (added: all new, removed: all gone) */}
       {node && change && hasCode(node) && <IconBtn label={`Show the code diff (${CHANGE_WORD[change].toLowerCase()} in this diff)`} icon={<IconCodeDiff size={I} />} onClick={() => showCodeDiff(id)} />}
       <IconBtn label={frame ? "Remove with everything inside" : "Remove from the diagram"} icon={<IconRemove size={I} />} onClick={() => hideNode(id)} />

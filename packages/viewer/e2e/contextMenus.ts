@@ -284,14 +284,36 @@ await expectMenu("dock: its edge", page.locator(".pv-dock__sash"), ["Reset the P
 await expectMenu("dock: between the panels", page.locator(".pv-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
 await page.evaluate(() => (window as any).__pv.getState().setPanel("preview", false));
 
-// CM2: the Code dialog's tree sash (inside the dialog); R4: the sidebar's tabs
-await page.evaluate(() => {
+// IDE-57 / IDE-58: Show details brings the Details in front of the assistant's tab; Show file code opens the Code view, no dialog
+const pickIn = async (id: string, item: RegExp) => {
+  await page.locator(`.pv-filetree [data-id="${id}"]`).first().click({ button: "right" });
+  await menu.getByRole("menuitem", { name: item }).first().click();
+};
+const target = await page.evaluate(() => {
   const st = (window as any).__pv.getState();
-  st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.loc).id);
+  st.setDetailsOpen(true);
+  st.setFileView("tree");
+  st.setTreeView("project");
+  return (Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "module" && /^app\/page\.tsx$|^src\/app\/page\.tsx$/.test(n.filePath)).id as string;
 });
-await expectMenu("code dialog: the tree's sash", page.getByRole("separator", { name: "Resize the project tree" }), ["Reset width", "Hide the project tree"], { inDialog: true });
-await page.evaluate(() => (window as any).__pv.getState().showCode(undefined));
-await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(true));
+await page.evaluate((id) => (window as any).__pv.getState().inspect(id), target);
+await page.waitForTimeout(400);
+const claudeTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').nth(1);
+const detailsTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first();
+await claudeTab.click();
+check((await detailsTab.getAttribute("aria-selected")) === "false", "the assistant's tab is in front");
+await pickIn(target, /^Show details/);
+await page.waitForTimeout(400);
+check((await detailsTab.getAttribute("aria-selected")) === "true", "IDE-57 Show details brings the Details tab in front");
+await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(false));
+await pickIn(target, /^Show details/);
+await page.waitForTimeout(400);
+check(await detailsTab.isVisible(), "IDE-57 Show details opens the folded sidebar");
+await pickIn(target, /^Show file code/);
+await page.waitForTimeout(600);
+const after = await page.evaluate(() => ({ view: (window as any).__pv.getState().viewMode, file: (window as any).__pvCode.useCodeEditor.getState().active, dialogs: document.querySelectorAll("[role=dialog]").length }));
+check(after.view === "code" && after.file === target && after.dialogs === 0, `IDE-58 Show file code opens the file in the Code view (${JSON.stringify(after)})`);
+// R4: the sidebar's tabs
 await expectMenu("sidebar: Details · Claude tabs", page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown

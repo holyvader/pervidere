@@ -1,4 +1,5 @@
 # Database
+tags: frameworks
 
 What the code reads from and writes to the database, told from the code and the schema. Nothing is run and no database is asked.
 

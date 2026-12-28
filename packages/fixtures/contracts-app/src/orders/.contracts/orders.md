@@ -1,4 +1,5 @@
 # Orders
+tags: orders
 
 What a customer buys, and whether it can still change.
 

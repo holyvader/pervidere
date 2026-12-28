@@ -1,4 +1,5 @@
 # Sample shop
+tags: architecture
 
 A small shop with orders and payments, made up to show contracts. Change the amounts and rules to your own.
 

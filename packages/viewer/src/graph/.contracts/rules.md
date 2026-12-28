@@ -1,4 +1,5 @@
 # The diagram's data
+tags: architecture
 
 What is on the diagram and where, as plain data.
 

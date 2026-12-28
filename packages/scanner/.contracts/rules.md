@@ -1,4 +1,5 @@
 # Scanner
+tags: architecture
 
 Reads projects and answers questions about them.
 

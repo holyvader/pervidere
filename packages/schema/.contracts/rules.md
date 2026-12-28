@@ -1,4 +1,5 @@
 # Schema
+tags: architecture
 
 The formats every other package shares.
 

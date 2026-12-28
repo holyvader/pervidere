@@ -5,7 +5,8 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
-import { type FolderView, folderViews, type LineView } from "./contractsView.ts";
+import { type FolderView, folderViews, type LineView, type TagGroup, tagGroups } from "./contractsView.ts";
+import { readSetting, writeSetting } from "./settings.ts";
 import { getJson, runTests, useTests } from "./tests.ts";
 import { changeListeners } from "./watch.ts";
 
@@ -26,10 +27,31 @@ interface ContractsStore {
   picked?: string;
   /** What is searched for in every contract; the results stand in for the folder. */
   query?: string;
+  /** The tag shown instead of a folder (TagGroup.key; "" is what has none), and one contract of it. */
+  tag?: string;
+  tagFile?: string;
+  /** The side panel's list: by folder or by tag. */
+  list: "folders" | "tags";
+  /** A folder's lines: by what they are (Requires, Always…) or by tag. */
+  lines: "sections" | "tags";
+  /** Whose tags are being changed. */
+  tagging?: Tagging;
   /** Check all is on its way through the packages. */
   checking?: true;
 }
-export const useContracts = create<ContractsStore>(() => ({ loading: false }));
+/** A contract, or one line of it. */
+export interface Tagging {
+  file: string;
+  title: string;
+  tags: string[];
+  id?: string;
+  line?: number;
+}
+const LIST_KEY = "pervidere.contractsList";
+const LINES_KEY = "pervidere.contractsLines";
+export const useContracts = create<ContractsStore>(() => ({ loading: false, list: readSetting<string>(LIST_KEY, "folders") === "tags" ? "tags" : "folders", lines: readSetting<string>(LINES_KEY, "sections") === "tags" ? "tags" : "sections" }));
+/** What goes with a project: gone when another opens. */
+const NOTHING = { info: undefined, folder: undefined, picked: undefined, query: undefined, tag: undefined, tagFile: undefined, tagging: undefined, checking: undefined };
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 const post = <T>(sub: string, body: Record<string, unknown>) => getJson<T>(`/api/contracts${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: rootNow(), ...body }) });
@@ -40,7 +62,7 @@ export async function loadContracts(): Promise<ContractsInfo | undefined> {
   const root = rootNow();
   if (!root) return undefined;
   const mine = ++asked;
-  if (useContracts.getState().root !== root) useContracts.setState({ root, info: undefined, error: undefined, folder: undefined, picked: undefined, query: undefined, checking: undefined });
+  if (useContracts.getState().root !== root) useContracts.setState({ ...NOTHING, root, error: undefined });
   useContracts.setState({ loading: true });
   try {
     const info = await getJson<ContractsInfo>(`/api/contracts?path=${encodeURIComponent(root)}`);
@@ -74,7 +96,23 @@ export function useContractViews(): FolderView[] {
 
 /** The folder on screen: the one picked, else the first. */
 export const shownFolder = (views: readonly FolderView[], folder: string | undefined) => views.find((v) => v.folder.dir === folder) ?? views[0];
-export const pickFolder = (dir: string) => useContracts.setState({ folder: dir, picked: undefined, query: undefined });
+export const pickFolder = (dir: string) => useContracts.setState({ folder: dir, tag: undefined, tagFile: undefined, picked: undefined, query: undefined });
+/** Shows a tag's lines, wherever they are written; `file`: only that contract's. */
+export const pickTag = (key: string, file?: string) => useContracts.setState({ tag: key, tagFile: file, picked: undefined, query: undefined });
+/** The tag on screen; undefined when a folder is, or nothing has that tag any more. */
+export const shownTag = (groups: readonly TagGroup[], tag: string | undefined) => (tag === undefined ? undefined : groups.find((g) => g.key === tag));
+export function listBy(list: ContractsStore["list"]) {
+  if (list === useContracts.getState().list) return;
+  writeSetting(LIST_KEY, list === "folders" ? undefined : list);
+  useContracts.setState({ list });
+  if (list === "folders") return useContracts.setState({ tag: undefined, tagFile: undefined });
+  const first = tagGroups(contractViews())[0];
+  if (first?.key) pickTag(first.key);
+}
+export function linesBy(lines: ContractsStore["lines"]) {
+  writeSetting(LINES_KEY, lines === "sections" ? undefined : lines);
+  useContracts.setState({ lines });
+}
 export const pickLine = (key: string | undefined) => useContracts.setState({ picked: key });
 
 export const searchFor = (query: string) => useContracts.setState({ query: query || undefined, picked: undefined });
@@ -189,11 +227,25 @@ export async function moveReasons(files: readonly string[]) {
   }
 }
 
+/** Writes the tags of a contract or a line; whether it worked (it says why when not). */
+export async function saveTags(t: Tagging, tags: readonly string[]): Promise<boolean> {
+  try {
+    const info = await post<ContractsInfo>("/tags", { file: t.file, tags, ...(t.id ? { id: t.id, line: t.line } : {}) });
+    if (rootNow() !== info.root) return true;
+    asked++;
+    useContracts.setState({ info, loading: false });
+    return true;
+  } catch (e) {
+    useExplorer.getState().notify((e as Error).message);
+    return false;
+  }
+}
+
 /** Makes a folder's first contract from the starter; the file's path (undefined: it failed, and said why). */
 export async function createContract(dir: string): Promise<string | undefined> {
   try {
     const { file } = await post<{ file: string }>("/create", { dir });
-    useContracts.setState({ folder: dir, picked: undefined });
+    useContracts.setState({ folder: dir, tag: undefined, tagFile: undefined, picked: undefined });
     void loadContracts();
     return file;
   } catch (e) {
@@ -229,7 +281,7 @@ export function startContracts() {
     if (now === root) return;
     root = now;
     if (now) void loadContracts();
-    else useContracts.setState({ root: undefined, info: undefined, folder: undefined, picked: undefined, query: undefined, checking: undefined });
+    else useContracts.setState({ ...NOTHING, root: undefined });
   });
   let written = useCodeEditor.getState().written;
   useCodeEditor.subscribe((s) => {

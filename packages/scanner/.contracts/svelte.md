@@ -1,4 +1,5 @@
 # Svelte
+tags: frameworks
 
 ## Always
 SVELTE-1 a tag in the markup is the component its script imports by that name, and opens at its line in the .svelte file

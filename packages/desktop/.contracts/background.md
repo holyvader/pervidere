@@ -1,4 +1,5 @@
 # Flows with the window closed
+tags: desktop
 
 Closing the window can leave your flows running; quitting never does.
 

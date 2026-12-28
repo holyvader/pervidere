@@ -1,4 +1,5 @@
 # The live preview's own window
+tags: desktop, live preview
 
 The live preview can move to a window of its own, on any screen, and back.
 

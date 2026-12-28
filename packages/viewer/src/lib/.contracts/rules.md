@@ -1,4 +1,5 @@
 # Viewer logic
+tags: architecture
 
 State, commands and everything the components share.
 

@@ -1,4 +1,5 @@
 # Processing a payment
+tags: payments
 
 A payment can be processed only if everything under Requires is true.
 
@@ -13,6 +14,7 @@ PAY-8 what is left to pay goes down by exactly the amount charged
 
 ## Always
 PAY-9 refunds never add up to more than was paid
+  tags: refunds
 
 ## Assumes
 PAY-A1 the provider treats a repeated payment number as the same payment

@@ -5,7 +5,7 @@ import { type KeyboardEvent, type ReactNode, useMemo } from "react";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { checkAll, linesBy, listBy, moveReasons, pickFolder, pickLine, pickTag, recordKnown, runLines, searchFor, shownFolder, shownTag, useContracts, useContractViews } from "../../lib/contracts.ts";
-import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, folderProblems, type LineView, linesByTag, searchContracts, type TagGroup, tagGroups, withReasonsInline } from "../../lib/contractsView.ts";
+import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, folderProblems, folderOfContract, type LineView, linesByTag, searchContracts, type TagGroup, tagGroups, withReasonsInline } from "../../lib/contractsView.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { useTests } from "../../lib/tests.ts";
 import { TicketText } from "../agent/TicketLink.tsx";
@@ -455,7 +455,7 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
           </button>
         )}
         {found && (
-          <button type="button" className="pv-tests__btn" data-act="show-folder" onClick={() => (listBy("folders"), pickFolder(v.file.slice(0, Math.max(0, v.file.lastIndexOf(".contracts") - 1))), pickLine(v.key))}>
+          <button type="button" className="pv-tests__btn" data-act="show-folder" onClick={() => (listBy("folders"), pickFolder(folderOfContract(v.file)), pickLine(v.key))}>
             Show in its contract
           </button>
         )}

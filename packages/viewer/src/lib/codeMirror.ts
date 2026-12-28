@@ -1,3 +1,4 @@
+import { contractMarks } from "./contractMarks.ts";
 import { testGutter } from "./testGutter.ts";
 import { blameGutter, lineNumberContextMenu } from "./blameGutter.ts";
 import { coverageLens } from "./coverageGutter.ts";
@@ -1052,6 +1053,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     readOnly ? [] : blameGutter(file),
     lineNumbers({ domEventHandlers: { contextmenu: (view, line, event) => lineNumberContextMenu(view, line.from, event, file, readOnly) } }),
     readOnly ? [] : testGutter(file),
+    readOnly ? [] : contractMarks(file),
     diffGutter(hooks.changeBar),
     foldGutter({
       markerDOM: (open) => {

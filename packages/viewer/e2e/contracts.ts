@@ -231,6 +231,39 @@ try {
   check(await stateIs("PAY-12", "noproof"), "a test that lost its ID proves nothing: No proof, not Tested");
   undo();
 
+  // ── beside the code ──
+  const openFile = (file: string) => page.evaluate((f) => ((window as any).__pv.getState().leavePluginSpace?.(false), (window as any).__pvCode.openCode({ file: f, line: 1 })), file);
+  undo = await change("src/ui/PayButton.tsx", 'import { show }', 'import { Ledger } from "../payments/ledger.ts";\nimport { show }');
+  check(await stateIs("PAY-R1", "broken"), "(a rule broken again)");
+  await openFile("src/ui/PayButton.tsx");
+  const mark = page.locator('.cm-pvContract[data-id="PAY-R1"]');
+  check(await mark.waitFor().then(() => true, () => false), "Code says under the import which rule it breaks");
+  const tops = await page.evaluate(() => [...document.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].filter((g) => g.textContent === "9").map((g) => Math.abs(g.getBoundingClientRect().top - document.querySelectorAll(".cm-line")[8]!.getBoundingClientRect().top)));
+  check(tops.length === 1 && tops[0]! < 2, `the line numbers stay beside their lines (${tops.join()})`);
+  await mark.click({ button: "right" });
+  check(has(await labels(), "Show in Contracts", "Open in the contract"), "right-click on it");
+  const chip = page.locator(".pv-ct-file");
+  check((await chip.innerText()).includes("broken"), "the file's chip says so");
+  await page.locator(".cm-scroller").first().evaluate((s) => (s.scrollLeft = 0));
+  await shot("10-code-broken");
+  undo();
+  await openFile("src/payments/payment-service.ts");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await mark.waitFor({ state: "detached" });
+  await chip.click({ button: "right" });
+  check(has(await labels(), "Show the contract of src/payments", "Run the tests"), "right-click on the chip");
+  await chip.click();
+  const fileRow = (id: string) => page.locator(`.pv-ct-file__row[data-id="${id}"]`);
+  await fileRow("PAY-11").waitFor();
+  check((await fileRow("PAY-R1").isVisible()) && (await fileRow("APP-R1").count()) === 1 && !(await fileRow("PAY-13").count()), "a file's lines: what its tests prove and its rules, not those nothing links to it");
+  await page.waitForTimeout(outDir ? 400 : 0);
+  await shot("11-code-lines");
+  await fileRow("PAY-11").click({ button: "right" });
+  check(has(await labels(), "Show in Contracts", "Run its test"), "right-click on a line there");
+  if (!(await fileRow("PAY-11").isVisible())) await chip.click();
+  await fileRow("PAY-11").click();
+  check(await row("PAY-11").and(page.locator("[aria-selected=true]")).waitFor().then(() => true, () => false), "a click shows the line in Contracts");
+
   // ── a contract that isn't read as meant ──
   undo = await change("src/payments/.contracts/rules.md", "outside uses only: payment-service.ts", "outside uses only: service.ts");
   check(await stateIs("PAY-R1", "noproof"), "a rule naming a missing file is never called Checked");

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.82
+- New: The open file shows the contract lines about it, and whether they hold
+  A chip by the file's path in Code lists what its tests prove and the rules of its folder.
+  An import that breaks a rule says so on its own line.
+  Line numbers no longer drift below a failed test's message.
+
 ## 0.8.81
 - New: Tag contracts and group them by topic, whatever folder they are in (#222)
   Switch the Contracts list from Folders to Tags; a tag shows its contracts and lines from the whole project.

@@ -1,6 +1,7 @@
 import type { EditorState } from "@codemirror/state";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GitBlameCommit } from "@pervidere/schema";
+import type { LineView } from "./contractsView.ts";
 import type { MissingBranch } from "@pervidere/schema/coverage";
 import type { TestFile, TestNode, TestResult } from "@pervidere/schema/tests";
 
@@ -33,6 +34,8 @@ export interface CodeUi {
   /** A test marker's menu and a failure's under its line (testGutter.ts). */
   testMarker: (file: TestFile, node: TestNode) => MenuEntry[];
   testFailure: (file: TestFile, result: TestResult) => MenuEntry[];
+  /** A broken import rule under its import (contractMarks.ts). */
+  contractBreak: (rule: LineView) => MenuEntry[];
   /** The blame gutter's and the line numbers' menus (blameGutter.ts); their builders load on first use. */
   blameBlock: (p: { file: string; line: number; commit: GitBlameCommit | undefined; at: Point }) => Promise<MenuEntry[]>;
   lineNumber: (p: { file: string; line: number; writable: boolean; at: Point }) => Promise<MenuEntry[]>;
@@ -44,6 +47,7 @@ export const codeUi: CodeUi = {
   coverageStrip: () => [],
   testMarker: () => [],
   testFailure: () => [],
+  contractBreak: () => [],
   blameBlock: () => Promise.resolve([]),
   lineNumber: () => Promise.resolve([]),
   debugHover: () => undefined,

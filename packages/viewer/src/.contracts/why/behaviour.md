@@ -21,3 +21,6 @@ Bart (2026-12-28): minimal information on the list, the crucial one, and the res
 
 ## IDE-51 grouped by tag, the contracts show every line: under each of its contract's and its own tags whatever folder it is in, the ones without a tag last; an assistant isn't sent the tags
 Bart (2026-12-28) wanted contracts grouped by tags in the view and in the list. A tag is only a way to find things: a line without one, or with a mistyped one, may not drop out of sight. Tags say nothing an assistant could follow, and its messages are kept short
+
+## IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
+Bart (2026-12-28) picked it from three ways to make contracts more useful: the rules were only in their own view, away from where people work. The folder's other lines, how a service behaves, aren't listed for a file nothing links to them: in a big folder that would be every line for every file

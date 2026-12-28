@@ -221,7 +221,7 @@ function Step({ s, ai, last, lanes, link, draft, checking }: { s: RunStep; ai: s
         {waits ? "?" : s.state === "working" ? <Spinner size="xs" /> : s.state === "done" ? <IconCheck size={13} /> : <IconClose size={13} />}
       </span>
       {!last && <span className="pv-fl-step__line" aria-hidden />}
-      <div className="pv-fl-step__body">
+      <div className="pv-fl-step__body" data-path-room="">
         <p className="pv-fl-step__name">
           <b>{s.name}</b> {s.round > 1 && <span className="pv-fl__quiet">round {s.round} of {s.max}</span>} {words && <span className="pv-fl-step__words">{capital(words)}</span>}
         </p>

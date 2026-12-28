@@ -15,6 +15,8 @@ const LINE_MAX = 600;
 const KEEP = 4000;
 const kept = new Map<string, HitRun[]>();
 const SCRIPT = /\.[cm]?[jt]sx?$/i;
+/** A key in quotes at the start of a script's line: `"a.b": 1` (alone on its line it reads as a string). */
+const KEY = /^\s*(?:readonly\s+)?("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\??\s*:/;
 const STYLE = /\.(css|scss|less)$/i;
 
 /** The coloured runs of a line (offsets in it, sorted, plain text left out). */
@@ -37,8 +39,11 @@ function read(file: string, line: string): HitRun[] {
   // a declaration only reads as one inside a rule
   const before = STYLE.test(file) && /^\s*[-\w$@]+\s*:[^{]*$/.test(line) ? "a{" : "";
   const out: HitRun[] = [];
+  const key = SCRIPT.test(file) ? KEY.exec(line) : null;
+  const keyFrom = key ? line.indexOf(key[1]!) : -1;
+  const keyTo = key ? keyFrom + key[1]!.length : -1;
   highlightTree(support.language.parser.parse(before + line), highlightClasses, (from, to, cls) => {
-    if (to > before.length) out.push({ from: Math.max(0, from - before.length), to: to - before.length, cls });
+    if (to > before.length) out.push({ from: Math.max(0, from - before.length), to: to - before.length, cls: from >= keyFrom && to <= keyTo ? "pv-hl-property" : cls });
   });
   return out;
 }

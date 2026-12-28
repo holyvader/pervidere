@@ -6,7 +6,8 @@ import type { StructureKind } from "./codeHighlight.ts";
 /*
  * What the highlighting tags can't tell, read from the syntax tree of a script: a function or
  * method's name where it's defined (object methods, class methods, `const f = () => …`), the
- * parameters where they're declared, and type parameters (`<T>`). Drawn as `pv-sx-*` marks
+ * parameters where they're declared, type parameters (`<T>`), and a member's name in quotes
+ * (`"a.b": 1`), which the tags only know as a string. Drawn as `pv-sx-*` marks
  * (codeHighlight.ts `STRUCTURE_CLASSES`) in the editor and in the settings' previews. The checker
  * adds where parameters and module-level variables are used (codeMirror.ts `semanticField`).
  */
@@ -21,6 +22,11 @@ export interface StructureMark {
 }
 
 const FUNCTION_VALUES = new Set(["ArrowFunction", "FunctionExpression"]);
+
+/** What has a member whose name may be in quotes: objects, patterns, classes, types. */
+const MEMBERS = new Set(["Property", "PatternProperty", "PropertyDeclaration", "MethodDeclaration", "PropertyType", "MethodType"]);
+/** What follows a member's name, and never its value. */
+const AFTER_NAME = new Set([":", "Optional", "TypeAnnotation", "Equals", "ParamList", "TypeParamList"]);
 
 /** The parameter names a pattern declares (`{ a, b: [c] }`, `...rest`, `x = 1`). */
 function patternNames(node: SyntaxNode, out: SyntaxNode[]) {
@@ -43,6 +49,12 @@ export function structureMarks(tree: Tree, from = 0, to = tree.length): Structur
           // a method: `name(…) {` in an object or a class (a key with a value stays a property)
           const next = n.nextSibling;
           if ((n.parent?.name === "Property" || n.parent?.name === "MethodDeclaration") && (next?.name === "ParamList" || next?.name === "TypeParamList")) out.push({ from: n.from, to: n.to, kind: "def" });
+          break;
+        }
+        case "String": {
+          const p = n.parent?.name;
+          const next = n.nextSibling?.name;
+          if (p && next && MEMBERS.has(p) && AFTER_NAME.has(next)) out.push({ from: n.from, to: n.to, kind: (p === "Property" || p === "MethodDeclaration") && next.endsWith("ParamList") ? "def" : "key" });
           break;
         }
         case "VariableDefinition": {
@@ -78,6 +90,7 @@ const marks: Record<StructureKind, Decoration> = {
   param: Decoration.mark({ class: "pv-sx-param" }),
   tparam: Decoration.mark({ class: "pv-sx-tparam" }),
   global: Decoration.mark({ class: "pv-sx-global" }),
+  key: Decoration.mark({ class: "pv-sx-key" }),
 };
 
 function build(view: EditorView): DecorationSet {

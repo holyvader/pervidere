@@ -69,8 +69,20 @@ describe("richer code colours", () => {
     expect(structureMarks(tree, from, SRC.length).every((m) => m.to > from)).toBe(true);
   });
 
+  test("a member's name in quotes is a key, as in JSON; its value and any other string stay strings", () => {
+    const src = `const w = { 'a.b': 'S', "c": 1, ['d']: 2, 'm'() {}, e: 'x' };
+const { 'q': r } = w;
+type T = { 'k': 'v'; 'z'?: 1; 'i'(): void };
+class A { 'f' = 'g'; 'n'() {} }
+const y = w ? 'yes' : 'no';`;
+    const got = structureMarks(javascript({ typescript: true }).language.parser.parse(src)).map((m) => `${m.kind}:${src.slice(m.from, m.to)}`);
+    expect(got.filter((m) => m.startsWith("key"))).toEqual(["key:'a.b'", 'key:"c"', "key:'q'", "key:'k'", "key:'z'", "key:'i'", "key:'f'"]);
+    expect(got.filter((m) => m.startsWith("def"))).toEqual(["def:'m'", "def:'n'"]);
+    expect(structureCss).toContain("var(--pv-ed-property, var(--chakra-colors-syntax-property");
+  });
+
   test("their CSS: colour and face from the language's pick, else the theme's token, over any tag span inside", () => {
-    expect(Object.keys(STRUCTURE_CLASSES).sort()).toEqual(["def", "global", "param", "tparam"]);
+    expect(Object.keys(STRUCTURE_CLASSES).sort()).toEqual(["def", "global", "key", "param", "tparam"]);
     expect(structureCss).toContain(".pv-sx-param, .pv-sx-param span {");
     expect(structureCss).toContain("var(--pv-ed-parameter, var(--chakra-colors-syntax-parameter");
     expect(structureCss).toContain("var(--pv-ed-global, var(--chakra-colors-syntax-global");

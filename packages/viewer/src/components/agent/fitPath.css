@@ -1,0 +1,3 @@
+/* A path cut in its middle: what's left out stays in the text with no size, so copying it gives the whole path. */
+.pv-path__dots::before { content: "..."; }
+.pv-path__gone { font-size: 0; line-height: 0; }

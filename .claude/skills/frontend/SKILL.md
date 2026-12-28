@@ -21,6 +21,9 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         the conversation lives in `useAgent` (lib/agent.ts; `reduceAgent` turns AgentEvents into
                         items, tested in test/agent.test.ts). A question's card shows while it waits, then the
                         tool call's line says the answer. A new project starts a new conversation.
+                        **Paths** in the conversation are drawn with `FitPath` (lib/fitPath.ts, contract IDE-61): cut in the middle to fit the line,
+                        whole in the tooltip and when copied. The room is counted down from the nearest `data-path-room`; a new place
+                        that shows a conversation needs that attribute, or its paths stay whole.
                         **What waits for the user** is one item kind, `permission` (drawn by `PermissionCard`): a tool call
                         (Allow · `always` · Deny · what to do instead), or with `questions` a `QuestionCard` (Claude's AskUserQuestion,
                         Codex's questions, an MCP server's `form` / page). lib/questions.ts is its pure part. `freeReply`: a message

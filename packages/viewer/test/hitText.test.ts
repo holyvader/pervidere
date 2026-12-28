@@ -27,6 +27,10 @@ describe("hitRuns", () => {
   test("code, by its language", () => {
     expect(colours("a.ts", 'const title = String("x");')).toMatchObject({ const: "pv-hl-keyword", '"x"': "pv-hl-string" });
   });
+  test("a key in quotes has a property's colour, its value a string's", () => {
+    expect(colours("a.ts", "  'wizard.stepper.open': 'Show steps',")).toMatchObject({ "'wizard.stepper.open'": "pv-hl-property", "'Show steps'": "pv-hl-string" });
+    expect(colours("a.ts", "  ? 'a' : 'b'")).toMatchObject({ "'a'": "pv-hl-string" });
+  });
   test("a stylesheet's declaration alone on its line keeps its offsets", () => {
     const line = "  color: #db2d4a;";
     const runs = hitRuns("a.css", line);

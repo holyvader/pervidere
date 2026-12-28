@@ -11,6 +11,7 @@ import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
+import { FitPath } from "./FitPath.tsx";
 import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu, backgroundMenu } from "./conversationMenu.tsx";
 
 /*
@@ -153,7 +154,7 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
       </Text>
       {dir && folder && (
         <Text as="span" truncate minW="0" color="fg.subtle" fontSize={textPx(12)}>
-          {folder}
+          <FitPath path={folder} plain />
         </Text>
       )}
     </chakra.button>
@@ -200,7 +201,7 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
                 <chakra.button type="button" data-menu="" aria-expanded={shown} display="flex" alignItems="center" gap="2" w="full" minH="32px" px="2" rounded="l3" textAlign="left" title={name} _hover={{ bg: "bg.muted" }} _focusVisible={{ ...FOCUS, outlineOffset: "-1.5px" }} onClick={flip} onContextMenu={(e) => openMenu(e, () => folderMenu(dir, inside, shown, flip), name)}>
                   <Chevron open={shown} />
                   <Text as="span" flex="1" minW="0" truncate fontFamily={dir ? "mono" : undefined} fontSize={textPx(12.5)}>
-                    {name}
+                    <FitPath path={name} plain />
                   </Text>
                   <Text as="span" color="fg.subtle" fontSize={textPx(12.5)} flexShrink={0}>
                     {inside.length}

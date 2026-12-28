@@ -67,6 +67,13 @@ describe("source colours", () => {
   });
 });
 
+test("a key in quotes is a name, any other string a literal", () => {
+  const kinds = (s: string) => lexSource(s).flat().filter((t) => /['"]/.test(t.t)).map((t) => `${t.k}:${t.t}`);
+  expect(kinds("const w = {\n  // s\n  'a.b': 'S',\n  \"c\": 1,\n};")).toEqual(["name:'a.b'", "literal:'S'", 'name:"c"']);
+  expect(kinds("  'a.b': 'S',")).toEqual(["name:'a.b'", "literal:'S'"]);
+  expect(kinds("x ? 'a' : 'b'; switch (x) { case 'c': f('d', 'e') }")).toEqual(["literal:'a'", "literal:'b'", "literal:'c'", "literal:'d'", "literal:'e'"]);
+});
+
 describe("definitions", () => {
   const { layoutDefinition } = require("../src/lib/syntax.ts") as typeof import("../src/lib/syntax.ts");
   const text = (lines: ReturnType<typeof layoutDefinition>) => lines.map((l) => l.map((t) => t.t).join(""));

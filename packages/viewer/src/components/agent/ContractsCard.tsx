@@ -7,6 +7,7 @@ import { folderName } from "../../lib/contractsView.ts";
 import { showContracts } from "../../lib/contracts.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { openInCode } from "../tests/testsMenu.tsx";
+import { FitPath } from "./FitPath.tsx";
 import { contractsItemMenu, editMenu, findingMenu, sentMenu, showEdit, showFinding } from "./contractsItemMenu.tsx";
 
 /*
@@ -91,7 +92,7 @@ function Edit({ e, item, readOnly }: { e: ContractEdit; item: string; readOnly?:
       <Text css={{ overflowWrap: "anywhere" }}>
         {aiName()} {what}:{" "}
         <chakra.button type="button" data-menu="" fontFamily="mono" fontSize={textPx(12.5)} textDecoration="underline" textUnderlineOffset="2px" rounded="l1" textAlign="left" _focusVisible={FOCUS} onClick={() => showEdit(e)}>
-          {e.file}
+          <FitPath path={e.file} />
         </chakra.button>
       </Text>
       <Text color="fg.muted" fontSize={textPx(12.5)} lineHeight={textPx(18)}>
@@ -152,7 +153,7 @@ export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; 
           <Text key={t.file} css={{ overflowWrap: "anywhere" }}>
             {aiName()} also changed the tests of {t.ids.join(", ")}. Read them:{" "}
             <chakra.button type="button" data-menu="" fontFamily="mono" textDecoration="underline" textUnderlineOffset="2px" rounded="l1" textAlign="left" _focusVisible={FOCUS} onClick={() => openInCode(t.file)}>
-              {t.file}
+              <FitPath path={t.file} />
             </chakra.button>
           </Text>
         ))}

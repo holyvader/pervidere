@@ -9,6 +9,7 @@ import { type CovFlash, ensureFiles, fileCoverageOf, sourceFor, useCoverage } fr
 import { useChangedLines } from "./coverageChanged.ts";
 import { siteExtent, writeFocus } from "./coverageSplit.ts";
 import { useDebugger } from "./debugger.ts";
+import { FILL, roomWhile } from "./steadyGutter.ts";
 
 /*
  * The coverage lens in Code (F9): a 4 px strip left of the line numbers (width-coded: covered 2 px,
@@ -521,6 +522,7 @@ export function coverageLens(file: string): Extension {
     gutter({
       class: "cm-pvRiskGutter",
       markers: (view) => view.state.field(covField).risk,
+      ...roomWhile((s) => s.field(covField).risk.size > 0, { text: "⚠" }),
       domEventHandlers: {
         click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
         contextmenu: (view, line, event) => stripMenu(view, event as MouseEvent, view.state.doc.lineAt(line.from).number),
@@ -529,6 +531,7 @@ export function coverageLens(file: string): Extension {
     gutter({
       class: "cm-pvCovGutter",
       markers: (view) => view.state.field(covField).gutter,
+      ...roomWhile((s) => s.field(covField).gutter.size > 0, { width: "4px" }),
       domEventHandlers: {
         click: (view, line) => focusLine(view, view.state.doc.lineAt(line.from).number),
         contextmenu: (view, line, event) => stripMenu(view, event as MouseEvent, view.state.doc.lineAt(line.from).number),
@@ -564,7 +567,7 @@ export function coverageLens(file: string): Extension {
 }
 
 const covTheme = EditorView.baseTheme({
-  ".cm-pvCovGutter .cm-gutterElement": { width: "4px", padding: "0", display: "flex", alignItems: "stretch" },
+  ".cm-pvCovGutter .cm-gutterElement": { padding: "0", display: "flex", alignItems: "stretch" },
   ".cm-pvCov": { width: "4px", height: "100%", minHeight: "1em" },
   ".cm-pvCov[data-state=covered]": { width: "2px", background: "var(--cov-covered)" },
   ".cm-pvCov[data-state=missed]": { background: "var(--cov-missed)" },
@@ -574,7 +577,8 @@ const covTheme = EditorView.baseTheme({
   ".cm-pvCovLine[data-state=covered]:not(.cm-changedLine)": { background: "var(--cov-tint-covered)" },
   ".cm-pvCovLine[data-state=missed]:not(.cm-changedLine)": { background: "var(--cov-tint-missed)" },
   ".cm-pvCovLine[data-state=partial]:not(.cm-changedLine)": { background: "var(--cov-tint-partial)" },
-  ".cm-pvRiskGutter .cm-gutterElement": { padding: "0 1px", fontSize: "calc(10px * var(--pv-text-scale, 1))", lineHeight: "inherit", display: "flex", alignItems: "center" },
+  ".cm-pvRiskGutter .cm-gutterElement": { padding: "0", fontSize: "calc(10px * var(--pv-text-scale, 1))", lineHeight: "inherit", display: "flex", alignItems: "center" },
+  ".cm-pvCovGutter .cm-gutterElement:not(.cm-pvRoom), .cm-pvRiskGutter .cm-gutterElement:not(.cm-pvRoom)": FILL,
   ".cm-pvRisk": { color: "var(--chakra-colors-coverage-missed-fg)" },
   ".cm-pvCovGutter .cm-gutterElement, .cm-pvRiskGutter .cm-gutterElement": { cursor: "pointer" },
   ".cm-pvCovMiss": { textDecoration: "underline dotted 2px var(--cov-missed)", textUnderlineOffset: "3px" },

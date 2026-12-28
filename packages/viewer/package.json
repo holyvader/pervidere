@@ -24,6 +24,7 @@
     "e2e:blame": "bun e2e/blame.ts",
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:code-routes": "bun e2e/codeRoutes.ts",
+    "e2e:code-gutter": "bun e2e/codeGutter.ts",
     "e2e:yaml": "bun e2e/yaml.ts",
     "e2e:database": "bun e2e/database.ts",
     "e2e:backends": "bun e2e/backends.ts",

@@ -173,6 +173,8 @@ e2e/gitWorkspace.ts     the Git workspace (GT1: activity item, ⌘9, Esc, View: 
                         requests tab (GT3: filters, rows, preview, every menu, Open in Compare, Check out, a CLI failure);
                         own server on 5611, the git fixture with more open requests in the fake gh's world;
                         `PW_CHROMIUM_PATH=… bun run e2e:git-workspace [outDir]` in packages/viewer
+e2e/codeGutter.ts       the columns left of the code keep their width while scrolling (LOOK-R9; own server on 5631; `bun run e2e:code-gutter`).
+                        A gutter marked on some lines only takes its width from `roomWhile` (lib/steadyGutter.ts), never from its elements
 e2e/clone.ts            Clone repository… (G2; own server on 5606 with PERVIDERE_FAKE_HOST=1: github.com, gitlab.com, a self-hosted
                         GitLab, a signed-out GHE host; acme/shop clones from a local bare repo via file://; `bun run e2e:clone`).
                         Dialog components/clone/ (CloneDialog, cloneMenus), state lib/cloneRepo.ts (`openCloneDialog`;

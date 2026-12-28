@@ -12,3 +12,4 @@ LOOK-R5 the one loading icon is the design system's Spinner: no other turning ar
 LOOK-R6 a shape with cut corners is never rounded too
 LOOK-R7 a plain button and a text field take their colours from the theme, never the library's or the browser's own grey
 LOOK-R8 a view kept under another is see-through as well as hidden, so no part of it shows over the one on top
+LOOK-R9 the columns left of the code (line numbers, tests, coverage, folds) keep their width while a file scrolls

@@ -1,14 +1,16 @@
 import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
-import type { ThreadRecord, ThreadState } from "@pervidere/schema";
+import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { aiName, MODE_LABEL, stopAgent, useAgent, useAiName } from "../../lib/agent.ts";
+import { aiName, MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { readAi } from "../../lib/aiSettings.ts";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
+import { AssistantSelect } from "./ComposerControls.tsx";
 import { DiscardConfirm as Shared } from "./DiscardConfirm.tsx";
 
 /** A state in words (design §1.2). */
@@ -162,6 +164,10 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const key = screenKey();
   const mode = useAgent((s) => s.mode);
+  const now = useEngine();
+  const several = useAssistants((s) => s.on.length > 1);
+  const [picked, setPicked] = useState<AgentEngine>();
+  const by = picked ?? now;
   const [title, setTitle] = useState(draft?.title ?? "");
   const [first, setFirst] = useState(draft?.first ?? "");
   const [isolated, setIsolated] = useState(() => (key ? readAi(key.root).isolated : true));
@@ -190,6 +196,7 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
     setError(undefined);
     try {
       await createThread(title.trim(), isolated && inGit);
+      if (by) pickAssistant(by);
       onClose(true);
       if (first.trim()) void useAgent.getState().send(first);
     } catch (e) {
@@ -225,20 +232,25 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
             <IconPlugin size={12} /> From {draft.from}
           </Flex>
         )}
+        {several && (
+          <FormField label="Assistant">
+            <AssistantSelect boxed value={by} onChange={setPicked} disabled={busy} />
+          </FormField>
+        )}
         <FormField label="First message">
-          <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder={`What should ${aiName()} do?`} onChange={(e) => setFirst(e.target.value)} />
+          <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder={`What should ${nameOf(by)} do?`} onChange={(e) => setFirst(e.target.value)} />
         </FormField>
         <SwitchField
           checked={checking ? isolated : isolated && inGit}
           disabled={!inGit}
           onCheckedChange={setIsolated}
           label="Isolated: its own branch and folder"
-          hint={checking ? "Checking git…" : inGit ? `${aiName()} works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
+          hint={checking ? "Checking git…" : inGit ? `${nameOf(by)} works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
         />
         {/* A8: a plugin's text in a mode where Claude acts without asking */}
         {draft && (mode === "edit" || mode === "auto" || mode === "bypass") && (
           <Alert status="warning">
-            This text comes from {draft.from}. In {MODE_LABEL[mode]} {aiName()} may act on it without asking.
+            This text comes from {draft.from}. In {MODE_LABEL[mode]} {nameOf(by)} may act on it without asking.
           </Alert>
         )}
         {isolated && inGit && (

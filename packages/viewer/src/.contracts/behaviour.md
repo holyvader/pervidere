@@ -10,7 +10,7 @@ IDE-4 an element's menu has the same order everywhere: go to, the view's own, re
   tags: menus
 IDE-5 a project opens with an empty diagram, and Undo brings the last one back
   tags: projects
-IDE-6 menus name the assistant in use, and none when all are off
+IDE-6 menus name the assistant in use, offer the others that are on, and name none when all are off
   tags: menus
 IDE-7 the app asks in its own dialogs, never in the browser's
 IDE-8 a plugin that changed, or wants more than you allowed, waits for your review before it runs

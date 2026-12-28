@@ -79,7 +79,7 @@ export function NoProjectView({ list, onOpenFolder }: { list?: SnapshotList; onO
           )}
         </div>
         {news && <NewsSection title="What's new in Pervidere" onHide={readWhatsNew} />}
-        <Section title="Waiting for you" count={waiting.length} empty="No Claude thread is waiting for an answer.">
+        <Section title="Waiting for you" count={waiting.length} empty="No thread is waiting for an answer.">
           {waiting.map(([g, r]) => (
             <Row key={r.dir} row={r} actions={rowActions(g, r)} project={g?.title} remote={g?.remoteUrl} />
           ))}

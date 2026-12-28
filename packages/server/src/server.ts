@@ -488,7 +488,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (body.files !== undefined && !many) return json({ error: "files must be a list of {file, from?}" }, 400);
     if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json({ error: "file must be a path" }, 400);
     if (body.from !== undefined && typeof body.from !== "string") return json({ error: "from must be a path" }, 400);
-    if (agentRunning(body.path)) return json({ error: "Claude is working on the project: stop it first" }, 409);
+    if (agentRunning(body.path)) return json({ error: "An assistant is working on the project: stop it first" }, 409);
     if (scanning) return json({ error: "A project is opening: try again when it's open" }, 409);
     try {
       // one file (the Changes view), else the whole project folder
@@ -1192,7 +1192,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (files && "error" in files) return json(files, 400);
     const snapshot = parseDiscardSnapshot(body.snapshot);
     if (snapshot && typeof snapshot === "object") return json(snapshot, 400);
-    if (agentRunning(body.path)) return json({ error: "Claude is still working: stop it first" }, 409);
+    if (agentRunning(body.path)) return json({ error: "An assistant is still working: stop it first" }, 409);
     if (scanning) return json({ error: "A project is opening: try again when it's open" }, 409);
     const baseline = getBaseline(body.baseline, resolve(body.path));
     if (!baseline) return json({ error: "That conversation's starting point is gone (the app restarted): nothing to discard against" }, 404);
@@ -1218,7 +1218,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const snapshot = parseDiscardSnapshot(body.snapshot);
     if (!snapshot || typeof snapshot === "object") return json(snapshot ?? { error: "snapshot is required" }, 400);
     // (only Main's turns send refreshes: another thread's don't stand in the way)
-    if (threadRunning(body.path, "main")) return json({ error: "Claude is working: its own refreshes follow the project" }, 409);
+    if (threadRunning(body.path, "main")) return json({ error: "An assistant is working: its own refreshes follow the project" }, 409);
     if (scanning) return json({ error: "A project is opening: try again when it's open" }, 409);
     const baseline = getBaseline(body.baseline, resolve(body.path));
     if (!baseline) return json({ error: "That conversation's starting point is gone (the app restarted)" }, 404);

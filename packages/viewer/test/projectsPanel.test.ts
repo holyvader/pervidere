@@ -59,7 +59,7 @@ describe("projects panel model", () => {
     expect(g.version).toBe("2.1.0");
     expect(g.remote).toBe("acme/web");
     expect(g.provider).toBe("github");
-    expect(g.rows.map((r) => r.badge)).toEqual(["Main checkout", "ACME-142", "Claude thread", "Parallel step", "Worktree", "Worktree"]);
+    expect(g.rows.map((r) => r.badge)).toEqual(["Main checkout", "ACME-142", "Assistant thread", "Parallel step", "Worktree", "Worktree"]);
     const [main, ticket, thread] = g.rows;
     expect(main!.state).toBe("screen");
     expect(main!.unsaved).toBe(2);
@@ -157,15 +157,15 @@ describe("projects panel menus", () => {
     expect(labels(rowMenuEntries(g.rows.find((r) => r.branch === "hotfix")!, actions()))).toContain("Attach a ticket…");
     expect(own("Main checkout")).toEqual(["Attach a ticket…"]);
     expect(own("ACME-142")).toEqual(["Change ticket…", "Detach ticket"]);
-    expect(own("Claude thread")).toEqual([]);
+    expect(own("Assistant thread")).toEqual([]);
     expect(own("Parallel step")).toEqual([]);
     const main = row("Main checkout");
     expect(labels(rowMenuEntries({ ...main, branch: undefined, detached: true }, actions()))).not.toContain("Attach a ticket…");
   });
 
   test("a thread copy shows its thread and can't be removed here", () => {
-    const es = rowMenuEntries(row("Claude thread"), actions(), "web");
-    expect(labels(es)).toContain("Show Claude thread");
+    const es = rowMenuEntries(row("Assistant thread"), actions(), "web");
+    expect(labels(es)).toContain("Show its thread");
     expect(labels(es)).not.toContain("Remove worktree…");
   });
 

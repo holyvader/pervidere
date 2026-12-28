@@ -27,7 +27,7 @@ export function compareWithEntries(): MenuEntry[] {
   const off = !b.head;
   return [
     item("cmp:previous", "Previous run", () => b.previous && compareShownWith(b.previous), { disabled: off || !b.previous, ...(b.previous ? { hint: ago(b.previous.at) } : {}) }),
-    ...(b.claudeShown ? [item("cmp:claude", b.beforeClaude ? "Before Claude's changes" : "Before Claude's changes (no run from before)", () => b.beforeClaude && compareShownWith(b.beforeClaude), { disabled: off || !b.beforeClaude })] : []),
+    ...(b.claudeShown ? [item("cmp:claude", b.beforeClaude ? "Before the assistant's changes" : "Before the assistant's changes (no run from before)", () => b.beforeClaude && compareShownWith(b.beforeClaude), { disabled: off || !b.beforeClaude })] : []),
     ...b.kept.map((k) => item(`cmp:kept:${k.id}`, `★ ${k.pinned}`, () => compareShownWith(k), { hint: ago(k.at) })),
     { type: "separator" as const },
     item("cmp:choose", "Choose a run…", later(chooseRunToCompare), { disabled: off || !b.others.length }),

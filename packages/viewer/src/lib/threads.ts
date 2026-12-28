@@ -1,7 +1,7 @@
 import type { AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, isWorking, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, isWorking, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { hasUnsavedDocuments, busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
@@ -440,8 +440,8 @@ if (useExplorer.getState().snapshot) {
 }
 
 /** The status bar's summary of the threads on screen: "Claude · 1 working · 3 idle" (needs input first). */
-export function threadSummary(states: { state: ThreadState; seen: boolean }[]): string {
-  return ["Claude", ...summarySegments(states).map((x) => x.text)].join(" · ");
+export function threadSummary(states: { state: ThreadState; seen: boolean }[], name = aiName()): string {
+  return [name, ...summarySegments(states).map((x) => x.text)].join(" · ");
 }
 
 /**

@@ -114,7 +114,7 @@ export async function gitCreateBranch(ctx: ThreadsCtx, path: unknown, name: unkn
 }
 
 async function createBranch(ctx: ThreadsCtx, r: { root: string; repo: string }, branch: string, issue: unknown): Promise<Answer> {
-  if (ctx.workingIn?.(r.root)) return err(409, "busy", "Claude is working in this project. Try again when it's done.");
+  if (ctx.workingIn?.(r.root)) return err(409, "busy", "An assistant is working in this project. Try again when it's done.");
   let head: string;
   try {
     head = (await git(r.repo, ["rev-parse", "--verify", "HEAD^{commit}"])).trim();

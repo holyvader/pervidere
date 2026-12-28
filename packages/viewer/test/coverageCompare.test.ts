@@ -355,7 +355,7 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
     useExplorer.setState({ snapshot: { ...snap, diff: undefined } as unknown as Snapshot });
     expect(labels(compareWithEntries())).toEqual(["Previous run", "★ main", "|", "Choose a run…"]);
     useExplorer.setState({ snapshot: { ...snap, diff: { session: { at: new Date(1500).toISOString() } } } as unknown as Snapshot });
-    expect(labels(compareWithEntries())).toEqual(["Previous run", "Before Claude's changes", "★ main", "|", "Choose a run…"]);
+    expect(labels(compareWithEntries())).toEqual(["Previous run", "Before the assistant's changes", "★ main", "|", "Choose a run…"]);
     // Previous run opens the window on the two runs, the older left; the app's lens is untouched
     const mode = useCoverage.getState().mode;
     const p = compareWithEntries()[0]!;

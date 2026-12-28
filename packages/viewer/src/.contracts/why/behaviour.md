@@ -24,3 +24,6 @@ Bart (2026-12-28) wanted contracts grouped by tags in the view and in the list. 
 
 ## IDE-52 a linked test that couldn't run (a package that isn't installed, a runner that didn't start) says why beside its line and over the list, and proves nothing
 Bart (2026-12-28): with node_modules missing he ran a line's test and saw no error at all. The line stayed Not run, as if nothing had been started
+
+## IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
+Bart (2026-12-28) picked it from three ways to make contracts more useful: the rules were only in their own view, away from where people work. The folder's other lines, how a service behaves, aren't listed for a file nothing links to them: in a big folder that would be every line for every file

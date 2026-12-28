@@ -101,3 +101,5 @@ IDE-51 grouped by tag, the contracts show every line: under each of its contract
   tags: contracts
 IDE-52 a linked test that couldn't run (a package that isn't installed, a runner that didn't start) says why beside its line and over the list, and proves nothing
   tags: contracts
+IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
+  tags: contracts

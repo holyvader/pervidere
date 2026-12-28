@@ -1,4 +1,5 @@
 import { type CodeUi, codeUi } from "../../lib/codeUi.ts";
+import { breakMenu } from "../contracts/contractsMenu.tsx";
 import { codeStripMenu } from "../coverage/coverageMenus.tsx";
 import { debugHover } from "../debug/valueTreeDom.ts";
 import { failureMenu, gutterMenu } from "../tests/testsMenu.tsx";
@@ -11,6 +12,7 @@ Object.assign(codeUi, {
   coverageStrip: codeStripMenu,
   testMarker: gutterMenu,
   testFailure: failureMenu,
+  contractBreak: breakMenu,
   blameBlock: async (p) => (await blame()).blockMenu(p),
   lineNumber: async (p) => (await blame()).lineNumberMenu(p),
   debugHover,

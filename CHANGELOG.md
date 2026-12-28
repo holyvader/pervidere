@@ -12,11 +12,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.98
-- Fixed: Lite works again wherever the assistant's panel is
+- Fixed: Lite works again wherever the assistant's panel is (#235)
   It did nothing when the panel was the only view in its sidebar, was moved, or shared a split. The panel and the floating box never show together now.
-- Better: The assistant is on the right by default, with no icon in the title bar
+- Better: The assistant is on the right by default, with no icon in the title bar (#235)
   Its tab, the folded sidebar's icon and the shortcut open it.
-- Better: Only panels collapse, not the views inside them
+- Better: Only panels collapse, not the views inside them (#235)
   Left, right and bottom each have one collapse button. The Details and the chat have no collapse or x of their own, also when you move them beside Scripts.
 
 ## 0.8.97

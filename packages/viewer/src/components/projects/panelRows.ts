@@ -82,16 +82,52 @@ export function usePanelContext(): PanelContext {
 const HOME = /^(\/Users\/[^/]+|\/home\/[^/]+)/;
 export const tilde = (p: string) => p.replace(HOME, "~");
 
-/** The row's tooltip: everything that identifies it, one fact a line. */
-export function rowTip(r: PanelRow, project?: string): string {
-  return [
-    r.issue ? `${r.issue.kicker} · ${r.issue.title}` : r.title,
-    r.kind === "main" ? `Main checkout${project ? ` of ${project}` : ""}` : r.kind === "thread" ? `Claude thread${r.thread ? ` “${r.thread.title}”` : ""}` : r.kind === "parallel" ? "A parallel step's copy" : r.kind === "folder" ? "Folder without git" : r.app ? "Worktree made by the app" : "Worktree",
-    r.branch ? `Branch ${r.branch}${r.upstream ? ` → ${r.upstream}` : ""}` : r.head ? `Detached at ${r.head}` : "",
-    r.changed !== undefined ? (r.changed ? `${r.changed} changed files` : "No changes") : "",
-    r.locked ? "Locked" : "",
-    `Folder ${r.dir}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+/** One line of a tooltip: its dim label, then the value; `lead` and `tail` are the dim parts around what matters. */
+export interface TipFact {
+  label: string;
+  lead?: string;
+  value: string;
+  tail?: string;
+  /** A path or a branch: monospace. */
+  code?: boolean;
+  tone?: "changed";
 }
+export interface Tip {
+  title: string;
+  /** The ticket key before the title, in its tracker's colour (`origin`). */
+  ticket?: string;
+  origin?: PanelRow["origin"];
+  version?: string;
+  facts: TipFact[];
+}
+
+/** A path with everything before its last part dimmed. */
+function pathFact(label: string, path: string): TipFact {
+  const at = path.replace(/[\\/]+$/, "").search(/[^\\/]+$/);
+  return { label, ...(at > 0 ? { lead: path.slice(0, at) } : {}), value: at > 0 ? path.slice(at) : path, code: true };
+}
+
+const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab" };
+/** A repository header's tooltip: its name, where it comes from and where it is. */
+export const groupTip = (g: PanelGroup): Tip => ({
+  title: g.title,
+  version: g.version,
+  facts: [...(g.remote ? [pathFact(g.provider ? PROVIDER[g.provider]! : "Repository", g.remote)] : []), pathFact("Folder", tilde(g.path))],
+});
+
+const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: "Claude thread", parallel: "Parallel step's copy", worktree: "Worktree", folder: "Folder without git" };
+/** The row's tooltip: everything that identifies it, one fact a line. */
+export function rowTip(r: PanelRow, project?: string): Tip {
+  const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];
+  if (project) facts.push({ label: "Project", value: project });
+  if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });
+  else if (r.head) facts.push({ label: "Detached at", value: r.head, code: true });
+  if (r.changed) facts.push({ label: "Changes", value: `${r.changed} ${r.changed === 1 ? "file" : "files"}`, tone: "changed" });
+  else if (r.changed === 0) facts.push({ label: "Changes", value: "None" });
+  if (r.locked) facts.push({ label: "Locked", value: "Yes" });
+  facts.push(pathFact("Folder", tilde(r.dir)));
+  return { title: r.title, ...(r.issue ? { ticket: r.issue.kicker, origin: r.origin } : {}), version: r.version, facts };
+}
+
+/** A missing folder's tooltip. */
+export const missingTip = (dir: string): Tip => ({ title: dir.split("/").pop()!, facts: [{ label: "Type", value: "Missing folder" }, pathFact("Folder", tilde(dir))] });

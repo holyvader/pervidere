@@ -1,5 +1,5 @@
-import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconTicket, IconWorktree } from "@pervidere/design-system/icons";
+import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
@@ -10,31 +10,29 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
-import { forget, newWorktree, rowActions, rowTip, tilde, usePanelContext } from "./panelRows.ts";
+import { forget, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { ProjectTip } from "./ProjectTip.tsx";
 import { RequestNumber } from "./RequestNumber.tsx";
 import "./projects.css";
 
 /*
  * The Projects panel (activity bar: Projects; design canvas boards 1, 2, 4, 6): every folder the app
- * knows, by repository, each worktree a two-line row — origin badge + title, then ticket status ·
- * branch · ahead/behind · changed · unsaved; the activity word on the right. Click / Enter opens,
- * every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
+ * knows, by repository, each worktree a two-line row — ticket key + title, then branch ·
+ * ahead/behind · changed · unsaved; the activity word on the right. The list keeps to what tells rows
+ * apart: the kind (its icon says it too), the repository and the folder are in the tooltips. Click /
+ * Enter opens, every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
  */
 
 const REFRESH_MS = 15_000;
 
-/** Folder icon of each origin. */
+/** What kind of checkout the row is, a ticket's too (its key and colour say the ticket): the list has no words for it. */
 function OriginIcon({ row }: { row: PanelRow }) {
   const s = 14;
-  if (row.issue) return <IconTicket size={s} />;
   if (row.kind === "thread") return <IconAgent size={s} />;
   if (row.kind === "parallel") return <IconParallel size={s} />;
   if (row.kind === "worktree") return <IconWorktree size={s} />;
   return <IconFolder size={s} />;
 }
-
-const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab" };
-
 
 export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
   const list = useProjectsPanel((s) => s.list);
@@ -174,22 +172,23 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           <div role="group" aria-label="Missing folders">
             <div className="pv-proj__section">Missing</div>
             {shown.missing.map((dir) => (
-              <div
-                key={dir}
-                className="pv-proj__row"
-                data-state="missing"
-                data-proj-item=""
-                data-menu=""
-                tabIndex={-1}
-                role="treeitem"
-                onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir)}
-              >
-                <IconFolder size={14} />
-                <div className="pv-proj__body">
-                  <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
-                  <div className="pv-proj__l2 pv-proj__mono">{dir}</div>
+              <ProjectTip key={dir} tip={missingTip(dir)}>
+                <div
+                  className="pv-proj__row"
+                  data-state="missing"
+                  data-proj-item=""
+                  data-menu=""
+                  tabIndex={-1}
+                  role="treeitem"
+                  aria-label={`${dir.split("/").pop()}, missing`}
+                  onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir)}
+                >
+                  <IconFolder size={14} />
+                  <div className="pv-proj__body">
+                    <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
+                  </div>
                 </div>
-              </div>
+              </ProjectTip>
             ))}
           </div>
         )}
@@ -200,40 +199,41 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
 
 function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
   return (
-    <div
-      className="pv-proj__repo"
-      role="treeitem"
-      aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.remote ? `, ${g.remote}` : ""}`}
-      data-group={g.path}
-      data-label={`${g.title}${g.version ? ` ${g.version}` : ""}`}
-      aria-expanded={!collapsed}
-      tabIndex={0}
-      data-proj-item=""
-      data-menu=""
-      onClick={() => toggleGroup(g.key)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " " || (e.key === "ArrowRight" && collapsed) || (e.key === "ArrowLeft" && !collapsed)) {
-          e.preventDefault();
-          toggleGroup(g.key);
-        }
-      }}
-      onContextMenu={onMenu}
-    >
-      {collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
-      <div className="pv-proj__body">
-        <div className="pv-proj__l1">
-          <span className="pv-proj__name">{g.title}</span>
-          {g.version && <span className="pv-proj__muted">{g.version}</span>}
-          <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
-        </div>
-        <div className="pv-proj__l2">
-          {g.provider && <span>{PROVIDER[g.provider]}</span>}
-          {g.remote && <span className="pv-proj__mono pv-proj__trunc">{g.remote}</span>}
-          {g.remote && <span className="pv-proj__sep">·</span>}
-          <span className="pv-proj__mono pv-proj__trunc">{tilde(g.path)}</span>
+    <ProjectTip tip={groupTip(g)}>
+      <div
+        className="pv-proj__repo"
+        role="treeitem"
+        aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.hint ? `, ${g.hint}` : ""}${g.remote ? `, ${g.remote}` : ""}`}
+        data-group={g.path}
+        data-label={`${g.title}${g.version ? ` ${g.version}` : ""}`}
+        aria-expanded={!collapsed}
+        tabIndex={0}
+        data-proj-item=""
+        data-menu=""
+        onClick={() => toggleGroup(g.key)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " " || (e.key === "ArrowRight" && collapsed) || (e.key === "ArrowLeft" && !collapsed)) {
+            e.preventDefault();
+            toggleGroup(g.key);
+          }
+        }}
+        onContextMenu={onMenu}
+      >
+        {collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
+        <div className="pv-proj__body">
+          <div className="pv-proj__l1">
+            <span className="pv-proj__name pv-proj__trunc">{g.title}</span>
+            {g.version && <span className="pv-proj__muted">{g.version}</span>}
+            <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
+          </div>
+          {g.hint && (
+            <div className="pv-proj__l2">
+              <span className="pv-proj__mono pv-proj__trunc">{g.hint}</span>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </ProjectTip>
   );
 }
 
@@ -242,10 +242,9 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
   const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
   const request = row.state === "missing" ? undefined : requestOf(requests, row.branch, row.head);
   const word = activityWord(row);
-  const tip = rowTip(row, project);
   const sep = <span className="pv-proj__sep">·</span>;
   const parts: ReactNode[] = [];
-  if (row.issue && row.kind === "main") parts.push(<span key="m" className="pv-proj__muted">Main checkout</span>);
+  if (row.hint) parts.push(<span key="p" className="pv-proj__mono pv-proj__trunc">{row.hint}</span>);
   if (row.operation) parts.push(<span key="op" className="pv-proj__warn">{cap(row.operation)} in progress</span>);
   if (row.branch && !row.titleIsBranch) parts.push(<span key="b" className="pv-proj__mono pv-proj__trunc">{row.branch}</span>);
   else if (!row.branch && row.head && row.kind !== "folder" && !row.titleIsBranch) parts.push(<span key="h" className="pv-proj__mono">detached {row.head}</span>);
@@ -253,11 +252,9 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
   if (row.behind) parts.push(<span key="bh" className="pv-proj__behind">↓{row.behind}</span>);
   if (row.changed !== undefined && row.kind !== "folder") parts.push(<span key="c">{row.changed ? `${row.changed} changed` : "clean"}</span>);
   if (row.unsaved) parts.push(<span key="u" className="pv-proj__unsaved">● {row.unsaved} unsaved</span>);
-  if (row.kind === "folder") parts.push(<span key="p" className="pv-proj__mono pv-proj__trunc">{tilde(row.dir)}</span>);
-  if (row.state === "missing") parts.push(<span key="g" className="pv-proj__mono pv-proj__trunc pv-proj__gone">{tilde(row.tree)}</span>);
   const line2 = parts.flatMap((p, i) => (i ? [<span key={`s${i}`}>{sep}</span>, p] : [p]));
   return (
-    <Tooltip content={<span style={{ whiteSpace: "pre-line" }}>{tip}</span>} placement="right">
+    <ProjectTip tip={rowTip(row, project)}>
       <div
         className="pv-proj__row"
         role="treeitem"
@@ -282,17 +279,13 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
         }}
         onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title)}
       >
-        <span className="pv-proj__icon" data-origin={row.origin}>
+        <span className="pv-proj__icon" data-origin={row.origin} data-kind={row.kind}>
           <OriginIcon row={row} />
         </span>
         <div className="pv-proj__body">
           <div className="pv-proj__l1">
-            {row.badge && (
-              <span
-                className="pv-proj__badge"
-                data-origin={row.origin}
-                onContextMenu={row.issue ? (e) => openMenu(e, () => badgeMenuEntries(row, actions), row.badge) : undefined}
-              >
+            {row.issue && (
+              <span className="pv-proj__badge" data-origin={row.origin} onContextMenu={(e) => openMenu(e, () => badgeMenuEntries(row, actions), row.badge)}>
                 {row.badge}
               </span>
             )}
@@ -314,7 +307,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
           </div>
         )}
       </div>
-    </Tooltip>
+    </ProjectTip>
   );
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

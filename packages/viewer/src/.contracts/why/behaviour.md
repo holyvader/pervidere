@@ -14,3 +14,6 @@ People ask in their own words and don't know the IDs. Before 0.8.74 such a quest
 
 ## IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers
 Bart (2026-12-28): the notice stayed on screen and saving did nothing; it can't block the IDE from any action
+
+## IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
+Bart (2026-12-28): minimal information on the list, the crucial one, and the rest in the tooltip; the icons stay, to know which are worktrees and which is main. Two clones of one repository have the same package name and version, so without their folders nothing would tell them apart

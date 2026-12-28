@@ -72,6 +72,20 @@ export async function readBranchIssues(root: string): Promise<Record<string, Bra
   return out;
 }
 
+/** Where a branch keeps the chat its worktree was asked for in (its thread's title): local to the clone, like the ticket link. */
+const CHAT_KEY = "perviderechat";
+export const linkChat = (repo: string, branch: string, title: string): Promise<boolean> => git(repo, ["config", "--local", `branch.${branch}.${CHAT_KEY}`, title]).then(() => true, () => false);
+/** Every local branch that has one. */
+export async function readBranchChats(root: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = Object.create(null);
+  const text = await git(root, ["config", "--local", "--get-regexp", `^branch\\..*\\.${CHAT_KEY}$`]).catch(() => ""); // none: exit 1
+  for (const line of text.split("\n")) {
+    const m = new RegExp(`^branch\\.(.+)\\.${CHAT_KEY} (.+)$`).exec(line);
+    if (m) out[m[1]!] = m[2]!.slice(0, 120);
+  }
+  return out;
+}
+
 /** The project's repo, refusing what a plugin may never touch (A7). Also the Git panel's writes (gitWrite.ts). `flows`: the copy a flow's run works in is fine too (its commit, push and request steps). */
 export async function repoFor(ctx: ThreadsCtx, path: unknown, flows = false): Promise<{ root: string; repo: string } | Answer> {
   if (typeof path !== "string" || !path) return err(400, "invalid", "path is required");

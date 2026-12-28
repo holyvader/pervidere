@@ -5,9 +5,9 @@ import { isAppBranch, isStepBranch } from "@pervidere/schema/legacy";
 import { pluginBranchError } from "@pervidere/schema/plugins";
 import { type Answer, err, isAnswer } from "./answer.ts";
 import { git, gitPath, GIT_MISSING, repoOf, resolveRef } from "./git.ts";
-import { branchIssueOf, linkIssue, operationIn, readBranchIssues, repoFor, unsetIssue } from "./gitBranch.ts";
+import { branchIssueOf, linkChat, linkIssue, operationIn, readBranchChats, readBranchIssues, repoFor, unsetIssue } from "./gitBranch.ts";
 import { withRepoLock } from "./repoLock.ts";
-import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree, resolveThread, slugOf, type ThreadsCtx } from "./threads.ts";
+import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree, resolveThread, slugOf, type ThreadsCtx, validTitle } from "./threads.ts";
 
 /*
  * The Projects panel (Bart 2026-12-18): every folder the app knows, grouped by repository, with every
@@ -15,7 +15,7 @@ import { findThread, hash20, isInside, NOHOOKS, real, relInside, resolveLaneTree
  * worktrees the app makes for a ticket ("Start work") and the user's own `git worktree add`s.
  *
  *   POST /api/git/worktrees        {paths}                             → WorktreeList (reads only)
- *   POST /api/git/worktree         {path, branch, base?, issue?}       → {tree, dir, branch, base}
+ *   POST /api/git/worktree         {path, branch, base?, issue?, chat?} → {tree, dir, branch, base}
  *   POST /api/git/worktree-remove  {path, tree, branch?: boolean, force?: boolean} → {removed, branch?}
  *   POST /api/git/worktree-prune   {path}                              → {ok}
  *
@@ -146,7 +146,7 @@ export async function listWorktrees(ctx: ThreadsCtx, paths: unknown): Promise<An
 }
 
 async function readRepo(ctx: ThreadsCtx, key: string, anyTop: string): Promise<WorktreeRepo> {
-  const [listed, info, issues] = await Promise.all([git(anyTop, ["worktree", "list", "--porcelain"]).then(parseWorktreeList, () => [] as Porcelain[]), repoOf(anyTop).catch(() => undefined), readBranchIssues(anyTop)]);
+  const [listed, info, issues, chats] = await Promise.all([git(anyTop, ["worktree", "list", "--porcelain"]).then(parseWorktreeList, () => [] as Porcelain[]), repoOf(anyTop).catch(() => undefined), readBranchIssues(anyTop), readBranchChats(anyTop)]);
   const all = listed.filter((w) => !w.bare);
   const top = all[0] ? real(all[0].path) : anyTop;
   const appRoot = real(worktreesRootOf(ctx));
@@ -178,6 +178,7 @@ async function readRepo(ctx: ThreadsCtx, key: string, anyTop: string): Promise<W
         else if (isInside(appRoot, tree) && tree !== appRoot) base.app = true;
       }
       if (w.branch && Object.hasOwn(issues, w.branch)) base.issue = issues[w.branch];
+      if (base.kind === "worktree" && w.branch && Object.hasOwn(chats, w.branch)) base.chat = chats[w.branch];
       if (missing) return base;
       const [st, op] = await Promise.all([
         git(tree, ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--ignore-submodules=dirty"], undefined, 20_000).then(parseStatusV2, () => undefined),
@@ -212,13 +213,14 @@ export function worktreeFolder(root: string, repo: string, branch: string): stri
 /**
  * A new branch in a new worktree (Start work from a ticket, or New worktree…): `git worktree add -b`
  * from `base` (default: origin's default branch when known, else HEAD), hooks off; the ticket recorded
- * on the branch like Create branch does. The checkout the user has open isn't touched.
+ * on the branch like Create branch does, and the chat that asked for it (`chat`, its title) beside it. The checkout the user has open isn't touched.
  */
-export async function gitCreateWorktree(ctx: ThreadsCtx, path: unknown, name: unknown, base: unknown, issue: unknown): Promise<Answer> {
+export async function gitCreateWorktree(ctx: ThreadsCtx, path: unknown, name: unknown, base: unknown, issue: unknown, chat?: unknown): Promise<Answer> {
   const bad = pluginBranchError(name);
   if (bad) return err(400, "invalid", bad);
   const branch = name as string;
   if (base !== undefined && (typeof base !== "string" || !base || base.length > 200 || base.startsWith("-"))) return err(400, "invalid", "base must be a branch or commit");
+  if (chat !== undefined && !validTitle(chat)) return err(400, "invalid", "chat must be a thread's title");
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
   const k = await repoKeyOf(r.root);
@@ -250,6 +252,7 @@ export async function gitCreateWorktree(ctx: ThreadsCtx, path: unknown, name: un
     let linked = false;
     const link = issue === undefined ? undefined : branchIssueOf(issue);
     if (link) linked = await linkIssue(r.repo, branch, link);
+    if (chat !== undefined) await linkChat(r.repo, branch, chat as string);
     const sub = relative(k.top, r.root);
     const dir = sub && relInside(sub) && isDir(join(tree, sub)) ? join(real(tree), sub) : real(tree);
     return { status: 200, body: { tree: real(tree), dir, branch, base: from, head: sha.slice(0, 7), linked } };

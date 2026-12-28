@@ -1,9 +1,10 @@
 import { alwaysLabel } from "../../lib/questions.ts";
 import { runsAtOnce, type SlashCommand } from "../../lib/slashCommands.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCode, IconCodeDiff, IconCopy, IconEdit, IconQuote, IconStop, IconWorktree } from "@pervidere/design-system/icons";
 import type { AgentLimit, McpCommand, SkillDef } from "@pervidere/schema";
 import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { queuedToWorktree } from "../../lib/chatWorktree.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
 import { checkAsText } from "../../lib/contractsTurn.ts";
 import { limitsText } from "../../lib/planLimits.ts";
@@ -182,12 +183,13 @@ export function backgroundMenu(tasks: readonly string[], stop: () => void): Menu
   );
 }
 
-/** A message waiting in the queue: Send now · Edit · Copy · Remove. */
+/** A message waiting in the queue: Send now · In a new worktree · Edit · Copy · Remove. */
 export function queuedMenu(q: QueuedMessage): MenuEntry[] {
   const a = useAgent.getState();
   return groups(
     [
       { type: "item", value: "send-now", label: "Send now", icon: <IconArrowUp size={I} />, onSelect: () => void a.sendQueuedNow(q.id) },
+      { type: "item", value: "worktree", label: "Do it in a new worktree", icon: <IconWorktree size={I} />, onSelect: () => void queuedToWorktree(q.id) },
       {
         type: "item",
         value: "edit",

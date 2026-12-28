@@ -1,3 +1,4 @@
+import { WORKTREE_FENCE } from "@pervidere/schema";
 import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane, McpCommand } from "@pervidere/schema";
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
@@ -139,6 +140,30 @@ export function mainWorkingIn(dir: string): boolean {
   }
   return false;
 }
+
+/**
+ * The other thread whose turn runs in this one's folder (or one inside it, or around it): the threads of a
+ * folder share it, so they take turns (the server refuses a second turn there).
+ */
+export function folderHolder(key: { root: string; thread: string }): { root: string; thread: string } | undefined {
+  const dir = threadHooks.cwdOf(key.root, key.thread);
+  for (const k of turns.keys()) {
+    const [root, thread] = k.split("\n") as [string, string];
+    if (root === key.root && thread === key.thread) continue;
+    const cwd = threadHooks.cwdOf(root, thread);
+    if (within(cwd, dir) || within(dir, cwd)) return { root, thread };
+  }
+  return undefined;
+}
+
+/** A flow's step waits until no other thread works in its folder (it can't be put in a queue: the flow is at that step). */
+async function folderFree(key: { root: string; thread: string }, signal: AbortSignal) {
+  while (!signal.aborted && folderHolder(key)) await new Promise((ok) => setTimeout(ok, 200));
+}
+
+/** What an answer with a worktree block asks for (lib/chatWorktree.ts): the app makes it and goes on there. */
+export const worktreeHooks: { asked?: (key: { root: string; thread: string }, text: string, turn: { engine: AgentEngine; mode: AgentMode; model?: string }) => Promise<void> } = {};
+const ASKS_WORKTREE = new RegExp(`^[ \\t]*\`\`\`${WORKTREE_FENCE}\\b`, "m");
 
 /** Who the running flow goes with (it keeps its conversation's assistant to the end). */
 const flowEngine = (): AgentEngine | undefined => {
@@ -552,6 +577,22 @@ const dropQueued = (q: QueuedMessage[] | undefined, id: string) => {
   return rest.length ? rest : undefined;
 };
 
+/** Threads whose queue waits for another thread's turn in the same folder. */
+const held = new Set<string>();
+/** A turn ended: the messages that waited for the folder, unless a flow works there between its turns. */
+export function drainHeld() {
+  const { loopAt } = useAgent.getState();
+  for (const tk of [...held]) {
+    const [root, thread] = tk.split("\n") as [string, string];
+    if (loopAt) {
+      const [a, b] = [threadHooks.cwdOf(loopAt.root, loopAt.thread), threadHooks.cwdOf(root, thread)];
+      if (within(a, b) || within(b, a)) continue;
+    }
+    held.delete(tk);
+    drainQueue({ root, thread });
+  }
+}
+
 /**
  * A turn ended: the thread's first queued message is sent — not after a stop you asked for (the
  * queue waits, each message with its Send now), nor while a turn, a loop or a question holds it.
@@ -563,6 +604,7 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   const c = threadHooks.get(key.root, key.thread);
   const next = c.queue?.[0];
   if (!next || turnRunning(key.root, key.thread) || loopHere(useAgent.getState(), key)) return;
+  if (folderHolder(key)) return void held.add(tk);
   threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
   const shown = threadHooks.key();
   const onScreen = shown?.root === key.root && shown.thread === key.thread;
@@ -998,6 +1040,13 @@ export const useAgent = create<AgentState>((set, get) => ({
     // its kept history first: what this turn writes is saved with it, never over it (B1)
     await ensureHistory(key.root, key.thread);
     if (turnRunning(key.root, key.thread)) return stopped;
+    // another chat works in this folder: the message waits for it (what a review or a flow sends says it's busy instead)
+    if (Object.keys(over).every((k) => k === "refs" || k === "files") && !loopHere(get(), key) && folderHolder(key)) {
+      get().enqueue(text, over.files ?? get().files, over.refs ?? get().refs);
+      set({ ...(over.refs ? {} : { refs: [] }), ...(over.files ? {} : { files: [] }) });
+      held.add(tk);
+      return stopped;
+    }
     if (!cur().startedAt) apply(() => ({ startedAt: new Date().toISOString() }));
     // Claude edits the working tree: a branch or a comparison on screen can't show its edits, so the
     // working tree opens first (its cached snapshot at once) and the diagram follows from there
@@ -1036,6 +1085,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
+    let asksWorktree: string | undefined;
     if (follow) followTurnStart();
     // a flow runs in this page: its steps end with it
     const keeps = !loopHere(get(), key);
@@ -1066,6 +1116,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           if (e.type === "refresh" && follow) void followRefresh(e);
           if (e.type === "mcp_commands") mcpHooks.commands?.(key.root, e.commands);
           if (e.type === "text") lastText = e.text;
+          if (e.type === "text" && keeps && ASKS_WORKTREE.test(e.text)) asksWorktree = e.text;
           if (e.type === "flow_files") flowFileHooks.found?.(key.root, e.hits);
           outcome = outcomeAfter(outcome, e);
           applyEvent(apply, e);
@@ -1077,6 +1128,7 @@ export const useAgent = create<AgentState>((set, get) => ({
       );
     };
     try {
+      if (!keeps) await folderFree(key, turn.signal);
       const guard = report ? undefined : await guardHooks.start?.({ key, text, refs, session: resume, onScreen, signal: turn.signal, cur, apply });
       if (guard?.sent && !alone) apply((s) => ({ items: s.items.map((it, i) => (i === s.items.length - 1 && it.kind === "user" ? { ...it, contracts: guard.sent } : it)) }));
       await turnOnce(`${withRefs(text || FILES_ONLY_PROMPT, refs)}${guard?.add && !alone ? `\n\n${guard.add}` : ""}`, resume, files);
@@ -1104,8 +1156,10 @@ export const useAgent = create<AgentState>((set, get) => ({
     const items = cur().items;
     const end = items.at(-1);
     if (end?.kind === "end" && end.plan) outcome = { ok: true, stopped: false };
+    // the worktree it asked for first: what waits in the queue goes on there
+    if (asksWorktree && outcome.ok) await worktreeHooks.asked?.(key, asksWorktree, { engine, mode, ...(model ? { model } : {}) });
     // the next queued message, once this turn's promise has settled (a loop awaiting it goes on first)
-    setTimeout(() => drainQueue(key, outcome.stopped), 0);
+    setTimeout(() => (drainQueue(key, outcome.stopped), drainHeld()), 0);
     return { ...outcome, lastText };
   },
 
@@ -1140,6 +1194,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const c = threadHooks.get(key.root, key.thread);
     const q = c.queue?.find((m) => m.id === id);
     if (!q) return;
+    if (!turnRunning(key.root, key.thread) && folderHolder(key)) return useExplorer.getState().notify("Another chat is working in this folder: stop it, or do this in a new worktree");
     // first in line, and sent even though the turn ends stopped
     threadHooks.update(key.root, key.thread, (s) => ({ queue: [q, ...(dropQueued(s.queue, id) ?? [])] }));
     sendNow.add(`${key.root}\n${key.thread}`);
@@ -1344,6 +1399,7 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
     });
   };
   try {
+    await folderFree(key, ctl.signal);
     await runAgentTurn(
       {
         path: key.root,
@@ -1634,7 +1690,7 @@ async function resumeTurn({ id, root, thread }: { id: string; root: string; thre
   }
   endTurn(key);
   if (follow) await followTurnEnd();
-  setTimeout(() => drainQueue(key, outcome.stopped), 0);
+  setTimeout(() => (drainQueue(key, outcome.stopped), drainHeld()), 0);
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;

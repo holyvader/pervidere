@@ -112,3 +112,12 @@ describe("Start work → list → remove", () => {
     expect((await gitBranchRequest("/worktrees", "POST", "application/json", { paths: "x" }, ctx())).status).toBe(400);
   });
 });
+
+test("IDE-65 a worktree asked for in a chat is marked with it, and only that one", async () => {
+  const dir = repo();
+  expect((await gitCreateWorktree(ctx(), dir, "fix/header", undefined, undefined, "Main chat")).status).toBe(200);
+  expect((await gitCreateWorktree(ctx(), dir, "plain", undefined, undefined)).status).toBe(200);
+  expect((await gitCreateWorktree(ctx(), dir, "bad", undefined, undefined, "two\nlines")).status).toBe(400);
+  const { worktrees } = ((await listWorktrees(ctx(), [dir])).body as WorktreeList).repos[0]!;
+  expect(worktrees.map((w) => [w.branch, w.chat])).toEqual([["main", undefined], ["fix/header", "Main chat"], ["plain", undefined]]);
+});

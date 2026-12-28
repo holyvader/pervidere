@@ -1,10 +1,9 @@
-import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, SwitchField, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { aiName, MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
-import { readAi } from "../../lib/aiSettings.ts";
+import { MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
@@ -162,7 +161,6 @@ export function ThreadStrip() {
 /** The New thread dialog (D19). */
 function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; draft?: ThreadDraft }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
-  const key = screenKey();
   const mode = useAgent((s) => s.mode);
   const now = useEngine();
   const several = useAssistants((s) => s.on.length > 1);
@@ -170,32 +168,17 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
   const by = picked ?? now;
   const [title, setTitle] = useState(draft?.title ?? "");
   const [first, setFirst] = useState(draft?.first ?? "");
-  const [isolated, setIsolated] = useState(() => (key ? readAi(key.root).isolated : true));
-  const [git, setGit] = useState<{ sha?: string; dirty?: number } | undefined>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!key) return;
-    void fetch(`/api/git?path=${encodeURIComponent(key.root)}`)
-      .then((r) => r.json() as Promise<{ repo?: { head?: string }; error?: string }>)
-      .then(async (g) => {
-        const changes = (await fetch(`/api/git/changes?path=${encodeURIComponent(key.root)}`).then((r) => r.json()).catch(() => ({}))) as { changes?: unknown[] };
-        setGit(g.repo?.head ? { sha: g.repo.head, dirty: changes.changes?.length ?? 0 } : {});
-      })
-      .catch(() => setGit({}));
-  }, [key?.root]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inGit = !!git?.sha;
-  // until the git check answers, whether the thread can be isolated isn't known: nothing is created (S8)
-  const checking = git === undefined;
   const submit = async () => {
     setTried(true);
-    if (!title.trim() || checking) return;
+    if (!title.trim()) return;
     setBusy(true);
     setError(undefined);
     try {
-      await createThread(title.trim(), isolated && inGit);
+      await createThread(title.trim());
       if (by) pickAssistant(by);
       onClose(true);
       if (first.trim()) void useAgent.getState().send(first);
@@ -217,7 +200,7 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
           <Button size="sm" variant="ghost" onClick={() => onClose()}>
             Cancel
           </Button>
-          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" disabled={checking} onClick={() => void submit()}>
+          <Button size="sm" colorPalette="accent" loading={busy} loadingText="Creating…" onClick={() => void submit()}>
             {first.trim() ? "Create and send" : "Create thread"}
           </Button>
         </Flex>
@@ -240,37 +223,20 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
         <FormField label="First message">
           <Textarea size="sm" rows={draft ? 8 : 3} value={first} placeholder={`What should ${nameOf(by)} do?`} onChange={(e) => setFirst(e.target.value)} />
         </FormField>
-        <SwitchField
-          checked={checking ? isolated : isolated && inGit}
-          disabled={!inGit}
-          onCheckedChange={setIsolated}
-          label="Isolated: its own branch and folder"
-          hint={checking ? "Checking git…" : inGit ? `${nameOf(by)} works on pervidere/${slug(title)}-… in a separate folder; your working tree is untouched.` : "This project isn't in git, so threads share the working tree."}
-        />
+        <Text fontSize="xs" color="fg.muted" data-thread-where="">
+          Another chat in the same folder. To work apart, ask {nameOf(by)} in the chat for a new worktree.
+        </Text>
         {/* A8: a plugin's text in a mode where Claude acts without asking */}
         {draft && (mode === "edit" || mode === "auto" || mode === "bypass") && (
           <Alert status="warning">
             This text comes from {draft.from}. In {MODE_LABEL[mode]} {nameOf(by)} may act on it without asking.
           </Alert>
         )}
-        {isolated && inGit && (
-          <Text fontSize="xs" color="fg.muted">
-            Starts from your last commit {git!.sha!.slice(0, 7)} · {git!.dirty ? `${git!.dirty} uncommitted ${git!.dirty === 1 ? "file stays" : "files stay"} in your working tree` : "your working tree is clean"}.
-          </Text>
-        )}
         {error && <Alert status="error">{error}</Alert>}
       </Flex>
     </Modal>
   );
 }
-const slug = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32)
-    .replace(/-+$/, "") || "thread";
-
 function DiscardConfirm({ rec, onDone }: { rec?: ThreadRecord; onDone: () => void }) {
   return <Shared open={!!rec} title={`Discard ${rec?.title ?? ""}?`} body={`Its folder and the branch ${rec?.branch ?? ""} are removed. Its changed files are lost.`} onCancel={onDone} onConfirm={() => (onDone(), rec && void finishThread(rec.rootDir, rec.id, "discard"))} />;
 }

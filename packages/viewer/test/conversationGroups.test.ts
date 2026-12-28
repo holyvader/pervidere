@@ -165,7 +165,7 @@ describe("menus", () => {
     expect(labels(activityMenu(steps, true, () => {}))[0]).toBe("Hide the steps");
   });
   test("a queued message: Send now · Edit · Copy · Remove (last)", () => {
-    expect(labels(queuedMenu({ id: "q", text: "hi" }))).toEqual(["Send now", "Edit (back to the message box)", "|", "Copy message", "|", "Remove from the queue"]);
+    expect(labels(queuedMenu({ id: "q", text: "hi" }))).toEqual(["Send now", "Do it in a new worktree", "Edit (back to the message box)", "|", "Copy message", "|", "Remove from the queue"]);
   });
 });
 

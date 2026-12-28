@@ -199,3 +199,11 @@ describe("projects panel menus", () => {
     expect(off.filter((e) => e.type === "item" && e.disabled).length).toBe(2);
   });
 });
+
+test("IDE-65 a worktree asked for in a chat has the assistant's colour, and its tooltip names the chat", () => {
+  const list: WorktreeList = { ...LIST, repos: [{ ...LIST.repos[0]!, worktrees: [LIST.repos[0]!.worktrees[0]!, { tree: "/t/fix", dir: "/t/fix", kind: "worktree", branch: "fix", app: true, chat: "Header work" }] }] };
+  const row = panelModel(list, ctx()).groups[0]!.rows[1]!;
+  expect(row).toMatchObject({ kind: "worktree", origin: "claude", chat: "Header work" });
+  expect(rowTip(row).facts).toContainEqual({ label: "From the chat", value: "Header work" });
+  expect(filterModel(panelModel(list, ctx()), "header work", "all").groups[0]!.rows).toHaveLength(1);
+});

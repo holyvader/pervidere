@@ -70,7 +70,7 @@ function remember(root: string, thread: string) {
 export async function askClaude(c: Comparison, question: string, threads: readonly ReviewThread[], by = currentEngine()): Promise<void> {
   const s = c.snapshot;
   if (!s || !question.trim()) return;
-  const t = await createThread(`${titleOf(c)}: ${question.trim().slice(0, 40)}`, false);
+  const t = await createThread(`${titleOf(c)}: ${question.trim().slice(0, 40)}`);
   if (by) pickAssistant(by);
   remember(t.rootDir, t.id);
   const a = useAgent.getState();
@@ -89,7 +89,7 @@ export const reviewMrFlow = (): LoopGraph => arrangeLoop(reviewMr("Review MR"));
 export async function runFlowOn(c: Comparison, graph: LoopGraph, threads: readonly ReviewThread[], by = currentEngine()): Promise<boolean> {
   const s = c.snapshot;
   if (!s) return false;
-  const t = await createThread(`${shownName(graph)}: ${titleOf(c)}`, false);
+  const t = await createThread(`${shownName(graph)}: ${titleOf(c)}`);
   if (by) pickAssistant(by);
   remember(t.rootDir, t.id);
   if (!(await armLoop(s.rootDir, graph))) return false;

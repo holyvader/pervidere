@@ -23,6 +23,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/api.ts": [1, "a request that names no assistant means Claude"],
   "viewer/src/lib/assistantMenus.ts": [1, "the menus are written with Claude's name, and renamed for the others"],
   "viewer/src/lib/assistants.ts": [3, "names, and where Claude's tool and models are listed"],
+  "viewer/src/lib/chatWorktree.ts": [2, "each has its own setting for the model"],
   "viewer/src/lib/commitDialog.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/contractsDraft.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/flowActions.ts": [1, "each has its own setting for the model"],

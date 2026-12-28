@@ -1,7 +1,9 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { aiName, type AgentItem, type QueuedMessage, useAgent } from "../../lib/agent.ts";
+import { aiName, type AgentItem, folderHolder, type QueuedMessage, threadHooks, useAgent } from "../../lib/agent.ts";
+import { queuedToWorktree } from "../../lib/chatWorktree.ts";
+import { useThreads } from "../../lib/threads.ts";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { ensureRequestInfo, openChatRequest, useRequestInfo } from "../../lib/chatRemote.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
@@ -320,6 +322,12 @@ export function BackgroundLine({ tasks }: { tasks: readonly string[] }) {
 /** Messages written while Claude works, at the conversation's end: each waits for the turn to end, or goes now. */
 export function QueueList({ queue }: { queue: QueuedMessage[] }) {
   const { sendQueuedNow, unqueue } = useAgent.getState();
+  // another chat of the folder works: this one's turn comes after it
+  useThreads((s) => s.byProject);
+  const running = useAgent((s) => s.running);
+  const key = threadHooks.key();
+  const other = !running && key ? folderHolder(key) : undefined;
+  const byWhom = other && (useThreads.getState().byProject[other.root]?.list.find((t) => t.id === other.thread)?.title ?? "Main");
   return (
     <Flex direction="column" gap="3" mt="6" role="list" aria-label="Queued messages">
       {queue.map((q) => (
@@ -353,9 +361,9 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
             )}
           </Box>
           <Flex align="center" gap="0.5" color="fg.subtle" fontSize={textPx(13)}>
-            Sends when {aiName()} finishes
-            <Button size="xs" variant="ghost" h="28px" px="2" color="accent.fg" fontSize={textPx(13)} onClick={() => void sendQueuedNow(q.id)}>
-              Send now
+            {other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${aiName()} finishes`}
+            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={() => void (other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
+              {other ? "Do it in a new worktree" : "Send now"}
             </Button>
             <ActionIconButton label="Remove from the queue" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => void unqueue(q.id)} />
           </Flex>

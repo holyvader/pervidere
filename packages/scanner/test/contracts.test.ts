@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, parseReasons, proofOf, splitReasons } from "@pervidere/schema/contracts";
+import { type CheckedLine, contractFolderOf, contractText, type ContractsInfo, idsOfTitle, inheritedLines, parseContract, parseReasons, proofOf, setTags, splitReasons } from "@pervidere/schema/contracts";
 import type { TestResult } from "@pervidere/schema/tests";
 import { contractsCheck, contractsInfo, importsOf } from "../src/contracts.ts";
 import { contractsRequest } from "../src/contractsRoutes.ts";
@@ -221,8 +221,8 @@ describe("the sample shop", () => {
       }),
     );
     expect(messages(info)).toEqual([
-      "src/payments/.contracts/processing.md:6 PAY-1 is already used in src/orders/.contracts/orders.md, line 11",
-      "src/payments/.contracts/rules.md:4 PAY-R1: src/reports/daily.ts no longer imports src/payments/ledger.ts. Remove its “known:” line",
+      "src/payments/.contracts/processing.md:7 PAY-1 is already used in src/orders/.contracts/orders.md, line 12",
+      "src/payments/.contracts/rules.md:5 PAY-R1: src/reports/daily.ts no longer imports src/payments/ledger.ts. Remove its “known:” line",
       "src/reports/.contracts/rules.md:3 The exemption from APP-R3 needs a reason",
       "src/reports/.contracts/rules.md:4 PAY-R1 isn't a rule from a folder above",
     ]);
@@ -460,5 +460,55 @@ describe("reasons in a file of their own", () => {
   });
   test("IDE-10 a changed file of reasons is a contract's edit: it's among the texts a turn is compared by", async () => {
     expect(Object.keys((await contractsCheck(shop())).texts)).toContain(WHY);
+  });
+});
+
+describe("tags", () => {
+  const C = "# Pay\n\nIntro.\n\n## Always\nPAY-1 a line\n  that goes on\n  how: so\nPAY-2 another\n\n## Scenario PAY-3 Twice\nWhen a\nThen b\n";
+  test("a contract's and a line's; # and capitals don't make another; the intro stays", () => {
+    const c = parseContract("# Pay\ntags: #Payments, payments, money in\nIntro.\n\n## Always\nPAY-1 a line\n  tags: refunds\nPAY-2 b\n\n## Scenario PAY-3 Twice\nWhen a\ntags: races\nThen b\n");
+    expect(c.problems).toEqual([]);
+    expect([c.tags, c.intro]).toEqual([["Payments", "money in"], "Intro."]);
+    expect(c.lines.map((l) => l.tags)).toEqual([["refunds"], undefined, ["races"]]);
+    expect(c.lines[2]!.steps).toEqual(["When a", "Then b"]);
+    expect(parseContract("# Pay\ntags:\n").problems[0]!.message).toContain("words to group by");
+  });
+  test("writing them changes nothing else, and taking them off puts the file back", () => {
+    for (const text of [C, C.replaceAll("\n", "\r\n"), C.trimEnd()])
+      for (const line of [undefined, 6, 9, 11]) {
+        const on = setTags(text, line, ["x", "y z"])!;
+        const c = parseContract(on);
+        expect(c.problems).toEqual([]);
+        expect(line ? c.lines.find((l) => l.tags)?.id : c.tags && "contract").toBe(line ? { 6: "PAY-1", 9: "PAY-2", 11: "PAY-3" }[line]! : "contract");
+        expect(line ? c.lines.find((l) => l.tags)!.tags : c.tags).toEqual(["x", "y z"]);
+        const again = parseContract(setTags(on, line && c.lines.find((l) => l.tags)!.line, ["q"])!);
+        expect(line ? again.lines.find((l) => l.tags)!.tags : again.tags).toEqual(["q"]);
+        expect(setTags(on, line && c.lines.find((l) => l.tags)!.line, [])).toBe(text);
+      }
+    expect(setTags(C, 7, ["x"])).toBeUndefined();
+  });
+  test("the route writes only a contract's, and says what can't be a tag", async () => {
+    const root = shop();
+    const file = "src/payments/.contracts/processing.md";
+    const post = (b: object) => contractsRequest("/tags", "POST", new URLSearchParams(), "application/json", { path: root, ...b }, { knownRoot: () => true });
+    const read = () => readFileSync(join(root, file), "utf8");
+    const was = read();
+    expect((await post({ file: "src/payments/ledger.ts", tags: ["x"] })).status).toBe(400);
+    expect((await post({ file: "src/payments/.contracts/why/processing.md", tags: ["x"] })).status).toBe(400);
+    expect((await post({ file, tags: ["a,b"] })).status).toBe(400);
+    expect((await post({ file, tags: ["x"], id: "PAY-99" })).status).toBe(409);
+    expect(read()).toBe(was);
+    const r = await post({ file, tags: ["money"], id: "PAY-3", line: 1 });
+    const now = (r.body as ContractsInfo).folders.find((f) => f.dir === "src/payments")!.files.find((f) => f.file === file)!;
+    expect([now.tags, now.lines.find((l) => l.id === "PAY-3")!.tags]).toEqual([["payments"], ["money"]]);
+    await post({ file, tags: [], id: "PAY-3" });
+    expect(read()).toBe(was);
+  });
+  test("IDE-51 an assistant isn't sent them", async () => {
+    const { folders } = await contractsInfo(shop());
+    expect(folders.find((x) => x.dir === "src/payments")!.files.every((f) => f.tags?.includes("payments"))).toBe(true);
+    const { text } = contractText(folders, "src/payments");
+    expect(text).toContain("PAY-9");
+    expect(text).not.toMatch(/tags:|refunds$/m);
   });
 });

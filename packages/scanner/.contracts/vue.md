@@ -1,4 +1,5 @@
 # Vue
+tags: frameworks
 
 ## Always
 VUE-1 a tag in a template is the component its script, the app or Nuxt gives that name, and opens at its line in the .vue file

@@ -1,4 +1,4 @@
-import { CONTRACTS_DIR, type ContractsInfo, type ContractTexts, type ImportCheck, splitReasons, whyFileOf } from "@pervidere/schema/contracts";
+import { CONTRACTS_DIR, type ContractsInfo, type ContractTexts, cleanTags, type ImportCheck, parseContract, setTags, splitReasons, whyFileOf } from "@pervidere/schema/contracts";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Answer } from "./agentLibrary.ts";
@@ -12,7 +12,7 @@ import { relPathOk } from "./tests.ts";
 export function contractsGate(sub: string, method: string | undefined, contentType: string): Answer | undefined {
   if (sub === "" || sub === "/") return method !== "GET" ? fail(405, "GET only") : undefined;
   if (sub === "/draft" && method === "GET") return undefined;
-  if (!["/known", "/reasons", "/create", "/rule", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
+  if (!["/known", "/reasons", "/tags", "/create", "/rule", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   return undefined;
@@ -29,6 +29,7 @@ export async function contractsRequest(sub: string, method: string | undefined, 
   if (sub.startsWith("/draft")) return (await import("./contractsDraft.ts")).draftRequest(sub, method, root, b, { env: ctx.env });
   if (sub === "/known") return recordKnown(root, b.file, b.id, ctx.env);
   if (sub === "/reasons") return moveReasons(root, b.file, ctx.env);
+  if (sub === "/tags") return writeTags(root, b, ctx.env);
   if (sub === "/create") return create(root, b.dir);
   if (sub === "/rule") return addRule(root, b, ctx.env);
   if (sub === "/restore") return restore(root, b.file, b.text, b.now);
@@ -64,7 +65,7 @@ export async function recordKnown(root: string, file: unknown, id: unknown, env:
   return { status: 200, body: await contractsInfo(root, env) };
 }
 
-const toldBy = (info: ContractsInfo) => JSON.stringify(info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => [l.id, l.text, l.how, l.because, l.tickets, l.steps]))));
+const toldBy = (info: ContractsInfo) => JSON.stringify(info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => [l.id, l.text, l.how, l.because, l.tickets, l.tags, l.steps]))));
 
 /** Moves the reasons and tickets under a contract's lines to its file of reasons. Nothing is written when any would read differently there. */
 export async function moveReasons(root: string, file: unknown, env: ContractsContext["env"]): Promise<Answer> {
@@ -84,6 +85,25 @@ export async function moveReasons(root: string, file: unknown, env: ContractsCon
     writeFileSync(join(root, f), text);
   }
   return { status: 200, body: after };
+}
+
+/** Writes a contract's tags, or one of its lines' (`id`, with the file's line it is on). */
+export async function writeTags(root: string, b: Record<string, unknown>, env: ContractsContext["env"]): Promise<Answer> {
+  const { file, id, line } = b;
+  if (!contractPath(root, file) || isWhy(file) || !existsSync(join(root, file))) return fail(400, "Not a contract of this project");
+  const tags = Array.isArray(b.tags) && b.tags.length <= 20 && b.tags.every((t) => typeof t === "string") ? cleanTags(b.tags as string[]) : undefined;
+  if (!tags) return fail(400, "A tag is a word or a few, up to 40 letters, without commas");
+  const text = readFileSync(join(root, file), "utf8");
+  // the line the person picked, wherever it is now
+  const same = id === undefined ? [] : parseContract(text).lines.filter((l) => l.id === id);
+  const at = same.length > 1 ? same.find((l) => l.line === line) : same[0];
+  if (id !== undefined && !at) return fail(409, "The contract changed meanwhile. Try again");
+  const next = setTags(text, at?.line, tags)!;
+  if (next !== text) {
+    byHand(join(root, file));
+    writeFileSync(join(root, file), next);
+  }
+  return { status: 200, body: await contractsInfo(root, env) };
 }
 
 /** A folder's first contract: the sections, empty, and an example in a comment. */

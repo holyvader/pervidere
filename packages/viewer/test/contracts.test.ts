@@ -4,10 +4,10 @@ import type { Snapshot } from "@pervidere/schema";
 import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
 import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
 import { useContractsDraft } from "../src/lib/contractsDraft.ts";
-import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, lineMenu, noteMenu, problemMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, contractMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
-import { contractViews, pickFolder, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
-import { askText, askWhyText, countLine, evidence, explain, folderProblems, folderViews, headline, searchContracts, ticketPage, totals } from "../src/lib/contractsView.ts";
+import { contractViews, listBy, pickFolder, pickTag, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
+import { allTags, askTagsText, askText, askWhyText, countLine, evidence, explain, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -107,18 +107,18 @@ test("the status bar's item opens the first broken line", () => {
 describe("menus", () => {
   const view = (i: number) => contractViews()[1]!.files[0]!.lines[i]!;
   test("a line: open, run, record, copy, ask", () => {
-    expect(labels(lineMenu(view(0)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to write down why"]);
-    expect(labels(lineMenu(view(1)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "|", "Copy", "|", "Ask Claude to fix", "Ask Claude to write down why"]);
-    expect(labels(lineMenu(view(2)))).toEqual(["Open in the contract", "|", "Copy", "|", "Ask Claude to write the test", "Ask Claude to write down why"]);
+    expect(labels(lineMenu(view(0)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "Tags…", "|", "Copy", "|", "Ask Claude to write down why"]);
+    expect(labels(lineMenu(view(1)))).toEqual(["Open in the contract", "Open test in pay.test.ts:5", "|", "Run its test", "Tags…", "|", "Copy", "|", "Ask Claude to fix", "Ask Claude to write down why"]);
+    expect(labels(lineMenu(view(2)))).toEqual(["Open in the contract", "|", "Tags…", "|", "Copy", "|", "Ask Claude to write the test", "Ask Claude to write down why"]);
     expect(labels(lineMenu(view(4)))).toContain("Record as known");
     // a rule from above also leads to its own folder
     expect(labels(lineMenu(contractViews()[1]!.inherited[0]!))).toContain("Show in Whole project");
   });
   test("a folder, the empty space, a test, an import, a note, a problem", () => {
-    expect(labels(folderMenu(contractViews()[1]!))).toEqual(["Show contract", "Open c.md", "|", "Run its tests", "|", "Copy", "|", "Write more of its contracts with Claude"]);
-    expect(labels(areaMenu())).toEqual(["Show Contracts", "|", "Check all", "Read the contracts again", "|", "Write contracts with Claude"]);
+    expect(labels(folderMenu(contractViews()[1]!))).toEqual(["Show contract", "Open c.md", "|", "Run its tests", "Tags…", "|", "Copy", "|", "Write more of its contracts with Claude"]);
+    expect(labels(areaMenu())).toEqual(["Show Contracts", "|", "Check all", "Read the contracts again", "|", "Write contracts with Claude", "Ask Claude to tag the contracts"]);
     useExplorer.getState().enterPluginSpace("contracts");
-    expect(labels(areaMenu())).toEqual(["Check all", "Read the contracts again", "|", "Write contracts with Claude"]);
+    expect(labels(areaMenu())).toEqual(["Check all", "Read the contracts again", "List by tag", "|", "Write contracts with Claude", "Ask Claude to tag the contracts"]);
     expect(labels(testMenu(view(1).proof.tests[0]!))).toEqual(["Open test", "Show in Tests", "|", "Copy", "Copy the message"]);
     expect(labels(violationMenu(breaks))).toEqual(["Open the import", "|", "Copy"]);
     expect(labels(noteMenu({ name: "n", file: "a.md" }))).toEqual(["Open", "|", "Copy"]);
@@ -202,5 +202,53 @@ describe("the knowledge in them", () => {
     expect(askWhyText(l)).toContain("only what you can point to");
     expect(askWhyText(l)).toContain("src/pay/.contracts/why/c.md");
     expect(askWhyText(l)).toContain("src/pay/.contracts/c.md, line 3");
+  });
+});
+
+describe("tags", () => {
+  const pay = folder("src/pay", [line("PAY-1", { tests: [linked("PAY-1 a")] }), line("PAY-2", { tags: ["refunds", "Money"] })]);
+  pay.files[0]!.tags = ["money"];
+  const tagged: ContractsInfo = { ...info, folders: [folder("", [line("APP-1"), line("APP-2", { tags: ["Refunds"] })]), pay] };
+  const views = () => folderViews(tagged, results(res("PAY-1 a", "passed")));
+  const short = (gs: ReturnType<typeof tagGroups>) => gs.map((g) => `${g.name}: ${g.contracts.map((c) => `${c.dir || "/"} ${c.lines.map((l) => l.line.id).join("+")}`).join(", ")}`);
+
+  test("IDE-51 lines come together by tag across folders, a contract's and their own; what has none is last, and never lost", () => {
+    expect(short(tagGroups(views()))).toEqual(["money: src/pay PAY-1+PAY-2", "Refunds: / APP-2, src/pay PAY-2", `${NO_TAG}: / APP-1`]);
+    expect(tagGroups(views())[0]!.counts).toEqual({ tested: 1, noproof: 1 });
+    expect(allTags(views())).toEqual(["money", "Refunds"]);
+    const empty = folder("src/new", []);
+    empty.files[0]!.tags = ["new"];
+    expect(short(tagGroups(folderViews({ ...info, folders: [empty] }, results())))).toEqual(["new: src/new "]);
+  });
+  test("a contract's lines by their own tags, the rest last", () => {
+    expect(linesByTag(views()[1]!.files[0]!.lines).map((g) => [g.name, g.rows.length])).toEqual([
+      ["Money", 1],
+      ["refunds", 1],
+      ["Other lines", 1],
+    ]);
+  });
+  test("the search finds them", () => {
+    expect(searchContracts(views(), "money").flatMap((f) => f.lines.map((l) => l.line.id))).toEqual(["PAY-1", "PAY-2"]);
+  });
+  test("menus: a tag, a contract, and Tags… where they are changed", () => {
+    useContracts.setState({ info: tagged });
+    const [money] = tagGroups(views());
+    expect(labels(tagMenu(money!))).toEqual(["Show money", "|", "Run its tests", "|", "Copy the tag"]);
+    expect(labels(tagMenu({ key: "money", name: "money" }))).toEqual(["Show money", "|", "Copy the tag"]);
+    expect(labels(contractMenu(money!.contracts[0]!))).toEqual(expect.arrayContaining(["Open c.md", "Show src/pay", "Run its tests", "Tags…"]));
+    const v = views()[1]!;
+    expect(labels(lineMenu(v.files[0]!.lines[0]!))).toContain("Tags…");
+    expect(labels(folderMenu(v))).toContain("Tags…");
+    expect(askTagsText(views())).toContain("money, Refunds");
+  });
+  test("picking a tag and a folder take turns, and the list remembers how it is grouped", () => {
+    useContracts.setState({ info: tagged });
+    listBy("tags");
+    expect([useContracts.getState().list, useContracts.getState().tag]).toEqual(["tags", "money"]);
+    pickTag("refunds", "x");
+    pickFolder("src/pay");
+    expect([useContracts.getState().tag, useContracts.getState().tagFile]).toEqual([undefined, undefined]);
+    listBy("folders");
+    expect(useContracts.getState().list).toBe("folders");
   });
 });

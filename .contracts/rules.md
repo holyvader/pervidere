@@ -1,4 +1,5 @@
 # Pervidere
+tags: architecture
 
 How the parts of the app depend on each other. A package's own rules are in its folder.
 

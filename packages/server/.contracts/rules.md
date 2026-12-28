@@ -1,4 +1,5 @@
 # Server
+tags: architecture
 
 The app's local server: it answers with what the scanner reads, and serves the built page as files.
 

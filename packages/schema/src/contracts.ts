@@ -61,6 +61,8 @@ export interface ContractLine {
   why?: { file: string; line: number };
   /** Where it was decided, as written: `SHOP-214`, `#45`, `acme/shop#45` or a web address. */
   tickets?: string[];
+  /** Words people group lines by, besides its contract's own. For people: an AI isn't sent them. */
+  tags?: string[];
 }
 
 /** Something in a contract file that isn't read the way its writer meant. */
@@ -74,6 +76,10 @@ export interface ParsedContract {
   title: string;
   /** The first paragraph under the title. */
   intro?: string;
+  /** Words people group contracts by (`tags:` under the title). */
+  tags?: string[];
+  /** The file's lines where tags are written: by the line (from 1) of what they are for, 0 for the contract itself. */
+  tagsAt: Record<number, number[]>;
   lines: ContractLine[];
   exempt: { id: string; reason: string; line: number }[];
   problems: Omit<ContractProblem, "file">[];
@@ -91,9 +97,23 @@ const list = (s: string) => s.split(",").map((x) => x.trim().replace(/^`(.*)`$/,
 /** A ticket's number (`SHOP-214`), an issue's or a pull request's (`#45`, `acme/shop#45`, `!45`), or a page. */
 const TICKET = /^(?:[A-Z][A-Z0-9_]*-[1-9]\d*|(?:[\w.-]+\/[\w./-]+)?[#!][1-9]\d*|https?:\/\/\S+)$/;
 
+const TAG = /^[^,<>#\r\n]{1,40}$/;
+/** What makes two tags one: `Payments` and `payments` are. */
+export const tagKey = (t: string) => t.toLowerCase();
+/** Tags as they are kept: without `#` and spaces around, each once. Undefined when one can't be a tag. */
+export function cleanTags(tags: readonly string[]): string[] | undefined {
+  const out = new Map<string, string>();
+  for (const raw of tags) {
+    const t = raw.trim().replace(/^#/, "").replace(/\s+/g, " ").trim();
+    if (!TAG.test(t)) return undefined;
+    if (!out.has(tagKey(t))) out.set(tagKey(t), t);
+  }
+  return [...out.values()];
+}
+
 /** What people wrote about a line: a longer one goes on in the next lines. */
 type Told = "how" | "because";
-type Setting = { check: ImportCheck } | { known: KnownImport } | { locked: true } | { told: Told; text: string } | { tickets: string[] } | { error: string };
+type Setting = { check: ImportCheck } | { known: KnownImport } | { locked: true } | { told: Told; text: string } | { tickets: string[] } | { tags: string[] } | { error: string };
 
 /** A setting under a line (`never imports: …`); undefined when the text is only the line going on. */
 function settingOf(text: string): Setting | undefined {
@@ -119,14 +139,18 @@ function settingOf(text: string): Setting | undefined {
     if (!all.length || wrong) return need(`ticket numbers, such as SHOP-214, #45 or a web address${wrong ? `: “${wrong}” isn't one` : ""}`);
     return { tickets: all };
   }
+  if (key === "tags" || key === "tag") {
+    const all = cleanTags(list(value));
+    return all?.length ? { tags: all } : need("words to group by, with commas, such as payments, refunds");
+  }
   // close to one of ours: said, rather than silently read as prose
-  if (/\bimports?\b|^outside\b|^(?:lock|reason|why)\b/.test(key)) return { error: `“${key}:” isn't a setting. Use “never imports:”, “only <file> imports:”, “outside uses only:”, “known:”, “locked:”, “how:”, “because:” or “tickets:”` };
+  if (/\bimports?\b|^outside\b|^(?:lock|reason|why)\b/.test(key)) return { error: `“${key}:” isn't a setting. Use “never imports:”, “only <file> imports:”, “outside uses only:”, “known:”, “locked:”, “how:”, “because:”, “tickets:” or “tags:”` };
   return undefined;
 }
 
 /** Reads one contract file. Never throws: what it can't read is in `problems`. */
 export function parseContract(text: string, fallbackTitle = "Contract"): ParsedContract {
-  const out: ParsedContract = { title: "", lines: [], exempt: [], problems: [], asides: {} };
+  const out: ParsedContract = { title: "", lines: [], exempt: [], problems: [], asides: {}, tagsAt: {} };
   const problem = (line: number, message: string) => out.problems.push({ line, message });
   let section: SectionKind | undefined;
   let heading = "";
@@ -141,7 +165,11 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
   const aside = (l: ContractLine, n: number) => (out.asides[l.id] ??= []).push(n);
   const tell = (l: ContractLine, s: Setting | undefined, n: number): boolean => {
     if (s && ("tickets" in s || ("told" in s && s.told === "because"))) aside(l, n);
-    if (s && "told" in s) l[(told = s.told)] = s.text;
+    if (s && "tags" in s) {
+      told = undefined;
+      l.tags = cleanTags([...(l.tags ?? []), ...s.tags]);
+      (out.tagsAt[l.line] ??= []).push(n);
+    } else if (s && "told" in s) l[(told = s.told)] = s.text;
     else if (s && "tickets" in s) {
       told = undefined;
       l.tickets = [...new Set([...(l.tickets ?? []), ...s.tickets])];
@@ -232,7 +260,14 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
     }
     if (!section) {
       if (heading && m) problem(n, `${m[1]} is under “${heading}”, which isn't a section Pervidere reads. Use Requires, Ensures, Always, Assumes, Rules, Exempt or Scenario`);
-      else if (!heading && out.title && !introDone) out.intro = out.intro ? `${out.intro} ${body}` : body;
+      else if (!heading && /^tags?:/.test(body)) {
+        const s = settingOf(body);
+        if (s && "error" in s) problem(n, s.error);
+        else if (s && "tags" in s) {
+          out.tags = cleanTags([...(out.tags ?? []), ...s.tags]);
+          (out.tagsAt[0] ??= []).push(n);
+        }
+      } else if (!heading && out.title && !introDone) out.intro = out.intro ? `${out.intro} ${body}` : body;
       return;
     }
     if (m) {
@@ -265,6 +300,26 @@ export function parseContract(text: string, fallbackTitle = "Contract"): ParsedC
   });
   out.title ||= fallbackTitle;
   return out;
+}
+
+/**
+ * A contract with other tags: its own, or those of the line that starts at `line` (from 1). None: the
+ * `tags:` goes. Nothing else changes. Undefined: no contract line starts there.
+ */
+export function setTags(contract: string, line: number | undefined, tags: readonly string[]): string | undefined {
+  const eol = contract.includes("\r\n") ? "\r\n" : "\n";
+  const c = parseContract(contract);
+  const l = line === undefined ? undefined : c.lines.find((x) => x.line === line);
+  if (line !== undefined && !l) return undefined;
+  const rows = contract.split(/\r?\n/);
+  const at = c.tagsAt[line ?? 0] ?? [];
+  const title = rows.findIndex((r) => /^#\s/.test(r)) + 1;
+  // where they are now; else under the line, or the title
+  const place = at[0] ? at[0] - 1 : l ? l.endLine : title;
+  const text = tags.length ? [`${l && l.section !== "scenario" ? "  " : ""}tags: ${tags.join(", ")}`] : [];
+  const out = rows.flatMap((r, i) => [...(i === place ? text : []), ...(at.includes(i + 1) ? [] : [r])]);
+  if (place >= rows.length) out.push(...text);
+  return out.join(eol);
 }
 
 // ── reasons in a file of their own ──────────────────────────────────────────────────────────────
@@ -404,6 +459,7 @@ export interface ContractFile {
   file: string;
   title: string;
   intro?: string;
+  tags?: string[];
   lines: CheckedLine[];
 }
 

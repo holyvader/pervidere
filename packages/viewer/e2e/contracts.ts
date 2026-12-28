@@ -154,6 +154,50 @@ try {
   await folder("src/reports").click();
   check(await stateIs("APP-R3", "exempt"), "an exempt rule says so in that folder");
 
+  // ── tags ──
+  await page.getByRole("radio", { name: "Tags" }).or(page.getByRole("button", { name: "Tags", exact: true })).first().click();
+  const tag = (key: string) => page.locator(`.pv-ct-side__row[data-tag="${key}"]:not([data-file])`);
+  await tag("payments").waitFor();
+  check((await page.locator(".pv-ct-side__tag").evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label")).join())) === "architecture,orders,payments,refunds,No tag", "the list groups the contracts by tag, across folders");
+  await tag("architecture").click();
+  check((await row("APP-R1").isVisible()) && (await row("PAY-R1").isVisible()) && !(await row("ORD-1").isVisible()), "a tag shows its lines from every folder");
+  await row("PAY-R1").click();
+  await shot("07-tags");
+  await tag("architecture").click({ button: "right" });
+  check(has(await labels(), "Show architecture", "Run its tests", "Copy the tag"), "right-click on a tag");
+  await page.locator('.pv-ct-side__contract[data-tag="payments"]').first().focus();
+  await page.keyboard.press("Shift+F10");
+  check(has(await labels(), "Open", "Show src/payments", "Tags…", "Copy"), "⇧F10 on a contract under a tag");
+  await page.locator('.pv-ct-side__contract[data-tag="payments"]').first().click();
+  check((await page.locator(".pv-ct__file").count()) === 1, "a contract under a tag shows only its lines");
+  await tag("payments").click();
+  await row("PAY-9").locator(".pv-ct__tag").click();
+  check((await tag("refunds").getAttribute("aria-selected")) === "true", "a click on a line's tag opens the tag");
+  await row("PAY-9").click();
+  await page.locator('[data-act="tag-line"]').click();
+  const field = page.locator("[data-tags]");
+  await field.fill("refunds, a<b");
+  check(await page.locator('[data-act="save-tags"]').isDisabled(), "what can't be a tag isn't saved");
+  await field.fill("refunds, limits");
+  await page.locator(".pv-ct-tags").getByRole("button", { name: "orders" }).click();
+  await shot("08-tags-dialog");
+  await page.locator(".pv-ct-tags").click({ button: "right", position: { x: 2, y: 2 } });
+  check(has(await labels(), "Save", "Cancel", "Copy the tags"), "right-click in the dialog");
+  await page.locator('[data-act="save-tags"]').click();
+  await tag("limits").waitFor();
+  check(readFileSync(join(proj, "src/payments/.contracts/processing.md"), "utf8").includes("than was paid\n  tags: refunds, limits, orders\n"), "the tags are written under the line");
+  git("checkout", "--", "src/payments/.contracts/processing.md");
+  await page.getByRole("button", { name: "Read the contracts again" }).click();
+  await tag("limits").waitFor({ state: "detached" });
+  await page.getByRole("radio", { name: "Folders" }).or(page.getByRole("button", { name: "Folders", exact: true })).first().click();
+  await folder("src/payments").click();
+  await page.locator(".pv-ct__by").getByText("By tag").click();
+  check(await page.locator(".pv-ct__main h3", { hasText: "refunds" }).first().isVisible(), "a folder's lines go by tag too");
+  await shot("09-lines-by-tag");
+  await page.locator(".pv-ct__by").getByText("By kind").click();
+  await page.locator(".pv-ct__title").first().click({ button: "right" });
+  check(has(await labels(), "Open", "Tags…"), "right-click on a contract's title");
+
   // ── mistake 1: the check for a running payment is removed ──
   await folder("src/payments").click();
   let undo = await change("src/payments/payment-service.ts", "    if (running) return running;\n", "");

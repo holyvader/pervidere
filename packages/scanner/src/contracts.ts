@@ -17,6 +17,7 @@ import { relPathOk, testsInfo } from "./tests.ts";
  *
  *   GET  /api/contracts?path=              → ContractsInfo
  *   POST /api/contracts/known {path, file, id} → ContractsInfo: the rule's violations written down as known
+ *   POST /api/contracts/tags {path, file, tags, id?, line?} → ContractsInfo: a contract's tags, or a line's, written
  *   POST /api/contracts/reasons {path, file} → ContractsInfo: the reasons and tickets under its lines moved to `why/<name>.md`
  *   POST /api/contracts/create {path, dir} → { file }: a starter contract for a folder (an existing one is left as it is)
  *   POST /api/contracts/rule {path, dir, kind, text, targets?, files?} → { file, id }: an import rule added to a folder's contract
@@ -325,7 +326,7 @@ export async function contractsCheck(root: string, env?: Record<string, string |
     } else if (isWhy(file)) folder.whys.push({ file, text });
     else if (parts.length === 1) {
       const c = parseContract(text, parts[0]!.replace(/\.md$/, ""));
-      folder.raw.push({ file, title: c.title, ...(c.intro ? { intro: c.intro } : {}), lines: c.lines });
+      folder.raw.push({ file, title: c.title, ...(c.intro ? { intro: c.intro } : {}), ...(c.tags ? { tags: c.tags } : {}), lines: c.lines });
       folder.exempt.push(...c.exempt.map((e) => ({ ...e, file })));
       problems.push(...c.problems.map((p) => ({ ...p, file })));
     }

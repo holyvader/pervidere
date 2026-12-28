@@ -1,4 +1,5 @@
 # Electron
+tags: frameworks
 
 ## Always
 IPC-1 a message sent on a channel calls the handler that answers it, in the other process

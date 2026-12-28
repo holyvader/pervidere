@@ -1,4 +1,5 @@
 # Keys, passwords and plugins
+tags: security
 
 ## Always
 SEC-1 a saved key or password is only in the computer's keychain: never in a file, never sent back to the screen

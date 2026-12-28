@@ -1,4 +1,5 @@
 # Agents, skills and flows with each assistant
+tags: assistants
 
 Claude Code, Codex and Gemini CLI each keep their own agents and skills. The app reads and changes those, so they work the same without it.
 

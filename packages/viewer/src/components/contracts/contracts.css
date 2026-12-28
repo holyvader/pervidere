@@ -28,6 +28,11 @@
 .pv-ct__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
 .pv-ct__row:focus-visible, .pv-ct-side__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
 .pv-ct__row[data-state="exempt"] .pv-ct__text { color: var(--chakra-colors-fg-muted); }
+.pv-ct__tag { all: unset; box-sizing: border-box; display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 999px; font-size: calc(11px * var(--pv-text-scale, 1)); line-height: 1.5; color: var(--chakra-colors-fg-muted); white-space: nowrap; cursor: pointer; }
+.pv-ct__tag:hover { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
+.pv-ct__tag:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-ct__title .pv-ct__tag { margin-left: 0; align-self: center; }
+.pv-ct .pv-ct__by { width: fit-content; margin-bottom: 14px; }
 .pv-ct__id { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .pv-ct__text { overflow-wrap: anywhere; }
 .pv-ct__proof { color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); overflow-wrap: anywhere; }
@@ -61,6 +66,15 @@
 .pv-ct-side__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
 /* a long path loses its start, not the folder's own name */
 .pv-ct-side__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.pv-ct-side__by { display: flex; padding: 0 10px 8px; }
+.pv-ct-side__tag { margin-bottom: 8px; }
+.pv-ct-side__tag .pv-ct-side__name { font-weight: 600; direction: ltr; }
+.pv-ct-side__row[data-quiet] .pv-ct-side__name { color: var(--chakra-colors-fg-muted); font-weight: 400; }
+.pv-ct-side__contract { padding-left: 24px; }
+.pv-ct-side__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ct-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pv-ct-tags .pv-ct__tag { margin: 0; }
+.pv-ct-tags .pv-ct__tag[aria-pressed="true"] { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); border-color: var(--chakra-colors-fg-muted); }
 .pv-ct-side__draft { all: unset; box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 4px 10px 8px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; }
 .pv-ct-side__draft:hover { background: var(--chakra-colors-bg-muted); }
 .pv-ct-side__draft:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }

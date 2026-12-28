@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.82
-- New: The open file shows the contract lines about it, and whether they hold
+- New: The open file shows the contract lines about it, and whether they hold (#224)
   A chip by the file's path in Code lists what its tests prove and the rules of its folder.
   An import that breaks a rule says so on its own line.
   Line numbers no longer drift below a failed test's message.

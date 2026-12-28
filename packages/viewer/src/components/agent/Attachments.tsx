@@ -7,6 +7,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { groups } from "../menus/menuParts.ts";
 import { attachmentMenu, closePreview, fileTitle, previewFile, saveCopy, usePreview } from "./attachmentMenu.tsx";
 import "./attachments.css";
+import { BOX_BUTTON } from "./boxButton.ts";
 
 /*
  * Images and files with a message (lib/agentFiles.ts): the composer's chips (a thumbnail or the kind's
@@ -294,7 +295,7 @@ export function AttachButton({ disabled }: { disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} size="sm" rounded="full" minW="36px" w="36px" h="36px" variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
+      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} {...BOX_BUTTON} variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
       <input
         ref={input}
         type="file"

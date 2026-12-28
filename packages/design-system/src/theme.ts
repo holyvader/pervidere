@@ -30,7 +30,7 @@ const pj = (t: ProjectTone) => ({ solid: v(ok(...PROJECT_TONES.light[t].solid), 
 const HUE = KIND_HUES;
 
 /** A Chakra colour palette (solid, contrast, fg, muted, subtle, emphasized, focusRing), for `colorPalette`. */
-const palette = (h: number, solid: [string, string], contrast: [string, string]) => ({
+const palette = (name: string, h: number, solid: [string, string], contrast: [string, string]) => ({
   solid: v(...solid),
   contrast: v(...contrast),
   fg: v(ok(0.45, 0.12, h), ok(0.84, 0.09, h)),
@@ -38,6 +38,7 @@ const palette = (h: number, solid: [string, string], contrast: [string, string])
   subtle: v(ok(0.965, 0.02, h), ok(0.27, 0.04, h)),
   emphasized: v(ok(0.86, 0.05, h), ok(0.42, 0.08, h)),
   focusRing: v(...solid),
+  border: ref(`${name}.emphasized`), // an outline button's edge
 });
 
 const config = defineConfig({
@@ -48,6 +49,8 @@ const config = defineConfig({
     ":root": { ...motionVars, _motionReduce: motionVarsReduced },
     html: { colorScheme: "light" },
     "html.dark": { colorScheme: "dark" },
+    // a text field stands on what's behind it: without this the browser paints its own grey (reddish on the green themes)
+    "input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea": { backgroundColor: "transparent" },
     body: { fontSize: "12.5px", lineHeight: "18px", ...({ WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" } as object) },
   },
   theme: {
@@ -143,14 +146,25 @@ const config = defineConfig({
         graph: Object.fromEntries(GRAPH_LANES.light.map((light, i) => [String(i + 1), v(light, GRAPH_LANES.dark[i]!)])),
         // git blame's annotations by age (appThemes.ts BLAME_AGES; a theme's Blame seeds override them)
         blame: { new: v(BLAME_AGES.light.blameAgeNew, BLAME_AGES.dark.blameAgeNew), mid: v(BLAME_AGES.light.blameAgeMid, BLAME_AGES.dark.blameAgeMid), old: v(BLAME_AGES.light.blameAgeOld, BLAME_AGES.dark.blameAgeOld) },
+        // The palette of a button without a `colorPalette`: the shell's own neutrals, so it follows every theme
+        // (Chakra's are a zinc grey, which all but disappears on a coloured panel).
+        gray: {
+          fg: ref("fg"),
+          border: ref("border.emphasized"),
+          subtle: ref("bg.muted"),
+          muted: ref("bg.emphasized"),
+          solid: ref("fg"),
+          contrast: ref("bg"),
+          focusRing: ref("fg.subtle"),
+        },
         // `colorPalette="accent"`: the primary action (Add, Scan a project…), in the selection blue.
-        accent: palette(262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
+        accent: palette("accent", 262, [ok(0.56, 0.2, 262), ok(0.7, 0.15, 262)], ["#FFFFFF", "#0E1015"]),
         // The logo's shapes (shapes.css): the selected tab's two edges, and what is filled (your messages,
         // the active view). The accent unless a theme's Interface seeds say otherwise (appThemes.ts shapeTokens).
         edge: { top: ref("selection.solid"), cut: ref("selection.solid") },
         filled: { solid: ref("accent.solid"), contrast: ref("accent.contrast") },
         // Kept for `colorPalette="component"` (progress bars).
-        component: palette(HUE.component, [ok(0.6, 0.12, HUE.component), ok(0.76, 0.12, HUE.component)], ["#FFFFFF", "#0E1015"]),
+        component: palette("component", HUE.component, [ok(0.6, 0.12, HUE.component), ok(0.76, 0.12, HUE.component)], ["#FFFFFF", "#0E1015"]),
         kind: {
           module: { solid: v("#6F6C66", "#AEB1B8"), subtle: v("#EEEDE9", "#26282D"), muted: v("#B9B5AC", "#33353B"), fg: v("#3D3B37", "#C7C9CE") },
           ...paperTokens.kind,

@@ -1,5 +1,5 @@
 // Linear for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one in
-// a ticket tab, and creates a branch or starts a Claude thread from it. The API key never reaches this
+// a ticket tab, and creates a branch or starts an assistant thread from it. The API key never reaches this
 // code: requests name the secret ("api-key") and the app's server adds the header.
 // Calm: one request per user action (start, Refresh, a filter pick, a search, opening a ticket); no polling, no retry.
 
@@ -339,7 +339,7 @@ pervidere.commands.register("thread", async (arg) => {
   try {
     await pervidere.threads.start({ title: cut(`${i.identifier} ${i.title}`, 120), prompt });
   } catch (e) {
-    // "Claude isn't available" and a dialog already open are shown by the app
+    // "<the assistant> isn't available" and a dialog already open are shown by the app
     if (e && e.code === "invalid") pervidere.ui.notify(cut(`Couldn't start the thread: ${e.message || e.code}`, 200));
   }
 });
@@ -405,7 +405,7 @@ function withMentions(md, you) {
     .join("\n");
 }
 
-/** Markdown with the app's mention links back to plain `@Name` (a Claude thread's prompt has no use for them). */
+/** Markdown with the app's mention links back to plain `@Name` (a thread's prompt has no use for them). */
 function plainMentions(s) {
   return String(s).replace(/\[(@[^\]\n]*)\]\(mention:[A-Za-z0-9:_.-]+\)/g, "$1");
 }

@@ -41,7 +41,7 @@ export function pickerRowMenu(r: PickerRowMenu): MenuEntry[] {
     ? item("worktree", "Show the working tree", r.worktree, { icon: <IconBranch size={I} />, hint: "⏎" })
     : item("checkout", r.remote ? `Check out (as ${twin})` : "Check out", r.checkout, {
         icon: <IconBranch size={I} />,
-        hint: thread ? "Claude thread" : "⏎",
+        hint: thread ? "Assistant thread" : "⏎",
         disabled: thread,
       });
   return groups(

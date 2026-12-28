@@ -49,12 +49,16 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
 
 /** Who the next message goes to, once more than one assistant is on. */
 export function AssistantPicker({ disabled }: { disabled: boolean }) {
+  return <AssistantSelect value={useEngine()} onChange={pickAssistant} disabled={disabled} />;
+}
+
+/** Which assistant does it, wherever something asks one: not there while only one is on. */
+export function AssistantSelect({ value, onChange, disabled, boxed }: { value: AgentEngine | undefined; onChange: (e: AgentEngine) => void; disabled?: boolean; /** With a box around it, in a form. */ boxed?: boolean }) {
   const on = useAssistants((s) => s.on);
-  const engine = useEngine();
-  if (on.length < 2 || !engine) return null;
+  if (on.length < 2 || !value) return null;
   return (
     <Box flexShrink={0}>
-      <Select size="xs" variant="plain" label="Assistant" width="96px" value={engine} onValueChange={(v) => pickAssistant(v as AgentEngine)} options={on.map((e) => ({ value: e, label: nameOf(e) }))} disabled={disabled} />
+      <Select size={boxed ? "sm" : "xs"} variant={boxed ? undefined : "plain"} label="Assistant" width={boxed ? undefined : "96px"} value={value} onValueChange={(v) => onChange(v as AgentEngine)} options={on.map((e) => ({ value: e, label: nameOf(e) }))} disabled={disabled} />
     </Box>
   );
 }

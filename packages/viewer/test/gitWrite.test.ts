@@ -101,8 +101,8 @@ describe("the dialogs' rules", () => {
     expect(refusalOf("clobber", "x", [".env"])).toMatchObject({ text: "Switching would overwrite files that aren't tracked here:", after: "Move them away first." });
     expect(refusalOf("thread", "x").text).toBe("This is a thread's copy: branches are made in the project.");
     // a pervidere/ branch isn't a thread's copy: its own words (impl review N1)
-    expect(refusalOf("thread_branch", "x").text).toBe("Branches under pervidere/ belong to Claude threads: switching to one isn't offered.");
-    expect(refusalOf("busy", "Claude is working in this project: try again when it's done.").text).toBe("Claude is working in this project: try again when it's done.");
+    expect(refusalOf("thread_branch", "x").text).toBe("Branches under pervidere/ belong to assistant threads: switching to one isn't offered.");
+    expect(refusalOf("busy", "An assistant is working in this project: try again when it's done.").text).toBe("An assistant is working in this project: try again when it's done.");
     expect(listShown(Array.from({ length: 11 }, (_, i) => `f${i}`))).toMatchObject({ more: 3 });
     expect(checkRefusal({ files: 2, dirty: [], clobber: [".env"] })?.code).toBe("clobber");
     expect(checkRefusal({ files: 2, dirty: [], clobber: [] })).toBeUndefined();

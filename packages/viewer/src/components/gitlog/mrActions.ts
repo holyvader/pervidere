@@ -1,5 +1,5 @@
 import type { HostRequestDetail, HostRequestRow } from "@pervidere/schema";
-import { useAgent } from "../../lib/agent.ts";
+import { currentEngine, pickAssistant, useAgent } from "../../lib/agent.ts";
 import { openCompare } from "../../lib/compareDialog.ts";
 import { branchBase, requestForm } from "../../lib/gitCompare.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
@@ -32,14 +32,15 @@ export function checkOut(r: HostRequestRow) {
 
 export const refreshMrs = () => void loadMergeRequests(useMergeRequests.getState().dir ?? useGitLog.getState().dir, true);
 
-/** Ask Claude to review: a new thread, Ask mode (read only), with the request and its files as context. */
-export async function askReview(r: HostRequestRow) {
+/** Ask Claude to review: a new thread, Ask mode (read only), with the request and its files as context. `by`: who reviews. */
+export async function askReview(r: HostRequestRow, by = currentEngine()) {
   await loadMrDetail(r.number);
   const d = useMergeRequests.getState().details[r.number];
   const detail = d && d !== "loading" && !d.error ? (d as HostRequestDetail) : undefined;
   const title = `Review ${mrMark(r)}${r.title ? `: ${r.title.slice(0, 40)}` : ""}`;
   try {
     await createThread(title, false);
+    if (by) pickAssistant(by);
   } catch (e) {
     return notify(`Couldn't start a thread: ${(e as Error).message}`);
   }

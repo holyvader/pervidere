@@ -320,7 +320,7 @@ const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
   "API calls": "The method chips of a route's endpoints (Call tree and Render tree of a route): reads (GET), writes (POST, PUT, PATCH) and DELETE. Unset colours keep the default look.",
   Contracts: "The Contracts view, its side panel item and the status bar: a line that is checked or tested, broken, without proof, or assumed. Unset colours keep the default look.",
   Debugger: "Breakpoints and logpoints in the Code view and the Debug panel, and where the code is paused (the line, its arrow, the bar over the Live preview). Unset colours keep the default look.",
-  Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, a Claude thread, a parallel step). Unset colours keep the default look.",
+  Projects: "The Projects panel's badges: where a worktree came from (a Jira or Linear ticket, an assistant's thread, a parallel step). Unset colours keep the default look.",
   "Live preview": "The Live preview address bar: the connection dot (connected, starting, can't connect) and the named addresses' tags. Unset colours keep the default look.",
   "Tests & coverage": "The Tests workspace, the test bar, run markers in the gutter, the status item, the coverage lens (covered, not covered, partly covered, not measured) and comparing two runs (gained, lost). Unset colours keep the default look.",
 };

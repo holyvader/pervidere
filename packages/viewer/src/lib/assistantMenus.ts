@@ -1,25 +1,70 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import type { AgentEngine } from "@pervidere/schema";
-import { sayAs } from "./assistants.ts";
+import { nameOf, sayAs } from "./assistants.ts";
 
 /*
  * Every right-click menu goes through this (design-system `setMenuEntriesFilter`, set in
- * lib/assistantWiring.ts), so a menu only ever says "Ask Claude …": with another assistant in use the
- * entry names that one, and with every assistant off it isn't there.
+ * lib/assistantWiring.ts), so a menu only ever says "Ask Claude …": the entry names the assistant in
+ * use, the others that are on are one step away under "Ask another assistant", and with every
+ * assistant off it isn't there.
  */
 
-const ABOUT_AI = /^Ask Claude\b|\bwith Claude$|^Show Claude thread$|^Start Claude Thread$|^Follow Claude$/;
+/** What can be asked of any of them, and what is only named after the one in use. */
+const ASKS = /^Ask Claude\b|\bwith Claude$/;
+const ABOUT_AI = /^Start (?:Claude|Assistant) Thread$|^Follow Claude$/;
 
-export function menuFor(entries: MenuEntry[], engine: AgentEngine | undefined): MenuEntry[] {
-  if (engine === "claude") return entries;
+/** Entries that start something of their own: the conversation on screen isn't part of it, busy or not. */
+const APART = new Set(["ask-review", "generate"]);
+
+/** The assistants that are on besides the one in use, whether that one is at work, and how to ask one of them. */
+export interface Others {
+  on: readonly AgentEngine[];
+  busy: boolean;
+  askAs: (e: AgentEngine, run: () => void, apart: boolean) => void;
+}
+type Item = Extract<MenuEntry, { type: "item" }>;
+const isAsk = (e: MenuEntry | undefined): e is Item & { label: string } => e?.type === "item" && typeof e.label === "string" && ASKS.test(e.label);
+
+/** The same asks, for each of the others: a message box at work goes on with whoever it has. */
+function othersEntry(asks: (Item & { label: string })[], engine: AgentEngine, o: Others): MenuEntry {
+  return {
+    type: "submenu",
+    value: `others:${asks[0]!.value}`,
+    label: "Ask another assistant",
+    icon: asks[0]!.icon,
+    entries: o.on
+      .filter((e) => e !== engine)
+      .flatMap((e) =>
+        asks.map((a): MenuEntry => {
+          const apart = APART.has(a.value);
+          const waits = o.busy && !apart;
+          return { ...a, value: `${e}:${a.value}`, label: sayAs(a.label, e), disabled: a.disabled || waits, hint: waits ? `${nameOf(engine)} is working` : undefined, onSelect: () => o.askAs(e, a.onSelect, apart) };
+        }),
+      ),
+  };
+}
+
+export function menuFor(entries: MenuEntry[], engine: AgentEngine | undefined, others?: Others): MenuEntry[] {
+  const more = !!engine && !!others?.on.some((e) => e !== engine);
+  if (engine === "claude" && !more) return entries;
   const out: MenuEntry[] = [];
-  for (const e of entries) {
+  let asks: (Item & { label: string })[] = [];
+  for (const [i, e] of entries.entries()) {
     if (e.type === "separator") {
       // no line first, last or twice, where what it set apart went
       if (out.length && out.at(-1)!.type !== "separator") out.push(e);
     } else if (e.type === "submenu") {
-      const inner = menuFor(e.entries, engine);
+      const inner = menuFor(e.entries, engine, others);
       if (inner.length || !e.entries.length) out.push({ ...e, entries: inner });
+    } else if (isAsk(e)) {
+      if (!engine) continue;
+      out.push({ ...e, label: sayAs(e.label, engine) });
+      if (!more) continue;
+      asks.push(e);
+      // asks that stand together share one entry for the others
+      if (isAsk(entries[i + 1])) continue;
+      out.push(othersEntry(asks, engine, others!));
+      asks = [];
     } else if (e.type === "item" && typeof e.label === "string" && ABOUT_AI.test(e.label)) {
       if (engine) out.push({ ...e, label: sayAs(e.label, engine) });
     } else out.push(e);

@@ -178,10 +178,10 @@ export async function writable(ctx: GitWriteCtx, path: unknown, flows = false): 
   const r = await repoFor(ctx, path, flows);
   if (isAnswer(r)) return r;
   // anywhere in the repository: a monorepo opened as two projects shares one checkout (code review S5)
-  if (ctx.workingIn?.(r.root) || ctx.workingIn?.(r.repo)) return err(409, "busy", "Claude is working in this project: try again when it's done.");
+  if (ctx.workingIn?.(r.root) || ctx.workingIn?.(r.repo)) return err(409, "busy", "An assistant is working in this project: try again when it's done.");
   if (ctx.scanning?.()) return err(409, "busy", "A read is running: try again in a moment.");
   // a thread's Apply writes a patch into this checkout (code review S7)
-  if (finishingIn(r.root) || finishingIn(r.repo)) return err(409, "busy", "A Claude thread is being finished here: try again in a moment.");
+  if (finishingIn(r.root) || finishingIn(r.repo)) return err(409, "busy", "An assistant's thread is being finished here: try again in a moment.");
   const op = await operationIn(r.repo).catch(() => undefined);
   if (op) return err(409, "busy", `A ${op} is in progress. Finish it first.`);
   return r;
@@ -249,7 +249,7 @@ async function switchTo(ctx: GitWriteCtx, path: unknown, branch: string, stash: 
   const target = await targetOf(r.repo, branch);
   if (isAnswer(target)) return target;
   // a Claude thread's or parallel step's branch: the app moves and deletes it (code review S6)
-  if (isThreadBranch(target.local) || isThreadBranch(branch)) return err(400, "thread_branch", "Branches under pervidere/ belong to Claude threads: switching to one isn't offered.");
+  if (isThreadBranch(target.local) || isThreadBranch(branch)) return err(400, "thread_branch", "Branches under pervidere/ belong to assistant threads: switching to one isn't offered.");
   const from = await current(r.repo);
   if (from === target.local) return err(400, "invalid", `${target.local} is already checked out.`);
   const no = await switchRefusal(r.repo, target.sha, stash);
@@ -302,12 +302,12 @@ export async function gitInit(ctx: GitWriteCtx, path: unknown): Promise<Answer> 
   if (kind === "link") return err(400, "invalid", "The project folder is a symbolic link: open the folder it points to instead.");
   if (kind !== "dir") return err(400, "invalid", `Not a folder: ${path}`);
   const root = real(given);
-  if (resolveThread(ctx, root) || resolveLaneTree(ctx, root)) return err(400, "thread", "A Claude thread's copy is always in git.");
+  if (resolveThread(ctx, root) || resolveLaneTree(ctx, root)) return err(400, "thread", "An assistant thread's copy is always in git.");
   if (ctx.knownRoot && !ctx.knownRoot(root)) return err(400, "invalid", `Not a project the app has read: ${path}`);
   return withRepoLock(root, async () => {
-    if (ctx.workingIn?.(root)) return err(409, "busy", "Claude is working in this project: try again when it's done.");
+    if (ctx.workingIn?.(root)) return err(409, "busy", "An assistant is working in this project: try again when it's done.");
     if (ctx.scanning?.()) return err(409, "busy", "A read is running: try again in a moment.");
-    if (finishingIn(root)) return err(409, "busy", "A Claude thread is being finished here: try again in a moment.");
+    if (finishingIn(root)) return err(409, "busy", "An assistant's thread is being finished here: try again in a moment.");
     if (onDisk(join(root, ".git"))) return err(409, "exists", "This folder already has a .git entry.");
     const top = (await git(root, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
     if (top) return err(409, "exists", `This folder is already in a git repository (${top}).`);

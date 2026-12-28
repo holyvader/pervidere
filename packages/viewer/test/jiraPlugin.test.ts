@@ -498,7 +498,7 @@ describe("Jira: branch and thread (F5, AC 39–41, A11)", () => {
     await p.handlers.get("thread")!({ view: "issues", row: "x" });
     expect(p.notices).toEqual(["Pick an issue in the Jira view first.", "Pick an issue in the Jira view first."]);
   });
-  test("AC 41 Start Claude Thread from a row fetches the issue once, then the prompt has key, summary, URL, Markdown", async () => {
+  test("AC 41 Start Assistant Thread from a row fetches the issue once, then the prompt has key, summary, URL, Markdown", async () => {
     const p = run();
     await settle();
     const n = p.calls.length;

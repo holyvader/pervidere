@@ -363,7 +363,7 @@ function LookAround({ snapshot, setup, ai, news }: { snapshot: Snapshot; setup?:
       <Row icon={<IconFolderTree size={16} />} title="Render tree" sub={layout ? `From ${layout}` : "The whole app, from its entry"} keys={`${MOD}2`} onOpen={openAppRoot} menu={() => rowEntries("Open the Render tree", openAppRoot)} />
       <Row icon={<IconViewDiagram size={16} />} title="Diagram" sub="Starts empty" keys={`${MOD}4`} onOpen={diagram} menu={() => rowEntries("Open the Diagram", diagram)} />
       {setup?.kind === "main" && <Row icon={<IconWorktree size={16} />} title="New worktree…" sub="Work on a branch in a folder of its own" onOpen={() => newWorktree(snapshot.rootDir)} menu={() => rowEntries("New worktree…", () => newWorktree(snapshot.rootDir))} />}
-      {!worktree && ai && <Row icon={<IconAgent size={16} />} title={`Ask ${name} for a tour`} sub="What the app does and where to start" onOpen={tour} menu={() => rowEntries(`Ask ${name} for a tour`, tour)} />}
+      {!worktree && ai && <Row icon={<IconAgent size={16} />} title={`Ask ${name} for a tour`} sub="What the app does and where to start" onOpen={tour} menu={() => rowEntries("Ask Claude for a tour", tour)} />}
     </Section>
   );
 }

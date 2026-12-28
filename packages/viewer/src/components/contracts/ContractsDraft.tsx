@@ -3,15 +3,15 @@ import { Alert, Button, Checkbox, FormField, Select, Spinner, Textarea } from "@
 import { IconAgent, IconBack, IconCheck } from "@pervidere/design-system/icons";
 import type { ContractsDraft as Draft } from "@pervidere/schema/contracts";
 import { useEffect, useMemo, useState } from "react";
-import { useEngine } from "../../lib/agent.ts";
 import { entryPath, type FormState, formOf, useLibrary } from "../../lib/agentLibrary.ts";
-import { nameOf, toolStatus } from "../../lib/assistants.ts";
+import { nameOf, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { closeDraft, contractSkillOf, draftFolders, draftViews, dropDraft, saveDraft, startDraft, tickFile, useContractsDraft } from "../../lib/contractsDraft.ts";
 import { checkText, evidence, folderName, type LineView } from "../../lib/contractsView.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { plural } from "../../lib/text.ts";
-import { useAgent } from "../../lib/agent.ts";
+import { pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
 import { useExplorer } from "../../store.ts";
+import { AssistantSelect } from "../agent/ComposerControls.tsx";
 import { EntryEditor } from "../agent/Library.tsx";
 import { draftFileMenu, draftLineMenu, draftMenu } from "./contractsMenu.tsx";
 import { StateBadge } from "./StateBadge.tsx";
@@ -52,6 +52,8 @@ export function ContractsDraft() {
 
 function AskPage({ onSkill }: { onSkill: (f: FormState) => void }) {
   const engine = useEngine();
+  const several = useAssistants((s) => s.on.length > 1);
+  const working = useAgent((s) => s.running);
   const ai = nameOf(engine);
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const nodes = useExplorer((s) => s.snapshot?.nodes);
@@ -78,6 +80,11 @@ function AskPage({ onSkill }: { onSkill: (f: FormState) => void }) {
       <FormField label="For">
         <Select size="sm" label="For" value={dir} onValueChange={(v) => useContractsDraft.setState({ dir: v })} options={[{ value: "", label: "Whole project" }, ...folders.map((f) => ({ value: f, label: f }))]} />
       </FormField>
+      {several && (
+        <FormField label="Written by">
+          <AssistantSelect boxed value={engine} onChange={pickAssistant} disabled={working} />
+        </FormField>
+      )}
       <FormField label="Anything it should know (optional)">
         <Textarea size="sm" rows={3} value={words} maxLength={4000} placeholder="Payments matter most. Write them in Polish." onChange={(e) => useContractsDraft.setState({ words: e.target.value })} />
       </FormField>

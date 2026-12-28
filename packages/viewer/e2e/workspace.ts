@@ -495,7 +495,7 @@ try {
   check((await root()) === fix!.dir && (await openCount()) === 3, `F2.5.a a third tab on the thread's folder (${await root()})`);
   {
     const row = projPanel().locator(`[data-proj-item][data-dir="${fix!.dir}"]`);
-    check(((await row.getAttribute("aria-label")) ?? "").startsWith("Claude thread, Fix header") && (await row.getAttribute("data-state")) === "screen", `F2.5.a the thread's copy is a "Claude thread" row of next-app, on screen (${await row.getAttribute("aria-label")})`);
+    check(((await row.getAttribute("aria-label")) ?? "").startsWith("Assistant thread, Fix header") && (await row.getAttribute("data-state")) === "screen", `F2.5.a the thread's copy is a "Claude thread" row of next-app, on screen (${await row.getAttribute("aria-label")})`);
     check((await page.getByRole("button", { name: /^Folder: / }).innerText()).includes("Fix header"), "F2.5.a the top bar's folder button names the thread");
   }
   await openPanel();

@@ -61,13 +61,14 @@ const GROUPS = [
  * What the tags can't tell, drawn over them as `pv-sx-*` marks (lib/codeStructure.ts finds them in
  * the syntax tree; the checker adds its own, codeMirror.ts `semanticField`): a function or method's
  * own name where it's defined (bold), parameters (italic, their colour), type parameters (italic)
- * and module-level variables (their colour). `!important`: a mark may sit inside or around the
+ * and module-level variables (their colour), and keys written in quotes (a property's). `!important`: a mark may sit inside or around the
  * tag's span, and wins either way.
  */
 export const STRUCTURE_CLASSES = {
   def: `color: ${col("--pv-ed-function", syn("function"))} !important; font-weight: var(--pv-ed-function-weight, 700) !important;`,
   param: `color: ${col("--pv-ed-parameter", syn("parameter"))} !important; font-style: var(--pv-ed-parameter-style, italic) !important; font-weight: var(--pv-ed-parameter-weight, normal);`,
   tparam: "font-style: italic !important;",
+  key: `color: ${col("--pv-ed-property", syn("property"))} !important; font-weight: var(--pv-ed-property-weight, normal) !important; font-style: var(--pv-ed-property-style, normal) !important;`,
   global: `color: ${col("--pv-ed-global", syn("global"))} !important; font-style: var(--pv-ed-global-style, normal); font-weight: var(--pv-ed-global-weight, normal);`,
 } as const;
 export type StructureKind = keyof typeof STRUCTURE_CLASSES;

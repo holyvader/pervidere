@@ -412,7 +412,9 @@ export function lexSource(text: string): TokLine[] {
     }
     const str = at(STRING, text, i);
     if (str) {
-      push("literal", str);
+      // a member's name in quotes, not a string: `"a.b": 1` (after `?` it's a conditional's)
+      const key = /^(?:|[{,;]|readonly)$/.test(prevSig) && /^\??\s*:/.test(text.slice(i + str.length, i + str.length + 40));
+      push(key ? "name" : "literal", str);
       i += str.length;
       prevSig = '"';
       continue;

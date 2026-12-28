@@ -15,6 +15,8 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Better: Long paths in the assistant's chat fit on their line (#233)
   Folders in the middle become "...", so the start, the file name and the line stay in sight. The tooltip has the whole path.
   A wider panel brings folders back, and copying the text copies the whole path.
+- Better: Keys in quotes have their own colour in JavaScript and TypeScript (#233)
+  They are coloured as in JSON, so a list of translations reads as keys and values. Changes and search results do the same.
 
 ## 0.8.96
 - Fixed: The line number column in Code keeps its width while you scroll (#232)

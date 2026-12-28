@@ -1,6 +1,6 @@
-import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconWorktree } from "@pervidere/design-system/icons";
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
@@ -10,7 +10,8 @@ import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
-import { forget, groupTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { forget, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { ProjectTip } from "./ProjectTip.tsx";
 import { RequestNumber } from "./RequestNumber.tsx";
 import "./projects.css";
 
@@ -32,13 +33,6 @@ function OriginIcon({ row }: { row: PanelRow }) {
   if (row.kind === "worktree") return <IconWorktree size={s} />;
   return <IconFolder size={s} />;
 }
-
-/** A tooltip of several facts, one a line. */
-const Tip = ({ text, children }: { text: string; children: ReactElement }) => (
-  <Tooltip content={<span style={{ whiteSpace: "pre-line" }}>{text}</span>} placement="right">
-    {children}
-  </Tooltip>
-);
 
 export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
   const list = useProjectsPanel((s) => s.list);
@@ -178,7 +172,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           <div role="group" aria-label="Missing folders">
             <div className="pv-proj__section">Missing</div>
             {shown.missing.map((dir) => (
-              <Tip key={dir} text={`Folder ${dir}\nIt isn't there any more`}>
+              <ProjectTip key={dir} tip={missingTip(dir)}>
                 <div
                   className="pv-proj__row"
                   data-state="missing"
@@ -194,7 +188,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
                     <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
                   </div>
                 </div>
-              </Tip>
+              </ProjectTip>
             ))}
           </div>
         )}
@@ -205,7 +199,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
 
 function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
   return (
-    <Tip text={groupTip(g)}>
+    <ProjectTip tip={groupTip(g)}>
       <div
         className="pv-proj__repo"
         role="treeitem"
@@ -239,7 +233,7 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
           )}
         </div>
       </div>
-    </Tip>
+    </ProjectTip>
   );
 }
 
@@ -260,7 +254,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
   if (row.unsaved) parts.push(<span key="u" className="pv-proj__unsaved">● {row.unsaved} unsaved</span>);
   const line2 = parts.flatMap((p, i) => (i ? [<span key={`s${i}`}>{sep}</span>, p] : [p]));
   return (
-    <Tip text={rowTip(row, project)}>
+    <ProjectTip tip={rowTip(row, project)}>
       <div
         className="pv-proj__row"
         role="treeitem"
@@ -313,7 +307,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
           </div>
         )}
       </div>
-    </Tip>
+    </ProjectTip>
   );
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

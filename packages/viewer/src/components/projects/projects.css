@@ -57,6 +57,15 @@
 .pv-proj__activity[data-activity="working"] { color: var(--chakra-colors-fg-muted); }
 .pv-proj__activity[data-activity="script"], .pv-proj__activity[data-activity="open"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-proj__dot { width: 6px; height: 6px; border-radius: 3px; background: var(--chakra-colors-diff-added-solid); }
+/* a row's or header's tooltip (ProjectTip.tsx) */
+.pv-ptip { padding: 3px 2px; font-weight: 400; }
+.pv-ptip__head { display: flex; align-items: baseline; gap: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); line-height: 18px; }
+.pv-ptip__title { font-weight: 700; overflow-wrap: anywhere; }
+.pv-ptip__dim { color: var(--chakra-colors-fg-muted); font-weight: 400; }
+.pv-ptip__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 6px 0 0; line-height: 16px; }
+.pv-ptip__fact { display: contents; }
+.pv-ptip__facts dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
+.pv-ptip__facts dd[data-tone="changed"] { color: var(--chakra-colors-diff-changed-fg); }
 /* the top bar's "N needs you" */
 .pv-proj__needs { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-diff-changed-fg); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .pv-proj__needs:hover { background: var(--chakra-colors-bg-subtle); }

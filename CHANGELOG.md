@@ -13,7 +13,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 ## 0.8.77
 - Better: The Projects list shows less: just names, branches, tickets and what changed (#219)
-  The Main checkout and Worktree badges, the repository and the folder are in the tooltip now.
+  The Main checkout and Worktree badges, the repository and the folder moved to a tidier tooltip.
   The icon tells a main checkout from a worktree, also on rows with a ticket.
   Projects of the same name show their folder under it, so you can tell them apart.
 

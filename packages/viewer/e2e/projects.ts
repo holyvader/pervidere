@@ -150,11 +150,11 @@ try {
     await tip.waitFor({ timeout: 4000 }).catch(() => undefined);
     return (await tip.count()) ? await tip.first().innerText() : "";
   };
-  const ht = await tipOf(header, "Repository");
-  check(ht.includes("GitHub widgets/web") && ht.includes(`Folder ${web}`), `…the header's tooltip has them (${JSON.stringify(ht)})`);
+  const ht = await tipOf(header, "GitHub");
+  check(ht.includes("widgets/web") && ht.includes(web), `…the header's tooltip has them (${JSON.stringify(ht)})`);
   await shot("header-tooltip");
   const wt = await tipOf(h, "Worktree");
-  check(wt.includes("Worktree") && wt.includes(`Folder ${hotfix}`), `…and the row's (${JSON.stringify(wt)})`);
+  check(wt.includes("Worktree") && wt.includes(hotfix), `…and the row's (${JSON.stringify(wt)})`);
   await page.mouse.move(700, 400);
   const order = await panel.locator(`[data-proj-item][data-dir]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-dir")));
   check(order.indexOf(web) < order.indexOf(ticket) && order.indexOf(ticket) < order.indexOf(hotfix), "rows: main checkout, then the ticket, then other worktrees");

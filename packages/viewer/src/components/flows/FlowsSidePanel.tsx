@@ -4,15 +4,17 @@ import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { useAiName } from "../../lib/agent.ts";
 import { scopeFolder } from "../../lib/agentLibrary.ts";
-import { flowId, type FlowRun, runNow, showFlows, useFlowRuns } from "../../lib/flowRuns.ts";
+import { flowId, type FlowRun, runName, runNow, showFlows, useFlowRuns } from "../../lib/flowRuns.ts";
 import { STATE_WORDS, startsWords } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import { nextOf, startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { useExplorer } from "../../store.ts";
 import { NewLoopForm } from "../agent/LoopList.tsx";
+import { SourceBadge } from "../agent/SourceBadge.tsx";
 import { flipFlow, flowEntries, runEntries } from "./flowsMenu.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
@@ -109,7 +111,7 @@ function FlowRow({ root, graph, scope, run, asks }: { root: string; graph: LoopG
     return (
       <Box role="listitem" className="pv-fl-row" display="block">
         <Text mb="1.5">
-          Delete {graph.name}? This removes {scopeFolder(scope)}/loops/{graph.name}.json. Its runs stay in the list.
+          Delete {shownName(graph)}? This removes {scopeFolder(scope)}/loops/{graph.name}.json. Its runs stay in the list.
         </Text>
         {err && (
           <Text mb="1.5" color="diff.removed.fg">
@@ -127,18 +129,18 @@ function FlowRow({ root, graph, scope, run, asks }: { root: string; graph: LoopG
       </Box>
     );
   return (
-    <div role="listitem" aria-label={graph.name} className="pv-fl-row" data-running={run ? "" : undefined} onContextMenu={(e) => openMenu(e, () => flowEntries(root, graph, scope, () => (setErr(undefined), setDeleting(true))), graph.name)}>
+    <div role="listitem" aria-label={shownName(graph)} className="pv-fl-row" data-running={run ? "" : undefined} onContextMenu={(e) => openMenu(e, () => flowEntries(root, graph, scope, () => (setErr(undefined), setDeleting(true))), shownName(graph))}>
       <button type="button" className="pv-fl-row__main" data-menu="" title="Open in the flow editor" onClick={() => useLoopEditor.getState().openLoop(root, graph, graph, scope)}>
         <span className="pv-fl-row__top">
-          <span className="pv-fl__name">{graph.name}</span>
-          {scope === "user" && <span className="pv-fl__quiet">your user</span>}
+          <span className="pv-fl__title-name" title={graph.name}>{shownName(graph)}</span>
+          <SourceBadge source={scope} />
           {run && asks.has(run.id) && <span className="pv-fl__asks">Needs you</span>}
         </span>
         {starts && <span className="pv-fl-row__when">{starts}</span>}
         <span className="pv-fl__quiet">{words}</span>
       </button>
-      <ActionIconButton label={`Run ${graph.name} now`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void runNow(root, graph, scope, graph)} />
-      {starts && <Switch size="sm" label={`Run ${graph.name} by itself`} checked={on} onCheckedChange={() => flipFlow(root, graph, scope)} />}
+      <ActionIconButton label={`Run ${shownName(graph)} now`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void runNow(root, graph, scope, graph)} />
+      {starts && <Switch size="sm" label={`Run ${shownName(graph)} by itself`} checked={on} onCheckedChange={() => flipFlow(root, graph, scope)} />}
     </div>
   );
 }
@@ -146,10 +148,10 @@ function FlowRow({ root, graph, scope, run, asks }: { root: string; graph: LoopG
 function RunRow({ root, r, asks, picked, graph }: { root: string; r: FlowRun; asks: boolean; picked: boolean; graph?: LoopGraph }) {
   const now = useNow();
   return (
-    <button type="button" role="option" aria-selected={picked} data-menu="" data-run={r.id} data-state={asks ? "asks" : r.state} className="pv-fl-run" title={r.detail} onClick={() => showFlows(r.id)} onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph), r.flow)}>
+    <button type="button" role="option" aria-selected={picked} data-menu="" data-run={r.id} data-state={asks ? "asks" : r.state} className="pv-fl-run" title={r.detail} onClick={() => showFlows(r.id)} onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph), runName(r))}>
       <span className="pv-fl-run__state">{asks ? "Needs you" : STATE_WORDS[r.state]}</span>
       <span className="pv-fl-run__what">
-        <span className="pv-fl__name">{r.flow}</span>
+        <span className="pv-fl__title-name">{runName(r)}</span>
         <span className="pv-fl__quiet">{r.why}</span>
         {r.changes === "waiting" && r.state !== "running" && <span className="pv-fl-run__changes">Its changes wait for you</span>}
       </span>

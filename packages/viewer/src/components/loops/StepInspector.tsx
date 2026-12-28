@@ -4,6 +4,7 @@ import { type FlowActionKind, type FlowEventKind, type FlowFileEventKind, type F
 import { useRef, useState } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { sayAs } from "../../lib/assistants.ts";
+import { typedTitle } from "../../lib/shownName.ts";
 import { agentOptions, type FormState, formOf, skillOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
 import { ACTIONS } from "../../lib/flowActionWords.ts";
@@ -246,6 +247,9 @@ function LoopForm({ graph }: { graph: LoopGraph }) {
     <>
       <PanelBar label="Flow" />
       <Flex direction="column" gap="2" p="3">
+        <FormField label="Name" hint={`ID: ${graph.name}`}>
+          <Input size="sm" value={graph.title ?? ""} placeholder={graph.name} onChange={(e) => ed.patchLoop({ title: typedTitle(e.target.value) || undefined })} />
+        </FormField>
         <FormField label="Description">
           <Input size="sm" value={graph.description ?? ""} maxLength={200} onChange={(e) => ed.patchLoop({ description: e.target.value.replace(/[\r\n]/g, " ") || undefined })} />
         </FormField>

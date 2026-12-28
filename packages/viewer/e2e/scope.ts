@@ -122,20 +122,50 @@ try {
   await lib().getByRole("textbox", { name: /^Name/ }).fill("my-helper");
   await lib().getByRole("textbox", { name: "Description" }).fill("Helps everywhere");
   await lib().getByRole("radio", { name: "My user" }).click();
-  check(await lib().getByText("In your ~/.claude folder: yours, in every project.").isVisible(), "S1 the hint says where My user saves");
+  check(await lib().getByText("In your ~/.claude/agents: yours, in every project.").isVisible(), "S1 the hint says where My user saves");
   await shot("1-agent-save-in");
   await lib().getByRole("button", { name: "Save" }).click();
   await lib().getByRole("listitem", { name: "my-helper" }).waitFor();
   check(existsSync(userAgent("my-helper")) && !existsSync(projAgent("my-helper")), "S1 saved in ~/.claude/agents, not the project");
   const row = lib().getByRole("listitem", { name: "my-helper" });
-  check((await row.textContent())?.includes("user") ?? false, "S1 the row is marked user");
+  check((await row.textContent())?.includes("User") ?? false, "S1 the row is marked User");
   check(await row.getByRole("button", { name: "Edit my-helper" }).isVisible(), "S2 a user agent can be edited");
+
+  // ── a name in words: the ID follows it until it's written by hand ──
+  {
+    await lib().getByRole("button", { name: "New agent" }).click();
+    const name = lib().getByRole("textbox", { name: /^Name/ });
+    const id = lib().getByRole("textbox", { name: /^ID/ });
+    await name.fill("Checkout helper");
+    check((await id.inputValue()) === "checkout-helper", "IDE-56 the ID is filled in from the name");
+    await id.fill("cart");
+    await name.fill("Checkout expert");
+    check((await id.inputValue()) === "cart", "IDE-56 an ID written by hand stays");
+    await shot("1b-name-and-id");
+    await lib().getByRole("button", { name: "Make it from the name" }).click();
+    check((await id.inputValue()) === "checkout-expert", "IDE-56 …until it's made from the name again");
+    await lib().getByRole("textbox", { name: "Description" }).fill("Knows the checkout");
+    await lib().getByRole("button", { name: "Save" }).click();
+    const named = lib().getByRole("listitem", { name: "Checkout expert" });
+    await named.waitFor();
+    check(readFileSync(projAgent("checkout-expert"), "utf8").includes("display_name: Checkout expert\n"), "IDE-56 the file has the ID, the name is in it");
+    await named.click({ button: "right" });
+    check(await page.getByRole("menuitem", { name: "Copy ID" }).isVisible(), "IDE-56 its menu copies the ID");
+    await page.keyboard.press("Escape");
+    await named.getByRole("button", { name: "Edit Checkout expert" }).click();
+    check(!(await id.isEditable()) && (await name.isEditable()), "IDE-56 once saved, the name can be changed and the ID can't");
+    await name.fill("Cart expert");
+    await lib().getByRole("button", { name: "Save" }).click();
+    await lib().getByRole("listitem", { name: "Cart expert" }).waitFor();
+    check(existsSync(projAgent("checkout-expert")) && !existsSync(projAgent("cart-expert")), "IDE-56 a new name leaves the file where it is");
+    await shot("1c-named-row");
+  }
 
   // ── moved to the project by Edit › Save in ──
   await row.getByRole("button", { name: "Edit my-helper" }).click();
   check(await lib().getByRole("radio", { name: "My user" }).isChecked(), "S2 the form shows where it is");
   await lib().getByRole("radio", { name: "This project" }).click();
-  check(await lib().getByText("Save moves it from ~/.claude to .claude.").isVisible(), "S2 the hint says Save moves it");
+  check(await lib().getByText("Save moves it from ~/.claude/agents to .claude/agents.").isVisible(), "S2 the hint says Save moves it");
   await shot("2-agent-move");
   await lib().getByRole("button", { name: "Save" }).click();
   await lib().getByRole("button", { name: "New agent" }).waitFor();
@@ -183,7 +213,7 @@ try {
   await loopsTab();
   const rows = panel().getByRole("list", { name: "Flows" }).getByRole("listitem", { name: "everywhere" });
   await until(async () => (await rows.count()) === 2);
-  check((await rows.count()) === 2 && (await rows.nth(0).textContent())!.includes("project") && (await rows.nth(1).textContent())!.includes("user"), "S6 a project and a user loop of one name are both listed");
+  check((await rows.count()) === 2 && (await rows.nth(0).textContent())!.includes("Project") && (await rows.nth(1).textContent())!.includes("User"), "S6 a project and a user loop of one name are both listed");
   await shot("5-loop-list");
   await rows.nth(1).getByRole("button", { name: "Delete everywhere" }).click();
   check(await panel().getByText("Delete everywhere? This removes ~/.claude/loops/everywhere.json.").isVisible(), "S6 Delete names the user file");

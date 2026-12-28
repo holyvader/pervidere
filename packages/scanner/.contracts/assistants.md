@@ -8,6 +8,7 @@ LIB-1 an assistant's agents and skills are the ones in its own folders, and the 
 LIB-2 an agent or skill is saved in the assistant's own format, and a change keeps the rest of its file
 LIB-3 giving an agent or skill to another assistant never replaces one it has, and says what stayed behind
 LIB-4 the app's own skill gives way to one of yours with the same name, wherever it's used
+LIB-5 what you call an agent, a skill or a flow is kept in its own file beside its ID, where the assistant leaves it alone, and never changes the ID
 ENG-1 every assistant takes on a role with its instructions, model and limits; one that only reads changes nothing, whatever the mode
 ENG-2 a skill you name with / is handed to the assistant in use, and one you switched off isn't used
 ENG-3 a flow's parallel step edits only the file it may write, or only its own copy of the project, whichever assistant runs it

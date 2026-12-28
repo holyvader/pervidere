@@ -135,6 +135,13 @@ describe("limits (F2.4)", () => {
     expect(bad(graph({ edges: [{ id: "e1", from: "dev", to: "zz", when: "always" }] }))).toMatch(/edges\[0\]/);
     expect(typeof parseLoop(graph())).toBe("object");
   });
+  test("LIB-5 a flow keeps a name in any words beside its ID", () => {
+    const title = (t: unknown) => parseLoop({ ...graph(), title: t } as never);
+    expect(title(" Ship it, then rest ")).toMatchObject({ name: graph().name, title: "Ship it, then rest" });
+    expect(title(graph().name)).not.toHaveProperty("title");
+    expect(title("")).not.toHaveProperty("title");
+    for (const t of ["a\nb", "x".repeat(81), 3]) expect(title(t)).toMatch(/^title/);
+  });
 });
 
 describe("reading (F2.5)", () => {

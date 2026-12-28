@@ -1,7 +1,10 @@
-import { ActionIconButton, Alert, Box, Button, Flex, FormField, Input, SegmentedControl, Switch, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, Flex, FormField, SegmentedControl, Switch, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconPlay, IconTrash } from "@pervidere/design-system/icons";
 import type { LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
+import { ID_HINT, savedTitle, shownName } from "../../lib/shownName.ts";
+import { type Naming, NameFields } from "./NameFields.tsx";
+import { SourceBadge } from "./SourceBadge.tsx";
 import { NAME_RE, SCOPE_HINT, SCOPE_OPTIONS, scopeFolder } from "../../lib/agentLibrary.ts";
 import { armLoop } from "../../lib/agentLoop.ts";
 import { runNow } from "../../lib/flowRuns.ts";
@@ -58,6 +61,7 @@ export function LoopList() {
       {(loops ?? []).map((l) => {
         const scope = l.scope ?? "project";
         const id = `${scope}:${l.name}`;
+        const called = "graph" in l ? shownName(l.graph) : l.name;
         const event = "graph" in l ? startEvent(l.graph) : undefined;
         const isOn = !!root && !!event && !!on[flowId(root, scope, l.name)];
         const flip = () => "graph" in l && flipFlow(root!, l.graph, scope);
@@ -65,7 +69,7 @@ export function LoopList() {
         <Box
           key={id}
           role="listitem"
-          aria-label={l.name}
+          aria-label={called}
           px="4"
           py="1.5"
           minH="44px"
@@ -86,18 +90,19 @@ export function LoopList() {
                       ]
                     : [],
                   [
-                    { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(l.name, "the name") },
+                    { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(called, "the name") },
+                    ...(called !== l.name ? [{ type: "item" as const, value: "copy-id", label: "Copy ID", onSelect: () => copyText(l.name, "the ID") }] : []),
                     { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(scope)}/loops/${l.name}.json`, "the path") },
                   ],
                   [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, onSelect: () => (setErr(undefined), setDeleting(id)) }],
                 ),
-              l.name,
+              called,
             )
           }
         >
           {deleting === id ? (
             <Box py="1">
-              <Text mb="1.5">Delete {l.name}? This removes {scopeFolder(scope)}/loops/{l.name}.json.</Text>
+              <Text mb="1.5">Delete {called}? This removes {scopeFolder(scope)}/loops/{l.name}.json.</Text>
               {err && (
                 <Text mb="1.5" color="diff.removed.fg" fontSize={textPx(11.5)}>
                   {err}
@@ -116,10 +121,15 @@ export function LoopList() {
             <Flex align="center" gap="2">
               <Box flex="1" minW="0">
                 <Flex align="center" gap="2">
-                  <Text fontFamily="mono" fontSize={textPx(12)} truncate>
-                    {l.name}
+                  <Text fontSize={textPx(13)} fontWeight="medium" truncate>
+                    {called}
                   </Text>
-                  <TagChip color={scope === "user" ? "kind.hook.fg" : "accent.fg"}>{scope}</TagChip>
+                  {called !== l.name && (
+                    <Text fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0" title={l.name}>
+                      {l.name}
+                    </Text>
+                  )}
+                  <SourceBadge source={scope} />
                   {"graph" in l &&
                     loopRowChips(l.graph, l.steps).map((c) => (
                       <TagChip key={c} color="fg.muted">
@@ -133,12 +143,12 @@ export function LoopList() {
               </Box>
               {"graph" in l && root && (
                 <>
-                  {event && <Switch size="sm" label={`Run ${l.name} by itself`} checked={isOn} onCheckedChange={flip} />}
+                  {event && <Switch size="sm" label={`Run ${called} by itself`} checked={isOn} onCheckedChange={flip} />}
                   <Button size="xs" variant="ghost" onClick={() => useLoopEditor.getState().openLoop(root, l.graph, l.graph, scope)}>
                     Open
                   </Button>
-                  <ActionIconButton label={`Run ${l.name}`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void armLoop(root, l.graph, l.graph, scope)} />
-                  <ActionIconButton label={`Delete ${l.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" onClick={() => (setErr(undefined), setDeleting(id))} />
+                  <ActionIconButton label={`Run ${called}`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void armLoop(root, l.graph, l.graph, scope)} />
+                  <ActionIconButton label={`Delete ${called}`} icon={<IconTrash />} size="2xs" color="fg.subtle" onClick={() => (setErr(undefined), setDeleting(id))} />
                 </>
               )}
             </Flex>
@@ -151,27 +161,24 @@ export function LoopList() {
   );
 }
 
-const NAME_HINT = "Lowercase letters, digits and dashes, starting with a letter or digit.";
-
 /** New flow…: a name and where to save it; the editor opens on an empty flow. */
 export function NewLoopForm({ onDone }: { onDone: () => void }) {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const loops = useLoopFiles((s) => s.loops);
-  const [name, setName] = useState("");
+  const [naming, setNaming] = useState<Naming>({ title: "", name: "" });
+  const { name } = naming;
   const [scope, setScope] = useState<LibraryScope>("project");
   const [nameError, setNameError] = useState<string>();
   const create = () => {
     if (!root) return;
-    if (!NAME_RE.test(name)) return setNameError(NAME_HINT);
-    if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A flow named ${name} already exists in ${scopeFolder(scope)}/loops`);
-    useLoopEditor.getState().openLoop(root, newLoop(name), undefined, scope);
+    if (!NAME_RE.test(name)) return setNameError(name ? ID_HINT : "Write an ID: lowercase letters, digits and dashes.");
+    if (loops?.some((l) => l.name === name && (l.scope ?? "project") === scope)) return setNameError(`A flow with the ID ${name} already exists in ${scopeFolder(scope)}/loops`);
+    useLoopEditor.getState().openLoop(root, newLoop(name, savedTitle(naming.title, name)), undefined, scope);
     onDone();
   };
   return (
     <Flex as="form" direction="column" gap="3" px="4" py="3" onSubmit={(e) => (e.preventDefault(), create())}>
-      <FormField label="Name" required error={nameError} hint={NAME_HINT}>
-        <Input size="sm" fontFamily="mono" value={name} onChange={(e) => (setName(e.target.value.trim()), setNameError(undefined))} />
-      </FormField>
+      <NameFields value={naming} create idError={nameError} onChange={(v) => (setNaming(v), setNameError(undefined))} />
       <FormField label="Save in" hint={SCOPE_HINT[scope]}>
         <Flex>
           <SegmentedControl label="Save in" value={scope} onValueChange={(v) => (setScope(v as LibraryScope), setNameError(undefined))} options={SCOPE_OPTIONS} />

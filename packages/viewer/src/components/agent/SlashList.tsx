@@ -81,6 +81,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                   </Text>
                 )}
                 <Text as="span" color="fg.muted" truncate minW="0" flex="1" title={description}>
+                  {it.skill?.title && <Text as="span" color="fg">{it.skill.title} · </Text>}
                   {description}
                 </Text>
                 <Text as="span" fontSize={textPx(10.5)} color="fg.subtle" flexShrink={0}>

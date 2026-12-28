@@ -28,6 +28,8 @@ export interface CanvasInfo {
   problems: Map<string, string>;
   missing: Set<string>;
   models: Record<string, string>;
+  /** What each role is called, by its name. */
+  roles: Record<string, string>;
 }
 
 interface CanvasProps {
@@ -65,7 +67,7 @@ function Canvas({ graph, info, before, changes }: CanvasProps) {
           ...common,
           type: "step",
           ...(grp ? { parentId: grp.id, extent: "parent" as const, draggable: false } : {}),
-          data: { step: n, layout: graph.layout, start: startIds(graph).has(n.id), ...(grp ? { branch: true } : {}), ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...problem, ...said(n.id) },
+          data: { step: n, layout: graph.layout, start: startIds(graph).has(n.id), ...(grp ? { branch: true } : {}), ...(n.kind === "agent" && info.models[n.agent] ? { model: info.models[n.agent] } : {}), ...(n.kind === "agent" && info.roles[n.agent] ? { role: info.roles[n.agent] } : {}), ...(info.missing.has(n.id) ? { missing: true } : {}), ...problem, ...said(n.id) },
         };
       }),
     ];

@@ -485,7 +485,7 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
   return { ...g, nodes: g.nodes.map((n) => ({ ...n, ...(pos.get(n.id) ?? { x: n.x, y: n.y }) })) };
 }
 
-export const newLoop = (name: string): LoopGraph => ({ version: 1, name, max: 5, layout: "LR", start: "", nodes: [], edges: [] });
+export const newLoop = (name: string, title?: string): LoopGraph => ({ version: 1, name, ...(title ? { title } : {}), max: 5, layout: "LR", start: "", nodes: [], edges: [] });
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
 /** The steps marked as a start: the one a run by hand begins with, and each that starts the flow by itself. */
@@ -503,9 +503,9 @@ export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "paralle
 /** The app's own steps: nothing in them is edited, their name neither. */
 export const isFixed = (n: LoopNode | undefined) => n?.kind === "contracts" || n?.kind === "event" || n?.kind === "action";
 
-/** A step's second line on its card and in the step list. */
-export function secondLine(n: LoopNode, model?: string): string {
-  if (n.kind === "agent") return [n.agent || "Default", ...(n.agent && model ? [model] : []), ...(n.skill ? [`/${n.skill}`] : [])].join(" · ");
+/** A step's second line on its card and in the step list; `role`: what its role is called. */
+export function secondLine(n: LoopNode, model?: string, role?: string): string {
+  if (n.kind === "agent") return [role || n.agent || "Default", ...(n.agent && model ? [model] : []), ...(n.skill ? [`/${n.skill}`] : [])].join(" · ");
   if (n.kind === "script") return n.script;
   if (n.kind === "human") return "Waits for you";
   if (n.kind === "contracts") return "Do they still hold?";

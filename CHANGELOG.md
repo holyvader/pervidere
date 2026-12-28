@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.91
+- New: Agents, skills and flows have a name in your own words
+  Write any name, with spaces: the ID is filled in from it, and you can change it before you save.
+  What you have now keeps its name as the ID, and you can give it a friendlier name with Edit.
+  Every row says Project, User or Built-in, in the flows list too.
+
 ## 0.8.89
 - New: YAML files fold, have their colours, and show where you are in them (#227)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.

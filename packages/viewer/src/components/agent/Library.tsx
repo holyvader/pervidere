@@ -7,6 +7,9 @@ import { copiedText, entryPath, type FormState, formOf, libraryFolder, libraryHi
 import { type EngineModel, loadModels, useAssistants } from "../../lib/assistants.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/menuParts.ts";
+import { ID_HINT, savedTitle, shownName } from "../../lib/shownName.ts";
+import { NameFields } from "./NameFields.tsx";
+import { SourceBadge } from "./SourceBadge.tsx";
 import { LoopList, NewLoopForm } from "./LoopList.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -19,8 +22,6 @@ import { openMenu } from "../../lib/menuHost.ts";
  */
 
 type Tab = "agents" | "skills" | "loops";
-const SOURCE_COLOR: Record<string, string> = { builtin: "kind.module.fg", project: "accent.fg", user: "kind.hook.fg" };
-const SOURCE_LABEL: Record<string, string> = { builtin: "built-in", project: "project", user: "user" };
 
 const MODEL_OPTIONS = [{ value: "", label: "Default" }, ...MODEL_CHOICES.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))];
 
@@ -33,7 +34,7 @@ const copyEntries = (kind: "agent" | "skill", e: AgentDef | SkillDef, disabled: 
   const { source } = e;
   const give = (to: AgentEngine) => {
     const say = useExplorer.getState().notify;
-    void useLibrary.getState().copyTo(kind, e.id ?? e.name, source, to).then((left) => say(copiedText(e.name, to, left)), (err: Error) => say(err.message));
+    void useLibrary.getState().copyTo(kind, e.id ?? e.name, source, to).then((left) => say(copiedText(shownName(e), to, left)), (err: Error) => say(err.message));
   };
   return useAssistants.getState().on.filter((x) => x !== engine).map((to) => ({ type: "item", value: `to-${to}`, label: `Add to ${ENGINE_NAME[to]}`, disabled: disabled || !!e.invalid, onSelect: () => give(to) }));
 };
@@ -60,7 +61,7 @@ export function Library() {
     setForm(undefined);
   }
 
-  const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, scope: "project", name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
+  const startNew = () => setForm({ kind: tab === "agents" ? "agent" : "skill", create: true, scope: "project", title: "", name: "", description: "", prompt: "", model: "", toolsText: "", locked: [] });
   const edit = (e: AgentDef | SkillDef, create: boolean) => setForm(formOf(e, create));
 
   return (
@@ -68,7 +69,7 @@ export function Library() {
       <Flex align="center" gap="2" px="3" py="2" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
         <ActionIconButton label={form || making ? "Back to the list" : "Back to the conversation"} icon={<IconBack />} size="2xs" color="fg.subtle" onClick={() => (form ? setForm(undefined) : making ? setMaking(false) : useAgent.getState().showLibrary(false))} />
         <Text fontWeight="medium" flex="1" truncate>
-          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.name}`) : making ? "New flow" : engine === "claude" ? "Agents & skills" : `${ENGINE_NAME[engine]}: agents & skills`}
+          {form ? (form.create ? `New ${form.kind}` : `Edit ${form.title || form.name}`) : making ? "New flow" : engine === "claude" ? "Agents & skills" : `${ENGINE_NAME[engine]}: agents & skills`}
         </Text>
         {!form && !making && (
           <>
@@ -121,17 +122,22 @@ export function Library() {
   );
 }
 
-function Row({ name, description, source, invalid, children, confirm, menu }: { name: string; description: string; source: string; invalid?: string; children: React.ReactNode; confirm?: React.ReactNode; menu?: () => MenuEntry[] }) {
+function Row({ name, id, description, source, invalid, children, confirm, menu }: { name: string; /** Its id, when it is called something else. */ id?: string; description: string; source: AgentDef["source"]; invalid?: string; children: React.ReactNode; confirm?: React.ReactNode; menu?: () => MenuEntry[] }) {
   return (
     <Box role="listitem" aria-label={name} onContextMenu={menu && !confirm ? (e) => openMenu(e, menu, name) : undefined} px="4" py="1.5" minH="44px" borderBottomWidth="1px" borderColor="border.muted" _last={{ borderBottomWidth: 0 }}>
       {confirm ?? (
         <Flex align="center" gap="2">
           <Box flex="1" minW="0">
             <Flex align="center" gap="2">
-              <Text fontFamily="mono" fontSize={textPx(12)} truncate>
+              <Text fontSize={textPx(13)} fontWeight="medium" truncate>
                 {name}
               </Text>
-              <TagChip color={SOURCE_COLOR[source] ?? "fg.muted"}>{SOURCE_LABEL[source] ?? source}</TagChip>
+              {id && (
+                <Text fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0" title={id}>
+                  {id}
+                </Text>
+              )}
+              <SourceBadge source={source} />
               {invalid && (
                 <Text as="span" fontSize={textPx(11)} color="diff.removed.fg" title={invalid} flexShrink={0}>
                   unusable name
@@ -188,24 +194,26 @@ function AgentList({ agents, onEdit, disabled }: { agents: AgentDef[]; onEdit: (
               a.source !== "builtin" ? [{ type: "item", value: "edit", label: "Edit", icon: <IconEdit size={14} />, disabled, onSelect: () => onEdit(a, false) }] : [],
               [{ type: "item", value: "dup", label: "Duplicate", icon: <IconCopy size={14} />, disabled, onSelect: () => onEdit(a, true) }, ...copyEntries("agent", a, disabled)],
               [
-                { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(a.name, "the name") },
+                { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(shownName(a), "the name") },
+                ...(a.title ? [{ type: "item" as const, value: "copy-id", label: "Copy ID", onSelect: () => copyText(a.name, "the ID") }] : []),
                 ...(a.source !== "builtin" ? [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(a), "the path") }] : []),
               ],
               a.source !== "builtin" ? [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(`${a.source}:${a.id ?? a.name}`) }] : [],
             )
           }
-          name={a.name}
+          name={shownName(a)}
+          id={a.title && a.name}
           description={a.description}
           source={a.source}
           invalid={a.invalid}
-          confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={a.name} id={a.id ?? a.name} file={entryPath(a)} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
+          confirm={a.source !== "builtin" && deleting === `${a.source}:${a.id ?? a.name}` ? <DeleteConfirm kind="agent" name={shownName(a)} id={a.id ?? a.name} file={entryPath(a)} scope={a.source} onCancel={() => setDeleting(undefined)} /> : undefined}>
           {a.source !== "builtin" ? (
             <>
-              <ActionIconButton label={`Edit ${a.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, false)} />
-              <ActionIconButton label={`Delete ${a.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(`${a.source}:${a.id ?? a.name}`)} />
+              <ActionIconButton label={`Edit ${shownName(a)}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, false)} />
+              <ActionIconButton label={`Delete ${shownName(a)}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(`${a.source}:${a.id ?? a.name}`)} />
             </>
           ) : (
-            <ActionIconButton label={`Duplicate ${a.name}`} icon={<IconCopy />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, true)} />
+            <ActionIconButton label={`Duplicate ${shownName(a)}`} icon={<IconCopy />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(a, true)} />
           )}
         </Row>
       ))}
@@ -244,29 +252,31 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
                       ...copyEntries("skill", sk, disabled),
                     ],
                 [
-                  { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(sk.name, "the name") },
+                  { type: "item", value: "copy-name", label: "Copy name", onSelect: () => copyText(shownName(sk), "the name") },
+                  ...(sk.title ? [{ type: "item" as const, value: "copy-id", label: "Copy ID", onSelect: () => copyText(sk.name, "the ID") }] : []),
                   ...(source === "builtin" ? [] : [{ type: "item" as const, value: "copy-path", label: "Copy file path", onSelect: () => copyText(entryPath(sk), "the path") }]),
                 ],
                 source === "builtin" ? [] : [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={14} />, disabled, onSelect: () => setDeleting(key) }],
               )
             }
-            name={sk.name}
+            name={shownName(sk)}
+            id={sk.title && sk.name}
             description={sk.description}
             source={source}
             invalid={sk.invalid}
-            confirm={source !== "builtin" && deleting === key ? <DeleteConfirm kind="skill" name={sk.name} id={sk.id ?? sk.name} file={entryPath(sk)} scope={source} onCancel={() => setDeleting(undefined)} /> : undefined}
+            confirm={source !== "builtin" && deleting === key ? <DeleteConfirm kind="skill" name={shownName(sk)} id={sk.id ?? sk.name} file={entryPath(sk)} scope={source} onCancel={() => setDeleting(undefined)} /> : undefined}
           >
             {/* a name the servers refuse can't be switched off (it would break every turn) or used */}
-            <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${sk.name}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
-            <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${sk.name}`}>
+            <Switch size="xs" checked={!off.includes(sk.name)} disabled={!!sk.invalid} label={`Use skill ${shownName(sk)}`} onCheckedChange={(on) => useAgent.getState().setSkillOff(sk.name, !on)} />
+            <Button size="2xs" variant="ghost" disabled={!!sk.invalid} onClick={() => useAgent.getState().insertText(`/${sk.name} `)} aria-label={`Use ${shownName(sk)}`}>
               Use
             </Button>
             {source === "builtin" ? (
-              <ActionIconButton label={`Replace ${sk.name} with your own`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, true)} />
+              <ActionIconButton label={`Replace ${shownName(sk)} with your own`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, true)} />
             ) : (
               <>
-                <ActionIconButton label={`Edit ${sk.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
-                <ActionIconButton label={`Delete ${sk.name}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(key)} />
+                <ActionIconButton label={`Edit ${shownName(sk)}`} icon={<IconEdit />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => onEdit(sk, false)} />
+                <ActionIconButton label={`Delete ${shownName(sk)}`} icon={<IconTrash />} size="2xs" color="fg.subtle" disabled={disabled} onClick={() => setDeleting(key)} />
               </>
             )}
           </Row>
@@ -281,8 +291,6 @@ function SkillList({ skills, onEdit, disabled }: { skills: SkillDef[]; onEdit: (
   );
 }
 
-const NAME_HINT = "Lowercase letters, digits and dashes, starting with a letter or digit.";
-
 /** The Library's agent / skill form; also the loop editor's Edit role pane (`onSaved` before it closes). */
 export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormState; setForm: (f: FormState | undefined) => void; disabled: boolean; onSaved?: (name: string) => void }) {
   const [nameError, setNameError] = useState<string>();
@@ -292,6 +300,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
   const templates = useLibrary((s) => s.lib?.skillTemplates);
   const engine = useLibrary((s) => s.engine);
   const skills = useLibrary((s) => s.lib?.skills);
+  const called = new Map((skills ?? []).map((s) => [s.name, shownName(s)]));
   const has = new Set((skills ?? []).filter((s) => !s.invalid).map((s) => s.name));
   const skillNames = [...new Set([...has, ...(form.skills ?? [])])];
   const known = useAssistants((s) => s.models[engine]?.list) ?? NONE;
@@ -303,7 +312,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   const save = async () => {
     // an edit keeps the file's name (read-only); only a new entry's must be one the app can write
-    if (form.create && !NAME_RE.test(form.name)) return setNameError(NAME_HINT);
+    if (form.create && !NAME_RE.test(form.name)) return setNameError(form.name ? ID_HINT : "Write an ID: lowercase letters, digits and dashes.");
     setNameError(undefined);
     setSaveError(undefined);
     setSaving(true);
@@ -319,6 +328,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
         ...(form.from && !form.create ? { from: form.from } : {}),
         ...(form.id !== undefined ? { id: form.id } : {}),
         name: form.name,
+        title: savedTitle(form.title, form.name),
         description: form.description,
         prompt: form.prompt,
         ...(agent ? { model: form.locked.includes("model") ? undefined : form.model, ...(engine === "codex" ? { readOnly: !!form.readOnly } : form.locked.includes("tools") ? {} : { tools }), ...(form.locked.includes("skills") ? {} : { skills: form.skills ?? [] }) } : {}),
@@ -327,7 +337,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
       setForm(undefined);
     } catch (e) {
       const status = e instanceof LibraryError ? e.status : 0;
-      if (status === 409) setNameError(`An ${form.kind} named ${form.name} already exists ${form.scope === "user" ? `in your ${libraryFolder(engine, form.kind, "user")}` : "in this project"}.`);
+      if (status === 409) setNameError(`${form.kind === "agent" ? "An agent" : "A skill"} with the ID ${form.name} already exists ${form.scope === "user" ? `in your ${libraryFolder(engine, form.kind, "user")}` : "in this project"}.`);
       else if (status === 404) setSaveError(`This ${form.kind} no longer exists.`);
       else setSaveError((e as Error).message);
     } finally {
@@ -364,9 +374,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
           />
         </FormField>
       )}
-      <FormField label="Name" required error={nameError} hint={form.create ? NAME_HINT : undefined} readOnly={!form.create}>
-        <Input size="sm" fontFamily="mono" value={form.name} readOnly={!form.create} onChange={(e) => set({ name: e.target.value.trim() })} />
-      </FormField>
+      <NameFields value={form} create={form.create} idError={nameError} onChange={({ title, name, ownId }) => (setNameError(undefined), set({ title, name, ownId }))} />
       <FormField label="Save in" hint={moving ? `Save moves it from ${libraryFolder(engine, form.kind, form.from)} to ${libraryFolder(engine, form.kind, scope)}.` : libraryHint(engine, form.kind, scope)}>
         <Flex>
           <SegmentedControl label="Save in" value={scope} onValueChange={(v) => set({ scope: v as LibraryScope })} options={SCOPE_OPTIONS} />
@@ -409,7 +417,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved }: { form: FormSt
           <Flex direction="column" gap="1" maxH="180px" overflowY="auto">
             {skillNames.map((n) => (
               <Checkbox key={n} size="sm" disabled={form.locked.includes("skills")} checked={!!form.skills?.includes(n)} onCheckedChange={(on) => set({ skills: on ? [...(form.skills ?? []), n] : (form.skills ?? []).filter((x) => x !== n) })}>
-                {has.has(n) ? n : `${n} (missing)`}
+                {has.has(n) ? called.get(n) : `${n} (missing)`}
               </Checkbox>
             ))}
           </Flex>

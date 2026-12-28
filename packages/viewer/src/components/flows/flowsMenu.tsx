@@ -4,9 +4,10 @@ import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { scopeFolder } from "../../lib/agentLibrary.ts";
 import { armLoop, stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
-import { finishRun, type FlowRun, flowId, runNow, askPlace, showFlows, talkAbout } from "../../lib/flowRuns.ts";
+import { finishRun, type FlowRun, flowId, runName, runNow, askPlace, showFlows, talkAbout } from "../../lib/flowRuns.ts";
 import { startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { openWorkspace } from "../../lib/threads.ts";
 import { copyText, groups, I } from "../menus/menuParts.ts";
 
@@ -29,7 +30,8 @@ export const flowEntries = (root: string, graph: LoopGraph, scope: LibraryScope,
       ...(startEvent(graph) ? [{ type: "item" as const, value: "on", label: isOn(root, scope, graph.name) ? "Turn off" : "Turn on…", onSelect: () => flipFlow(root, graph, scope) }] : []),
     ],
     [
-      { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(graph.name, "the name") },
+      { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(shownName(graph), "the name") },
+      ...(graph.title ? [{ type: "item" as const, value: "copy-id", label: "Copy ID", onSelect: () => copyText(graph.name, "the ID") }] : []),
       { type: "item", value: "copy-path", label: "Copy file path", onSelect: () => copyText(`${scopeFolder(scope)}/loops/${graph.name}.json`, "the path") },
     ],
     remove && [{ type: "item", value: "delete", label: "Delete…", icon: <IconTrash size={I} />, onSelect: remove }],
@@ -50,7 +52,7 @@ export const runEntries = (root: string, r: FlowRun, graph: LoopGraph | undefine
       { type: "item", value: "keep", label: "Keep them as a branch", onSelect: () => void finishRun(root, r, "keep") },
       ...(discard ? [{ type: "item" as const, value: "discard", label: "Discard them…", onSelect: discard }] : []),
     ],
-    [{ type: "item", value: "copy", label: "Copy how it went", icon: <IconCopy size={I} />, onSelect: () => copyText([r.flow, r.why, r.state, r.detail].filter(Boolean).join("\n"), "how it went") }],
+    [{ type: "item", value: "copy", label: "Copy how it went", icon: <IconCopy size={I} />, onSelect: () => copyText([runName(r), r.why, r.state, r.detail].filter(Boolean).join("\n"), "how it went") }],
     r.state !== "running" && [{ type: "item", value: "ask", label: "Ask Claude about it", icon: <IconAgent size={I} />, onSelect: () => talkAbout(root, r) }],
   );
 };

@@ -246,7 +246,7 @@ try {
   {
     const picker = panel().getByRole("combobox", { name: "Agent" });
     const names = await picker.locator("option").allTextContents();
-    check(["Default agent", "explainer", "reviewer", "security-reviewer", "accessibility-reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 7, `F3.1 the picker lists Default agent + 6 built-ins (${names.join(", ")})`);
+    check(["Default agent", "Explainer", "Reviewer", "Security reviewer", "Accessibility reviewer", "Refactorer", "Test writer"].every((n) => names.includes(n)) && names.length === 7, `F3.1 the picker lists Default agent + 6 built-ins (${names.join(", ")})`);
     await picker.selectOption("reviewer");
     await send("review please");
     check((await lastOptions()).agent === "reviewer", "F3.2 reviewer picked → \"agent\":\"reviewer\"");
@@ -268,8 +268,8 @@ try {
     await panel().getByRole("button", { name: "Agents & skills" }).click();
     await lib().waitFor();
     const agents = lib().getByRole("list", { name: "Agents" });
-    await agents.getByRole("listitem", { name: "reviewer", exact: true }).waitFor();
-    check((await agents.getByRole("listitem", { name: "reviewer", exact: true }).getByRole("button", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
+    await agents.getByRole("listitem", { name: "Reviewer", exact: true }).waitFor();
+    check((await agents.getByRole("listitem", { name: "Reviewer", exact: true }).getByRole("button", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
     const fill = async (label: string, text: string) => {
       const f = lib().getByRole("textbox", { name: new RegExp(`^${label}`) });
       await f.click();
@@ -278,11 +278,12 @@ try {
     };
     // a bad name: refused in the form
     await lib().getByRole("button", { name: "New agent" }).click();
-    await fill("Name", "../x");
+    await fill("ID", "../x");
     await lib().getByRole("button", { name: "Save" }).click();
-    check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 name ../x rejected in the form");
+    check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 ID ../x rejected in the form");
     const api = await fetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
     check(api.status === 400, "F4.5 …and by the API (400)");
+    await fill("ID", "doc-writer");
     await fill("Name", "doc-writer");
     await fill("Description", "Writes the docs");
     await fill("Prompt", "You write documentation.");
@@ -297,7 +298,7 @@ try {
     await panel().getByRole("button", { name: "Agents & skills" }).click();
     // edit the description
     await agents.getByRole("listitem", { name: "doc-writer" }).getByRole("button", { name: "Edit doc-writer" }).click();
-    check(!(await lib().getByRole("textbox", { name: /^Name/ }).isEditable()), "F4 the name is read-only when editing");
+    check(!(await lib().getByRole("textbox", { name: /^ID/ }).isEditable()), "F4 the ID is read-only when editing");
     await fill("Description", "Writes better docs");
     await lib().getByRole("button", { name: "Save" }).click();
     await agents.waitFor();
@@ -310,8 +311,8 @@ try {
     await fill("Description", "Other");
     allowed.push(/status of 409/);
     await lib().getByRole("button", { name: "Save" }).click();
-    await lib().getByText("An agent named doc-writer already exists in this project.").waitFor({ timeout: 5000 }).catch(() => {});
-    check(await lib().getByText("An agent named doc-writer already exists in this project.").isVisible(), "F4.6 creating doc-writer again → already exists");
+    await lib().getByText("An agent with the ID doc-writer already exists in this project.").waitFor({ timeout: 5000 }).catch(() => {});
+    check(await lib().getByText("An agent with the ID doc-writer already exists in this project.").isVisible(), "F4.6 creating doc-writer again → already exists");
     check(readFileSync(file, "utf8") === before, "F4.6 …the file unchanged");
     await lib().getByRole("button", { name: "Cancel" }).click();
     // delete
@@ -336,7 +337,7 @@ try {
     // a starting point fills in the form; saved only with Save
     await lib().getByRole("button", { name: "New skill" }).click();
     await lib().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Security check (OWASP Top 10)" });
-    check((await lib().getByRole("textbox", { name: /^Name/ }).inputValue()) === "security-check" && /A01 Broken Access Control/.test(await lib().getByRole("textbox", { name: /^Instructions/ }).inputValue()), "IDE-29 Start from: the security check fills in the form");
+    check((await lib().getByRole("textbox", { name: /^ID/ }).inputValue()) === "security-check" && /A01 Broken Access Control/.test(await lib().getByRole("textbox", { name: /^Instructions/ }).inputValue()), "IDE-29 Start from: the security check fills in the form");
     await shot("f5-start-from");
     check(!existsSync(join(proj, ".claude", "skills", "security-check")), "IDE-29 …and nothing is saved yet");
     await lib().getByRole("button", { name: "Cancel" }).click();

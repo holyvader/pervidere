@@ -469,6 +469,49 @@ describe("Codex's and Gemini's own files", () => {
     expect(lib(p, "codex").agents.find((a) => a.name === "giver")?.skills).toEqual(["notes", "tests"]);
   });
 
+  test("LIB-5 a name in any words is kept in each assistant's own file, beside the ID, and the rest of the file stays", () => {
+    const files = { claude: [".claude/agents/d.md", ".claude/skills/d/SKILL.md"], codex: [".codex/agents/d.toml", ".agents/skills/d/SKILL.md"], gemini: [".gemini/agents/d.md", ".gemini/skills/d/SKILL.md"] } as const;
+    const NAME = 'Żółty: "docs" # 1';
+    for (const engine of ["claude", "codex", "gemini"] as const) {
+      const p = project();
+      for (const [i, kind] of (["agent", "skill"] as const).entries()) {
+        const file = files[engine][i]!;
+        const get = () => (kind === "agent" ? readLibrary(p, home, engine).agents : readLibrary(p, home, engine).skills).find((x) => x.name === "d" && x.source === "project");
+        const save = (extra: Record<string, unknown>) => saveEntry({ path: p, engine, kind, create: false, id: "d", name: "d", description: "D", prompt: "Do it.", ...extra }, ctx()).status;
+        expect(save({ create: true, id: undefined, title: NAME })).toBe(200);
+        expect(get()).toMatchObject({ name: "d", title: NAME });
+        const first = read(p, file);
+        // one saved by a form that doesn't know of names keeps it
+        expect(save({})).toBe(200);
+        expect(read(p, file)).toBe(first);
+        expect(save({ title: "Two words" })).toBe(200);
+        expect(get()?.title).toBe("Two words");
+        // the ID again: nothing is written
+        expect(save({ title: "d" })).toBe(200);
+        expect(get()?.title).toBeUndefined();
+        expect(read(p, file)).not.toMatch(/display|title|metadata/i);
+        for (const title of ["a\nb", "x".repeat(81), 3]) expect(save({ title })).toBe(400);
+      }
+    }
+    const p = project();
+    // what else is in a skill's metadata stays, and an unusual one is refused, not broken
+    const skill = (meta: string) => put(p, ".claude/skills/m/SKILL.md", `---\nname: m\ndescription: M\n${meta}license: MIT\n---\n\nx\n`);
+    const name = (title: string) => saveEntry({ path: p, kind: "skill", create: false, id: "m", name: "m", description: "M", prompt: "x", title }, ctx()).status;
+    skill('metadata:\n    author: me\n    title: Old\n');
+    expect(name("New one")).toBe(200);
+    expect(read(p, ".claude/skills/m/SKILL.md")).toBe("---\nname: m\ndescription: M\nmetadata:\n    author: me\n    title: New one\nlicense: MIT\n---\n\nx\n");
+    expect(name("")).toBe(200);
+    expect(read(p, ".claude/skills/m/SKILL.md")).toBe("---\nname: m\ndescription: M\nmetadata:\n    author: me\nlicense: MIT\n---\n\nx\n");
+    skill("metadata: {author: me}\n");
+    const odd = read(p, ".claude/skills/m/SKILL.md");
+    expect(name("New one")).toBe(400);
+    expect(read(p, ".claude/skills/m/SKILL.md")).toBe(odd);
+    // given to another assistant, it takes its name along
+    put(p, ".claude/agents/c.md", "---\nname: c\ndisplay_name: Cart expert\ndescription: C\n---\nDo.");
+    for (const to of ["codex", "gemini"]) expect(copyEntry({ path: p, kind: "agent", id: "c", scope: "project", engine: "claude", to }, ctx()).status).toBe(200);
+    for (const e of ["codex", "gemini"] as const) expect(readLibrary(p, home, e).agents.find((x) => x.name === "c")?.title).toBe("Cart expert");
+  });
+
   test("LIB-3 one assistant's agent or skill is given to another, never over one it has, saying what stayed behind", () => {
     const p = project();
     put(p, ".claude/agents/checker.md", "---\nname: checker\ndescription: Checks\ntools: Read, Grep\n---\n\nCheck.\n");

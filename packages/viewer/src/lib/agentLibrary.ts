@@ -1,5 +1,6 @@
 import { type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type LibraryScope, type SkillDef, type SkillTemplate } from "@pervidere/schema";
 import { create } from "zustand";
+import { shownName, withIds } from "./shownName.ts";
 
 /*
  * The agents and skills the assistant in use has for the open project (both servers' /api/agent/library,
@@ -54,6 +55,8 @@ export interface EntryForm {
   /** An edit's file (agents) or folder (skills), as listed: what the server writes, whatever `name` says. */
   id?: string;
   name: string;
+  /** What the user calls it ("": only its name). */
+  title?: string;
   description: string;
   prompt: string;
   model?: string;
@@ -148,10 +151,10 @@ export function agentOptions(lib: AgentLibrary | undefined, current: string, mis
   const options: { value: string; label: string; group?: string }[] = [
     { value: "", label: "Default" },
     // a name the assistant can't be asked for from here isn't offered (the Library flags it)
-    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: a.name, label: a.name, group: a.source === "builtin" ? "Built-in" : a.source === "project" ? "Project" : "User" })),
+    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: a.name, label: shownName(a), group: a.source === "builtin" ? "Built-in" : a.source === "project" ? "Project" : "User" })),
   ];
   if (current && !options.some((o) => o.value === current)) options.splice(1, 0, { value: current, label: missingLabel(current) });
-  return options;
+  return withIds(options);
 }
 
 /** The skill options of a flow's step: none, then the assistant's own and the app's; one that's gone stays listed. */
@@ -159,22 +162,28 @@ export function skillOptions(lib: AgentLibrary | undefined, current: string): { 
   const seen = new Set<string>();
   const options: { value: string; label: string; group?: string }[] = [
     { value: "", label: "None" },
-    ...(lib?.skills ?? []).flatMap((s) => (s.invalid || seen.has(s.name) || !seen.add(s.name) ? [] : [{ value: s.name, label: s.name, group: s.source === "builtin" ? "Built-in" : s.source === "project" ? "Project" : "User" }])),
+    ...(lib?.skills ?? []).flatMap((s) => (s.invalid || seen.has(s.name) || !seen.add(s.name) ? [] : [{ value: s.name, label: shownName(s), group: s.source === "builtin" ? "Built-in" : s.source === "project" ? "Project" : "User" }])),
   ];
   if (current && !seen.has(current)) options.splice(1, 0, { value: current, label: `${current} (missing)` });
-  return options;
+  return withIds(options);
 }
 
 /** The Library's form state: the entry plus what the form shows as text. */
 export interface FormState extends EntryForm {
   locked: string[];
   toolsText: string;
+  title: string;
+  /** A new one's name (its id) was written by the user: it doesn't follow the title. */
+  ownId?: boolean;
 }
 
 /** A new skill's form started from a template, or emptied again: what the user typed or changed over it stays. */
 export function startFrom(form: FormState, to: SkillTemplate | undefined, was: SkillTemplate | undefined): FormState {
   const pick = (now: string, old: string | undefined, next: string | undefined) => (!now || now === old ? (next ?? "") : now);
-  return { ...form, name: pick(form.name, was?.name, to?.name), description: pick(form.description, was?.description, to?.description), prompt: pick(form.prompt, was?.body, to?.body) };
+  const title = pick(form.title, was?.label, to?.label);
+  // the template's id goes with its name; one the user wrote, or made from their own name, stays
+  const name = form.ownId || (title && title !== to?.label) ? form.name : (to?.name ?? "");
+  return { ...form, title, name, description: pick(form.description, was?.description, to?.description), prompt: pick(form.prompt, was?.body, to?.body) };
 }
 
 /** The form for an agent or skill: an edit of the file it was listed from, or (`create`) a duplicate (of a built-in: in the project). */
@@ -186,6 +195,9 @@ export const formOf = (e: AgentDef | SkillDef, create: boolean): FormState => ({
   // an edit writes the file it was listed from, whatever its frontmatter name says
   ...(create ? {} : { id: e.id ?? e.name }),
   name: e.name,
+  title: shownName(e),
+  // your own copy of a built-in skill is there to take its place, which it does only under the same id
+  ...(create && e.source === "builtin" && !("prompt" in e) ? { ownId: true } : {}),
   description: e.description,
   prompt: "prompt" in e ? e.prompt : (e.body ?? ""),
   model: "model" in e && e.model ? e.model : "",

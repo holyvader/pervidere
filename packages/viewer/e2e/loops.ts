@@ -1111,9 +1111,9 @@ try {
   await dialog().waitFor();
   await selectStep("other");
   const roleOptions = await inspector().getByRole("combobox", { name: "Role" }).locator("option").allTextContents();
-  check(["Default", "reviewer", "explainer", "helper"].every((o) => roleOptions.includes(o)), `F4.1 the Role select lists Default, built-ins and project agents`);
+  check(["Default", "Reviewer", "Explainer", "helper"].every((o) => roleOptions.includes(o)), `F4.1 the Role select lists Default, built-ins and project agents`);
   await inspector().getByRole("combobox", { name: "Role" }).selectOption("reviewer");
-  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .pv-loop-step__line').innerText()) === "reviewer", "F4.1 picking reviewer sets the role and the card's second line");
+  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .pv-loop-step__line').innerText()) === "Reviewer", "F4.1 picking reviewer sets the role and the card's second line");
   await selectStep("work");
   await inspector().getByRole("button", { name: "Edit role" }).click();
   check((await dialog().getByText("Edit helper").count()) > 0 && (await page.getByRole("dialog").count()) === 1, "F4.2 Edit role shows the form in the pane, no second dialog");

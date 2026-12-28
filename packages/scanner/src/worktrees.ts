@@ -262,7 +262,7 @@ export async function gitRemoveWorktree(ctx: ThreadsCtx, path: unknown, tree: un
   const k = isDir(path) ? await repoKeyOf(real(path)) : undefined;
   if (!k) return err(400, "not_repo", "Not in a git repository");
   const t = real(tree);
-  if (resolveThread(ctx, t)) return err(400, "thread", "This is a Claude thread's copy: finish the thread instead.");
+  if (resolveThread(ctx, t)) return err(400, "thread", "This is an assistant thread's copy: finish the thread instead.");
   if (resolveLaneTree(ctx, t)) return err(400, "thread", "This is a parallel step's copy: it's removed when its flow finishes.");
   return withRepoLock(k.top, async () => {
     const listed = parseWorktreeList(await git(k.top, ["worktree", "list", "--porcelain"]).catch(() => ""));
@@ -270,7 +270,7 @@ export async function gitRemoveWorktree(ctx: ThreadsCtx, path: unknown, tree: un
     if (i < 0) return err(404, "not_found", "Git doesn't list this worktree.");
     if (i === 0) return err(400, "main", "The main checkout can't be removed.");
     const w = listed[i]!;
-    if (ctx.workingIn?.(t)) return err(409, "busy", "Claude is working there. Try again when it's done.");
+    if (ctx.workingIn?.(t)) return err(409, "busy", "An assistant is working there. Try again when it's done.");
     if (isDir(t) && force !== true) {
       const st = await git(t, ["status", "--porcelain", "--untracked-files=normal"]).catch(() => "");
       if (st.trim()) return err(409, "dirty", "It has uncommitted changes.");

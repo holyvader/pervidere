@@ -1,3 +1,4 @@
+import { currentEngine } from "../../lib/agent.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
 import type { HostRequestRow } from "@pervidere/schema";
@@ -37,7 +38,7 @@ const item = (value: string, label: string, onSelect: () => void, extra: Partial
 /** What a row tells Claude (Ask Claude about this worktree). */
 export function rowSummary(r: PanelRow, project?: string): string {
   const parts = [
-    `${r.kind === "main" ? "Main checkout" : r.kind === "thread" ? "Claude thread copy" : r.kind === "parallel" ? "Parallel step copy" : r.kind === "folder" ? "Folder" : "Worktree"}${project ? ` of ${project}` : ""}: ${r.title}`,
+    `${r.kind === "main" ? "Main checkout" : r.kind === "thread" ? "Assistant thread copy" : r.kind === "parallel" ? "Parallel step copy" : r.kind === "folder" ? "Folder" : "Worktree"}${project ? ` of ${project}` : ""}: ${r.title}`,
     r.issue ? `Ticket ${r.issue.kicker}: ${r.issue.title}` : "",
     r.branch ? `Branch ${r.branch}${r.ahead !== undefined ? ` (${r.ahead} ahead, ${r.behind} behind ${r.upstream ?? "upstream"})` : ""}` : r.head ? `Detached at ${r.head}` : "",
     r.changed !== undefined ? `${r.changed} changed files` : "",
@@ -69,7 +70,7 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string,
       ...(r.issue ? [item("ticket", `Open ticket ${r.issue.kicker}`, () => a.ticket(false), { icon: <IconTicket size={I} /> })] : []),
       ...(r.issue && issueUrl(r.issue) ? [item("ticket-browser", `Open ${r.issue.kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : []),
       ...(request ? openRequestEntries(request, r.dir) : []),
-      ...(r.thread && !missing ? [item("thread", "Show Claude thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
+      ...(r.thread && !missing && currentEngine() ? [item("thread", "Show its thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
       ...(a.terminal && !missing ? [item("terminal", "Open in Terminal", later(a.terminal), { icon: <IconTerminal size={I} /> })] : []),
     ],
     [

@@ -84,7 +84,7 @@ describe("followSnapshot (the diagram while Claude edits)", () => {
     useExplorer.getState().followSnapshot(snap(["src/App.tsx", "src/Old.tsx", ...many]), "s.json", many);
     const s = useExplorer.getState();
     expect(s.visible).toEqual(["src/App.tsx", "src/Old.tsx", "src/N0.tsx", "src/N1.tsx"]);
-    expect(s.notice).toContain("Claude added 5 elements: 2 are on the diagram");
+    expect(s.notice).toContain("The assistant added 5 elements: 2 are on the diagram");
   });
 });
 
@@ -105,7 +105,7 @@ describe("D9: what the diagram left out is said once per turn, at its end", () =
     st().followTurn("end");
     off();
     // 7 brought, 2 + 2 on the diagram
-    expect(notices).toEqual(["Claude added 7 elements: 4 are on the diagram. Add the rest from the picker."]);
+    expect(notices).toEqual(["The assistant added 7 elements: 4 are on the diagram. Add the rest from the picker."]);
     expect(st().visible.length).toBe(6);
   });
 

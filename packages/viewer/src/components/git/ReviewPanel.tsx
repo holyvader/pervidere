@@ -1,14 +1,15 @@
 import { useAiName, useEngine } from "../../lib/agent.ts";
-import { nameOf } from "../../lib/assistants.ts";
+import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { ContextMenu, type MenuEntry, Spinner } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconComment, IconPlay } from "@pervidere/design-system/icons";
-import type { ReviewThread, Snapshot } from "@pervidere/schema";
+import type { AgentEngine, ReviewThread, Snapshot } from "@pervidere/schema";
 import { type RefObject, useEffect, useMemo, useState } from "react";
 import { type Comparison, setReviewOpen } from "../../lib/compareDialog.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { askClaude, reviewMrFlow, runFlowOn, suggestionsFor } from "../../lib/prClaude.ts";
 import { addDraft, clearDrafts, type DraftComment, requestOf, type ReviewEvent, writeReview } from "../../lib/review.ts";
 import { openMenu } from "../../lib/menuHost.ts";
+import { AssistantSelect } from "../agent/ComposerControls.tsx";
 import { reviewPanelEntries } from "./changesMenu.tsx";
 import "../review/review.css";
 
@@ -97,7 +98,7 @@ export function ReviewPanel({
                     {d.file.split("/").pop()}:{d.line}
                   </span>
                   <span className="pv-thread__state" data-state={d.fromClaude ? "claude" : "draft"}>
-                    {d.fromClaude ? "Claude" : "Pending"}
+                    {d.fromClaude ? "Suggested" : "Pending"}
                   </span>
                   <span className="pv-allch__comment-body">{d.body}</span>
                 </button>
@@ -176,8 +177,11 @@ function SubmitReview({ snapshot, drafts, github }: { snapshot: Snapshot; drafts
 
 /** Claude on the change: a question (a new thread, Read only), a flow, and its suggestions back as drafts. */
 function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Comparison; snapshot: Snapshot; threads: ReviewThread[]; menuHost: RefObject<HTMLDivElement | null> }) {
-  const engine = useEngine();
+  const now = useEngine();
+  const [picked, setPicked] = useState<AgentEngine>();
+  const engine = picked ?? now;
   const ai = nameOf(engine);
+  const several = useAssistants((s) => s.on.length > 1);
   const flows = !!engine;
   const [question, setQuestion] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number }>();
@@ -186,9 +190,9 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
   const req = requestOf(snapshot);
   const fail = (e: Error) => setNote({ text: e.message, bad: true });
   const entries: MenuEntry[] = [
-    { type: "item", value: "review-mr", label: "Review MR (built in)", onSelect: () => void runFlowOn(comparison, reviewMrFlow(), threads).catch(fail) },
+    { type: "item", value: "review-mr", label: "Review MR (built in)", onSelect: () => void runFlowOn(comparison, reviewMrFlow(), threads, engine).catch(fail) },
     ...((loops ?? []).filter((l) => "graph" in l).length ? [{ type: "separator" as const }] : []),
-    ...(loops ?? []).flatMap((l): MenuEntry[] => ("graph" in l ? [{ type: "item", value: `loop:${l.scope ?? "project"}:${l.name}`, label: l.name, onSelect: () => void runFlowOn(comparison, l.graph, threads).catch(fail) }] : [])),
+    ...(loops ?? []).flatMap((l): MenuEntry[] => ("graph" in l ? [{ type: "item", value: `loop:${l.scope ?? "project"}:${l.name}`, label: l.name, onSelect: () => void runFlowOn(comparison, l.graph, threads, engine).catch(fail) }] : [])),
   ];
   const importSuggestions = async () => {
     setNote(undefined);
@@ -201,7 +205,7 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
   return (
     <div className="pv-allch__claude">
       <div className="pv-allch__review-sub">
-        <IconAgent size={12} /> {ai}
+        <IconAgent size={12} /> {several ? <AssistantSelect value={engine} onChange={setPicked} /> : ai}
       </div>
       <textarea
         className="pv-thread__input"
@@ -211,11 +215,11 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && question.trim()) void askClaude(comparison, question, threads).catch(fail);
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && question.trim()) void askClaude(comparison, question, threads, engine).catch(fail);
         }}
       />
       <div className="pv-thread__actions">
-        <button type="button" className="pv-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads).catch(fail)} title="A new thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
+        <button type="button" className="pv-thread__btn" data-primary="" disabled={!question.trim()} onClick={() => void askClaude(comparison, question, threads, engine).catch(fail)} title="A new thread, Read only: it reads the change with git, nothing is checked out (⌘Enter)">
           Ask
         </button>
         <button

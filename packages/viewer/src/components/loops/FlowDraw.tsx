@@ -1,12 +1,13 @@
 import { Box, Button, chakra, Flex, Input, PanelBar, Spinner, Text, Textarea, textPx } from "@pervidere/design-system";
 import { IconAgent } from "@pervidere/design-system/icons";
 import { useState } from "react";
-import { useAiName, useEngine } from "../../lib/agent.ts";
+import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { CHANGE_WORD, type FlowChange } from "../../lib/flowDraft.ts";
 import { drawInEditor, stopDrawing, useFlowDraw } from "../../lib/flowDraw.ts";
 import { type Draft, useLoopEditor } from "../../lib/loopEditor.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { plural } from "../../lib/text.ts";
+import { AssistantPicker } from "../agent/ComposerControls.tsx";
 import { askedEntries, changeEntries, noteEntries, startEntries } from "./flowDrawMenu.tsx";
 
 /*
@@ -43,6 +44,7 @@ function Drawing({ by, what }: { by: string; what: string }) {
 /** An empty flow: say what it should do, or start by hand (`byHand`). */
 export function FlowStart({ draft, byHand }: { draft: Draft; byHand: () => void }) {
   const by = useAiName();
+  const working = useAgent((s) => s.running);
   const key = useLoopEditor((s) => s.current);
   const failed = useFlowDraw(failedOf(key));
   const [ask, setAsk] = useState(failed?.ask ?? "");
@@ -81,6 +83,7 @@ export function FlowStart({ draft, byHand }: { draft: Draft; byHand: () => void 
             <Button size="sm" variant="outline" onClick={byHand}>
               Start with an empty flow
             </Button>
+            <AssistantPicker disabled={working} />
           </Flex>
         )}
       </Flex>
@@ -92,6 +95,7 @@ export function FlowStart({ draft, byHand }: { draft: Draft; byHand: () => void 
 export function FlowAsk({ draft, changes }: { draft: Draft; changes: readonly FlowChange[] }) {
   const by = useAiName();
   const engine = useEngine();
+  const working = useAgent((s) => s.running);
   const key = useLoopEditor((s) => s.current);
   const failed = useFlowDraw(failedOf(key));
   const [ask, setAsk] = useState("");
@@ -135,6 +139,7 @@ export function FlowAsk({ draft, changes }: { draft: Draft; changes: readonly Fl
                 <IconAgent size={16} />
               </Box>
               <Input size="sm" flex="1" aria-label={`Tell ${by} what to change`} placeholder={`Tell ${by} what ${draft.before ? "else " : ""}to change`} maxLength={ASK_MAX} value={ask} onChange={(e) => setAsk(e.target.value)} />
+              <AssistantPicker disabled={working} />
               <Button size="sm" type="submit" variant="outline" disabled={!ask.trim()}>
                 Change it
               </Button>

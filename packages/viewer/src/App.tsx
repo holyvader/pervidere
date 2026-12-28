@@ -619,7 +619,7 @@ export function App() {
           )}
           {/* Claude's lite mode: its message box over whichever main view */}
           {lite && aiOn && snapshot && !loading && (
-            <ErrorBoundary area="Claude" kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
+            <ErrorBoundary area={ai} kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
               <ClaudeLite />
             </ErrorBoundary>
           )}

@@ -275,8 +275,8 @@ export async function createFork(ctx: ThreadsCtx, req: ForkRequest): Promise<For
   }
   /** Nothing may run in, or finish into, the host while its base is taken (code review S3). */
   const busy = () => {
-    if (ctx.running?.(rootDir, thread)) return "Claude is working in this thread: stop it first";
-    if (ctx.workingIn?.(hostDir)) return `Claude is already working in ${hostDir}: stop it first`;
+    if (ctx.running?.(rootDir, thread)) return "An assistant is working in this thread: stop it first";
+    if (ctx.workingIn?.(hostDir)) return `An assistant is already working in ${hostDir}: stop it first`;
     if (thread !== "main" && isFinishing(rootDir, thread)) return "This thread is being finished: no new parallel steps";
     return forkFinishingBlocks(rootDir, thread, hostDir);
   };
@@ -362,7 +362,7 @@ export async function finishFork(ctx: ThreadsCtx, path: string, id: string, acti
   if (finishingThreads.has(k)) throw new HttpError(409, "These parallel steps are being finished already");
   // the checks and the marks in one step (no await between): resolveTurn sees them from here on (A6)
   if (ctx.running?.(root, f.thread)) throw new HttpError(409, "A step of this group is still running: stop it first");
-  if (action === "merge" && ctx.workingIn?.(f.hostDir)) throw new HttpError(409, "Claude is working in your project: wait for it before applying");
+  if (action === "merge" && ctx.workingIn?.(f.hostDir)) throw new HttpError(409, "An assistant is working in your project: wait for it before applying");
   // one merge into a host at a time, and none while a fork of it is being made (code review S3)
   if (action === "merge" && overlaps(finishingHosts, f.hostDir)) throw new HttpError(409, "Other parallel steps are being merged into this folder: try again when they're done");
   if (action === "merge" && forkStarting(f.hostDir)) throw new HttpError(409, "Parallel steps are starting in this folder: try again");

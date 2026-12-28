@@ -92,7 +92,7 @@ export async function createBaseline(dir: string, snapshotPath: string, onWarn?:
   let sha: string | undefined;
   if (repo) {
     try {
-      sha = await worktreeCommit(repo.root, `Pervidere: the project before Claude's changes (${at})`);
+      sha = await worktreeCommit(repo.root, `Pervidere: the project before the assistant's changes (${at})`);
     } catch (e) {
       onWarn?.(`baseline commit failed (code diffs off): ${(e as Error).message}`);
     }
@@ -109,7 +109,7 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
   let headSha = "";
   if (b.sha && b.repoRoot) {
     // both sides as commits: a file untracked all along isn't "added" (as it is against the working tree)
-    headSha = await worktreeCommit(b.repoRoot, "Pervidere: the project with Claude's changes");
+    headSha = await worktreeCommit(b.repoRoot, "Pervidere: the project with the assistant's changes");
     const sub = relative(b.repoRoot, b.dir).split(sep).join("/");
     const prefix = sub ? `${sub}/` : "";
     const inside = (p?: string) => !!p && (!prefix || p.startsWith(prefix));
@@ -118,8 +118,8 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
       .map((f) => ({ ...f, path: f.path.slice(prefix.length), ...(f.from ? { from: f.from.slice(prefix.length) } : {}) }));
   } else files = filesFromGraphs(b.base, head);
   const sides = {
-    base: { ref: "before Claude", sha: b.sha ?? "", subject: "The project when the conversation started" },
-    head: { ref: "now", sha: headSha, subject: "With Claude's changes", worktree: true },
+    base: { ref: "before the assistant", sha: b.sha ?? "", subject: "The project when the conversation started" },
+    head: { ref: "now", sha: headSha, subject: "With the assistant's changes", worktree: true },
     against: "base" as const,
     compared: b.sha ?? "",
   };
@@ -133,7 +133,7 @@ export async function sessionDiff(b: Baseline, head: Snapshot): Promise<Snapshot
  */
 export async function sessionFiles(b: Baseline): Promise<string[]> {
   if (!b.sha || !b.repoRoot) return [];
-  const now = await worktreeCommit(b.repoRoot, "Pervidere: the project now (Claude's changed files)");
+  const now = await worktreeCommit(b.repoRoot, "Pervidere: the project now (the assistant's changed files)");
   const sub = relative(b.repoRoot, b.dir).split(sep).join("/");
   const prefix = sub ? `${sub}/` : "";
   const inside = (p?: string): p is string => !!p && (!prefix || p.startsWith(prefix));
@@ -213,7 +213,7 @@ export async function discardChanges(b: Baseline, only?: readonly string[]): Pro
   if (!b.sha || !b.repoRoot) throw new Error("Discarding needs a git repository: this project isn't in one");
   const root = b.repoRoot;
   const projectReal = real(b.dir);
-  const now = await worktreeCommit(root, "Pervidere: the project before discarding Claude's changes");
+  const now = await worktreeCommit(root, "Pervidere: the project before discarding the assistant's changes");
   const sub = relative(root, b.dir).split(sep).join("/");
   const prefix = sub ? `${sub}/` : "";
   const inside = (p?: string): p is string => !!p && (!prefix || p.startsWith(prefix)) && !p.split("/").includes("..");

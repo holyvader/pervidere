@@ -160,7 +160,7 @@ try {
 
   // ── AC 1: Compare ▾ › Previous run: the window with source coverage and the totals ──────────────
   const cmpL = await comparePrevious();
-  check(has(cmpL, "Previous run", "Choose a run…") && !cmpL.some((l) => l.startsWith("Before Claude")), `Compare ▾: Previous run · Choose a run… (no Before Claude without a session) (${cmpL.join(" · ")})`);
+  check(has(cmpL, "Previous run", "Choose a run…") && !cmpL.some((l) => l.startsWith("Before the assistant")), `Compare ▾: Previous run · Choose a run… (no Before Claude without a session) (${cmpL.join(" · ")})`);
   check((await dlg.locator("[data-act=cmp-window]").count()) === 1 && (await dlg.getByText("Coverage runs").count()) > 0, "AC 1: the window opens with the coverage runs content");
   const total = async (k: string) => ((await dlg.locator(`[data-total="${k}"]`).innerText()) ?? "").replace(/\s+/g, " ").trim();
   const stT = await total("Statements");

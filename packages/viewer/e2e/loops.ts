@@ -1088,7 +1088,7 @@ try {
   check((await announced()) === "Flow stopped.", "F6.11 announced \"Flow stopped.\"");
   await putLoop("broken", [A("boom", "[[fail]]"), A("after", "[[say after]]")], C([["boom", "after"]]));
   r = await runLoop("broken", "x");
-  check(r.end === "Flow stopped: Claude's turn didn't finish" && !r.turns.some((t) => t.step === "after"), `F6.5 a failed turn stops the loop (${r.end})`);
+  check(r.end === "Flow stopped: the assistant's turn didn't finish" && !r.turns.some((t) => t.step === "after"), `F6.5 a failed turn stops the loop (${r.end})`);
   await putLoop("edited", [A("one", "[[sleep 1500]]"), A("two", "[[say two]]")], C([["one", "two"]]));
   const editRun = runLoop("edited", "x");
   await page.waitForFunction(() => (window as any).__pvLoops.loop.getState().running, null, { timeout: 10000 });

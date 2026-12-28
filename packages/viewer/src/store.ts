@@ -43,7 +43,7 @@ export interface DiagramState {
 const HISTORY_LIMIT = 100;
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 let appearTimer: ReturnType<typeof setTimeout> | undefined;
-const followNotice = (all: number, on: number) => `Claude added ${all} elements: ${on} are on the diagram. Add the rest from the picker.`;
+const followNotice = (all: number, on: number) => `The assistant added ${all} elements: ${on} are on the diagram. Add the rest from the picker.`;
 
 /**
  * The elements Claude's edits brought during the turn going on (`followTurn("start")`): the diagram

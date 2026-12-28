@@ -29,7 +29,7 @@ export function HostedView({ id, container, half }: { id: ViewId; container: Con
     );
   else if (id === "claude")
     body = (
-      <ErrorBoundary area="Claude panel" kind="panel" recovery={RECOVERY.agent}>
+      <ErrorBoundary area="Assistant panel" kind="panel" recovery={RECOVERY.agent}>
         <AgentPanel />
       </ErrorBoundary>
     );

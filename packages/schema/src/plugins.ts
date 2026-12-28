@@ -333,7 +333,7 @@ export function branchNameProblem(name: string): string | undefined {
   if (name.startsWith("-")) return "Can't start with “-”";
   if (name.includes("..")) return "Can't contain “..”";
   if (name.endsWith("/") || name.endsWith(".lock")) return "Can't end with “/” or “.lock”";
-  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to Claude threads`;
+  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to assistant threads`;
   if (name === "HEAD" || name.startsWith("refs/") || !gitBranchName(name)) return "Not a valid branch name";
   return undefined;
 }
@@ -343,7 +343,7 @@ export function pluginBranchError(name: unknown): string | undefined {
   if (typeof name !== "string" || !name) return "The branch name is empty";
   if (name.length > 100) return "The branch name is longer than 100 characters";
   if (name === "HEAD" || name.startsWith("refs/")) return `${name} can't be a branch name`;
-  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to Claude threads`;
+  if (isAppBranchName(name)) return `Branches under ${name.split("/")[0]}/ belong to assistant threads`;
   if (!gitBranchName(name)) return `${name} isn't a valid branch name`;
   return undefined;
 }

@@ -593,7 +593,7 @@ try {
     await page.waitForTimeout(800);
     ev = await recorded();
     const turnEnd = ev.find(([, e]) => e === "end")?.[0] ?? Infinity;
-    const notices = ev.filter(([, e]) => e.startsWith("notice Claude added"));
+    const notices = ev.filter(([, e]) => e.startsWith("notice The assistant added"));
     check(notices.length === 1 && notices[0]![0] >= turnEnd, `D9 "Claude added N elements…" once per turn, at its end (${JSON.stringify(notices)})`);
     await page.evaluate(() => (window as any).__pv.setState({ confirmAbove: 25 }));
     // (no Discard all in the panel since 2026-12-18: the store's discard puts the fixture back)

@@ -28,7 +28,7 @@ const PERMISSION_TEXT: Record<PluginPermission, { chip: string; line: string; hi
   secrets: { chip: "Uses a saved key", line: "Use a saved key", hint: "Kept in your system keychain. The plugin's code never sees it.", icon: IconKey },
   "git:read": { chip: "Reads the branch", line: "See which branch is checked out", hint: "The branch's name and whether there are uncommitted changes.", icon: IconBranch },
   "git:branch": { chip: "Creates branches", line: "Create a branch and switch to it", hint: "Only when you run one of its commands, and the app asks you first.", icon: IconBranch },
-  "threads:create": { chip: "Starts Claude threads", line: "Start a Claude thread", hint: "Opens the New thread dialog filled in. You decide whether to create it.", icon: IconAgent },
+  "threads:create": { chip: "Starts assistant threads", line: "Start an assistant thread", hint: "Opens the New thread dialog filled in. You decide whether to create it.", icon: IconAgent },
 };
 
 const STATE_TEXT: Record<string, { text: string; dot?: DotState; color: string }> = {

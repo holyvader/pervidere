@@ -1,5 +1,5 @@
 import type { LoopGraph, ReviewThread, Snapshot } from "@pervidere/schema";
-import { useAgent } from "./agent.ts";
+import { currentEngine, pickAssistant, useAgent } from "./agent.ts";
 import { armLoop, runGraph } from "./agentLoop.ts";
 import { fetchSource } from "./api.ts";
 import { closeCompareDialog, type Comparison, useCompareDialog } from "./compareDialog.ts";
@@ -67,10 +67,11 @@ function remember(root: string, thread: string) {
  * Ask Claude: a new thread about the comparison, Read only, the question and the context sent at
  * once. The window closes to show the Claude panel (the comparison is kept: Changes › Compare opens it again).
  */
-export async function askClaude(c: Comparison, question: string, threads: readonly ReviewThread[]): Promise<void> {
+export async function askClaude(c: Comparison, question: string, threads: readonly ReviewThread[], by = currentEngine()): Promise<void> {
   const s = c.snapshot;
   if (!s || !question.trim()) return;
   const t = await createThread(`${titleOf(c)}: ${question.trim().slice(0, 40)}`, false);
+  if (by) pickAssistant(by);
   remember(t.rootDir, t.id);
   const a = useAgent.getState();
   a.setOpen(true);
@@ -85,10 +86,11 @@ export const reviewMrFlow = (): LoopGraph => arrangeLoop(reviewMr("Review MR"));
  * Run flow: a new thread runs `graph` (Review MR, or a flow of the Library) with the comparison as its
  * task. Its findings come back with `suggestionsFor`.
  */
-export async function runFlowOn(c: Comparison, graph: LoopGraph, threads: readonly ReviewThread[]): Promise<boolean> {
+export async function runFlowOn(c: Comparison, graph: LoopGraph, threads: readonly ReviewThread[], by = currentEngine()): Promise<boolean> {
   const s = c.snapshot;
   if (!s) return false;
   const t = await createThread(`${shownName(graph)}: ${titleOf(c)}`, false);
+  if (by) pickAssistant(by);
   remember(t.rootDir, t.id);
   if (!(await armLoop(s.rootDir, graph))) return false;
   closeCompareDialog();

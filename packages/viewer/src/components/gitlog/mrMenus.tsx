@@ -1,5 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconComment, IconCopy, IconDiff, IconFilter, IconLink, IconNewTab, IconPullRequest, IconRescan } from "@pervidere/design-system/icons";
+import { currentEngine } from "../../lib/agent.ts";
 import type { HostRequestCheck, HostRequestComment, HostRequestFile, HostRequestRow } from "@pervidere/schema";
 import { checkoutTarget, MR_FILTERS, type MrFilter, mrMark, mrNoun, pickRequest, setMrFilter, useMergeRequests } from "../../lib/mergeRequests.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
@@ -50,7 +51,11 @@ export function mrMenu(r: HostRequestRow, opts: { picked?: boolean; selection?: 
     [...(opts.picked ? [] : [item("preview", "Show preview", () => pickRequest(r.number), { icon: <IconPullRequest size={I} /> })]), item("compare", "Open in Compare", later(() => openMr(r)), { icon: <IconDiff size={I} /> })],
     [checkoutItem(r), item("refresh", "Refresh", () => refreshMrs(), { icon: <IconRescan size={I} /> })],
     [copyEntries(r), ...(r.url ? [item("browser", "Open in browser", () => openInBrowser(r.url!), { icon: <IconNewTab size={I} /> })] : [])],
-    [item("ask-review", "Ask Claude to review", later(() => void askReview(r)), { icon: <IconAgent size={I} /> })],
+    [item("ask-review", "Ask Claude to review", () => {
+      // (who is asked is known only while the entry runs)
+      const by = currentEngine();
+      later(() => void askReview(r, by))();
+    }, { icon: <IconAgent size={I} /> })],
   );
 }
 

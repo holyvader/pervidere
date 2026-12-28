@@ -67,7 +67,7 @@ describe("POST /branch-at", () => {
       ["feat/", 400, "Can't end with “/” or “.lock”"],
       ["a".repeat(251), 400, "Too long (250 characters at most)"],
       ["HEAD", 400, "Not a valid branch name"],
-      ["pervidere/x", 400, "Branches under pervidere/ belong to Claude threads"],
+      ["pervidere/x", 400, "Branches under pervidere/ belong to assistant threads"],
       ["feat/login", 409, "That name is taken"],
     ];
     for (const [name, status, why] of cases) {
@@ -177,7 +177,7 @@ describe("POST /switch", () => {
     g("branch", "pervidere/par-abc123", "feat/search");
     const w = where();
     const r = await gitSwitch(ctx(), root, "pervidere/par-abc123");
-    expect(r).toMatchObject({ status: 400, body: { code: "thread_branch", error: "Branches under pervidere/ belong to Claude threads: switching to one isn't offered." } });
+    expect(r).toMatchObject({ status: 400, body: { code: "thread_branch", error: "Branches under pervidere/ belong to assistant threads: switching to one isn't offered." } });
     expect(where()).toBe(w);
   });
 
@@ -272,7 +272,7 @@ describe("guards shared by both writes", () => {
     const s0 = refs();
     const w = where();
     const both = (c: GitWriteCtx, path = root) => Promise.all([gitBranchAt(c, path, "ok-name", S.D, false), gitSwitch(c, path, "feat/login")]);
-    for (const r of await both(ctx({ workingIn: () => true }))) expect(r).toMatchObject({ status: 409, body: { code: "busy", error: "Claude is working in this project: try again when it's done." } });
+    for (const r of await both(ctx({ workingIn: () => true }))) expect(r).toMatchObject({ status: 409, body: { code: "busy", error: "An assistant is working in this project: try again when it's done." } });
     for (const r of await both(ctx({ scanning: () => true }))) expect(r).toMatchObject({ status: 409, body: { code: "busy", error: "A read is running: try again in a moment." } });
     writeFileSync(join(root, ".git", "MERGE_HEAD"), S.D!);
     try {

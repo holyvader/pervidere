@@ -117,7 +117,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
       }
       for (const l of list("languages", 10)) {
         if (typeof l.id !== "string" || !LANGUAGE_ID_RE.test(l.id)) errors.push(`A language id ${JSON.stringify(l.id ?? null).slice(0, 40)} isn't valid`);
-        else if (["script", "json", "css", "scss", "less"].includes(l.id)) errors.push(`The language id "${l.id}" is built in`);
+        else if (["script", "json", "yaml", "css", "scss", "less"].includes(l.id)) errors.push(`The language id "${l.id}" is built in`);
         if (!str(l.label, 40)) errors.push(`Language ${String(l.id)}: label is required (up to 40 characters)`);
         if (!Array.isArray(l.extensions) || !l.extensions.length || l.extensions.length > 10 || !l.extensions.every((e) => typeof e === "string" && EXTENSION_RE.test(e))) errors.push(`Language ${String(l.id)}: extensions must be 1–10 like ".graphql"`);
         path(`Language ${String(l.id)}`, l.grammar);

@@ -57,7 +57,7 @@ describe("the Markdown preview", () => {
     expect(hasCodeLanguage("README.md")).toBe(true);
     expect(hasCodeLanguage("docs/a.mdx")).toBe(true);
     expect(hasCodeLanguage(".gitignore")).toBe(false);
-    expect(hasCodeLanguage("docker-compose.yml")).toBe(false);
+    expect(hasCodeLanguage(".env")).toBe(false);
   });
 });
 

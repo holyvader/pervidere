@@ -345,8 +345,8 @@ export interface PluginLanguage extends LanguageInput {
 }
 
 /** Extensions the built-in languages own (codeHighlight.ts). */
-export const BUILT_IN_EXTENSIONS = [".ts", ".mts", ".cts", ".tsx", ".js", ".mjs", ".cjs", ".jsx", ".json", ".jsonc", ".css", ".scss", ".sass", ".less"];
-const BUILT_IN_IDS = ["script", "json", "css", "scss", "less"];
+export const BUILT_IN_EXTENSIONS = [".ts", ".mts", ".cts", ".tsx", ".js", ".mjs", ".cjs", ".jsx", ".json", ".jsonc", ".yaml", ".yml", ".css", ".scss", ".sass", ".less"];
+const BUILT_IN_IDS = ["script", "json", "yaml", "css", "scss", "less"];
 
 /**
  * Who gets which extension (F5, A13), in plugin id order: an extension a built-in or an earlier

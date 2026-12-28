@@ -105,3 +105,5 @@ IDE-53 a file open in Code shows the contract lines about it and whether they ho
   tags: contracts
 IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as text: it never runs
   tags: security
+IDE-55 in a YAML file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
+  tags: editor

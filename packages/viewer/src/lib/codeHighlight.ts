@@ -7,11 +7,12 @@ import { less } from "@codemirror/lang-less";
 import { markdown } from "@codemirror/lang-markdown";
 import { vue } from "@codemirror/lang-vue";
 import { xml } from "@codemirror/lang-xml";
+import { yamlLanguage } from "@codemirror/lang-yaml";
 import { sass } from "@codemirror/lang-sass";
-import { HighlightStyle, type LanguageSupport } from "@codemirror/language";
+import { HighlightStyle, LanguageSupport } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { svelte } from "@replit/codemirror-lang-svelte";
-import { tagHighlighter, tags as t } from "@lezer/highlight";
+import { styleTags, tagHighlighter, tags as t } from "@lezer/highlight";
 import { pluginLanguageFor } from "./pluginLanguages.ts";
 
 /*
@@ -95,13 +96,17 @@ export function addHighlightCss() {
   document.head.appendChild(style);
 }
 
-/** The language of a file by its extension: TypeScript / JavaScript (JSX where it can be), JSON, CSS, SCSS / Sass, LESS, else a plugin's. */
+/** YAML, its plain and block text coloured as the strings they are, and `---` as punctuation (the parser gives them no colour). */
+const yaml = yamlLanguage.configure({ props: [styleTags({ "Literal BlockLiteralContent": t.string, "DirectiveEnd DocEnd": t.separator })] });
+
+/** The language of a file by its extension: TypeScript / JavaScript (JSX where it can be), JSON, YAML, CSS, SCSS / Sass, LESS, else a plugin's. */
 export function language(file: string): LanguageSupport | Extension {
   const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
   if (ext === "ts" || ext === "mts" || ext === "cts") return javascript({ typescript: true });
   if (ext === "tsx") return javascript({ typescript: true, jsx: true });
   if (ext === "js" || ext === "mjs" || ext === "cjs" || ext === "jsx") return javascript({ jsx: true });
   if (ext === "json" || ext === "jsonc") return json();
+  if (ext === "yaml" || ext === "yml") return new LanguageSupport(yaml);
   if (ext === "css") return css();
   if (ext === "scss") return sass();
   if (ext === "sass") return sass({ indented: true });

@@ -1,4 +1,5 @@
 # The assistants
+tags: assistants
 
 Claude, Codex and Gemini.
 

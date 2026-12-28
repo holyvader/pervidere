@@ -1,4 +1,5 @@
 # The look every screen shares
+tags: look
 
 ## Rules
 DS-R1 text and marks can be read in every built-in theme: 4.5 : 1 for text, 3 : 1 for icons and marks

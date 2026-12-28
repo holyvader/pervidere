@@ -1,4 +1,5 @@
 # How payments are built
+tags: payments, architecture
 
 ## Rules
 PAY-R1 the rest of the app uses only the payment service

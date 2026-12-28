@@ -115,7 +115,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
- *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}; POST /api/contracts/check {path, texts?} → ContractsCheck; POST /api/contracts/restore {path, file, text, now} → {}
+ *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/tags {path, file, tags, id?, line?} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}; POST /api/contracts/check {path, texts?} → ContractsCheck; POST /api/contracts/restore {path, file, text, now} → {}
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
  *                    / stop {path, id?} / dismiss {path, id} / clear {path}; GET /api/tests/events?id=&from= → TestRunEvents (NDJSON);
  *                    POST /api/tests/run-changed {path, files, mode, trigger?: "watch"} → ChangedRunAnswer;

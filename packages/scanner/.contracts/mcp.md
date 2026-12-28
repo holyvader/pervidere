@@ -1,4 +1,5 @@
 # MCP servers
+tags: frameworks
 
 The tools your assistants get from elsewhere. Claude Code, Codex and Gemini CLI each keep their own list; the app reads and changes those.
 

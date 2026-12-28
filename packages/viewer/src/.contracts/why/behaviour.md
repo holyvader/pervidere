@@ -18,3 +18,6 @@ Bart (2026-12-28): the notice stayed on screen and saving did nothing; it can't 
 
 ## IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
 Bart (2026-12-28): minimal information on the list, the crucial one, and the rest in the tooltip; the icons stay, to know which are worktrees and which is main. Two clones of one repository have the same package name and version, so without their folders nothing would tell them apart
+
+## IDE-51 grouped by tag, the contracts show every line: under each of its contract's and its own tags whatever folder it is in, the ones without a tag last; an assistant isn't sent the tags
+Bart (2026-12-28) wanted contracts grouped by tags in the view and in the list. A tag is only a way to find things: a line without one, or with a mistyped one, may not drop out of sight. Tags say nothing an assistant could follow, and its messages are kept short

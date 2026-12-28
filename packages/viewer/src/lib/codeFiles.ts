@@ -11,6 +11,7 @@ import { pluginLanguageFor } from "./pluginLanguages.ts";
 export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
+export const isYamlFile = (file: string) => /\.ya?ml$/i.test(file);
 export const isMarkdownFile = (file: string) => /\.(?:md|mdx|markdown)$/i.test(file);
 /** A page, a component's template (Angular's), or a file that is a component (Vue's, Svelte's). */
 export const isTemplateFile = (file: string) => /\.(?:html?|vue|svelte)$/i.test(file);
@@ -21,10 +22,10 @@ export const isRasterImage = (file: string) => /\.(?:png|jpe?g|gif|webp|avif|ico
 
 /**
  * Whether the Code view has a language for this file (highlighting, its tools, the project's
- * formatter): a script, JSON, a stylesheet, Markdown (with its preview), a plugin language's. Any
- * other text file (`.gitignore`, YAML, `.env`) opens and edits too, as plain text: nothing formats it.
+ * formatter): a script, JSON, a stylesheet, YAML, Markdown (with its preview), a plugin language's. Any
+ * other text file (`.gitignore`, `.env`) opens and edits too, as plain text: nothing formats it.
  */
-export const hasCodeLanguage = (file: string) => isScriptFile(file) || isJsonFile(file) || isStyleFile(file) || isMarkdownFile(file) || isTemplateFile(file) || !!pluginLanguageFor(file);
+export const hasCodeLanguage = (file: string) => isScriptFile(file) || isJsonFile(file) || isStyleFile(file) || isYamlFile(file) || isMarkdownFile(file) || isTemplateFile(file) || !!pluginLanguageFor(file);
 
 /** A tree row that opens in the Code view: code, or a JSON / stylesheet / plugin-language file the project uses (A17: callers memo on the languages' version). */
 export const opensInCode = (n: GraphNode) => hasCode(n) || (!!n.asset && !n.missing && n.kind === "module" && (isJsonFile(n.filePath) || isStyleFile(n.filePath) || !!pluginLanguageFor(n.filePath)));

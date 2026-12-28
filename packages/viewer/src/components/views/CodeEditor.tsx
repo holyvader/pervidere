@@ -27,7 +27,6 @@ import {
   showCallHierarchy,
   startRename,
   useCodeEditor,
- elementAtLine,
 } from "../../lib/codeEditor.ts";
 import { session } from "../../lib/editorSession.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
@@ -62,6 +61,9 @@ import { BasePeek } from "../compare/BaseCompare.tsx";
 import { useBaseHunks } from "../compare/baseMenu.tsx";
 import { lexSource } from "../../lib/syntax.ts";
 import { useExplorer } from "../../store.ts";
+import { isYamlFile } from "../../lib/codeFiles.ts";
+import { yamlLevels, yamlPath } from "../../lib/yamlLevels.ts";
+import { StickyScroll } from "./StickyScroll.tsx";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
 
 
@@ -170,7 +172,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
   // a plugin language on or off: `data-pv-lang` follows (F5), and whether the file edits
   useLanguagesVersion();
-  // (a file with no language here, `.gitignore` or YAML, edits as plain text; a binary one shows no text)
+  // (a file with no language here, `.gitignore` or `.env`, edits as plain text; a binary one shows no text)
   const editable = checkerAnswers(snapshot);
 
   // one view per editor group
@@ -506,12 +508,14 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const doc = viewRef.current?.state.doc;
     const lines = sel && doc && !sel.empty ? ([doc.lineAt(sel.from).number, doc.lineAt(sel.to).number] as const) : el?.loc && el.endLine ? ([el.loc.line, el.endLine] as const) : ([pos.line, pos.line] as const);
     const abs = `${snapshot.rootDir.replace(/\/$/, "")}/${file}`;
+    const keyPath = isYamlFile(file) && viewRef.current && doc ? yamlPath(yamlLevels(viewRef.current.state, offsetOf(doc, pos.line, pos.col))) : "";
     const copy: MenuEntry = {
       type: "submenu",
       value: "copy",
       label: COPY_REFERENCE,
       icon: <IconCopy size={14} />,
       entries: [
+        ...(keyPath ? [{ type: "item" as const, value: "copy:keypath", label: "Key path", hint: keyPath, onSelect: () => copyText(keyPath, "key path") }] : []),
         ...(pos.name ? [{ type: "item" as const, value: "copy:name", label: "Name", hint: pos.name, onSelect: () => copyText(pos.name!, "name") }] : []),
         { type: "item", value: "copy:rel", label: "Relative path", onSelect: () => copyText(file, "relative path") },
         { type: "item", value: "copy:abs", label: "Absolute path", onSelect: () => copyText(abs, "path") },
@@ -760,76 +764,3 @@ function PeekBox({ peek, snapshot, rev }: { peek: CodePeek; snapshot: Snapshot; 
   );
 }
 
-/**
- * Sticky scroll (VS Code's): while the top of the view is inside a declaration that starts above
- * it, its first line stays pinned over the code; a click scrolls back to it.
- */
-function StickyScroll({ viewRef, snapshot, file }: { viewRef: { current: EditorView | undefined }; snapshot: Snapshot; file: string }) {
-  const [pinned, setPinned] = useState<{ line: number; text: string; gutter: number; indent: number; numPad: number }>();
-  useEffect(() => {
-    // the editor is created by the parent's effect, which runs after this one: wait for it
-    let frame = 0;
-    let view: EditorView | undefined;
-    const update = () => {
-      frame = 0;
-      if (!view) return;
-      const top = view.lineBlockAtHeight(view.scrollDOM.getBoundingClientRect().top - view.documentTop + 22);
-      const topLine = view.state.doc.lineAt(top.from).number;
-      const id = topLine > 1 ? elementAtLine(snapshot, file, topLine) : undefined;
-      const n = id ? snapshot.nodes[id] : undefined;
-      const line = n && n.kind !== "module" && n.loc && n.loc.line < topLine && n.loc.line <= view.state.doc.lines ? n.loc.line : undefined;
-      const doc = view.state.doc;
-      // line up with the editor's own columns: gutter width, then the text's left edge
-      const box = view.dom.getBoundingClientRect();
-      const gutters = view.dom.querySelector(".cm-gutters")?.getBoundingClientRect();
-      const lineEl = view.contentDOM.querySelector<HTMLElement>(".cm-line");
-      const textLeft = lineEl ? lineEl.getBoundingClientRect().left + parseFloat(getComputedStyle(lineEl).paddingLeft || "0") - box.left : 0;
-      const gutter = gutters ? gutters.right - box.left : 42;
-      const indent = Math.max(0, textLeft - gutter);
-      const num = view.dom.querySelector<HTMLElement>(".cm-lineNumbers .cm-gutterElement:not([style*='visibility'])");
-      const numEnd = num ? num.getBoundingClientRect().right - parseFloat(getComputedStyle(num).paddingRight || "0") - box.left : gutter - 14;
-      const numPad = Math.max(0, gutter - numEnd);
-      setPinned((prev) => (line === prev?.line ? prev : line ? { line, text: doc.line(line).text, gutter, indent, numPad } : undefined));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    const attach = () => {
-      frame = 0;
-      view = viewRef.current;
-      if (!view) {
-        frame = requestAnimationFrame(attach);
-        return;
-      }
-      view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
-      update();
-    };
-    attach();
-    return () => {
-      view?.scrollDOM.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, [viewRef, snapshot, file]);
-  if (!pinned) return null;
-  return (
-    <button
-      type="button"
-      className="pv-codev__sticky"
-      title="Go to the start of this declaration"
-      onClick={() => {
-        const view = viewRef.current;
-        if (!view) return;
-        const pos = view.state.doc.line(pinned.line).from;
-        view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "start" }), selection: { anchor: pos } });
-        view.focus();
-      }}
-    >
-      <span className="pv-codev__sticky-no" style={{ width: pinned.gutter, paddingRight: pinned.numPad }}>
-        {pinned.line}
-      </span>
-      <span className="pv-codev__sticky-text" style={{ paddingLeft: pinned.indent }}>
-        {pinned.text}
-      </span>
-    </button>
-  );
-}

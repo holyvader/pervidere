@@ -63,6 +63,9 @@ import { findBar } from "./findPanel.ts";
 /** The file a state holds (its extensions answer for it). */
 export const fileFacet = Facet.define<string, string>({ combine: (v) => v[0] ?? "" });
 
+/** How much of an editor's top the pinned lines (sticky scroll) cover, in px: a caret moving up stays under them. */
+export const pinnedHeight = new WeakMap<EditorView, number>();
+
 /** 1-based line, 0-based column of an offset. */
 export function lineCol(doc: Text, pos: number): { line: number; col: number } {
   const l = doc.lineAt(pos);
@@ -107,8 +110,8 @@ function isModuleString(state: EditorState, str: StringNode): boolean {
 }
 
 const IDENT = /[A-Za-z_$][\w$]*/g;
-/** Syntax nodes that are a name the checker may know (not keywords, strings or comments). */
-const NAME_NODE = /Name|Definition|Identifier|^Label$/;
+/** Syntax nodes that are a name the checker may know (not keywords, strings or comments); in YAML any word of a key or a value. */
+const NAME_NODE = /Name|Definition|Identifier|^Label$|^(?:Literal|QuotedLiteral|BlockLiteralContent|Anchor|Alias)$/;
 
 /** The name at an offset (also just before it: the caret at a name's end), when the syntax says it is one. */
 export function nameAt(state: EditorState, pos: number): { from: number; to: number; name: string } | undefined {
@@ -1069,6 +1072,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     highlightSpecialChars(),
     history(),
     drawSelection(),
+    EditorView.scrollMargins.of((view) => ({ top: pinnedHeight.get(view) ?? 0 })),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
     indentOnInput(),

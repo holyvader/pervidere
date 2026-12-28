@@ -4,7 +4,7 @@ import { readSetting, writeSetting } from "./settings.ts";
 import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginLanguages.ts";
 
 /*
- * The Code view's colours, per language. Each language the editor knows (scripts, JSON, CSS,
+ * The Code view's colours, per language. Each language the editor knows (scripts, JSON, YAML, CSS,
  * SCSS / Sass, Less) follows the editor default, which follows the app theme, unless one is picked:
  * any app theme, built-in or custom, lends the editor its code colours. The editor's ground
  * (`.pv-codev__code`, which holds the editor, its sticky line and peeks) carries `data-pv-lang`;
@@ -14,13 +14,14 @@ import { onLanguagesChange, pluginLanguageFor, pluginLanguages } from "./pluginL
  */
 
 /** A built-in language, or a plugin language's id (F5). */
-export type EditorLanguage = "script" | "json" | "css" | "scss" | "less" | (string & {});
+export type EditorLanguage = "script" | "json" | "yaml" | "css" | "scss" | "less" | (string & {});
 /** A plugin language id as a stored key or a `[data-pv-lang]` value (A13). */
 const LANG_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
 export const EDITOR_LANGUAGES: { id: EditorLanguage; label: string; files: string }[] = [
   { id: "script", label: "TypeScript & JavaScript", files: ".ts .tsx .js .jsx .mjs .cjs" },
   { id: "json", label: "JSON", files: ".json .jsonc" },
+  { id: "yaml", label: "YAML", files: ".yaml .yml" },
   { id: "css", label: "CSS", files: ".css" },
   { id: "scss", label: "SCSS & Sass", files: ".scss .sass" },
   { id: "less", label: "Less", files: ".less" },
@@ -31,6 +32,7 @@ export function editorLanguage(file: string): EditorLanguage | undefined {
   const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
   if (/^[mc]?[jt]sx?$/.test(ext)) return "script";
   if (ext === "json" || ext === "jsonc") return "json";
+  if (ext === "yaml" || ext === "yml") return "yaml";
   if (ext === "css") return "css";
   if (ext === "scss" || ext === "sass") return "scss";
   if (ext === "less") return "less";

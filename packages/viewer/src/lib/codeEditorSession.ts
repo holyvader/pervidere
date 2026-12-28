@@ -8,7 +8,7 @@ import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { Compartment, type EditorState, type StateEffect, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
-import { hasCodeLanguage, isStyleFile } from "./codeFiles.ts";
+import { hasCodeLanguage, isStyleFile, isYamlFile } from "./codeFiles.ts";
 import { type CssVariable, cssVariablesIn } from "./cssValues.ts";
 import {
   autoSaver,
@@ -30,6 +30,7 @@ import {
   peekDeclaration,
   saveBuffer,
   setCaret,
+  setYamlLevels,
   setProblems,
   setTabDiff,
   showCallHierarchy,
@@ -42,6 +43,7 @@ import { language } from "./codeHighlight.ts";
 import { onLanguagesChange } from "./pluginLanguages.ts";
 import { DEFAULT_FORMATTER, formatOnSave, formatterKnown, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
+import { yamlLevels } from "./yamlLevels.ts";
 import { formatWarnings } from "./warnings.ts";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -245,7 +247,8 @@ async function write(f: FileState, b: FileBase, formatFirst: boolean, reviewed?:
   const base = b.base;
   const input = f.state.doc;
   let text = serialize(input.toString(), base);
-  if (formatFirst && formatOnSave() && hasCodeLanguage(file)) {
+  // (YAML only when asked, with Format document: a save never rewrites a workflow or a lockfile)
+  if (formatFirst && formatOnSave() && hasCodeLanguage(file) && !isYamlFile(file)) {
     const formatted = await format(f, b, true);
     if (formatted !== undefined) text = formatted;
   }
@@ -526,6 +529,13 @@ export function reportCaret(f: FileState) {
   const { line, col } = lineCol(f.state.doc, head);
   const at = nameAt(f.state, head);
   setCaret(at ? { file: f.file, line, col, symbolCol: lineCol(f.state.doc, at.from).col, endCol: lineCol(f.state.doc, at.to).col, name: at.name } : { file: f.file, line, col }, lines);
+  if (isYamlFile(f.file)) setYamlLevels(f.file, yamlLevels(f.state, head));
+}
+
+/** The state of a file on screen: the focused editor's, else another's. */
+export function shownState(file: string): EditorState | undefined {
+  const shown = [session.current?.view, ...session.views.keys()].filter((v) => !!v && currentFile(v) === file);
+  return shown[0]?.state;
 }
 
 // The history field is immutable. Copy it after mapping the other view's own selection.

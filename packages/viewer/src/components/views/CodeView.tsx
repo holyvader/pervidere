@@ -52,7 +52,7 @@ import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { isMarkdownFile, isRasterImage, isSvgFile, opensInCode } from "../../lib/codeFiles.ts";
+import { isMarkdownFile, isRasterImage, isSvgFile, isYamlFile, opensInCode } from "../../lib/codeFiles.ts";
 import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
 import { MarkdownPreview } from "./MarkdownPreview.tsx";
 import { ImagePreview, SvgPreview } from "./ImagePreview.tsx";
@@ -66,7 +66,10 @@ import { OpenTabsMenu } from "./OpenTabsMenu.tsx";
 import { showProblems, useProblems } from "../../lib/problems.ts";
 import { RenderTreeView } from "./RenderTreeView.tsx";
 import { CallTreeView } from "./CallTreeView.tsx";
-import { findInCurrent, saveCurrent } from "../../lib/codeEditorSession.ts";
+import { findInCurrent, saveCurrent, shownState } from "../../lib/codeEditorSession.ts";
+import { yamlTop } from "../../lib/yamlLevels.ts";
+import { yamlPickEntries } from "../menus/yamlMenu.tsx";
+import { YamlCrumbs } from "./YamlCrumbs.tsx";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 
 import type { FormatterInfo } from "../../lib/api.ts";
@@ -534,7 +537,7 @@ function pathMenuEntries(snapshot: Snapshot, file: string): MenuEntry[] {
 
 /** The path bar's problem count: a click lists them under the code. */
 /** A file's language, by its extension (the status bar). */
-const LANGUAGES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript JSX", mts: "TypeScript", cts: "TypeScript", js: "JavaScript", jsx: "JavaScript JSX", mjs: "JavaScript", cjs: "JavaScript", json: "JSON", css: "CSS", scss: "SCSS", md: "Markdown", mdx: "MDX", html: "HTML" };
+const LANGUAGES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript JSX", mts: "TypeScript", cts: "TypeScript", js: "JavaScript", jsx: "JavaScript JSX", mjs: "JavaScript", cjs: "JavaScript", json: "JSON", yaml: "YAML", yml: "YAML", css: "CSS", scss: "SCSS", md: "Markdown", mdx: "MDX", html: "HTML" };
 
 /**
  * The Code view's part of the status bar: its keys on the left (approximate off the working tree);
@@ -899,7 +902,7 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
 
 /**
  * The file shown as VS Code's breadcrumbs: its folders, the file, then the declaration around the
- * caret (a click goes to it).
+ * caret, in YAML the keys and list items around it.
  */
 function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
   const line = useCodeEditor((s) => s.caret[file]?.line);
@@ -917,14 +920,19 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
     const r = e.currentTarget.getBoundingClientRect();
     setPick({ at: { x: r.left, y: r.bottom + 2 }, entries, title });
   };
-  const decls = () =>
-    Object.values(snapshot.nodes)
+  const yaml = isYamlFile(file);
+  const inYaml = useCodeEditor((s) => yaml && !!s.yaml[file]?.length);
+  const decls = () => {
+    const state = yaml ? shownState(file) : undefined;
+    if (state) return yamlPickEntries(file, state, yamlTop(state), useCodeEditor.getState().yaml[file]?.[0]?.from);
+    return Object.values(snapshot.nodes)
       .filter((n) => n.filePath === file && n.kind !== "module" && n.loc && hasCode(n))
       .sort((a, b) => a.loc!.line - b.loc!.line)
       .map((n): MenuEntry => {
         const I = KIND_META[n.kind].icon;
         return { type: "item", value: n.id, label: n.name, icon: <I size={14} />, hint: `:${n.loc!.line}`, onSelect: () => openCode({ file, line: n.loc!.line, col: n.loc!.col - 1 }) };
       });
+  };
   return (
     <>
       {parts.map((p, i) => (
@@ -933,8 +941,8 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
           <button
             type="button"
             className="pv-crumbs__seg"
-            data-last={(i === parts.length - 1 && !el) || undefined}
-            title={i === parts.length - 1 ? "Its declarations, and the files beside it" : "The folders and files beside it"}
+            data-last={(i === parts.length - 1 && !el && !inYaml) || undefined}
+            title={i === parts.length - 1 ? `Its ${yaml ? "keys" : "declarations"}, and the files beside it` : "The folders and files beside it"}
             onClick={(e) => openAt(e, [...(i === parts.length - 1 ? [...decls(), ...(decls().length ? [{ type: "separator" } as MenuEntry] : [])] : []), ...folderEntries(files, parts.slice(0, i).join("/"), 1)], parts.slice(0, i).join("/") || "Project")}
           >
             {p}
@@ -950,6 +958,7 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
           </button>
         </>
       )}
+      {yaml && <YamlCrumbs file={file} />}
       <ContextMenu at={pick?.at ?? null} onClose={() => setPick(undefined)} title={pick?.title} entries={pick?.entries ?? []} />
     </>
   );

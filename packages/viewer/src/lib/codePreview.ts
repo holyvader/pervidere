@@ -10,7 +10,7 @@ import { pluginLanguages } from "./pluginLanguages.ts";
  * settings' previews: lines of [text, class] runs. Loaded on demand with the editor's languages.
  */
 
-export const SAMPLES: Record<"script" | "json" | "css" | "scss" | "less", { file: string; code: string }> = {
+export const SAMPLES: Record<"script" | "json" | "yaml" | "css" | "scss" | "less", { file: string; code: string }> = {
   script: {
     file: "Greeting.tsx",
     code: `// Says hello to whoever is signed in
@@ -21,6 +21,7 @@ export function Greeting({ user }: Props) {
 }`,
   },
   json: { file: "package.json", code: `{\n  "name": "my-app",\n  "private": true,\n  "version": 1.2,\n  "scripts": { "dev": "next dev" }\n}` },
+  yaml: { file: "compose.yaml", code: `# what runs beside the app\nservices:\n  db:\n    image: postgres:17\n    ports: ["5432:5432"]\n    restart: true\n    retries: 3` },
   css: { file: "app.css", code: `/* the page's card */\n.card:hover > h2 {\n  color: #3b82f6;\n  margin: 0 auto !important;\n}` },
   scss: { file: "app.scss", code: `// the page's card\n$gap: 8px;\n.card {\n  &:hover { padding: $gap * 2; }\n  @include rounded(4px);\n}` },
   less: { file: "app.less", code: `// the page's card\n@gap: 8px;\n.card {\n  padding: @gap;\n  .rounded(4px);\n}` },

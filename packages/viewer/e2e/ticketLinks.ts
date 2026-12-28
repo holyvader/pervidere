@@ -153,7 +153,7 @@ try {
 
   // ── The chat, both plugins on ────────────────────────────────────────────────────────────────────
   await page.evaluate(() => (window as any).__pv.getState().leavePluginSpace());
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await send("[[say Fixed ACME-101 and `ENG-107`, encoded as UTF-8. See https://acme.atlassian.net/browse/ACME-120.]]");
   const link = (text: string) => log().locator('a[data-chat-link="ticket"]', { hasText: text }).last();
   check(await until(() => link("ACME-101").isVisible()), "a ticket number in Claude's reply is a link");
@@ -182,7 +182,7 @@ try {
     localStorage.setItem("pervidere.plugins", JSON.stringify(c));
   });
   await start();
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   check(!(await tab("Jira").isVisible().catch(() => false)), "both plugins are off");
   check(await until(() => link("ACME-101").isVisible()), "the number is still a link");
   await link("ACME-101").click();

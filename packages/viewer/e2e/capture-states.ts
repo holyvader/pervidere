@@ -11,6 +11,8 @@ const out = process.argv[2] ?? "../../docs/redesign/screens";
 const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
 const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const p: Page = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+// the Details in front: the assistant is on the right by default
+await p.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));
 

@@ -11,6 +11,8 @@ import { chromium, type Locator, type Page } from "playwright-core";
 const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+// the Details in front: the assistant is on the right by default
+await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;
@@ -120,7 +122,7 @@ await expectMenu("Explorer section header", page.locator(".pv-xsection__head"), 
 await page.keyboard.press(process.platform === "darwin" ? "Meta+j" : "Control+j");
 await page.locator(".pv-bpanel__tab").first().waitFor({ timeout: 5000 }).catch(() => {});
 if (await page.locator(".pv-bpanel__tab").count()) {
-  await expectMenu("bottom panel tab", page.locator(".pv-bpanel__tab"), ["Close the panel"]);
+  await expectMenu("bottom panel tab", page.locator(".pv-bpanel__tab"), ["Minimize the panel"]);
   await page.locator(".pv-bpanel__tab", { hasText: "Scripts" }).click();
   await page.locator(".pv-scripts__row").first().waitFor({ timeout: 8000 }).catch(() => {});
   if (await page.locator(".pv-scripts__row").count()) {

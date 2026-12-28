@@ -101,7 +101,7 @@ async function open() {
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 async function openPanel() {
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await box().waitFor({ timeout: 10000 });
 }
 const place = placeOf(page);

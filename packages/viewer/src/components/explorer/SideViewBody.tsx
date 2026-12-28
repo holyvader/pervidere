@@ -1,5 +1,5 @@
-import { ActionIconButton, Button, ContextMenu, Flex, Kbd, PanelBar, Text, textPx } from "@pervidere/design-system";
-import { IconFilter, IconFolderTree, IconList, IconLocate, IconPanelClose } from "@pervidere/design-system/icons";
+import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text, textPx } from "@pervidere/design-system";
+import { IconFilter, IconFolderTree, IconList, IconLocate } from "@pervidere/design-system/icons";
 import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -28,9 +28,8 @@ import { OUTLINE_SECTION } from "../../lib/features.ts";
 import { SearchView } from "./SearchView.tsx";
 
 import { focusEditor } from "../../lib/sideViews.ts";
-import { SidebarTabs } from "../SidebarTabs.tsx";
 import { ViewBody } from "../containers/viewHost.tsx";
-import { useFold } from "../containers/viewHostContext.ts";
+import { ViewBar } from "../containers/ViewBar.tsx";
 
 /**
  * The left side views' bodies (Explorer, Search, Changes), wherever their container is (R5): the left
@@ -48,7 +47,6 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const diagramView = useExplorer((s) => diagramOpen(s));
   const activeFile = useCodeEditor((s) => s.active);
   const revealed = useTreeReveal((s) => s.n);
-  const fold = useFold();
   // "Select opened file" (IntelliJ's crosshair): the Code view's open file, else the element shown
   const openedId = useMemo(() => {
     if (!snapshot) return undefined;
@@ -157,7 +155,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
 
   return (
     <ViewBody display="flex" flexDirection="column" overflowY="hidden">
-      <PanelBar label={<SidebarTabs title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"} />}>
+      <ViewBar title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"}>
         {view === "project" && openedId && (
           <ActionIconButton
             label={viewMode === "code" ? "Select the open file in the tree" : "Select the element shown in the tree"}
@@ -178,8 +176,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
             onClick={() => setFiltering(!filtering)}
           />
         )}
-        <ActionIconButton label="Hide the file tree" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={fold} />
-      </PanelBar>
+      </ViewBar>
       <Flex
         direction="column"
         flex="1"

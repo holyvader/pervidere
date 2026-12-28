@@ -27,6 +27,8 @@ await page.addInitScript((file) => {
   if (!sessionStorage.getItem("vc-started")) {
     // a clean layout for this run (kept over the reload below)
     for (const k of Object.keys(localStorage)) if (k.startsWith("pervidere.")) localStorage.removeItem(k);
+    // the Details in front: the assistant is on the right by default
+    localStorage.setItem("pervidere.agentOpen", "false");
     sessionStorage.setItem("vc-started", "1");
   }
   localStorage.setItem("pervidere.scanMerge", "false");
@@ -100,7 +102,7 @@ await bottomTab.waitFor({ timeout: 3000 }).catch(() => {});
 check((await bottomTab.getAttribute("aria-selected")) === "true", "R5 Move to ▸ Bottom panel: Details is the panel's tab, shown");
 check((await sidebarTabs.locator('[data-view="details"]').count()) === 0, "R5 …and left the right sidebar");
 await shot("r5-details-in-panel");
-await expectMenu("R5 a moved view's panel tab", bottomTab, ["Details ✓", "Move to", "Reset all view locations", "Close the panel"]);
+await expectMenu("R5 a moved view's panel tab", bottomTab, ["Details ✓", "Move to", "Reset all view locations", "Minimize the panel"]);
 await expectMenu("R5 a built-in panel tab says it stays", page.locator(".pv-bpanel [role=tab]", { hasText: "Problems" }), ["Move to"]);
 // drag: the Explorer's activity item onto the right edge's drop zone
 const explorer = page.locator('[data-activity-bar] [data-view="project"]');

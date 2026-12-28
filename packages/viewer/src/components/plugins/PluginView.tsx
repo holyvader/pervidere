@@ -1,7 +1,6 @@
-import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, PanelBar, Popover, ProgressBar } from "@pervidere/design-system";
-import { SidebarTabs } from "../SidebarTabs.tsx";
-import { useFold } from "../containers/viewHostContext.ts";
-import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconPanelClose, IconSearch, IconClose } from "@pervidere/design-system/icons";
+import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Popover, ProgressBar } from "@pervidere/design-system";
+import { ViewBar } from "../containers/ViewBar.tsx";
+import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconSearch, IconClose } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage } from "../../lib/plugins.ts";
 import { openTicket, pickFilter, runViewAction, setSearch, type SideViewItem } from "../../lib/pluginBridge.ts";
@@ -24,7 +23,6 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const { key, decl, plugin } = item;
-  const foldView = useFold();
   const m = plugin.manifest!;
   const state = usePluginViews((s) => s.states[key]);
   const chosen = usePluginViews((s) => s.chosen[key]);
@@ -39,12 +37,11 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
   const firstLoad = busy && (!state || (!state.rows.length && !state.message));
   return (
     <>
-      <PanelBar label={<SidebarTabs title={decl.title} />}>
+      <ViewBar title={decl.title}>
         {(decl.toolbar ?? []).map((c) => (
           <ActionIconButton key={c} label={title(c)} icon={<CommandIcon name={commands.find((x) => x.id === c)?.icon} fallback={<span>{title(c).slice(0, 1)}</span>} />} size="2xs" color="fg.subtle" disabled={!item.running || !!state?.busy} onClick={() => runViewAction(key, c)} />
         ))}
-        <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={foldView} />
-      </PanelBar>
+      </ViewBar>
       <div className="pv-pview" aria-busy={busy || undefined}>
         {/* not before the view has a list to search (Connect …): the search box comes with the filters */}
         {item.running && decl.search && (search || state?.filters) && <SearchBox viewKey={key} title={decl.title} placeholder={decl.search} value={search} state={state} onDown={() => body.current?.querySelector<HTMLElement>("[role=tree]")?.focus()} />}

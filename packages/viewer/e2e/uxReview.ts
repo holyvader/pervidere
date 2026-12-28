@@ -117,7 +117,7 @@ await expectMenu("a file link in the terminal", () => page.mouse.click(at.x, at.
 await page.locator(".pv-term__box").first().hover({ position: { x: 300, y: 5 } });
 await expectMenu("the terminal, from the keyboard", async () => (await term.locator("textarea").first().focus(), page.keyboard.press("Shift+F10")), ["Copy", "Paste", "Copy folder path"]);
 await expectMenu("a terminal's tab", right(term.locator("[data-terminal]")), ["New terminal", "Close terminal", "Close other terminals"]);
-await expectMenu("the strip beside the tabs", () => term.locator(".pv-term__bar").click({ button: "right", position: { x: 500, y: 12 } }), ["New terminal", "Close the panel"]);
+await expectMenu("the strip beside the tabs", () => term.locator(".pv-term__bar").click({ button: "right", position: { x: 500, y: 12 } }), ["New terminal", "Minimize the panel"]);
 const again = await link();
 await page.mouse.click(again.x, again.y);
 await tabs.filter({ hasText: "layout.tsx" }).first().waitFor({ timeout: 6000 }).catch(() => {});

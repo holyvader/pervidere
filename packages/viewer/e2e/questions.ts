@@ -139,7 +139,7 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
 
   await send("add filters [[ask]]");
   await card().waitFor();

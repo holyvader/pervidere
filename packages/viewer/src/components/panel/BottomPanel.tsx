@@ -1,5 +1,5 @@
 import { ActionIconButton } from "@pervidere/design-system";
-import { IconClose, IconPanelLeft } from "@pervidere/design-system/icons";
+import { IconPanelLeft } from "@pervidere/design-system/icons";
 import { useMemo, useRef } from "react";
 import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
 import { keyHint } from "../../lib/keymap.ts";
@@ -19,6 +19,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { endDrag, panelTabOf, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../../lib/viewContainers.ts";
 import { FIXED_NOTE } from "../../lib/viewLayout.ts";
 import { HostedView } from "../containers/HostedView.tsx";
+import { FoldButton } from "../containers/ViewBar.tsx";
 import { viewDropProps } from "../containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "../containers/viewMenus.tsx";
 import { useShallow } from "zustand/react/shallow";
@@ -34,7 +35,7 @@ const TABS: { tab: PanelTab; label: string }[] = [
 
 /**
  * The bottom panel (VS Code's; lib/panel.ts): under the view, in every view, ⌘J. Tabs Problems ·
- * Usages · Search · Scripts · Debug · Terminal with their counts, Close on the right; drag its top edge to resize
+ * Usages · Search · Scripts · Debug · Terminal with their counts, its collapse button on the right; drag its top edge to resize
  * (double-click resets). Opening and closing animate its height (`--pv-dur-panel`); a tab switch is instant.
  */
 export function BottomPanel() {
@@ -101,7 +102,7 @@ export function BottomPanel() {
                 openMenu(e, [
                   { type: "item", value: "show", label: "Show", disabled: t === tab, onSelect: () => pick(t) },
                   ...(t === "terminal" ? [{ type: "item" as const, value: "new-terminal", label: "New terminal", hint: keyHint("newTerminal"), onSelect: () => void newTerminal() }] : []),
-                  { type: "item", value: "close", label: "Close the panel", hint: keyHint("panel"), onSelect: hidePanel },
+                  { type: "item", value: "close", label: "Minimize the panel", hint: keyHint("panel"), onSelect: hidePanel },
                   { type: "separator" },
                   { type: "item", value: "move", label: "Move to", disabled: true, note: FIXED_NOTE.panel, onSelect: () => {} },
                 ])
@@ -141,7 +142,7 @@ export function BottomPanel() {
             </button>
           ))}
         </div>
-        <ActionIconButton label={`Close the panel (${keyHint("panel")})`} icon={<IconClose />} size="2xs" color="fg.subtle" onClick={hidePanel} />
+        <FoldButton container="bottom" />
       </header>
       <div className="pv-bpanel__body">
         {isViewTab(tab) ? (

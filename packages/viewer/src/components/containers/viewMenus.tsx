@@ -1,8 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconClose, IconDetailsClose } from "@pervidere/design-system/icons";
+import { IconAgent, IconDetailsClose } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import { CONTAINER_LABEL, CONTAINERS, type ContainerId, DEFAULT_RATIO, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
-import { agentHooks } from "../../lib/agent.ts";
 import { canSplit, foldContainer, isSplit, moveViewTo, resetAllLocations, revealView, setRailHidden, setSplit, setSplitRatio, showInHalf, swapSplit, useViewLayout, viewInfo, viewsInContainer, whereIs } from "../../lib/viewContainers.ts";
 
 /*
@@ -19,7 +18,6 @@ export interface ViewMenuActions {
   swap: () => void;
   half: (at: 0 | 1, id: ViewId) => void;
   fold: (c: ContainerId) => void;
-  closeClaude: () => void;
   hideRail: (hidden: boolean) => void;
   resetRatio: () => void;
 }
@@ -32,14 +30,15 @@ export const VIEW_ACTIONS: ViewMenuActions = {
   swap: swapSplit,
   half: showInHalf,
   fold: foldContainer,
-  closeClaude: () => agentHooks.hide(),
   hideRail: setRailHidden,
   resetRatio: () => setSplitRatio(DEFAULT_RATIO),
 };
 
-const FOLD_LABEL: Record<ContainerId, string> = { left: "Hide the side panel", right: "Minimize the sidebar", bottom: "Close the panel" };
-const FOLD_HINT: Record<ContainerId, () => string> = { left: () => keyHint("sidebarToggle"), right: () => keyHint("detailsToggle"), bottom: () => keyHint("panel") };
+export const FOLD_LABEL: Record<ContainerId, string> = { left: "Hide the side panel", right: "Minimize the sidebar", bottom: "Minimize the panel" };
+export const FOLD_HINT: Record<ContainerId, () => string> = { left: () => keyHint("sidebarToggle"), right: () => keyHint("detailsToggle"), bottom: () => keyHint("panel") };
 const sep: MenuEntry = { type: "separator" };
+/** Collapsing is the container's, whatever view is in it (contract IDE-63). */
+export const foldEntry = (c: ContainerId, fold: (c: ContainerId) => void = foldContainer): MenuEntry => ({ type: "item", value: "fold", label: FOLD_LABEL[c], icon: <IconDetailsClose size={14} />, hint: FOLD_HINT[c](), onSelect: () => fold(c) });
 
 /**
  * Move to ▸ Left sidebar · Right sidebar · Bottom panel, then Reset location. A view that can't move:
@@ -75,7 +74,7 @@ export interface TabMenuState {
   half?: 0 | 1;
 }
 
-/** A view's tab (or a split half's title): the container's views · split · Move to ▸ · fold / close. */
+/** A view's tab (or a split half's title): the container's views · split · Move to ▸ · fold. */
 export function viewTabMenu(s: TabMenuState, a: ViewMenuActions = VIEW_ACTIONS): MenuEntry[] {
   const nav: MenuEntry[] = s.views.map((v) => ({
     type: "item",
@@ -91,9 +90,7 @@ export function viewTabMenu(s: TabMenuState, a: ViewMenuActions = VIEW_ACTIONS):
     own.push({ type: "item", value: "swap", label: "Swap top and bottom", onSelect: a.swap });
   } else if (s.container === "right") own.push({ type: "item", value: "split", label: "Split (two views stacked)", disabled: !s.canSplit, note: s.canSplit ? undefined : "Needs two views in the sidebar", onSelect: () => a.split(true) });
   const move: MenuEntry[] = [moveToEntries(s.view, s.container, a), { type: "item", value: "reset-all", label: "Reset all view locations", disabled: !s.moved, onSelect: a.resetAll }];
-  const last: MenuEntry[] = [{ type: "item", value: "fold", label: FOLD_LABEL[s.container], icon: <IconDetailsClose size={14} />, hint: FOLD_HINT[s.container](), onSelect: () => a.fold(s.container) }];
-  if (s.view.id === "claude" && s.shown.includes("claude")) last.push({ type: "item", value: "close", label: `Close ${s.view.title}`, icon: <IconClose size={14} />, hint: "Esc", onSelect: a.closeClaude });
-  return [...nav, sep, ...(own.length ? [...own, sep] : []), ...move, sep, ...last];
+  return [...nav, sep, ...(own.length ? [...own, sep] : []), ...move, sep, foldEntry(s.container, a.fold)];
 }
 
 /** A folded right sidebar's rail icon: show each view · Move to ▸ · hide the rail. */

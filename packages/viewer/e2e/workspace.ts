@@ -160,6 +160,9 @@ try {
   };
   const openCount = async () => {
     await showProjects();
+    // off the rows: an open tooltip marks its row data-state="open" too
+    await page.mouse.move(800, 600);
+    await page.locator('[data-scope="tooltip"][data-part="content"][data-state="open"]').first().waitFor({ state: "hidden" });
     return projPanel().locator('[data-proj-item][data-state="open"], [data-proj-item][data-state="screen"]').count();
   };
   const groupLabel = async (name: string) => (await projPanel().locator(`[data-group="${dirOf(name)}"]`).getAttribute("data-label").catch(() => null)) ?? "";
@@ -361,7 +364,7 @@ try {
   const logText = () => panel().getByRole("log", { name: "Conversation with Claude" }).innerText();
   const openPanel = async () => {
     if (await box().isVisible().catch(() => false)) return;
-    await page.getByRole("button", { name: /^Claude \(/ }).click();
+    await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
     await box().waitFor({ timeout: 10000 });
   };
   const say = async (text: string) => {

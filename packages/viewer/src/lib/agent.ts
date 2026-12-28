@@ -569,7 +569,6 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), files: next.files ?? [], refs: next.refs ?? [] });
 }
 
-/** ⌃⌘I and the toolbar's Claude: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
 /**
  * Claude is a view that may live in any container (lib/viewContainers.ts sets these): whether it's on
  * screen, how to put it away, and how to bring its container out when it opens.
@@ -577,6 +576,8 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
 export const agentHooks = {
   /** Lite mode (lib/claudeLite.ts): true when its message box took the focus instead of the panel opening. */
   instead: () => false,
+  /** The panel is asked for by name (its tab, the rail): lite mode ends. */
+  classic: () => {},
   shown: () => useAgent.getState().open && detailsShown(useExplorer.getState()),
   hide: () => useAgent.getState().setOpen(false),
   unfold: () => {
@@ -584,6 +585,7 @@ export const agentHooks = {
   },
 };
 
+/** ⌃⌘I: opens the panel (unfolding the sidebar), or closes it when it's open and unfolded. */
 export function toggleClaude() {
   if (!useAssistants.getState().on.length) return;
   if (agentHooks.shown()) agentHooks.hide();
@@ -885,7 +887,8 @@ export const useAgent = create<AgentState>((set, get) => ({
   modelChoice: ((m) => (MODEL_CHOICES.includes(m) ? m : ""))(readSetting<string>(MODEL_KEY, "")),
   skillsOff: [],
   revising: false,
-  open: readSetting(OPEN_KEY, false),
+  // on the right from the start, until it's closed (Bart, 2026-12-28)
+  open: readSetting(OPEN_KEY, true),
   running: false,
   limits: readSetting<PlanLimits | undefined>(LIMITS_KEY, undefined),
   refs: [],
@@ -959,7 +962,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     // every assistant off: there is nothing to open
     if (open && !useAssistants.getState().on.length) return;
     if (open && agentHooks.instead()) return;
-    writeSetting(OPEN_KEY, open || undefined);
+    writeSetting(OPEN_KEY, open);
     // its container folded (the right sidebar's rail, the left sidebar, the panel): opening Claude brings it out
     if (open) agentHooks.unfold();
     set({ open });

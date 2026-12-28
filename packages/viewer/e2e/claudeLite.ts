@@ -143,7 +143,9 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  // on the right from the start, with nothing to click in the title bar
+  check((await panel().isVisible()) && !(await page.getByRole("button", { name: /^Claude \(/ }).count()), "L0 Claude is on the right from the start, and the title bar has no button for it");
+  check((await panel().getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L0 the panel's bar has one collapse button and no close");
   await box().click();
   await pickers("the panel", "picker-panel");
   await panel().getByRole("button", { name: "Lite", exact: true }).click();
@@ -330,6 +332,51 @@ try {
   await seen(lite());
   await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(true));
   check(await seen(panel()), "L13 History opens in the panel");
+  await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(false));
+
+  // Lite works wherever the panel is, again and again: beside nothing else, moved, split (it did nothing there)
+  const right = page.locator('[data-container="right"]');
+  const move = async (tab: ReturnType<typeof item>, to: string) => {
+    await tab.click({ button: "right" });
+    await page.getByRole("menu").last().getByText("Move to", { exact: true }).hover();
+    await item(to).click();
+  };
+  const claudeTab = () => page.locator('[data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
+  const toLite = async (where: string) => {
+    await panel().getByRole("button", { name: "Lite", exact: true }).click();
+    const on = (await seen(bar())) && (await gone(panel()));
+    await box().click();
+    check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Lite puts the panel away and shows the box`);
+  };
+  await move(right.locator('[role=tab][data-view="details"]').first(), "Bottom panel");
+  await seen(page.locator('.pv-bpanel [role=tab][data-view="details"]'));
+  const folds = page.locator(".pv-bpanel").getByRole("button", { name: /^(Minimize|Close|Hide)/ });
+  check((await folds.count()) === 1 && /^Minimize the panel/.test((await folds.getAttribute("aria-label")) ?? ""), "L18 the Details beside Scripts: one collapse button, the panel's");
+  await shot("details-beside-scripts");
+  await toLite("the only view on the right");
+  await page.keyboard.press("Control+Alt+b");
+  check((await seen(panel())) && (await gone(lite())), "L18 …the sidebar unfolded: the panel, not both");
+  await toLite("…and once more");
+  await page.getByRole("tab", { name: "Show Claude" }).click();
+  check((await seen(panel())) && (await gone(lite())), "L18 …its icon in the rail opens the panel");
+  await panel().getByRole("textbox", { name: "Message to Claude" }).click();
+  await page.keyboard.press("Escape");
+  check(await gone(panel()), "L18 Esc puts it away with nothing else in the sidebar");
+  await page.getByRole("tab", { name: "Show Claude" }).click();
+  await move(claudeTab(), "Left sidebar");
+  await seen(panel());
+  await toLite("in the left sidebar");
+  await claudeTab().click();
+  check((await seen(panel())) && (await gone(lite())), "L18 …its icon on the left opens the panel");
+  await move(claudeTab(), "Bottom panel");
+  await seen(panel());
+  check((await folds.count()) === 1, "L18 Claude in the bottom panel: still one collapse button");
+  await toLite("in the bottom panel");
+  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).resetAllLocations());
+  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).setSplit(true));
+  check((await seen(panel())) && (await gone(lite())), "L18 a split brings the panel back");
+  check((await right.getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L18 split in two: one collapse button for both");
+  await toLite("in a split");
 } catch (e) {
   fail(`stopped: ${(e as Error).stack ?? e}`);
   await shot("failure");

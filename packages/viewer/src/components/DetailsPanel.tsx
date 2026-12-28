@@ -1,16 +1,15 @@
 import type { GraphNode } from "@pervidere/schema";
-import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelBar, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@pervidere/design-system";
-import { IconArrowDown, IconArrowUp, IconClose, IconCopy, IconDetailsClose, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@pervidere/design-system/icons";
+import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@pervidere/design-system";
+import { IconArrowDown, IconArrowUp, IconCopy, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@pervidere/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { childEdges, downKinds, INVOKES, parentEdges } from "../graph/relations.ts";
 import { CHANGE_WORD } from "../lib/diff.ts";
 import { KIND_META, fileNote, routeCaption } from "../lib/kinds.tsx";
 import { useExplorer, useRelationFilter, diagramOpen } from "../store.ts";
 import { isFolder } from "../graph/drawn.ts";
-import { SidebarTabs } from "./SidebarTabs.tsx";
 import "./details/details.css";
 import { ViewBody } from "./containers/viewHost.tsx";
-import { useFold } from "./containers/viewHostContext.ts";
+import { ViewBar } from "./containers/ViewBar.tsx";
 import { FolderDetails } from "./FolderDetails.tsx";
 import { EmptyDetails } from "./details/EmptyDetails.tsx";
 import { routeOf } from "../graph/drawn.ts";
@@ -40,14 +39,12 @@ import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx
 import { elementMenu } from "./menus/elementMenu.tsx";
 import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";
 import { DetailsCoverage } from "./coverage/DetailsCoverage.tsx";
-import { keyHint } from "../lib/keymap.ts";
 
 /**
  * Details of the selected element. Shares its visual language with the canvas and the node
  * tooltip: the kind's icon tile, code-coloured props/signatures, tinted chips, relation colours.
  */
 export function DetailsPanel() {
-  const fold = useFold();
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   // what the file tree points at, else the diagram's selection
@@ -58,9 +55,7 @@ export function DetailsPanel() {
   const selection = useExplorer((s) => s.selection);
   const filter = useRelationFilter();
   const [copyAt, setCopyAt] = useState<{ x: number; y: number }>();
-  const { select, expand, addNodes, inspect } = useExplorer.getState();
-  // closing a file-tree inspection goes back to the diagram's selection (if any)
-  const closeDetails = () => (useExplorer.getState().inspectedId ? inspect(undefined) : select(undefined));
+  const { expand, addNodes } = useExplorer.getState();
   const node = selectedId ? snapshot?.nodes[selectedId] : undefined;
 
   const relations = useMemo(() => {
@@ -135,10 +130,7 @@ export function DetailsPanel() {
       // anywhere else in the details (props, hooks, signature…): the element's own menu
       onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(node.id)), displayName(node))}
     >
-      <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
-        <ActionIconButton label="Close" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={closeDetails} />
-      </PanelBar>
+      <ViewBar sticky />
       <PanelHeader>
         {/* the name and what it is (kind, boundary, Next.js role, tags) on one row, wrapping when narrow */}
         <Wrap gap="5px" align="center" rowGap="1.5">

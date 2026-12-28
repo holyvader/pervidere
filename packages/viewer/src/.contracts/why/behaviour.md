@@ -45,3 +45,9 @@ Bart (2026-12-28): the arrows typed as text looked poor, so they are the app's c
 
 ## IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
 Bart (2026-12-28): long paths ran out of the bubble or broke over two lines. He asked for "/.../" in the middle to make them fit, with the full path in the tooltip. The path you are asked to allow is never shortened: there you must see all of it
+
+## IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
+Bart (2026-12-28): Lite stopped doing anything. With the panel the only view of its sidebar, moved, or in a split, lite mode stayed on behind it, so the button had nothing left to turn on. The toolbar's assistant icon is gone: while an assistant is on, its tab is on the right
+
+## IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
+Bart (2026-12-28): with the Details moved next to Scripts there were two bars with a collapse and an x, and the chat's x did nothing. Only panels collapse, not what is inside them

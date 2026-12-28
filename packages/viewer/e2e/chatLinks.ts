@@ -119,7 +119,7 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
   await page.waitForTimeout(2500);
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await box().waitFor({ timeout: 10000 });
 
   // ── AI1: a Bash command's file is counted ──────────────────────────────────────────────────────

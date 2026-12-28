@@ -119,3 +119,7 @@ IDE-60 folded code says how many lines it hides and keeps its arrow in sight; th
   tags: editor
 IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
   tags: assistants
+IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
+  tags: assistants
+IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
+  tags: menus

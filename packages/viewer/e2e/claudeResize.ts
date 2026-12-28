@@ -18,7 +18,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent, null, { timeout: 60000 });
 await page.waitForTimeout(3000);
-await page.getByRole("button", { name: /^Claude \(/ }).click();
+await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
 await page.getByRole("textbox", { name: "Message to Claude" }).waitFor();
 await page.evaluate((n) => {
   const reply = [

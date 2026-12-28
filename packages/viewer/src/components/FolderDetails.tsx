@@ -5,22 +5,20 @@ import {
   Button,
   Flex,
   KindTile,
-  PanelBar,
   PanelHeader,
   Stack,
   TagChip,
   Text,
   Wrap, dur } from "@pervidere/design-system";
-import { IconClose, IconCopy, IconDetailsClose, IconFocus, IconFolder, IconFolderUp, IconPlus } from "@pervidere/design-system/icons";
+import { IconCopy, IconFocus, IconFolder, IconFolderUp, IconPlus } from "@pervidere/design-system/icons";
 import { useMemo } from "react";
 import { FOLDER_PREFIX } from "../graph/drawn.ts";
 import { folderContents, folderPath, parentFolders } from "../graph/folder.ts";
 import { KIND_META } from "../lib/kinds.tsx";
 import { NodeActionBar } from "./details/NodeActionBar.tsx";
 import { ViewBody } from "./containers/viewHost.tsx";
-import { useFold } from "./containers/viewHostContext.ts";
+import { ViewBar } from "./containers/ViewBar.tsx";
 import { useExplorer, diagramOpen } from "../store.ts";
-import { SidebarTabs } from "./SidebarTabs.tsx";
 import { openLinked } from "../lib/follow.ts";
 import { Section } from "./Section.tsx";
 import { FolderCoverage } from "./coverage/DetailsCoverage.tsx";
@@ -36,12 +34,11 @@ const KIND_ORDER: NodeKind[] = ["module", "component", "hook", "function", "serv
 
 /** Details of a selected folder: what it contains, in the same visual language as other nodes. */
 export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?: boolean }) {
-  const fold = useFold();
   const snapshot = useExplorer((s) => s.snapshot);
   const graph = useExplorer((s) => s.graph);
   // the add / center / expand actions are the diagram's: the render stack and tree have none of them
   const diagram = useExplorer((s) => diagramOpen(s));
-  const { select, addNodes, showParentFolders } = useExplorer.getState();
+  const { addNodes, showParentFolders } = useExplorer.getState();
   const path = folderPath(id);
   const c = useMemo(() => (snapshot ? folderContents(snapshot, path) : undefined), [snapshot, path]);
   const drawn = useMemo(() => new Set(graph.elements.map((e) => e.id)), [graph]);
@@ -54,7 +51,7 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
 
   return (
     <ViewBody onContextMenu={(e) => !isEditable(e.target) && openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), elementMenu(id)), path || "/")}>
-      <PanelBar label={<SidebarTabs />} sticky />
+      <ViewBar sticky />
       <PanelHeader>
         <Flex gap="3" align="start">
           <KindTile kind="module" size={20} color="fg.subtle">
@@ -68,13 +65,6 @@ export function FolderDetails({ id, onDiagram = true }: { id: string; onDiagram?
               Folder · {c.files.length} {c.files.length === 1 ? "file" : "files"} · {total} {total === 1 ? "element" : "elements"}
             </Text>
           </Box>
-          <ActionIconButton label="Minimize the details" icon={<IconDetailsClose />} size="sm" onClick={fold} />
-          <ActionIconButton
-            label="Close"
-            icon={<IconClose />}
-            size="sm"
-            onClick={() => (useExplorer.getState().inspectedId ? useExplorer.getState().inspect(undefined) : select(undefined))}
-          />
         </Flex>
 
         <Flex mt="3" align="center" gap="1.5" bg="syntax.bg" rounded="l2" px="2.5" py="1.5" minW="0">

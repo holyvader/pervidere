@@ -6,7 +6,7 @@ import { type AgentItem, aiName, onlyBackground, type QueuedMessage, useAgent, u
 import { useLoopHere } from "../../lib/agentLoop.ts";
 import { requestMark } from "../../lib/chatLinks.ts";
 import { openChatRequest, useProjectRemote } from "../../lib/chatRemote.ts";
-import { LITE_ATTR, openClassic, useLite } from "../../lib/claudeLite.ts";
+import { LITE_ATTR, openClassic } from "../../lib/claudeLite.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { conversationEntries, requestCards, stepText } from "../../lib/conversationGroups.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
@@ -35,12 +35,10 @@ import "./claudeLite.css";
 const GAP = 16;
 
 export function ClaudeLite() {
-  const panel = useLite((s) => s.panel);
   const ai = useAiName();
   // over the bottom panel, not on it (a workspace covers the panel)
   const above = usePanel((s) => (s.open ? s.height : 0));
   const space = useExplorer((s) => !!s.pluginSpace);
-  if (panel) return null;
   return (
     <div className="pv-lite" role="region" aria-label={`${ai}, lite mode`} style={{ bottom: GAP + (space ? 0 : above) }}>
       <Lite />

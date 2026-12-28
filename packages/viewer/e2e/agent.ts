@@ -114,7 +114,7 @@ const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 
 async function openPanel() {
   if (await panel().isVisible().catch(() => false)) return;
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await box().waitFor({ timeout: 10000 });
 }
 /** Types a message with real keystrokes and sends it with Enter. */
@@ -769,7 +769,7 @@ try {
     await idle();
 
     // the whole sidebar folds to its icon rail with Claude's tab picked (R6)
-    await panel().getByRole("button", { name: /^Minimize the panel/ }).click();
+    await panel().getByRole("button", { name: /^Minimize the sidebar/ }).click();
     const strip = page.locator("[data-rail]").getByRole("tab", { name: "Show Claude" });
     await strip.waitFor({ timeout: 3000 }).catch(() => {});
     check(await strip.isVisible().catch(() => false), "C1.10 Minimize folds the Claude panel to the icon rail");

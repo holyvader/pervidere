@@ -34,7 +34,7 @@ describe("the terminal's menus", () => {
     expect(did).toEqual(["close a,c"]);
     expect(terminalTabMenu(own[0]!, [own[0]!], actions).at(-1)).toMatchObject({ disabled: true });
   });
-  test("the empty area", () => expect(labels(terminalAreaMenu(actions, () => {}))).toEqual(["New terminal", "|", "Close the panel"]));
+  test("the empty area", () => expect(labels(terminalAreaMenu(actions, () => {}))).toEqual(["New terminal", "|", "Minimize the panel"]));
 });
 
 describe("whose a key is in the terminal", () => {

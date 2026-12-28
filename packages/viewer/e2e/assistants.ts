@@ -151,7 +151,7 @@ try {
   await settings(false);
 
   // the picker, and a conversation handed over
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await send("Claude", "first, to Claude");
   await idle();
   check(sent.at(-1)!.engine === undefined && (await page.getByRole("combobox", { name: "Agent" }).isVisible()), "A3 Claude answers as before, with its agents");
@@ -329,7 +329,7 @@ try {
   await settings(true);
   await flip("Codex");
   await settings(false);
-  await page.getByRole("button", { name: /^Codex \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Codex/ }).first().click();
   await box("Codex").waitFor();
   await page.getByText("first, to Claude").first().waitFor();
   check((await box("Codex").isVisible()) && (await page.getByText("first, to Claude").first().isVisible()) && !(await page.getByRole("combobox", { name: "Assistant" }).isVisible()), "A9 only Codex on: its panel, the conversation kept, nothing to pick");

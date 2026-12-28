@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.79
+- Fixed: The address suggestions in the Live preview are no longer hidden behind the route bar (#221)
+  Pages, recent addresses and dev servers show in full over the page, also in a narrow panel.
+
 ## 0.8.78
 - Better: Ask why, and the assistant looks the reason up itself instead of getting a guess (#220)
   The app no longer picks reasons by the words of your question: in a large project it could pick the wrong one.

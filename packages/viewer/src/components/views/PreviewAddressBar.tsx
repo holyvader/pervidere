@@ -1,7 +1,8 @@
-import { ActionIconButton, Button, FormField, Input, Popover } from "@pervidere/design-system";
+import { ActionIconButton, Button, FormField, Input, Popover, useOwnWindow } from "@pervidere/design-system";
 import { IconCheck, IconHistory, IconKey, IconMore, IconPlay, IconPlus, IconRoute, IconTag, IconTrash } from "@pervidere/design-system/icons";
 import type { PreviewLogin, Snapshot } from "@pervidere/schema";
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { copyText, later } from "../menus/menuParts.ts";
 import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameMenuContext, moreMenu, suggestionMenu } from "../menus/previewAddressMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -246,8 +247,8 @@ export function PreviewAddressBar(p: AddressBarProps) {
           </button>
         )}
         <span className="pv-addr__dot" data-state={state} title={dotTitle} role="img" aria-label={dotTitle} />
-        {editing && (
-          <div className="pv-addr__drop" role="listbox" aria-label="Suggestions" onMouseDown={(e) => e.preventDefault()}>
+        {editing && field && (
+          <Suggestions field={field}>
             <div className="pv-addr__row-addresses">
               <span className="pv-addr__sub">Address</span>
               {addresses.map((a) => chip(a, a.id === address?.id, () => (setEditing(false), ctx.pick(a))))}
@@ -277,7 +278,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
                 </div>
               );
             })}
-          </div>
+          </Suggestions>
         )}
       </div>
       {origin && (
@@ -326,6 +327,35 @@ export function PreviewAddressBar(p: AddressBarProps) {
       )}
       {editor && <AddressEditor at={editor.at} address={editor.address} target={target} addresses={addresses} onClose={() => setEditor(undefined)} onSave={(list, saved) => (p.setAddresses(list), saved && p.onGo({ origin: originOfUrl(saved.url), address: saved }))} />}
     </>
+  );
+}
+
+/** The suggestions under the field, at the window's end: the bar clips what doesn't fit its row, and the route bar and the page are drawn after it. */
+function Suggestions({ field, children }: { field: HTMLElement; children: ReactNode }) {
+  const own = useOwnWindow();
+  const [at, setAt] = useState<{ left: number; top: number; width: number; maxHeight: number }>();
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = field.getBoundingClientRect();
+      const width = Math.min(560, own.innerWidth - 16);
+      const top = r.bottom + 5;
+      setAt({ left: Math.max(8, Math.min(r.left, own.innerWidth - width - 8)), top, width, maxHeight: own.innerHeight - top - 8 });
+    };
+    place();
+    const seen = new ResizeObserver(place);
+    seen.observe(field);
+    own.addEventListener("resize", place);
+    return () => {
+      seen.disconnect();
+      own.removeEventListener("resize", place);
+    };
+  }, [field, own]);
+  // (a press keeps the focus in the field: losing it closes them)
+  return createPortal(
+    <div className="pv-addr__drop" role="listbox" aria-label="Suggestions" style={at} onMouseDown={(e) => e.preventDefault()}>
+      {children}
+    </div>,
+    own.document.body,
   );
 }
 

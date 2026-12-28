@@ -103,3 +103,5 @@ IDE-52 a linked test that couldn't run (a package that isn't installed, a runner
   tags: contracts
 IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
   tags: contracts
+IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as text: it never runs
+  tags: security

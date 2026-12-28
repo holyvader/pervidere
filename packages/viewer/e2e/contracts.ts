@@ -279,7 +279,7 @@ try {
     return n;
   }, (await page.screenshot({ clip })).toString("base64"));
   await shot("03c-fold-arrows");
-  check(red === 0, "LOOK-R7 the editor's fold arrows never show through");
+  check(red === 0, "LOOK-R8 the editor's fold arrows never show through");
   await on.evaluate((el) => (el as Element).remove());
 
   // ── beside the code ──

@@ -76,7 +76,18 @@ test("LOOK-R6 a shape with cut corners is never rounded too", () => {
   expect(count(sources, hits(/<[^<>]*\bpv-(?:cut|hex)\b[^<>]*\s(?:rounded|borderRadius)=|<[^<>]*\s(?:rounded|borderRadius)=[^<>]*\bpv-(?:cut|hex)\b/g))).toEqual({});
 });
 
-test("LOOK-R7 a view kept under another is see-through as well as hidden", async () => {
+test("LOOK-R7 plain buttons and text fields take the theme's colours", () => {
+  // every colour a button's recipe reads from its palette follows a token the themes set
+  const value = (name: string) => String(system.tokens.allTokens.find((t) => t.name === `colors.${name}`)?.originalValue);
+  for (const [part, from] of Object.entries({ fg: "fg", border: "border.emphasized", subtle: "bg.muted", muted: "bg.emphasized", solid: "fg", contrast: "bg", focusRing: "fg.subtle" })) expect([part, value(`gray.${part}`)]).toEqual([part, `{colors.${from}}`]);
+  // without a `border` of its own a palette's outline button gets the grey one's
+  for (const p of ["accent", "component"]) expect([p, value(`${p}.border`)]).toEqual([p, `{colors.${p}.emphasized}`]);
+  // a text field has no ground of its own
+  const fields = Object.entries(system._config.globalCss ?? {}).filter(([selector]) => /^input:not\(.*\), textarea$/.test(selector));
+  expect(fields.map(([, css]) => css)).toEqual([{ backgroundColor: "transparent" }]);
+});
+
+test("LOOK-R8 a view kept under another is see-through as well as hidden", async () => {
   const app = await Bun.file(join(packages, "viewer/src/App.tsx")).text();
   expect(app).toContain('const OUT_OF_SIGHT = { visibility: "hidden", opacity: 0 } as const;');
   // the main column and the five views drawn over it; none hidden in another way

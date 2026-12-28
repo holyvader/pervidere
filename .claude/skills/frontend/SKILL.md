@@ -467,7 +467,7 @@ Restart the server (a new port) with a fresh browser context to check that state
 - e2e: `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/tests.ts` (port 5247) on packages/fixtures/tests-app with `PERVIDERE_FAKE_TESTS=1` (a deterministic fake runner; exactly "1"). It holds the right-click steps for the Tests places (the contextMenus fixture has no tests).
 
 ## Views kept under another
-- The main column and the space views (Tests, Contracts, Flows, Git, plugins) stay mounted, hidden with `OUT_OF_SIGHT` (App.tsx): `visibility: hidden` alone let the editor's fold arrows show over Contracts (LOOK-R7).
+- The main column and the space views (Tests, Contracts, Flows, Git, plugins) stay mounted, hidden with `OUT_OF_SIGHT` (App.tsx): `visibility: hidden` alone let the editor's fold arrows show over Contracts (LOOK-R8).
 
 ## Contracts (lib/contracts.ts, lib/contractsView.ts, components/contracts/)
 - What a folder must do, in business words, with the proof beside each line (Bart, 2026-12-22). Activity item "Contracts" (`TreeView "contracts"`, a `SpaceView` like Tests), side panel of folders, the folder's contract, the picked line's details, a status bar item, `Contracts: …` in the palette, "New contract" / "Show contract" on a folder in the Files tree. It belongs to no AI tool: nothing in it is Claude's but the Ask entries.

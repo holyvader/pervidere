@@ -15,6 +15,7 @@ import { usePanel } from "../../lib/panel.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { Composer, PermissionCard } from "./AgentPanel.tsx";
+import { BOX_BUTTON } from "./boxButton.ts";
 import { FilePreviewHost } from "./Attachments.tsx";
 import { ContractsCard } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
@@ -168,7 +169,7 @@ function Lite() {
         <Composer
           lite={{
             small,
-            tail: <ActionIconButton label="Open the full conversation" icon={<IconDetailsOpen />} size="sm" rounded="full" minW="36px" w="36px" h="36px" color="fg.subtle" onClick={openClassic} />,
+            tail: <ActionIconButton label="Open the full conversation" icon={<IconDetailsOpen />} {...BOX_BUTTON} color="fg.subtle" onClick={openClassic} />,
           }}
         />
       </Box>

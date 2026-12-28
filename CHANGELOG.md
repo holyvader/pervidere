@@ -11,11 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.84
+## 0.8.88
 - Fixed: Contracts show the error when a test can't run (#223)
   A missing package or a runner that doesn't start is named over the list and beside the line, with Install packages and Show output.
   Bun's own errors for a test file that doesn't load now show in Tests too.
 - Fixed: Fold arrows of the code editor no longer show through Contracts, Tests, Flows and Git (#223)
+
+## 0.8.86
+- Fixed: Comments no longer show in the Markdown preview (#226)
+  Markers such as `<!-- BEGIN:nextjs-agent-rules -->` are hidden, also when a comment has several lines.
+  Comments inside code still show, and so does one that isn't closed yet.
+
+## 0.8.85
+- Fixed: Buttons and answer fields take their colours from the theme (#225)
+  Cancel, Remove and other outlined buttons have a visible edge in every theme.
+  The field for your own answer no longer has a reddish grey background when Claude asks something.
+  Send, Stop and the other buttons in the message box are cut like the box.
 
 ## 0.8.82
 - New: The open file shows the contract lines about it, and whether they hold (#224)

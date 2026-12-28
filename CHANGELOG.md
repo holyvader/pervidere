@@ -12,9 +12,9 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.99
-- Better: A new thread is another chat in the folder you have open
+- Better: A new thread is another chat in the folder you have open (#234)
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.
-- New: Ask for a worktree in the chat
+- New: Ask for a worktree in the chat (#234)
   Say "do this in a new worktree" and the app makes it, opens it and goes on there. Claude, Codex and Gemini can all do it.
   The Projects list marks these worktrees, and the tooltip names the chat.
 

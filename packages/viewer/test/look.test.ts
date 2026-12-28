@@ -95,6 +95,23 @@ test("LOOK-R8 a view kept under another is see-through as well as hidden", async
   expect(app.match(/visibility: "hidden"/g)).toHaveLength(1);
 });
 
+test("LOOK-R9 the columns left of the code keep their width while a file scrolls", () => {
+  // a column marked on some lines only takes its width from `roomWhile`; the others have a fixed one
+  // (measured in the browser by e2e/codeGutter.ts)
+  const fixed = { "cm-pvBpGutter": 'width: "14px"', "cm-pvDiffGutter": 'width: "7px"', "cm-pvBlameGutter": 'width: "calc(160px' };
+  const found: string[] = [];
+  for (const { file, text } of viewer) {
+    for (const [, name, rest] of text.matchAll(/\bgutter\(\{\s*class: "([\w-]+)",([\s\S]*?)\n\s*domEventHandlers/g)) {
+      found.push(name!);
+      const width = fixed[name as keyof typeof fixed];
+      expect(`${name}: ${width ? text.includes(width) : rest!.includes("...roomWhile(")}`, file).toBe(`${name}: true`);
+    }
+  }
+  expect(found.sort()).toEqual(["cm-pvBlameGutter", "cm-pvBpGutter", "cm-pvCovGutter", "cm-pvDiffGutter", "cm-pvRiskGutter", "cm-pvTestGutter"]);
+  const editor = viewer.find((s) => s.file.endsWith("lib/codeMirror.ts"))!.text;
+  expect(editor).toMatch(/"\.cm-foldGutter \.cm-pvFold": \{[^}]*width: "calc\(1ch \+ 2px\)"/);
+});
+
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */
 function hueOf(value: string): number | undefined {
   const m = /oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)/.exec(value);

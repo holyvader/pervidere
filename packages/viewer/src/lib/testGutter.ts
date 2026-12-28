@@ -4,6 +4,7 @@ import { isTestFile, type TestFile, type TestNode, type TestResult } from "@perv
 import { spinnerElement } from "@pervidere/design-system";
 import { openMenu } from "./menuHost.ts";
 import { codeUi } from "./codeUi.ts";
+import { FILL, roomWhile } from "./steadyGutter.ts";
 import { canDebugPackage, canRunPackage, runNodes, showTests, useTests } from "./tests.ts";
 import { fileView, nodeStatus, nodesAtLines, type RunCtx, type Status, STATUS_WORD } from "./testsView.ts";
 
@@ -202,6 +203,7 @@ export function testGutter(file: string): Extension {
     gutter({
       class: "cm-pvTestGutter",
       markers: (view) => view.state.field(field).gutter,
+      ...roomWhile((s) => s.field(field).gutter.size > 0, { width: "16px" }),
       domEventHandlers: {
         mousedown: (view, line, event) => {
           const e = event as MouseEvent;
@@ -224,7 +226,8 @@ export function testGutter(file: string): Extension {
 }
 
 const testTheme = EditorView.baseTheme({
-  ".cm-pvTestGutter .cm-gutterElement": { width: "16px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "calc(10px * var(--pv-text-scale, 1))", lineHeight: "1" },
+  ".cm-pvTestGutter .cm-gutterElement": { display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: "calc(10px * var(--pv-text-scale, 1))", lineHeight: "1" },
+  ".cm-pvTestGutter .cm-gutterElement:not(.cm-pvRoom)": FILL,
   ".cm-pvTest": { borderRadius: "3px", padding: "1px", transition: "background var(--pv-dur-hover, 100ms)" },
   ".cm-pvTest:hover": { background: "var(--chakra-colors-bg-muted)" },
   ".cm-pvTest[data-st=passed]": { color: "var(--chakra-colors-tests-passed-fg)" },

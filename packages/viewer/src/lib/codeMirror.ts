@@ -225,6 +225,8 @@ const theme = EditorView.theme({
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent", outline: `1px solid ${ed("bracket", "var(--chakra-colors-border-emphasized)")}` },
   "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent", outline: "1px solid var(--chakra-colors-diff-removed-fg)" },
   ".cm-foldGutter .cm-gutterElement": { padding: "0 4px", cursor: "pointer", color: ed("gutter", "var(--chakra-colors-fg-subtle)") },
+  // one width for both arrows: ⌄ often comes from a wider font than the code's, and the column would change with the lines on screen
+  ".cm-foldGutter .cm-pvFold": { display: "inline-flex", justifyContent: "center", boxSizing: "border-box", width: "calc(1ch + 2px)" },
   ".cm-pvFold[data-open]": { opacity: "0", transition: "opacity var(--pv-dur-hover) var(--pv-ease)" },
   ".cm-gutters:hover .cm-pvFold[data-open]": { opacity: "1" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--chakra-colors-bg-muted)", border: "none", color: "var(--chakra-colors-fg-muted)", padding: "0 4px", borderRadius: "3px", cursor: "pointer" },

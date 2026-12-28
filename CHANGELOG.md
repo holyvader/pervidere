@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.78
+- Better: Ask why, and the assistant looks the reason up itself instead of getting a guess (#220)
+  The app no longer picks reasons by the words of your question: in a large project it could pick the wrong one.
+  The assistant is told where the reasons are written, and to say so when there is none.
+  Name a rule or a ticket and its reason still comes at once. Answers should now name the ticket too.
+
 ## 0.8.77
 - Better: The Projects list shows less: just names, branches, tickets and what changed (#219)
   The Main checkout and Worktree badges, the repository and the folder moved to a tidier tooltip.

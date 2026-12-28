@@ -98,29 +98,6 @@ export function asksWhy(text: string): boolean {
   return WHY.test(own) || REASON.test(own);
 }
 
-/** The start of each word that says something: "cancelled" and "cancel" are one, and so are most endings of other languages. */
-const stems = (text: string) => new Set((text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.slice(0, 5)));
-const COMMON = new Set("that this then than them they there their these those with without from into onto have having does doing done been being were will would should could must when what where which while about after before because just only also some such like much more most very even still ever never always every each other another here your yours mine ours know tell want need make made makes work works working thing things happen happens built build code rule rules reason reasons dlaczego czemu jest jego jeszcze tylko moze mozna trzeba dziala robi kiedy gdzie ktory ktora ktore przez oraz albo zeby".split(" "));
-type Line = ReturnType<typeof linesOf>[number];
-const FIT_MAX = 3;
-/** The lines a question is about, by its words: rare words count more, the line's own more than its reason's, and the folders the message is in a little. */
-export function linesAsked(lines: readonly Line[], question: string, dirs: readonly string[]): Line[] {
-  const asked = stems(question);
-  const rows = lines.map((l) => ({ l, own: stems([l.line.text, l.line.name, l.line.how, ...(l.line.steps ?? [])].join(" ")), why: stems(l.line.because ?? "") }));
-  const weight = new Map([...asked].map((w) => [w, Math.log(1 + rows.length / (1 + rows.filter((r) => r.own.has(w) || r.why.has(w)).length))]));
-  const scored = rows.map(({ l, own, why }) => {
-    let [score, words] = [0, 0];
-    for (const [w, n] of weight) {
-      if (!own.has(w) && !why.has(w)) continue;
-      words++;
-      score += own.has(w) ? 2 * n : n;
-    }
-    return { l, words, score: l.folder && dirs.includes(l.folder) ? score * 1.25 : score };
-  });
-  // one word in common says little, unless the question has no more
-  const fit = scored.filter((s) => s.words >= Math.min(2, asked.size) && s.words > 0).sort((a, b) => b.score - a.score);
-  return fit.filter((s) => s.score >= 0.6 * fit[0]!.score).slice(0, FIT_MAX).map((s) => s.l);
-}
 /** Of the reasons that go with one message, the most letters; the rest are read where they are. */
 const REASONS_MAX = 8000;
 const POINTERS_MAX = 10;
@@ -148,8 +125,8 @@ export function foldersFor(folders: readonly ContractFolder[], text: string, pat
 
 /**
  * What is put after a message: the folders' contracts the session doesn't have yet (`has`: by folder, what it was sent).
- * A line's reason and tickets go only when the message (`asked`) names the line or one of its tickets, or asks why:
- * then of the lines its words are about, wherever they are, else of the folders it is in.
+ * A line's reason and tickets go only when the message (`asked`) names the line or one of its tickets. Asked why of
+ * anything else, the assistant is told where the reasons are and looks for itself: picking them by words missed too often.
  */
 export function briefing(folders: readonly ContractFolder[], dirs: readonly string[], has: ReadonlyMap<string, string>, asked = ""): { text: string; sent: SentContracts; now: Map<string, string> } | undefined {
   const now = new Map(has);
@@ -170,14 +147,10 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
   const from = new Set<string>();
   let [room, pointers] = [REASONS_MAX, 0];
   const lines = linesOf(folders);
-  const named = lines.filter(({ line }) => ids.has(line.id) || line.tickets?.some((t) => namesTicket(asked, t)));
-  const why = !named.length && asksWhy(asked);
-  const about = why ? linesAsked(lines, asked, dirs) : [];
-  const here = why && !about.length ? lines.filter((l) => l.folder && dirs.includes(l.folder) && reasonApart(l.line)) : [];
-  for (const { folder, file, line } of [...named.filter((l) => reasonApart(l.line)), ...about, ...here]) {
+  const named = lines.filter(({ line }) => reasonApart(line) && (ids.has(line.id) || line.tickets?.some((t) => namesTicket(asked, t))));
+  for (const { folder, file, line } of named) {
     const key = `\0why:${file}#${line.id}`;
-    const told = !!(line.because || line.tickets?.length);
-    const t = `${reasonText(line)}\n  (${told ? "" : "no reason is written down; "}contract: ${file})`;
+    const t = `${reasonText(line)}\n  (contract: ${file})`;
     if (has.get(key) === t) continue;
     if (t.length > room) {
       if (++pointers <= POINTERS_MAX) reasons.push(`${line.id}: read it in ${line.why?.file ?? file}`);
@@ -186,20 +159,24 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
     room -= t.length;
     now.set(key, t);
     reasons.push(t);
-    if (!told) continue;
     sent.reasons = (sent.reasons ?? 0) + 1;
     from.add(folder);
   }
   if (from.size && !sent.lines) sent.folders = [...from];
-  if (why && lines.some((l) => reasonApart(l.line)))
+  if (!named.length && lines.length && asksWhy(asked)) {
+    const apart = lines.filter((l) => reasonApart(l.line));
+    const near = [...new Set(apart.filter((l) => l.folder && dirs.includes(l.folder)).map((l) => l.line.why?.file ?? l.file))].slice(0, POINTERS_MAX);
     reasons.push(
-      `${about.length ? "These were picked by the words of the message, so the one asked about may be another. If none of them answers it, the" : here.length ? "These are the reasons of the folders you are in. The" : "No line fits this question by its words. The"} project's other reasons are in the files .contracts/why/*.md of its folders: search them, also in other words and in the language they are written in, before you answer. If none says why, say that it isn't written down.`,
+      apart.length
+        ? `The reasons are written in the files .contracts/why/*.md of the project's folders, or under a line in .contracts/*.md.${near.length ? ` Start with ${near.join(", ")}.` : ""} Search them before you answer, also in other words and in the language they are written in. If none says why, say that it isn't written down.`
+        : "No reason is written down in this project's contracts. Say so, and don't make one up.",
     );
+  }
   if (!parts.length && !reasons.length && (!hint || has.has("\0hint"))) return undefined;
   if (hint) now.set("\0hint", hint);
   const text = [
     "<project-contracts>",
-    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Asked how something works or why, answer from the contracts and their reasons, and name the line. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
+    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Asked how something works or why, answer from the contracts and their reasons, and name the line and its ticket when it has one. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
     ...parts,
     ...(reasons.length ? [`# Why, for what this message is about\n${reasons.join("\n")}`] : []),
     ...(hint ? [hint] : []),

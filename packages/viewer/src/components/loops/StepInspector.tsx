@@ -16,7 +16,7 @@ import { PLACES } from "../../lib/flowRunView.ts";
 import { reverseProblem, useLoopEditor, whensOf } from "../../lib/loopEditor.ts";
 import { branchesOf, GROUP_MAX, INSTRUCTIONS_MAX, isFixed, type LoopProblem, LOOP_MAX, whenWords } from "../../lib/loopGraph.ts";
 import { useScripts } from "../../lib/scripts.ts";
-import { EntryEditor } from "../agent/Library.tsx";
+import { EntryEditor } from "../agent/EntryEditor.tsx";
 import { ArchitectureStep } from "./ArchitectureStep.tsx";
 import { FilesStep } from "./FilesStep.tsx";
 import { removeStepAndFocus } from "./removeStep.ts";

@@ -9,6 +9,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -84,23 +85,11 @@ async function open() {
   }
 }
 const panel = () => page.getByRole("complementary", { name: "Claude" });
-const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
-async function openPanel() {
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
-  await box().or(panel().getByRole("region", { name: "Agents and skills" })).first().waitFor({ timeout: 10000 });
-}
-async function loopsTab() {
-  await openPanel();
-  const lib = panel().getByRole("region", { name: "Agents and skills" });
-  if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
-  // via Skills, so the list mounts again and reloads the files written behind its back
-  await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Flows" }).click();
-  await panel().getByRole("list", { name: "Flows" }).waitFor();
-}
+const place = placeOf(page);
+const loopsTab = () => place.open("Flows");
 const closeDialog = async () => (await page.keyboard.press("Escape"), await dialog().waitFor({ state: "hidden" }));
-const lib = () => panel().getByRole("region", { name: "Agents and skills" });
+const lib = () => place.main;
 const userAgent = (n: string) => join(home, ".claude", "agents", `${n}.md`);
 const projAgent = (n: string) => join(proj, ".claude", "agents", `${n}.md`);
 const userLoop = (n: string) => join(home, ".claude", "loops", `${n}.json`);
@@ -112,12 +101,10 @@ const until = async (f: () => boolean | Promise<boolean>, ms = 5000) => {
 
 try {
   await open();
-  await openPanel();
-  await panel().getByRole("button", { name: "Agents & skills" }).click();
-  await lib().waitFor();
+  await place.open("Agents");
 
   // ── an agent saved for the user ──
-  await lib().getByRole("button", { name: "New agent" }).click();
+  await place.make("agent");
   check(await lib().getByRole("radio", { name: "This project" }).isChecked(), "S1 a new agent is saved in the project by default");
   await lib().getByRole("textbox", { name: /^Name/ }).fill("my-helper");
   await lib().getByRole("textbox", { name: "Description" }).fill("Helps everywhere");
@@ -125,15 +112,15 @@ try {
   check(await lib().getByText("In your ~/.claude/agents: yours, in every project.").isVisible(), "S1 the hint says where My user saves");
   await shot("1-agent-save-in");
   await lib().getByRole("button", { name: "Save" }).click();
-  await lib().getByRole("listitem", { name: "my-helper" }).waitFor();
+  await place.side.getByRole("listitem", { name: "my-helper" }).waitFor();
+  await lib().getByRole("heading", { level: 1, name: "my-helper" }).waitFor();
   check(existsSync(userAgent("my-helper")) && !existsSync(projAgent("my-helper")), "S1 saved in ~/.claude/agents, not the project");
-  const row = lib().getByRole("listitem", { name: "my-helper" });
+  const row = place.side.getByRole("listitem", { name: "my-helper" });
   check((await row.textContent())?.includes("User") ?? false, "S1 the row is marked User");
-  check(await row.getByRole("button", { name: "Edit my-helper" }).isVisible(), "S2 a user agent can be edited");
-
+  
   // ── a name in words: the ID follows it until it's written by hand ──
   {
-    await lib().getByRole("button", { name: "New agent" }).click();
+    await place.make("agent");
     const name = lib().getByRole("textbox", { name: /^Name/ });
     const id = lib().getByRole("textbox", { name: /^ID/ });
     await name.fill("Checkout helper");
@@ -146,29 +133,28 @@ try {
     check((await id.inputValue()) === "checkout-expert", "IDE-56 …until it's made from the name again");
     await lib().getByRole("textbox", { name: "Description" }).fill("Knows the checkout");
     await lib().getByRole("button", { name: "Save" }).click();
-    const named = lib().getByRole("listitem", { name: "Checkout expert" });
+    const named = place.side.getByRole("listitem", { name: "Checkout expert" });
     await named.waitFor();
     check(readFileSync(projAgent("checkout-expert"), "utf8").includes("display_name: Checkout expert\n"), "IDE-56 the file has the ID, the name is in it");
     await named.click({ button: "right" });
     check(await page.getByRole("menuitem", { name: "Copy ID" }).isVisible(), "IDE-56 its menu copies the ID");
     await page.keyboard.press("Escape");
-    await named.getByRole("button", { name: "Edit Checkout expert" }).click();
+    await place.menu("Checkout expert", "Edit");
     check(!(await id.isEditable()) && (await name.isEditable()), "IDE-56 once saved, the name can be changed and the ID can't");
     await name.fill("Cart expert");
     await lib().getByRole("button", { name: "Save" }).click();
-    await lib().getByRole("listitem", { name: "Cart expert" }).waitFor();
+    await place.side.getByRole("listitem", { name: "Cart expert" }).waitFor();
     check(existsSync(projAgent("checkout-expert")) && !existsSync(projAgent("cart-expert")), "IDE-56 a new name leaves the file where it is");
     await shot("1c-named-row");
   }
 
   // ── moved to the project by Edit › Save in ──
-  await row.getByRole("button", { name: "Edit my-helper" }).click();
+  await place.menu("my-helper", "Edit");
   check(await lib().getByRole("radio", { name: "My user" }).isChecked(), "S2 the form shows where it is");
   await lib().getByRole("radio", { name: "This project" }).click();
   check(await lib().getByText("Save moves it from ~/.claude/agents to .claude/agents.").isVisible(), "S2 the hint says Save moves it");
   await shot("2-agent-move");
   await lib().getByRole("button", { name: "Save" }).click();
-  await lib().getByRole("button", { name: "New agent" }).waitFor();
   check(await until(() => existsSync(projAgent("my-helper")) && !existsSync(userAgent("my-helper"))), "S2 moved: in the project, gone from ~/.claude");
   check(readFileSync(projAgent("my-helper"), "utf8").includes("description: Helps everywhere"), "S2 …with its text");
 
@@ -176,20 +162,19 @@ try {
   mkdirSync(join(home, ".claude", "agents"), { recursive: true });
   writeFileSync(userAgent("old-one"), "---\nname: old-one\ndescription: x\n---\nPrompt\n");
   // the Library reads the files again when it opens
-  await lib().getByRole("button", { name: "Back to the conversation" }).click();
-  await panel().getByRole("button", { name: "Agents & skills" }).click();
-  await lib().getByRole("button", { name: "Delete old-one" }).click();
-  check(await lib().getByText("Delete old-one? This removes ~/.claude/agents/old-one.md.").isVisible(), "S3 Delete names the user file");
-  await lib().getByRole("button", { name: "Delete", exact: true }).click();
+  await place.open("Agents");
+  await place.menu("old-one", "Delete…");
+  check(await place.side.getByText("Delete old-one? This removes ~/.claude/agents/old-one.md.").isVisible(), "S3 Delete names the user file");
+  await place.side.getByRole("button", { name: "Delete", exact: true }).click();
   check(await until(() => !existsSync(userAgent("old-one"))), "S3 the user agent is deleted");
 
   // ── a loop saved for the user ──
   await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill("everywhere");
-  await panel().getByRole("radio", { name: "My user" }).click();
+  await place.make("flow");
+  await place.main.getByRole("textbox", { name: "Name" }).fill("everywhere");
+  await place.main.getByRole("radio", { name: "My user" }).click();
   await shot("3-new-loop");
-  await panel().getByRole("button", { name: "Create" }).click();
+  await place.main.getByRole("button", { name: "Create" }).click();
   await dialog().waitFor({ timeout: 15000 });
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
   check(await dialog().getByRole("radio", { name: "My user" }).isChecked(), "S4 the editor shows Save in: My user");
@@ -211,14 +196,58 @@ try {
   mkdirSync(join(home, ".claude", "loops"), { recursive: true });
   writeFileSync(userLoop("everywhere"), readFileSync(projLoop("everywhere")));
   await loopsTab();
-  const rows = panel().getByRole("list", { name: "Flows" }).getByRole("listitem", { name: "everywhere" });
+  const rows = place.list("Flows").getByRole("listitem", { name: "everywhere" });
   await until(async () => (await rows.count()) === 2);
   check((await rows.count()) === 2 && (await rows.nth(0).textContent())!.includes("Project") && (await rows.nth(1).textContent())!.includes("User"), "S6 a project and a user loop of one name are both listed");
   await shot("5-loop-list");
-  await rows.nth(1).getByRole("button", { name: "Delete everywhere" }).click();
-  check(await panel().getByText("Delete everywhere? This removes ~/.claude/loops/everywhere.json.").isVisible(), "S6 Delete names the user file");
-  await panel().getByRole("button", { name: "Delete", exact: true }).click();
+  await rows.nth(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  check(await place.side.getByText("Delete everywhere? This removes ~/.claude/loops/everywhere.json.").isVisible(), "S6 Delete names the user file");
+  await place.side.getByRole("button", { name: "Delete", exact: true }).click();
   check(await until(() => !existsSync(userLoop("everywhere")) && existsSync(projLoop("everywhere"))), "S6 only the user loop is deleted");
+
+  // ── dozens of skills, agents and flows: found by a word, filtered, pinned (IDE-57) ──
+  for (let i = 0; i < 40; i++) {
+    const [dir, what] = i % 2 ? [join(proj, ".claude", "skills", `skill-${i}`), "the shop"] : [join(home, ".claude", "skills", `skill-${i}`), "every project"];
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), `---\nname: skill-${i}\ndescription: Helps with ${what}\nmetadata:\n  title: ${["Release checklist", "Code review", "Page speed", "Order states", "Translations"][i % 5]} ${i}\n---\n\nDo it.\n`);
+  }
+  await place.open("Skills");
+  const names = () => place.side.locator(".pv-lib__name").allInnerTexts();
+  check(await until(async () => (await names()).length === 41), `IDE-57 every skill is listed (${(await names()).length})`);
+  const all = await names();
+  check(JSON.stringify(all) === JSON.stringify([...all].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))), "IDE-57 …A to Z by name");
+  await shot("6-many-skills");
+  const from = place.side.getByRole("group", { name: "Where it comes from" });
+  await from.getByRole("button", { name: /^User/ }).click();
+  check((await names()).length === 20 && (await place.side.getByRole("listitem").allInnerTexts()).every((t) => /User/.test(t)), "IDE-57 the User filter leaves the user's, each with its badge");
+  await from.getByRole("button", { name: /^All/ }).click();
+  await place.menu("Translations 9", "Pin to the top");
+  check((await place.side.getByRole("list", { name: "Pinned skills" }).innerText()).includes("Translations 9") && (await names())[0] === "Translations 9", "IDE-57 a pinned one comes first");
+  const find = place.side.getByRole("textbox", { name: "Find a flow, agent or skill" });
+  await find.fill("review");
+  check((await place.list("Agents").getByRole("listitem", { name: "Security reviewer" }).isVisible()) && (await place.list("Skills").getByRole("listitem", { name: "Code review 1", exact: true }).isVisible()), "IDE-57 one word finds agents and skills");
+  await shot("7-found");
+  await find.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  check(await until(async () => (await place.main.getByRole("heading", { level: 1 }).innerText()).length > 0), "IDE-57 the arrow and Enter open the first one found");
+  await find.press("Escape");
+  // text typed in a page stays while another one is looked at
+  await place.menu("Translations 9", "Edit");
+  await place.main.getByRole("textbox", { name: "Instructions" }).fill("Half a thought");
+  await shot("8-skill-page");
+  await place.side.getByRole("listitem", { name: "Order states 3", exact: true }).locator(".pv-fl-row__main").click();
+  check((await place.main.getByRole("textbox", { name: "Instructions" }).inputValue()) === "Do it.", "IDE-57 another skill's page");
+  check(await place.side.getByRole("listitem", { name: "Translations 9" }).getByText("Not saved").isVisible(), "IDE-57 the first one's row says it isn't saved");
+  await place.side.getByRole("listitem", { name: "Translations 9" }).locator(".pv-fl-row__main").click();
+  check((await place.main.getByRole("textbox", { name: "Instructions" }).inputValue()) === "Half a thought", "IDE-57 what was typed is still there");
+  // a built-in one is read, not changed
+  await place.open("Agents");
+  await place.side.getByRole("listitem", { name: "Explainer" }).locator(".pv-fl-row__main").click();
+  check((await place.main.getByRole("textbox").count()) === 0 && (await place.main.getByRole("button", { name: "Duplicate" }).isVisible()), "IDE-57 a built-in agent is read, with Duplicate");
+  await shot("9-builtin");
+  await place.main.getByRole("button", { name: "Use in chat" }).click();
+  check((await panel().getByRole("combobox", { name: "Agent" }).inputValue()) === "explainer", "IDE-57 Use in chat picks it there");
 } catch (e) {
   failures++;
   console.error(`✖ stopped: ${(e as Error).stack ?? e}`);

@@ -10,6 +10,8 @@ import { finishRun, type FlowRun, LIMIT_DEFAULT, runName, talkAbout, useFlowRuns
 import { type RunStep, runSteps, STATE_WORDS } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import { useFlowTriggers } from "../../lib/flowTriggers.ts";
+import { useAssistants } from "../../lib/assistants.ts";
+import { pageKey, usePlace } from "../../lib/libraryPlace.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { shownName } from "../../lib/shownName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -25,24 +27,29 @@ import { PermissionCard } from "../agent/AgentPanel.tsx";
 import { ParallelBlock } from "../agent/ParallelBlock.tsx";
 import { copyText } from "../menus/menuParts.ts";
 import { editFlow, runEntries } from "./flowsMenu.tsx";
+import { EntryPage } from "./EntryPage.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
 
 /**
- * The Flows view: one run, its steps as they go on, and what it asks you, answered here with a press.
+ * The middle of Agents & flows: the agent or skill opened from the list (EntryPage), else one run, its steps as they go on, and what it asks you, answered here with a press.
  * Nothing in it needs the chat; "Ask Claude about it" goes there when you want to talk.
  */
 export function FlowsWorkspace() {
   const { root, runs } = useRuns();
   const picked = useFlowRuns((s) => s.shown);
+  const aiOn = useAssistants((s) => s.on.length > 0);
+  // with every assistant off only the flows are left
+  const page = usePlace((s) => (aiOn || s.page?.kind === "flow" ? s.page : undefined));
   const r = runs.find((x) => x.id === picked) ?? runs[0];
   useEffect(() => {
     if (root && r) void ensureHistory(root, r.id);
   }, [root, r?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (root && page) return <EntryPage key={pageKey(page)} root={root} page={page} />;
   if (!root || !r)
     return (
       <div className="pv-fl pv-fl--empty">
-        <EmptyState title="No runs yet" description="Run a flow from the list, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here." />
+        <EmptyState title="Nothing open" description={`${aiOn ? "Open an agent or a skill from the list to read or change it. " : ""}Run a flow, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here.`} />
       </div>
     );
   return <Run key={r.id} root={root} r={r} />;

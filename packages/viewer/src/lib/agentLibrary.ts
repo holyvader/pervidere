@@ -33,7 +33,7 @@ export const libraryHint = (e: AgentEngine, kind: "agent" | "skill", scope: Libr
 export const entryPath = (e: AgentDef | SkillDef): string => e.place ?? `${scopeFolder(e.source === "user" ? "user" : "project")}/${"prompt" in e ? `agents/${e.id ?? e.name}.md` : `skills/${e.id ?? e.name}/SKILL.md`}`;
 
 /** Whose library is asked for when it isn't said: the assistant in use (lib/assistantWiring.ts). */
-export const libraryHooks: { engine: () => AgentEngine } = { engine: () => "claude" };
+export const libraryHooks: { engine: () => AgentEngine; place: () => AgentEngine } = { engine: () => "claude", place: () => "claude" };
 
 /** An agent's or skill's name (also its file's). */
 export const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -108,18 +108,28 @@ export async function readLibrary(root: string, engine: AgentEngine): Promise<Ag
   return data;
 }
 
-export const useLibrary = create<LibraryState>((set, get) => ({
+/** Every list read, the chat's and the Agents & flows view's: a change made in one is read again in the others of its project. */
+const lists: { get: () => LibraryState; set: (s: Partial<LibraryState>) => void }[] = [];
+const readOthers = (self: () => LibraryState, root: string) => {
+  for (const { get } of lists) if (get !== self && get().root === root) void get().load(root, true);
+};
+/** What was just read, for every list of the same assistant's. */
+const share = (root: string, engine: AgentEngine, lib: AgentLibrary) => {
+  for (const { get, set } of lists) if (get().root === root && get().engine === engine) set({ lib, loading: false, error: undefined });
+};
+
+const makeLibrary = (whose: () => AgentEngine) => create<LibraryState>((set, get) => (lists.push({ get, set }), {
   engine: "claude",
   loading: false,
   load: async (root, again) => {
-    const engine = libraryHooks.engine();
+    const engine = whose();
     const same = get().root === root && get().engine === engine;
     if (!again && same && (get().lib || get().loading)) return;
     set({ root, engine, loading: true, error: undefined, ...(same ? {} : { lib: undefined }) });
     const current = () => get().root === root && get().engine === engine;
     try {
       const lib = await readLibrary(root, engine);
-      if (current()) set({ lib, loading: false });
+      if (current()) share(root, engine, lib);
     } catch (e) {
       if (current()) set({ error: (e as Error).message, loading: false });
     }
@@ -128,20 +138,30 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     const { root, engine } = get();
     if (!root) return;
     await post("/api/agent/library/save", { path: root, engine, ...form });
+    readOthers(get, root);
     await get().load(root, true);
   },
   remove: async (kind, id, scope = "project") => {
     const { root, engine } = get();
     if (!root) return;
     await post("/api/agent/library/delete", { path: root, engine, kind, id, scope });
+    readOthers(get, root);
     await get().load(root, true);
   },
   copyTo: async (kind, id, scope, to) => {
     const { root, engine } = get();
     if (!root) return undefined;
-    return (await post("/api/agent/library/copy", { path: root, engine, to, kind, id, scope })).warning;
+    const { warning } = await post("/api/agent/library/copy", { path: root, engine, to, kind, id, scope });
+    readOthers(get, root);
+    return warning;
   },
 }));
+
+/** What the assistant in use reads: the chat's pickers, the flow editor. */
+export const useLibrary = makeLibrary(() => libraryHooks.engine());
+/** What the Agents & flows view lists: any assistant's that is on, whoever the chat is with. */
+export const usePlaceLibrary = makeLibrary(() => libraryHooks.place());
+export type LibraryStore = typeof useLibrary;
 
 /** What the app says once an entry was given to another assistant. */
 export const copiedText = (name: string, to: AgentEngine, warning?: string) => `${name} added to ${ENGINE_NAME[to]}.${warning ? ` ${warning}.` : ""}`;

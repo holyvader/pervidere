@@ -16,7 +16,7 @@ import { askAs, currentEngine, EMPTY_CONVERSATION, engineWorking, threadHooks, u
 const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/components/agent/AgentPanel.tsx": [5, "Claude Code's own / commands (/compact, /context…) and MCP servers' prompts: Codex's and Gemini's modes for apps have neither"],
   "viewer/src/components/agent/ComposerControls.tsx": [4, "each has its models; Claude's picked one is kept in another setting"],
-  "viewer/src/components/agent/Library.tsx": [3, "each one's own form: Codex and Gemini need a description, and their models come from their tools"],
+  "viewer/src/components/agent/EntryEditor.tsx": [2, "each one's own form: Codex and Gemini need a description, and their models come from their tools"],
   "viewer/src/components/agent/UsageButton.tsx": [1, "only Claude Code says how much of the plan is used"],
   "viewer/src/lib/agent.ts": [10, "Claude Code's own / commands, its setting for the model, and requests that name no assistant mean Claude"],
   "viewer/src/lib/agentLibrary.ts": [1, "a request that names no assistant means Claude"],

@@ -84,3 +84,34 @@ button.pv-fl__file:hover { text-decoration: underline; }
 .pv-fl-place label > span > span { color: var(--chakra-colors-fg-muted); }
 
 .pv-status__flows[data-asks] { color: var(--chakra-colors-diff-changed-fg); }
+
+/* Agents & flows: the side panel's search and list, an agent's or a skill's page. */
+.pv-fl-side { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.pv-lib__tools { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 4px 12px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-lib__tools > [role="radiogroup"] { align-self: flex-start; }
+.pv-lib__from { display: flex; flex-wrap: wrap; gap: 5px; }
+.pv-lib__from button { all: unset; box-sizing: border-box; cursor: pointer; padding: 0 7px; border: 1px solid var(--chakra-colors-border); border-radius: 11px; font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 20px; white-space: nowrap; color: var(--chakra-colors-fg-muted); }
+.pv-lib__from button:hover { background: var(--chakra-colors-bg-muted); }
+.pv-lib__from button[aria-pressed="true"] { border-color: var(--chakra-colors-selection-solid); background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); }
+.pv-lib__from button:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-lib__list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+.pv-lib__runs { flex: 0 1 auto; max-height: 40%; overflow-y: auto; border-top: 1px solid var(--chakra-colors-border); }
+.pv-lib__head { padding: 10px 14px 4px; font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-lib__head span { font-weight: 400; }
+.pv-lib__row { align-items: center; gap: 8px; padding: 4px 12px 4px 14px; border-bottom: 0; }
+.pv-lib__row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-fl-row[data-picked] { background: var(--chakra-colors-selection-row-bg); }
+.pv-lib__name, .pv-lib__says { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-lib__row[data-off] .pv-lib__name { color: var(--chakra-colors-fg-subtle); }
+.pv-lib__says { color: var(--chakra-colors-fg-subtle); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-lib__unsaved { align-self: flex-start; }
+.pv-lib__delete { flex: 1; min-width: 0; }
+.pv-lib__page { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 0; }
+/* a long prompt never puts Save out of reach */
+.pv-lib__page .pv-entry__foot { position: sticky; bottom: 0; padding: 12px 0; background: var(--chakra-colors-bg); border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-lib__page > * { max-width: 760px; }
+.pv-lib__page > .pv-lib__delete { margin: 12px 16px; padding: 12px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; }
+.pv-lib__read { padding: 12px 16px 48px; display: flex; flex-direction: column; gap: 12px; }
+.pv-lib__read h2 { font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-lib__text { padding: 12px 14px !important; border: 1px solid var(--chakra-colors-border-muted); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.pv-fl h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }

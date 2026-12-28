@@ -803,7 +803,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // another assistant's role: found here and handed over (Claude Code finds its own)
   const role = engine !== "claude" && req.agent ? roleFor(engine, turn.configRoot ?? dir, req.agent) : undefined;
   if (engine !== "claude" && req.agent && !role) {
-    emit({ type: "error", message: `${ENGINE_NAME[engine]} has no agent named ${req.agent} here: add it in Agents & skills, or pick another` });
+    emit({ type: "error", message: `${ENGINE_NAME[engine]} has no agent named ${req.agent} here: add it in Agents & flows, or pick another` });
     return emit({ type: "done" });
   }
   if (role) req = { ...req, mode: modeWith(req.mode ?? "edit", role), ...(req.model || !role.model ? {} : { model: role.model }) };

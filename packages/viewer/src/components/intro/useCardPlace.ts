@@ -93,7 +93,7 @@ export function useCardPlace(card: RefObject<HTMLElement | null>, { shows, page,
     measure();
     const stops = [
       useExplorer.subscribe((s, p) => (s.panels !== p.panels || s.dockMax !== p.dockMax || s.previewOut !== p.previewOut || s.pluginSpace !== p.pluginSpace || s.treeView !== p.treeView || s.treeOpen !== p.treeOpen || s.detailsOpen !== p.detailsOpen || s.snapshot !== p.snapshot) && soon()),
-      useAgent.subscribe((s, p) => (s.open !== p.open || s.historyOpen !== p.historyOpen || s.libraryOpen !== p.libraryOpen) && soon()),
+      useAgent.subscribe((s, p) => (s.open !== p.open || s.historyOpen !== p.historyOpen) && soon()),
       useIntro.subscribe((s, p) => s.room !== p.room && soon()),
       usePanel.subscribe(soon),
       useLite.subscribe(soon),

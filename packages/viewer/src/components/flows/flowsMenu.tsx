@@ -21,13 +21,14 @@ export function flipFlow(root: string, graph: LoopGraph, scope: LibraryScope) {
 }
 export const editFlow = (root: string, graph: LoopGraph, scope: LibraryScope) => useLoopEditor.getState().openLoop(root, graph, graph, scope);
 
-export const flowEntries = (root: string, graph: LoopGraph, scope: LibraryScope, remove?: () => void): MenuEntry[] =>
+export const flowEntries = (root: string, graph: LoopGraph, scope: LibraryScope, remove?: () => void, pin?: MenuEntry): MenuEntry[] =>
   groups(
     [
       { type: "item", value: "open", label: "Open in the flow editor", icon: <IconOpen size={I} />, onSelect: () => editFlow(root, graph, scope) },
       { type: "item", value: "run", label: "Run now", icon: <IconPlay size={I} />, onSelect: () => void runNow(root, graph, scope, graph) },
       { type: "item", value: "run-with", label: "Run with a message…", onSelect: () => void armLoop(root, graph, graph, scope) },
       ...(startEvent(graph) ? [{ type: "item" as const, value: "on", label: isOn(root, scope, graph.name) ? "Turn off" : "Turn on…", onSelect: () => flipFlow(root, graph, scope) }] : []),
+      ...(pin ? [pin] : []),
     ],
     [
       { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(shownName(graph), "the name") },

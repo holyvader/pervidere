@@ -14,7 +14,7 @@ import { accessibilityPrompt, SKILL_TEMPLATES, securityPrompt } from "./reviewCh
  * `.claude/agents/<name>.md` and `.claude/skills/<name>/SKILL.md`, in the project and in ~/.claude,
  * plus the app's own built-in agents (passed to the SDK as `agents` when picked); and those Codex and
  * Gemini CLI read, in their own folders (`PLACES`; Codex's agents are TOML, codexRole.ts). The Library page
- * (viewer components/agent/Library.tsx) lists them and writes them where the user picks (`scope`: the
+ * (viewer components/agent/EntryEditor.tsx) lists them and writes them where the user picks (`scope`: the
  * project's `.claude` or the user's `~/.claude`, and moves an entry between the two); both servers route
  * /api/agent/library* to `libraryRequest` (thin handlers, the logic and its rules here).
  *

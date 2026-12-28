@@ -12,6 +12,7 @@ import { stepText, type TurnFile } from "../../lib/conversationGroups.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openCode } from "../../lib/codeEditor.ts";
+import { showEntry } from "../../lib/libraryPlace.ts";
 import { useExplorer, showCode } from "../../store.ts";
 import { showInSubmenu } from "../menus/elementMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
@@ -230,13 +231,13 @@ export const mcpCommandMenu = (c: McpCommand, write: () => void): MenuEntry[] =>
 /** The row that asks the servers. */
 export const mcpAskMenu = (ask: () => void, asking: boolean): MenuEntry[] => groups([{ type: "item", value: "ask", label: "Show their commands", disabled: asking, onSelect: ask }], [mcpSettings]);
 
-/** A skill in the "/" list: use it · show it in Agents & skills · copy its name · switch it on or off. */
+/** A skill in the "/" list: use it · show it in Agents & flows · copy its name · switch it on or off. */
 export function skillMenu(s: SkillDef, use: () => void): MenuEntry[] {
   const a = useAgent.getState();
   const off = a.skillsOff.includes(s.name);
   return groups(
     [{ type: "item", value: "use", label: "Use", onSelect: use }],
-    [{ type: "item", value: "library", label: "Show in Agents & skills", onSelect: () => a.showLibrary(true, "skills") }],
+    [{ type: "item", value: "library", label: "Show in Agents & flows", onSelect: () => showEntry("skill", s) }],
     [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(`/${s.name}`, "the name") }],
     [{ type: "item", value: "toggle", label: off ? "Switch on for this project" : "Switch off for this project", onSelect: () => a.setSkillOff(s.name, !off) }],
   );

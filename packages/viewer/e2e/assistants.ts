@@ -9,6 +9,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -220,17 +221,17 @@ try {
   await pick("Codex");
 
   // Codex's own agents and skills, in its own files
-  const library = page.getByRole("region", { name: "Agents and skills" });
-  const openLibrary = async () => (await page.getByRole("button", { name: "Agents & skills" }).click(), library.waitFor());
-  await openLibrary();
-  check(await library.getByText("Codex: agents & skills").isVisible(), "B1 the library says whose it is");
-  await library.getByRole("button", { name: "New agent" }).click();
-  await library.getByLabel("Name").fill("planner");
-  await library.getByRole("textbox", { name: "Description" }).fill("Plans the work");
-  await library.getByRole("radio", { name: "Read only" }).or(library.getByText("Read only", { exact: true })).first().click();
-  await library.getByRole("textbox", { name: "Prompt" }).fill("Plan it first.\nThen stop.");
+  const place = placeOf(page);
+  const { side: library, main } = place;
+  await place.open("Agents");
+  check(await library.getByRole("combobox", { name: "Whose agents and skills" }).inputValue().then((v) => v === "codex"), "B1 the library says whose it is");
+  await place.make("agent");
+  await main.getByLabel("Name").fill("planner");
+  await main.getByRole("textbox", { name: "Description" }).fill("Plans the work");
+  await main.getByRole("radio", { name: "Read only" }).or(main.getByText("Read only", { exact: true })).first().click();
+  await main.getByRole("textbox", { name: "Prompt" }).fill("Plan it first.\nThen stop.");
   await shot("codex-agent");
-  await library.getByRole("button", { name: "Save" }).click();
+  await main.getByRole("button", { name: "Save" }).click();
   const planner = library.getByRole("listitem", { name: "planner" });
   await planner.waitFor();
   const toml = readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8");
@@ -241,23 +242,23 @@ try {
   await page.getByRole("menuitem", { name: "Add to Gemini" }).click();
   await page.getByText("planner added to Gemini.").first().waitFor();
   check(readFileSync(join(proj, ".gemini/agents/planner.md"), "utf8").includes("read_file"), "B2 LIB-3 in Gemini's own file, still read only");
-  await library.getByText("Skills", { exact: true }).click();
-  await library.getByRole("button", { name: "New skill" }).click();
-  await library.getByLabel("Name").fill("notes");
-  await library.getByRole("textbox", { name: "Description" }).fill("Writes notes");
-  await library.getByRole("textbox", { name: "Instructions" }).fill("Write in verse.");
-  await library.getByRole("button", { name: "Save" }).click();
+  await place.open("Skills");
+  await place.make("skill");
+  await main.getByLabel("Name").fill("notes");
+  await main.getByRole("textbox", { name: "Description" }).fill("Writes notes");
+  await main.getByRole("textbox", { name: "Instructions" }).fill("Write in verse.");
+  await main.getByRole("button", { name: "Save" }).click();
   await library.getByRole("listitem", { name: "notes" }).waitFor();
   check(readFileSync(join(proj, ".agents/skills/notes/SKILL.md"), "utf8").includes("Write in verse."), "B3 LIB-2 a skill in the folder Codex reads");
   await shot("codex-skills");
-  await library.getByText("Agents", { exact: true }).click();
-  await planner.getByRole("button", { name: "Edit planner" }).click();
-  await library.getByRole("group", { name: "Skills" }).getByText("notes", { exact: true }).click();
+  await place.open("Agents");
+  await place.menu("planner", "Edit");
+  await main.getByRole("group", { name: "Skills" }).getByText("notes", { exact: true }).click();
   await shot("codex-role-skills");
-  await library.getByRole("button", { name: "Save" }).click();
+  await main.getByRole("button", { name: "Save" }).click();
   await planner.waitFor();
   check(readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes."), "B3 ENG-4 a role gets a skill, in its own file");
-  await library.getByRole("button", { name: "Back to the conversation" }).click();
+  await place.leave();
   await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "planner" });
   await box("Codex").fill("/");
   const slash = page.locator("#pv-slash-skills");
@@ -275,9 +276,8 @@ try {
   writeFileSync(join(proj, ".claude/loops/duo.json"), JSON.stringify({ version: 8, name: "duo", max: 2, layout: "LR", start: "plan", nodes: [step("plan", { agent: "planner", skill: "write-contracts" }), { id: "both", kind: "parallel", join: "all", label: "both", x: 0, y: 0 }, step("one", { group: "both", readOnly: true }), step("two", { group: "both", readOnly: true })], edges: [{ id: "e1", from: "plan", to: "both", when: "always" }] }));
   for (const [name, engine] of [["Codex", "codex"], ["Gemini", "gemini"]] as const) {
     await pick(name);
-    await openLibrary();
-    await library.getByText("Flows", { exact: true }).click();
-    await library.getByRole("listitem", { name: "duo" }).getByRole("button", { name: /^Run/ }).first().click();
+    await place.open("Flows");
+    await place.menu("duo", "Run with a message…");
     const from = sent.length;
     await send(name, "go through it");
     for (let i = 0; i < 300 && sent.length < from + 3; i++) await page.waitForTimeout(100);
@@ -297,6 +297,7 @@ try {
   await idle();
 
   // every one off
+  await place.leave();
   await settings(true);
   for (const n of ["Claude", "Codex", "Gemini"]) await flip(n);
   await page.getByRole("button", { name: "Appearance" }).click();
@@ -311,6 +312,14 @@ try {
     check((await page.locator("[data-ai-panel]").count()) === 0, `A8 ${when}: its key opens nothing`);
   };
   await nothing("all off");
+  // the left bar keeps the flows, as they run a project's own steps too
+  await page.getByRole("tab", { name: /^Flows/ }).click();
+  const flowsOnly = page.getByRole("region", { name: "Flows", exact: true });
+  await flowsOnly.getByRole("listitem", { name: "duo" }).waitFor();
+  await page.waitForTimeout(500);
+  check((await flowsOnly.getByRole("radiogroup", { name: "Show" }).count()) === 0 && (await main.getByRole("textbox", { name: "Name" }).count()) === 0, "A8 IDE-57 all off: the place in the left bar is Flows alone");
+  await shot("all-off-flows");
+  await page.getByRole("tab", { name: /^Flows/ }).click();
   await shot("all-off");
   await page.reload();
   await ready();

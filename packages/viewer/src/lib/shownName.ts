@@ -6,11 +6,14 @@ import { TITLE_MAX } from "@pervidere/schema";
  * by. A new one's id follows its title until the user writes one. Pure.
  */
 
+/** Where an agent, a skill or a flow comes from, in the words of every list. */
+export const SOURCE_NAME = { project: "Project", user: "User", builtin: "Built-in" } as const;
+
 export const shownName = (x: { name: string; title?: string }): string => x.title || x.name;
 
-/** The id a title makes: "Żółta łódź 2" → "zolta-lodz-2". Empty when it has no Latin letter or digit. */
-export const idFrom = (title: string): string =>
-  title
+/** Text without its accents, in lowercase: what names are looked for and made into ids by. */
+export const plain = (text: string): string =>
+  text
     .replace(/[łŁ]/g, "l")
     .replace(/[đĐ]/g, "d")
     .replace(/[øØ]/g, "o")
@@ -18,7 +21,11 @@ export const idFrom = (title: string): string =>
     .replace(/[æÆ]/g, "ae")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+    .toLowerCase();
+
+/** The id a title makes: "Żółta łódź 2" → "zolta-lodz-2". Empty when it has no Latin letter or digit. */
+export const idFrom = (title: string): string =>
+  plain(title)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+/, "")
     .slice(0, 64)

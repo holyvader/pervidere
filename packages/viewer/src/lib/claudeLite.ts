@@ -9,7 +9,7 @@ import { isSplit, whereIs } from "./viewContainers.ts";
 /*
  * Claude's lite mode: the panel is put away and only the message box floats over the main area
  * (components/agent/ClaudeLite.tsx). What would open the panel focuses that box instead (Ask Claude,
- * ⌃⌘I…); what only the panel has (History, Agents & skills, New thread) goes back to it.
+ * ⌃⌘I…); what only the panel has (History, New thread) goes back to it.
  */
 
 const LITE_KEY = "pervidere.claudeLite";
@@ -38,7 +38,6 @@ export function openLite() {
   if (alone) useExplorer.getState().setDetailsOpen(false);
   const a = useAgent.getState();
   a.showHistory(false);
-  a.showLibrary(false);
   useAgent.setState((s) => ({ focusToken: s.focusToken + 1 }));
 }
 
@@ -64,7 +63,7 @@ agentHooks.instead = () => {
 
 // what only the panel has
 useAgent.subscribe((s, prev) => {
-  if (useLite.getState().on && ((s.historyOpen && !prev.historyOpen) || (s.libraryOpen && !prev.libraryOpen))) openClassic();
+  if (useLite.getState().on && s.historyOpen && !prev.historyOpen) openClassic();
 });
 useThreads.subscribe((s, prev) => {
   if (useLite.getState().on && s.creating && !prev.creating) openClassic();

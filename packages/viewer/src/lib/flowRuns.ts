@@ -7,6 +7,7 @@ import { runView, tellApart } from "./attention.ts";
 import type { FlowEvent } from "./flowEvents.ts";
 import { PUBLISHES, publishesWork } from "./flowFiles.ts";
 import { runOutcome } from "./flowRunView.ts";
+import { usePlace } from "./libraryPlace.ts";
 import { useLoopEditor } from "./loopEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { shownName } from "./shownName.ts";
@@ -103,7 +104,10 @@ export function needsYou(root: string, r: FlowRun): boolean {
 export function showFlows(run?: string) {
   const ex = useExplorer.getState();
   if (!ex.snapshot) return;
-  if (run) useFlowRuns.setState({ shown: run });
+  if (run) {
+    useFlowRuns.setState({ shown: run });
+    usePlace.setState({ tab: "flow", query: "", page: undefined });
+  }
   const id = run ?? useFlowRuns.getState().shown ?? runsOf(ex.snapshot.rootDir)[0]?.id;
   if (id) void ensureHistory(ex.snapshot.rootDir, id);
   if (ex.pluginSpace?.view !== "flows") ex.enterPluginSpace("flows");
@@ -112,7 +116,6 @@ runView.show = showFlows;
 /** The run's conversation in the Claude panel, to go on talking about it. */
 export function talkAbout(root: string, r: FlowRun) {
   useAgent.getState().setOpen(true);
-  useAgent.getState().showLibrary(false);
   const t = useThreads.getState().byProject[root]?.list.find((x) => x.id === r.id);
   if (t && !t.archived) return selectThread(r.id);
   // its copy is gone, and its session with it: Main is told what it said

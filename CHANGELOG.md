@@ -11,7 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.91
+## 0.8.93
+- New: Agents & flows, one place in the left bar for agents, skills and flows (#229)
+  One search looks through the names, IDs and descriptions of all three. Pin what you use most; the rest is A to Z.
+  Every row says Project, User or Built-in, and you can list only one of them.
+  Agents and skills open on a page of their own. The chat keeps the agent picker, and / for skills.
 - New: Agents, skills and flows have a name in your own words (#229)
   Write any name, with spaces: the ID is filled in from it, and you can change it before you save.
   What you have now keeps its name as the ID, and you can give it a friendlier name with Edit.

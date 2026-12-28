@@ -866,7 +866,6 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph,
   ed.close();
   const a = useAgent.getState();
   a.setOpen(true);
-  a.showLibrary(false);
   useAgent.setState((s) => ({ focusToken: s.focusToken + 1, historyOpen: false }));
   return true;
 }

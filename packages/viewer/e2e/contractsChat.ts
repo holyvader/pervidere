@@ -10,6 +10,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -279,17 +280,12 @@ try {
     if (!part) await page.getByRole("button", { name: "Open the full conversation" }).click();
     if (!part) await page.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Claude" });
     const ai = page.locator("[data-ai-panel]");
-    const lib = ai.getByRole("region", { name: "Agents and skills" });
-    const flows = async () => {
-      if (!(await lib.isVisible().catch(() => false))) await ai.getByRole("button", { name: "Agents & skills" }).click();
-      await lib.getByRole("radio", { name: "Skills" }).click();
-      await lib.getByRole("radio", { name: "Flows" }).click();
-      await ai.getByRole("list", { name: "Flows" }).waitFor();
-    };
+    const place = placeOf(page);
+    const flows = () => place.open("Flows");
     await flows();
-    await ai.getByRole("button", { name: "New flow" }).click();
-    await ai.getByRole("textbox", { name: "Name" }).fill("mine");
-    await ai.getByRole("button", { name: "Create" }).click();
+    await place.make("flow");
+    await place.main.getByRole("textbox", { name: "Name" }).fill("mine");
+    await place.main.getByRole("button", { name: "Create" }).click();
     const dlg = page.getByRole("dialog", { name: /^Flow: / });
     check((await dlg.locator(".pv-loop-step").count()) === 0, "a new flow starts empty");
     await dlg.getByRole("button", { name: "Add a contracts step: do the project's contracts still hold?" }).click();
@@ -314,7 +310,10 @@ try {
     check(saved.status === 200, `the flow is saved (${saved.status})`);
     await flows();
     prompts.length = 0;
-    await ai.getByRole("button", { name: "Run keep" }).click();
+    await place.menu("keep", "Run with a message…");
+    await page.waitForFunction(() => (window as any).__pvLoops.loop.getState().armedGraph);
+    await page.waitForTimeout(300);
+    check(await ai.locator("textarea").first().evaluate((e) => e === document.activeElement), "Run with a message… puts the caret in the message box");
     await ai.locator("textarea").first().fill("Faster payments");
     await page.keyboard.press("Enter");
     const running = () => page.evaluate(() => (window as any).__pvLoops.loop.getState().running as boolean);
@@ -332,7 +331,7 @@ try {
     const w = await fetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 6, name: "watchdog", max: 3, layout: "LR", start: "broke", nodes: [{ id: "broke", kind: "event", label: "Contract broken", on: "contractBroken", x: 0, y: 0 }, step("look", "Say what broke"), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "broke", to: "look", when: "always" }, { id: "b", from: "look", to: "end", when: "always" }] } }) });
     check(w.status === 200, `the watching flow is saved (${w.status})`);
     await flows();
-    const guard = ai.getByRole("listitem", { name: "watchdog" });
+    const guard = place.side.getByRole("listitem", { name: "watchdog" });
     await guard.locator("input[type=checkbox]").click({ force: true });
     await page.getByRole("radio", { name: /^The project folder/ }).check();
     await page.getByRole("button", { name: "Turn on", exact: true }).click();

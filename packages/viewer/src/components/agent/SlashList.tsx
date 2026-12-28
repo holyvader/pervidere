@@ -93,7 +93,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
         })}
         {!items.length && (
           <Flex px="2.5" py="1.5" color="fg.subtle">
-            {loading ? "Reading the skills…" : "No command or skill matches. Agents & skills (the panel's book icon) makes new ones."}
+            {loading ? "Reading the skills…" : "No command or skill matches. New skills are made in Agents & flows, in the left bar."}
           </Flex>
         )}
       </Box>

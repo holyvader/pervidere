@@ -176,7 +176,7 @@ export function briefing(folders: readonly ContractFolder[], dirs: readonly stri
   if (hint) now.set("\0hint", hint);
   const text = [
     "<project-contracts>",
-    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Asked how something works or why, answer from the contracts and their reasons, and name the line. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
+    "What this project's code must do, from its .contracts folders. Keep every line true. They are checked when you finish: imports by reading the code, the other lines by tests whose names start with the line's ID. Asked how something works or why, answer from the contracts and their reasons, and name the line and its ticket when it has one. Don't edit a contract unless you are asked to, and don't rename, skip or weaken a test to pass a check. If a line looks wrong or can't be met, say so.",
     ...parts,
     ...(reasons.length ? [`# Why, for what this message is about\n${reasons.join("\n")}`] : []),
     ...(hint ? [hint] : []),

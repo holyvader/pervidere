@@ -248,6 +248,7 @@ describe("a question why, in a person's words", () => {
       expect(said(q).text).not.toContain("The reasons are written");
       expect(said(q).sent.reasons).toBe(1);
     }
+    expect(said("What about #12?").text).toContain("name the line and its ticket when it has one");
     // named, but nothing is written about it
     expect(said("Why STO-2?").text).toContain("The reasons are written");
   });

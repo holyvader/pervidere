@@ -10,7 +10,7 @@ a made-up reason in a knowledge base is worse than none
 two files drift apart quietly
 
 ## IDE-48 asked why with no line or ticket named, an assistant is told where the reasons are written, and to say so when none is; the app doesn't guess which one is meant
-People ask in their own words and don't know the IDs. From 0.8.74 to 0.8.77 the app picked up to three reasons by the question's words. In the contracts benchmark (Bart's runs, 2026-12-28) that found the right one for 1 of 3 questions in a large project, and the answers held 52 of 56 facts against 56 for assistants that looked in the files themselves. Bart (2026-12-28) chose to simplify it. An assistant that isn't told that a reason may be missing tends to make one up.
+People ask in their own words and don't know the IDs. From 0.8.74 to 0.8.77 the app picked up to three reasons by the question's words. In the contracts benchmark (Bart's runs, 2026-12-28) that found the right one for 1 of 3 questions in a large project, while assistants that got a wrong one found the right reason in the files by themselves. Bart (2026-12-28) chose to simplify it. An assistant that isn't told that a reason may be missing tends to make one up.
 tickets: #216, #217, #220
 
 ## IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers

@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import { create } from "zustand";
+import { markdownComments, withoutComments } from "./markdownComments.ts";
 
 /**
  * Markdown and SVG files in the Code view: the source, the rendered preview, or both side by side
@@ -41,13 +42,14 @@ export const slug = (text: string) =>
 
 /**
  * The renderer: CommonMark + tables and strikethrough, links found in the text; raw HTML is shown
- * as written, never run (the preview lives inside the IDE, next to its API). Headings get GitHub's
+ * as written, never run (the preview lives inside the IDE, next to its API), except comments, which are
+ * left out (lib/markdownComments.ts). Headings get GitHub's
  * anchors, so `#section` links work.
  */
-const md = new MarkdownIt({ html: false, linkify: true });
+const md = new MarkdownIt({ html: false, linkify: true }).use(markdownComments);
 md.renderer.rules.heading_open = (tokens, i, opts, _env, self) => {
   const inline = tokens[i + 1];
-  if (inline?.type === "inline") tokens[i]!.attrSet("id", slug(inline.content));
+  if (inline?.type === "inline") tokens[i]!.attrSet("id", slug(withoutComments(inline.content)));
   return self.renderToken(tokens, i, opts);
 };
 

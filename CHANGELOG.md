@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.86
+- Fixed: Comments no longer show in the Markdown preview
+  Markers such as `<!-- BEGIN:nextjs-agent-rules -->` are hidden, also when a comment has several lines.
+  Comments inside code still show, and so does one that isn't closed yet.
+
 ## 0.8.82
 - New: The open file shows the contract lines about it, and whether they hold (#224)
   A chip by the file's path in Code lists what its tests prove and the rules of its folder.

@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.89
-- New: YAML files fold, have their colours, and show where you are in them
+- New: YAML files fold, have their colours, and show where you are in them (#227)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.
   Scrolling keeps the lines of the keys you are inside on top, up to five.
   YAML has its own row in Settings › Editor colours.

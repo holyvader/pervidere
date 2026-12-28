@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { WorktreeList } from "@pervidere/schema";
-import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel } from "../src/lib/projectsPanel.ts";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel, tellApart } from "../src/lib/projectsPanel.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "../src/components/projects/projectsMenus.tsx";
+import { groupTip, rowTip } from "../src/components/projects/panelRows.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
 import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
 import { branchMenuEntries } from "../src/components/plugins/branchMenu.tsx";
@@ -89,6 +90,21 @@ describe("projects panel model", () => {
     expect(filterModel(m, "", "tickets").folders).toEqual([]);
     expect(filterModel(m, "", "open").missing).toEqual([]);
     expect(filterModel(m, "nothing-like-this", "all").groups).toEqual([]);
+  });
+
+  test("IDE-50 the kind, the repository and the folder are in the tooltips; projects of the same name say where each one is", () => {
+    const g = panelModel(LIST, ctx()).groups[0]!;
+    expect(g.hint).toBeUndefined();
+    expect(groupTip(g)).toBe("web 2.1.0\nRepository GitHub acme/web\nFolder /w/web");
+    expect(rowTip(g.rows[0]!, "web").split("\n")).toEqual(["main", "Main checkout of web", "Branch main → origin/main", "3 changed files", "Folder /w/web"]);
+    expect(rowTip(g.rows.find((r) => r.tree === "/w/web-hotfix")!)).toContain("\nWorktree\n");
+
+    const clone = { ...LIST.repos[0]!, key: "/w/web-2/.git", top: "/w/web-2", worktrees: [{ tree: "/w/web-2", dir: "/w/web-2", kind: "main" as const, branch: "main", head: "abc1234" }] };
+    const two = { repos: [...LIST.repos, clone], folders: [LIST.folders[0]!, { path: "/w/notes", pkg: { name: "web" } }, { path: "/w/web-2", repo: clone.key }] };
+    const m = panelModel(two, ctx({ label: (d) => (d.startsWith("/w/web") ? { name: "web", version: "2.1.0" } : undefined) }));
+    expect(m.groups.map((x) => x.hint).sort()).toEqual(["web", "web-2"]);
+    expect(m.folders[0]!.hint).toBe("notes");
+    expect(tellApart(["/a/one/packages/web", "/a/two/packages/web", "/a/site"])).toEqual(["one/packages/web", "two/packages/web", "site"]);
   });
 
   test("activity words and remote labels", () => {

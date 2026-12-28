@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.77
+- Better: The Projects list shows less: just names, branches, tickets and what changed
+  The Main checkout and Worktree badges, the repository and the folder are in the tooltip now.
+  The icon tells a main checkout from a worktree, also on rows with a ticket.
+  Projects of the same name show their folder under it, so you can tell them apart.
+
 ## 0.8.75
 - Fixed: A reason found by the words of your question comes as a guess (#217)
   The assistant is told that the rule you mean may be another one, and where to look for it.

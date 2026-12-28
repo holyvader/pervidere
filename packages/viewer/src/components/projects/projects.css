@@ -1,6 +1,6 @@
 /*
  * The Projects panel (design canvas boards 1, 2, 6): plain HTML rows on the design-system token
- * variables. Two lines a row; origin colours are the theme's Projects seeds (project.*), the rest
+ * variables. A line a repository (its folder under it when another has the same name), two a row; origin colours are the theme's Projects seeds (project.*), the rest
  * the shell's own tokens.
  */
 .pv-proj__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -40,7 +40,7 @@
 .pv-proj__mono { font-family: var(--chakra-fonts-mono); font-size: 0.92em; }
 .pv-proj__trunc { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-proj__muted { color: var(--chakra-colors-fg-subtle); font-weight: 400; }
-.pv-proj__right { margin-left: auto; font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-proj__right { margin-left: auto; flex-shrink: 0; font-size: calc(11px * var(--pv-text-scale, 1)); }
 .pv-proj__sep { color: var(--chakra-colors-fg-subtle); }
 .pv-proj__ahead { color: var(--chakra-colors-diff-added-fg); }
 .pv-proj__behind { color: var(--chakra-colors-diff-removed-fg); }
@@ -49,11 +49,8 @@
 .pv-proj__gone { text-decoration: line-through; }
 
 .pv-proj__badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 600; flex-shrink: 0; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); }
-.pv-proj__badge[data-origin="worktree"] { background: transparent; box-shadow: inset 0 0 0 1px var(--chakra-colors-border-emphasized); }
 .pv-proj__badge[data-origin="jira"] { background: var(--chakra-colors-project-jira-subtle); color: var(--chakra-colors-project-jira-fg); }
 .pv-proj__badge[data-origin="linear"], .pv-proj__badge[data-origin="ticket"] { background: var(--chakra-colors-project-linear-subtle); color: var(--chakra-colors-project-linear-fg); }
-.pv-proj__badge[data-origin="claude"] { background: var(--chakra-colors-project-claude-subtle); color: var(--chakra-colors-project-claude-fg); }
-.pv-proj__badge[data-origin="parallel"] { background: var(--chakra-colors-project-parallel-subtle); color: var(--chakra-colors-project-parallel-fg); }
 
 .pv-proj__activity { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; flex-shrink: 0; font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 .pv-proj__activity[data-activity="needs-input"] { color: var(--chakra-colors-diff-changed-fg); font-weight: 600; }

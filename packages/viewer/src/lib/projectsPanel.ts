@@ -24,13 +24,15 @@ export interface PanelRow {
   tree: string;
   kind: WorktreeInfo["kind"] | "folder";
   origin: Origin;
-  /** The badge's text: the ticket key, or the kind's name. Undefined for a plain folder. */
+  /** The ticket key (shown on the row), or the kind's name (its tooltip and aria-label only). Undefined for a plain folder. */
   badge?: string;
   /** Main checkout's badge beside a ticket key (a ticket branch checked out in the main checkout). */
   mainToo?: boolean;
   title: string;
   /** A plain folder's package version. */
   version?: string;
+  /** A plain folder's place, when another project has the same name. */
+  hint?: string;
   /** The title is a branch name (monospace). */
   titleIsBranch?: boolean;
   branch?: string;
@@ -57,8 +59,10 @@ export interface PanelGroup {
   /** The repository's project name (package.json name, else the folder's). */
   title: string;
   version?: string;
+  /** Its place, when another project has the same name: the end of its path that tells them apart. */
+  hint?: string;
   provider?: "github" | "gitlab";
-  /** owner/name or host/path of origin, for the header's second line. */
+  /** owner/name or host/path of origin, for the header's tooltip. */
   remote?: string;
   remoteUrl?: string;
   /** The main checkout's project folder. */
@@ -88,6 +92,17 @@ export interface PanelContext {
 const shownVersion = (v: string | undefined) => (v && v !== "0.0.0" ? v : undefined);
 const base = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? p;
 const join = (a: string, b?: string) => (b ? `${a.replace(/[\\/]+$/, "")}/${b}` : a);
+
+/** For each path, the shortest end of it that none of the others has ("web-2", "copy/packages/web"). */
+export function tellApart(paths: readonly string[]): string[] {
+  const split = paths.map((p) => p.split(/[\\/]/).filter(Boolean));
+  const end = (parts: string[], n: number) => parts.slice(-n).join("/");
+  return split.map((parts, i) => {
+    let n = 1;
+    while (n < parts.length && split.some((o, j) => j !== i && end(o, n) === end(parts, n))) n++;
+    return end(parts, n);
+  });
+}
 
 /** origin's URL → "owner/name" (github.com, gitlab.com) or "host/path" (anything else, self-hosted). */
 export function remoteLabel(url: string | undefined): string | undefined {
@@ -172,6 +187,16 @@ export function panelModel(list: WorktreeList | undefined, ctx: PanelContext): P
   }
   out.groups.sort((a, b) => a.title.localeCompare(b.title));
   out.folders.sort((a, b) => a.title.localeCompare(b.title));
+  // projects of one name (two clones of a repository): each says where it is
+  const named = new Map<string, { path: string; to: { hint?: string } }[]>();
+  for (const x of [...out.groups.map((g) => ({ title: g.title, path: g.path, to: g })), ...out.folders.map((r) => ({ title: r.title, path: r.dir, to: r }))]) {
+    named.set(x.title, [...(named.get(x.title) ?? []), x]);
+  }
+  for (const same of named.values()) {
+    if (same.length < 2) continue;
+    const hints = tellApart(same.map((x) => x.path));
+    same.forEach((x, i) => (x.to.hint = hints[i]!));
+  }
   return out;
 }
 

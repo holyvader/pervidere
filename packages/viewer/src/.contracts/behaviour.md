@@ -49,3 +49,4 @@ IDE-45 a ticket an assistant writes into a new contract that nothing in the proj
 IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder, as a guess that may miss; when none fits, or none is written down, it is told so
 IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
 IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already
+IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is

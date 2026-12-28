@@ -82,6 +82,12 @@ export function usePanelContext(): PanelContext {
 const HOME = /^(\/Users\/[^/]+|\/home\/[^/]+)/;
 export const tilde = (p: string) => p.replace(HOME, "~");
 
+const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab" };
+/** A repository header's tooltip: its name, where it comes from and where it is. */
+export function groupTip(g: PanelGroup): string {
+  return [`${g.title}${g.version ? ` ${g.version}` : ""}`, g.remote ? `Repository ${g.provider ? `${PROVIDER[g.provider]} ` : ""}${g.remote}` : "", `Folder ${g.path}`].filter(Boolean).join("\n");
+}
+
 /** The row's tooltip: everything that identifies it, one fact a line. */
 export function rowTip(r: PanelRow, project?: string): string {
   return [

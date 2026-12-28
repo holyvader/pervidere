@@ -139,7 +139,23 @@ try {
   check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".pv-proj__badge").innerText()) === "ACME-7" && (await t.locator(".pv-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
   check((await t.innerText()).includes("ACME-7-fix-login"), "…its second line names the branch");
   const h = row(hotfix);
-  check((await h.locator(".pv-proj__badge").innerText()) === "Worktree" && (await h.innerText()).includes("1 changed"), "the user's own worktree: Worktree badge, 1 changed");
+  check((await h.locator(".pv-proj__badge").count()) === 0 && (await h.innerText()).includes("1 changed"), "the user's own worktree: no badge, 1 changed");
+  const listed = await panel.innerText();
+  check(!/Main checkout|\bWorktree\b/.test(listed) && !listed.includes("widgets/web") && !listed.includes(tmp), "IDE-50 the list has no kind, repository or folder");
+  const iconOf = (l: ReturnType<Page["locator"]>) => l.locator(".pv-proj__icon svg").innerHTML();
+  check((await iconOf(t)) === (await iconOf(h)) && (await iconOf(t)) !== (await iconOf(row(web))), "IDE-50 the icons tell worktrees, a ticket's too, from the main checkout");
+  const tipOf = async (l: ReturnType<Page["locator"]>, has: string) => {
+    await l.hover({ position: { x: 40, y: 8 } });
+    const tip = page.getByRole("tooltip").filter({ hasText: has });
+    await tip.waitFor({ timeout: 4000 }).catch(() => undefined);
+    return (await tip.count()) ? await tip.first().innerText() : "";
+  };
+  const ht = await tipOf(header, "Repository");
+  check(ht.includes("GitHub widgets/web") && ht.includes(`Folder ${web}`), `…the header's tooltip has them (${JSON.stringify(ht)})`);
+  await shot("header-tooltip");
+  const wt = await tipOf(h, "Worktree");
+  check(wt.includes("Worktree") && wt.includes(`Folder ${hotfix}`), `…and the row's (${JSON.stringify(wt)})`);
+  await page.mouse.move(700, 400);
   const order = await panel.locator(`[data-proj-item][data-dir]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-dir")));
   check(order.indexOf(web) < order.indexOf(ticket) && order.indexOf(ticket) < order.indexOf(hotfix), "rows: main checkout, then the ticket, then other worktrees");
   check((await panel.getByRole("group", { name: "Folders without git" }).innerText()).includes("fixture-react-app"), "a folder without git is listed apart, by its package name");

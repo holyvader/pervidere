@@ -17,6 +17,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   The icon tells a main checkout from a worktree, also on rows with a ticket.
   Projects of the same name show their folder under it, so you can tell them apart.
 
+## 0.8.76
+- Fixed: "Can't reach the app's server" no longer stays on screen and stops saving and pasting (#218)
+  It came when several terminals, scripts and assistants ran at once, while the server was fine.
+  If the server really doesn't answer, you can hide the notice, and files you save go to disk once it is back.
+- Fixed: The window freezes less while a big project is read again (#218)
+  After files changed, it counted every element of the project again at each step of the reading.
+  A freeze of a second or more is written to the app's log (Settings > Debug), so what is left can be found.
+
 ## 0.8.75
 - Fixed: A reason found by the words of your question comes as a guess (#217)
   The assistant is told that the rule you mean may be another one, and where to look for it.

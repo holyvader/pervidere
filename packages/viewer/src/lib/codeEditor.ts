@@ -3,12 +3,14 @@ import { opensInCode, projectFile } from "./codeFiles.ts";
 import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import type { GraphIndex } from "../graph/relations.ts";
+import { nodesOfFile } from "../graph/byFile.ts";
 import { pinsToTabs } from "./fileViews.ts";
 import { showEditor, useExplorer } from "../store.ts";
 import { type CodeLocation, type CodeProblem, fetchCodeNav as askCodeNav, fetchRename, type RenamePlan, saveCode, type SearchOptions, searchInFiles, sendBuffer } from "./api.ts";
 import { codeLinks } from "./codeLinks.ts";
 import { isComparison, sourceOf } from "./diff.ts";
 import { editorPrefs, useEditorPrefs } from "./editorPrefs.ts";
+import { checkServer, isUnreachable, onServerBack } from "./serverLink.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { textHash } from "./textHash.ts";
 
@@ -177,12 +179,41 @@ function discardBuffer(file: string) {
 /** Told of each file saved here (⌘S): the Tests workspace reads its tests again (D13: results from before the save are stale). */
 export const saveWatchers = new Set<(file: string) => void>();
 
+/** Saves that never reached the server: made again, with the text as it is then, once it answers. */
+const waitingSaves = new Map<string, { root: string; file: string }>();
+let savingAgain = false;
+async function saveWaiting() {
+  if (savingAgain) return;
+  savingAgain = true;
+  try {
+    for (const [key, w] of [...waitingSaves]) {
+      // another project's: its text is kept, and it's saved when the server comes back with that one open
+      if (w.root !== useCodeEditor.getState().root) continue;
+      waitingSaves.delete(key);
+      await autoSaver.save?.(w.file);
+    }
+  } finally {
+    savingAgain = false;
+  }
+}
+onServerBack(() => void saveWaiting());
+
 export async function saveBuffer(file: string, text: string, base: string): Promise<boolean> {
   const st = useExplorer.getState();
   const s = useCodeEditor.getState();
   if (!st.snapshot || !s.root) return false;
 
-  const r = await saveCode(s.root, file, text, textHash(base)).catch((e: Error) => ({ saved: false, error: e.message, conflict: false }));
+  const waitKey = `${s.root}\0${file}`;
+  const r = await saveCode(s.root, file, text, textHash(base)).catch((e: Error) => ({ saved: false, error: e.message, conflict: false, unreachable: isUnreachable(e) }));
+  if ("unreachable" in r && r.unreachable && !savingAgain) {
+    const told = waitingSaves.has(waitKey);
+    waitingSaves.set(waitKey, { root: s.root, file });
+    // (a request lost while the server is fine: again at once)
+    void checkServer().then((up) => (up ? saveWaiting() : undefined));
+    if (!told) st.notify(`${baseName(file)} is saved as soon as the app's server answers`);
+    return false;
+  }
+  waitingSaves.delete(waitKey);
   if (useCodeEditor.getState().root !== s.root) return r.saved;
   if (r.conflict) {
     useCodeEditor.setState({ conflict: file });
@@ -738,8 +769,8 @@ export const fileNodeId = (s: Snapshot, file: string) => fileNodeOf(s, file)?.id
 /** The innermost declaration of a file around a line (its range from the scan), else the file itself. */
 export function elementAtLine(s: Snapshot, file: string, line: number): string | undefined {
   let best: GraphNode | undefined;
-  for (const n of Object.values(s.nodes)) {
-    if (n.filePath !== file || n.kind === "module" || !n.loc || !n.endLine) continue;
+  for (const n of nodesOfFile(s.nodes, file)) {
+    if (n.kind === "module" || !n.loc || !n.endLine) continue;
     if (n.loc.line <= line && line <= n.endLine && (!best || n.loc.line >= best.loc!.line)) best = n;
   }
   return best?.id ?? fileNodeId(s, file);

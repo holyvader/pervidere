@@ -603,6 +603,10 @@ function watchMenu(win) {
   });
 }
 
+// Chromium gives a page six connections to one server, and each open stream keeps one (terminals, a
+// running script, assistants' turns, the file watcher): with six taken every other request waited for
+// good, saving and "is the server there?" too. No limit to the app's own machine (DESK-5).
+app.commandLine.appendSwitch("ignore-connections-limit", "127.0.0.1");
 app.setName("Pervidere");
 // no <webview> tags (they could turn Node back on), whichever page asks
 app.on("web-contents-created", (_e, contents) => {

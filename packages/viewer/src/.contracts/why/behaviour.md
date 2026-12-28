@@ -12,5 +12,8 @@ two files drift apart quietly
 ## IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder, as a guess that may miss; when none fits, or none is written down, it is told so
 People ask in their own words and don't know the IDs. Before 0.8.74 such a question brought the whole project's general reasons instead of the one asked about. An assistant that isn't told that a reason is missing tends to make one up, and one that gets a wrong reason without a word of doubt passes it on.
 
+## IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers
+Bart (2026-12-28): the notice stayed on screen and saving did nothing; it can't block the IDE from any action
+
 ## IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
 Bart (2026-12-28): minimal information on the list, the crucial one, and the rest in the tooltip; the icons stay, to know which are worktrees and which is main. Two clones of one repository have the same package name and version, so without their folders nothing would tell them apart

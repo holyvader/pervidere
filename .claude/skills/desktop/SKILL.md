@@ -110,6 +110,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   snapshots and `viewer-storage.json` carry over.
 
 ## Gotchas (each cost a debugging round)
+- **Six connections**: Chromium allows a page six to one server, and every NDJSON stream (watch, terminals, debugger, script log, tests,
+  each assistant's turn) keeps one; with six taken every other request hangs and "Can't reach the app's server" shows while the server is
+  fine. `main.cjs` lifts it with `ignore-connections-limit` (DESK-5; e2e: `bun packages/desktop/e2e/connections.ts`). A browser on
+  `bun run dev` still has the limit: don't add a stream where an existing one can carry the events.
 - The window has **no browser UI and a new origin each launch**: the viewer must behave the same as in Chrome on `bun run dev`. See the `frontend` skill, "Same behaviour in the web app and the desktop app", for the rules and the sidecar test recipe.
 - oxc's napi loaders pick their `.node` file at runtime, so `bun build --compile` doesn't embed them.
   `build.ts`'s plugin rewrites `require('@oxc-*/binding-<platform>')` **and** the

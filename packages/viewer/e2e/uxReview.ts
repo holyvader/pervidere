@@ -171,9 +171,15 @@ await page.route(() => true, (r) => r.abort());
 const down = page.locator(".pv-serverdown");
 await down.waitFor({ timeout: 25000 }).catch(() => {});
 check(await down.isVisible(), "the server gone: said in words, the project still on screen");
-await expectMenu("the notice", right(down), ["Try again"]);
+await expectMenu("the notice", right(down), ["Try again", "Hide"]);
+await down.getByRole("button", { name: "Hide" }).click();
+const noServer = page.locator("[data-server-down]");
+check(!(await down.isVisible()) && (await noServer.isVisible()), "Hide puts the notice into the status bar");
+await expectMenu("the status bar's No server", right(noServer), ["Try again", "Show the notice"]);
+await noServer.click();
+check(await down.isVisible(), "a press on it brings the notice back");
 await page.unrouteAll();
-await down.getByRole("button", { name: "Try again" }).click().catch(() => {});
+await down.getByRole("button", { name: "Try now" }).click().catch(() => {});
 await down.waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
 check(!(await down.isVisible()), "it goes away once the server answers");
 

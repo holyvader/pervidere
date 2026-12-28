@@ -1,5 +1,5 @@
 import { remoteParts, type ChatRemote } from "./chatLinks.ts";
-import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, reasonInline, type ProofResults, type ProofState, resultsByFile, STATE_WORD, tagKey, toldText, whyFileOf } from "@pervidere/schema/contracts";
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, contractFolderOf, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, reasonInline, type ProofResults, type ProofState, resultsByFile, STATE_WORD, tagKey, toldText, whyFileOf } from "@pervidere/schema/contracts";
 
 /*
  * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
@@ -162,6 +162,50 @@ export function ticketPage(t: string, remote: ChatRemote | undefined): string | 
   // GitHub sends /issues/N on to the pull request when it is one
   if (remote.provider === "github") return `${at}/issues/${m[3]}`;
   return `${at}/-/${m[2] === "!" ? "merge_requests" : "issues"}/${m[3]}`;
+}
+
+// ── a file ──────────────────────────────────────────────────────────────────────────────────────
+
+/** What the contracts have to say of one file. */
+export interface FileContracts {
+  /** The nearest folder above it with a contract. */
+  dir: string;
+  /** Lines about this very file, worst first: its tests prove them, an import of it breaks them, their check names it, or it is their contract. */
+  about: LineView[];
+  /** The other rules of its folder and the folders above. */
+  rules: LineView[];
+  counts: FolderView["counts"];
+}
+/** The folder a contract file is about. */
+export const folderOfContract = (file: string) => file.slice(0, Math.max(0, file.lastIndexOf(".contracts/") - 1));
+
+/** `tests`: the test files linked to the file (TestsInfo.links). Undefined: no contract has anything to say of it. */
+export function fileContracts(views: readonly FolderView[], file: string, tests: readonly string[]): FileContracts | undefined {
+  const near = contractFolderOf(views.map((v) => v.folder), file);
+  const here = views.find((v) => v.folder === near);
+  const proving = new Set([file, ...tests]);
+  const names = (l: LineView) => {
+    const dir = folderOfContract(l.file);
+    return !!l.line.checks?.some((c) => c.kind !== "never" && c.files.some((f) => f === file || (dir ? `${dir}/${f}` : f) === file));
+  };
+  const inherited = new Map(here?.inherited.map((l) => [`${l.file}#${l.line.line}`, l]));
+  const about = views
+    .flatMap((v) => v.files.flatMap((f) => f.lines))
+    .filter((l) => l.file === file || l.line.tests.some((t) => proving.has(t.file)) || l.proof.violations.some((x) => x.from === file || x.to === file) || names(l))
+    // as it holds here: a folder may be exempt from it
+    .map((l) => inherited.get(`${l.file}#${l.line.line}`) ?? l)
+    .sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state));
+  const taken = new Set(about.map((l) => l.key));
+  const rules = [...(here?.files.flatMap((f) => f.lines.filter((l) => l.line.section === "rules")) ?? []), ...(here?.inherited ?? [])].filter((l) => !taken.has(l.key));
+  if (!about.length && !rules.length) return undefined;
+  const counts: FolderView["counts"] = {};
+  for (const l of [...about, ...rules]) counts[l.state] = (counts[l.state] ?? 0) + 1;
+  return { dir: here?.folder.dir ?? "", about, rules, counts };
+}
+
+/** The imports of a file that break a rule now, by line; the ones written down as known don't. */
+export function breaksIn(views: readonly FolderView[], file: string): { line: number; rule: LineView }[] {
+  return views.flatMap((v) => v.files.flatMap((f) => f.lines)).flatMap((rule) => rule.proof.violations.filter((x) => x.from === file && !x.known).map((x) => ({ line: x.line, rule })));
 }
 
 // ── tags ────────────────────────────────────────────────────────────────────────────────────────

@@ -99,3 +99,5 @@ IDE-50 the Projects list shows only what tells projects and worktrees apart: an 
   tags: projects
 IDE-51 grouped by tag, the contracts show every line: under each of its contract's and its own tags whatever folder it is in, the ones without a tag last; an assistant isn't sent the tags
   tags: contracts
+IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
+  tags: contracts

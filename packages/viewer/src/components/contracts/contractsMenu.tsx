@@ -1,9 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan, IconTag, IconTicket } from "@pervidere/design-system/icons";
 import { toldText, type ContractFile, type ContractNote, type ContractProblem, type TestProof, type Violation } from "@pervidere/schema/contracts";
-import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, listBy, moveReasons, pickTag, recordKnown, runLines, searchFor, showContracts, type Tagging, useContracts, contractViews } from "../../lib/contracts.ts";
+import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, listBy, moveReasons, pickTag, recordKnown, runLines, searchFor, showContracts, showLine, type Tagging, useContracts, contractViews } from "../../lib/contracts.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { askTagsText, askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView, type TagGroup, type TaggedContract, withReasonsInline } from "../../lib/contractsView.ts";
+import { askTagsText, askText, askWhyText, checkText, evidence, type FolderView, type FileContracts, folderName, type LineView, type TagGroup, type TaggedContract, withReasonsInline } from "../../lib/contractsView.ts";
 import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { showTests, useTests } from "../../lib/tests.ts";
@@ -146,6 +146,22 @@ export function testMenu(t: TestProof): MenuEntry[] {
   return groups(
     [item("open-test", "Open test", () => openInCode(t.test.file, t.failedLine ?? t.test.line), { icon: <IconOpen size={I} /> }), item("show-in-tests", "Show in Tests", () => showTests(t.test.id))],
     [pathCopySubmenu(t.test.file, t.test.line ? { line: t.test.line } : {}), ...(t.message ? [item("copy-message", "Copy the message", () => copyText(t.message!, "the message"))] : []), ...revealEntries(t.test.file)],
+  );
+}
+
+/** A rule from beside the code: to its contract first, then what it offers there. */
+export function lineInCodeMenu(v: LineView): MenuEntry[] {
+  return [item("show-line", "Show in Contracts", () => showLine(v), { icon: <IconContracts size={I} /> }), ...lineMenu(v).filter((e) => !(e.type === "item" && e.value === "show-from"))];
+}
+/** A broken import rule, under the import. */
+export const breakMenu = lineInCodeMenu;
+/** What a file's contracts are, on the file's own line in Code. */
+export function fileContractsMenu(f: FileContracts, file: string): MenuEntry[] {
+  const tested = f.about.filter((l) => l.line.tests.length);
+  return groups(
+    [item("show-contract", `Show the contract of ${folderName(f.dir).replace("Whole", "the whole")}`, () => (listBy("folders"), showContracts({ folder: f.dir })), { icon: <IconContracts size={I} /> })],
+    [item("run-file", "Run the tests of this file's lines", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() })],
+    [pathCopySubmenu(file)],
   );
 }
 

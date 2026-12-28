@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.95
-- Fixed: The line number column in Code keeps its width while you scroll (#231)
+- Fixed: The line number column in Code keeps its width while you scroll (#232)
   It moved the code sideways when the caret's line, a fold arrow, a test or a coverage mark came into view.
 
 ## 0.8.94

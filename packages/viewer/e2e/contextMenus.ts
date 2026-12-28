@@ -85,7 +85,7 @@ await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor
 await page.locator('input[aria-label="Filter files"]').fill("");
 
 // details panel: anywhere in it is the element's menu
-await expectMenu("details panel (a section)", page.getByText("Render tree", { exact: true }).first(), ["Show code", "Copy", "Ask Claude about this"]);
+await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
 await expectMenu("diagram breadcrumb element", page.locator(`nav[aria-label="Where the element shown is"] button.pv-crumbs__seg`), ["Show details", "Copy"]);
 await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
@@ -260,6 +260,22 @@ await page.evaluate(() => {
 await page.locator(".pv-codev__tab-name", { hasText: "format.ts" }).first().waitFor({ timeout: 5000 }).catch(() => fail("editor: format.ts didn't open"));
 await page.waitForTimeout(300);
 await expectMenu("editor: file view switch", page.locator(".pv-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
+// the switch ends the file's path row in every view, and always names the view shown
+for (const [view, name] of [["code", "Code"], ["tree", "Render tree"], ["calls", "Call tree"]] as const) {
+  await page.evaluate((v) => {
+    (window as any).__pvCode.openCode({ file: "components/TodoItem.tsx", line: 9 });
+    (window as any).__pv.getState().setFileView(v);
+  }, view);
+  const chosen = page.locator(".pv-codev__path .pv-fileview-switch").getByRole("radio", { checked: true });
+  await chosen.filter({ hasText: name }).waitFor({ timeout: 5000 }).catch(() => {});
+  const end = await page.locator(".pv-codev__path").first().evaluate((row) => row.getBoundingClientRect().right - row.querySelector(".pv-fileview-switch")!.getBoundingClientRect().right);
+  check((await chosen.innerText().catch(() => "")).includes(name) && end >= 0 && end < 16, `editor: the view switch ends the path row and names ${name}`);
+}
+await page.evaluate(() => {
+  (window as any).__pv.getState().setFileView("code");
+  (window as any).__pvCode.openCode({ file: "lib/format.ts", line: 1 });
+});
+await page.waitForTimeout(300);
 await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
 await expectMenu("editor: no render tree notice", page.locator(".pv-fileview__notice"), ["Stay on Code", "Copy message"]);
 // format.ts calls nothing: its Call tree is off the same way

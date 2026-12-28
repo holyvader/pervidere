@@ -20,7 +20,7 @@ src/components/       composed components: Modal, Tooltip, ActionIconButton, Sea
                       Switch, Checkbox, Alert, ContextMenu (point-anchored, nested submenus),
                       ShortcutList (keys + what they do, for a popover), Popover (anchored to a trigger or a point),
                       KindTile (a node kind's icon in its colour), CodeToken, TagChip (4px tinted chip,
-                      a <span> unless clickable), FormField (a labelled field: hint, error, required, `locked` = kept as written), Eyebrow, SegmentedToggles (`vertical` for a list in a popover), SegmentedControl (THE app's one switch: a radio group as segments in an inset well, chosen one raised; options take `icon`, `tooltip`, `marked`; `compact` = icon only unless chosen; `tone` colours the chosen one, e.g. `diff.changed`. Every mode switch uses it, never hand-rolled buttons or tab styles), ToolGroup
+                      a <span> unless clickable), FormField (a labelled field: hint, error, required, `locked` = kept as written), Eyebrow, SegmentedToggles (`vertical` for a list in a popover), SegmentedControl (THE app's one switch: a radio group as segments in an inset well, chosen one raised; options take `icon`, `tooltip`, `marked`; `compact` = icon only unless chosen; `tone` colours the chosen one, e.g. `diff.changed`; `look="line"` = flat on the bar it's in with the chosen one underlined, only for the editor's file views (Bart's exception, 2026-12-28). Every mode switch uses it, never hand-rolled buttons or tab styles), ToolGroup
 src/tokens.ts         tokenVar(token) → CSS variable of any colour token
 ```
 

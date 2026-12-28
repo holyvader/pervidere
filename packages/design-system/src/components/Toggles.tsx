@@ -103,6 +103,8 @@ export interface SegmentOption {
  * switch never looks like a tab. `tone` colours the chosen segment with a colour token family
  * (`diff.changed` → its `fg` / `subtle`). `compact`: segments not chosen show only their icon (name
  * in the tooltip). `labelClassName` goes on every label (e.g. a class that hides it when narrow).
+ * `look="line"`: flat on the bar it's in, as high as the bar, the chosen segment underlined on the
+ * bar's own edge (the file views in the editor's path row; the bar stretches it).
  */
 export function SegmentedControl({
   value,
@@ -111,6 +113,7 @@ export function SegmentedControl({
   label,
   tone,
   compact,
+  look = "well",
   labelClassName,
   className,
   onSegmentContextMenu,
@@ -121,26 +124,31 @@ export function SegmentedControl({
   label: string;
   tone?: string;
   compact?: boolean;
+  look?: "well" | "line";
   labelClassName?: string;
   className?: string;
   onSegmentContextMenu?: (value: string, e: MouseEvent) => void;
 }) {
+  const line = look === "line";
+  const well = {
+    alignSelf: "center",
+    gap: "2px",
+    p: "2px",
+    h: textPx(28),
+    css: { "--cut-round": "4px" },
+    borderWidth: "1px",
+    borderColor: tone ? "transparent" : "border",
+    bg: tone ? `${tone}.subtle` : "bg.muted",
+  };
   return (
     <Flex
       role="radiogroup"
       aria-label={label}
-      className={className ? `pv-cut ${className}` : "pv-cut"}
+      className={[!line && "pv-cut", className].filter(Boolean).join(" ") || undefined}
       align="stretch"
-      alignSelf="center"
-      gap="2px"
-      p="2px"
-      h={textPx(28)}
       boxSizing="border-box"
-      css={{ "--cut-round": "4px" }}
-      borderWidth="1px"
-      borderColor={tone ? "transparent" : "border"}
-      bg={tone ? `${tone}.subtle` : "bg.muted"}
       flexShrink={0}
+      {...(line ? { alignSelf: "stretch", gap: "4px" } : well)}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -156,7 +164,7 @@ export function SegmentedControl({
             disabled={o.disabled}
             title={o.tooltip ? undefined : o.title}
             data-on={on || undefined}
-            className="pv-cut pv-cut--sm"
+            className={line ? undefined : "pv-cut pv-cut--sm"}
             onClick={() => onValueChange(o.value)}
             onContextMenu={onSegmentContextMenu ? (e) => onSegmentContextMenu(o.value, e) : undefined}
             display="inline-flex"
@@ -169,10 +177,16 @@ export function SegmentedControl({
             fontWeight={on ? "semibold" : "medium"}
             whiteSpace="nowrap"
             cursor="pointer"
-            color={on ? (tone ? "bg" : "fg") : o.marked ? "fg.muted" : tone ? `${tone}.fg` : "fg.subtle"}
-            bg={on ? (tone ? `${tone}.fg` : "panel.bg") : "transparent"}
+            color={on ? (tone && !line ? "bg" : "fg") : o.marked || line ? "fg.muted" : tone ? `${tone}.fg` : "fg.subtle"}
+            bg={on && !line ? (tone ? `${tone}.fg` : "panel.bg") : "transparent"}
             boxShadow={
-              on && !tone
+              line
+                ? on
+                  ? "inset 0 -2px 0 var(--chakra-colors-selection-solid)"
+                  : o.marked
+                    ? "inset 0 -2px 0 var(--chakra-colors-border-emphasized)"
+                    : undefined
+                : on && !tone
                 ? "0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 1px var(--chakra-colors-border-emphasized)"
                 : o.marked
                   ? "inset 0 0 0 1px var(--chakra-colors-border-emphasized)"
@@ -180,9 +194,9 @@ export function SegmentedControl({
             }
             // hover eases; the switch itself is instant
             transition={on ? undefined : "background-color var(--pv-dur-hover, 100ms) ease, color var(--pv-dur-hover, 100ms) ease"}
-            _hover={on || o.disabled ? undefined : { color: tone ? `${tone}.fg` : "fg", bg: tone ? "blackAlpha.200" : "bg.emphasized" }}
+            _hover={on || o.disabled ? undefined : { color: tone ? `${tone}.fg` : "fg", bg: line ? "bg.subtle" : tone ? "blackAlpha.200" : "bg.emphasized" }}
             _disabled={{ opacity: 0.4, cursor: "default" }}
-            _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "1px" }}
+            _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: line ? "-2px" : "1px" }}
             // the label's box trimmed to cap height and baseline, so the text sits in the optical middle
             css={{ "& svg": { flexShrink: 0 }, "& > span": { textBox: "trim-both cap alphabetic" } }}
           >

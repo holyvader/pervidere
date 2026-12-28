@@ -12,17 +12,17 @@ import { ToolIcon } from "../StatusBar.tsx";
 import "./fileViewSwitch.css";
 
 /**
- * A group's view of its file (design: per-file views): Code, Render tree or Call tree, at the start
- * of the group's tab strip. The group remembers the last one picked; a file without it shows Code
- * and the remembered view is outlined (it comes back on the next file that has it).
+ * A group's view of its file (design: per-file views): Code, Render tree or Call tree, at the
+ * right end of the file's path row in all three. The group remembers the last one picked; a file without it shows Code
+ * and the remembered view is underlined in grey (it comes back on the next file that has it).
  */
-export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string }) {
+export function FileViewSwitch({ side, file }: { side: GroupSide; file: string }) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const remembered = useExplorer((s) => s.groupViews[side]);
   const panels = useExplorer((s) => s.panels);
   const can = fileCan(snapshot, index, file);
-  const shown = file ? effectiveView(remembered, can) : remembered;
+  const shown = effectiveView(remembered, can);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const pick = (v: FileView) => {
     focusGroup(side);
@@ -38,25 +38,24 @@ export function FileViewSwitch({ side, file }: { side: GroupSide; file?: string 
       <SegmentedControl
         label="View of this file"
         className="pv-viewswitch"
-        compact
-        labelClassName="pv-narrow-hide"
+        look="line"
         value={shown}
         onValueChange={(v) => pick(v as FileView)}
         onSegmentContextMenu={(_v, e) => open(e)}
         options={FILE_VIEW_ORDER.map((v) => {
-          const lacks = v !== "code" && !!file && !can[v];
+          const lacks = v !== "code" && !can[v];
           return {
             value: v,
             label: viewOf(v).label,
             icon: viewOf(v).icon,
             disabled: lacks,
-            // the remembered view the file lacks: outlined, it comes back on the next file
+            // the remembered view the file lacks: a grey line, it comes back on the next file
             marked: lacks && v === remembered,
             tooltip: (
               <span>
                 <b>{viewOf(v).label}</b> · {keyOf(v)}
                 <br />
-                {lacks && file ? noViewWhy(v as "tree" | "calls", file) : viewOf(v).hint}
+                {lacks ? noViewWhy(v as "tree" | "calls", file) : viewOf(v).hint}
               </span>
             ),
           };

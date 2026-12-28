@@ -209,7 +209,7 @@ export function CodeView() {
         </>
       ) : (
         <>
-        <ViewStrip label="Open files" views={false} lead={<FileViewSwitch side="left" />} tools={<PanelToggles />} />
+        <ViewStrip label="Open files" views={false} tools={<PanelToggles />} />
         <div className="pv-codev__empty-area">
           <Watermark
             rows={[
@@ -293,7 +293,6 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
       <ViewStrip
         label="Open files"
         views={false}
-        lead={<FileViewSwitch side={side} file={active} />}
         strip={strip}
         tools={
           <>
@@ -390,6 +389,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
                 <SegmentedControl label={isSvgFile(active) ? "SVG view" : "Markdown view"} compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
               </span>
             )}
+            <FileViewSwitch side={side} file={active} />
           </div>
           {fallback && (
             <div className="pv-fileview__notice" role="status" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setNoticeMenu({ x: e.clientX, y: e.clientY }))}>

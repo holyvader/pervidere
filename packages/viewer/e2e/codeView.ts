@@ -185,6 +185,8 @@ try {
   await page.locator(".cm-content .cm-line").nth(8).click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
+  // (the editor draws it a frame later)
+  await page.locator(".cm-editor.cm-focused .cm-selectionBackground").first().waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
   const selBg = await page.evaluate(() => {
     const el = document.querySelector(".cm-editor.cm-focused .cm-selectionBackground");
     const probe = document.createElement("div");

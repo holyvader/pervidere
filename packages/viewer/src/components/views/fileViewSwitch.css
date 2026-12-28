@@ -1,5 +1,7 @@
-/* The file's view switch (FileViewSwitch.tsx) at the start of each editor group's tab strip: the
-   design system's SegmentedControl (the app's one switch), set in from the strip's edge; the files'
-   tabs start after a hairline. */
-.pv-viewswitch { margin: 0 10px 0 7px; }
-.pv-viewswitch + .pv-rtree__tablist { border-left: 1px solid var(--chakra-colors-border); }
+/* The file's view switch (FileViewSwitch.tsx) at the right end of each editor group's path row: the
+   design system's SegmentedControl (the app's one switch) in its `line` look, flat on the row and as
+   high as it. A narrow group names only the view shown, so the path keeps its room. */
+.pv-fileview-switch { display: inline-flex; align-self: stretch; flex-shrink: 0; margin-left: auto; margin-right: -7px; }
+.pv-codev__mdmode + .pv-fileview-switch { margin-left: 0; }
+.pv-codev__path { container-type: inline-size; }
+@container (max-width: 700px) { .pv-viewswitch button:not([data-on]) > span { display: none; } }

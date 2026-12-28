@@ -17,7 +17,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   All changes and the diff of an element stay in their own windows.
 - Fixed: Show details always shows the details (#230)
   It opens the folded sidebar, and brings the Details in front of the assistant's tab. An element already picked no longer gets unpicked by it.
-- Better: The view switch shows {} for Code and </> for the Render tree (#230)
+- Better: The Code, Render tree and Call tree switch sits on the file's own path row (#230)
+  Every view has its name, the one you are in is underlined, and the file tabs start at the left edge.
+  In a narrow editor only the current view keeps its name.
+  Code now has the {} icon and the Render tree </>.
 
 ## 0.8.93
 - New: Agents & flows, one place in the left bar for agents, skills and flows (#229)

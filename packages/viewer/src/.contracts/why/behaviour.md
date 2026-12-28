@@ -18,3 +18,6 @@ Bart (2026-12-28): the notice stayed on screen and saving did nothing; it can't 
 
 ## IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
 Bart (2026-12-28): minimal information on the list, the crucial one, and the rest in the tooltip; the icons stay, to know which are worktrees and which is main. Two clones of one repository have the same package name and version, so without their folders nothing would tell them apart
+
+## IDE-52 a linked test that couldn't run (a package that isn't installed, a runner that didn't start) says why beside its line and over the list, and proves nothing
+Bart (2026-12-28): with node_modules missing he ran a line's test and saw no error at all. The line stayed Not run, as if nothing had been started

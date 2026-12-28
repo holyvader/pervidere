@@ -495,14 +495,18 @@ export interface ProofResults {
   fileResults: Record<string, TestFileResult>;
   /** Files a run is on now. */
   running?: ReadonlySet<string>;
+  /** Files whose tests couldn't run, by file: why, and when that was found (0: known before any run). */
+  cantRun?: Record<string, { message: string; at: number }>;
 }
 
 export interface TestProof {
   test: LinkedTest;
   state: "passed" | "failed" | "outdated" | "notrun" | "skipped" | "running";
   at?: number;
-  /** The first failed test's message, and where. */
+  /** The first failed test's message, and where; or why it couldn't run (`didntRun`). */
   message?: string;
+  /** It never got to run: its file didn't load, or the runner didn't start. */
+  didntRun?: true;
   failedLine?: number;
   /** It failed before the code it covers last changed. */
   old?: true;
@@ -522,13 +526,16 @@ function testProof(test: LinkedTest, r: ProofResults, byFile: Map<string, TestRe
   const file = r.fileResults[test.file];
   const newest = Math.max(0, ...mine.map((x) => x.at));
   // the file itself failed (it doesn't parse, an import throws): its tests never ran
-  if (file?.status === "failed" && file.errors?.length && file.at >= newest && !mine.some((x) => x.run === file.run)) return { test, state: "failed", at: file.at, ...(file.at < changedAt ? { old: true as const } : {}), message: file.errors[0]!.message };
+  if (file?.status === "failed" && file.errors?.length && file.at >= newest && !mine.some((x) => x.run === file.run)) return { test, state: "failed", at: file.at, ...(file.at < changedAt ? { old: true as const } : {}), message: file.errors[0]!.message, didntRun: true };
   const bad = mine.find((x) => x.status === "failed");
   if (bad) {
     const e = bad.errors?.[0];
     const line = e?.frames.find((f) => f.own && f.file === test.file)?.line ?? bad.line;
     return { test, state: "failed", at: bad.at, ...(bad.at < changedAt ? { old: true as const } : {}), ...(e ? { message: e.message } : {}), ...(line ? { failedLine: line } : {}) };
   }
+  // the runner itself didn't start: nothing is proved, and an older pass doesn't hide it (an older failure stays, above)
+  const cant = r.cantRun?.[test.file];
+  if (cant && cant.at >= newest) return { test, state: "notrun", ...(cant.at ? { at: cant.at } : {}), message: cant.message, didntRun: true };
   const passed = mine.filter((x) => x.status === "passed");
   if (!passed.length) return { test, state: mine.length || test.mode === "skip" || test.mode === "todo" ? "skipped" : "notrun" };
   const at = Math.min(...passed.map((x) => x.at));

@@ -76,6 +76,14 @@ test("LOOK-R6 a shape with cut corners is never rounded too", () => {
   expect(count(sources, hits(/<[^<>]*\bpv-(?:cut|hex)\b[^<>]*\s(?:rounded|borderRadius)=|<[^<>]*\s(?:rounded|borderRadius)=[^<>]*\bpv-(?:cut|hex)\b/g))).toEqual({});
 });
 
+test("LOOK-R7 a view kept under another is see-through as well as hidden", async () => {
+  const app = await Bun.file(join(packages, "viewer/src/App.tsx")).text();
+  expect(app).toContain('const OUT_OF_SIGHT = { visibility: "hidden", opacity: 0 } as const;');
+  // the main column and the five views drawn over it; none hidden in another way
+  expect(app.match(/OUT_OF_SIGHT\b(?! =)/g)).toHaveLength(6);
+  expect(app.match(/visibility: "hidden"/g)).toHaveLength(1);
+});
+
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */
 function hueOf(value: string): number | undefined {
   const m = /oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)/.exec(value);

@@ -9,3 +9,4 @@ LOOK-R3 a transition takes one of the four durations of the design system
 LOOK-R4 every scrollbar is the design system's
 LOOK-R5 the one loading icon is the design system's Spinner: no other turning arc
 LOOK-R6 a shape with cut corners is never rounded too
+LOOK-R7 a view kept under another is see-through as well as hidden, so no part of it shows over the one on top

@@ -15,6 +15,11 @@
 .pv-ct__problems button:hover { text-decoration: underline; }
 .pv-ct__problems button:focus-visible, .pv-ct__place:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 
+.pv-ct__cant { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-contract-broken-subtle); }
+.pv-ct__cant-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.5; outline: none; }
+.pv-ct__cant-text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.pv-ct__cant-text b { font-weight: 600; color: var(--chakra-colors-contract-broken-fg); }
+
 .pv-ct__file { margin-bottom: 28px; }
 .pv-ct__title { display: flex; align-items: baseline; gap: 10px; }
 .pv-ct__title h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }

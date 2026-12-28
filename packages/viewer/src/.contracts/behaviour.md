@@ -51,3 +51,4 @@ IDE-46 a reason in a file of its own whose line is gone, or says something else 
 IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already
 IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers
 IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
+IDE-52 a linked test that couldn't run (a package that isn't installed, a runner that didn't start) says why beside its line and over the list, and proves nothing

@@ -113,15 +113,42 @@ export function evidence(v: LineView): string {
   const fresh = proof.violations.filter((x) => !x.known).length;
   const failing = proof.tests.filter((t) => t.state === "failed");
   const failed = failing.length;
-  if (proof.state === "broken") return [fresh ? `${some(fresh, "import")} ${fresh === 1 ? "breaks" : "break"} it` : "", failed ? `${some(failed, "test")} failed${failing.every((t) => t.old) ? " before the last change" : ""}` : ""].filter(Boolean).join(" · ");
+  const stuck = proof.tests.filter((t) => t.didntRun).length;
+  if (proof.state === "broken") return [fresh ? `${some(fresh, "import")} ${fresh === 1 ? "breaks" : "break"} it` : "", stuck && stuck === failed ? `${some(stuck, "test")} couldn't run` : failed ? `${some(failed, "test")} failed${failing.every((t) => t.old) ? " before the last change" : ""}` : ""].filter(Boolean).join(" · ");
   if (line.unchecked) return "Can't be checked";
   if (proof.state === "known") return `${some(proof.violations.length, "old violation")}, no new ones`;
   if (proof.state === "assumed") return line.because ? `Because ${line.because}` : "No reason given";
   if (proof.state === "noproof") return "No test yet";
   const tests = proof.tests.length ? some(proof.tests.length, "test") : "";
   if (proof.state === "outdated") return `${tests}, passed before the last change`;
+  if (proof.state === "notrun" && stuck) return `${some(stuck, "test")} couldn't run`;
   if (proof.state === "notrun") return `${tests}, ${proof.tests.every((t) => t.state === "skipped") ? "skipped" : "not all run"}`;
   return [line.imports ? `${some(line.imports.seen, "import")} checked` : "", tests].filter(Boolean).join(" · ");
+}
+
+/** Why some tests couldn't run, once per reason. */
+export interface CantRun {
+  message: string;
+  /** Its first line, without the file it was found in: what the reasons are told apart by. */
+  title: string;
+  tests: number;
+  /** A package that isn't there: installing may be all it takes. */
+  install: boolean;
+}
+const NOT_THERE = /Cannot find (?:package|module) ['"](?![./])|isn't installed here/;
+/** The reasons why these lines' tests couldn't run, the one that holds back the most tests first. */
+export function cantRun(lines: readonly LineView[]): CantRun[] {
+  const out = new Map<string, CantRun>();
+  const seen = new Set<string>();
+  for (const t of lines.flatMap((l) => l.proof.tests)) {
+    if (!t.didntRun || !t.message || seen.has(t.test.id)) continue;
+    seen.add(t.test.id);
+    const title = t.message.split("\n")[0]!.replace(/ (?:imported )?from ['"][^'"]+['"]$/, "");
+    const r = out.get(title);
+    if (r) r.tests++;
+    else out.set(title, { message: t.message, title, tests: 1, install: NOT_THERE.test(t.message) });
+  }
+  return [...out.values()].sort((a, b) => b.tests - a.tests);
 }
 
 /** What a line's state means, in a sentence. */
@@ -132,6 +159,7 @@ export function explain(v: LineView): string {
   switch (proof.state) {
     case "broken":
       if (!proof.violations.some((x) => !x.known) && proof.tests.every((t) => t.state !== "failed" || t.old)) return "A test for it failed. The code changed after that, so run it again.";
+      if (!proof.violations.some((x) => !x.known) && proof.tests.every((t) => t.state !== "failed" || t.didntRun)) return "Its test file stopped with an error before the test could run. The error is below.";
       return proof.tests.some((t) => t.state === "failed") ? "The code doesn't do this now: a test for it fails." : "An import in the code breaks this rule.";
     case "running":
       return "Its tests are running.";
@@ -140,6 +168,7 @@ export function explain(v: LineView): string {
     case "noproof":
       return line.checks ? "Nothing checks this yet." : `Nothing checks this yet. A test proves it when its name starts with ${line.id}.`;
     case "notrun":
+      if (proof.tests.some((t) => t.didntRun)) return "Its test couldn't run, so nothing is proved. The reason is below.";
       return proof.tests.some((t) => t.state === "skipped") ? "A test for it is skipped, so it proves nothing." : "It has a test, but there is no result yet.";
     case "outdated":
       return "Its tests passed, but the code they cover changed after that. Run them again.";

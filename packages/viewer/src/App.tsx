@@ -129,6 +129,12 @@ function measureRoom(el: HTMLDivElement | null) {
 /** The open project was read again once since the page loaded. */
 let startupRefreshDone = false;
 
+/**
+ * A view that stays mounted under another. `visibility` alone lets through what a browser draws on a
+ * layer of its own (the editor's fold arrows, over the Contracts view); see-through as a whole, none of it shows.
+ */
+const OUT_OF_SIGHT = { visibility: "hidden", opacity: 0 } as const;
+
 export function App() {
   const snapshot = useExplorer((s) => s.snapshot);
   const visible = useExplorer((s) => s.visible);
@@ -481,7 +487,7 @@ export function App() {
           </ErrorBoundary>
           {/* the plugin workspace (design §18) draws over the main column, which stays mounted: hidden + inert */}
           <Box flex="1" minW="0" position="relative" display="flex" data-lite-mode={lite || undefined}>
-          <Flex flex="1" direction="column" minW="0" style={pluginSpace ? { visibility: "hidden" } : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
+          <Flex flex="1" direction="column" minW="0" style={pluginSpace ? OUT_OF_SIGHT : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
             {!pluginSpace && <Notice />}
             {loading ? (
@@ -567,7 +573,7 @@ export function App() {
           </Flex>
           {snapshot && !loading && pluginSpaceMounted && (
             // hidden, not display:none, after leaving: the ticket keeps its scroll (D58)
-            <Box position="absolute" inset="0" display="flex" style={inPlugin ? undefined : { visibility: "hidden" }} inert={!inPlugin || undefined} aria-hidden={inPlugin ? undefined : true}>
+            <Box position="absolute" inset="0" display="flex" style={inPlugin ? undefined : OUT_OF_SIGHT} inert={!inPlugin || undefined} aria-hidden={inPlugin ? undefined : true}>
               <ErrorBoundary area="Plugin workspace" kind="view" resetKeys={[pluginSpace?.view]} recovery={RECOVERY.panel}>
                 <PluginWorkspace />
               </ErrorBoundary>
@@ -577,7 +583,7 @@ export function App() {
           )}
           {snapshot && !loading && testsMounted && (
             // the Tests workspace (F4, A5): drawn over the main column like a plugin's, kept once shown
-            <Box position="absolute" inset="0" display="flex" style={inTests ? undefined : { visibility: "hidden" }} inert={!inTests || undefined} aria-hidden={inTests ? undefined : true}>
+            <Box position="absolute" inset="0" display="flex" style={inTests ? undefined : OUT_OF_SIGHT} inert={!inTests || undefined} aria-hidden={inTests ? undefined : true}>
               <ErrorBoundary area="Tests" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.tests}>
                 <TestsWorkspace />
               </ErrorBoundary>
@@ -586,7 +592,7 @@ export function App() {
           )}
           {snapshot && !loading && contractsMounted && (
             // the Contracts view: over the main column like Tests, kept once shown
-            <Box position="absolute" inset="0" display="flex" style={inContracts ? undefined : { visibility: "hidden" }} inert={!inContracts || undefined} aria-hidden={inContracts ? undefined : true}>
+            <Box position="absolute" inset="0" display="flex" style={inContracts ? undefined : OUT_OF_SIGHT} inert={!inContracts || undefined} aria-hidden={inContracts ? undefined : true}>
               <ErrorBoundary area="Contracts" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.contracts}>
                 <ContractsWorkspace />
               </ErrorBoundary>
@@ -595,7 +601,7 @@ export function App() {
           )}
           {snapshot && !loading && flowsMounted && (
             // the Flows view: a run outside the chat, over the main column like Contracts
-            <Box position="absolute" inset="0" display="flex" style={inFlows ? undefined : { visibility: "hidden" }} inert={!inFlows || undefined} aria-hidden={inFlows ? undefined : true}>
+            <Box position="absolute" inset="0" display="flex" style={inFlows ? undefined : OUT_OF_SIGHT} inert={!inFlows || undefined} aria-hidden={inFlows ? undefined : true}>
               <ErrorBoundary area="Flows" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.loops}>
                 <FlowsWorkspace />
               </ErrorBoundary>
@@ -604,7 +610,7 @@ export function App() {
           )}
           {snapshot && !loading && gitMounted && (
             // the Git workspace (GT1): over the main column like Tests, kept once shown (its scroll, panes, selection)
-            <Box className="pv-gitws" style={inGit ? undefined : { visibility: "hidden" }} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
+            <Box className="pv-gitws" style={inGit ? undefined : OUT_OF_SIGHT} inert={!inGit || undefined} aria-hidden={inGit ? undefined : true} data-testid="git-workspace">
               <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
                 <GitPanel active={inGit} />
               </ErrorBoundary>

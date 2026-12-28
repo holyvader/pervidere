@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.80
+- Fixed: Contracts show the error when a test can't run (#NN)
+  A missing package or a runner that doesn't start is named over the list and beside the line, with Install packages and Show output.
+  Bun's own errors for a test file that doesn't load now show in Tests too.
+- Fixed: Fold arrows of the code editor no longer show through Contracts, Tests, Flows and Git (#NN)
+
 ## 0.8.78
 - Better: Ask why, and the assistant looks the reason up itself instead of getting a guess (#220)
   The app no longer picks reasons by the words of your question: in a large project it could pick the wrong one.

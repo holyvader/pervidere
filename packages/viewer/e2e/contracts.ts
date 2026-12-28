@@ -187,6 +187,47 @@ try {
   check(await stateIs("PAY-12", "noproof"), "a test that lost its ID proves nothing: No proof, not Tested");
   undo();
 
+  // ── a test that can't run: a package that isn't installed ──
+  undo = await change("src/payments/payment-service.test.ts", 'from "bun:test";', 'from "bun:test";\nimport "not-installed-here";');
+  await row("PAY-11").click();
+  await page.locator('[data-act="run-line"]').click();
+  const cant = page.locator(".pv-ct__cant");
+  check(await cant.getByText("Cannot find package 'not-installed-here'").waitFor({ timeout: 15_000 }).then(() => true, () => false), "a missing package is named over the list");
+  check(/couldn't run/.test(await row("PAY-11").innerText()) && (await page.locator(".pv-ct__detail pre").first().innerText()).includes("not-installed-here"), "and beside the line, with the error in its details");
+  await cant.scrollIntoViewIfNeeded();
+  await shot("03b-cant-run");
+  await cant.locator(".pv-ct__cant-row").click({ button: "right" });
+  check(has(await labels(), "Show output", "Install packages", "Copy the message"), "right-click on the reason");
+  undo();
+  await page.getByRole("button", { name: "Read the contracts again" }).click();
+  await checkAll();
+  check((await stateIs("PAY-11", "tested")) && (await cant.count()) === 0, "with the package back, the reason goes and the line is Tested");
+
+  // ── the editor under it, its fold arrows on ──
+  await page.evaluate(() => {
+    (window as any).__pv.getState().leavePluginSpace();
+    (window as any).__pvCode.openCode({ file: "src/payments/payment-service.ts", line: 1 });
+  });
+  await page.locator(".cm-pvFold[data-open]").nth(1).waitFor({ state: "attached" });
+  await page.evaluate(() => (window as any).__pv.getState().enterPluginSpace("contracts"));
+  await row("PAY-11").waitFor();
+  // as a layer of its own would draw them, and in a red nothing else has
+  const on = await page.addStyleTag({ content: ".cm-pvFold { visibility: visible !important; opacity: 1 !important; color: #f00 !important; transition: none !important; }" });
+  await page.waitForTimeout(200);
+  const clip = (await page.locator(".pv-ct__main").boundingBox())!;
+  const red = await page.evaluate(async (png) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+    c.drawImage(img, 0, 0);
+    const d = c.getImageData(0, 0, img.width, img.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i]! > 200 && d[i + 1]! < 60 && d[i + 2]! < 60) n++;
+    return n;
+  }, (await page.screenshot({ clip })).toString("base64"));
+  await shot("03c-fold-arrows");
+  check(red === 0, "LOOK-R7 the editor's fold arrows never show through");
+  await on.evaluate((el) => (el as Element).remove());
+
   // ── a contract that isn't read as meant ──
   undo = await change("src/payments/.contracts/rules.md", "outside uses only: payment-service.ts", "outside uses only: service.ts");
   check(await stateIs("PAY-R1", "noproof"), "a rule naming a missing file is never called Checked");

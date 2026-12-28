@@ -274,6 +274,53 @@ export function parseJunit(xml: string, cwd: string, root: string): { cases: Raw
   return { cases, files };
 }
 
+/** What went wrong in a block of output: from its error line on (without the code printed above it), at most 4000 characters. */
+const errorText = (block: string) => (/^(?:error|[\w$.]*Error)\b.*:[^]*/m.exec(block)?.[0] ?? block).trim().slice(0, 4000);
+
+/**
+ * bun's words for a test file that didn't load (a package that isn't installed, a syntax error): its junit
+ * leaves such a file out, or isn't written at all, so they are read from stderr. A file's name stands
+ * on a line of its own (`src/a.test.ts:`), the error between two dashed lines below it.
+ */
+export function bunFileErrors(stderr: string, root: string, cwd: string): RawFile[] {
+  const out = new Map<string, RawFile>();
+  let file: string | undefined;
+  let block: string[] | undefined;
+  let heading = false;
+  for (const line of stderr.split(/\r?\n/)) {
+    if (block) {
+      if (!/^-{10,}$/.test(line)) {
+        block.push(line);
+        continue;
+      }
+      const text = errorText(block.join("\n"));
+      block = undefined;
+      if (!file || !text) continue;
+      const f = out.get(file) ?? { file, status: "failed" as const, errors: [] };
+      f.errors.push({ message: text.split(/\n\s+at /)[0]!.trim(), frames: framesOf(text, root, cwd), stack: text });
+      out.set(file, f);
+    } else if (heading && /^-{10,}$/.test(line)) block = [];
+    else {
+      const name = /^(?:::group::)?(\S.*\.[cm]?[jt]sx?):$/.exec(line)?.[1];
+      if (name) file = fileOf(name, cwd);
+    }
+    heading = /^# Unhandled error between tests$/.test(line);
+  }
+  return [...out.values()];
+}
+
+/** node --test names a file that didn't load as if it were a test, and says only "test failed": those cases, as files. */
+export function nodeFileErrors(cases: readonly RawCase[], files: readonly string[], root: string, cwd: string): { cases: RawCase[]; files: RawFile[] } {
+  const out: RawFile[] = [];
+  const left = cases.filter((c) => {
+    const file = c.status === "failed" && c.titles.length === 1 ? fileOf(c.titles[0]!, cwd) : undefined;
+    if (!file || !files.includes(relative(root, file).split("\\").join("/"))) return true;
+    out.push({ file, status: "failed", errors: [{ message: "The test file stopped before its tests ran. Run it with node to see why.", frames: [] }] });
+    return false;
+  });
+  return { cases: left, files: out };
+}
+
 /**
  * node --test's junit (F1): no file, no line; `<testsuite>` per describe, nested; cases at the top are
  * top-level tests. Read as bun's with an outer suite added, so the describe path becomes the titles.

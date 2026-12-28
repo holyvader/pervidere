@@ -3,10 +3,10 @@ import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconR
 import { toldText, type ContractFile, type ContractNote, type ContractProblem, type TestProof, type Violation } from "@pervidere/schema/contracts";
 import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, moveReasons, recordKnown, runLines, searchFor, showContracts, useContracts } from "../../lib/contracts.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView, withReasonsInline } from "../../lib/contractsView.ts";
+import { askText, askWhyText, type CantRun, checkText, evidence, type FolderView, folderName, type LineView, withReasonsInline } from "../../lib/contractsView.ts";
 import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
-import { showTests, useTests } from "../../lib/tests.ts";
+import { installRunner, setTestsTab, showTests, useTests } from "../../lib/tests.ts";
 import { useExplorer } from "../../store.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { copyText, groups, I } from "../menus/menuParts.ts";
@@ -119,6 +119,19 @@ export function testMenu(t: TestProof): MenuEntry[] {
   return groups(
     [item("open-test", "Open test", () => openInCode(t.test.file, t.failedLine ?? t.test.line), { icon: <IconOpen size={I} /> }), item("show-in-tests", "Show in Tests", () => showTests(t.test.id))],
     [pathCopySubmenu(t.test.file, t.test.line ? { line: t.test.line } : {}), ...(t.message ? [item("copy-message", "Copy the message", () => copyText(t.message!, "the message"))] : []), ...revealEntries(t.test.file)],
+  );
+}
+
+/** What the last run printed. */
+export const showOutput = () => (setTestsTab("output"), showTests());
+
+/** A reason why tests couldn't run, over the list. */
+export function cantRunMenu(r: CantRun): MenuEntry[] {
+  return groups(
+    [item("show-output", "Show output", showOutput, { icon: <IconOpen size={I} /> })],
+    r.install && [item("install", "Install packages", installRunner)],
+    [item("copy-message", "Copy the message", () => copyText(r.message, "the message"), { icon: <IconCopy size={I} /> })],
+    [item("ask-cant-run", "Ask Claude to fix", () => askClaudeAbout(`${r.tests === 1 ? "A test" : `${r.tests} tests`} couldn't run. Please find out why and put it right:\n${r.message}`), { icon: <IconAgent size={I} /> })],
   );
 }
 

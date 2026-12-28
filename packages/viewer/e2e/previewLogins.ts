@@ -111,6 +111,22 @@ await page.evaluate(() => (window as unknown as { __pv: { getState(): { setViewM
 await frame.locator("output").waitFor({ timeout: 20_000 });
 await page.waitForTimeout(1500);
 
+// the address's suggestions lie over the route bar and the page, also in a narrow panel (nothing clips them)
+await page.locator(".pv-addr__show").click();
+await page.locator(".pv-addr__drop").waitFor({ timeout: 3000 }).catch(() => fail("no suggestions"));
+const covered = await page.evaluate(() => {
+  const drop = document.querySelector(".pv-addr__drop")!;
+  const r = drop.getBoundingClientRect();
+  const over = [0.02, 0.5, 0.98].flatMap((x) => [0.05, 0.5, 0.95].map((y) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+  return r.height < 30 || r.right > innerWidth || r.bottom > innerHeight || over.some((el) => !el || !drop.contains(el));
+});
+await shot("address-suggestions");
+if (covered) await fail("the suggestions are hidden or cut off");
+await page.locator(".pv-addr__drop .pv-addr__chip--new").click();
+await page.getByText("New address", { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail("a click in the suggestions did nothing"));
+await page.getByRole("button", { name: "Cancel", exact: true }).click();
+step("the address's suggestions lie over the page");
+
 // no login yet: the key opens the dialog; saved, it's filled in
 await key(/^Save a login for this address/).click();
 await page.getByLabel("User name or email").fill("ada@example.com");

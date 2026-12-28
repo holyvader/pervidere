@@ -87,7 +87,8 @@ button.pv-crumbs__param:focus-visible { outline: 2px solid var(--sel); outline-o
 .pv-addr__chip[data-tag="4"] { color: var(--chakra-colors-preview-tag4-fg); background: var(--chakra-colors-preview-tag4-subtle); }
 .pv-addr__chip[data-on] { box-shadow: inset 0 0 0 1px currentColor; }
 .pv-addr__chip--new { background: none; border: 1px dashed var(--chakra-colors-border-emphasized); font-weight: 500; }
-.pv-addr__drop { position: absolute; top: calc(100% + 5px); left: -1px; width: min(560px, 90vw); z-index: 20; padding: 0 0 4px; background: var(--chakra-colors-bg-panel); border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 8px; box-shadow: var(--chakra-shadows-popover); font: calc(12.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-body); overflow: hidden; }
+/* at the end of the window (the bar clips), placed under the field by PreviewAddressBar.tsx; menus open over it */
+.pv-addr__drop { position: fixed; box-sizing: border-box; z-index: 900; padding: 0 0 4px; background: var(--chakra-colors-bg-panel); border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 8px; box-shadow: var(--chakra-shadows-popover); font: calc(12.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-body); color: var(--chakra-colors-fg); overflow: hidden auto; }
 .pv-addr__row-addresses { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 7px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
 .pv-addr__sec { padding: 7px 12px 3px; font: 600 calc(10.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-body); letter-spacing: .06em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
 .pv-addr__row { display: flex; align-items: center; gap: 9px; padding: 5px 12px; white-space: nowrap; cursor: pointer; overflow: hidden; }

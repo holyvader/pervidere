@@ -4,10 +4,10 @@ import type { Snapshot } from "@pervidere/schema";
 import type { CheckedLine, ContractFolder, ContractsInfo, LinkedTest } from "@pervidere/schema/contracts";
 import { type TestResult, type TestsInfo, testId } from "@pervidere/schema/tests";
 import { useContractsDraft } from "../src/lib/contractsDraft.ts";
-import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, folderMenu, contractMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
+import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, fileContractsMenu, folderMenu, contractMenu, lineInCodeMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
 import { contractViews, listBy, pickFolder, pickTag, scopesFor, showBroken, useContracts } from "../src/lib/contracts.ts";
-import { allTags, askTagsText, askText, askWhyText, countLine, evidence, explain, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals } from "../src/lib/contractsView.ts";
+import { allTags, askTagsText, askText, askWhyText, breaksIn, countLine, evidence, explain, fileContracts, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -17,7 +17,7 @@ const T = "src/pay/pay.test.ts";
 const linked = (title: string, file = T): LinkedTest => ({ id: testId(file, [title]), file, titles: [title], line: 5 });
 const line = (id: string, over: Partial<CheckedLine> = {}): CheckedLine => ({ id, section: "requires", text: `${id} text`, line: 3, endLine: 3, tests: [], ...over });
 const folder = (dir: string, lines: CheckedLine[], over: Partial<ContractFolder> = {}): ContractFolder => ({ dir, files: [{ file: `${dir ? `${dir}/` : ""}.contracts/c.md`, title: "C", lines }], concepts: [], skills: [], exempt: [], ...over });
-const breaks = { from: "src/ui/a.ts", line: 2, to: "src/pay/ledger.ts" };
+const breaks: { from: string; line: number; to: string; known?: true } = { from: "src/ui/a.ts", line: 2, to: "src/pay/ledger.ts" };
 const info: ContractsInfo = {
   root: "/p",
   scanned: 3,
@@ -250,5 +250,37 @@ describe("tags", () => {
     expect([useContracts.getState().tag, useContracts.getState().tagFile]).toEqual([undefined, undefined]);
     listBy("folders");
     expect(useContracts.getState().list).toBe("folders");
+  });
+});
+
+describe("beside the code", () => {
+  const ids = (ls?: { line: { id: string } }[]) => ls?.map((l) => l.line.id).join();
+  test("IDE-53 a file has the lines its tests prove, those its imports break or a check names, and its folder's other rules; none of them, nothing", () => {
+    const views = contractViews();
+    const service = fileContracts(views, "src/pay/s.ts", [T])!;
+    expect([service.dir, ids(service.about), ids(service.rules)]).toEqual(["src/pay", "PAY-2,PAY-R1,PAY-1", "APP-R1"]);
+    expect(headline(service.counts)).toEqual({ state: "broken", text: "2 broken" });
+    // a file nothing names: only the rules, not how the service behaves
+    const other = fileContracts(views, "src/pay/other.ts", [])!;
+    expect([ids(other.about), ids(other.rules)]).toEqual(["", "PAY-R1,APP-R1"]);
+    // the one that breaks a rule of another folder
+    expect(ids(fileContracts(views, "src/ui/a.ts", [])!.about)).toBe("PAY-R1");
+    expect(ids(fileContracts(views, T, [])!.about)).toBe("PAY-2,PAY-1");
+    // exempt here, and said so
+    expect(fileContracts(views, "src/rep/x.ts", [])!.rules.map((l) => l.exempt)).toEqual(["old"]);
+    expect(fileContracts(folderViews({ ...info, folders: [info.folders[1]!] }, results()), "lib/x.ts", [])).toBeUndefined();
+  });
+  test("an import that breaks a rule is said on its line; one written down as known isn't", () => {
+    expect(breaksIn(contractViews(), "src/ui/a.ts").map((b) => [b.line, b.rule.line.id])).toEqual([[2, "PAY-R1"]]);
+    expect(breaksIn(contractViews(), "src/pay/ledger.ts")).toEqual([]);
+    breaks.known = true;
+    expect(breaksIn(contractViews(), "src/ui/a.ts")).toEqual([]);
+    delete breaks.known;
+  });
+  test("menus", () => {
+    const f = fileContracts(contractViews(), "src/pay/s.ts", [T])!;
+    expect(labels(fileContractsMenu(f, "src/pay/s.ts"))).toEqual(["Show the contract of src/pay", "|", "Run the tests of this file's lines", "|", "Copy"]);
+    expect(labels(lineInCodeMenu(f.about[0]!)).slice(0, 3)).toEqual(["Show in Contracts", "Open in the contract", "Open test in pay.test.ts:5"]);
+    expect(labels(lineInCodeMenu(f.rules[0]!))).not.toContain("Show in Whole project");
   });
 });

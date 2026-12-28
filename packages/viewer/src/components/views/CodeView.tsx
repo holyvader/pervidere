@@ -1,6 +1,7 @@
 import { session } from "../../lib/editorSession.ts";
 import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
 import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
+import { FileContracts } from "../contracts/FileContracts.tsx";
 import { TestBar } from "../tests/TestBar.tsx";
 import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
@@ -378,6 +379,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             <ContextMenu at={pathMenu ?? null} onClose={() => setPathMenu(undefined)} title={active} entries={pathMenu ? pathMenuEntries(snapshot, active) : []} />
             {!exact && <ReadOnlyBadge why={readOnlyWhy(snapshot, source.label)} />}
             <ProblemsCount file={active} />
+            {exact && <FileContracts key={`contracts:${active}`} file={active} />}
             {!picture && <DiffTools snapshot={snapshot} file={active} />}
             {dirty[active] && <span className="pv-codev__unsaved">unsaved · {MOD}S</span>}
             {mdMode && (

@@ -234,7 +234,8 @@ const testTheme = EditorView.baseTheme({
   ".cm-pvTest[data-st=skipped], .cm-pvTest[data-st=todo]": { color: "var(--chakra-colors-tests-skipped-fg)" },
   ".cm-pvTest[data-kind=suite]": { letterSpacing: "-3px", paddingRight: "4px" },
   ".cm-pvTest[data-st=running]": { display: "flex", color: "var(--chakra-colors-tests-running-fg)", padding: "0" },
-  ".cm-pvTestFail": { maxWidth: "640px", margin: "2px 0 4px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(12px * var(--pv-text-scale, 1))" },
+  // (no margins: CodeMirror doesn't measure them, and the line numbers would drift)
+  ".cm-pvTestFail": { maxWidth: "640px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-tests-failed-solid)", background: "var(--chakra-colors-tests-failed-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(12px * var(--pv-text-scale, 1))" },
   ".cm-pvTestFail__msg": { fontFamily: "var(--chakra-fonts-mono)", whiteSpace: "pre-wrap" },
   ".cm-pvTestFail__row": { display: "flex", gap: "10px", alignItems: "center", color: "var(--chakra-colors-fg-muted)", marginTop: "2px" },
   ".cm-pvTestFail__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },

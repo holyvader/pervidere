@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useAgent } from "./agent.ts";
 import { saveWatchers, useCodeEditor } from "./codeEditor.ts";
-import { type FolderView, folderViews, type LineView, type TagGroup, tagGroups } from "./contractsView.ts";
+import { type FolderView, folderOfContract, folderViews, type LineView, type TagGroup, tagGroups } from "./contractsView.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { getJson, runTests, useTests } from "./tests.ts";
 import { changeListeners } from "./watch.ts";
@@ -127,6 +127,12 @@ export function showContracts(at?: { folder?: string; line?: string }) {
   if (at?.folder !== undefined) pickFolder(at.folder);
   if (at?.line) pickLine(at.line);
 }
+
+/** Shows a line in the contract it is written in. */
+export const showLine = (v: LineView) => {
+  listBy("folders");
+  showContracts({ folder: folderOfContract(v.file), line: `${v.file}#${v.line.id}` });
+};
 
 /** The broken lines first shown when the status bar's item is clicked. */
 export function showBroken() {

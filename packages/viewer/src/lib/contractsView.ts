@@ -1,5 +1,5 @@
 import { remoteParts, type ChatRemote } from "./chatLinks.ts";
-import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, reasonInline, type ProofResults, type ProofState, resultsByFile, STATE_WORD, toldText, whyFileOf } from "@pervidere/schema/contracts";
+import { type CheckedLine, type ContractFile, type ContractFolder, type ContractNote, type ContractsInfo, checkText, inheritedLines, type InheritedLine, type Proof, proofOf, reasonInline, type ProofResults, type ProofState, resultsByFile, STATE_WORD, tagKey, toldText, whyFileOf } from "@pervidere/schema/contracts";
 
 /*
  * The Contracts view's pure parts (no store, no DOM): a folder's lines with their state, the counts,
@@ -193,6 +193,75 @@ export function ticketPage(t: string, remote: ChatRemote | undefined): string | 
   return `${at}/-/${m[2] === "!" ? "merge_requests" : "issues"}/${m[3]}`;
 }
 
+// ── tags ────────────────────────────────────────────────────────────────────────────────────────
+
+/** The lines of one contract that have a tag. */
+export interface TaggedContract {
+  dir: string;
+  file: ContractFile;
+  lines: LineView[];
+}
+export interface TagGroup {
+  /** What tells tags apart (`tagKey`); "" for what has none. */
+  key: string;
+  name: string;
+  contracts: TaggedContract[];
+  counts: Partial<Record<ProofState, number>>;
+}
+export const NO_TAG = "No tag";
+
+/** The project's lines by tag, in the alphabet's order, and what has none last. A line has its contract's tags and its own; with several it is in each of them. */
+export function tagGroups(views: readonly FolderView[]): TagGroup[] {
+  const groups = new Map<string, TagGroup>();
+  const put = (name: string, at: Omit<TaggedContract, "lines">, l?: LineView) => {
+    const key = name ? tagKey(name) : "";
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { key, name: name || NO_TAG, contracts: [], counts: {} }));
+    let c = g.contracts.find((x) => x.file === at.file);
+    if (!c) g.contracts.push((c = { ...at, lines: [] }));
+    if (!l || c.lines.includes(l)) return;
+    c.lines.push(l);
+    g.counts[l.state] = (g.counts[l.state] ?? 0) + 1;
+  };
+  for (const v of views)
+    for (const { file, lines } of v.files) {
+      const at = { dir: v.folder.dir, file };
+      // a contract with nothing in it yet has its place too
+      if (!lines.length) for (const t of file.tags ?? [""]) put(t, at);
+      for (const l of lines) {
+        const tags = [...(file.tags ?? []), ...(l.line.tags ?? [])];
+        for (const t of tags.length ? tags : [""]) put(t, at, l);
+      }
+    }
+  return [...groups.values()].sort((a, b) => (a.key ? 0 : 1) - (b.key ? 0 : 1) || a.name.localeCompare(b.name));
+}
+export const allTags = (views: readonly FolderView[]) => tagGroups(views).flatMap((g) => (g.key ? [g.name] : []));
+
+/** One contract's lines by their own tags; the ones without come last. */
+export function linesByTag(lines: readonly LineView[]): { name: string; rows: LineView[] }[] {
+  const groups = new Map<string, { name: string; rows: LineView[] }>();
+  const rest: LineView[] = [];
+  for (const l of lines) {
+    if (!l.line.tags?.length) rest.push(l);
+    for (const t of l.line.tags ?? []) {
+      const g = groups.get(tagKey(t));
+      if (g) g.rows.push(l);
+      else groups.set(tagKey(t), { name: t, rows: [l] });
+    }
+  }
+  return [...[...groups.values()].sort((a, b) => a.name.localeCompare(b.name)), ...(rest.length ? [{ name: groups.size ? "Other lines" : "Lines", rows: rest }] : [])];
+}
+
+/** Asks an AI, any of them, to put the contracts in groups. */
+export const askTagsText = (views: readonly FolderView[]): string => {
+  const tags = allTags(views);
+  return [
+    "Please group this project's contracts with tags, so people find them by topic whatever folder they are in.",
+    "Read every contract in the .contracts folders. Write `tags: payments, refunds` in the line under a contract's title. Where a contract's lines are about different things, give lines their own instead: an indented `tags: …` under the line.",
+    `Use five to twelve tags in the whole project, short, in the contracts' language, words a person would look for; one or two on a contract.${tags.length ? ` These are in use, keep them where they fit: ${tags.join(", ")}.` : ""} Change nothing else in the contracts.`,
+  ].join("\n");
+};
+
 // ── finding ─────────────────────────────────────────────────────────────────────────────────────
 
 export interface Found {
@@ -220,7 +289,7 @@ export function searchContracts(views: readonly FolderView[], query: string): Fo
   return views
     .map((v) => ({
       dir: v.folder.dir,
-      lines: v.files.flatMap(({ file, lines }) => lines.filter(({ line: l }) => holds(l.id, l.name, l.text, l.how, l.because, ...(l.steps ?? []), ...(l.tickets ?? []), ...(l.checks ?? []).map(checkText), file.title, file.intro, v.folder.dir))),
+      lines: v.files.flatMap(({ file, lines }) => lines.filter(({ line: l }) => holds(l.id, l.name, l.text, l.how, l.because, ...(l.steps ?? []), ...(l.tickets ?? []), ...(l.tags ?? []), ...(file.tags ?? []), ...(l.checks ?? []).map(checkText), file.title, file.intro, v.folder.dir))),
       concepts: v.folder.concepts.filter((c) => holds(c.name, c.text, v.folder.dir)),
     }))
     .filter((f) => f.lines.length || f.concepts.length);

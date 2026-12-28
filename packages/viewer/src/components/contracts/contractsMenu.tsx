@@ -1,9 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan, IconTicket } from "@pervidere/design-system/icons";
+import { IconAgent, IconContracts, IconCopy, IconOpen, IconPlay, IconPlus, IconRescan, IconTag, IconTicket } from "@pervidere/design-system/icons";
 import { toldText, type ContractFile, type ContractNote, type ContractProblem, type TestProof, type Violation } from "@pervidere/schema/contracts";
-import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, moveReasons, recordKnown, runLines, searchFor, showContracts, useContracts } from "../../lib/contracts.ts";
+import { checkAll, createContract, loadContracts, pickFolder, pickLine, hasTicket, listBy, moveReasons, pickTag, recordKnown, runLines, searchFor, showContracts, type Tagging, useContracts, contractViews } from "../../lib/contracts.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
-import { askText, askWhyText, type CantRun, checkText, evidence, type FolderView, folderName, type LineView, withReasonsInline } from "../../lib/contractsView.ts";
+import { askTagsText, askText, askWhyText, checkText, evidence, type FolderView, folderName, type LineView, type TagGroup, type TaggedContract, withReasonsInline, type CantRun } from "../../lib/contractsView.ts";
 import { closeDraft, dropDraft, saveDraft, tickFile, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { installRunner, setTestsTab, showTests, useTests } from "../../lib/tests.ts";
@@ -32,6 +32,11 @@ export const canAskWhy = (v: LineView) => canChangeFiles() && !v.exempt && v.fro
 
 export const openLine = (v: LineView) => openInCode(v.file, v.line.line);
 
+export const tagContract = (f: ContractFile) => useContracts.setState({ tagging: { file: f.file, title: f.title, tags: f.tags ?? [] } satisfies Tagging });
+export const tagLine = (v: LineView) => useContracts.setState({ tagging: { file: v.file, title: `${v.line.id} ${v.line.text}`, tags: v.line.tags ?? [], id: v.line.id, line: v.line.line } satisfies Tagging });
+const tagIcon = { icon: <IconTag size={I} /> };
+const tagsEntry = (f: ContractFile, label = "Tags…"): MenuEntry[] => (canChangeFiles() ? [item(`tags:${f.file}`, label, () => tagContract(f), tagIcon)] : []);
+
 export async function newContract(dir: string) {
   const file = await createContract(dir);
   if (file) openInCode(file);
@@ -44,14 +49,16 @@ const writeEntry = (label: string, dir?: string): MenuEntry[] => (canChangeFiles
 export function areaMenu(): MenuEntry[] {
   const { info, checking } = useContracts.getState();
   const shown = useExplorer.getState().pluginSpace?.view === "contracts";
+  const { list } = useContracts.getState();
   return groups(
     !shown && [item("show-contracts", "Show Contracts", () => showContracts(), { icon: <IconContracts size={I} /> })],
     [
       item("check-all", "Check all", () => void checkAll(), { icon: <IconPlay size={I} />, disabled: !info?.folders.length || !!checking || testsBusy() }),
       item("refresh", "Read the contracts again", () => void loadContracts(), { icon: <IconRescan size={I} /> }),
       ...(canChangeFiles() && !info?.folders.some((f) => !f.dir) ? [item("new-root", "New contract for the whole project", () => void newContract(""), { icon: <IconPlus size={I} /> })] : []),
+      ...(shown && info?.folders.length ? [item("list-by", list === "tags" ? "List by folder" : "List by tag", () => listBy(list === "tags" ? "folders" : "tags"), tagIcon)] : []),
     ],
-    writeEntry("Write contracts with Claude"),
+    [...writeEntry("Write contracts with Claude"), ...(canChangeFiles() && info?.folders.length ? [item("ask-tags", "Ask Claude to tag the contracts", () => askClaudeAbout(askTagsText(contractViews())), { icon: <IconAgent size={I} /> })] : [])],
   );
 }
 
@@ -61,7 +68,7 @@ export function folderMenu(v: FolderView): MenuEntry[] {
   const inline = withReasonsInline(v);
   return groups(
     [item("show-folder", "Show contract", () => showContracts({ folder: v.folder.dir }), { icon: <IconContracts size={I} /> }), ...v.files.map(({ file }) => item(`open:${file.file}`, `Open ${file.file.split("/").pop()}`, () => openInCode(file.file), { icon: <IconOpen size={I} /> }))],
-    [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() }), ...(canChangeFiles() && inline.length ? [item("move-reasons", "Move the reasons to their own file", () => void moveReasons(inline))] : [])],
+    [item("run-folder", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() }), ...(canChangeFiles() && inline.length ? [item("move-reasons", "Move the reasons to their own file", () => void moveReasons(inline))] : []), ...v.files.flatMap(({ file }) => tagsEntry(file, v.files.length > 1 ? `Tags of ${file.title}…` : "Tags…"))],
     [pathCopySubmenu(v.folder.dir || "."), ...revealEntries(v.folder.dir || ".")],
     writeEntry("Write more of its contracts with Claude", v.folder.dir),
   );
@@ -78,6 +85,7 @@ export function lineMenu(v: LineView): MenuEntry[] {
     [
       ...(v.line.tests.length ? [item("run-line", v.line.tests.length === 1 ? "Run its test" : "Run its tests", () => void runLines([v]), { icon: <IconPlay size={I} />, disabled: testsBusy() })] : []),
       ...(canRecord(v) ? [item("record-known", "Record as known", () => void recordKnown(v))] : []),
+      ...(canChangeFiles() && v.from === undefined ? [item("tag-line", "Tags…", () => tagLine(v), tagIcon)] : []),
     ],
     [
       {
@@ -97,6 +105,25 @@ export function lineMenu(v: LineView): MenuEntry[] {
       ...(!v.exempt && (v.state === "broken" || (v.state === "noproof" && !v.line.checks)) ? [item("ask-line", v.state === "broken" ? "Ask Claude to fix" : "Ask Claude to write the test", () => askClaudeAbout(askText(v)), { icon: <IconAgent size={I} /> })] : []),
       ...(canAskWhy(v) ? [item("ask-why", "Ask Claude to write down why", () => askClaudeAbout(askWhyText(v)), { icon: <IconAgent size={I} /> })] : []),
     ],
+  );
+}
+
+/** A tag: in the list, over its lines, on a contract or a line. */
+export function tagMenu(g: Pick<TagGroup, "key" | "name"> & Partial<TagGroup>): MenuEntry[] {
+  const tested = (g.contracts ?? []).flatMap((c) => c.lines).filter((l) => l.line.tests.length);
+  return groups(
+    [item("show-tag", g.key ? `Show ${g.name}` : "Show what has no tag", () => pickTag(g.key), tagIcon)],
+    !!g.contracts && [item("run-tag", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() })],
+    !!g.key && [item("copy-tag", "Copy the tag", () => copyText(g.name, "the tag"), { icon: <IconCopy size={I} /> })],
+  );
+}
+/** One contract: its row under a tag, its title. */
+export function contractMenu({ dir, file, lines }: TaggedContract): MenuEntry[] {
+  const tested = lines.filter((l) => l.line.tests.length);
+  return groups(
+    [item("open-contract", `Open ${file.file.split("/").pop()}`, () => openInCode(file.file), { icon: <IconOpen size={I} /> }), item("show-folder", `Show ${folderName(dir)}`, () => (listBy("folders"), pickFolder(dir)), { icon: <IconContracts size={I} /> })],
+    [item("run-contract", "Run its tests", () => void runLines(tested), { icon: <IconPlay size={I} />, disabled: !tested.length || testsBusy() }), ...tagsEntry(file)],
+    [pathCopySubmenu(file.file), ...revealEntries(file.file)],
   );
 }
 

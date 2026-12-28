@@ -1,4 +1,5 @@
 # Updating the app
+tags: desktop, updates
 
 An update never leaves you without a working app.
 

@@ -1,4 +1,5 @@
 # Your project and your repository
+tags: your project's files
 
 What the app may do to your files. Reading is free; anything it writes is what you asked for.
 

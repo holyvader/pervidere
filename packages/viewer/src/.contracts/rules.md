@@ -1,4 +1,5 @@
 # Viewer
+tags: architecture
 
 What you see: it runs in a browser.
 

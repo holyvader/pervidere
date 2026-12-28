@@ -2,53 +2,102 @@
 
 ## Always
 IDE-1 text you haven't saved is never lost by moving or closing a tab's group, opening another project or switching a branch
+  tags: saving
 IDE-2 everything opens in the app: nothing offers another editor
 IDE-3 a right-click opens one menu, the one of the place clicked, or nothing
+  tags: menus
 IDE-4 an element's menu has the same order everywhere: go to, the view's own, relations, copy, ask the assistant, and what deletes last
+  tags: menus
 IDE-5 a project opens with an empty diagram, and Undo brings the last one back
+  tags: projects
 IDE-6 menus name the assistant in use, and none when all are off
+  tags: menus
 IDE-7 the app asks in its own dialogs, never in the browser's
 IDE-8 a plugin that changed, or wants more than you allowed, waits for your review before it runs
+  tags: plugins, security
 IDE-9 a plugin's code runs shut away from the app's window
+  tags: plugins, security
 IDE-10 an assistant can't pass a contract check by renaming, skipping or removing a test, or by editing the contract: an edited contract counts only once you accept it
+  tags: contracts, assistants
 IDE-11 when the contracts can't be checked around an assistant's turn, the conversation says so
+  tags: contracts, assistants
 IDE-12 the Commit window warns about broken contracts, and about lines not tested since the code changed; it doesn't stop the commit
+  tags: contracts
 IDE-13 a flow's contracts step can't be edited: a broken line never counts as held, and a check that can't run stops the flow
+  tags: contracts, flows
 IDE-14 a flow runs by itself only after you turn it on on this computer; not once its file changed outside the app, and never because of what a flow did
+  tags: flows
 IDE-15 a flow never pushes or opens a pull / merge request without your yes, nor commits a file its own steps didn't change without it
+  tags: flows
 IDE-16 what other people write (a comment, a ticket, a log) reaches a flow quoted or fenced, never as its instructions
+  tags: flows, security
 IDE-17 a flow can run with nothing typed in the chat, and what it does and asks shows in the Flows view, not in your conversation
+  tags: flows
 IDE-18 where a flow works, its own copy or the project folder, is always your choice: nothing is picked for you
+  tags: flows
 IDE-19 a run outside the chat stops after its time of work; waiting for you or for something to happen doesn't count
+  tags: flows
 IDE-20 a schedule runs a flow once for each time that comes, and at most once for all the times the app was closed
+  tags: flows
 IDE-21 a flow that failed three times in a row, started by itself, is turned off
+  tags: flows
 IDE-22 a flow an assistant draws is only a draft: you save it, turn it on and run it, and its changes to a flow that has steps count only once you keep them
+  tags: flows, assistants
 IDE-23 the live preview can move to a window of its own and back: it shows the page it was on, and closing that window brings it back
+  tags: live preview
 IDE-24 the tour is offered once, at the app's first start; after that it opens only when you ask, and ends when you say
+  tags: tour
 IDE-25 a tour step is ticked by what you do while it is shown, never by what a project brings back when it opens or by an assistant
+  tags: tour
 IDE-26 the tour runs no script, changes no file and sends no message to an assistant: its buttons only show a place
+  tags: tour
 IDE-27 the keys that open a file, a symbol or a command work while you type to an assistant, and Esc goes back to your message
 IDE-28 the built-in security and accessibility roles only read, name the OWASP and WCAG points they check, and end with a verdict a flow can follow
+  tags: assistants
 IDE-29 a new skill's starting point only fills in the form: it keeps what you typed, and nothing is saved until you save it
 IDE-30 a flow runs to its end with the assistant its conversation has, in that one's sessions and with its own roles
+  tags: flows, assistants
 IDE-31 contracts an assistant writes are checked against the code and only shown: you save the ones you want, and none ever replaces one that is there
+  tags: contracts, assistants
 IDE-32 a flow's event about files tells what an assistant's finished turn did, never what you changed by hand, what a checkout brought or what a flow did
+  tags: flows
 IDE-33 set to a commit or a push, an event about files goes by what those commits hold, whoever wrote them
+  tags: flows
 IDE-34 a flow that starts after an assistant's work sees that work also in its own copy, and never pushes it from there
+  tags: flows
 IDE-35 one series of an assistant's changes starts a flow once, with every file in one list, also when two of its events lead to the same step
+  tags: flows
 IDE-36 a forbidden import starts a flow only when it is new, by the import rules from before the change, and still there once the assistant is done
+  tags: flows
 IDE-37 an import rule that lets more through than before is told, whether it was removed, narrowed, or got an exception
+  tags: flows
 IDE-38 an import rule you add in the flow editor goes into the folder's contract, and only when it can be checked
+  tags: contracts, flows
 IDE-39 an import cycle is told once, when a change closes it, between files or between folders; imports of types only don't make one
+  tags: flows
 IDE-40 a package added is one that its package.json didn't list before
+  tags: flows
 IDE-41 a limit on imports is about the file that went over it, also when only the files that import it changed
+  tags: flows
 IDE-42 a public API changed when an export is gone or has another shape, also through a re-export; a new export, a body or a way of writing isn't a change
+  tags: flows
 IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, or its work broke the line
+  tags: contracts, assistants
 IDE-44 a ticket or an ID looked up in the contracts finds its own lines, never those of a number it is the start of
+  tags: contracts
 IDE-45 a ticket an assistant writes into a new contract that nothing in the project's history, files or your words names is pointed out before you save
+  tags: contracts, assistants
 IDE-48 asked why with no line or ticket named, an assistant is told where the reasons are written, and to say so when none is; the app doesn't guess which one is meant
+  tags: contracts, assistants
 IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
+  tags: contracts
 IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already
+  tags: contracts
 IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers
+  tags: saving
 IDE-50 the Projects list shows only what tells projects and worktrees apart: an icon says a main checkout or a worktree, a ticket's too, its words, repository and folder are in the tooltip, and projects of the same name show where each one is
+  tags: projects
+IDE-51 grouped by tag, the contracts show every line: under each of its contract's and its own tags whatever folder it is in, the ones without a tag last; an assistant isn't sent the tags
+  tags: contracts
 IDE-52 a linked test that couldn't run (a package that isn't installed, a runner that didn't start) says why beside its line and over the list, and proves nothing
+  tags: contracts

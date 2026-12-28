@@ -1,4 +1,5 @@
 # How the app looks
+tags: look
 
 The design system says what things look like; the screens only use it.
 

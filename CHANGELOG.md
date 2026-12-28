@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.80
+## 0.8.83
 - Fixed: Contracts show the error when a test can't run (#223)
   A missing package or a runner that doesn't start is named over the list and beside the line, with Install packages and Show output.
   Bun's own errors for a test file that doesn't load now show in Tests too.
 - Fixed: Fold arrows of the code editor no longer show through Contracts, Tests, Flows and Git (#223)
+
+## 0.8.81
+- New: Tag contracts and group them by topic, whatever folder they are in (#222)
+  Switch the Contracts list from Folders to Tags; a tag shows its contracts and lines from the whole project.
+  A contract or a single line gets tags from its right-click menu, or from “tags: payments, refunds” in the file.
+  A folder's lines group by tag too, the search finds tags, and the assistant can tag a whole project for you.
 
 ## 0.8.78
 - Better: Ask why, and the assistant looks the reason up itself instead of getting a guess (#220)

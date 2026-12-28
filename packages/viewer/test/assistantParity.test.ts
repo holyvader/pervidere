@@ -94,6 +94,13 @@ test("AI-2 no text says Claude where it means whichever assistant is in use", ()
   expect(found).toEqual(Object.fromEntries(Object.entries(SAYS_CLAUDE).map(([f, [n]]) => [f, n])));
 });
 
+test("AI-2 the app's own plugins don't say Claude either, except Claude's", () => {
+  const dir = join(import.meta.dir, "../../../plugins");
+  const files = [...new Glob("*/{plugin.json,main.js}").scanSync(dir)].map((f) => f.replaceAll("\\", "/"));
+  expect(files).toContain("jira/plugin.json");
+  expect(files.filter((f) => !f.startsWith("claude/") && /\bClaude\b/.test(readFileSync(join(dir, f), "utf8")))).toEqual([]);
+});
+
 describe("AI-2 what can be asked of one assistant can be asked of each that is on", () => {
   const item = (value: string, label: string, onSelect = () => {}): MenuEntry => ({ type: "item", value, label, onSelect });
   const shape = (es: MenuEntry[]): unknown[] => es.map((e) => (e.type === "separator" ? "-" : e.type === "submenu" ? [e.label, shape(e.entries)] : e.type === "item" ? `${e.label}${e.disabled ? " (off)" : ""}` : e.label));

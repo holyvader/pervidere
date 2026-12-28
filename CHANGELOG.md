@@ -15,7 +15,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - New: Ask any of your assistants from every menu (#228)
   With several on, each "Ask…" menu also has "Ask another assistant" with Claude, Codex or Gemini.
   New threads, questions about a change, contracts and flow drawing let you pick who does it.
-  Messages no longer say Claude when another assistant is the one at work.
+  Messages, Jira and Linear no longer say Claude when they mean any assistant; the two plugins ask for your review once.
 
 ## 0.8.89
 - New: YAML files fold, have their colours, and show where you are in them (#227)

@@ -198,7 +198,7 @@ await page.getByRole("button", { name: "Set API Key" }).click();
 const keyDialog = page.getByRole("dialog", { name: "Linear API key" });
 await keyDialog.waitFor({ timeout: 5000 });
 const keyText = await keyDialog.innerText();
-check(keyText.includes("Asked by Linear 0.2.0") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
+check(keyText.includes("Asked by Linear 0.2.1") && keyText.includes("Sent only to api.linear.app, uploads.linear.app, in the Authorization header.") && keyText.includes("Test mode: the keychain is simulated."), "design §3 the key dialog: who asks, where it goes, test-mode keychain");
 check((await keyDialog.locator("input").count()) === 1 && (await keyDialog.getByText("API key", { exact: true }).count()) === 1 && !keyText.includes("Email") && !keyText.includes("site you enter"), "AC 21 / J20 Linear's dialog keeps one field, API key (no site, no email)");
 await keyDialog.getByRole("button", { name: "Save" }).click();
 check(await until(() => keyDialog.getByText("Paste the key first.").isVisible()), "design §3 empty → Paste the key first.");
@@ -414,8 +414,8 @@ await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 check(await until(async () => (await chipCount()) === 1, 5000), "F7.17 switched back outside the app: the chip comes back");
 await shot("branch");
 
-// ── Start a Claude thread (design §5) ────────────────────────────────────────────────────────────
-await space().getByRole("button", { name: "Start Claude Thread" }).click();
+// ── Start an assistant thread (design §5) ────────────────────────────────────────────────────────────
+await space().getByRole("button", { name: "Start Assistant Thread" }).click();
 const newThread = page.getByRole("dialog", { name: /New thread/ });
 check(await until(() => newThread.isVisible()), "F6 the New thread dialog opens");
 const ntText = await newThread.innerText();
@@ -566,7 +566,7 @@ async function jiraSection() {
   const names = await kd.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).name));
   check(names.join(",") === "pv-plugin-site,pv-plugin-username,pv-plugin-secret", `AC 16 / A14 fields in order: site, email, token (${names.join(",")})`);
   const kdText = await kd.innerText();
-  check(["Asked by Jira 0.2.0", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
+  check(["Asked by Jira 0.2.1", "Jira site", "Email", "API token", "Use your organization's own Jira address. The token is sent only there.", "The email of your Atlassian account.", "Where do I find this?", "Sent only to the Jira site you enter, in the Authorization header.", "The token is kept in memory."].every((t) => kdText.includes(t)), "J1 / J2 labels, hints, help link and the destination before a site");
   check(await until(() => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name === "pv-plugin-site")), "A14 focus starts on the site");
   await kd.getByRole("button", { name: "Save" }).click();
   const kdErr = await kd.innerText();
@@ -858,7 +858,7 @@ async function jiraSection() {
   // the thread (AC 41, design §8)
   if (!(await space().isVisible())) await jiraItem().click();
   await until(() => title().innerText().then((t) => t === "Fix login redirect"));
-  await space().getByRole("button", { name: "Start Claude Thread" }).click();
+  await space().getByRole("button", { name: "Start Assistant Thread" }).click();
   const jthread = page.getByRole("dialog", { name: /New thread/ });
   check(await until(() => jthread.isVisible()), "F5.2 the New thread dialog opens");
   const jtTitle = await jthread.locator("input").first().inputValue();

@@ -1,5 +1,5 @@
 // Jira Cloud for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one
-// in a ticket tab, and creates a branch or starts a Claude thread from it. The site, the email and the
+// in a ticket tab, and creates a branch or starts an assistant thread from it. The site, the email and the
 // API token are typed in the app's own dialog; this code never sees the email or the token: requests
 // name the secret ("api-token") and the app's server adds the Basic header, only for the saved site.
 // Read only: every request is a GET. Calm: one round per user action (start, Refresh, a filter pick,
@@ -348,7 +348,7 @@ function messageOf(r, where) {
   return null;
 }
 
-/** The site's ticket numbers, so the app can open one named elsewhere (the Claude chat). */
+/** The site's ticket numbers, so the app can open one named elsewhere (the chat). */
 function tickets() {
   const keys = new Set([...((keysCache.get(site) || {}).list || []), ...projects.map((p) => p.key).filter(Boolean)]);
   return site && keys.size ? { tickets: { url: browse(""), keys: [...keys].slice(0, 500) } } : {};
@@ -990,7 +990,7 @@ pervidere.views.onOpen(VIEW, (row) => open(row));
   await refresh(true);
 })();
 
-/** Markdown with the app's mention links back to plain `@Name` (a Claude thread's prompt has no use for them). */
+/** Markdown with the app's mention links back to plain `@Name` (a thread's prompt has no use for them). */
 function plainMentions(s) {
   return String(s).replace(/\[(@[^\]\n]*)\]\(mention:[A-Za-z0-9:_.-]+\)/g, "$1");
 }

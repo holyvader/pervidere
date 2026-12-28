@@ -1,9 +1,9 @@
 {
   "id": "linear",
   "name": "Linear",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "apiVersion": 4,
-  "description": "Your Linear issues: read one, create a branch or start a Claude thread from it.",
+  "description": "Your Linear issues: read one, create a branch or start an assistant thread from it.",
   "main": "main.js",
   "permissions": ["network", "secrets", "git:branch", "threads:create"],
   "network": { "hosts": ["api.linear.app", "uploads.linear.app"] },
@@ -24,7 +24,7 @@
       { "id": "refresh", "title": "Refresh", "icon": "refresh" },
       { "id": "connect", "title": "Set API Key", "icon": "key" },
       { "id": "branch", "title": "Create Branch", "icon": "branch" },
-      { "id": "thread", "title": "Start Claude Thread", "icon": "agent" }
+      { "id": "thread", "title": "Start Assistant Thread", "icon": "agent" }
     ],
     "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }]
   }

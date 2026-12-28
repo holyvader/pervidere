@@ -11,7 +11,7 @@ import { nameOf, sayAs } from "./assistants.ts";
 
 /** What can be asked of any of them, and what is only named after the one in use. */
 const ASKS = /^Ask Claude\b|\bwith Claude$/;
-const ABOUT_AI = /^Start Claude Thread$|^Follow Claude$/;
+const ABOUT_AI = /^Start (?:Claude|Assistant) Thread$|^Follow Claude$/;
 
 /** Entries that start something of their own: the conversation on screen isn't part of it, busy or not. */
 const APART = new Set(["ask-review", "generate"]);

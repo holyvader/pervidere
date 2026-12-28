@@ -5,7 +5,7 @@ import { aiName, useAgent } from "./agent.ts";
 import { useAssistants } from "./assistants.ts";
 import { openPalette, useCodeEditor } from "./codeEditor.ts";
 import { showContracts } from "./contracts.ts";
-import { showFlows } from "./flowRuns.ts";
+import { showPlace } from "./libraryPlace.ts";
 import { focusOrigin } from "./focusReturn.ts";
 import { usePreviewDebug } from "./previewDebug.ts";
 import { cardNow, didAsk, didDraw, didEnter, didFind, type IntroContext, type IntroRecord, type IntroStep, type IntroStepId, nextOpen, parseRecord, shouldOffer, shownStep, stateOf, stepsFor } from "./introSteps.ts";
@@ -151,7 +151,7 @@ const PLACES: Record<IntroStepId, () => void> = {
   preview: () => useExplorer.getState().setPanel("preview", true),
   ask: () => useAgent.getState().setOpen(true),
   contracts: () => showContracts(),
-  flows: () => showFlows(),
+  flows: () => showPlace("flow"),
 };
 /** A step's own button: its place, nothing more. From the list, the card shows that step too, so that what you do there counts. */
 export function showMe(id: IntroStepId) {

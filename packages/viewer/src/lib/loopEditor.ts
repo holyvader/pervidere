@@ -68,7 +68,7 @@ interface LoopEditorState {
   removeStep: (id: string) => boolean;
   setStart: (id: string) => void;
   patchStep: (id: string, patch: Partial<LoopNode>) => void;
-  patchLoop: (patch: Partial<Pick<LoopGraph, "description" | "max" | "handoff" | "limit">>) => void;
+  patchLoop: (patch: Partial<Pick<LoopGraph, "title" | "description" | "max" | "handoff" | "limit">>) => void;
   move: (id: string, x: number, y: number) => void;
   arrange: () => void;
   setLayout: (layout: "LR" | "TB") => void;

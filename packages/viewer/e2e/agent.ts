@@ -11,6 +11,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -108,6 +109,7 @@ async function open() {
 }
 const panel = () => page.getByRole("complementary", { name: "Claude" });
 const log = () => panel().getByRole("log", { name: "Conversation with Claude" });
+const place = placeOf(page);
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 
 async function openPanel() {
@@ -246,7 +248,7 @@ try {
   {
     const picker = panel().getByRole("combobox", { name: "Agent" });
     const names = await picker.locator("option").allTextContents();
-    check(["Default agent", "explainer", "reviewer", "security-reviewer", "accessibility-reviewer", "refactorer", "test-writer"].every((n) => names.includes(n)) && names.length === 7, `F3.1 the picker lists Default agent + 6 built-ins (${names.join(", ")})`);
+    check(["Default agent", "Explainer", "Reviewer", "Security reviewer", "Accessibility reviewer", "Refactorer", "Test writer"].every((n) => names.includes(n)) && names.length === 7, `F3.1 the picker lists Default agent + 6 built-ins (${names.join(", ")})`);
     await picker.selectOption("reviewer");
     await send("review please");
     check((await lastOptions()).agent === "reviewer", "F3.2 reviewer picked → \"agent\":\"reviewer\"");
@@ -264,12 +266,13 @@ try {
 
   // ── F4: the Library — agents ───────────────────────────────────────────────────────────────────
   {
-    const lib = () => panel().getByRole("region", { name: "Agents and skills" });
-    await panel().getByRole("button", { name: "Agents & skills" }).click();
-    await lib().waitFor();
-    const agents = lib().getByRole("list", { name: "Agents" });
-    await agents.getByRole("listitem", { name: "reviewer", exact: true }).waitFor();
-    check((await agents.getByRole("listitem", { name: "reviewer", exact: true }).getByRole("button", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
+    const lib = () => place.main;
+    await place.open("Agents");
+    const agents = place.list("Agents");
+    await agents.getByRole("listitem", { name: "Reviewer", exact: true }).waitFor();
+    await agents.getByRole("listitem", { name: "Reviewer", exact: true }).click({ button: "right" });
+    check((await page.getByRole("menuitem", { name: "Duplicate" }).isVisible()) && (await page.getByRole("menuitem", { name: /^Delete/ }).count()) === 0, "F4.4 built-ins show no Delete");
+    await page.keyboard.press("Escape");
     const fill = async (label: string, text: string) => {
       const f = lib().getByRole("textbox", { name: new RegExp(`^${label}`) });
       await f.click();
@@ -277,12 +280,13 @@ try {
       await page.keyboard.type(text, { delay: 1 });
     };
     // a bad name: refused in the form
-    await lib().getByRole("button", { name: "New agent" }).click();
-    await fill("Name", "../x");
+    await place.make("agent");
+    await fill("ID", "../x");
     await lib().getByRole("button", { name: "Save" }).click();
-    check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 name ../x rejected in the form");
+    check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 ID ../x rejected in the form");
     const api = await fetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
     check(api.status === 400, "F4.5 …and by the API (400)");
+    await fill("ID", "doc-writer");
     await fill("Name", "doc-writer");
     await fill("Description", "Writes the docs");
     await fill("Prompt", "You write documentation.");
@@ -292,12 +296,12 @@ try {
     const text = existsSync(file) ? readFileSync(file, "utf8") : "";
     check(text === "---\nname: doc-writer\ndescription: Writes the docs\n---\n\nYou write documentation.\n", `F4.1 doc-writer saved with its frontmatter and body (${JSON.stringify(text)})`);
     check(await agents.getByRole("listitem", { name: "doc-writer" }).isVisible(), "F4.1 …listed");
-    await panel().getByRole("button", { name: "Back to the conversation" }).click();
+    await place.leave();
     check((await panel().getByRole("combobox", { name: "Agent" }).locator("option").allTextContents()).includes("doc-writer"), "F4.1 …and in the picker");
-    await panel().getByRole("button", { name: "Agents & skills" }).click();
+    await place.open("Agents");
     // edit the description
-    await agents.getByRole("listitem", { name: "doc-writer" }).getByRole("button", { name: "Edit doc-writer" }).click();
-    check(!(await lib().getByRole("textbox", { name: /^Name/ }).isEditable()), "F4 the name is read-only when editing");
+    await place.menu("doc-writer", "Edit");
+    check(!(await lib().getByRole("textbox", { name: /^ID/ }).isEditable()), "F4 the ID is read-only when editing");
     await fill("Description", "Writes better docs");
     await lib().getByRole("button", { name: "Save" }).click();
     await agents.waitFor();
@@ -305,17 +309,17 @@ try {
     check(readFileSync(file, "utf8").includes("description: Writes better docs\n"), "F4.2 editing the description updates the file");
     // the same name again: already exists
     const before = readFileSync(file, "utf8");
-    await lib().getByRole("button", { name: "New agent" }).click();
+    await place.make("agent");
     await fill("Name", "doc-writer");
     await fill("Description", "Other");
     allowed.push(/status of 409/);
     await lib().getByRole("button", { name: "Save" }).click();
-    await lib().getByText("An agent named doc-writer already exists in this project.").waitFor({ timeout: 5000 }).catch(() => {});
-    check(await lib().getByText("An agent named doc-writer already exists in this project.").isVisible(), "F4.6 creating doc-writer again → already exists");
+    await lib().getByText("An agent with the ID doc-writer already exists in this project.").waitFor({ timeout: 5000 }).catch(() => {});
+    check(await lib().getByText("An agent with the ID doc-writer already exists in this project.").isVisible(), "F4.6 creating doc-writer again → already exists");
     check(readFileSync(file, "utf8") === before, "F4.6 …the file unchanged");
     await lib().getByRole("button", { name: "Cancel" }).click();
     // delete
-    await agents.getByRole("listitem", { name: "doc-writer" }).getByRole("button", { name: "Delete doc-writer" }).click();
+    await place.menu("doc-writer", "Delete…");
     await agents.getByText("Delete doc-writer? This removes .claude/agents/doc-writer.md.").waitFor();
     await agents.getByRole("button", { name: "Delete", exact: true }).click();
     await agents.getByRole("listitem", { name: "doc-writer" }).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
@@ -323,10 +327,10 @@ try {
     await shot("f4-library");
 
     // ── F5: skills ───────────────────────────────────────────────────────────────────────────────
-    await lib().getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Skills" }).click();
-    const skills = lib().getByRole("list", { name: "Skills" });
+    await place.open("Skills");
+    const skills = place.list("Skills");
     for (const [name, desc] of [["greet", "Says hello"], ["other", "Something else"]]) {
-      await lib().getByRole("button", { name: "New skill" }).click();
+      await place.make("skill");
       await fill("Name", name!);
       await fill("Description", desc!);
       await fill("Instructions", `Do the ${name} thing.`);
@@ -334,31 +338,29 @@ try {
       await skills.getByRole("listitem", { name: name! }).waitFor({ timeout: 5000 });
     }
     // a starting point fills in the form; saved only with Save
-    await lib().getByRole("button", { name: "New skill" }).click();
+    await place.make("skill");
     await lib().getByRole("combobox", { name: "Start from" }).selectOption({ label: "Security check (OWASP Top 10)" });
-    check((await lib().getByRole("textbox", { name: /^Name/ }).inputValue()) === "security-check" && /A01 Broken Access Control/.test(await lib().getByRole("textbox", { name: /^Instructions/ }).inputValue()), "IDE-29 Start from: the security check fills in the form");
+    check((await lib().getByRole("textbox", { name: /^ID/ }).inputValue()) === "security-check" && /A01 Broken Access Control/.test(await lib().getByRole("textbox", { name: /^Instructions/ }).inputValue()), "IDE-29 Start from: the security check fills in the form");
     await shot("f5-start-from");
     check(!existsSync(join(proj, ".claude", "skills", "security-check")), "IDE-29 …and nothing is saved yet");
     await lib().getByRole("button", { name: "Cancel" }).click();
     const skill = readFileSync(join(proj, ".claude", "skills", "greet", "SKILL.md"), "utf8");
     check(skill.startsWith("---\nname: greet\ndescription: Says hello\n---\n"), "F5.1 greet → SKILL.md with name/description frontmatter; listed");
-    await panel().getByRole("button", { name: "Back to the conversation" }).click();
+    await place.leave();
     await send("skills all on");
     check(!("skillOverrides" in (await lastOptions())), "F5.2 all on → no skillOverrides");
-    await panel().getByRole("button", { name: "Agents & skills" }).click();
-    await lib().getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Skills" }).click();
+    await place.open("Skills");
     await skills.getByRole("listitem", { name: "greet" }).getByLabel("Use skill greet").click({ force: true });
-    await panel().getByRole("button", { name: "Back to the conversation" }).click();
+    await place.leave();
     await send("greet off");
     check(JSON.stringify((await lastOptions()).skillOverrides) === '{"greet":"off"}', "F5.3 greet off → \"skillOverrides\":{\"greet\":\"off\"}, nothing about other");
     await open();
     await openPanel();
     await send("after reload");
     check(JSON.stringify((await lastOptions()).skillOverrides) === '{"greet":"off"}', "F5.3 …and after a reload");
-    await panel().getByRole("button", { name: "Agents & skills" }).click();
-    await lib().getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Skills" }).click();
+    await place.open("Skills");
     await skills.getByRole("listitem", { name: "greet" }).getByLabel("Use skill greet").click({ force: true });
-    await skills.getByRole("button", { name: "Use greet" }).click();
+    await place.menu("greet", "Use in chat");
     await box().waitFor();
     check((await box().inputValue()) === "/greet ", `F5.4 Use puts "/greet " in the textbox (${JSON.stringify(await box().inputValue())})`);
     await page.keyboard.type("hi");
@@ -368,7 +370,7 @@ try {
 
   // ── Fix round 2: entries named unlike their file, or with names a turn can't send ───────────────
   {
-    const lib = () => panel().getByRole("region", { name: "Agents and skills" });
+    const lib = () => place.main;
     const agentsDir = join(proj, ".claude", "agents");
     mkdirSync(agentsDir, { recursive: true });
     const foo = join(agentsDir, "foo.md");
@@ -377,11 +379,10 @@ try {
     const mySkill = join(proj, ".claude", "skills", "MySkill");
     mkdirSync(mySkill, { recursive: true });
     writeFileSync(join(mySkill, "SKILL.md"), "---\ndescription: No name\n---\nX\n");
-    await panel().getByRole("button", { name: "Agents & skills" }).click();
-    await lib().waitFor();
-    const agents = lib().getByRole("list", { name: "Agents" });
+    await place.open("Agents");
+    const agents = place.list("Agents");
     await agents.getByRole("listitem", { name: "bar" }).waitFor({ timeout: 5000 });
-    await agents.getByRole("listitem", { name: "bar" }).getByRole("button", { name: "Edit bar" }).click();
+    await place.menu("bar", "Edit");
     const desc = lib().getByRole("textbox", { name: /^Description/ });
     await desc.click();
     await page.keyboard.press("ControlOrMeta+A");
@@ -391,17 +392,20 @@ try {
     await page.waitForTimeout(300);
     check(readFileSync(foo, "utf8") === "---\nname: bar\ndescription: Edited\n---\nX\n" && !existsSync(join(agentsDir, "bar.md")), `R2 Edit of "bar" (in foo.md) writes foo.md (${JSON.stringify(readFileSync(foo, "utf8"))})`);
     check(/unusable name/.test(await agents.getByRole("listitem", { name: "My Agent" }).innerText()), "R2 an agent whose name a turn can't send is flagged in the Library");
-    await agents.getByRole("listitem", { name: "bar" }).getByRole("button", { name: "Delete bar" }).click();
+    await place.menu("bar", "Delete…");
     check(await agents.getByText("Delete bar? This removes .claude/agents/foo.md.").isVisible(), "R2 Delete names the file it removes (foo.md)");
     await agents.getByRole("button", { name: "Delete", exact: true }).click();
     await agents.getByRole("listitem", { name: "bar" }).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
     check(!existsSync(foo), "R2 Delete of \"bar\" removes foo.md");
-    await lib().getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Skills" }).click();
-    const row = lib().getByRole("list", { name: "Skills" }).getByRole("listitem", { name: "MySkill" });
+    await place.open("Skills");
+    const row = place.list("Skills").getByRole("listitem", { name: "MySkill" });
     await row.waitFor({ timeout: 5000 });
-    check(/unusable name/.test(await row.innerText()) && (await row.getByRole("button", { name: "Use MySkill" }).isDisabled()), "R2 a skill whose name a turn can't send is flagged, Use disabled");
+    check(/unusable name/.test(await row.innerText()), "R2 a skill whose name a turn can't send is flagged");
+    await row.click({ button: "right" });
+    check((await page.getByRole("menuitem", { name: "Copy name" }).isVisible()) && (await page.getByRole("menuitem", { name: "Use in chat" }).count()) === 0, "R2 …and isn't offered to the chat");
+    await page.keyboard.press("Escape");
     check(await row.getByLabel("Use skill MySkill").isDisabled(), "R2 …and it can't be switched off");
-    await panel().getByRole("button", { name: "Back to the conversation" }).click();
+    await place.leave();
     check(!(await panel().getByRole("combobox", { name: "Agent" }).locator("option").allTextContents()).includes("My Agent"), "R2 the picker doesn't offer \"My Agent\"");
     // an old setting with a name the servers refuse: left out of the turn, which still runs
     await page.evaluate((root) => localStorage.setItem("pervidere.agentSkillsOff", JSON.stringify({ [root]: ["greet", "MySkill"] })), proj);
@@ -810,9 +814,9 @@ try {
     mkdirSync(join(proj, ".claude", "skills", "c3-deploy"), { recursive: true });
     writeFileSync(join(proj, ".claude", "skills", "c3-deploy", "SKILL.md"), "---\nname: c3-deploy\ndescription: Deploys the app (e2e)\n---\nDeploy.\n");
     // the Library reads the skills again when it opens
-    await page.evaluate(() => (window as any).__pvAgent.getState().showLibrary(true, "skills"));
+    await place.open("Skills");
     await page.waitForTimeout(800);
-    await page.evaluate(() => (window as any).__pvAgent.getState().showLibrary(false));
+    await place.leave();
     await box().click();
     await page.keyboard.type("/c3", { delay: 5 });
     const list = panel().getByRole("listbox", { name: "Commands and skills" });
@@ -820,8 +824,8 @@ try {
     check(await list.getByRole("option", { name: /\/c3-deploy/ }).isVisible().catch(() => false), "C3.1 typing / lists the skills, filtered");
     await shot("c3-slash");
     await list.getByRole("option", { name: /\/c3-deploy/ }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Show in Agents & skills" }).waitFor({ timeout: 3000 }).catch(() => {});
-    check(await page.getByRole("menuitem", { name: "Show in Agents & skills" }).isVisible().catch(() => false), "C3.2 right-click on a skill: its menu");
+    await page.getByRole("menuitem", { name: "Show in Agents & flows" }).waitFor({ timeout: 3000 }).catch(() => {});
+    check(await page.getByRole("menuitem", { name: "Show in Agents & flows" }).isVisible().catch(() => false), "C3.2 right-click on a skill: its menu");
     await page.keyboard.press("Escape");
     await box().click();
     await page.keyboard.press("Enter");

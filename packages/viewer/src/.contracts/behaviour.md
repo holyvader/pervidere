@@ -107,3 +107,7 @@ IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as
   tags: security
 IDE-55 in a YAML file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
   tags: editor
+IDE-56 agents, skills and flows are shown by a name in any words; the ID, their file's name, is made from it for a new one until you write your own, and stays once saved
+  tags: assistants, flows
+IDE-57 Agents & flows lists every agent, skill and flow apart from the chat: each says whether it's the project's, yours or built in, one search finds all three, and what you typed in one stays while you look at another
+  tags: assistants, flows

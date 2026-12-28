@@ -1,5 +1,5 @@
 /**
- * Headless end-to-end test of loop graphs (the loop editor, the Library's Loops tab, runs in the Claude
+ * Headless end-to-end test of loop graphs (the loop editor, Agents & flows' list, runs in the Claude
  * panel, checkpoints, two big flows) against the fake agent (PERVIDERE_FAKE_AGENT=1): no login.
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
@@ -10,6 +10,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium, type Locator } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -109,17 +110,15 @@ const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
 async function openPanel() {
   if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
-  await box().or(panel().getByRole("region", { name: "Agents and skills" })).first().waitFor({ timeout: 10000 });
+  await box().waitFor({ timeout: 10000 });
 }
-async function loopsTab() {
-  await openPanel();
-  const lib = panel().getByRole("region", { name: "Agents and skills" });
-  if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
-  // via Skills, so the list mounts again and reloads the files written behind its back
-  await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Flows" }).click();
-  await panel().getByRole("list", { name: "Flows" }).waitFor();
-}
+const place = placeOf(page);
+const loopsTab = () => place.open("Flows");
+/** "Run with a message…" of a flow; the box takes the message once the flow is there (none while another runs: a note says so). */
+const arm = async (name: string) => {
+  await place.menu(name, "Run with a message…");
+  await page.waitForFunction((n) => (window as any).__pvLoops.loop.getState().armedGraph?.name === n, name, { timeout: 3000 }).catch(() => {});
+};
 async function idle(timeout = 60000) {
   await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout });
   await page.waitForTimeout(200);
@@ -131,9 +130,9 @@ async function type(text: string) {
 }
 async function newLoop(name: string) {
   await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill(name);
-  await panel().getByRole("button", { name: "Create" }).click();
+  await place.make("flow");
+  await place.main.getByRole("textbox", { name: "Name" }).fill(name);
+  await place.main.getByRole("button", { name: "Create" }).click();
   await dialog().waitFor({ timeout: 15000 });
 }
 const closeDialog = async () => (await page.keyboard.press("Escape"), await dialog().waitFor({ state: "hidden" }));
@@ -151,7 +150,7 @@ interface Turn {
 /** A34: runs a saved loop from its Library row; answers checkpoint cards from a queue; returns the step dividers, the end text and the turns. */
 async function runLoop(name: string, task: string, answers: string[] = [], opts: { stopAt?: RegExp } = {}) {
   await loopsTab();
-  await panel().getByRole("button", { name: `Run ${name}` }).click();
+  await arm(name);
   await box().waitFor();
   const from = await L<number>("L.agent.getState().items.length");
   await type(task);
@@ -257,7 +256,7 @@ async function eventsPart() {
   const V = (id: string, on: string, label: string) => ({ id, kind: "event", label, on, x: 0, y: 0 });
   await putLoop("release", [V("c", "commit", "Commit"), A("notes"), V("p", "push", "Push"), A("tell"), E()], C([["c", "notes"], ["notes", "p"], ["p", "tell"], ["tell", "end"]]), { version: 5 });
   await loopsTab();
-  const row = panel().getByRole("listitem", { name: "release" });
+  const row = place.side.getByRole("listitem", { name: "release" });
   const turn = row.locator("input[type=checkbox]");
   const on = () => row.locator("input[type=checkbox]").isChecked();
   check((await row.innerText()).includes("When you commit") && !(await on()), "EV the list says when it starts; it's off");
@@ -306,7 +305,7 @@ async function eventsPart() {
   writeFileSync(join(proj, "mine.txt"), "yours\n");
   const mark = await L<number>("L.agent.getState().items.length");
   await loopsTab();
-  await panel().getByRole("button", { name: "Run ship" }).click();
+  await arm("ship");
   await panel().locator("textarea").first().fill("Ship it");
   await page.keyboard.press("Enter");
   const card = (name: string) => panel().getByRole("article", { name: `Checkpoint ${name}` });
@@ -348,7 +347,7 @@ async function eventsPart() {
   await putLoop("sync", [A("first", "Start"), V("m", "mainMoved", "Main moved"), A("read", "Read it"), E()], C([["first", "m"], ["m", "read"], ["read", "end"]]), { version: 6 });
   const mark2 = await L<number>("L.agent.getState().items.length");
   await loopsTab();
-  await panel().getByRole("button", { name: "Run sync" }).click();
+  await arm("sync");
   await panel().locator("textarea").first().fill("Watch main");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => (window as any).__pvLoops.agent.getState().items.some((i: any) => i.kind === "loop" && i.detail === "waiting for new commits on main…"), null, { timeout: 30000 });
@@ -463,7 +462,6 @@ async function drawPart() {
   await L('void L.agent.getState().send("Another [[flow second]]")');
   check((await statusText(/drew "second"/)) !== "" && (await graph()).name === "by-hand", "DR10 an unsaved flow stays open; the new one waits in the chat");
   await closeDialog();
-  if (!(await box().isVisible())) await panel().getByRole("button", { name: "Agents & skills" }).click();
   await idle();
   await type("Broken [[flow third broken]]");
   await panel().getByRole("group", { name: "A flow that can't be used" }).waitFor({ timeout: 10000 });
@@ -482,7 +480,7 @@ async function flowsPart() {
   const threads = await strip();
   await putLoop("look", [A("read", "[[say All good here.]]"), E()], C([["read", "end"]]));
   await putLoop("fix", [A("work", "[[write new-note.txt]]\n[[say Wrote it.]]"), { id: "keep", kind: "action", label: "Commit changes", do: "commit", x: 0, y: 0 }, H("check", "Is the note right?"), E()], C([["work", "keep"], ["keep", "check", "pass"], ["check", "end", "pass"]]), { version: 5 });
-  const view = page.getByRole("tab", { name: /^Flows/ });
+  const view = page.getByRole("tab", { name: /^Agents & flows/ });
   await view.click();
   const side = page.locator(".pv-fl-side");
   const main = page.locator(".pv-fl").last();
@@ -513,7 +511,7 @@ async function flowsPart() {
   const card = main.getByRole("article", { name: "Checkpoint check" });
   await card.getByRole("button", { name: "Approve" }).waitFor({ timeout: 30000 });
   await page.waitForTimeout(400);
-  check((await row("fix").innerText()).includes("Needs you") && (await page.getByRole("tab", { name: "Flows, one needs you" }).count()) === 1 && (await page.getByRole("button", { name: "Flows · 1 needs you" }).count()) === 1, "RUN a question shows on the flow, the activity bar and the status bar");
+  check((await row("fix").innerText()).includes("Needs you") && (await page.getByRole("tab", { name: "Agents & flows, a flow needs you" }).count()) === 1 && (await page.getByRole("button", { name: "Flows · 1 needs you" }).count()) === 1, "RUN a question shows on the flow, the activity bar and the status bar");
   await shot("flows-asks");
   const right = async (at: Locator, position?: { x: number; y: number }) => {
     await at.click({ button: "right", ...(position ? { position } : {}) });
@@ -523,7 +521,7 @@ async function flowsPart() {
     return l.join(", ");
   };
   const m1 = await right(row("look"), { x: 40, y: 14 });
-  check(m1 === "Open in the flow editor, Run now, Run with a message…, Copy name, Copy file path, Delete…", `RUN right-click on a flow (${m1})`);
+  check(m1 === "Open in the flow editor, Run now, Run with a message…, Pin to the top, Copy name, Copy file path, Delete…", `RUN right-click on a flow (${m1})`);
   const m2 = await right(side.getByRole("option").first());
   check(m2.startsWith("Show the run, Open its flow, Stop"), `RUN right-click on a run (${m2})`);
   const m3 = await right(main.getByRole("heading", { name: "Run of fix" }));
@@ -568,7 +566,7 @@ async function flowsPart() {
   await shot("schedule-flow");
   await closeDialog();
   check(JSON.parse(readFileSync(loopFile("nightly"), "utf8")).version === 7, "SCH the file is version 7");
-  if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+  if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   await row("nightly").waitFor();
   await row("nightly").locator("label, [data-part=control]").last().click();
   const on = page.getByRole("dialog", { name: "Let nightly run by itself?" });
@@ -592,12 +590,12 @@ async function flowsPart() {
   await page.setViewportSize({ width: 1600, height: 950 });
   // ── a reload keeps the runs, and what they said ──
   await open();
-  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   await side.locator("[role=option]", { hasText: "look" }).last().click();
   await main.getByText("All good here.").waitFor({ timeout: 10000 }).catch(() => {});
   check((await main.innerText()).includes("All good here."), "RUN after a reload an older run is still readable");
   await row("nightly").locator("label, [data-part=control]").last().click();
-  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   check(!(await side.isVisible()), "RUN the Flows item again leaves the view");
 }
 
@@ -614,7 +612,7 @@ async function filesPart() {
     return (await runsNow()).filter((x) => x.flow === flow);
   };
   const turnOn = async (name: string, copy: boolean) => {
-    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Agents & flows/ }).click();
     const row = side.getByRole("listitem", { name, exact: true });
     await row.locator("label, [data-part=control]").last().click();
     const on = page.getByRole("dialog", { name: `Let ${name} run by itself?` });
@@ -663,7 +661,6 @@ async function filesPart() {
   check((await runsNow()).every((r) => r.flow !== "too-big"), "FILES files made too big by hand start nothing");
   git("checkout", "-q", "--", "src/big/full.ts");
   // an assistant goes over the limit: once it has finished, once
-  await L("L.agent.getState().showLibrary(false)");
   await type("[[write src/big/full.ts]] [[write src/big/full.ts]] [[write src/big/over.ts]]");
   const first = await ranBy("too-big", 1);
   check(first.length === 1 && first[0].state === "passed" && first[0].why === "File over its limit: src/big/full.ts" && first[0].where === "copy", `FILES an assistant's work started it, about the one file that went over (${JSON.stringify(first.map((r) => [r.why, r.state, r.detail]))})`);
@@ -688,7 +685,7 @@ async function filesPart() {
   // off again, and the view closed: the next part starts from the Explorer
   for (const name of ["too-big", "new-feature"]) await side.getByRole("listitem", { name, exact: true }).locator("label, [data-part=control]").last().click();
   check((await L<number>("Object.keys(L.triggers.getState().on).length")) === 0, "FILES both are off again");
-  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   await side.waitFor({ state: "hidden" });
 }
 
@@ -702,7 +699,7 @@ async function architecturePart() {
     return runsOf(flow);
   };
   const flip = async (name: string, on: boolean) => {
-    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Flows/ }).click();
+    if (!(await side.isVisible())) await page.getByRole("tab", { name: /^Agents & flows/ }).click();
     await row(name).locator("label, [data-part=control]").last().click();
     if (!on) return;
     const ask = page.getByRole("dialog", { name: `Let ${name} run by itself?` });
@@ -711,8 +708,7 @@ async function architecturePart() {
     await ask.waitFor({ state: "hidden" });
   };
   const say = async (text: string) => {
-    await L("L.agent.getState().showLibrary(false)");
-    await type(text);
+      await type(text);
     await page.waitForFunction(() => !(window as any).__pvLoops.agent.getState().running, null, { timeout: 30000 });
   };
   mkdirSync(join(proj, "src/pay"), { recursive: true });
@@ -847,7 +843,7 @@ async function architecturePart() {
   rmSync(join(proj, "src/pay"), { recursive: true });
   git("add", "-A");
   git("commit", "-qm", "no pay");
-  await page.getByRole("tab", { name: /^Flows/ }).click();
+  await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   await side.waitFor({ state: "hidden" });
 }
 
@@ -884,7 +880,7 @@ try {
     check(before.selection.length > 0 && before.visible.length > 0, `D6 setup: an element is drawn and selected on the main diagram (${before.selection.join(", ")})`);
     await putLoop("keys", [A("a"), A("b"), A("c"), A("d")], C([["a", "b"], ["b", "c"], ["c", "d"]]));
     await loopsTab();
-    await panel().getByRole("listitem", { name: "keys" }).getByRole("button", { name: "Open" }).click();
+    await place.openFlow("keys");
     await dialog().waitFor();
     // spec-v2 (focus): after a step is removed, focus goes to the previous row of the step list, never to "Add an agent step"
     const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("data-step") ?? document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
@@ -1010,7 +1006,7 @@ try {
   // F2.9 the draft survives Esc
   await inspector().getByRole("textbox", { name: "Name" }).fill("dev");
   await closeDialog();
-  await panel().getByRole("listitem", { name: "dev-check" }).getByRole("button", { name: "Open" }).click();
+  await place.openFlow("dev-check");
   await dialog().waitFor();
   check((await graph()).nodes[0].label === "dev" && (await dialog().getByText("· unsaved").count()) > 0, "F2.9 Esc keeps the draft: reopened with the change and \"unsaved\"");
   // make it F6.1's loop: dev → check (pv-check); pass → end; fail → dev
@@ -1033,10 +1029,10 @@ try {
   await closeDialog();
   await open();
   await loopsTab();
-  check(/dev-check[\s\S]*2 steps/.test(await panel().getByRole("listitem", { name: "dev-check" }).innerText()), "F2.8 after a reload the Loops tab lists dev-check with its step count (2 steps)");
+  check(/dev-check[\s\S]*2 steps/.test(await place.side.getByRole("listitem", { name: "dev-check" }).locator(".pv-fl-row__main").getAttribute("title") ?? ""), "F2.8 after a reload the Loops tab lists dev-check with its step count (2 steps)");
 
   // ── F6: runs ────────────────────────────────────────────────────────────────────────────────────
-  await panel().getByRole("button", { name: "Run dev-check" }).click();
+  await arm("dev-check");
   check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).trim() === "Flow: dev-check · 2 steps · max 5 · runs pv-check", "F6.7 the armed chip");
   await panel().getByRole("combobox", { name: "Mode" }).selectOption("ask");
   check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· edits accepted"), "F6.7 in Read only it adds \"· edits accepted\"");
@@ -1099,7 +1095,7 @@ try {
   // F6.8 the popover's Edit flows…
   await panel().getByRole("button", { name: /^Repeat until…/ }).click();
   await page.getByRole("dialog", { name: "Repeat until" }).getByRole("button", { name: "Edit flows…" }).click();
-  check(await panel().getByRole("list", { name: "Flows" }).isVisible(), "F6.8 Edit flows… opens the Library on its Loops tab");
+  check(await place.list("Flows").isVisible(), "F6.8 Edit flows… shows the flows in Agents & flows");
 
   // ── F4: roles in the inspector ──────────────────────────────────────────────────────────────────
   await saveAgent("helper", "helper prompt");
@@ -1107,13 +1103,13 @@ try {
   await saveAgent("deep", "deep", "fable");
   await putLoop("roles", [A("work", "", { agent: "helper" }), A("other", "")], C([["work", "other"]]));
   await loopsTab();
-  await panel().getByRole("listitem", { name: "roles" }).getByRole("button", { name: "Open" }).click();
+  await place.openFlow("roles");
   await dialog().waitFor();
   await selectStep("other");
   const roleOptions = await inspector().getByRole("combobox", { name: "Role" }).locator("option").allTextContents();
-  check(["Default", "reviewer", "explainer", "helper"].every((o) => roleOptions.includes(o)), `F4.1 the Role select lists Default, built-ins and project agents`);
+  check(["Default", "Reviewer", "Explainer", "helper"].every((o) => roleOptions.includes(o)), `F4.1 the Role select lists Default, built-ins and project agents`);
   await inspector().getByRole("combobox", { name: "Role" }).selectOption("reviewer");
-  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .pv-loop-step__line').innerText()) === "reviewer", "F4.1 picking reviewer sets the role and the card's second line");
+  check((await graph()).nodes[1].agent === "reviewer" && (await dialog().locator('.react-flow__node[data-id="other"] .pv-loop-step__line').innerText()) === "Reviewer", "F4.1 picking reviewer sets the role and the card's second line");
   await selectStep("work");
   await inspector().getByRole("button", { name: "Edit role" }).click();
   check((await dialog().getByText("Edit helper").count()) > 0 && (await page.getByRole("dialog").count()) === 1, "F4.2 Edit role shows the form in the pane, no second dialog");
@@ -1171,7 +1167,7 @@ try {
   await saveDialog();
   await closeDialog();
   await deleteAgent("helper");
-  await panel().getByRole("listitem", { name: "roles" }).getByRole("button", { name: "Open" }).click();
+  await place.openFlow("roles");
   await dialog().waitFor();
   await page.waitForTimeout(400);
   await selectStep("work");
@@ -1182,14 +1178,14 @@ try {
   // F4.5 Edit role disabled while a turn runs
   await inspector().getByRole("combobox", { name: "Role" }).selectOption("fast");
   await closeDialog();
-  await panel().getByRole("button", { name: "Back to the conversation" }).click();
+  await place.leave();
   await type("[[sleep 3000]]");
   await loopsTab();
-  await panel().getByRole("listitem", { name: "roles" }).getByRole("button", { name: "Open" }).click();
+  await place.openFlow("roles");
   await selectStep("work");
   check((await inspector().locator("span[data-reason]").first().getAttribute("title")) === "An assistant is working: edit roles when it's done", "F4.5 while a turn runs Edit role is disabled, its tooltip says why");
   await closeDialog();
-  await panel().getByRole("button", { name: "Back to the conversation" }).click();
+  await place.leave();
   await idle();
 
   // ── F8: limits and models ───────────────────────────────────────────────────────────────────────
@@ -1206,7 +1202,7 @@ try {
   // ── F9: checkpoints ─────────────────────────────────────────────────────────────────────────────
   await putLoop("gate", [A("draft", "[[say draft-out]]"), H("ok?".replace("?", ""), "Approve the draft?"), A("ship", "[[echo]]"), E()], C([["draft", "ok"], ["ok", "ship", "pass"], ["ok", "draft", "fail"], ["ship", "end"]]));
   await loopsTab();
-  await panel().getByRole("button", { name: "Run gate" }).click();
+  await arm("gate");
   check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· pauses for you ×1"), "F9.8 the armed chip has \"· pauses for you ×1\"");
   let from = await L<number>("L.agent.getState().items.length");
   await type("Gate task");
@@ -1240,7 +1236,7 @@ try {
   check(ship.includes("Owner feedback (highest precedence):") && ship.includes("Shorter please") && run.end === "Passed after 5 steps", `F9.5 ship gets the owner's feedback; "Passed after 5 steps" (${run.end})`);
   // F9.6 stop while waiting, F9.7 reload while waiting
   await loopsTab();
-  await panel().getByRole("button", { name: "Run gate" }).click();
+  await arm("gate");
   from = await L<number>("L.agent.getState().items.length");
   await type("again");
   await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
@@ -1250,7 +1246,7 @@ try {
   run = await readRun(from);
   check(run.end === "Flow stopped" && (await panel().getByText("ok: Not answered: the flow ended").count()) > 0, "F9.6 Stop flow while waiting: \"Flow stopped\", the card says Not answered");
   await loopsTab();
-  await panel().getByRole("button", { name: "Run gate" }).click();
+  await arm("gate");
   await type("and again");
   await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
@@ -1268,7 +1264,7 @@ try {
     };
     await putLoop("hold", [A("draft", "[[say held-draft]]"), H("ok", "Go on?"), E()], C([["draft", "ok"], ["ok", "end", "pass"], ["ok", "draft", "fail"]]));
     await loopsTab();
-    await panel().getByRole("button", { name: "Run hold" }).click();
+    await arm("hold");
     const fromA = await L<number>("L.agent.getState().items.length");
     await type("Hold task");
     const holdCard = () => panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) });
@@ -1301,7 +1297,7 @@ try {
     check(await panel().getByRole("button", { name: "New conversation (this one goes to History)" }).isEnabled(), "S1 New conversation is available in thread B");
     // a second loop while one runs: refused with a note
     await loopsTab();
-    await panel().getByRole("button", { name: "Run hold" }).click();
+    await arm("hold");
     await type("Second loop");
     await page.waitForTimeout(500);
     const notes = await L<string[]>(`L.agent.getState().items.filter((i) => i.kind === "note").map((i) => i.text)`);

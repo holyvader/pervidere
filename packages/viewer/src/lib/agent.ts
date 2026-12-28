@@ -805,11 +805,7 @@ export interface AgentState extends Conversation {
   historyOpen: boolean;
   viewing?: string;
   showHistory: (open: boolean, viewing?: string) => void;
-  /** The panel shows Agents & skills (it and History replace each other). */
-  libraryOpen: boolean;
   /** The Library's tab: Agents each time it opens, unless the opener asks for another (the Loop popover's "Edit loops…"). */
-  libraryTab: "agents" | "skills" | "loops";
-  showLibrary: (open: boolean, tab?: "agents" | "skills" | "loops") => void;
   /** Loads a thread's conversations: the one going on comes back, the ones before it go to History. */
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
   /** Leaves what's pointed at now out of the messages. */
@@ -901,10 +897,7 @@ export const useAgent = create<AgentState>((set, get) => ({
   past: [],
   historyOpen: false,
 
-  showHistory: (historyOpen, viewing) => set({ historyOpen, viewing: historyOpen ? viewing : undefined, ...(historyOpen ? { libraryOpen: false } : {}) }),
-  libraryOpen: false,
-  libraryTab: "agents",
-  showLibrary: (libraryOpen, tab = "agents") => set({ libraryOpen, ...(libraryOpen ? { historyOpen: false, viewing: undefined, libraryTab: tab } : {}) }),
+  showHistory: (historyOpen, viewing) => set({ historyOpen, viewing: historyOpen ? viewing : undefined }),
 
   setFollow: (follow) => {
     writeSetting(FOLLOW_KEY, follow);
@@ -930,7 +923,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     set({ skillsOff: now });
   },
   revise: () => set((s) => ({ revising: true, focusToken: s.focusToken + 1 })),
-  insertText: (text) => set((s) => ({ insert: { text, n: ++inserts }, focusToken: s.focusToken + 1, historyOpen: false, libraryOpen: false })),
+  insertText: (text) => set((s) => ({ insert: { text, n: ++inserts }, focusToken: s.focusToken + 1, historyOpen: false })),
   addLoopItem: (item) => set((s) => ({ items: [...s.items, { kind: "loop", ...item }] })),
 
   loadHistory: async (rootDir, thread = "main") => {

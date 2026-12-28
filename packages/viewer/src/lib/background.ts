@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { needsYou, runningIn } from "./flowRuns.ts";
+import { needsYou, runName, runningIn } from "./flowRuns.ts";
 import { timeWords } from "./flowSchedule.ts";
 import { flowsOnIn, nextOf } from "./flowTriggers.ts";
 import { labelOf } from "./projectLabels.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { shownName } from "./shownName.ts";
 import { useAttention } from "./attention.ts";
 
 /*
@@ -46,7 +47,7 @@ export function backgroundState(now = new Date()): BackgroundState {
   const run = runningIn(root);
   const next = on.flatMap((l) => {
     const at = nextOf(l.graph, now);
-    return at ? [{ name: l.name, at }] : [];
+    return at ? [{ name: shownName(l.graph), at }] : [];
   }).sort((a, b) => a.at.getTime() - b.at.getTime())[0];
-  return { ...base, on: on.length, project: labelOf(root), ...(run ? { running: run.flow, ...(needsYou(root, run) ? { asks: true as const } : {}) } : {}), ...(next ? { next: `${next.name}, ${timeWords(next.at, now)}` } : {}) };
+  return { ...base, on: on.length, project: labelOf(root), ...(run ? { running: runName(run), ...(needsYou(root, run) ? { asks: true as const } : {}) } : {}), ...(next ? { next: `${next.name}, ${timeWords(next.at, now)}` } : {}) };
 }

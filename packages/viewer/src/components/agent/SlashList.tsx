@@ -81,6 +81,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                   </Text>
                 )}
                 <Text as="span" color="fg.muted" truncate minW="0" flex="1" title={description}>
+                  {it.skill?.title && <Text as="span" color="fg">{it.skill.title} · </Text>}
                   {description}
                 </Text>
                 <Text as="span" fontSize={textPx(10.5)} color="fg.subtle" flexShrink={0}>
@@ -92,7 +93,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
         })}
         {!items.length && (
           <Flex px="2.5" py="1.5" color="fg.subtle">
-            {loading ? "Reading the skills…" : "No command or skill matches. Agents & skills (the panel's book icon) makes new ones."}
+            {loading ? "Reading the skills…" : "No command or skill matches. New skills are made in Agents & flows, in the left bar."}
           </Flex>
         )}
       </Box>

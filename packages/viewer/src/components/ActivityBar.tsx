@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Flex, textPx } from "@pervidere/design-system";
-import { IconContracts, IconDiff, IconFiles, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
+import { IconBot, IconContracts, IconDiff, IconFiles, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
@@ -15,8 +15,9 @@ import { sideViewItems, treeViewOf } from "../lib/pluginBridge.ts";
 import { usePluginViews } from "../lib/pluginViews.ts";
 import { PluginIcon } from "./plugins/pluginIcon.tsx";
 import { useContractViews } from "../lib/contracts.ts";
-import { showFlows } from "../lib/flowRuns.ts";
+import { showPlace } from "../lib/libraryPlace.ts";
 import { useRuns } from "./flows/useFlows.ts";
+import { useAssistants } from "../lib/assistants.ts";
 import { useTests } from "../lib/tests.ts";
 import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
 import { viewDropProps } from "./containers/viewDrop.ts";
@@ -128,11 +129,13 @@ export function ActivityBar() {
   );
 }
 
-/** Flows: the badge says a run waits for you, or a dot that one goes on. */
+/** Agents & flows (only flows with every assistant off): the badge says a run waits for you, or a dot that one goes on. */
 function FlowsItem({ active }: { active: boolean }) {
   const { runs, waiting } = useRuns();
   const running = runs.some((r) => r.state === "running");
-  return <Item label={waiting.size ? "Flows, one needs you" : running ? "Flows, one is running" : "Flows"} active={active} icon={<IconFlows />} badge={waiting.size || (running ? true : undefined)} badgeTone={waiting.size ? undefined : "run"} onClick={() => (active ? pickSideView("flows", true) : showFlows())} />;
+  const aiOn = useAssistants((s) => s.on.length > 0);
+  const name = aiOn ? "Agents & flows" : "Flows";
+  return <Item label={waiting.size ? `${name}, a flow needs you` : running ? `${name}, a flow is running` : name} active={active} icon={aiOn ? <IconBot /> : <IconFlows />} badge={waiting.size || (running ? true : undefined)} badgeTone={waiting.size ? undefined : "run"} onClick={() => (active ? pickSideView("flows", true) : showPlace())} />;
 }
 
 function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail" | "contract"; onClick: () => void; view?: string }) {

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AGENT_ENGINES, type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
+import { AGENT_ENGINES, type AgentDef, type AgentEngine, type AgentLibrary, ENGINE_NAME, type SkillDef, TITLE_MAX } from "@pervidere/schema";
 import { codexRole, writeCodexRole } from "./codexRole.ts";
 import { BUILTIN_SKILLS } from "./contractSkill.ts";
 import { joinSkills, splitSkills } from "./roleSkills.ts";
@@ -14,14 +14,18 @@ import { accessibilityPrompt, SKILL_TEMPLATES, securityPrompt } from "./reviewCh
  * `.claude/agents/<name>.md` and `.claude/skills/<name>/SKILL.md`, in the project and in ~/.claude,
  * plus the app's own built-in agents (passed to the SDK as `agents` when picked); and those Codex and
  * Gemini CLI read, in their own folders (`PLACES`; Codex's agents are TOML, codexRole.ts). The Library page
- * (viewer components/agent/Library.tsx) lists them and writes them where the user picks (`scope`: the
+ * (viewer components/agent/EntryEditor.tsx) lists them and writes them where the user picks (`scope`: the
  * project's `.claude` or the user's `~/.claude`, and moves an entry between the two); both servers route
  * /api/agent/library* to `libraryRequest` (thin handlers, the logic and its rules here).
  *
  * Frontmatter without a YAML dependency: the reader takes top-level `key: value` lines; the writer
- * replaces or appends only the keys it knows (name, description, model, tools) and keeps every other
+ * replaces or appends only the keys it knows (name, display_name, description, model, tools, skills) and keeps every other
  * line byte for byte. A known key whose value isn't a single-line scalar the form can edit is
  * `locked`: shown read-only and never rewritten.
+ *
+ * What the user calls an entry (`title`, any words) is kept where each assistant leaves it alone: an agent's
+ * `display_name` (Gemini CLI's own field, Claude Code passes over it), a skill's `metadata.title` (the place the
+ * skill format has for an app's own data), and a comment at the top of Codex's files (it refuses unknown keys).
  */
 
 /** An agent's or skill's name: also its file name, so checked before any path is built. */
@@ -51,6 +55,7 @@ export const VERDICT_PROTOCOL =
 export const BUILTIN_AGENTS: AgentDef[] = [
   {
     name: "explainer",
+    title: "Explainer",
     description: "Explains how a part of the project works, without changing anything.",
     source: "builtin",
     tools: ["Read", "Grep", "Glob"],
@@ -58,6 +63,7 @@ export const BUILTIN_AGENTS: AgentDef[] = [
   },
   {
     name: "reviewer",
+    title: "Reviewer",
     description: "Reviews the changes for bugs and unfinished work, and gives a verdict.",
     source: "builtin",
     tools: ["Read", "Grep", "Glob"],
@@ -65,6 +71,7 @@ export const BUILTIN_AGENTS: AgentDef[] = [
   },
   {
     name: "security-reviewer",
+    title: "Security reviewer",
     description: "Reviews changes against the OWASP Top 10 security risks, and gives a verdict.",
     source: "builtin",
     tools: ["Read", "Grep", "Glob"],
@@ -72,6 +79,7 @@ export const BUILTIN_AGENTS: AgentDef[] = [
   },
   {
     name: "accessibility-reviewer",
+    title: "Accessibility reviewer",
     description: "Reviews the interface against WCAG 2.2, levels A and AA, and gives a verdict.",
     source: "builtin",
     tools: ["Read", "Grep", "Glob"],
@@ -79,12 +87,14 @@ export const BUILTIN_AGENTS: AgentDef[] = [
   },
   {
     name: "refactorer",
+    title: "Refactorer",
     description: "Restructures code without changing what it does.",
     source: "builtin",
     prompt: "You refactor React / Next.js code: smaller components, clearer names, less duplication, without changing behaviour. Keep each change focused and explain what moved where.",
   },
   {
     name: "test-writer",
+    title: "Test writer",
     description: "Writes tests for the code it is pointed at, in the project's test setup.",
     source: "builtin",
     prompt: "You write tests. Find the project's test runner and conventions, then add focused tests for the code you are pointed at. Run them when you can, and fix what you wrote until they pass.",
@@ -206,7 +216,7 @@ export function yamlScalar(v: string): string {
 }
 
 /** The keys the form writes, in the order they're appended. */
-const KNOWN = ["name", "description", "model", "tools", "skills"] as const;
+const KNOWN = ["name", "display_name", "description", "model", "tools", "skills"] as const;
 export type KnownKey = (typeof KNOWN)[number];
 
 /**
@@ -256,6 +266,52 @@ export function writeFrontmatter(text: string, values: Partial<Record<KnownKey, 
   const keepBody = body === undefined || body.trim() === oldBody.trim();
   return head + (keepBody ? (s ? oldBody : `${nl}${oldBody}`) : `${nl}${body.trim()}${nl}`);
 }
+
+/** The lines of the frontmatter's `metadata` block: where its key is, and its `title` in it. */
+function metaTitle(lines: string[]): { at: number; block: boolean; title: number } {
+  const at = lines.findIndex((l) => KEY_LINE.exec(l)?.[1] === "metadata");
+  if (at < 0) return { at, block: false, title: -1 };
+  const block = !KEY_LINE.exec(lines[at]!)![2]!.replace(/(^|\s)#.*$/, "").trim();
+  const indent = /^\s+(?=\S)/.exec(lines[at + 1] ?? "")?.[0];
+  let title = -1;
+  if (block && indent) for (let i = at + 1; i < lines.length && /^(\s|$)/.test(lines[i]!) && title < 0; i++) if (lines[i]!.startsWith(`${indent}title:`)) title = i;
+  return { at, block, title };
+}
+
+/** What the user calls a skill: `metadata.title`. */
+export function skillTitle(text: string): string {
+  const lines = split(text)?.lines.map((l) => l.replace(/\r$/, "")) ?? [];
+  const { title } = metaTitle(lines);
+  const raw = title < 0 ? "" : lines[title]!.trim().slice("title:".length).trim();
+  return /^[|>[{&*]/.test(raw) ? "" : unquote(/^["']/.test(raw) ? raw : raw.replace(/\s+#.*$/, "")).trim();
+}
+
+/** The skill's text with `metadata.title` set ("": taken away), every other line as it was; throws when `metadata` is written in a way it can't be put in. */
+export function writeSkillTitle(text: string, title: string): string {
+  if (skillTitle(text) === title) return text;
+  const s = split(text);
+  if (!s) return text;
+  const nl = text.includes("\r\n") ? "\r\n" : "\n";
+  const cr = nl === "\r\n" ? "\r" : "";
+  const lines = [...s.lines];
+  const { at, block, title: has } = metaTitle(lines.map((l) => l.replace(/\r$/, "")));
+  if (at >= 0 && !block) throw new Error("its metadata is on one line: write the name there, as title");
+  const indent = at >= 0 ? (/^\s+(?=\S)/.exec(lines[at + 1] ?? "")?.[0] ?? "  ") : "  ";
+  const line = `${indent}title: ${yamlScalar(title)}${cr}`;
+  if (has >= 0) {
+    if (title) lines[has] = line;
+    else {
+      lines.splice(has, 1);
+      // nothing else in it: the block goes too
+      if (!/^\s+\S/.test(lines[at + 1] ?? "")) lines.splice(at, 1);
+    }
+  } else if (at >= 0) lines.splice(at + 1, 0, line);
+  else lines.splice(lines.at(-1)?.trim() === "" ? lines.length - 1 : lines.length, 0, `metadata:${cr}`, line);
+  return `---${nl}${lines.join("\n")}${lines.length ? "\n" : ""}---${nl}${text.slice(s.bodyAt)}`;
+}
+
+/** A title as it's shown and written; none when it only says the name again. */
+const titled = (title: string | undefined, name: string): { title?: string } => (title && title !== name ? { title } : {});
 
 // ── Reading ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -315,6 +371,7 @@ export function agentFromText(text: string, fallbackName: string, source: AgentD
   const name = fm.data.name || fallbackName;
   return {
     name,
+    ...titled(fm.data.display_name, name),
     description: fm.data.description ?? "",
     source,
     ...(model ? { model } : {}),
@@ -366,7 +423,7 @@ export function readLibrary(project: string, home: string = homedir(), engine: A
         if (taken.has(`n:${name}`) || taken.has(`i:${n}`)) continue;
         taken.add(`n:${name}`).add(`i:${n}`);
       }
-      skills.push({ name, description: fm.data.description ?? "", source, file, body: fm.body.trim(), id: n, ...place(file), ...(ENTRY_NAME.test(name) ? {} : { invalid: invalidName(engine) }) });
+      skills.push({ name, ...titled(skillTitle(r.text), name), description: fm.data.description ?? "", source, file, body: fm.body.trim(), id: n, ...place(file), ...(ENTRY_NAME.test(name) ? {} : { invalid: invalidName(engine) }) });
     }
   };
   for (const source of ["project", "user"] as const) {
@@ -469,6 +526,8 @@ export interface SaveRequest {
   name: string;
   /** An edit's file (agents) or folder (skills), as listed (`id`); defaults to `name`. */
   id?: string;
+  /** What the user calls it; "": only its name; absent: as it is. */
+  title?: string;
   description: string;
   prompt: string;
   model?: string;
@@ -482,6 +541,8 @@ export interface SaveRequest {
 const isEngine = (v: unknown): v is AgentEngine => AGENT_ENGINES.includes(v as AgentEngine);
 const BAD_ENGINE = `engine must be one of ${AGENT_ENGINES.join(", ")}`;
 
+// oxlint-disable-next-line no-control-regex -- deliberately matching control characters
+const CONTROL = /[\0-\x1f\x7f\u0085\u2028\u2029]/;
 const oneLine = (v: string) => !/[\r\n]/.test(v);
 
 /** Checks a save body (rule 2): kind and name first, then the single-line fields. */
@@ -499,6 +560,7 @@ export function parseSave(body: unknown): SaveRequest | Answer {
   if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
   if (b.from !== undefined && !isScope(b.from)) return fail(400, "from must be project or user");
   if (b.create && b.from !== undefined) return fail(400, "from is only for an edit");
+  if (b.title !== undefined && (typeof b.title !== "string" || b.title.length > TITLE_MAX || CONTROL.test(b.title))) return fail(400, `title must be one line, up to ${TITLE_MAX} characters`);
   if (typeof b.description !== "string") return fail(400, "description is required");
   if (!oneLine(b.description)) return fail(400, "description must be one line");
   if (b.description.length > 1000) return fail(400, "description must be up to 1000 characters");
@@ -519,6 +581,7 @@ export function parseSave(body: unknown): SaveRequest | Answer {
     from: isScope(b.from) ? b.from : isScope(b.scope) ? b.scope : "project",
     name: typeof b.name === "string" ? b.name : "",
     ...(!b.create && b.id !== undefined ? { id: b.id as string } : {}),
+    ...(typeof b.title === "string" ? { title: b.title.trim() } : {}),
     description: b.description,
     prompt: b.prompt,
     ...(typeof b.model === "string" && b.model ? { model: b.model } : {}),
@@ -714,9 +777,11 @@ export function saveEntry(body: unknown, ctx: WriteContext = {}): Answer {
   // an edit keeps the file's name line as it is (the form shows it read-only)
   const named = req.create ? { name: req.name } : {};
   const base = old ?? `---\n---\n`;
+  // the same as the name: nothing to keep
+  const title = req.title === undefined ? undefined : req.title === key ? "" : req.title;
   if (req.kind === "agent" && engine === "codex") {
     try {
-      text = writeCodexRole(old ?? "", { ...named, description: req.description, prompt: req.prompt, model: req.model, readOnly: req.readOnly, skills: req.skills ?? (old === undefined ? [] : codexRole(old, "", "project").skills) });
+      text = writeCodexRole(old ?? "", { ...named, ...(title === undefined ? {} : { title }), description: req.description, prompt: req.prompt, model: req.model, readOnly: req.readOnly, skills: req.skills ?? (old === undefined ? [] : codexRole(old, "", "project").skills) });
     } catch (e) {
       return fail(400, (e as Error).message);
     }
@@ -724,9 +789,14 @@ export function saveEntry(body: unknown, ctx: WriteContext = {}): Answer {
     const was = old !== undefined ? agentFromText(old, key, "project", undefined, engine) : undefined;
     const locked = was?.locked ?? [];
     const skills = req.skills ?? was?.skills ?? [];
-    text = writeFrontmatter(base, { ...named, description: req.description, model: req.model ?? "", tools: engine === "gemini" ? (req.tools ?? []) : (req.tools?.join(", ") ?? ""), ...(engine === "claude" ? { skills } : {}) }, locked, engine === "claude" ? req.prompt : joinSkills(req.prompt.trim(), skills));
+    text = writeFrontmatter(base, { ...named, ...(title === undefined ? {} : { display_name: title }), description: req.description, model: req.model ?? "", tools: engine === "gemini" ? (req.tools ?? []) : (req.tools?.join(", ") ?? ""), ...(engine === "claude" ? { skills } : {}) }, locked, engine === "claude" ? req.prompt : joinSkills(req.prompt.trim(), skills));
   } else {
     text = writeFrontmatter(base, { ...named, description: req.description }, [], req.prompt);
+    try {
+      if (title !== undefined) text = writeSkillTitle(text, title);
+    } catch (e) {
+      return fail(400, `Couldn't write the name: ${(e as Error).message}`);
+    }
   }
   try {
     const refused = publish(dir, target, text, req.create || moving);
@@ -843,7 +913,7 @@ export function copyEntry(body: unknown, ctx: WriteContext = {}): Answer {
     const there = new Set(readLibrary(root, home, to).skills.map((x) => x.name));
     const strangers = (a.skills ?? []).filter((x) => !there.has(x));
     const left = [...(a.model && a.model !== "inherit" ? ["its model"] : []), ...(a.tools?.length && !reads ? ["its list of tools"] : [])];
-    const r = saveEntry({ path: root, engine: to, kind, create: true, scope, name: a.name, description, prompt: a.prompt, ...(a.skills?.length ? { skills: a.skills } : {}), ...(!reads ? {} : to === "codex" ? { readOnly: true } : { tools: to === "gemini" ? GEMINI_READS : ["Read", "Grep", "Glob"] }) }, ctx);
+    const r = saveEntry({ path: root, engine: to, kind, create: true, scope, name: a.name, ...(a.title ? { title: a.title.slice(0, TITLE_MAX) } : {}), description, prompt: a.prompt, ...(a.skills?.length ? { skills: a.skills } : {}), ...(!reads ? {} : to === "codex" ? { readOnly: true } : { tools: to === "gemini" ? GEMINI_READS : ["Read", "Grep", "Glob"] }) }, ctx);
     const said = [...(left.length ? [`Without ${left.join(" and ")}: set ${left.length > 1 ? "them" : "it"} there`] : []), ...(strangers.length ? [`${ENGINE_NAME[to]} doesn't have its ${strangers.length > 1 ? "skills" : "skill"} ${strangers.join(", ")} yet`] : [])];
     return r.status === 200 && said.length ? { status: 200, body: { ...(r.body as object), warning: said.join(". ") } } : r;
   }

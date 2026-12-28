@@ -11,7 +11,7 @@ import { stepEntries } from "./loopMenu.tsx";
 const KIND = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "group", contracts: "built in", event: "event", action: "action" };
 
 /** The steps as a list (the keyboard path, A10): one tab stop, ↑ / ↓ / Home / End select, Enter goes to the Name field. */
-export function StepList({ graph, problems, changes = [] }: { graph: LoopGraph; problems: Map<string, string>; changes?: readonly FlowChange[] }) {
+export function StepList({ graph, problems, roles, changes = [] }: { graph: LoopGraph; problems: Map<string, string>; roles: Record<string, string>; changes?: readonly FlowChange[] }) {
   const selected = useLoopEditor((s) => s.selected);
   const box = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => stepRows(graph), [graph]);
@@ -73,7 +73,7 @@ export function StepList({ graph, problems, changes = [] }: { graph: LoopGraph; 
           <Text truncate flex="1" minW="0">
             {n.label}{" "}
             <Text as="span" color="fg.muted" fontSize={textPx(11)}>
-              {KIND[n.kind]} · {n.kind === "parallel" ? `${branchesOf(graph, n.id).length} in parallel` : secondLine(n)}
+              {KIND[n.kind]} · {n.kind === "parallel" ? `${branchesOf(graph, n.id).length} in parallel` : secondLine(n, undefined, n.kind === "agent" ? roles[n.agent] : undefined)}
             </Text>
           </Text>
           {change && <Text fontSize={textPx(10.5)} color={`diff.${change}.fg`}>{change === "added" ? "New" : "Changed"}</Text>}

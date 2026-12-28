@@ -1,3 +1,5 @@
+import { showPlace } from "./libraryPlace.ts";
+import { shownName } from "./shownName.ts";
 import { openAddElements } from "./addElements.ts";
 import { usePluginUi } from "./pluginUi.ts";
 import { canWelcome, canWhatsNew, closeWelcome, openWhatsNew, showWelcome, welcomeInFront } from "./welcome.ts";
@@ -8,7 +10,7 @@ import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCom
 import { runChangedTests } from "./testsChanged.ts";
 import { checkAll, showContracts, useContracts } from "./contracts.ts";
 import { writeContracts } from "./contractsDraft.ts";
-import { runNow, showFlows } from "./flowRuns.ts";
+import { runNow } from "./flowRuns.ts";
 import { useLoopFiles } from "./loopFiles.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
 import { setCoverageMode, toggleCoverageLens, useCoverage } from "./coverage.ts";
@@ -120,7 +122,7 @@ export function flowsCommands(): Command[] {
   const root = useExplorer.getState().snapshot?.rootDir;
   if (!root) return [];
   const { loops, root: of } = useLoopFiles.getState();
-  return [{ id: "flows.show", label: "Flows: Show", run: () => showFlows() }, ...(of === root ? (loops ?? []) : []).flatMap((l) => ("graph" in l ? [{ id: `flows.run:${l.scope}:${l.name}`, label: `Flows: Run ${l.name} now`, run: () => void runNow(root, l.graph, l.scope ?? "project", l.graph) }] : []))];
+  return [{ id: "flows.show", label: "Flows: Show", run: () => showPlace("flow") }, ...(currentEngine() ? [{ id: "agents.show", label: "Agents: Show", run: () => showPlace("agent") }, { id: "skills.show", label: "Skills: Show", run: () => showPlace("skill") }] : []), ...(of === root ? (loops ?? []) : []).flatMap((l) => ("graph" in l ? [{ id: `flows.run:${l.scope}:${l.name}`, label: `Flows: Run ${shownName(l.graph)} now`, run: () => void runNow(root, l.graph, l.scope ?? "project", l.graph) }] : []))];
 }
 
 /** "Coverage: Keep this run as a baseline…": the shown run, while it isn't kept yet. */

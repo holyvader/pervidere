@@ -9,6 +9,7 @@ import { flowSaved } from "./flowTriggers.ts";
 import { type Draft, draftKey, graphKey, heldWords, isUnsaved, useLoopEditor } from "./loopEditor.ts";
 import { useLoopFiles } from "./loopFiles.ts";
 import { newLoop, validateLoop } from "./loopGraph.ts";
+import { shownName } from "./shownName.ts";
 import { useScripts } from "./scripts.ts";
 
 /*
@@ -120,7 +121,7 @@ export async function openDrawn(root: string, text: string, by: string, asked: s
   const { name } = flow.graph;
   const at = placeOf(root, name);
   const ed = useLoopEditor.getState();
-  ed.openLoop(root, at.saved ?? at.draft?.graph ?? newLoop(name), at.saved, at.scope);
+  ed.openLoop(root, at.saved ?? at.draft?.graph ?? newLoop(name, flow.graph.title), at.saved, at.scope);
   const { current, drafts } = useLoopEditor.getState();
   const d = current ? drafts[current] : undefined;
   if (!d || d.drawn?.from === text) return;
@@ -167,7 +168,7 @@ export async function turnDrew(root: string, thread: string): Promise<void> {
   const by = nameOf(engineOf(c));
   const ed = useLoopEditor.getState();
   const open = ed.open && ed.current ? ed.drafts[ed.current] : undefined;
-  if (open && (isUnsaved(open) || open.drawing !== undefined)) return ed.setNotice(`${by} drew "${flow.graph.name}": it waits in the chat.`);
+  if (open && (isUnsaved(open) || open.drawing !== undefined)) return ed.setNotice(`${by} drew "${shownName(flow.graph)}": it waits in the chat.`);
   await openDrawn(root, text, by, user?.kind === "user" ? user.text : "");
 }
 

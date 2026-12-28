@@ -1,6 +1,7 @@
 import { asksText } from "./questions.ts";
 import { type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { readSetting, writeSetting } from "./settings.ts";
+import { shownName } from "./shownName.ts";
 import { nameOf, sayAs } from "./assistants.ts";
 import { type AgentItem, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
@@ -445,7 +446,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   if (problems.length) {
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
-    add({ kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
+    add({ kind: "note", text: `Can't run the flow "${shownName(graph)}": ${step ? `step "${step.label}": ` : ""}${p.message}` });
     useLoop.setState({ running: false, stopRequested: false });
     useAgent.setState({ loopAt: undefined });
     return false;
@@ -465,7 +466,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   const unready = await by?.prepare?.(halt.signal).catch((e: Error) => e.message);
   if (unready || halt.signal.aborted) {
     offHalt();
-    add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${graph.name}": ${unready}` });
+    add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${shownName(graph)}": ${unready}` });
     useLoop.setState({ running: false, stopRequested: false });
     useAgent.setState({ loopAt: undefined });
     return false;
@@ -479,7 +480,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
     }
     if (!contracts || halt.signal.aborted) {
       offHalt();
-      add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${graph.name}": ${why}` });
+      add(halt.signal.aborted ? { kind: "loop", iteration: 0, max: graph.max, phase: "stopped", detail: "Flow stopped" } : { kind: "note", text: `Can't run the flow "${shownName(graph)}": ${why}` });
       useLoop.setState({ running: false, stopRequested: false });
       useAgent.setState({ loopAt: undefined });
       return false;
@@ -852,7 +853,7 @@ export async function canRun(root: string, graph: LoopGraph, saved?: LoopGraph, 
     useLoopEditor.setState({ selected: problems.find((p) => p.node)?.node, pane: "step", notice: `Can't run: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}. Fix the marked steps.` });
     const p = problems[0]!;
     const step = graph.nodes.find((n) => n.id === p.node);
-    if (chat) useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the flow "${graph.name}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
+    if (chat) useAgent.setState((st) => ({ items: [...st.items, { kind: "note", text: `Can't run the flow "${shownName(graph)}": ${step ? `step "${step.label}": ` : ""}${p.message}` }] }));
     return false;
   }
   return true;
@@ -865,7 +866,6 @@ export async function armLoop(root: string, graph: LoopGraph, saved?: LoopGraph,
   ed.close();
   const a = useAgent.getState();
   a.setOpen(true);
-  a.showLibrary(false);
   useAgent.setState((s) => ({ focusToken: s.focusToken + 1, historyOpen: false }));
   return true;
 }

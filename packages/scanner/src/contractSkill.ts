@@ -84,6 +84,7 @@ Never change a contract that is there, or any code or test, unless the user asks
 
 export const CONTRACT_SKILL: SkillDef = {
   name: CONTRACT_SKILL_NAME,
+  title: "Write contracts",
   description: "Writes a project's contracts: what each part must do, in business words, from its code and tests. Use when asked to write, generate or add contracts.",
   source: "builtin",
   file: "",

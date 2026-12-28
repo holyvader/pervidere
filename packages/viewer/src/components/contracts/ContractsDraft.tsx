@@ -12,7 +12,7 @@ import { plural } from "../../lib/text.ts";
 import { pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
 import { useExplorer } from "../../store.ts";
 import { AssistantSelect } from "../agent/ComposerControls.tsx";
-import { EntryEditor } from "../agent/Library.tsx";
+import { EntryEditor } from "../agent/EntryEditor.tsx";
 import { draftFileMenu, draftLineMenu, draftMenu } from "./contractsMenu.tsx";
 import { StateBadge } from "./StateBadge.tsx";
 
@@ -32,7 +32,7 @@ export function ContractsDraft() {
           </header>
           {skill ? (
             <>
-              <p className="pv-ct__quiet">These instructions take the place of the app's, here and as /{skill.name} in the chat. Delete them in Agents & skills to go back to the app's.</p>
+              <p className="pv-ct__quiet">These instructions take the place of the app's, here and as /{skill.name} in the chat. Delete them in Agents & flows to go back to the app's.</p>
               <EntryEditor form={skill} setForm={setSkill} disabled={false} />
             </>
           ) : !draft ? (

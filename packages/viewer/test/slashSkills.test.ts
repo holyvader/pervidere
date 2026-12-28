@@ -47,8 +47,8 @@ test("ENG-2 with another assistant \"/\" lists its skills and what the app does 
   expect(commandOf("/clear", false)?.command.name).toBe("clear");
 });
 
-test("a skill's menu: Use · Show in Agents & skills · Copy · switch", () => {
-  expect(labels(skillMenu(sk("review"), () => {}))).toEqual(["Use", "|", "Show in Agents & skills", "|", "Copy name", "|", "Switch off for this project"]);
+test("a skill's menu: Use · Show in Agents & flows · Copy · switch", () => {
+  expect(labels(skillMenu(sk("review"), () => {}))).toEqual(["Use", "|", "Show in Agents & flows", "|", "Copy name", "|", "Switch off for this project"]);
 });
 
 describe("Claude Code's built-in commands (2026-12-23)", () => {

@@ -1,4 +1,5 @@
 import type { SkillDef } from "@pervidere/schema";
+import { idFrom } from "./shownName.ts";
 
 /*
  * "/" in the Claude message box (Bart, 2026-12-18): the skills Claude Code can use, as a list over the
@@ -18,7 +19,7 @@ export function matchSkills(skills: readonly SkillDef[], query: string, off: rea
   const q = query.toLowerCase();
   const rank = (s: SkillDef) => {
     const n = s.name.toLowerCase();
-    return n.startsWith(q) ? 0 : n.includes(q) ? 1 : s.description.toLowerCase().includes(q) ? 2 : -1;
+    return n.startsWith(q) ? 0 : n.includes(q) || idFrom(s.title ?? "").includes(q) ? 1 : s.description.toLowerCase().includes(q) ? 2 : -1;
   };
   return skills
     .filter((s) => !s.invalid && rank(s) >= 0)

@@ -1,7 +1,7 @@
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, onlyStarts } from "@pervidere/schema";
+import { FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, onlyStarts, TITLE_MAX } from "@pervidere/schema";
 import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 import { parseFlowFiles } from "./flowFileRules.ts";
 
@@ -149,6 +149,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
   if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7 && v.version !== 8 && v.version !== 9 && v.version !== 10) return typeof v.version === "number" && v.version > 10 ? "made by a newer version of the app" : "version: 1 to 10";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
+  if (v.title !== undefined && !line(v.title, TITLE_MAX, true)) return `title: one line, up to ${TITLE_MAX} characters`;
   if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
   if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
   if (v.layout !== "LR" && v.layout !== "TB") return "layout: LR or TB";
@@ -193,6 +194,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   return {
     version: v.version,
     name: v.name,
+    ...(typeof v.title === "string" && v.title.trim() && v.title.trim() !== v.name ? { title: v.title.trim() } : {}),
     ...(v.description ? { description: v.description as string } : {}),
     max: v.max,
     layout: v.layout,

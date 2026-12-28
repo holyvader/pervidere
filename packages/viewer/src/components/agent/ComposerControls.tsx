@@ -7,6 +7,8 @@ import { loadModels, nameOf, setEngineModel, useAssistants } from "../../lib/ass
 import { agentOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { DEFAULT_MAX, type LoopConfig, type LoopUntil, MAX_ITERATIONS, outsideText, saveScenario, savedScenarios, useLoop } from "../../lib/agentLoop.ts";
 import { checkTitle } from "../../lib/contractsTurn.ts";
+import { showPlace } from "../../lib/libraryPlace.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { useExplorer } from "../../store.ts";
 
@@ -99,9 +101,9 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
   const untilValue = loop ? (loop.until.kind === "script" ? `script:${loop.until.script}` : `agent:${loop.until.agent}`) : "";
   const untilOptions: SelectOption[] = [
     ...scriptNames.map((n) => ({ value: `script:${n}`, label: n, group: "Scripts" })),
-    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: `agent:${a.name}`, label: a.name, group: "Reviewers" })),
+    ...(lib?.agents ?? []).filter((a) => !a.invalid).map((a) => ({ value: `agent:${a.name}`, label: shownName(a), group: "Reviewers" })),
   ];
-  if (!untilOptions.some((o) => o.value === "agent:reviewer")) untilOptions.push({ value: "agent:reviewer", label: "reviewer", group: "Reviewers" });
+  if (!untilOptions.some((o) => o.value === "agent:reviewer")) untilOptions.push({ value: "agent:reviewer", label: "Reviewer", group: "Reviewers" });
   if (loop && !untilOptions.some((o) => o.value === untilValue)) untilOptions.push({ value: untilValue, label: untilValue.replace(/^\w+:/, "") });
   const scenarioValue = !loop ? "" : (scenarios.find((sc) => sc.max === loop.max && JSON.stringify(sc.until) === JSON.stringify(loop.until))?.name ?? (loop.until.kind === "script" ? "script" : "review"));
   return (
@@ -126,7 +128,7 @@ export function LoopOptions({ disabled }: { disabled: boolean }) {
           checked={!!loop}
           onCheckedChange={(on) => arm(on ? (defaultScript ? { until: { kind: "script", script: defaultScript }, max: DEFAULT_MAX } : { until: { kind: "review", agent: "reviewer" }, max: DEFAULT_MAX }) : undefined)}
         />
-        <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), useAgent.getState().showLibrary(true, "loops"))}>
+        <Button size="2xs" variant="ghost" color="fg.muted" alignSelf="flex-start" onClick={() => (setOpen(false), showPlace("flow"))}>
           <IconRepeat size={11} /> Edit flows…
         </Button>
         {loop && (

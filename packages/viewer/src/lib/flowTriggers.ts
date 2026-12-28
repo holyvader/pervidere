@@ -10,6 +10,7 @@ import { nextRun, scheduleWords, timeWords } from "./flowSchedule.ts";
 import { type LoopEntry, useLoopFiles } from "./loopFiles.ts";
 import { graphKey } from "./loopEditor.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { shownName } from "./shownName.ts";
 import { convOf, useThreads } from "./threads.ts";
 
 /*
@@ -248,17 +249,17 @@ async function drain() {
       const scope = l.scope ?? "project";
       if ((await flowDigest(l.graph)) !== useFlowTriggers.getState().on[id]) {
         turnFlowOff(at, scope, l.name);
-        useExplorer.getState().notify(`The flow ${l.name} changed since you turned it on, so it didn't run. Look at it and turn it on again.`);
+        useExplorer.getState().notify(`The flow ${shownName(l.graph)} changed since you turned it on, so it didn't run. Look at it and turn it on again.`);
         continue;
       }
       const event = await toldNow(at, id, first, l.graph);
       if (!event || root !== at) continue;
-      useExplorer.getState().notify(`${event.title}: the flow ${l.name} started`);
+      useExplorer.getState().notify(`${event.title}: the flow ${shownName(l.graph)} started`);
       // turned on before there was a choice: in the project's folder, as it was then
       await startRun(at, l.graph, scope, useFlowRuns.getState().place[id] ?? "project", event);
       if (strikesOf(runsOf(at), l.name, scope, useFlowTriggers.getState().times[id]?.on ?? 0) >= STRIKES) {
         turnFlowOff(at, scope, l.name);
-        useExplorer.getState().notify(`The flow ${l.name} failed ${STRIKES} times in a row, so it's off now. Its runs are in Flows.`);
+        useExplorer.getState().notify(`The flow ${shownName(l.graph)} failed ${STRIKES} times in a row, so it's off now. Its runs are in Flows.`);
       }
     }
   } finally {

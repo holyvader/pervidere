@@ -11,6 +11,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -101,16 +102,10 @@ const panel = () => page.getByRole("complementary", { name: "Claude" });
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 async function openPanel() {
   if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
-  await box().or(panel().getByRole("region", { name: "Agents and skills" })).first().waitFor({ timeout: 10000 });
+  await box().waitFor({ timeout: 10000 });
 }
-async function loopsTab() {
-  await openPanel();
-  const lib = panel().getByRole("region", { name: "Agents and skills" });
-  if (!(await lib.isVisible().catch(() => false))) await panel().getByRole("button", { name: "Agents & skills" }).click();
-  await lib.getByRole("radio", { name: "Skills" }).click();
-  await lib.getByRole("radio", { name: "Flows" }).click();
-  await panel().getByRole("list", { name: "Flows" }).waitFor();
-}
+const place = placeOf(page);
+const loopsTab = () => place.open("Flows");
 async function idle(timeout = 60000) {
   await panel().getByRole("button", { name: "Send (Enter)" }).waitFor({ timeout });
   await page.waitForTimeout(200);
@@ -123,7 +118,7 @@ async function type(text: string) {
 /** Starts a saved loop from its Library row with a task; the conversation's length before it. */
 async function start(name: string, task: string): Promise<number> {
   await loopsTab();
-  await panel().getByRole("button", { name: `Run ${name}` }).click();
+  await place.menu(name, "Run with a message…");
   await box().waitFor();
   const from = await L<number>("L.agent.getState().items.length");
   await type(task);
@@ -290,9 +285,9 @@ try {
 
   // F5 the editor draws and edits a group
   await loopsTab();
-  await panel().getByRole("button", { name: "New flow" }).click();
-  await panel().getByRole("textbox", { name: "Name" }).fill("drawn");
-  await panel().getByRole("button", { name: "Create" }).click();
+  await place.make("flow");
+  await place.main.getByRole("textbox", { name: "Name" }).fill("drawn");
+  await place.main.getByRole("button", { name: "Create" }).click();
   const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
   await dialog().waitFor({ timeout: 15000 });
   await dialog().getByRole("button", { name: /^Add a parallel group/ }).click();

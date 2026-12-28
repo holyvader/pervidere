@@ -9,6 +9,7 @@ import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { stepsOf } from "../../lib/loopGraph.ts";
 import { openMenu } from "../../lib/menuHost.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { plural } from "../../lib/text.ts";
 import { useExplorer } from "../../store.ts";
 import { flowCardEntries } from "../loops/flowDrawMenu.tsx";
@@ -71,11 +72,11 @@ export function FlowCard({ text }: { text: string }) {
   };
   const starts = startsWords(graph);
   return (
-    <Box role="group" aria-label={`Flow ${graph.name}`} borderWidth="1px" borderColor="border" rounded="l2" bg="bg.panel" px="3.5" py="3" tabIndex={0} data-menu="" data-flow-card={graph.name} onContextMenu={(e) => openMenu(e, () => flowCardEntries(flow, { label, go: open }, state === "new" ? save : undefined), graph.name)}>
+    <Box role="group" aria-label={`Flow ${shownName(graph)}`} borderWidth="1px" borderColor="border" rounded="l2" bg="bg.panel" px="3.5" py="3" tabIndex={0} data-menu="" data-flow-card={graph.name} onContextMenu={(e) => openMenu(e, () => flowCardEntries(flow, { label, go: open }, state === "new" ? save : undefined), shownName(graph))}>
       <Flex align="center" gap="2" color="accent.fg">
         <IconFlows size={16} />
-        <Text fontFamily="mono" fontWeight="medium" color="fg" truncate minW="0">
-          {graph.name}
+        <Text fontWeight="medium" color="fg" truncate minW="0" title={graph.name}>
+          {shownName(graph)}
         </Text>
         <Text flexShrink={0} px="1.5" rounded="l1" fontSize={textPx(11.5)} lineHeight={textPx(18)} bg={state === "saved" ? "diff.added.subtle" : "diff.changed.subtle"} color={state === "saved" ? "diff.added.fg" : "diff.changed.fg"} data-flow-state={state}>
           {WORD[state]}

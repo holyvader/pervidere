@@ -23,6 +23,13 @@ export interface StripActions {
   next: () => void;
   prev: () => void;
 }
+/** Folding on a line: `toggle` folds or unfolds what starts there. */
+export interface FoldActions {
+  folded: boolean;
+  toggle?: () => void;
+  foldAll: () => void;
+  unfoldAll: () => void;
+}
 interface Point {
   x: number;
   y: number;
@@ -36,9 +43,9 @@ export interface CodeUi {
   testFailure: (file: TestFile, result: TestResult) => MenuEntry[];
   /** A broken import rule under its import (contractMarks.ts). */
   contractBreak: (rule: LineView) => MenuEntry[];
-  /** The blame gutter's and the line numbers' menus (blameGutter.ts); their builders load on first use. */
+  /** The blame gutter's and the line numbers' menus (blameGutter.ts; the fold chevron's too, with `fold`); their builders load on first use. */
   blameBlock: (p: { file: string; line: number; commit: GitBlameCommit | undefined; at: Point }) => Promise<MenuEntry[]>;
-  lineNumber: (p: { file: string; line: number; writable: boolean; at: Point }) => Promise<MenuEntry[]>;
+  lineNumber: (p: { file: string; line: number; writable: boolean; at: Point; fold?: FoldActions }) => Promise<MenuEntry[]>;
   /** Paused in this file: the hovered expression's value card. */
   debugHover: (file: string, state: EditorState, pos: number) => { from: number; to: number; dom: Promise<HTMLElement | undefined> } | undefined;
 }

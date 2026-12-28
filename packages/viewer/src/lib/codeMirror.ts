@@ -1,4 +1,5 @@
 import { contractMarks } from "./contractMarks.ts";
+import { foldMarks } from "./foldMarks.ts";
 import { testGutter } from "./testGutter.ts";
 import { blameGutter, lineNumberContextMenu } from "./blameGutter.ts";
 import { coverageLens } from "./coverageGutter.ts";
@@ -10,7 +11,7 @@ import { lessCompletionSource } from "@codemirror/lang-less";
 import { sassCompletionSource } from "@codemirror/lang-sass";
 import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, type Completion, type CompletionContext, type CompletionResult, completionKeymap, completionStatus, snippet, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, codeFolding, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import { bracketMatching, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { breakpointGutter, breakpointTheme } from "./breakpointGutter.ts";
 import { type Diagnostic, forEachDiagnostic, linter, lintKeymap } from "@codemirror/lint";
 import { Chunk, getChunks, goToNextChunk, goToPreviousChunk, unifiedMergeView } from "@codemirror/merge";
@@ -224,10 +225,6 @@ const theme = EditorView.theme({
   ".cm-selectionMatch": { backgroundColor: ed("match", "var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized))") },
   "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent", outline: `1px solid ${ed("bracket", "var(--chakra-colors-border-emphasized)")}` },
   "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent", outline: "1px solid var(--chakra-colors-diff-removed-fg)" },
-  ".cm-foldGutter .cm-gutterElement": { padding: "0 4px", cursor: "pointer", color: ed("gutter", "var(--chakra-colors-fg-subtle)") },
-  ".cm-pvFold[data-open]": { opacity: "0", transition: "opacity var(--pv-dur-hover) var(--pv-ease)" },
-  ".cm-gutters:hover .cm-pvFold[data-open]": { opacity: "1" },
-  ".cm-foldPlaceholder": { backgroundColor: "var(--chakra-colors-bg-muted)", border: "none", color: "var(--chakra-colors-fg-muted)", padding: "0 4px", borderRadius: "3px", cursor: "pointer" },
   ".cm-tooltip": { border: "1px solid var(--chakra-colors-border)", backgroundColor: "var(--chakra-colors-panel-bg, var(--chakra-colors-bg))", borderRadius: "6px", boxShadow: "var(--chakra-shadows-popover, 0 6px 24px rgba(0,0,0,.25))", overflow: "hidden" },
   // (as specific as CodeMirror's own 10em, or that one wins)
   ".cm-tooltip.cm-tooltip-autocomplete > ul": { borderRadius: "6px", fontFamily: "var(--chakra-fonts-mono)", maxHeight: "24em", minWidth: "360px", maxWidth: "min(560px, 90vw)" },
@@ -1058,16 +1055,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     readOnly ? [] : testGutter(file),
     readOnly ? [] : contractMarks(file),
     diffGutter(hooks.changeBar),
-    foldGutter({
-      markerDOM: (open) => {
-        const el = document.createElement("span");
-        el.className = "cm-pvFold";
-        el.textContent = open ? "⌄" : "›";
-        if (open) el.dataset.open = "";
-        return el;
-      },
-    }),
-    codeFolding(),
+    foldMarks(file, readOnly),
     highlightActiveLineGutter(),
     highlightSpecialChars(),
     history(),

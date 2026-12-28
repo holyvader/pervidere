@@ -284,7 +284,7 @@ await expectMenu("dock: its edge", page.locator(".pv-dock__sash"), ["Reset the P
 await expectMenu("dock: between the panels", page.locator(".pv-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
 await page.evaluate(() => (window as any).__pv.getState().setPanel("preview", false));
 
-// IDE-57 / IDE-58: Show details brings the Details in front of the assistant's tab; Show file code opens the Code view, no dialog
+// IDE-58 / IDE-59: Show details brings the Details in front of the assistant's tab; Show file code opens the Code view, no dialog
 const pickIn = async (id: string, item: RegExp) => {
   await page.locator(`.pv-filetree [data-id="${id}"]`).first().click({ button: "right" });
   await menu.getByRole("menuitem", { name: item }).first().click();
@@ -304,15 +304,15 @@ await claudeTab.click();
 check((await detailsTab.getAttribute("aria-selected")) === "false", "the assistant's tab is in front");
 await pickIn(target, /^Show details/);
 await page.waitForTimeout(400);
-check((await detailsTab.getAttribute("aria-selected")) === "true", "IDE-57 Show details brings the Details tab in front");
+check((await detailsTab.getAttribute("aria-selected")) === "true", "IDE-58 Show details brings the Details tab in front");
 await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(false));
 await pickIn(target, /^Show details/);
 await page.waitForTimeout(400);
-check(await detailsTab.isVisible(), "IDE-57 Show details opens the folded sidebar");
+check(await detailsTab.isVisible(), "IDE-58 Show details opens the folded sidebar");
 await pickIn(target, /^Show file code/);
 await page.waitForTimeout(600);
 const after = await page.evaluate(() => ({ view: (window as any).__pv.getState().viewMode, file: (window as any).__pvCode.useCodeEditor.getState().active, dialogs: document.querySelectorAll("[role=dialog]").length }));
-check(after.view === "code" && after.file === target && after.dialogs === 0, `IDE-58 Show file code opens the file in the Code view (${JSON.stringify(after)})`);
+check(after.view === "code" && after.file === target && after.dialogs === 0, `IDE-59 Show file code opens the file in the Code view (${JSON.stringify(after)})`);
 // R4: the sidebar's tabs
 await expectMenu("sidebar: Details · Claude tabs", page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
 

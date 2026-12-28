@@ -772,6 +772,8 @@ export const AGENT_MODES: readonly AgentMode[] = ["ask", "plan", "default", "edi
 /** A subagent Claude Code can run: a built-in of the app, or a `.claude/agents/<name>.md` file (project or user). */
 export interface AgentDef {
   name: string;
+  /** What the user calls it, in any words; absent: its `name`, which stays what the assistants and flows know it by. */
+  title?: string;
   description: string;
   source: "builtin" | "project" | "user";
   model?: string;
@@ -796,6 +798,8 @@ export interface AgentDef {
 /** A skill (`.claude/skills/<name>/SKILL.md`, project or user). */
 export interface SkillDef {
   name: string;
+  /** What the user calls it, in any words; absent: its `name`, which stays what the assistants and flows know it by. */
+  title?: string;
   description: string;
   /** `builtin`: the app's own (it has no file). */
   source: "builtin" | "project" | "user";
@@ -863,6 +867,8 @@ export interface LoopGraph {
   version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   /** = the file name. */
   name: string;
+  /** What the user calls it, in any words; absent: its `name`, which stays what it is saved and found by. */
+  title?: string;
   description?: string;
   /** 1–10: how many times one step may run. */
   max: number;
@@ -889,6 +895,9 @@ export interface LoopList {
   loops: ({ name: string; scope?: LibraryScope; steps: number; graph: LoopGraph } | { name: string; scope?: LibraryScope; invalid: string })[];
   truncated?: boolean;
 }
+
+/** The longest `title` of an agent, a skill or a flow. */
+export const TITLE_MAX = 80;
 
 /** What a new skill can start from. */
 export interface SkillTemplate {

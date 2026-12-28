@@ -10,6 +10,13 @@ import { setInTable, type TomlValue } from "./mcp/toml.ts";
  * touches the keys the form has and is read back before it's written; everything else stays as it was.
  */
 
+/** What the user calls it: a comment over everything else (Codex refuses a file with a key it doesn't know). */
+const TITLE = /^((?:[ \t]*(?:#.*)?\r?\n)*?)# Display name: (.*?)[ \t]*(?:\r?\n|$)/;
+const withTitle = (toml: string, title: string) => {
+  const bare = toml.replace(TITLE, "$1");
+  return title ? `# Display name: ${title}${toml.includes("\r\n") ? "\r\n" : "\n"}${bare}` : bare;
+};
+
 const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 /** An agent file read. `locked`: what the form can't edit; `broken`: why it can't be read at all. */
@@ -24,6 +31,7 @@ export function codexRole(toml: string, fallbackName: string, source: AgentDef["
   }
   const access = text(raw.sandbox_mode);
   const effort = text(raw.model_reasoning_effort);
+  const title = TITLE.exec(toml)?.[2]?.trim();
   const own = splitSkills(text(raw.developer_instructions) ?? "");
   const locked = [
     ...(/[\r\n]/.test(text(raw.description) ?? "") ? ["description"] : []),
@@ -32,6 +40,7 @@ export function codexRole(toml: string, fallbackName: string, source: AgentDef["
   ];
   return {
     name: text(raw.name) || fallbackName,
+    ...(title && title !== (text(raw.name) || fallbackName) ? { title } : {}),
     description: text(raw.description) ?? "",
     ...at,
     ...(text(raw.model) ? { model: text(raw.model) } : {}),
@@ -45,6 +54,8 @@ export function codexRole(toml: string, fallbackName: string, source: AgentDef["
 
 export interface CodexRoleForm {
   name?: string;
+  /** "": none; absent: as it is. */
+  title?: string;
   description: string;
   prompt: string;
   model?: string;
@@ -52,8 +63,11 @@ export interface CodexRoleForm {
   skills?: readonly string[];
 }
 
-/** The file with the form's values (`old`: as it is now); throws when it can't be changed safely. */
-export function writeCodexRole(old: string, form: CodexRoleForm): string {
+/** The file with the form's values (`file`: as it is now); throws when it can't be changed safely. */
+export function writeCodexRole(file: string, form: CodexRoleForm): string {
+  const title = TITLE.exec(file)?.[2]?.trim() ?? "";
+  // set aside, so what is added goes under it
+  const old = withTitle(file, "");
   const was = codexRole(old, "", "project");
   if (was.broken) throw new Error(was.invalid);
   const locked = new Set(was.locked);
@@ -81,5 +95,5 @@ export function writeCodexRole(old: string, form: CodexRoleForm): string {
     /* compared below */
   }
   if (!isRecord(got) || !equal(got, want)) throw new Error("The file is written in a way Pervidere can't change safely: change it there");
-  return next;
+  return withTitle(next, form.title ?? title);
 }

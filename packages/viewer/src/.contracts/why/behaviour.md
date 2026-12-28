@@ -28,8 +28,14 @@ Bart (2026-12-28): with node_modules missing he ran a line's test and saw no err
 ## IDE-53 a file open in Code shows the contract lines about it and whether they hold: those its tests prove, those its imports break or a check names, and its folder's rules; an import that breaks a rule is said on its line
 Bart (2026-12-28) picked it from three ways to make contracts more useful: the rules were only in their own view, away from where people work. The folder's other lines, how a service behaves, aren't listed for a file nothing links to them: in a big folder that would be every line for every file
 
-## IDE-57 Show details brings the Details in front wherever they are: a folded sidebar opens, and another tab over them, an assistant's too, gives way
+## IDE-56 agents, skills and flows are shown by a name in any words; the ID, their file's name, is made from it for a new one until you write your own, and stays once saved
+Bart (2026-12-28): friendly names with spaces, the name they had stays as the ID, and a new one's ID is filled in from the name and can be changed. The ID stays once saved because flows, settings and the assistants' own tools find them by it
+
+## IDE-57 Agents & flows lists every agent, skill and flow apart from the chat: each says whether it's the project's, yours or built in, one search finds all three, and what you typed in one stays while you look at another
+Bart (2026-12-28): they should be independent of the Claude tab. He picked one place in the left bar from three. People will have a lot of them, so the list must stay easy to look through, with a badge for user or project. The chat keeps only its agent picker and / for skills
+
+## IDE-58 Show details brings the Details in front wherever they are: a folded sidebar opens, and another tab over them, an assistant's too, gives way
 Bart (2026-12-28): with the assistant's tab in front the menu item did nothing. Only what asks for the details does this; a click that picks an element leaves the conversation in front
 
-## IDE-58 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
+## IDE-59 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
 Bart (2026-12-28): he doesn't want duplicated views. The items stay in the menu as a shortcut; All changes stays as it is

@@ -6,6 +6,7 @@ import { closeCompareDialog, type Comparison, useCompareDialog } from "./compare
 import { REVIEW_MR_COMMENTS, reviewMr } from "./reviewMrFlow.ts";
 import { arrangeLoop } from "./loopGraph.ts";
 import { type LineComment, parseSuggestions } from "./review.ts";
+import { shownName } from "./shownName.ts";
 import { convOf, createThread } from "./threads.ts";
 
 /*
@@ -88,7 +89,7 @@ export const reviewMrFlow = (): LoopGraph => arrangeLoop(reviewMr("Review MR"));
 export async function runFlowOn(c: Comparison, graph: LoopGraph, threads: readonly ReviewThread[], by = currentEngine()): Promise<boolean> {
   const s = c.snapshot;
   if (!s) return false;
-  const t = await createThread(`${graph.name}: ${titleOf(c)}`, false);
+  const t = await createThread(`${shownName(graph)}: ${titleOf(c)}`, false);
   if (by) pickAssistant(by);
   remember(t.rootDir, t.id);
   if (!(await armLoop(s.rootDir, graph))) return false;

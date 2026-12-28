@@ -134,9 +134,9 @@ export function syncShown() {
   useThreads.setState({ shown: want });
   if (!want) return;
   const kept = useThreads.getState().byProject[want.root]?.conv[want.thread];
-  if (kept) useAgent.setState({ ...kept, skillsOff: skillsOffFor(want.root), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
+  if (kept) useAgent.setState({ ...kept, skillsOff: skillsOffFor(want.root), historyOpen: false, viewing: undefined } as never);
   else {
-    useAgent.setState({ ...blank(want.root, want.thread), historyOpen: false, libraryOpen: false, viewing: undefined } as never);
+    useAgent.setState({ ...blank(want.root, want.thread), historyOpen: false, viewing: undefined } as never);
     void useAgent.getState().loadHistory(want.root, want.thread);
   }
   applyAiToComposer(want.root);

@@ -1,6 +1,6 @@
 
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconLibrary, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
@@ -22,7 +22,6 @@ import { ViewBody } from "../containers/viewHost.tsx";
 import { useFold } from "../containers/viewHostContext.ts";
 import { SidebarTabs } from "../SidebarTabs.tsx";
 import { AgentPicker, Announcer, AssistantPicker, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
-import { Library } from "./Library.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
 import { openLite, useLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
@@ -113,9 +112,8 @@ function AgentBody() {
   const empty = useAgent((s) => !s.items.length);
   const snapshot = useExplorer((s) => s.snapshot);
   const historyOpen = useAgent((s) => s.historyOpen);
-  const libraryOpen = useAgent((s) => s.libraryOpen);
   const pastCount = useAgent((s) => s.past.length);
-  const { reset, checkStatus, showHistory, showLibrary } = useAgent.getState();
+  const { reset, checkStatus, showHistory } = useAgent.getState();
   const fold = useFold();
   const tool = toolStatus(status, engine);
   const ai = nameOf(engine);
@@ -144,7 +142,6 @@ function AgentBody() {
       </Flex>
     );
   else if (historyOpen) body = <History />;
-  else if (libraryOpen) body = <Library />;
   else
     body = (
       <>
@@ -165,7 +162,6 @@ function AgentBody() {
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
           Lite
         </Button>
-        <ActionIconButton label="Agents & skills" icon={<IconLibrary />} size="2xs" color="fg.subtle" aria-pressed={libraryOpen} disabled={!snapshot} onClick={() => showLibrary(!libraryOpen)} />
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
           icon={historyOpen ? <IconBack /> : <IconHistory />}
@@ -184,7 +180,6 @@ function AgentBody() {
           onClick={() => {
             reset();
             showHistory(false);
-            showLibrary(false);
           }}
         />
         <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />

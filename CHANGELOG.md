@@ -11,13 +11,23 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.92
+## 0.8.94
 - Better: Show code and Show file code open the file in the Code view (#230)
   The separate code window is gone, so a file's code is in one place. A line number, a card's code button and a diff's Open in Code go there too.
   All changes and the diff of an element stay in their own windows.
 - Fixed: Show details always shows the details (#230)
   It opens the folded sidebar, and brings the Details in front of the assistant's tab. An element already picked no longer gets unpicked by it.
 - Better: The view switch shows {} for Code and </> for the Render tree (#230)
+
+## 0.8.93
+- New: Agents & flows, one place in the left bar for agents, skills and flows (#229)
+  One search looks through the names, IDs and descriptions of all three. Pin what you use most; the rest is A to Z.
+  Every row says Project, User or Built-in, and you can list only one of them.
+  Agents and skills open on a page of their own. The chat keeps the agent picker, and / for skills.
+- New: Agents, skills and flows have a name in your own words (#229)
+  Write any name, with spaces: the ID is filled in from it, and you can change it before you save.
+  What you have now keeps its name as the ID, and you can give it a friendlier name with Edit.
+  Every row says Project, User or Built-in, in the flows list too.
 
 ## 0.8.90
 - New: Ask any of your assistants from every menu (#228)

@@ -1,8 +1,9 @@
-import { type FlowFiles, flowFilesProblem, type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen } from "@pervidere/schema";
+import { type FlowFiles, flowFilesProblem, type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, TITLE_MAX } from "@pervidere/schema";
 import { ACTION_KINDS, ACTIONS } from "./flowActionWords.ts";
 import { EVENT_KINDS, EVENTS } from "./flowEvents.ts";
 import { filesLine, isAboutRules, isFileKind } from "./flowFiles.ts";
 import { SCHEDULE_HOURS, scheduleWords } from "./flowSchedule.ts";
+import { shownName } from "./shownName.ts";
 import { arrangeLoop, branchesOf, branchPos, CARD, CELL, EDGES_MAX, groupOf, groupSize, ID_RE, INSTRUCTIONS_MAX, LABEL_MAX, LOOP_MAX, LOOP_NAME_RE, loopVersion, NODES_MAX, whenWords } from "./loopGraph.ts";
 
 /*
@@ -157,9 +158,12 @@ export function drawnFlow(text: string, { base, name }: { base?: LoopGraph; name
   }
   const start = typeof v.start === "string" && ids.has(v.start) && !branch(v.start) ? v.start : (nodes.find((n) => n.kind === "event")?.id ?? nodes[0]!.id);
   const description = "description" in v ? oneLine(v.description, 200) : (base?.description ?? "");
+  // the editor's open flow keeps the name the user gave it
+  const title = name === undefined && "title" in v ? oneLine(v.title, TITLE_MAX) : base?.title;
   const graph: LoopGraph = {
     version: 1,
     name: called,
+    ...(title && title !== called ? { title } : {}),
     ...(description ? { description } : {}),
     max: whole(v.max, 1, LOOP_MAX) ? v.max : (base?.max ?? 5),
     layout: base?.layout ?? "LR",
@@ -276,6 +280,7 @@ export function flowChanges(a: LoopGraph, b: LoopGraph): FlowChange[] {
   const gone = a.edges.filter((e) => shown(e) && !b.edges.some((x) => same(x, e))).map((e) => `Gone: ${link(a, e)}`);
   if (now.length + limits.length + gone.length) out.push({ kind: "changed", title: "Connections", text: [...now, ...limits, ...gone] });
   const own: string[] = [];
+  if (shownName(a) !== shownName(b)) own.push(`Name: ${shownName(a)} → ${shownName(b)}`);
   if (a.start !== b.start && both(a.start) && both(b.start)) own.push(`Starts at ${label(b, b.start)}`);
   if ((a.description ?? "") !== (b.description ?? "")) own.push("Another description");
   if (a.max !== b.max) own.push(`Rounds per step: ${a.max} → ${b.max}`);

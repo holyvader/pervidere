@@ -109,7 +109,7 @@ const pick = async (id: string, value: string) => {
   await new Promise((r) => setTimeout(r, 5)); // (after the menu closed)
 };
 
-describe("IDE-57 Show details brings the Details in front", () => {
+describe("IDE-58 Show details brings the Details in front", () => {
   const button = "src/Button.tsx#Button";
   afterEach(() => {
     setSplit(false);
@@ -119,19 +119,19 @@ describe("IDE-57 Show details brings the Details in front", () => {
   });
   const shown = () => [isViewShown("details"), useExplorer.getState().selectedId ?? useExplorer.getState().inspectedId];
 
-  test("IDE-57 the assistant's tab is in front: it gives way", async () => {
+  test("IDE-58 the assistant's tab is in front: it gives way", async () => {
     useAgent.setState({ open: true });
     expect(isViewShown("details")).toBe(false);
     await pick(button, "details");
     expect(shown()).toEqual([true, button]);
   });
-  test("IDE-57 the sidebar is folded, the assistant's tab the one in it", async () => {
+  test("IDE-58 the sidebar is folded, the assistant's tab the one in it", async () => {
     useAgent.setState({ open: true });
     useExplorer.getState().setDetailsOpen(false);
     await pick(button, "details");
     expect(shown()).toEqual([true, button]);
   });
-  test("IDE-57 the Details moved to the bottom panel: it opens there, the assistant stays", async () => {
+  test("IDE-58 the Details moved to the bottom panel: it opens there, the assistant stays", async () => {
     moveViewTo("details", "bottom");
     usePanel.setState({ open: false });
     useAgent.setState({ open: true });
@@ -139,7 +139,7 @@ describe("IDE-57 Show details brings the Details in front", () => {
     expect(shown()).toEqual([true, button]);
     expect(useAgent.getState().open).toBe(true);
   });
-  test("IDE-57 the sidebar split between two others: the Details take the bottom half", async () => {
+  test("IDE-58 the sidebar split between two others: the Details take the bottom half", async () => {
     moveViewTo("search", "right");
     setSplit(true);
     showInHalf(0, "claude");
@@ -151,7 +151,7 @@ describe("IDE-57 Show details brings the Details in front", () => {
   });
 });
 
-describe("IDE-58 code opens in the Code view, not in a dialog", () => {
+describe("IDE-59 code opens in the Code view, not in a dialog", () => {
   const at = () => {
     const { active, caret } = useCodeEditor.getState();
     return [useExplorer.getState().viewMode, active, active && caret[active]?.line, useExplorer.getState().codeView];
@@ -160,7 +160,7 @@ describe("IDE-58 code opens in the Code view, not in a dialog", () => {
     useCodeEditor.setState({ tabs: [], active: undefined, other: undefined });
     useExplorer.getState().setFileView("tree");
   });
-  test("IDE-58 Show code and Show file code land where Show in > Code does, with the Diagram worked in or not", async () => {
+  test("IDE-59 Show code and Show file code land where Show in > Code does, with the Diagram worked in or not", async () => {
     for (const area of ["diagram", "editor"] as const) {
       useExplorer.getState().setFileView("tree");
       useExplorer.getState().setArea(area);
@@ -177,13 +177,13 @@ describe("IDE-58 code opens in the Code view, not in a dialog", () => {
       expect(at()).toEqual(["code", "src/Button.tsx", 3, undefined]);
     }
   });
-  test("IDE-58 a relation's line opens in the Code view too", async () => {
+  test("IDE-59 a relation's line opens in the Code view too", async () => {
     const line = find(edgeMenuEntries(snap().edges[0]!), "line");
     if (line?.type === "item") line.onSelect?.();
     await new Promise((r) => setTimeout(r, 5));
     expect(at()).toEqual(["code", "src/App.tsx", 7, undefined]);
   });
-  test("IDE-58 what a diff removed has no file to open: its diff shows; from a diff, an unchanged element opens in Code", () => {
+  test("IDE-59 what a diff removed has no file to open: its diff shows; from a diff, an unchanged element opens in Code", () => {
     const s = snap();
     s.diff = { session: { at: "t" }, nodes: { "src/App.tsx#App": "removed" }, before: {}, removed: {}, edges: { added: [], removed: [] } } as unknown as Snapshot["diff"];
     useExplorer.setState({ snapshot: s });

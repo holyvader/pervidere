@@ -8,6 +8,7 @@ import { PUBLISHES, publishesWork } from "../../lib/flowFiles.ts";
 import { PLACES, startsWords } from "../../lib/flowRunView.ts";
 import { timeWords } from "../../lib/flowSchedule.ts";
 import { nextOf, turnFlowOn } from "../../lib/flowTriggers.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { useMenuHost } from "../../lib/menuHost.ts";
 import { copyText } from "../menus/menuParts.ts";
 import "./flows.css";
@@ -56,11 +57,11 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
       open
       onOpenChange={(o) => !o && close()}
       size="md"
-      title={on ? `Let ${graph.name} run by itself?` : `Run ${graph.name}`}
+      title={on ? `Let ${shownName(graph)} run by itself?` : `Run ${shownName(graph)}`}
       description={on ? "On this computer, while Pervidere runs with this project open." : "In the Flows view, apart from the chat."}
       onContextMenu={(e) => {
         e.preventDefault();
-        useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: [{ type: "item", value: "copy", label: "Copy the flow's name", onSelect: () => copyText(graph.name, "the name") }], container: (e.target as HTMLElement).closest<HTMLElement>("[role=dialog]") });
+        useMenuHost.setState({ at: { x: e.clientX, y: e.clientY }, entries: [{ type: "item", value: "copy", label: "Copy the flow's name", onSelect: () => copyText(shownName(graph), "the name") }], container: (e.target as HTMLElement).closest<HTMLElement>("[role=dialog]") });
       }}
       footer={
         <Flex gap="2" align="center" w="full" justify="flex-end">

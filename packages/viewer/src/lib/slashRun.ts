@@ -1,5 +1,6 @@
 import { useExplorer } from "../store.ts";
 import { aiName, MODEL_CHOICES, useAgent } from "./agent.ts";
+import { showPlace } from "./libraryPlace.ts";
 import type { SlashCommand } from "./slashCommands.ts";
 
 /**
@@ -32,7 +33,7 @@ export function runAppCommand({ command, args }: { command: SlashCommand; args: 
       break;
     case "skills":
     case "agents":
-      a.showLibrary(true, command.name);
+      showPlace(command.name === "skills" ? "skill" : "agent");
       break;
     case "mcp":
       x.setSettingsOpen(true, "MCP servers");

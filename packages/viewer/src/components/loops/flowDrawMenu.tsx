@@ -3,6 +3,7 @@ import { IconCopy, IconEdit } from "@pervidere/design-system/icons";
 import type { FlowChange, FlowNote } from "../../lib/flowDraft.ts";
 import { type DrawnFlow } from "../../lib/flowDraft.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { copyText, groups, I } from "../menus/menuParts.ts";
 
 /* The right-click menus of what an assistant drew (CLAUDE.md: every surface has one): its changes, its notes, its card in the chat. */
@@ -36,7 +37,7 @@ export function flowCardEntries(flow: DrawnFlow, open: { label: string; go: () =
       ...(save ? [{ type: "item" as const, value: "save", label: "Save flow", onSelect: save }] : []),
     ],
     [
-      { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(flow.graph.name, "the name") },
+      { type: "item", value: "copy-name", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(shownName(flow.graph), "the name") },
       { type: "item", value: "copy-json", label: "Copy as JSON", onSelect: () => copyText(JSON.stringify(flow.graph, null, 2), "the flow") },
     ],
   );

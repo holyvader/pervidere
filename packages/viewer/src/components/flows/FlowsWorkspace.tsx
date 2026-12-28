@@ -6,11 +6,14 @@ import { engineOf, ensureHistory, useAgent } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
-import { finishRun, type FlowRun, LIMIT_DEFAULT, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
+import { finishRun, type FlowRun, LIMIT_DEFAULT, runName, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
 import { type RunStep, runSteps, STATE_WORDS } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import { useFlowTriggers } from "../../lib/flowTriggers.ts";
+import { useAssistants } from "../../lib/assistants.ts";
+import { pageKey, usePlace } from "../../lib/libraryPlace.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { convOf, openWorkspace } from "../../lib/threads.ts";
@@ -24,24 +27,29 @@ import { PermissionCard } from "../agent/AgentPanel.tsx";
 import { ParallelBlock } from "../agent/ParallelBlock.tsx";
 import { copyText } from "../menus/menuParts.ts";
 import { editFlow, runEntries } from "./flowsMenu.tsx";
+import { EntryPage } from "./EntryPage.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
 
 /**
- * The Flows view: one run, its steps as they go on, and what it asks you, answered here with a press.
+ * The middle of Agents & flows: the agent or skill opened from the list (EntryPage), else one run, its steps as they go on, and what it asks you, answered here with a press.
  * Nothing in it needs the chat; "Ask Claude about it" goes there when you want to talk.
  */
 export function FlowsWorkspace() {
   const { root, runs } = useRuns();
   const picked = useFlowRuns((s) => s.shown);
+  const aiOn = useAssistants((s) => s.on.length > 0);
+  // with every assistant off only the flows are left
+  const page = usePlace((s) => (aiOn || s.page?.kind === "flow" ? s.page : undefined));
   const r = runs.find((x) => x.id === picked) ?? runs[0];
   useEffect(() => {
     if (root && r) void ensureHistory(root, r.id);
   }, [root, r?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (root && page) return <EntryPage key={pageKey(page)} root={root} page={page} />;
   if (!root || !r)
     return (
       <div className="pv-fl pv-fl--empty">
-        <EmptyState title="No runs yet" description="Run a flow from the list, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here." />
+        <EmptyState title="Nothing open" description={`${aiOn ? "Open an agent or a skill from the list to read or change it. " : ""}Run a flow, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here.`} />
       </div>
     );
   return <Run key={r.id} root={root} r={r} />;
@@ -51,9 +59,14 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
   const now = useNow(10_000);
   const c = convOf(root, r.id);
   const ai = nameOf(engineOf(c ?? {}));
-  const loop = useLoopFiles((s) => s.loops?.find((x) => x.name === r.flow && (x.scope ?? "project") === r.scope));
+  const loops = useLoopFiles((s) => s.loops);
+  const loop = loops?.find((x) => x.name === r.flow && (x.scope ?? "project") === r.scope);
   const graph = loop && "graph" in loop ? loop.graph : undefined;
-  const queued = useFlowTriggers((s) => s.waiting).filter((k) => k.startsWith(`${root}\n`)).map((k) => k.slice(k.lastIndexOf(":") + 1));
+  const queued = useFlowTriggers((s) => s.waiting).filter((k) => k.startsWith(`${root}\n`)).map((k) => {
+    const id = k.slice(k.lastIndexOf("\n") + 1);
+    const l = loops?.find((x) => `${x.scope ?? "project"}:${x.name}` === id);
+    return l && "graph" in l ? shownName(l.graph) : id.slice(id.indexOf(":") + 1);
+  });
   const live = r.state === "running";
   const items = c?.items;
   const { steps, before, after } = runSteps(items ?? [], live);
@@ -68,10 +81,10 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
   const link = r.where === "project";
   const undecided = !live && r.changes === "waiting";
   return (
-    <div className="pv-fl" onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph, () => setDiscarding(true)), r.flow)}>
+    <div className="pv-fl" onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph, () => setDiscarding(true)), runName(r))}>
       <header className="pv-fl__head">
         <div className="pv-fl__title" tabIndex={0} data-menu="">
-          <h1>Run of {r.flow}</h1>
+          <h1>Run of {runName(r)}</h1>
           <p>
             <span data-state={r.state} className="pv-fl__state">
               {STATE_WORDS[r.state]}
@@ -179,7 +192,7 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
             <section>
               <h2>Waiting after this run</h2>
               {queued.map((q) => (
-                <p key={q} className="pv-fl__name">
+                <p key={q}>
                   {q}
                 </p>
               ))}
@@ -188,7 +201,7 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
           )}
         </aside>
       </div>
-      <DiscardConfirm open={discarding} title={`Discard what ${r.flow} changed?`} body="Its copy of the project goes, with its branch. This can't be undone." onCancel={() => setDiscarding(false)} onConfirm={() => (setDiscarding(false), act("discard"))} />
+      <DiscardConfirm open={discarding} title={`Discard what ${runName(r)} changed?`} body="Its copy of the project goes, with its branch. This can't be undone." onCancel={() => setDiscarding(false)} onConfirm={() => (setDiscarding(false), act("discard"))} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { useContracts } from "../../lib/contracts.ts";
 import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { type FlowChange, flowChanges } from "../../lib/flowDraft.ts";
 import { useScripts } from "../../lib/scripts.ts";
+import { shownName } from "../../lib/shownName.ts";
 import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
@@ -75,7 +76,7 @@ export function LoopEditorDialog() {
     const first = new Map<string, string>();
     for (const p of problems) if (p.level === "error" && p.node && !first.has(p.node)) first.set(p.node, p.message);
     const missing = new Set(problems.filter((p) => p.node && /^(Missing role|Script ")/.test(p.message)).map((p) => p.node!));
-    return { problems: first, missing, models: Object.fromEntries(agents.flatMap((a) => (a.model ? [[a.name, a.model]] : []))) };
+    return { problems: first, missing, models: Object.fromEntries(agents.flatMap((a) => (a.model ? [[a.name, a.model]] : []))), roles: Object.fromEntries(agents.map((a) => [a.name, shownName(a)])) };
   }, [problems, agents]);
   if (!root || !graph) return null;
   const ed = useLoopEditor.getState();
@@ -105,7 +106,7 @@ export function LoopEditorDialog() {
       height="calc(100dvh - 80px)"
       title={
         <>
-          Flow: {graph.name}
+          Flow: {shownName(graph)}
           {unsaved && (
             <Text as="span" color="fg.muted" fontWeight="normal">
               {" "}
@@ -228,7 +229,7 @@ export function LoopEditorDialog() {
                   {stepsOf(graph)}
                 </Text>
               </PanelBar>
-              <StepList graph={graph} problems={info.problems} changes={changes} />
+              <StepList graph={graph} problems={info.problems} roles={info.roles} changes={changes} />
               <Box flex="1" minH="0" overflowY="auto" borderTopWidth="1px" borderColor="border.muted">
                 {!graph.nodes.some((n) => n.id === selected) && <DrawnInfo draft={draft} changes={changes} />}
                 <StepInspector graph={graph} problems={problems} />

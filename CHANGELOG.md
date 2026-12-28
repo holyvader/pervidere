@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.86
+- Fixed: Comments no longer show in the Markdown preview (#226)
+  Markers such as `<!-- BEGIN:nextjs-agent-rules -->` are hidden, also when a comment has several lines.
+  Comments inside code still show, and so does one that isn't closed yet.
+
 ## 0.8.85
 - Fixed: Buttons and answer fields take their colours from the theme (#225)
   Cancel, Remove and other outlined buttons have a visible edge in every theme.

@@ -13,6 +13,28 @@ describe("the Markdown preview", () => {
     expect(slug("Ünïcode & Co. 2")).toBe("ünïcode--co-2");
   });
 
+  test("IDE-54 comments are left out, other raw HTML stays text", () => {
+    const rules = "<!-- BEGIN:nextjs-agent-rules -->\n# Rules\n\nRead the docs.\n<!-- END:nextjs-agent-rules -->\n";
+    expect(renderMarkdown(rules)).toBe('<h1 id="rules">Rules</h1>\n<p>Read the docs.</p>\n');
+    expect(renderMarkdown("<!-- a\n\n# b\n\nc -->\n\nd")).toBe("<p>d</p>\n");
+    expect(renderMarkdown("one <!-- two\nthree --> four")).toBe("<p>one  four</p>\n");
+    expect(renderMarkdown("<!-- a --> **b** <!-- c -->\n# d")).toContain("<strong>b</strong>");
+    expect(renderMarkdown("<!-- a --> <!-- b -->")).toBe("");
+    expect(renderMarkdown("- one\n  <!-- a\n\n  b -->\n- two")).not.toContain("--");
+    expect(renderMarkdown("> <!-- a\n> b -->\n> c")).toBe("<blockquote>\n<p>c</p>\n</blockquote>\n");
+    expect(renderMarkdown("## Setup <!-- omit in toc -->")).toContain('<h2 id="setup">');
+    // never a way in for HTML
+    expect(renderMarkdown("<!-- a --><script>alert(1)</script>")).toBe("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n");
+    expect(renderMarkdown("<!--><img src=x onerror=alert(1)>-->")).not.toContain("<img");
+  });
+
+  test("a comment in code, escaped or never closed shows as written", () => {
+    for (const text of ["`<!-- a -->`", "```html\n<!-- a -->\n```", "    <!-- a -->", "\\<!-- a -->"]) expect(renderMarkdown(text)).toContain("&lt;!-- a --&gt;");
+    expect(renderMarkdown("<!-- a\n\nb")).toBe("<p>&lt;!-- a</p>\n<p>b</p>\n");
+    // (a list item ends the comment that starts in it)
+    expect(renderMarkdown("- <!-- a\n\nb -->")).toContain("b --&gt;");
+  });
+
   test("links: a heading, a page outside, a project file relative to the file", () => {
     expect(linkTarget("docs/guide.md", "#setup")).toEqual({ kind: "anchor", id: "setup" });
     expect(linkTarget("docs/guide.md", "https://x.dev")).toEqual({ kind: "external", url: "https://x.dev" });

@@ -1,3 +1,4 @@
+import { nodesOfFile } from "../graph/byFile.ts";
 import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
 import { fetchSource } from "./api.ts";
 import { diffLines } from "./lineDiff.ts";
@@ -142,7 +143,7 @@ export async function loadFileLines(rootDir: string, sha: string, f: GitStatusFi
 
 /** The project's file node of a path (a module, or a declaration standing for its file), if scanned. */
 export function fileNodeOf(snapshot: Snapshot, path: string): GraphNode | undefined {
-  return Object.values(snapshot.nodes).find((n) => n.filePath === path && (n.kind === "module" || !!n.file));
+  return nodesOfFile(snapshot.nodes, path).find((n) => n.kind === "module" || !!n.file);
 }
 
 /**

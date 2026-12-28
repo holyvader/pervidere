@@ -408,6 +408,21 @@ async function api(req: Request, url: URL): Promise<Response> {
     return json({ ok: true });
   }
   // Settings › Debug › "Open log": the server's own log file in the OS default app (Console on macOS). No input: only this file.
+  // the window stood still: one line about it (viewer lib/freezeLog.ts)
+  if (path === "/api/log/freeze") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    const text = await readCapped(req, 4096);
+    let line: unknown;
+    try {
+      line = (JSON.parse(text ?? "") as { line?: unknown }).line;
+    } catch {
+      /* no line: refused below */
+    }
+    if (typeof line !== "string") return json({ error: "line must be text" }, 400);
+    log(`window froze: ${line.replace(/\s+/g, " ").slice(0, 600)}`);
+    return json({ ok: true });
+  }
   if (path === "/api/log/open") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!logFile) return json({ error: "This server writes no log file" }, 404);

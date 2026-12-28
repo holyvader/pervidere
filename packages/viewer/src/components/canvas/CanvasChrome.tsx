@@ -1,3 +1,4 @@
+import { countNodes } from "../../graph/packages.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
@@ -70,7 +71,7 @@ function ZoomPercent() {
 export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: StatusBarProps) {
   const { canBack, canForward } = useSelectionHistory();
   const drawn = useExplorer((s) => s.visible.length);
-  const total = useExplorer((s) => (s.snapshot ? Object.keys(s.snapshot.nodes).length : 0));
+  const total = useExplorer((s) => countNodes(s.snapshot?.nodes));
   const canUndo = useExplorer((s) => s.past.length > 0);
   const canRedo = useExplorer((s) => s.future.length > 0);
   const { undo, redo } = useExplorer.getState();

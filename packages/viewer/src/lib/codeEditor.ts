@@ -3,6 +3,7 @@ import { opensInCode, projectFile } from "./codeFiles.ts";
 import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import type { GraphIndex } from "../graph/relations.ts";
+import { nodesOfFile } from "../graph/byFile.ts";
 import { pinsToTabs } from "./fileViews.ts";
 import { showEditor, useExplorer } from "../store.ts";
 import { type CodeLocation, type CodeProblem, fetchCodeNav as askCodeNav, fetchRename, type RenamePlan, saveCode, type SearchOptions, searchInFiles, sendBuffer } from "./api.ts";
@@ -768,8 +769,8 @@ export const fileNodeId = (s: Snapshot, file: string) => fileNodeOf(s, file)?.id
 /** The innermost declaration of a file around a line (its range from the scan), else the file itself. */
 export function elementAtLine(s: Snapshot, file: string, line: number): string | undefined {
   let best: GraphNode | undefined;
-  for (const n of Object.values(s.nodes)) {
-    if (n.filePath !== file || n.kind === "module" || !n.loc || !n.endLine) continue;
+  for (const n of nodesOfFile(s.nodes, file)) {
+    if (n.kind === "module" || !n.loc || !n.endLine) continue;
     if (n.loc.line <= line && line <= n.endLine && (!best || n.loc.line >= best.loc!.line)) best = n;
   }
   return best?.id ?? fileNodeId(s, file);

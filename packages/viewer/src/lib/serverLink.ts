@@ -33,8 +33,11 @@ async function answers(): Promise<boolean> {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** The app follows its server (App.tsx): a check made without it, as tests do, plans no other. */
+let following = false;
 const plan = () => {
   clearTimeout(timer);
+  if (!following) return;
   timer = setTimeout(() => (document.visibilityState === "visible" || useServerLink.getState().down ? void checkServer() : plan()), useServerLink.getState().down ? RETRY_MS : EVERY_MS);
 };
 
@@ -50,8 +53,12 @@ export async function checkServer(): Promise<boolean> {
 }
 
 export function startServerLink(): () => void {
+  following = true;
   plan();
-  return () => clearTimeout(timer);
+  return () => {
+    following = false;
+    clearTimeout(timer);
+  };
 }
 
 /** The project open last and the server's log, to name them while the server can't say. */

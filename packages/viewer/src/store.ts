@@ -12,7 +12,6 @@ import { DEFAULT_EXCLUDED } from "./graph/packages.ts";
 import { absoluteRect, arrangeWithin, autoPlaceSoleChildren, type CanvasPoint, movedTo, type PlaceOptions, placeLocally } from "./graph/placement.ts";
 import { ALL_GROUPS, buildIndex, type EdgeGroup, type EdgeKinds, type EnabledGroups, type GraphIndex, reachable, type RelationFilter } from "./graph/relations.ts";
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
-import { hasCode } from "./lib/nodeDiff.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { clampPanelWidth, columnsOf, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
 
@@ -145,12 +144,12 @@ interface ExplorerState {
   settingsSection?: { name: string; n: number };
   /** The diagram's Outline "Changed + diff", on diff snapshots: a changed element's tooltip shows its changed lines. */
   diffCode: boolean;
-  /** Diff snapshots: the element whose code diff dialog is open (from its card, its tooltip). */
   /**
-   * The code dialog's history (components/codeNav.tsx): each element looked at — its code, or its
-   * diff — and which one is shown. Undefined: closed.
+   * Diff snapshots: the code diff dialog's history (components/codeNav.tsx), the elements whose diff
+   * was looked at, and which one is shown. Undefined: closed. (Code itself is only in the Code view:
+   * `showNodeCode` in lib/codeEditor.ts.)
    */
-  codeView?: { stack: { id: string; diff: boolean; line?: number }[]; at: number };
+  codeView?: { stack: { id: string }[]; at: number };
   /** A short message over the canvas (e.g. a page couldn't be opened); clears itself. */
   notice?: string;
   /** The notice's one action (D9: the app's plugin notices' "Open plugins"). */
@@ -305,18 +304,11 @@ interface ExplorerState {
   setBigFile: (patch: Partial<ExplorerState["bigFile"]>) => void;
   setSettingsOpen: (open: boolean, section?: string) => void;
   setDiffCode: (on: boolean) => void;
-  /** Opens (an id) or closes (undefined) an element's code diff dialog. */
-  /** Opens an element's code diff (a new history), or closes the code dialog. */
-  /** The open code dialog's tab, for the element shown: its code, or its diff. */
-  codeTab: (diff: boolean) => void;
+  /** Opens an element's code diff (a new history), or closes the dialog (undefined). */
   showCodeDiff: (id: string | undefined) => void;
-  /** Opens an element's code (a new history), or closes the code dialog. */
-  /** `line`: marked and scrolled to (a call site, in the call tree). */
-  showCode: (id: string | undefined, line?: number) => void;
-  /** From the code shown, to another element's: its diff when a diff is shown and it changed, else its code. */
-  /** A step in the code dialog's history: an element, at a line of it (a jump inside its file). */
-  codeGo: (id: string, line?: number) => void;
-  /** Back (-1) or forward (+1) in the code dialog's history. */
+  /** From the diff shown, to another changed element's: a step in the dialog's history. */
+  codeGo: (id: string) => void;
+  /** Back (-1) or forward (+1) in the dialog's history. */
   codeStep: (by: -1 | 1) => void;
   /** Diff snapshots: puts the changes on the canvas (declarations and their files, up to a limit). */
   /** A diff's changes on the canvas: up to `confirmAbove` (a notice says what's left), or `all` of them (asking first when many). */
@@ -998,22 +990,11 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       set({ diffCode });
     },
 
-    showCodeDiff: (id) => set({ codeView: id ? { stack: [{ id, diff: true }], at: 0 } : undefined }),
-    showCode: (id, line) => set({ codeView: id ? { stack: [{ id, diff: false, line }], at: 0 } : undefined }),
-    codeTab: (diff) => {
+    showCodeDiff: (id) => set({ codeView: id ? { stack: [{ id }], at: 0 } : undefined }),
+    codeGo: (id) => {
       const { codeView } = get();
-      if (!codeView || codeView.stack[codeView.at]!.diff === diff) return;
-      const stack = codeView.stack.map((e, i) => (i === codeView.at ? { ...e, diff } : e));
-      set({ codeView: { ...codeView, stack } });
-    },
-    codeGo: (id, line) => {
-      const { codeView, snapshot } = get();
-      if (!codeView) return;
-      const here = codeView.stack[codeView.at]!;
-      if (here.id === id && (line === undefined || here.line === line)) return;
-      const n = snapshot?.nodes[id];
-      const diff = here.diff && !!n && !!snapshot?.diff?.nodes[id] && hasCode(n);
-      const stack = [...codeView.stack.slice(0, codeView.at + 1), { id, diff, ...(line !== undefined ? { line } : {}) }];
+      if (!codeView || codeView.stack[codeView.at]!.id === id) return;
+      const stack = [...codeView.stack.slice(0, codeView.at + 1), { id }];
       set({ codeView: { stack, at: stack.length - 1 } });
     },
     codeStep: (by) => {

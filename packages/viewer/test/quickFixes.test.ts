@@ -104,7 +104,7 @@ describe("L2: the Live preview's address bar row holds the panel's menu", () => 
   });
 });
 
-describe("CM2: the Code dialog's tree sash", () => {
+describe("CM2: the code diff dialog's tree sash", () => {
   test("widths stay within the limits; keys step 16 (⇧ 64), Home / End jump", () => {
     expect(clampWidth(100, 180, 600)).toBe(180);
     expect(clampWidth(900, 180, 600)).toBe(600);

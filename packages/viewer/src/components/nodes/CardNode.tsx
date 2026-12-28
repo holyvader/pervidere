@@ -7,7 +7,7 @@ import { CHANGE_LETTER, CHANGE_WORD } from "../../lib/diff.ts";
 import { CARD_HEIGHT } from "../../graph/layout.ts";
 import { KIND_META, duration, fileNote, renderingKey, renderingLabel, routeCaption } from "../../lib/kinds.tsx";
 import { isBlocks, useLod } from "../lod.ts";
-import { useExplorer } from "../../store.ts";
+import { openDetails } from "../../lib/openDetails.ts";
 import { propsChipLabel, propsCount } from "../../lib/propsCount.ts";
 import { ReviewBadge } from "../review/ReviewThreads.tsx";
 import { ContainsButton, NodeTab } from "./NodeActions.tsx";
@@ -49,9 +49,7 @@ function PropsTypeLink({ id, name, keyword, owner }: { id: string; name: string;
       aria-label={label}
       onClick={(e) => {
         e.stopPropagation();
-        const st = useExplorer.getState();
-        st.setDetailsOpen(true);
-        st.inspect(id);
+        openDetails(id);
       }}
     >
       {name}

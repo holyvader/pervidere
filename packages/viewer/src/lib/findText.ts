@@ -53,7 +53,7 @@ export const isFindKey = (e: KeyboardEvent) => (e.metaKey || e.ctrlKey) && !e.sh
 export const OPEN_FIND = "pv:open-find";
 
 /*
- * Who answers ⌘F besides the views: a dialog's own find (the Code dialog, All changes' Code tab),
+ * Who answers ⌘F besides the views: a dialog's own find (the code diff, All changes' Code tab),
  * the latest one mounted first. In the desktop app ⌘F is the menu's Edit › Find accelerator, so the
  * page never sees the key: the menu calls `runFindHandler` first (appMenu.ts), then the views' find.
  */

@@ -204,9 +204,8 @@ try {
   // 6. a step opens its code
   await step.click();
   await page.waitForTimeout(600);
-  const code = await page.evaluate(() => (window as any).__pv.getState().codeView?.stack?.[0]);
-  check(code?.id === "components/BookingPanel.tsx#BookingPanel" && code?.line === 10, "a step opens its file at the line", code);
-  await page.keyboard.press("Escape");
+  const code = await page.evaluate(() => { const c = (window as any).__pvCode.useCodeEditor.getState(); return { file: c.active, line: c.caret[c.active]?.line, dialogs: document.querySelectorAll("[role=dialog]").length }; });
+  check(code.file === "components/BookingPanel.tsx" && code.line === 10 && code.dialogs === 0, "a step opens its file at the line, in the Code view", code);
   // 6b. quick open: a path with its line opens the file there
   await page.keyboard.press("Control+p");
   const quick = page.locator(".pv-quickopen input");

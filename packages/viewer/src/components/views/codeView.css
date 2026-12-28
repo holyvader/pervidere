@@ -17,7 +17,7 @@
 .pv-rtree__tab[data-change="changed"] .pv-codev__tab-name { color: var(--chakra-colors-diff-changed-fg); }
 .pv-rtree__tab[data-change="removed"] .pv-codev__tab-name, .pv-rtree__tab[data-change="removed"] .pv-codev__tab-change { color: var(--chakra-colors-diff-removed-fg); }
 
-.pv-codev__path { display: flex; align-items: baseline; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; min-width: 0; }
+.pv-codev__path { display: flex; align-items: center; gap: 12px; height: calc(31px * var(--pv-text-scale, 1)); box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; min-width: 0; }
 .pv-codev__crumbs { font-family: var(--chakra-fonts-mono); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-codev__source { color: var(--fg-subtle); white-space: nowrap; }
 .pv-codev__readonly { align-self: center; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 4px; white-space: nowrap; cursor: help; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 500; color: var(--chakra-colors-orange-fg); background: var(--chakra-colors-orange-subtle); border: 1px solid var(--chakra-colors-orange-muted); }
@@ -192,7 +192,6 @@
 
 /* a group's view of its file (design: per-file views): the Render tree / Call tree fill the group under its path row */
 .pv-fileview__body { position: relative; flex: 1; min-height: 0; min-width: 0; }
-.pv-fileview-switch { display: inline-flex; flex-shrink: 0; }
 /* the file lacks the remembered view: why, and a way to stay on Code */
 .pv-fileview__notice { display: flex; align-items: center; gap: 10px; padding: 5px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); color: var(--fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; }
 .pv-fileview__notice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -206,7 +205,7 @@
 .pv-codev__hover-value:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .pv-codev__hover-value .pv-live__row { white-space: pre; }
 
-/* the Code dialog's Code tab: the read-only editor (DialogCodeEditor.tsx) */
+/* a backend's code in its dialog, read-only (backends/BackendsDialog.tsx) */
 .pv-codedlg__code { --pv-codev-text: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; }
 .pv-codedlg__code[hidden] { display: none; }
 
@@ -214,7 +213,7 @@
 .pv-codev__actions { display: contents; }
 @container (max-width: 470px) {
   .pv-codev__compact { display: inline-flex; align-items: center; }
-  .pv-codev__actions, .pv-codev__group-pane .pv-fileview-switch { display: none; }
+  .pv-codev__actions { display: none; }
   .pv-codev__group-pane .pv-rtree__tab { max-width: 100%; padding-inline: 5px; flex-shrink: 0; }
   .pv-codev__group-pane .pv-rtree__tab-open { min-width: 0; }
   .pv-codev__group-pane .pv-codev__tab-name { overflow: hidden; text-overflow: ellipsis; }

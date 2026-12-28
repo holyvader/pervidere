@@ -412,14 +412,14 @@ try {
   check(has(await menuLabels(), "Coverage lens"), "the empty canvas menu: Coverage lens ▸");
   await shot("05-diagram");
 
-  // N4 (final re-check): a card's "Open in Code with the lens" opens the Code view, where the lens draws, not the read-only code dialog
+  // N4 (final re-check): a card's "Open in Code with the lens" opens the Code view, where the lens draws
   await page.locator(`.react-flow__node[data-id="${P}/Badge.tsx#Badge"]`).first().click({ button: "right" });
   await menu.locator("[role=menuitem]", { hasText: "Open in Code with the lens" }).first().click();
   await page.waitForFunction(() => (window as any).__pv.getState().viewMode === "code", null, { timeout: 4000 }).catch(() => {});
   await page.locator(".cm-pvCov").first().waitFor({ timeout: 6000 }).catch(() => {});
   const lensOpen = await page.evaluate(() => ({ view: (window as any).__pv.getState().viewMode, dialog: !!(window as any).__pv.getState().codeView, dialogs: document.querySelectorAll("[role=dialog]").length, marks: document.querySelectorAll(".cm-pvCov").length }));
   check(lensOpen.view === "code" && !lensOpen.dialog && lensOpen.dialogs === 0 && lensOpen.marks > 0, `a card's "Open in Code with the lens": the Code view with the lens's marks, no dialog (${JSON.stringify(lensOpen)})`);
-  await page.evaluate(() => { const s = (window as any).__pv.getState(); s.showCode(undefined); s.setViewMode("diagram"); });
+  await page.evaluate(() => { const s = (window as any).__pv.getState(); s.showCodeDiff(undefined); s.setViewMode("diagram"); });
   await page.locator(".pv-card[data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
 
   // N3 (final re-check): a custom theme's coverage seeds reach the Diagram's chips (file frames, rows and cards), not only the page outside the canvas

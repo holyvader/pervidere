@@ -33,3 +33,9 @@ Bart (2026-12-28): friendly names with spaces, the name they had stays as the ID
 
 ## IDE-57 Agents & flows lists every agent, skill and flow apart from the chat: each says whether it's the project's, yours or built in, one search finds all three, and what you typed in one stays while you look at another
 Bart (2026-12-28): they should be independent of the Claude tab. He picked one place in the left bar from three. People will have a lot of them, so the list must stay easy to look through, with a badge for user or project. The chat keeps only its agent picker and / for skills
+
+## IDE-58 Show details brings the Details in front wherever they are: a folded sidebar opens, and another tab over them, an assistant's too, gives way
+Bart (2026-12-28): with the assistant's tab in front the menu item did nothing. Only what asks for the details does this; a click that picks an element leaves the conversation in front
+
+## IDE-59 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
+Bart (2026-12-28): he doesn't want duplicated views. The items stay in the menu as a shortcut; All changes stays as it is

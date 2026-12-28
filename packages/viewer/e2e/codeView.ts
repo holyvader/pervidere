@@ -5,9 +5,7 @@
  * - CV1 the selection's colour comes from the theme's Code › Selection seed;
  * - AC5 no hover over a diff tab's removed lines (it answered for the line after them);
  * - AC6 ⌘F in the diff tab, in the All changes window's Code tab (Esc keeps the window) and from the
- *   desktop menu's Edit › Find;
- * - CM3 + CV2 the Code dialog's real editor: type hover, ⌘F, a same-file name's ⌘-click as a dialog
- *   step, its right-click menu.
+ *   desktop menu's Edit › Find.
  * It sets everything up itself: a git copy of packages/fixtures/next-app with uncommitted edits,
  * scanned, and a dev server on PORT (default 5299), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/codeView.ts [outDir]
@@ -187,6 +185,8 @@ try {
   await page.locator(".cm-content .cm-line").nth(8).click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
+  // (the editor draws it a frame later)
+  await page.locator(".cm-editor.cm-focused .cm-selectionBackground").first().waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
   const selBg = await page.evaluate(() => {
     const el = document.querySelector(".cm-editor.cm-focused .cm-selectionBackground");
     const probe = document.createElement("div");
@@ -234,45 +234,6 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".pv-allch__view").waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
 
-  // ── CM3 + CV2: the Code dialog's real editor ──────────────────────────────────────────────────
-  await page.evaluate(() => {
-    const s = (window as any).__pv.getState();
-    s.showCode("components/TodoItem.tsx#TodoItem");
-  });
-  const dlg = page.locator("[role=dialog]");
-  check(await until(async () => (await dlg.locator(".cm-content").innerText()).includes("const label"), 8000), "CM3 the Code dialog shows the editor");
-  const hint = await hoverText(await wordAt("label", "[role=dialog] .cm-content > .cm-line", "const label"));
-  check(hint.includes("label") && hint.includes("string"), `CM3 hovering a name shows its type (${hint.slice(0, 60)})`);
-  await shot("cm3-dialog-hover");
-  await dlg.locator(".cm-content > .cm-line").nth(2).click();
-  await page.keyboard.press("Control+f");
-  check(await until(async () => (await dlg.locator(".cm-search").count()) === 1, 2000), "CM3 Ctrl+F opens the editor's search in the dialog");
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
-  check((await dlg.locator(".cm-search").count()) === 0 && (await dlg.count()) === 1, "CM3 Esc closes the search, not the dialog");
-  // CV2: a name declared in the same file, ⌘ / Ctrl-clicked: a step of the dialog, at its line
-  const use = await wordAt("toggle", "[role=dialog] .cm-content > .cm-line", "onChange");
-  if (use) {
-    await page.keyboard.down("Control");
-    await page.mouse.click(use.x, use.y);
-    await page.keyboard.up("Control");
-  }
-  check(
-    await until(async () => (await page.evaluate(() => { const v = (window as any).__pv.getState().codeView; return v.stack.length === 2 && v.stack[1].line === 10; })), 5000),
-    "CV2 Ctrl-click on a name declared in the same file goes to its line (a step of the dialog's Back / Forward)",
-  );
-  await expectMenu("CM3 the dialog's editor", dlg.locator(".cm-content > .cm-line").nth(9), ["Open in Code at this line", "Copy line"]);
-  const name = await wordAt("setDone", "[role=dialog] .cm-content > .cm-line", "setDone(next)");
-  if (name) {
-    await page.mouse.click(name.x, name.y, { button: "right" });
-    await menu.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
-    const text = (await menu.innerText().catch(() => "")).replace(/\s+/g, " ");
-    check(text.includes("Go to declaration of setDone"), `CM3 right-click on a name: Go to declaration (${text.slice(0, 80)})`);
-    await page.keyboard.press("Escape");
-  } else fail("CM3 setDone not found in the dialog");
-  await shot("cm3-dialog");
-  await page.keyboard.press("Escape");
-  await dlg.waitFor({ state: "hidden" });
   await documentSafety(page, app);
 } catch (e) {
   fail(`threw: ${(e as Error).stack ?? e}`);

@@ -3,8 +3,9 @@ import { IconNewTab } from "@pervidere/design-system/icons";
 import { nodeIcon } from "../../lib/kinds.tsx";
 import { useExplorer } from "../../store.ts";
 import { isFileView } from "../../lib/viewModel.ts";
+import { openDetails } from "../../lib/openDetails.ts";
 import { openNodeInCode, useCodeEditor } from "../../lib/codeEditor.ts";
-import { elementMenu, reveal } from "../menus/elementMenu.tsx";
+import { elementMenu } from "../menus/elementMenu.tsx";
 
 const I = 14;
 
@@ -37,6 +38,6 @@ export function usesMenuEntries(ids: string[]): MenuEntry[] {
   return ids.map((id) => {
     const n = s?.nodes[id];
     const Icon = n ? nodeIcon(n) : undefined;
-    return { type: "item", value: id, label: n?.name ?? id, icon: Icon ? <Icon size={I} /> : undefined, hint: n?.filePath.split("/").pop(), onSelect: () => reveal(id) };
+    return { type: "item", value: id, label: n?.name ?? id, icon: Icon ? <Icon size={I} /> : undefined, hint: n?.filePath.split("/").pop(), onSelect: () => openDetails(id) };
   });
 }

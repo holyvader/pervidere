@@ -2,6 +2,7 @@ import { Fragment, type KeyboardEvent, useMemo, useState } from "react";
 import { dbSummary, dbUse, type FieldUse, fieldsLine, type TableUse } from "../../graph/dbUse.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { usePersistentState } from "../../lib/settings.ts";
+import { showNodeCode } from "../../lib/codeEditor.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { databaseEntries, fieldEntries, openSchema, tableEntries } from "./databaseMenu.tsx";
 import "./endpoints.css";
@@ -39,7 +40,7 @@ export function DatabaseSection({ id }: { id: string }) {
   };
   const field = (t: TableUse, f: FieldUse) => {
     const first = f.calls[0];
-    const go = () => first && useExplorer.getState().showCode(first.owner, first.call.line);
+    const go = () => first && showNodeCode(first.owner, first.call.line);
     return (
       <div
         key={f.name}

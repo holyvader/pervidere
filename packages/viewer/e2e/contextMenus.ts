@@ -85,7 +85,7 @@ await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor
 await page.locator('input[aria-label="Filter files"]').fill("");
 
 // details panel: anywhere in it is the element's menu
-await expectMenu("details panel (a section)", page.getByText("Render tree", { exact: true }).first(), ["Show code", "Copy", "Ask Claude about this"]);
+await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
 await expectMenu("diagram breadcrumb element", page.locator(`nav[aria-label="Where the element shown is"] button.pv-crumbs__seg`), ["Show details", "Copy"]);
 await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
@@ -260,6 +260,22 @@ await page.evaluate(() => {
 await page.locator(".pv-codev__tab-name", { hasText: "format.ts" }).first().waitFor({ timeout: 5000 }).catch(() => fail("editor: format.ts didn't open"));
 await page.waitForTimeout(300);
 await expectMenu("editor: file view switch", page.locator(".pv-fileview-switch"), ["Code", "Render tree", "Call tree", "Open App Root in the Render Tree", /Show Diagram|Hide Diagram/, /Show Live preview|Hide Live preview/]);
+// the switch ends the file's path row in every view, and always names the view shown
+for (const [view, name] of [["code", "Code"], ["tree", "Render tree"], ["calls", "Call tree"]] as const) {
+  await page.evaluate((v) => {
+    (window as any).__pvCode.openCode({ file: "components/TodoItem.tsx", line: 9 });
+    (window as any).__pv.getState().setFileView(v);
+  }, view);
+  const chosen = page.locator(".pv-codev__path .pv-fileview-switch").getByRole("radio", { checked: true });
+  await chosen.filter({ hasText: name }).waitFor({ timeout: 5000 }).catch(() => {});
+  const end = await page.locator(".pv-codev__path").first().evaluate((row) => row.getBoundingClientRect().right - row.querySelector(".pv-fileview-switch")!.getBoundingClientRect().right);
+  check((await chosen.innerText().catch(() => "")).includes(name) && end >= 0 && end < 16, `editor: the view switch ends the path row and names ${name}`);
+}
+await page.evaluate(() => {
+  (window as any).__pv.getState().setFileView("code");
+  (window as any).__pvCode.openCode({ file: "lib/format.ts", line: 1 });
+});
+await page.waitForTimeout(300);
 await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
 await expectMenu("editor: no render tree notice", page.locator(".pv-fileview__notice"), ["Stay on Code", "Copy message"]);
 // format.ts calls nothing: its Call tree is off the same way
@@ -284,14 +300,36 @@ await expectMenu("dock: its edge", page.locator(".pv-dock__sash"), ["Reset the P
 await expectMenu("dock: between the panels", page.locator(".pv-dock__hsash"), ["Share the Height Equally", "Hide Diagram", "Hide Live preview"]);
 await page.evaluate(() => (window as any).__pv.getState().setPanel("preview", false));
 
-// CM2: the Code dialog's tree sash (inside the dialog); R4: the sidebar's tabs
-await page.evaluate(() => {
+// IDE-58 / IDE-59: Show details brings the Details in front of the assistant's tab; Show file code opens the Code view, no dialog
+const pickIn = async (id: string, item: RegExp) => {
+  await page.locator(`.pv-filetree [data-id="${id}"]`).first().click({ button: "right" });
+  await menu.getByRole("menuitem", { name: item }).first().click();
+};
+const target = await page.evaluate(() => {
   const st = (window as any).__pv.getState();
-  st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.loc).id);
+  st.setDetailsOpen(true);
+  st.setFileView("tree");
+  st.setTreeView("project");
+  return (Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "module" && /^app\/page\.tsx$|^src\/app\/page\.tsx$/.test(n.filePath)).id as string;
 });
-await expectMenu("code dialog: the tree's sash", page.getByRole("separator", { name: "Resize the project tree" }), ["Reset width", "Hide the project tree"], { inDialog: true });
-await page.evaluate(() => (window as any).__pv.getState().showCode(undefined));
-await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(true));
+await page.evaluate((id) => (window as any).__pv.getState().inspect(id), target);
+await page.waitForTimeout(400);
+const claudeTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').nth(1);
+const detailsTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first();
+await claudeTab.click();
+check((await detailsTab.getAttribute("aria-selected")) === "false", "the assistant's tab is in front");
+await pickIn(target, /^Show details/);
+await page.waitForTimeout(400);
+check((await detailsTab.getAttribute("aria-selected")) === "true", "IDE-58 Show details brings the Details tab in front");
+await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(false));
+await pickIn(target, /^Show details/);
+await page.waitForTimeout(400);
+check(await detailsTab.isVisible(), "IDE-58 Show details opens the folded sidebar");
+await pickIn(target, /^Show file code/);
+await page.waitForTimeout(600);
+const after = await page.evaluate(() => ({ view: (window as any).__pv.getState().viewMode, file: (window as any).__pvCode.useCodeEditor.getState().active, dialogs: document.querySelectorAll("[role=dialog]").length }));
+check(after.view === "code" && after.file === target && after.dialogs === 0, `IDE-59 Show file code opens the file in the Code view (${JSON.stringify(after)})`);
+// R4: the sidebar's tabs
 await expectMenu("sidebar: Details · Claude tabs", page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown

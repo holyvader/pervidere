@@ -5,10 +5,9 @@ import { callWords, dbMarkdown, type DbUse, type FieldUse, ownersUsing, routesUs
 import type { LibraryFilter } from "../../graph/packages.ts";
 import type { GraphIndex } from "../../graph/relations.ts";
 import { showDetails } from "../../lib/showDetails.ts";
-import { useExplorer } from "../../store.ts";
 import { copyText, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { showCodeLine } from "../../lib/codeEditor.ts";
+import { showCodeLine, showNodeCode } from "../../lib/codeEditor.ts";
 
 /*
  * The Database section's right-click menus (DatabaseSection.tsx), and a database call's in the call
@@ -44,7 +43,7 @@ function usedBy(s: Snapshot, index: GraphIndex, filter: LibraryFilter, table: st
       label: `Calls that use it (${owners.length})`,
       icon: <IconSearch size={I} />,
       disabled: !owners.length,
-      entries: entries(owners.map((o, i) => ({ type: "item", value: `call-${i}`, label: `${s.nodes[o.id]?.name ?? o.id}`, hint: `${s.nodes[o.id]?.filePath.split("/").pop()}:${o.call.line}`, onSelect: () => useExplorer.getState().showCode(o.id, o.call.line) }))),
+      entries: entries(owners.map((o, i) => ({ type: "item", value: `call-${i}`, label: `${s.nodes[o.id]?.name ?? o.id}`, hint: `${s.nodes[o.id]?.filePath.split("/").pop()}:${o.call.line}`, onSelect: () => showNodeCode(o.id, o.call.line) }))),
     },
   ];
 }
@@ -73,7 +72,7 @@ export function tableEntries(s: Snapshot, index: GraphIndex, filter: LibraryFilt
 export function fieldEntries(s: Snapshot, index: GraphIndex, filter: LibraryFilter, t: TableUse, f: FieldUse): MenuEntry[] {
   const first = f.calls[0];
   return [
-    ...(first ? [{ type: "item" as const, value: "call", label: "Open the call", icon: <IconFile size={I} />, hint: `${s.nodes[first.owner]?.filePath.split("/").pop()}:${first.call.line}`, onSelect: () => useExplorer.getState().showCode(first.owner, first.call.line) }] : []),
+    ...(first ? [{ type: "item" as const, value: "call", label: "Open the call", icon: <IconFile size={I} />, hint: `${s.nodes[first.owner]?.filePath.split("/").pop()}:${first.call.line}`, onSelect: () => showNodeCode(first.owner, first.call.line) }] : []),
     ...inSchema(s, t.id, f.name),
     { type: "separator" },
     ...usedBy(s, index, filter, t.id, f.name),
@@ -104,7 +103,7 @@ export function routeDatabaseEntries(u: DbUse, show: () => void): MenuEntry[] {
 /** A database call's row in the call tree. */
 export function dbCallEntries(s: Snapshot, index: GraphIndex, filter: LibraryFilter, owner: string, c: DbCall): MenuEntry[] {
   return [
-    { type: "item", value: "call", label: "Open the call", icon: <IconFile size={I} />, hint: `${s.nodes[owner]?.filePath.split("/").pop()}:${c.line}`, onSelect: () => useExplorer.getState().showCode(owner, c.line) },
+    { type: "item", value: "call", label: "Open the call", icon: <IconFile size={I} />, hint: `${s.nodes[owner]?.filePath.split("/").pop()}:${c.line}`, onSelect: () => showNodeCode(owner, c.line) },
     ...(c.table ? inSchema(s, c.table) : []),
     ...(c.table ? [{ type: "separator" as const }, ...usedBy(s, index, filter, c.table)] : []),
     { type: "separator" },

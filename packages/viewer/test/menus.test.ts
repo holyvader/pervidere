@@ -1,10 +1,16 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { copySubmenu, elementMenu, importStatement, showInSubmenu } from "../src/components/menus/elementMenu.tsx";
 import { groups } from "../src/components/menus/menuParts.ts";
 import { edgeMenuEntries, multiMenuEntries, nodeMenuEntries } from "../src/components/nodeMenu.tsx";
 import { keyHint } from "../src/lib/keymap.ts";
+import { useAgent } from "../src/lib/agent.ts";
+import { openFromDiff, showNodeCode, useCodeEditor } from "../src/lib/codeEditor.ts";
+import { isViewShown, moveViewTo, resetAllLocations, rightContent, setSplit, showInHalf } from "../src/lib/viewContainers.ts";
+import { usePanel } from "../src/lib/panel.ts";
+import { VIEWS } from "../src/lib/views.tsx";
+import { IconCode, IconViewTree } from "@pervidere/design-system/icons";
 import { useExplorer } from "../src/store.ts";
 
 const n = (id: string, kind: string, extra: Partial<GraphNode> = {}): GraphNode => ({ id, kind, name: id.split("/").at(-1)!.replace(/\.tsx$/, ""), filePath: "src/Button.tsx", loc: { line: 3, col: 1 }, ...extra }) as unknown as GraphNode;
@@ -94,6 +100,105 @@ describe("element menu", () => {
     expect(l).not.toContain("Center");
     expect(l.indexOf("Own")).toBeGreaterThan(l.indexOf("Show details"));
   });
+});
+
+const pick = async (id: string, value: string) => {
+  const e = find(elementMenu(id), value);
+  if (e?.type !== "item") throw new Error(`no ${value} in the menu of ${id}`);
+  e.onSelect?.();
+  await new Promise((r) => setTimeout(r, 5)); // (after the menu closed)
+};
+
+describe("IDE-58 Show details brings the Details in front", () => {
+  const button = "src/Button.tsx#Button";
+  afterEach(() => {
+    setSplit(false);
+    resetAllLocations();
+    useAgent.setState({ open: false });
+    useExplorer.getState().setDetailsOpen(true);
+  });
+  const shown = () => [isViewShown("details"), useExplorer.getState().selectedId ?? useExplorer.getState().inspectedId];
+
+  test("IDE-58 the assistant's tab is in front: it gives way", async () => {
+    useAgent.setState({ open: true });
+    expect(isViewShown("details")).toBe(false);
+    await pick(button, "details");
+    expect(shown()).toEqual([true, button]);
+  });
+  test("IDE-58 the sidebar is folded, the assistant's tab the one in it", async () => {
+    useAgent.setState({ open: true });
+    useExplorer.getState().setDetailsOpen(false);
+    await pick(button, "details");
+    expect(shown()).toEqual([true, button]);
+  });
+  test("IDE-58 the Details moved to the bottom panel: it opens there, the assistant stays", async () => {
+    moveViewTo("details", "bottom");
+    usePanel.setState({ open: false });
+    useAgent.setState({ open: true });
+    await pick(button, "details");
+    expect(shown()).toEqual([true, button]);
+    expect(useAgent.getState().open).toBe(true);
+  });
+  test("IDE-58 the sidebar split between two others: the Details take the bottom half", async () => {
+    moveViewTo("search", "right");
+    setSplit(true);
+    showInHalf(0, "claude");
+    showInHalf(1, "search");
+    expect(rightContent()).toEqual({ split: ["claude", "search"] });
+    await pick(button, "details");
+    expect(rightContent()).toEqual({ split: ["claude", "details"] });
+    expect(shown()).toEqual([true, button]);
+  });
+});
+
+describe("IDE-59 code opens in the Code view, not in a dialog", () => {
+  const at = () => {
+    const { active, caret } = useCodeEditor.getState();
+    return [useExplorer.getState().viewMode, active, active && caret[active]?.line, useExplorer.getState().codeView];
+  };
+  beforeEach(() => {
+    useCodeEditor.setState({ tabs: [], active: undefined, other: undefined });
+    useExplorer.getState().setFileView("tree");
+  });
+  test("IDE-59 Show code and Show file code land where Show in > Code does, with the Diagram worked in or not", async () => {
+    for (const area of ["diagram", "editor"] as const) {
+      useExplorer.getState().setFileView("tree");
+      useExplorer.getState().setArea(area);
+      await pick("src/Button.tsx#Button", "code");
+      expect(at()).toEqual(["code", "src/Button.tsx", 3, undefined]);
+      useExplorer.getState().setFileView("tree");
+      await pick("src/Button.tsx#Button", "file-code");
+      expect(at()).toEqual(["code", "src/Button.tsx", 1, undefined]);
+      useExplorer.getState().setFileView("tree");
+      const showIn = showInSubmenu("src/Button.tsx#Button");
+      const code = showIn?.type === "submenu" ? find(showIn.entries, "view:code") : undefined;
+      if (code?.type === "item") code.onSelect?.();
+      await new Promise((r) => setTimeout(r, 5));
+      expect(at()).toEqual(["code", "src/Button.tsx", 3, undefined]);
+    }
+  });
+  test("IDE-59 a relation's line opens in the Code view too", async () => {
+    const line = find(edgeMenuEntries(snap().edges[0]!), "line");
+    if (line?.type === "item") line.onSelect?.();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(at()).toEqual(["code", "src/App.tsx", 7, undefined]);
+  });
+  test("IDE-59 what a diff removed has no file to open: its diff shows; from a diff, an unchanged element opens in Code", () => {
+    const s = snap();
+    s.diff = { session: { at: "t" }, nodes: { "src/App.tsx#App": "removed" }, before: {}, removed: {}, edges: { added: [], removed: [] } } as unknown as Snapshot["diff"];
+    useExplorer.setState({ snapshot: s });
+    showNodeCode("src/App.tsx#App");
+    expect(useExplorer.getState().codeView).toEqual({ stack: [{ id: "src/App.tsx#App" }], at: 0 });
+    openFromDiff("src/Button.tsx#Button");
+    expect(at()).toEqual(["code", "src/Button.tsx", 3, undefined]);
+  });
+});
+
+test("the view switch: {} is Code, </> the Render tree", () => {
+  const icon = (v: string) => (VIEWS.find((x) => x.value === v)!.icon as { type: unknown }).type;
+  expect(icon("code")).toBe(IconCode);
+  expect(icon("tree")).toBe(IconViewTree);
+  expect([IconCode.displayName, IconViewTree.displayName]).toEqual(["Braces", "CodeXml"]);
 });
 
 describe("edge menu", () => {

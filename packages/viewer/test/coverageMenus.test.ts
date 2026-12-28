@@ -97,7 +97,7 @@ describe("coverage menus (R3)", () => {
 
 describe("Open in Code with the lens (N4)", () => {
   const snap = { schemaVersion: 3, createdAt: "", rootDir: "/p", framework: "react", stats: { files: 0, durationMs: 0, phases: {}, cacheHits: 0, types: false }, edges: [], nodes: { "src/price.ts#price": { id: "src/price.ts#price", kind: "function", name: "price", filePath: "src/price.ts", loc: { line: 4, col: 1 }, endLine: 9 } } } as unknown as Snapshot;
-  test("opens the element in the Code view (where the lens draws), not the read-only Code dialog", () => {
+  test("opens the element in the Code view (where the lens draws)", () => {
     const was = useExplorer.getState().snapshot;
     try {
       useExplorer.getState().setSnapshot(snap, "s.json");

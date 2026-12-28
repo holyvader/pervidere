@@ -11,6 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.94
+- Better: Show code and Show file code open the file in the Code view (#230)
+  The separate code window is gone, so a file's code is in one place. A line number, a card's code button and a diff's Open in Code go there too.
+  All changes and the diff of an element stay in their own windows.
+- Fixed: Show details always shows the details (#230)
+  It opens the folded sidebar, and brings the Details in front of the assistant's tab. An element already picked no longer gets unpicked by it.
+- Better: The Code, Render tree and Call tree switch sits on the file's own path row (#230)
+  Every view has its name, the one you are in is underlined, and the file tabs start at the left edge.
+  In a narrow editor only the current view keeps its name.
+  Code now has the {} icon and the Render tree </>.
+
 ## 0.8.93
 - New: Agents & flows, one place in the left bar for agents, skills and flows (#229)
   One search looks through the names, IDs and descriptions of all three. Pin what you use most; the rest is A to Z.

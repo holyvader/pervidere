@@ -5,6 +5,7 @@ import { type EndpointRef, endpointKey, requestKey } from "../../graph/backendMa
 import { callWords } from "../../graph/dbUse.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
+import { showNodeCode } from "../../lib/codeEditor.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
@@ -26,7 +27,7 @@ export function openPlace(where: At, file: string | undefined, line?: number) {
   if (!n) return;
   const hop = where.chain.at(-1);
   if (hop) openBackendCode({ root: where.snapshot.rootDir, name: hop.name, ...(hop.branch ? { branch: hop.branch } : {}), file: n.filePath, ...(line ? { line } : {}), trail: where.chain.map((h) => ({ name: h.name, root: h.dir, ...(h.branch ? { branch: h.branch } : {}), ...(h.file ? { file: h.file } : {}), ...(h.line ? { line: h.line } : {}) })) });
-  else useExplorer.getState().showCode(n.id, line);
+  else showNodeCode(n.id, line);
 }
 
 /** Keeps which endpoint answers a request in the project's file. */
@@ -130,7 +131,7 @@ export function backendEntries(b: Backend, dir: string | undefined, branch: stri
   );
 }
 
-/** The dialog's own area, and the code dialog's. */
+/** The dialog's own area, and its code's. */
 export const dialogEntries = (add: () => void, again: () => void): MenuEntry[] => groups([item("add", "Add a backend…", add, { icon: <IconPlus size={I} /> }), item("again", "Read the list again", again, { icon: <IconRescan size={I} /> })]);
 export const backendCodeEntries = (selected: string, place: string, dir: string, name: string): MenuEntry[] =>
   groups(

@@ -21,7 +21,7 @@ const TYPE_DELAY = 250;
  * stack's entry point, every entry point of the render tree (folded branches too). Enter / ⇧Enter
  * go to the next / previous: on the diagram it's selected and centred; in the stack and tree its
  * details open and the view goes there (the tree opens the branches down to it). The names matching
- * are marked where they're drawn; the current one stronger. Not while the code dialog is open: it
+ * are marked where they're drawn; the current one stronger. Not while the code diff dialog is open: it
  * has its own.
  */
 export function ViewFind({ scope }: { scope: "editor" | "diagram" }) {

@@ -9,7 +9,7 @@ import { pinsToTabs } from "./fileViews.ts";
 import { showEditor, useExplorer } from "../store.ts";
 import { type CodeLocation, type CodeProblem, fetchCodeNav as askCodeNav, fetchRename, type RenamePlan, saveCode, type SearchOptions, searchInFiles, sendBuffer } from "./api.ts";
 import { codeLinks } from "./codeLinks.ts";
-import { isComparison, sourceOf } from "./diff.ts";
+import { changeOf, isComparison, sourceOf } from "./diff.ts";
 import { editorPrefs, useEditorPrefs } from "./editorPrefs.ts";
 import { checkServer, isUnreachable, onServerBack } from "./serverLink.ts";
 import { readSetting, writeSetting } from "./settings.ts";
@@ -700,6 +700,30 @@ export function openNodeInCode(id: NodeId, line?: number, opts?: OpenOptions) {
   if (pos) openCode(line ? { file: pos.file, line } : pos, true, opts);
 }
 
+/**
+ * An element's code, wherever it's asked for ("Show code", a card's button, a call's line): the Code
+ * view, in the group in Code beside a tree when there's one. One the diff removed has no file left:
+ * its diff has its code.
+ */
+export function showNodeCode(id: NodeId, line?: number) {
+  const st = useExplorer.getState();
+  const n = st.snapshot?.nodes[id];
+  if (!st.snapshot || !n) return;
+  if (changeOf(st.snapshot, id) === "removed") return st.showCodeDiff(id);
+  if (!nodePos(n)) return;
+  st.leavePluginSpace();
+  if (!codeGroupBeside()) st.setFileView("code");
+  inCodeBeside(() => openNodeInCode(id, line));
+}
+
+/** From the diff dialog to another element: its diff there when it changed, else its code in the Code view. */
+export function openFromDiff(id: NodeId) {
+  const st = useExplorer.getState();
+  if (st.snapshot && changeOf(st.snapshot, id)) return st.codeGo(id);
+  st.showCodeDiff(undefined);
+  showNodeCode(id);
+}
+
 /** A file at a line, in Code (a table in its schema): also from a file's Render or Call tree. */
 export function showCodeLine(at: CodePos) {
   showEditor();
@@ -1022,8 +1046,7 @@ export function withoutFollow(pick: () => void) {
 }
 
 /**
- * With Code beside: the element shown changing (picked in any view) opens its file there; "Show code"
- * (the code dialog) opens in it instead of over the view.
+ * With Code beside: the element shown changing (picked in any view) opens its file there.
  */
 function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: ReturnType<typeof useExplorer.getState>) {
   if (!s.snapshot || !codeBeside() || s.viewMode !== prev.viewMode) return;
@@ -1035,8 +1058,6 @@ function followIntoCodeBeside(s: ReturnType<typeof useExplorer.getState>, prev: 
   const max = useExplorer.getState().dockMax;
   // A33: a coverage-lens pick opens the render / call site itself, once: the selection's own open is skipped
   if (shown && shown !== (prev.inspectedId ?? prev.selectedId) && !siteNext && openInCodeBeside(shown, { quiet: true })) useExplorer.getState().setDockMax(max);
-  const entry = s.codeView && s.codeView !== prev.codeView ? s.codeView.stack[s.codeView.at] : undefined;
-  if (entry && !entry.diff && openInCodeBeside(entry.id, { line: entry.line })) s.showCode(undefined);
 }
 loadProject(useExplorer.getState().snapshot?.rootDir);
 

@@ -89,7 +89,7 @@ export function NodeDiffView({ node, snapshot }: NodeDiffViewProps) {
     return { threadsAt: at.size ? threadsAt : NO_THREADS, elsewhere };
   }, [allThreads, mine, node.filePath, lines, whole]);
   const counts = { add: loaded?.added ?? 0, del: loaded?.removed ?? 0 };
-  // names in the code lead on, in this dialog (components/codeNav.tsx)
+  // names in the code lead on (components/codeNav.tsx)
   const index = useExplorer((s) => s.index);
   const nav = useMemo(() => ({ snapshot, links: index ? codeLinks(snapshot, index, node, whole) : new Map<string, string>() }), [snapshot, index, node, whole]);
 

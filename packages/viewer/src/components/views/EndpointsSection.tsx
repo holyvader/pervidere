@@ -2,6 +2,7 @@ import { Fragment, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useR
 import { aroundLabel, type Endpoint, type EndpointGroup, endpointGroups, type EndpointWay, fromLabel, methodTone, type PathStep, routeEndpoints, routesCalling, sideWord, stepLabel, stepPlace, summaryLine, whenWord } from "../../graph/routeEndpoints.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { showEndpoints, useEndpointsFocus } from "../../lib/showEndpoints.ts";
+import { showNodeCode } from "../../lib/codeEditor.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -15,7 +16,7 @@ import "./endpoints.css";
 
 /** Opens a step: its line (where it calls the next step) in the code, else its details. */
 function openStep(step: PathStep) {
-  if (step.line && step.via !== "route") useExplorer.getState().showCode(step.id, step.line);
+  if (step.line && step.via !== "route") showNodeCode(step.id, step.line);
   else showDetails(step.id);
 }
 
@@ -73,7 +74,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   };
   const actionsFor = (ep: Endpoint) => ({
     showSites: () => setKeys(new Set([...keys, ep.key])),
-    openSite: () => ep.sites[0] && useExplorer.getState().showCode(ep.sites[0].owner, ep.sites[0].line),
+    openSite: () => ep.sites[0] && showNodeCode(ep.sites[0].owner, ep.sites[0].line),
     findUsages: () => setUsages({ of: routeId, key: usageKey === ep.key ? undefined : ep.key }),
   });
   const headMenu = (e: MouseEvent) =>

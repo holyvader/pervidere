@@ -47,6 +47,7 @@ import { keyHint } from "../lib/keymap.ts";
 import { askClaude, copySubmenu, elementMenu } from "./menus/elementMenu.tsx";
 import { keyOf } from "../lib/fileViewMenus.ts";
 import { groups, later } from "./menus/menuParts.ts";
+import { showNodeCode } from "../lib/codeEditor.ts";
 import { routesEntry } from "./routesMenu.tsx";
 
 /** Each relation, read both ways: what the node points at, and what points at it. */
@@ -389,7 +390,7 @@ export function edgeMenuEntries(e: Edge): MenuEntry[] {
   const others = EDGE_GROUPS.filter((g) => g.group !== group && st.enabled[g.group]);
   return groups(
     [
-      ...(e.line && from && hasCode(from) ? [{ type: "item", value: "line", label: "Show where it happens", icon: <IconCode size={I} />, hint: `:${e.line}`, onSelect: () => setTimeout(() => st.showCode(e.from, e.line), 0) } satisfies MenuEntry] : []),
+      ...(e.line && from && hasCode(from) ? [{ type: "item", value: "line", label: "Show where it happens", icon: <IconCode size={I} />, hint: `:${e.line}`, onSelect: () => setTimeout(() => showNodeCode(e.from, e.line), 0) } satisfies MenuEntry] : []),
       { type: "item", value: "from", label: `Go to ${from ? displayName(from) : "source"}`, icon: <IconArrowUp size={I} />, onSelect: () => st.addNodes([], { focus: e.from }) },
       { type: "item", value: "to", label: `Go to ${to ? displayName(to) : "target"}`, icon: <IconArrowDown size={I} />, onSelect: () => st.addNodes([], { focus: e.to }) },
       { type: "item", value: "ends", label: "Select both ends", icon: <IconSelect size={I} />, onSelect: () => st.selectMany([e.from, e.to]) },

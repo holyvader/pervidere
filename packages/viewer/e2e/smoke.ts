@@ -76,8 +76,10 @@ await page.locator(".pv-add").waitFor({ state: "hidden", timeout: 3000 }).catch(
 await addFromTree("HomePage", "app/page.tsx#HomePage");
 // One element dropped is selected: the details panel opens.
 await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();
-await page.getByText("Render tree").first().waitFor({ timeout: 5000 }).catch(() => {});
-if ((await page.getByText("Render tree").count()) === 0) fail("details panel did not open");
+// (its Render tree section, not the editor's view of that name)
+const detailsSection = page.locator(':text-is("Render tree"):not([role=radio] *)');
+await detailsSection.first().waitFor({ timeout: 5000 }).catch(() => {});
+if ((await detailsSection.count()) === 0) fail("details panel did not open");
 // A declaration comes with its file (Settings → "Add with their file"): drawn as the file's row.
 if ((await page.locator('.react-flow__node-frame[data-id="app/page.tsx"]').count()) !== 1) fail("adding a component must draw it in its file");
 if ((await store<string[]>("s.visible")).length !== 2) fail("adding a component must draw it and its file only");
@@ -536,9 +538,9 @@ if ((await page.locator(".pv-codev__group-pane").count()) !== 1) fail("closing a
       .catch(() => fail(why));
   await page.evaluate(() => {
     const st = (window as any).__pv.getState();
-    st.showCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
+    (window as any).__pvCode.showNodeCode((Object.values(st.snapshot.nodes) as any[]).find((n) => n.kind === "component" && n.name === "Button").id);
   });
-  if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open the code dialog");
+  if (await store<unknown>("s.codeView")) fail("Show code with a Code group shouldn't open a dialog");
   await codeTab("Button.tsx", "Show code should open in the Code group");
   if ((await callsPane.locator(".pv-rtree__tab[aria-selected=true] .pv-codev__tab-name").textContent()) !== "App.tsx") fail("the call tree group should keep its file");
   await panes.nth(1).getByRole("button", { name: "Close this group" }).click();

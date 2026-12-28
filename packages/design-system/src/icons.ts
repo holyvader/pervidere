@@ -103,7 +103,8 @@ export {
   ListFilter as IconFilter,
   GitCompareArrows as IconDiff,
   FileDiff as IconCodeDiff,
-  Code as IconCode,
+  Braces as IconCode, // "{}": code, wherever it's opened (the Code view)
+  CodeXml as IconViewTree, // "</>": the Render tree view
   Lock as IconLock,
   LockOpen as IconUnlock,
   Columns2 as IconSplit,

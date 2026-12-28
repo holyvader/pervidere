@@ -15,6 +15,7 @@ import { KIND_META, nodeIcon } from "../../lib/kinds.tsx";
 import { goBack, goForward } from "../../lib/selectionHistory.ts";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
 import { useExplorer, useRelationFilter } from "../../store.ts";
+import { openDetails } from "../../lib/openDetails.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { followInView } from "../../lib/follow.ts";
 import { useAgent } from "../../lib/agent.ts";
@@ -483,7 +484,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
     const rc = cov?.get(r.node);
     const site = r.node.sites?.[0];
     const lens: MenuEntry[] = rc
-      ? [...treeRowCoverageOwn(site, "Go to this render in Code", () => (useExplorer.getState().setDetailsOpen(true), showDetails(r.node.id))), copyCoverageLineItem(`${r.el?.name ?? r.node.id}: ${rc.state === "none" ? "not measured" : `rendered ${rc.ran.reduce((a, b) => a + b, 0)}×`}${site ? ` at ${site.file.split("/").pop()}:${site.line}` : ""}${rc.entered !== undefined ? ` · entered ${rc.entered}×` : ""}`)]
+      ? [...treeRowCoverageOwn(site, "Go to this render in Code", () => openDetails(r.node.id)), copyCoverageLineItem(`${r.el?.name ?? r.node.id}: ${rc.state === "none" ? "not measured" : `rendered ${rc.ran.reduce((a, b) => a + b, 0)}×`}${site ? ` at ${site.file.split("/").pop()}:${site.line}` : ""}${rc.entered !== undefined ? ` · entered ${rc.entered}×` : ""}`)]
       : [];
     setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(r.node.id, [...(pin ? [pin] : []), ...branch, ...lens]), title: <ElementMenuTitle id={r.node.id} /> });
   };

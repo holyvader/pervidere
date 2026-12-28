@@ -526,14 +526,15 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
     case "text":
       return <Markdown text={item.text} linkOf={linkOf} />;
     case "tool": {
+      // (the verb and the path are in two fonts: they share a baseline, the icon is centred)
       const words = TOOL_WORDS[item.name];
       const verb = answer === "denied" ? "Skipped" : words ? words[item.status === "running" ? 0 : 1] : item.name;
       // a parallel step's answered question folds to "<label> · <tool>: allowed" (D11)
       const folded = who && (answer === "allowed" || answer === "denied") ? `${who} · ${item.name}: ${answer}${answer === "allowed" && item.status === "failed" ? ", failed" : ""}` : undefined;
       if (folded)
         return (
-          <Flex align="center" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
-            <Box flexShrink={0} display="inline-flex" color="fg.subtle">
+          <Flex align="baseline" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
+            <Box flexShrink={0} display="inline-flex" alignSelf="center" color="fg.subtle">
               {TOOL_ICONS[item.name] ?? <IconAgent size={13} />}
             </Box>
             <Text as="span" flexShrink={0}>
@@ -545,8 +546,8 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
           </Flex>
         );
       return (
-        <Flex align="center" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
-          <Box flexShrink={0} display="inline-flex" color="fg.subtle">
+        <Flex align="baseline" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
+          <Box flexShrink={0} display="inline-flex" alignSelf="center" color="fg.subtle">
             {item.status === "running" ? <Spinner size="xs" /> : (TOOL_ICONS[item.name] ?? <IconAgent size={13} />)}
           </Box>
           <Text as="span" flexShrink={0}>
@@ -565,8 +566,10 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
     }
     case "file":
       return (
-        <Flex align="center" gap="2" color="fg.muted" fontSize={textPx(12)} minW="0">
-          <IconFile size={13} />
+        <Flex align="baseline" gap="2" color="fg.muted" fontSize={textPx(12)} minW="0">
+          <Box flexShrink={0} display="inline-flex" alignSelf="center">
+            <IconFile size={13} />
+          </Box>
           <Text as="span" flexShrink={0}>
             Changed
           </Text>

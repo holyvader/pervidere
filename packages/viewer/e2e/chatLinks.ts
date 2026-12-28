@@ -146,6 +146,15 @@ try {
   const copied = await bubble.evaluate((el) => (getSelection()!.selectAllChildren(el), getSelection()!.toString()));
   check(copied.split(long).length === 3 && !copied.includes("..."), `IDE-61 copying the text gives the whole path (${copied})`);
   await page.evaluate(() => getSelection()!.removeAllRanges());
+  const heights = await bubble.evaluate((el) => {
+    const gone = [...el.querySelectorAll<HTMLElement>(".pv-path__gone")];
+    const before = el.getBoundingClientRect().height;
+    gone.forEach((g) => (g.style.display = "none"));
+    const without = el.getBoundingClientRect().height;
+    gone.forEach((g) => (g.style.display = ""));
+    return [before, without];
+  });
+  check(heights[0] === heights[1], `IDE-61 what is left out moves nothing up or down (${heights})`);
   const dir = log().locator('.pv-ai-file[aria-label$="deep.ts"]').first();
   check((await dir.locator("[data-path-cut]").count()) === 1, "IDE-61 the changed file's folder is cut in its middle too");
   await shot("ide61-long-paths");

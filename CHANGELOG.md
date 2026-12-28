@@ -12,12 +12,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.92
-- Better: Show code and Show file code open the file in the Code view
+- Better: Show code and Show file code open the file in the Code view (#230)
   The separate code window is gone, so a file's code is in one place. A line number, a card's code button and a diff's Open in Code go there too.
   All changes and the diff of an element stay in their own windows.
-- Fixed: Show details always shows the details
+- Fixed: Show details always shows the details (#230)
   It opens the folded sidebar, and brings the Details in front of the assistant's tab. An element already picked no longer gets unpicked by it.
-- Better: The view switch shows {} for Code and </> for the Render tree
+- Better: The view switch shows {} for Code and </> for the Render tree (#230)
 
 ## 0.8.89
 - New: YAML files fold, have their colours, and show where you are in them (#227)

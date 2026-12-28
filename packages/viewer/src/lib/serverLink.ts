@@ -6,7 +6,8 @@ import { readSetting, writeSetting } from "./settings.ts";
  * once when a request fails to get through; gone, it's asked every couple of seconds and whoever waits
  * (`onServerBack`) goes on by itself. "Failed to fetch" on top of the window told nobody what to do.
  */
-export const useServerLink = create<{ down: boolean; checking: boolean }>(() => ({ down: false, checking: false }));
+export const useServerLink = create<{ down: boolean; checking: boolean; /** The strip was hidden: the status bar says it instead, until the server is back. */ hidden: boolean }>(() => ({ down: false, checking: false, hidden: false }));
+export const hideServerNotice = (hidden = true) => useServerLink.setState({ hidden });
 
 const EVERY_MS = 15_000;
 const RETRY_MS = 2_000;
@@ -42,7 +43,7 @@ export async function checkServer(): Promise<boolean> {
   useServerLink.setState({ checking: true });
   const was = useServerLink.getState().down;
   const up = (await answers()) || (!was && (await new Promise((r) => setTimeout(r, 400)), await answers()));
-  useServerLink.setState({ down: !up, checking: false });
+  useServerLink.setState({ down: !up, checking: false, ...(up ? { hidden: false } : {}) });
   if (up && was) for (const fn of backWatchers) fn();
   plan();
   return up;

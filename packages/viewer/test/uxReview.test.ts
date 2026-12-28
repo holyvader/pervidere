@@ -58,6 +58,8 @@ describe("menus of the new places", () => {
   test("the server's gone", () => {
     expect(labels(serverDownEntries("/tmp/pervidere.log"))).toEqual(["Try again", "|", "Copy the log's path"]);
     expect(labels(serverDownEntries(""))).toEqual(["Try again"]);
+    expect(labels(serverDownEntries("", "strip"))).toEqual(["Try again", "Hide"]);
+    expect(labels(serverDownEntries("", "status"))).toEqual(["Try again", "Show the notice"]);
   });
   test("two kinds of Copy in one menu are named apart", () => {
     const item = (label: string): MenuEntry => ({ type: "item", value: label, label, onSelect: () => {} });

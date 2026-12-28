@@ -43,10 +43,10 @@ IDE-39 an import cycle is told once, when a change closes it, between files or b
 IDE-40 a package added is one that its package.json didn't list before
 IDE-41 a limit on imports is about the file that went over it, also when only the files that import it changed
 IDE-42 a public API changed when an export is gone or has another shape, also through a re-export; a new export, a body or a way of writing isn't a change
-IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, asks why, or its work broke the line
+IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, or its work broke the line
 IDE-44 a ticket or an ID looked up in the contracts finds its own lines, never those of a number it is the start of
 IDE-45 a ticket an assistant writes into a new contract that nothing in the project's history, files or your words names is pointed out before you save
-IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder, as a guess that may miss; when none fits, or none is written down, it is told so
+IDE-48 asked why with no line or ticket named, an assistant is told where the reasons are written, and to say so when none is; the app doesn't guess which one is meant
 IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
 IDE-47 moving reasons to a file of their own loses no word of them and nothing that is there already
 IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers

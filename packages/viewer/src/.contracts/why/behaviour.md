@@ -1,6 +1,6 @@
 # Why: How the app behaves
 
-## IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, asks why, or its work broke the line
+## IDE-43 every assistant gets how a line works with the line, and its reason and tickets only when they matter: the message names it or a ticket of it, or its work broke the line
 Bart (2026-12-27): the contracts are the knowledge base of the business rules, for developers and assistants. Reasons are for people first, so they don't fill every conversation; a line that has one says so, or an assistant would take an odd rule for a mistake
 
 ## IDE-45 a ticket an assistant writes into a new contract that nothing in the project's history, files or your words names is pointed out before you save
@@ -9,8 +9,9 @@ a made-up reason in a knowledge base is worse than none
 ## IDE-46 a reason in a file of its own whose line is gone, or says something else now, is pointed out
 two files drift apart quietly
 
-## IDE-48 asked why with no line or ticket named, an assistant gets the reasons of the lines the question's words are about, in any folder, as a guess that may miss; when none fits, or none is written down, it is told so
-People ask in their own words and don't know the IDs. Before 0.8.74 such a question brought the whole project's general reasons instead of the one asked about. An assistant that isn't told that a reason is missing tends to make one up, and one that gets a wrong reason without a word of doubt passes it on.
+## IDE-48 asked why with no line or ticket named, an assistant is told where the reasons are written, and to say so when none is; the app doesn't guess which one is meant
+People ask in their own words and don't know the IDs. From 0.8.74 to 0.8.77 the app picked up to three reasons by the question's words. In the contracts benchmark (Bart's runs, 2026-12-28) that found the right one for 1 of 3 questions in a large project, and the answers held 52 of 56 facts against 56 for assistants that looked in the files themselves. Bart (2026-12-28) chose to simplify it. An assistant that isn't told that a reason may be missing tends to make one up.
+tickets: #216, #217, #220
 
 ## IDE-49 the app's server not answering blocks nothing: its notice can be hidden, and a file saved meanwhile goes to disk by itself once the server answers
 Bart (2026-12-28): the notice stayed on screen and saving did nothing; it can't block the IDE from any action

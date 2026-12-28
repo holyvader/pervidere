@@ -7,7 +7,7 @@ import { itemEntries } from "../src/components/agent/conversationMenu.tsx";
 import { contractsItemMenu, editMenu, findingMenu, sentMenu } from "../src/components/agent/contractsItemMenu.tsx";
 import { type AgentItem, useAgent } from "../src/lib/agent.ts";
 import { acceptEdit } from "../src/lib/contractsGuard.ts";
-import { asksWhy, linesAsked, namesTicket, briefing, checkNotes, checksOf, sentText, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
+import { asksWhy, namesTicket, briefing, checkNotes, checksOf, sentText, checkTitle, compareChecks, type ContractEdit, type ContractsItem, editsSince, foldersFor, heldTexts, idsIn, sendBackText, testsToRun, affectedLines } from "../src/lib/contractsTurn.ts";
 import { conversationEntries, stepText } from "../src/lib/conversationGroups.ts";
 import { feedBubbles } from "../src/lib/liteBubbles.ts";
 import { threadState } from "../src/lib/threads.ts";
@@ -196,19 +196,18 @@ describe("IDE-43 AI-1 reasons on demand, the same for every assistant", () => {
     expect(b.sent.reasons).toBeUndefined();
     expect(sentText(b.sent)).toBe("3 lines");
   });
-  test("a line or a ticket named brings that reason; why brings the folder's; once a conversation", () => {
+  test("a line or a ticket named brings that reason; asked why without one, where to look; once a conversation", () => {
     const b = said("What about SHOP-214?")!;
     expect(b.text).toContain("PAY-1 PAY-1 text\n  Because two pages paid twice\n  Tickets: SHOP-214, #45");
     expect(b.text).not.toContain("of b");
     expect(sentText(b.sent)).toBe("3 lines and 1 reason");
     expect(said("PAY-1 again", ["src/pay"], b.now)).toBeUndefined();
-    const later = said("Dlaczego tak?", ["src/pay"], b.now)!;
-    expect(later.text).toContain("of b");
-    expect(later.text).not.toContain("twice");
-    expect(later.sent).toMatchObject({ folders: ["src/pay"], lines: 0, reasons: 1 });
-    expect(sentText(later.sent)).toBe("1 reason");
-    for (const q of ["Why is it so?", "jaki jest powód", "Skąd ta zasada", "warum?"]) expect(said(q)!.sent.reasons).toBe(2);
-    for (const q of ["reasoning about it", "add a whyever field"]) expect(said(q)!.sent.reasons).toBeUndefined();
+    for (const q of ["Why is it so?", "jaki jest powód", "Skąd ta zasada", "warum?"]) {
+      expect(said(q)!.text).toContain("Start with src/pay/.contracts/why/c.md, src/pay/.contracts/c.md.");
+      expect(said(q)!.text).not.toMatch(/twice|of b/);
+      expect(said(q)!.sent.reasons).toBeUndefined();
+    }
+    for (const q of ["reasoning about it", "add a whyever field"]) expect(said(q)!.text).not.toContain("The reasons are written");
   });
   test("too long for a message: where to read it", () => {
     const long = [folder("src/pay", [line("PAY-1", { because: "x".repeat(9000), why: { file: "src/pay/.contracts/why/c.md", line: 3 } })])];
@@ -234,31 +233,26 @@ describe("a question why, in a person's words", () => {
     folder("src/mail", [line("MAI-1", { text: "a newsletter goes out at most once a week", because: "people unsubscribed", tickets: ["https://github.com/acme/shop/pull/45"] })]),
   ];
   const said = (q: string, dirs = [""]) => briefing(shop, dirs, new Map(), q)!;
-  const only = (q: string) => (said(q).text.split("# Why, for what this message is about\n")[1] ?? "").match(/[A-Z]{3}-\d(?= )/g) ?? [];
-  test("IDE-48 the line its words are about, in whichever folder; not the project's general ones", () => {
-    expect(only("Why do we let a reserved item go so quickly?")).toEqual(["STO-1"]);
-    expect(only("People complain about the newsletters going out weekly at most. What is the reason?")).toEqual(["MAI-1"]);
-    expect(said("Why do we let a reserved item go so quickly?").sent).toMatchObject({ folders: [""], lines: 1, reasons: 1 });
-    // the words may fit another line than the one meant, so it never comes as the answer
-    expect(said("Why do we let a reserved item go so quickly?").text).toContain("the one asked about may be another");
-    expect(said("What about #12?").text).not.toContain("may be another");
+  test("IDE-48 it is told where the reasons are, in any language; none is picked for it", () => {
+    for (const q of ["Why do we let a reserved item go so quickly?", "Dlaczego rezerwacja tak szybko wygasa?"]) {
+      expect(said(q).text).toContain(".contracts/why/*.md of the project's folders");
+      expect(said(q).text).toContain("If none says why, say that it isn't written down.");
+      expect(said(q).text).not.toMatch(/abandoned|unsubscribed|misread|Start with/);
+      expect(said(q).sent.reasons).toBeUndefined();
+    }
+    expect(said("Why is it let go so quickly?", ["src/stock"]).text).toContain("Start with src/stock/.contracts/c.md.");
   });
-  test("IDE-48 a line without a reason says so; nothing that fits says so, in any language", () => {
-    const none = said("Why is the stock counted again each night?");
-    expect(none.text).toContain("STO-2 stock is counted again every night\n  (no reason is written down; contract: src/stock/.contracts/c.md)");
-    expect(none.sent.reasons).toBeUndefined();
-    const polish = said("Dlaczego rezerwacja tak szybko wygasa?");
-    expect(polish.text).toContain("No line fits this question by its words");
-    expect(polish.text).toContain(".contracts/why/*.md");
-    expect(polish.sent.reasons).toBeUndefined();
-    expect(only("Dlaczego rezerwacja tak szybko wygasa?")).toEqual([]);
+  test("IDE-48 a line or a ticket named brings its reason, and no search", () => {
+    for (const q of ["Why STO-1?", "Why did we do #12?"]) {
+      expect(said(q).text).toContain("abandoned baskets blocked the shelf");
+      expect(said(q).text).not.toContain("The reasons are written");
+      expect(said(q).sent.reasons).toBe(1);
+    }
+    // named, but nothing is written about it
+    expect(said("Why STO-2?").text).toContain("The reasons are written");
   });
-  test("at most three, the closest first", () => {
-    const many = [folder("src/a", Array.from({ length: 6 }, (_, i) => line(`A-${i}`, { text: `orders are archived nightly ${i === 4 ? "after invoices close" : ""}`, because: "x" })))];
-    const all = many[0]!.files[0]!.lines.map((l) => ({ folder: "src/a", file: "f", line: l }));
-    const got = linesAsked(all, "Why are orders archived nightly only after invoices close?", []).map((l) => l.line.id);
-    expect(got[0]).toBe("A-4");
-    expect(got.length).toBeLessThanOrEqual(3);
+  test("IDE-48 no reason anywhere: it is told so", () => {
+    expect(briefing([folder("", [line("APP-1")])], [""], new Map(), "Why is that?")!.text).toContain("No reason is written down in this project's contracts.");
   });
   test("asking, and only using the word", () => {
     for (const q of ["Why?", "why is it so", "What was the reason for this?", "Explain the rationale", "jaki jest powód", "Czemu to tak działa?", "Podaj przyczynę", "warum ist das so"]) expect([q, asksWhy(q)]).toEqual([q, true]);

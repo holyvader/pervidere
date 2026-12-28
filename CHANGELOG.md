@@ -17,6 +17,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Bun's own errors for a test file that doesn't load now show in Tests too.
 - Fixed: Fold arrows of the code editor no longer show through Contracts, Tests, Flows and Git (#223)
 
+## 0.8.87
+- Fixed: The address suggestions in the Live preview are no longer hidden behind the route bar (#221)
+  Pages, recent addresses and dev servers show in full over the page, also in a narrow panel.
+
 ## 0.8.86
 - Fixed: Comments no longer show in the Markdown preview (#226)
   Markers such as `<!-- BEGIN:nextjs-agent-rules -->` are hidden, also when a comment has several lines.

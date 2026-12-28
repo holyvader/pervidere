@@ -108,8 +108,9 @@ test("LOOK-R9 the columns left of the code keep their width while a file scrolls
     }
   }
   expect(found.sort()).toEqual(["cm-pvBlameGutter", "cm-pvBpGutter", "cm-pvCovGutter", "cm-pvDiffGutter", "cm-pvRiskGutter", "cm-pvTestGutter"]);
-  const editor = viewer.find((s) => s.file.endsWith("lib/codeMirror.ts"))!.text;
-  expect(editor).toMatch(/"\.cm-foldGutter \.cm-pvFold": \{[^}]*width: "calc\(1ch \+ 2px\)"/);
+  // the fold arrows, open and folded
+  const folds = viewer.find((s) => s.file.endsWith("lib/foldMarks.ts"))!.text;
+  expect(folds).toMatch(/"\.cm-pvFold": \{[^}]*\bwidth: "1\.4em"/);
 });
 
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */

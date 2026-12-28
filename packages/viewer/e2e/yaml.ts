@@ -155,9 +155,32 @@ try {
   await settle();
   const folded = await lines();
   check(!folded.some((l) => l.includes("acme/web")) && folded.some((l) => l.includes("acme/api")), "a key folds from the gutter, the next one stays", folded.slice(0, 9));
+  // the arrows: the folded one always, an open block's with the pointer over the gutter
+  const arrows = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity));
+  await page.mouse.move(5, 5);
+  await settle();
+  const label = await page.locator(".cm-foldPlaceholder").allInnerTexts();
+  const hidden = service("web", 3000).trimEnd().split("\n").length - 1;
+  check(label.join() === `${hidden} lines`, "IDE-60 folded code says how many lines it hides", label);
+  check((await arrows(".cm-pvFold:not([data-open]):visible")).includes("1") && (await arrows(".cm-pvFold[data-open]")).every((o) => o === "0"), "IDE-60 only the folded arrow is in sight away from the gutter");
   await shot("yaml-folded");
+  const arrow = page.locator(".cm-foldGutter .cm-gutterElement:visible .cm-pvFold:not([data-open])").last();
+  await arrow.hover();
+  await settle();
+  check((await arrows(".cm-pvFold[data-open]")).every((o) => o === "1"), "IDE-60 the pointer over the gutter shows the open blocks' arrows");
+  await shot("yaml-fold-hover");
+  await arrow.click({ button: "right" });
+  await menu.waitFor({ state: "visible" });
+  const foldMenu = (await menu.locator("[role=menuitem]").allInnerTexts()).map((t) => t.trim().split("\n")[0]!.trim());
+  check(foldMenu.slice(0, 3).join() === "Unfold,Fold All,Unfold All" && foldMenu.some((t) => t.startsWith("Ask Claude about line")), "an arrow's menu", foldMenu);
+  await menu.getByRole("menuitem", { name: "Unfold", exact: true }).click();
+  await settle();
+  check((await lines()).some((l) => l.includes("acme/web")), "Unfold in the menu opens it");
   await foldAt(web);
   await settle();
+  await page.locator(".cm-foldPlaceholder").click();
+  await settle();
+  check((await lines()).some((l) => l.includes("acme/web")), "a click on the label opens it");
 
   // sticky lines
   const ci = ".github/workflows/ci.yaml";

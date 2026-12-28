@@ -4,7 +4,7 @@ import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GitBlame, GitBlameCommit } from "@pervidere/schema";
 import { ageSteps, blameLabel, blameOn, blameOf, blameTooltip, useBlame } from "./blameCore.ts";
-import { codeUi } from "./codeUi.ts";
+import { codeUi, type FoldActions } from "./codeUi.ts";
 import { isComparison } from "./diff.ts";
 import { openMenu } from "./menuHost.ts";
 import { useExplorer } from "../store.ts";
@@ -243,11 +243,11 @@ export function blameGutter(file: string): Extension {
   return [fileOf.of(file), blameField, sync, shownConf.of([]), blameTheme];
 }
 
-/** The line numbers' right-click (GT2): annotate, the line's commit, copy, Ask Claude. */
-export function lineNumberContextMenu(view: EditorView, from: number, event: Event, file: string, readOnly: boolean): boolean {
+/** The line numbers' right-click (GT2): annotate, the line's commit, copy, Ask Claude; on the fold chevrons, folding first. */
+export function lineNumberContextMenu(view: EditorView, from: number, event: Event, file: string, readOnly: boolean, fold?: FoldActions): boolean {
   const e = event as MouseEvent;
   const line = view.state.doc.lineAt(from).number;
-  lazyMenu(e, codeUi.lineNumber({ file, line, writable: !readOnly, at: { x: e.clientX, y: e.clientY } }), `Line ${line}`);
+  lazyMenu(e, codeUi.lineNumber({ file, line, writable: !readOnly, at: { x: e.clientX, y: e.clientY }, fold }), `Line ${line}`);
   return true;
 }
 

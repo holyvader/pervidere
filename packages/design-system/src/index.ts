@@ -97,6 +97,7 @@ export {
   useAppThemes,
 } from "./appThemes.ts";
 export { spinnerElement } from "./components/spinnerElement.ts";
+export { chevronElement } from "./components/chevronElement.ts";
 export { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 export { applyStoredDiagramPalette, DIAGRAM_PALETTES, setDiagramPalette, useDiagramPalette, type DiagramPaletteId } from "./diagramPalettes.ts";
 export { dur, EASE, MOTION, motionMs, type MotionKey } from "./motion.ts";

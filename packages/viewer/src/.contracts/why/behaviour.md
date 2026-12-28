@@ -39,3 +39,6 @@ Bart (2026-12-28): with the assistant's tab in front the menu item did nothing. 
 
 ## IDE-59 code opens in the Code view only: Show code and Show file code do what Show in › Code does, and no dialog shows a file's code a second time; a dialog may show what changed
 Bart (2026-12-28): he doesn't want duplicated views. The items stay in the menu as a shortcut; All changes stays as it is
+
+## IDE-60 folded code says how many lines it hides and keeps its arrow in sight; the arrow of an open block shows with the pointer over the gutter
+Bart (2026-12-28): the arrows typed as text looked poor, so they are the app's chevron icon. From four drawings he picked the chevron on a small tile with the logo's cut corners, tinted where code is folded so it is easy to find. The number of lines replaced a bare "…"

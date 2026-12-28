@@ -11,9 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.95
+## 0.8.96
 - Fixed: The line number column in Code keeps its width while you scroll (#232)
   It moved the code sideways when the caret's line, a fold arrow, a test or a coverage mark came into view.
+
+## 0.8.95
+- Better: Clearer folding arrows in the code editor (#231)
+  They are the app's chevron icon now. Folded code has a coloured tile beside its line number, and says how many lines it hides.
+  Right-click an arrow to fold, unfold, fold all or unfold all.
 
 ## 0.8.94
 - Better: Show code and Show file code open the file in the Code view (#230)

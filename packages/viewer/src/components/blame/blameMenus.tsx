@@ -1,8 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCommit, IconCopy, IconDiff, IconGitGraph, IconPullRequest, IconUser } from "@pervidere/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconChevronsDown, IconChevronsUp, IconCommit, IconCopy, IconDiff, IconGitGraph, IconPullRequest, IconUser } from "@pervidere/design-system/icons";
 import type { GitBlameCommit, GitRequest } from "@pervidere/schema";
 import { useAgent } from "../../lib/agent.ts";
 import { blameApplies, blameOn, closeCommitPopover, openCommitPopover, showCommitDiff, showCommitForLine, showCommitInGit, toggleBlame, withGitRefs } from "../../lib/blame.ts";
+import type { FoldActions } from "../../lib/codeUi.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { showRequestChanges } from "../../lib/gitLogActions.ts";
 import { useExplorer } from "../../store.ts";
@@ -36,10 +37,18 @@ export function askAboutCommit(c: GitBlameCommit, file: string, line: number, re
   askClaudeAbout(`Commit ${c.sha.slice(0, 8)} “${c.summary}” by ${c.author}, ${c.date.slice(0, 10)}${pr}: it last changed ${file} line ${line}. Why was it changed, and what did it change?`);
 }
 
-/** The line numbers' menu: the line's commit and annotations (working tree in a repository), copy, Ask Claude. */
-export function lineNumberMenu(p: { file: string; line: number; writable: boolean; at: { x: number; y: number } }): MenuEntry[] {
+/** The line numbers' menu, and with `fold` the fold chevrons': folding, the line's commit and annotations (working tree in a repository), copy, Ask Claude. */
+export function lineNumberMenu(p: { file: string; line: number; writable: boolean; at: { x: number; y: number }; fold?: FoldActions }): MenuEntry[] {
   const git = p.writable && blameApplies();
+  const { fold } = p;
   return groups(
+    fold
+      ? [
+          ...(fold.toggle ? [item("fold", fold.folded ? "Unfold" : "Fold", fold.toggle, { icon: fold.folded ? <IconChevronDown size={I} /> : <IconChevronRight size={I} /> })] : []),
+          item("fold-all", "Fold All", fold.foldAll, { icon: <IconChevronsUp size={I} /> }),
+          item("unfold-all", "Unfold All", fold.unfoldAll, { icon: <IconChevronsDown size={I} /> }),
+        ]
+      : [],
     git ? [item("blame-line", `Show commit for line ${p.line}`, later(() => void showCommitForLine(p.file, p.line, p.at)), { icon: <IconCommit size={I} /> })] : [],
     git ? [annotateEntry(p.file)] : [],
     [

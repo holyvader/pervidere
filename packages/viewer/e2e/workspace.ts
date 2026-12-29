@@ -371,7 +371,7 @@ try {
   };
   type Rec = { id: string; title: string; dir?: string; branch?: string; archived?: string; isolated: boolean };
   const threadsOf = async (dir: string) => (await api<{ threads: Rec[] }>(`api/threads?path=${encodeURIComponent(dir)}`)).threads ?? [];
-  // a thread with its own copy, as the New thread dialog made them before 0.8.99 (IDE-64): those keep working
+  // a thread with its own copy, as the New thread dialog made them before 0.8.101 (IDE-64): those keep working
   const newThread = async (title: string) => {
     await threadTabs().waitFor();
     await page.evaluate(async (title) => {

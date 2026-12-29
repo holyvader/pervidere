@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.99
+## 0.8.101
 - Better: A new thread is another chat in the folder you have open (#234)
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.
 - New: Ask for a worktree in the chat (#234)
@@ -19,6 +19,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   The worktree opens in Restricted mode. The task waits in the chat and starts when you trust the folder.
   The Projects list marks these worktrees, and the tooltip names the chat.
 - Fixed: A project closed right after you came back to it stays closed (#234)
+
+## 0.8.99
+- Fixed: In-app updates are available again for ad hoc macOS builds.
+  This release includes the security changes from 0.8.98, which was not published.
+  Apple Developer ID signing and notarization are still pending.
 
 ## 0.8.98
 - New: New projects open in Restricted mode. Review the project before running its tools or assistants.

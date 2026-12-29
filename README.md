@@ -28,6 +28,25 @@ Static analysis + interactive diagram for React / Next.js codebases.
 - **`packages/design-system`**: Chakra UI v3 wrapper, the only place Chakra is imported.
 - **`packages/schema`**: snapshot types shared by the scanner and the viewer.
 
+## macOS releases and updates
+
+Download the DMG from [GitHub Releases](https://github.com/holyvader/pervidere/releases/latest) or use **Settings → Updates** in Pervidere. The release workflow currently builds for Apple silicon. Version 0.8.97 can update directly to 0.8.99, which includes the changes from the unpublished 0.8.98.
+
+**Apple Developer ID signing and notarization are still pending.** For now, GitHub Actions publishes ad hoc signed builds. The updater checks the archive size, SHA-256 digest, app identifier, version and code signatures. These checks detect damage. They cannot independently confirm the publisher if someone takes control of the GitHub release. The updater relies on that release when transferring saved sign-ins to the new build. macOS may warn you on first launch.
+
+To enable verified releases, a maintainer needs an Apple Developer Program membership, a Developer ID Application certificate with its private key, and access to Apple's notarization service. Set the following in the repository under **Settings → Secrets and variables → Actions**.
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `MAC_CERT_P12_BASE64` | Base64-encoded PKCS#12 export of the certificate and private key |
+| Secret | `MAC_CERT_PASSWORD` | Password protecting that export |
+| Secret | `APPLE_ID` | Apple account used for notarization |
+| Secret | `APPLE_APP_PASSWORD` | App-specific password for that account |
+| Variable | `PERVIDERE_TEAM_ID` | 10-character Apple Team ID |
+| Variable | `PERVIDERE_SIGN_IDENTITY` | 40-character SHA-1 fingerprint of the Developer ID Application certificate |
+
+Leave all six settings unset for ad hoc releases. Partial configuration or a failed signing check stops publication. Once a Developer ID build is installed, updates must use the same verified team. See [release checks](docs/security.md#macos-distribution) for local builds and testing.
+
 ## Usage
 
 ```bash

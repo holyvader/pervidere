@@ -1,6 +1,6 @@
 # Builds the macOS app and publishes it as a GitHub release, once per version: the desktop app finds
 # its updates there (packages/scanner/src/appUpdate.ts). Runs on main; a version already released is
-# skipped. A pull request that changes the packaging or the updater gets the build and the update
+# skipped. A pull request that changes the packaging, the updater or what a project may run gets the build and the update
 # test, and publishes nothing.
 name: Release
 
@@ -14,6 +14,8 @@ on:
       - packages/desktop/package.ts
       - packages/desktop/update.cjs
       - packages/desktop/e2e/update.ts
+      - packages/desktop/e2e/security.cjs
+      - packages/scanner/src/security.ts
       - packages/scanner/src/appUpdate.ts
       - packages/scanner/src/keychainHandover.ts
       - packages/server/build.ts

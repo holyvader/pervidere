@@ -863,8 +863,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill, 9 for an event about files, 10 for one about the architecture (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill, 9 for an event about files, 10 for one about the architecture, 11 for a manual start (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   /** = the file name. */
   name: string;
   /** What the user calls it, in any words; absent: its `name`, which stays what it is saved and found by. */
@@ -881,6 +881,11 @@ export interface LoopGraph {
   nodes: LoopNode[];
   edges: LoopEdge[];
 }
+/** Whether you start it yourself, with your message as its task: it has a manual start, or begins with no event at all. */
+export const startsByHand = (g: Pick<LoopGraph, "nodes" | "edges" | "start">): boolean => {
+  const first = g.nodes.find((n) => n.id === g.start);
+  return !!first && (first.kind !== "event" || flowStarts(g).some((n) => n.on === "manual"));
+};
 /** The event steps a flow starts on: its start, and every other event nothing leads to that leads somewhere (scanner/src/agentLoops.ts and viewer lib/loopGraph.ts). */
 export function flowStarts(g: Pick<LoopGraph, "nodes" | "edges" | "start">): Extract<LoopNode, { kind: "event" }>[] {
   const events = g.nodes.filter((n): n is Extract<LoopNode, { kind: "event" }> => n.kind === "event");
@@ -939,6 +944,8 @@ export interface AgentConversationRecord {
   sessionId?: string;
   /** Whose session it is (none: Claude's). */
   engine?: AgentEngine;
+  /** How hard the assistant thinks in it (none: as the AI settings say). */
+  effort?: string;
   baseline?: { id: string; at: string; sha?: string };
   changed?: string[];
   /** Claude's last task list. */
@@ -1410,7 +1417,7 @@ export interface HostRequestRow extends GitRequest {
 }
 
 /** What a flow's event step stands for (viewer/src/lib/flowEvents.ts). */
-export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule" | FlowFileEventKind;
+export type FlowEventKind = "commit" | "push" | "request" | "merged" | "ciFailed" | "feedback" | "reviewAsked" | "mainMoved" | "testsFailed" | "contractBroken" | "appError" | "ticket" | "schedule" | "manual" | FlowFileEventKind;
 /** What happened to files: they only start a flow, and each has settings (`files`). */
 export type FlowFileEventKind = "folderAdded" | "fileAdded" | "fileChanged" | "fileOver" | "importForbidden" | "ruleLoosened" | "importCycle" | "packageAdded" | "apiChanged";
 /** Those about the project's structure: a flow's file holds them from version 10. */
@@ -1457,7 +1464,7 @@ export function flowFilesProblem(on: FlowFileEventKind, f: Partial<FlowFiles> | 
 /** An event about the architecture, or a limit on imports: a flow's file holds them from version 10. */
 export const needsVersion10 = (n: LoopNode): boolean => n.kind === "event" && (ARCHITECTURE_KINDS.includes(n.on as FlowFileEventKind) || n.files?.measure === "imports" || n.files?.measure === "importedBy");
 /** Events that only start a flow: nothing leads to them. */
-export const onlyStarts = (on: FlowEventKind): boolean => on === "schedule" || (FILE_EVENT_KINDS as readonly string[]).includes(on);
+export const onlyStarts = (on: FlowEventKind): boolean => on === "schedule" || on === "manual" || (FILE_EVENT_KINDS as readonly string[]).includes(on);
 /** What a rule found. Folders end with no slash; `name`: the class or function that is over. */
 export interface FlowFileHit {
   rule: FlowFileRule;

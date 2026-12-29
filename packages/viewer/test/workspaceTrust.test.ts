@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
+import { useExplorer } from "../src/store.ts";
 import { askText, noteText, trustEntries, trustFileEntries } from "../src/components/WorkspaceTrust.tsx";
-import { answerTrust, askTrust, closeTrust, onRefused, type TrustReview, useTrust } from "../src/lib/workspaceTrust.ts";
+import { answerTrust, askOnce, askTrust, closeTrust, onRefused, reviewTrust, type TrustReview, useTrust } from "../src/lib/workspaceTrust.ts";
 
 const review = (trusted: boolean, digest = "d1"): TrustReview => ({ root: "/p", digest, files: ["CLAUDE.md"], trusted });
 const plain = globalThis.fetch;
@@ -31,6 +32,24 @@ test("IDE-71 a refused action opens the dialog, named; what runs by itself doesn
   expect(useTrust.getState().ask).toBeUndefined();
   await onRefused("/api/scripts/run", refusal(), true);
   expect(useTrust.getState().ask).toEqual({ root: "/p", reason: "refused", what: "Running a script" });
+});
+
+test("IDE-71 opening it asks once ever; a restricted project asked about before opens with no question, and Review project trust still asks", async () => {
+  const before = globalThis.localStorage;
+  const kept = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } });
+  await askOnce("/p", "opened");
+  expect(useTrust.getState().ask).toEqual({ root: "/p", reason: "opened" });
+  closeTrust();
+  // kept with the settings, which the desktop app keeps across restarts
+  expect(kept.get("pervidere.trustAsked")).toContain("/p");
+  await askOnce("/p", "opened");
+  expect(useTrust.getState()).toMatchObject({ ask: undefined, trusted: { "/p": false } });
+  useExplorer.setState({ snapshot: { rootDir: "/p" } as never });
+  reviewTrust();
+  expect(useTrust.getState().ask).toEqual({ root: "/p", reason: "review" });
+  useExplorer.setState({ snapshot: undefined as never });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: before });
 });
 
 test("IDE-71 the dialog says why it asks, for each reason", () => {

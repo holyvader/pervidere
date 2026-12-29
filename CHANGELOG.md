@@ -11,6 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.107
+- Fixed: Review project trust opens for every project, and the Mac app updates again (#241)
+  0.8.105 and 0.8.106 were never released for the Mac, so a project with linked or many assistant files stayed blocked. This version has everything from both.
+- Better: A project is asked about its trust once (#241)
+  Open it again and there is no question, also after a restart. Review project trust in the bottom bar opens it whenever you want.
+- New: Pick the effort under the message box (#241)
+  From Low to Max, kept for the conversation; new ones start from Settings › Assistants. Codex goes up to Extra high, and Gemini has no such setting.
+- Better: The usage ring is under the message box (#241)
+- New: Run a flow from the message box (#241)
+  The flows menu replaces "Repeat until a check passes". Pick a flow and your next message is its task. Repeats you saved are in the menu, ready to save as flows.
+  New flow can start from "Fix until a check passes".
+- New: A Manual start for flows (#241)
+  A flow can have it beside another start, a commit for example, so it runs by itself and when you ask.
+- New: A flow's question shows over the message box (#241)
+  Approve it there, or write what should change and send. It works for flows that run outside the chat too.
+
 ## 0.8.106
 - Fixed: A flow that runs in its own copy can commit there again (#240)
   It stopped at its Commit step when the project had flow or agent files that aren't committed, or that git ignores.

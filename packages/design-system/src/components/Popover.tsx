@@ -4,6 +4,8 @@ import type { ReactElement, ReactNode, RefObject } from "react";
 export interface PopoverProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** It is gone and has given the focus back: open a dialog from here, or its closing closes the dialog too. */
+  onClosed?: () => void;
   /** Element that opens it (the popover is placed against it)… */
   trigger?: ReactElement;
   /** …or a point in client coordinates (e.g. where the canvas was right-clicked). */
@@ -20,11 +22,12 @@ export interface PopoverProps {
 }
 
 /** A floating panel (picker, quick add): focus trapped inside, closes on outside click / Esc. */
-export function Popover({ open, onOpenChange, trigger, at, placement = "bottom", label, initialFocusEl, width = "480px", height, children, container }: PopoverProps) {
+export function Popover({ open, onOpenChange, onClosed, trigger, at, placement = "bottom", label, initialFocusEl, width = "480px", height, children, container }: PopoverProps) {
   return (
     <ChakraPopover.Root
       open={open}
       onOpenChange={(e) => onOpenChange(e.open)}
+      onExitComplete={onClosed && (() => requestAnimationFrame(() => requestAnimationFrame(onClosed)))}
       positioning={{
         placement,
         gutter: 12,

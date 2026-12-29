@@ -24,6 +24,8 @@ export interface SelectProps {
   placeholder?: string;
   size?: "xs" | "sm" | "md";
   width?: string;
+  /** Only as wide as what's picked, and narrower (…) when its place is. */
+  fit?: boolean;
   /** Accessible name (when no visible label is tied to it). */
   label?: string;
   disabled?: boolean;
@@ -31,10 +33,10 @@ export interface SelectProps {
   variant?: "outline" | "plain";
 }
 
-export function Select({ value, onValueChange, options, placeholder, size = "sm", width, label, disabled, variant }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder, size = "sm", width, fit, label, disabled, variant }: SelectProps) {
   return (
-    <NativeSelect.Root size={size} variant={variant} width={width} disabled={disabled}>
-      <NativeSelect.Field {...(variant === "plain" ? { color: "fg.muted", rounded: "l3", cursor: "pointer", _hover: { bg: "bg.muted" } } : {})} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
+    <NativeSelect.Root size={size} variant={variant} width={fit ? "fit-content" : width} maxW={fit ? "full" : undefined} disabled={disabled}>
+      <NativeSelect.Field {...(fit ? { css: { fieldSizing: "content" }, minW: "0", textOverflow: "ellipsis" } : {})} {...(variant === "plain" ? { color: "fg.muted", rounded: "l3", cursor: "pointer", _hover: { bg: "bg.muted" } } : {})} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
         {groupsOf(options).map(([group, items]) => {
           const rows = items.map((o) => (
             <option key={o.value} value={o.value} disabled={o.disabled}>

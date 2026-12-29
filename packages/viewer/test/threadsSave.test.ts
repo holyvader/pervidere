@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Snapshot, ThreadRecord } from "@pervidere/schema";
 import { followRefresh, useAgent } from "../src/lib/agent.ts";
-import { runLoop } from "../src/lib/agentLoop.ts";
+import { runGraph } from "../src/lib/agentLoop.ts";
+import { repeatLoop } from "../src/lib/loopGraph.ts";
 import { claudeWorking } from "../src/lib/watch.ts";
 import { discardThreadsOf, selectThread, threadsOfProjects, useThreads } from "../src/lib/threads.ts";
 import { useExplorer } from "../src/store.ts";
@@ -138,7 +139,7 @@ describe("conversations are saved in every path (B1)", () => {
     selectThread("abcd1234");
     await wait(100);
     agentBodies.length = 0;
-    const loop = runLoop({ until: { kind: "review", agent: "reviewer" }, max: 2 }, "loop task");
+    const loop = runGraph(repeatLoop("again", { reviewer: "" }, undefined, 1), "loop task");
     await wait(30);
     selectThread("main"); // switched away while the loop's first turn runs
     await loop;

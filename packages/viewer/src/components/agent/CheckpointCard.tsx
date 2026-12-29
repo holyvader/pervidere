@@ -5,7 +5,7 @@ import type { AgentItem } from "../../lib/agent.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
 
 /** A loop's checkpoint in the conversation: the step's question, a comment, Request changes / Approve; folded once answered. */
-export function CheckpointCard({ item, readOnly, still }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean; /** It never takes the focus (the top bar's card). */ still?: boolean }) {
+export function CheckpointCard({ item, readOnly, still, below }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean; /** It never takes the focus (the top bar's card). */ still?: boolean; /** Asked over the message box (FlowAsk.tsx): a line here. */ below?: boolean }) {
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const waiting = item.state === "waiting" && !readOnly;
@@ -13,6 +13,13 @@ export function CheckpointCard({ item, readOnly, still }: { item: Extract<AgentI
   useEffect(() => {
     if (waiting && !still && document.activeElement?.hasAttribute("data-ai-box")) box.current?.focus();
   }, [waiting, still]);
+  if (waiting && below)
+    return (
+      <Flex role="article" aria-label={`Checkpoint ${item.step}`} align="center" gap="1.5" fontSize={textPx(12)} color="diff.changed.fg">
+        <IconCheckpoint size={13} />
+        <Text>{item.step}: waiting for your answer, below</Text>
+      </Flex>
+    );
   if (!waiting)
     return (
       <Box role="article" aria-label={`Checkpoint ${item.step}`} fontSize={textPx(12)}>

@@ -2,8 +2,10 @@ import { ActionIconButton, Button, Spinner } from "@pervidere/design-system";
 import { IconCheck, IconClose, IconFlows } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAgent } from "../../lib/agent.ts";
+import { useLite } from "../../lib/claudeLite.ts";
 import { stopLoop, useLoop } from "../../lib/agentLoop.ts";
 import { barWidth, CARD_MS, closeCard, goToFlow, listed, onScreen, pillAsks, type PillFlow, pillFlow, pillKey, type PillStep, type PillView, pillView, putAway, stepWords, useFlowPill } from "../../lib/flowPill.ts";
+import { askedInChat, useAskLater } from "../../lib/flowAsk.ts";
 import { finishRun, needsYou, runNow, useFlowRuns } from "../../lib/flowRuns.ts";
 import { usePlace } from "../../lib/libraryPlace.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
@@ -38,18 +40,19 @@ function Pill({ f, rest, here }: { f: PillFlow; rest: number; here: boolean }) {
   useFlowRuns((s) => s.shown);
   usePlace((s) => `${s.tab}${s.page?.kind}`);
   useLoop((s) => s.checkpoint);
-  const repeat = useAgent((s) => (!f.run && !f.plan.length && f.state === "running" ? s.loopRun : undefined));
+  useAskLater((s) => s.id);
+  useLite((s) => s.on);
   const fresh = useFlowPill((s) => pillKey(f) in s.news);
   const card = useFlowPill((s) => (s.card?.key === pillKey(f) ? s.card.by : undefined));
   const c = convOf(f.root, f.id);
   const questions = pillAsks(f, c);
   const asks = questions.length > 0 || (!!f.run && needsYou(f.root, f.run));
-  const v = pillView(f, c, { asks, fresh, ...(repeat ? { round: repeat } : {}), ...(here ? {} : { away: labelOf(f.root) }) });
+  const v = pillView(f, c, { asks, fresh, ...(here ? {} : { away: labelOf(f.root) }) });
   const box = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLButtonElement>(null);
   const [held, setHeld] = useState(false);
   // by itself only where the flow isn't on screen already
-  const open = !!card && (card === "you" || (!onScreen(f) && !listed(f)));
+  const open = !!card && (card === "you" || (!onScreen(f) && !listed(f) && !askedInChat(f)));
   useEffect(() => {
     if (card !== "start" || held) return;
     const t = setTimeout(closeCard, CARD_MS);

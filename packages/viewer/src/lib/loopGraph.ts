@@ -486,14 +486,36 @@ export function arrangeLoop(g: LoopGraph): LoopGraph {
 }
 
 export const newLoop = (name: string, title?: string): LoopGraph => ({ version: 1, name, ...(title ? { title } : {}), max: 5, layout: "LR", start: "", nodes: [], edges: [] });
+/** "Fix until a check passes": an assistant works on your message, a script or a reviewer says whether it's done, and it goes back while it isn't. */
+export function repeatLoop(name: string, check: { script: string } | { reviewer: string }, title?: string, max = 5): LoopGraph {
+  const says = { id: "check", label: "Check", x: 440, y: 0 };
+  return {
+    ...newLoop(name, title),
+    description: "Works on your message until a check passes",
+    max,
+    start: "manual",
+    nodes: [
+      { id: "manual", kind: "event", on: "manual", label: "Manual", x: 0, y: 0 },
+      { id: "fix", kind: "agent", label: "Fix", agent: "", instructions: "Do the task. When the check failed, read what it said and fix what is wrong.", x: 220, y: 0 },
+      "script" in check ? { ...says, kind: "script", script: check.script } : { ...says, kind: "agent", agent: check.reviewer, instructions: "Review the changes made for the task. Say what must change, if anything.", readOnly: true, fresh: true },
+      { id: "end", kind: "end", label: "End", x: 660, y: 0 },
+    ],
+    edges: [
+      { id: "e1", from: "manual", to: "fix", when: "always" },
+      { id: "e2", from: "fix", to: "check", when: "always" },
+      { id: "e3", from: "check", to: "end", when: "pass" },
+      { id: "e4", from: "check", to: "fix", when: "fail" },
+    ],
+  };
+}
 /** Steps = the nodes that are not end steps or groups: branches count (A14). */
 export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" && n.kind !== "parallel").length;
 /** The steps marked as a start: the one a run by hand begins with, and each that starts the flow by itself. */
 export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
-/** The version a graph is saved as: 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 11 for a manual start, 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && n.on === "manual") ? 11 : g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;

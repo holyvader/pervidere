@@ -8,7 +8,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { usageMenu } from "./conversationMenu.tsx";
 
 /*
- * What the assistant uses, in its panel's bar (Bart, 2026-12-18): a ring that fills with the plan's session
+ * What the assistant uses, under its message box (Bart, 2026-12-29): a ring that fills with the plan's session
  * (no number in it: Bart, 2026-12-22); a click lists every meter by group (session, weekly…) with when it
  * resets, and what this conversation cost. With an API key (Claude Code reports no plan limits then) or
  * another assistant there's only the cost, behind a coin. Nothing to say: nothing shows.
@@ -52,7 +52,7 @@ export function UsageButton() {
       open={open}
       onOpenChange={setOpen}
       label="Usage"
-      placement="bottom-end"
+      placement="top-end"
       width="280px"
       trigger={
         <chakra.button
@@ -64,9 +64,9 @@ export function UsageButton() {
           alignItems="center"
           justifyContent="center"
           flexShrink={0}
-          h="24px"
-          w="24px"
-          rounded="full"
+          h="32px"
+          w="30px"
+          rounded="l2"
           color="fg.subtle"
           _hover={{ bg: "bg.muted" }}
           aria-pressed={open}

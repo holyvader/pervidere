@@ -145,8 +145,8 @@ function EventStep({ on, start }: { on: FlowEventKind; start: boolean }) {
         {EVENTS[on].when}
       </Text>
       <Text mt="1">{EVENTS[on].about}</Text>
-      <Text mt="1.5">{start ? "The flow starts here. Turn it on in the list of flows and it runs by itself each time this happens; what a flow does itself doesn't count." : "The flow waits here until it happens. If it already happened since the flow started, it goes right on."}</Text>
-      <Text mt="1.5">There is nothing to set here. The next step is told what happened.</Text>
+      <Text mt="1.5">{on === "manual" ? "What you write is the task the next step gets. Started with Run now, there is nothing to type and the flow's description is the task." : start ? "The flow starts here. Turn it on in the list of flows and it runs by itself each time this happens; what a flow does itself doesn't count." : "The flow waits here until it happens. If it already happened since the flow started, it goes right on."}</Text>
+      <Text mt="1.5">There is nothing to set here.{on === "manual" ? "" : " The next step is told what happened."}</Text>
     </Box>
   );
 }

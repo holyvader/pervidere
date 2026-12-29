@@ -87,8 +87,8 @@ export interface PillView {
 const STEP_WORDS: Record<RunStep["state"], string> = { working: "Working", waiting: "Waiting for you", done: "Done", failed: "Failed" };
 export const stepWords = (s: PillStep) => (s.state ? STEP_WORDS[s.state] : "");
 
-/** What the pill and its card say. `asks`: it waits for an answer; `round`: of a repeat, which has no steps; `away`: its project's name, when another one is open; `fresh`: how it ended is news. */
-export function pillView(f: PillFlow, c: Pick<Conversation, "items" | "changed"> | undefined, o: { asks: boolean; fresh: boolean; round?: { iteration: number; max: number }; away?: string }): PillView {
+/** What the pill and its card say. `asks`: it waits for an answer; `away`: its project's name, when another one is open; `fresh`: how it ended is news. */
+export function pillView(f: PillFlow, c: Pick<Conversation, "items" | "changed"> | undefined, o: { asks: boolean; fresh: boolean; away?: string }): PillView {
   const live = f.state === "running";
   const { steps: taken } = runSteps((c?.items ?? []).slice(f.from), live);
   const last = taken.at(-1);
@@ -106,7 +106,6 @@ export function pillView(f: PillFlow, c: Pick<Conversation, "items" | "changed">
   const say = (look: PillLook, detail: string, headline: string, says: string): PillView => ({ look, detail: o.away ? `in ${o.away} · ${detail}` : detail, headline, says, steps });
   if (live) {
     if (o.asks) return say("asks", "needs you", `${f.name} needs you`, why);
-    if (o.round) return say("running", `round ${o.round.iteration} of ${o.round.max}`, `${f.name} is running`, why);
     if (at < 0) return say("started", "started", `${f.name} started`, why);
     return say("running", `step ${at + 1} of ${names.length} · ${last!.name}`, `${f.name} is running`, why);
   }
@@ -164,7 +163,7 @@ export function putAway(f: PillFlow): void {
 }
 export const closeCard = () => useFlowPill.setState({ card: undefined });
 
-const nowFlow = () => {
+export const nowFlow = () => {
   const { chat, news } = useFlowPill.getState();
   return pillFlow({ runs: useFlowRuns.getState().runs, chat, news, root: useExplorer.getState().snapshot?.rootDir });
 };

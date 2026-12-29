@@ -66,7 +66,7 @@ tickets: #234, #236
 Bart (2026-12-29): "if flow starts, I should see it no matter wherever I am". From three drawings he picked the pill in the top bar over a card in the corner and a strip under the bar. It replaced the status bar's Flows text, so there is one place to look
 tickets: #239
 
-## IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run or Agents & flows is on screen; it is answered there, and never takes the focus
+## IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run, Agents & flows or a chat that shows the question is on screen; it is answered there, and never takes the focus
 Bart (2026-12-29) picked it with the pill. It doesn't open over the flow's own run or conversation, which shows the same, nor over the lists of Agents & flows, which say it needs you; one you started yourself shows where you started it
 tickets: #239
 
@@ -78,6 +78,18 @@ tickets: #239
 Bart (2026-12-29): the runs, then a list under the flows, belong in a column between the list and the details
 tickets: #239
 
-## IDE-71 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
-Bart (2026-12-29): in Restricted mode he only saw "Review linked or unusually large assistant configuration first", and Review project trust did nothing. He wants to see why a project is restricted and how to trust it from any place, best when a project or a backend's code opens, with a dialog to trust it or stay. The server's refusals carry a code, so no place has to handle them itself; what runs by itself (format on save, the debugger) never opens the dialog
+## IDE-71 a project that isn't trusted asks the first time it opens, a backend the first time its code opens, and then only when something you do is refused or you press Review project trust, also after a restart: the dialog says why, what works without trust, and offers both answers
+Bart (2026-12-29): in Restricted mode he only saw "Review linked or unusually large assistant configuration first", and Review project trust did nothing. He wants to see why a project is restricted and how to trust it from any place, best when a project or a backend's code opens, with a dialog to trust it or stay. The server's refusals carry a code, so no place has to handle them itself; what runs by itself (format on save, the debugger) never opens the dialog. The same day: a project it was asked about before opens with no question, so what was asked is kept, not only for the window
 tickets: #235, #236
+
+## IDE-72 how much of the plan is used and how hard the assistant thinks are under the message box; the effort is kept for the conversation, and a new one starts from the AI settings
+Bart (2026-12-29): the usage ring moves from the panel's bar to the row under the message box, with an effort picker beside it. Codex goes up to Extra high and Gemini has no such setting, so its row has no picker. The agent's name gives way first where there is little room
+tickets: #241
+
+## IDE-73 the flows menu under the message box has the flows you start yourself: one with a Manual start, also beside another start, or with no event first; the one picked runs with your next message as its task
+Bart (2026-12-29) saw no flows there and asked for a manual start, for a flow that starts on a commit too. It replaced "Repeat until a check passes", which is a flow; New flow can start from one, and what was saved shows in the menu until you save it as a flow or remove it
+tickets: #241
+
+## IDE-74 what a flow asks is over the message box until it's answered, the chat's own flow or a run outside the chats: Approve is there, and what you write is what should change; put aside, it waits where the flow is and the box is the chat's again
+Bart (2026-12-29): when a flow asks for his input he wants to see it at the message box. Another chat's flow asks in its own chat, so a message there isn't taken for the answer. Permissions keep their own buttons, and the chat's own stay in the conversation
+tickets: #241

@@ -54,7 +54,7 @@ test("an app on its installer or moved aside by macOS can't be replaced", () => 
 
 const body = Buffer.alloc(3_000_000, "pervidere");
 let n = 0;
-function updater(opts: { digest?: string; size?: number; bundle?: string; version?: string; fail?: string; slow?: boolean; releases?: () => Response } = {}) {
+function updater(opts: { team?: string; digest?: string; size?: number; bundle?: string; version?: string; fail?: string; slow?: boolean; releases?: () => Response } = {}) {
   const dir = join(tmp, String(n++));
   const app = join(dir, "Applications", "Pervidere.app");
   mkdirSync(app, { recursive: true });
@@ -85,7 +85,7 @@ function updater(opts: { digest?: string; size?: number; bundle?: string; versio
       cmds.push(name);
       if (name === opts.fail) throw new Error(`${name} said no`);
       if (name === "ditto") mkdirSync(join(args[3]!, "Pervidere.app"));
-      if (args.includes("PervidereTeam")) return "TESTTEAM01";
+      if (args.includes("PervidereTeam")) return opts.team ?? "TESTTEAM01";
       return args.includes("CFBundleIdentifier") ? (opts.bundle ?? "dev.pervidere.app") : (opts.version ?? "0.9.0");
     },
   });
@@ -110,7 +110,19 @@ test("check, download, verify, install", async () => {
   expect(installs).toEqual([{ staged: join(dir, "staged", "Pervidere.app"), version: "0.9.0" }]);
 });
 
+test("ad hoc installations still verify both bundles and the sidecar before installing", async () => {
+  const { u, installs, cmds, settle } = updater({ team: "adhoc" });
+  await u.check();
+  u.download();
+  expect((await settle()).phase).toBe("ready");
+  expect(cmds).toEqual(["ditto", "plutil", "plutil", "plutil", "codesign", "codesign", "codesign"]);
+  u.install();
+  expect(installs).toHaveLength(1);
+});
+
 test.each([
+  ["invalid local signing mode", { team: "unknown" }, "Developer ID"],
+  ["a damaged ad hoc signature", { team: "adhoc", fail: "codesign" }, "codesign said no"],
   ["a wrong checksum", { digest: `sha256:${sha}` }, "checksum"],
   ["a file cut short", { size: body.length + 1 }, "ended early"],
   ["a file too long", { size: 1000 }, "larger"],

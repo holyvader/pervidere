@@ -18,12 +18,19 @@ dir=$(dirname "$app"); new="$dir/.Pervidere-new.app"; old="$dir/.Pervidere-old.a
 say() { printf '{"version":"%s","error":"%s"}' "$version" "$1" > "$result"; }
 verify_update() {
   team=$(/usr/bin/plutil -extract PervidereTeam raw -o - "$app/Contents/Info.plist") || return 1
+  [ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$new/Contents/Info.plist")" = "$version" ] || return 1
+  if [ "$team" = "adhoc" ]; then
+    rule='identifier "dev.pervidere.app"'
+    /usr/bin/codesign --verify --deep --strict -R="$rule" "$app" &&
+    /usr/bin/codesign --verify --deep --strict -R="$rule" "$new" &&
+    /usr/bin/codesign --verify --strict "$new/Contents/Resources/pervidere-server"
+    return $?
+  fi
   printf '%s' "$team" | /usr/bin/grep -Eq '^[A-Z0-9]{10}$' || return 1
   rule="identifier \\"dev.pervidere.app\\" and anchor apple generic and certificate leaf[subject.OU] = \\"$team\\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
   /usr/bin/codesign --verify --deep --strict -R="$rule" "$app" &&
   /usr/bin/codesign --verify --deep --strict -R="$rule" "$new" &&
-  /usr/sbin/spctl --assess --type execute "$new" &&
-  [ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$new/Contents/Info.plist")" = "$version" ]
+  /usr/sbin/spctl --assess --type execute "$new"
 }
 i=0
 while kill -0 "$pid" 2>/dev/null; do

@@ -20,15 +20,15 @@ Preview logins are scoped to a project and upstream origin. Re-enter a login in 
 
 ## macOS distribution
 
-Local builds without signing credentials use ad hoc signing. Automatic updates require an installed build with a verified Developer ID and an embedded Team ID. For the transition from an ad hoc build, manually install a verified signed release before using automatic updates. Keep access to your credentials in case macOS asks you to sign in again.
+With no Apple credentials configured, local builds and releases use ad hoc signing. The installed build determines the update policy. Ad hoc installations check archive integrity and code signatures and trust GitHub Releases for the origin of the update, including during sign-in migration. They cannot independently authenticate the publisher. Developer ID installations require the same Apple Team ID and Gatekeeper approval for updates. A missing or malformed signing mode in a 0.8.99 or later installation blocks the update.
 
 For a signed local build, set `PERVIDERE_SIGN_IDENTITY` to the Developer ID Application certificate fingerprint, `PERVIDERE_TEAM_ID` to the Apple Team ID and `PERVIDERE_NOTARY_PROFILE` to an existing notarytool keychain profile. Run `bun run desktop:build` on macOS. Packaging submits the app archive and disk image to Apple, staples the tickets and checks the publisher.
 
-The release workflow on main uses repository variables `PERVIDERE_SIGN_IDENTITY` (40 hexadecimal characters) and `PERVIDERE_TEAM_ID`, plus secrets `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `APPLE_ID` and `APPLE_APP_PASSWORD`. Protect changes to the main branch and release workflow. The signing step is skipped on pull requests. Missing credentials produce a local build and skip publication. A failed verification blocks publication.
+The release workflow on main uses repository variables `PERVIDERE_SIGN_IDENTITY` (40 hexadecimal characters) and `PERVIDERE_TEAM_ID`, plus secrets `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `APPLE_ID` and `APPLE_APP_PASSWORD`. Protect changes to the main branch and release workflow. The signing step is skipped on pull requests. Leaving all six settings empty publishes an ad hoc build. Partial configuration or failed signing, notarization or verification blocks publication. See the [README](../README.md#macos-releases-and-updates) for the setup checklist.
 
 ## Checks before publishing
 
 - Run `bun run typecheck`, `bun run contracts` and `bun test --timeout 20000 packages/scanner packages/viewer/test packages/desktop/test`.
 - After building the sidecar, run `node packages/desktop/e2e/security.cjs` on Linux or macOS. It uses a temporary folder, a fake formatter and two independent sessions.
-- On macOS, run `bun packages/desktop/e2e/update.ts` after building. The test checks that a higher, ad hoc signed version with a matching archive checksum cannot reach installation. For a signed build it also checks the publisher of an intact copy.
+- On macOS, run `bun packages/desktop/e2e/update.ts` after building. In ad hoc mode, the test rejects a modified bundle even when the archive checksum matches. In Developer ID mode it rejects an ad hoc replacement. Both modes check the actual release ZIP.
 - Before a public rollout, exercise a real upgrade between two signed versions with disposable Keychain entries. Check cancellation, relaunch, unchanged sign-ins and disk permissions. Check the main window, detached preview, plugin frames, worker search and login isolation with two projects on the same development port.

@@ -8,3 +8,7 @@ CFILE-1 a connector names only files of the project: never a folder of this comp
 CFILE-2 a file that can't be read is never written over, and one changed since it was shown isn't either
 CFILE-3 saving keeps what the app doesn't know in the file
 CFILE-4 one function has one connector for one sender
+CFILE-5 an assistant asked what requests are reads the project and changes nothing; what it proposes is in no file until the user accepts it
+CFILE-6 a proposed connector holds only when every line it quotes is in the code as quoted, it hangs on a function the app asked about, and its endpoint is one the backend has
+CFILE-7 what doesn't hold goes back to the assistant once; what still doesn't is left out, and said
+CFILE-8 in Restricted mode no assistant is asked about a project's requests

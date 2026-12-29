@@ -145,6 +145,8 @@ export interface BackendsContext {
   knownRoot?: (dir: string) => boolean;
   /** Reads a repository the way a project is read, without types. */
   read: (dir: string) => Promise<Snapshot>;
+  /** Tests stand in for the assistant. */
+  ask?: (q: import("./askOnce.ts").Question) => Promise<string | Answer>;
 }
 
 /** The projects the app has opened that are one of these repositories, by repository. */
@@ -234,12 +236,13 @@ export async function backendsRequest(sub: string, method: string | undefined, q
     return { status: 200, body: list };
   }
   // the project's connectors (connectors.ts): list (GET /connectors), save (POST /connectors/save)
-  if (op === "connectors") {
+  if (op === "connectors" || (op === "connectors/draft" && method === "GET")) {
     if (method !== "GET") return fail(405, "GET only");
     const root = q.get("path");
-    return root ? { status: 200, body: listConnectors(resolve(root)) } : fail(400, "path is required");
+    if (!root) return fail(400, "path is required");
+    return op === "connectors" ? { status: 200, body: listConnectors(resolve(root)) } : (await import("./connectorsDraft.ts")).connectorsDraftRequest(op, method, resolve(root), {});
   }
-  if (op !== "save" && op !== "read" && op !== "connectors/save") return fail(404, "not found");
+  if (op !== "save" && op !== "read" && op !== "connectors/save" && !op.startsWith("connectors/draft")) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   if (!isObj(body)) return fail(400, "Invalid JSON body");
@@ -272,6 +275,8 @@ export async function backendsRequest(sub: string, method: string | undefined, q
   if (typeof body.path !== "string" || !body.path) return fail(400, "path is required");
   const root = resolve(body.path);
   if (!existsSync(root) || (ctx.knownRoot && !ctx.knownRoot(root) && !gone.has(root))) return fail(400, "Not an open project");
+  // connectors an assistant proposes (connectorsDraft.ts); only in an open project, never a folder read as a backend
+  if (op.startsWith("connectors/draft")) return ctx.knownRoot && !ctx.knownRoot(root) ? fail(400, "Not an open project") : (await import("./connectorsDraft.ts")).connectorsDraftRequest(op, method, root, body, ctx.ask ? { ask: ctx.ask } : {});
   if (op === "connectors/save") {
     const r = saveConnectors(root, body.connectors, body.was);
     return "error" in r ? fail(r.status, r.error) : { status: 200, body: r };

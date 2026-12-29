@@ -9,3 +9,6 @@ CONN-2 a connector is never used where the code itself tells the request
 CONN-3 a request a connector tells says who said so, by hand or which assistant, wherever it is shown
 CONN-4 a connector that names its backend and endpoint goes there whatever its address; an endpoint the backend hasn't any more answers nothing
 CONN-5 a request the code doesn't tell can be set by hand, without an assistant
+CONN-6 a request the code doesn't tell can be put to any assistant that is on: from its row, its menu, and for all of them at once from the Backends dialog
+CONN-7 an assistant is asked about each sender once, with the ways to it, and never about a request the code or a connector already tells
+CONN-8 what an assistant proposes is reviewed before any of it is kept, and what is kept says which assistant told it

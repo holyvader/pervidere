@@ -1,4 +1,5 @@
 import type { SkillDef } from "@pervidere/schema";
+import { CONNECT_SKILL } from "./connectSkill.ts";
 
 /*
  * The app's own skill that writes a project's contracts (Bart, 2026-12-27). It is used by the Contracts
@@ -91,4 +92,4 @@ export const CONTRACT_SKILL: SkillDef = {
   body: BODY,
 };
 /** The skills the app brings, for every assistant. */
-export const BUILTIN_SKILLS: readonly SkillDef[] = [CONTRACT_SKILL];
+export const BUILTIN_SKILLS: readonly SkillDef[] = [CONTRACT_SKILL, CONNECT_SKILL];

@@ -1,10 +1,14 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, FormField, Input, Modal, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconBack, IconEdit, IconFolderOpen, IconPlus, IconServer, IconTrash } from "@pervidere/design-system/icons";
+import { IconAgent, IconBack, IconEdit, IconFolderOpen, IconPlus, IconServer, IconTrash } from "@pervidere/design-system/icons";
 import type { Backend, BackendElsewhere, BackendFolderInfo } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REST, startOf, startsOf } from "../../graph/backendMatch.ts";
+import { requestsWord } from "../../graph/connectorWork.ts";
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
+import { connectRequests } from "../../lib/connectorsDraft.ts";
 import { fetchSource } from "../../lib/api.ts";
 import { type BackendCode, checkFolder, cloneBackend, closeBackends, filledFrom, folderInfo, folderOf, loadBackends, openBackendCode, pickedFolder, readBackend, readDirOf, repoIdOf, saveBackends, setFolder, someToPick, useBackends } from "../../lib/backends.ts";
 import { folderNameOf } from "../../lib/cloneRepo.ts";
@@ -14,7 +18,8 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { askOnce } from "../../lib/workspaceTrust.ts";
 import { useExplorer } from "../../store.ts";
 import { FolderChooser } from "../clone/CloneDialog.tsx";
-import { answersWord, backendCodeEntries, backendEntries, crumbEntries, dialogEntries, elsewhereEntries, openAsProject } from "./backendMenus.tsx";
+import { answersWord, backendCodeEntries, backendEntries, crumbEntries, dialogEntries, elsewhereEntries, openAsProject, openWork } from "./backendMenus.tsx";
+import { useConnectorsOf } from "./useAnswer.ts";
 import "../views/codeView.css";
 
 /*
@@ -63,7 +68,15 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
   const back = () => (setProblem(undefined), setView("list"));
   const editing = view?.edit ? list?.backends.find((b) => b.name === view.edit) : undefined;
   const form = !!list && !list.error && (!!view?.add || !!editing);
-  const area = (e: MouseEvent) => openMenu(e, dialogEntries(() => setView({ add: true }), () => void loadBackends(root)), "Backends");
+  // the requests the code doesn't tell, and no connector does: an assistant can be asked about them
+  const snapshot = useExplorer((s) => (s.snapshot?.rootDir === root ? s.snapshot : undefined));
+  const index = useExplorer((s) => s.index);
+  const connectors = useConnectorsOf(snapshot);
+  const untold = useMemo(() => (snapshot && index ? openWork({ snapshot, index }) : []), [snapshot, index, connectors]);
+  const engine = useEngine();
+  const ai = engine && nameOf(engine);
+  const connect = () => (closeBackends(), connectRequests(untold));
+  const area = (e: MouseEvent) => openMenu(e, dialogEntries(() => setView({ add: true }), () => void loadBackends(root), { n: untold.length, run: connect }), "Backends");
   const save = async (change: (l: Backend[]) => Backend[]) => {
     if (busy) return false;
     setBusy(true);
@@ -140,6 +153,16 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
               <IconPlus size={12} /> {asked !== undefined && some ? "Add another backend" : "Add a backend"}
             </Button>
           </Flex>
+          {!!untold.length && asked === undefined && (
+            <Flex mt="4" pt="3" borderTopWidth="1px" borderColor="border.muted" align="center" gap="3" data-connect-offer={untold.length}>
+              <Text flex="1" {...small}>
+                The code doesn't tell what {requestsWord(untold.length)} of this project {untold.length === 1 ? "is" : "are"}: {untold.length === 1 ? "it ends" : "they end"} in a shared client. {ai || "An assistant"} can read the code and say, for you to review.
+              </Text>
+              <Button size="xs" variant="outline" onClick={connect} disabled={!ai}>
+                <IconAgent size={12} /> Connect {requestsWord(untold.length)}…
+              </Button>
+            </Flex>
+          )}
         </Box>
       )}
     </Modal>

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.121
+- New: Ask Claude, Codex or Gemini what a request is
+  A request that ends in a shared client has Ask… on its row and in its menu, and Backends offers to connect all such requests at once. The assistant reads the project and changes nothing.
+  The app looks up every line the assistant quotes and drops what isn't there. You tick what to keep in a review; only that is saved, marked with who told it.
+  It works as the skill connect-backend says, which you can replace with your own. The Call tree also stays open when the project is read again.
+
 ## 0.8.120
 - New: Say what a request is where the code doesn't tell it
   A request that ends in a shared client, such as `GET {input}`, has Set it… on its row and in its right-click menu: the method, the address and, if you like, the backend's endpoint.

@@ -110,7 +110,7 @@ describe("backend connectors", () => {
     const s = snaps[1]!;
     const at: At = { root: s.rootDir, snapshot: s, index: buildIndex(s), chain: [] };
     const [cancel] = under(s, "Cancel");
-    expect(labels(requestEntries(at, cancel!.call, undefined, "{input}", cancel!.owner, cancel))).toEqual(["Open the call", "Set what this request is…", "Say which backend answers it…", "Copy", "Ask Claude about this request"]);
+    expect(labels(requestEntries(at, cancel!.call, undefined, "{input}", cancel!.owner, cancel))).toEqual(["Open the call", "Set what this request is…", "Say which backend answers it…", "Copy", "Ask Claude what this request is…", "Ask Claude about this request"]);
     const [page] = under(s, "Page");
     expect(labels(requestEntries(at, page!.call, undefined, "/bookings/{id}", page!.owner, page))).toEqual(["Open the call", "Change what this request is…", "Say which backend answers it…", "Copy", "Ask Claude about this request", "Remove the connector"]);
     const told = { ...page!, connector: { ...known, because: [{ file: "src/api/client.ts", line: 4, text: "const def = registry[name]!;" }] } };

@@ -69,7 +69,8 @@ export function writeContracts(dir?: string) {
 }
 export const closeDraft = () => useContractsDraft.setState({ open: false });
 
-const modelFor = (engine: AgentEngine, root: string) => (engine === "claude" ? threadHooks.settings(root).model : useAssistants.getState().model[engine]) || undefined;
+/** The model a job outside the chat is asked with: the one picked for that assistant. */
+export const modelFor = (engine: AgentEngine, root: string) => (engine === "claude" ? threadHooks.settings(root).model : useAssistants.getState().model[engine]) || undefined;
 
 async function acting(run: () => Promise<void>) {
   if (useContractsDraft.getState().busy) return;

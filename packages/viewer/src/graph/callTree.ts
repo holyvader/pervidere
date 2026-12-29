@@ -1,5 +1,7 @@
-import type { ApiCall, DbCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@pervidere/schema";
+import type { ApiCall, Connector, DbCall, GraphNode, HookUsage, ParamDef, Snapshot } from "@pervidere/schema";
 import { contextOfCall, contextUses } from "../lib/contexts.ts";
+import { addressOf, addressOpen } from "./address.ts";
+import { type ConnectorIndex, placeKey, placeOf, type WayStep } from "./connectors.ts";
 import type { GraphIndex } from "./relations.ts";
 
 /**
@@ -22,7 +24,12 @@ export type CallRow =
   /** `member`: the class's method called (`Foo.find(…)`); its rows are then that method's own calls. */
   | { kind: "el"; id: string; via: "hook" | "call" | "action"; kids: CallRow[]; site?: CallSite; member?: string; event?: true }
   /** `path`: the call's URL with what the call sites hand in filled in (a helper's `{url}` parameter); else `call.path`. */
-  | { kind: "api"; call: ApiCall; owner: string; path?: string }
+  /**
+   * `connector`: the code doesn't tell this request, a connector does (`call.method` and `path` are its);
+   * `spare`: a connector for it that isn't used, because the code tells it; `way`: the functions gone
+   * through to get here, the sender last, when the code doesn't tell it (where a connector can hang).
+   */
+  | { kind: "api"; call: ApiCall; owner: string; path?: string; connector?: Connector; spare?: Connector; way?: WayStep[]; member?: string }
   /** A call to the database: a leaf, with the tables and fields it reads and writes. */
   | { kind: "db"; call: DbCall; owner: string }
   | { kind: "invalidates"; key: string[]; owner: string; kids: CallRow[] }
@@ -181,15 +188,20 @@ function refreshed(s: Snapshot, index: GraphIndex, key: string[]): CallRow[] {
 const reachesApi = (rows: CallRow[]): boolean => rows.some((r) => r.kind === "api" || r.kind === "db" || (r.kind === "el" && reachesApi(r.kids)));
 
 /** The call tree under an element (`member`: under that method of it). */
-export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?: string): { rows: CallRow[]; truncated: boolean } {
+export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?: string, connectors?: ConnectorIndex): { rows: CallRow[]; truncated: boolean } {
   let count = 0;
   let truncated = false;
-  const grow = (id: string, path: ReadonlySet<string>, depth: number, member?: string, env?: ReadonlyMap<string, string>): CallRow[] => {
+  const grow = (id: string, path: ReadonlySet<string>, depth: number, member?: string, env?: ReadonlyMap<string, string>, way: readonly WayStep[] = [], over?: ReadonlyMap<string, Connector>): CallRow[] => {
     const n = s.nodes[id];
     const rows: CallRow[] = [];
     const self = `${id}.${member ?? ""}`;
     if (!n || path.has(self) || depth > MAX_DEPTH) return rows;
     const next = new Set(path).add(self);
+    const here0 = placeKey(placeOf(n, member));
+    const wayHere = [...way, { id, ...(member ? { member } : {}) }];
+    // the connectors that hang on it: from here down, the requests they stand for (the nearest one wins)
+    const mine = connectors?.get(here0);
+    const overHere = mine ? new Map([...(over ?? []), ...mine.map((c): [string, Connector] => [placeKey(c.sends), c])]) : over;
     // a class's method: only what's written in it
     const here = inMethod(n, member);
     // what it reads itself: React contexts (a context read through a hook shows under that hook)
@@ -209,7 +221,11 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?
       // (`request(method, url)`: the method the call site gives)
       const method = call.methodFrom ? env?.get(call.methodFrom) : undefined;
       const sent = method && /^[a-z]+$/i.test(method) ? { ...call, method: method.toUpperCase() } : call;
-      rows.push({ kind: "api", call: sent, owner: id, ...(filled !== call.path ? { path: filled } : {}) });
+      // what the code doesn't tell, a connector may: never where the code tells it
+      const open = call.via !== "trpc" && addressOpen(addressOf(sent, filled));
+      const c = overHere?.get(here0);
+      if (open && c) rows.push({ kind: "api", call: { ...sent, method: c.request.method, base: undefined }, owner: id, path: c.request.path, connector: c, way: wayHere, ...(member ? { member } : {}) });
+      else rows.push({ kind: "api", call: sent, owner: id, ...(filled !== call.path ? { path: filled } : {}), ...(c ? { spare: c } : {}), ...(open ? { way: wayHere } : {}), ...(member && (open || c) ? { member } : {}) });
     }
     for (const call of n.dbCalls ?? []) if (here(call.line)) rows.push({ kind: "db", call, owner: id });
     if (!member) for (const key of n.invalidatesQueries ?? []) rows.push({ kind: "invalidates", key, owner: id, kids: refreshed(s, index, key) });
@@ -233,7 +249,7 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?
       }
       const target = s.nodes[to];
       const inner = target ? argsEnv(target, called, args, env, named) : undefined;
-      const kids = grow(to, next, depth + 1, called, inner);
+      const kids = grow(to, next, depth + 1, called, inner, wayHere, overHere);
       // what builds an API call's URL (`axios({ url: ENDPOINTS.BY_ID(id) })`, `fetch(urlOf(x))`) and calls nothing: in the API row already
       if (!kids.length && site && n.apiCalls?.some((a) => a.line === site.line)) return;
       // called with another URL that leads to no API call: one row is enough

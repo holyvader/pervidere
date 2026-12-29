@@ -1,19 +1,13 @@
-import type { ApiCall, Backend, GraphNode, Snapshot } from "@pervidere/schema";
-import { templateOf } from "./routeEndpoints.ts";
+import type { ApiCall, Backend, Connector, GraphNode, Snapshot } from "@pervidere/schema";
+import { addressOf, templateOf } from "./address.ts";
+
+export { addressOf, addressOpen } from "./address.ts";
 
 /*
  * Which backend answers a request, and with which endpoint. The project says what its addresses start with
  * (`.pervidere/backends.json`, `answers`); what's left of the address is looked up among the backend's
  * endpoints. Nothing is guessed: several that fit are all given back. Pure: tested in test/backendMatch.test.ts.
  */
-
-/** A request's whole address: the client's base before the path, unless the path brings its own. */
-export function addressOf(call: Pick<ApiCall, "base" | "path" | "via">, written = call.path): string {
-  if (call.via === "trpc") return written;
-  const path = templateOf(written);
-  if (!call.base || /^[a-z][a-z\d+.-]*:\/\//i.test(path) || /^\{(?:[\w$]+\.)*[A-Z_$][A-Z0-9_$]*\}/.test(path)) return path;
-  return `${call.base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
-}
 
 /** What a request is kept under in the file: `GET {API_URL}/articles/{slug}`. */
 export const requestKey = (method: string, address: string) => `${method.toUpperCase()} ${address}`;
@@ -161,4 +155,16 @@ export function startsOf(s: Snapshot): { start: string; requests: number }[] {
       out.set(start, (out.get(start) ?? 0) + 1);
     }
   return [...out].map(([start, requests]) => ({ start, requests })).sort((a, b) => b.requests - a.requests || a.start.localeCompare(b.start));
+}
+
+/** The backend and endpoint a connector names, as a request's answer is found ; undefined: it names no backend. */
+export function connectorBackend(backends: readonly Backend[], c: Connector): Answering | undefined {
+  const backend = c.backend ? backends.find((b) => b.name === c.backend) : undefined;
+  return backend ? { backend, start: "", rest: c.request.path } : undefined;
+}
+/** The endpoint it names, in the backend as read; `none`: the backend hasn't it (any more). */
+export function connectorEndpoint(s: Snapshot, c: Connector): Match | undefined {
+  if (!c.endpoint) return undefined;
+  const endpoint = endpointsOf(s).find((e) => endpointKey(e) === c.endpoint);
+  return endpoint ? { kind: "one", endpoint, picked: true } : { kind: "none" };
 }

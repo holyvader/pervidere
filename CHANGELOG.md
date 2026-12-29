@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.120
+- New: Say what a request is where the code doesn't tell it
+  A request that ends in a shared client, such as `GET {input}`, has Set it… on its row and in its right-click menu: the method, the address and, if you like, the backend's endpoint.
+  It's kept with the project in `.pervidere/connectors.json` and shown as set by hand in the Call tree and Endpoints, only on the ways through the function you chose.
+  The Call tree stays open as it was when a request changes.
 ## 0.8.119
 - New: Pick the code font from a list
   Settings › Editor › Code font lists the fonts installed on this computer, the fixed-width ones first. Right-click the row to go back to the app's font.

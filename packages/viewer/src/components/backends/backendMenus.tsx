@@ -1,8 +1,11 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
-import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, DbCall, GraphNode } from "@pervidere/schema";
+import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, Connector, DbCall, GraphNode } from "@pervidere/schema";
 import { type EndpointRef, endpointKey, requestKey, REST } from "../../graph/backendMatch.ts";
+import { callersOf, type CallRow } from "../../graph/callTree.ts";
+import { placeOf } from "../../graph/connectors.ts";
 import { callWords } from "../../graph/dbUse.ts";
+import { openConnector, saveConnectors, withConnector, withoutConnector } from "../../lib/connectors.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
 import { showNodeCode } from "../../lib/codeEditor.ts";
@@ -44,13 +47,57 @@ export async function pickEndpoint(root: string, a: Answer, method: string, e: E
   if (error) useExplorer.getState().notify(error);
 }
 
-/** A request: Open the call · what its backend offers · Copy ▸ · Ask Claude. */
-export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, address: string, owner: string): MenuEntry[] {
+/** What the call tree knows of a request the code doesn't tell, or a connector tells (CallRow's api row). */
+export type Told = Pick<Extract<CallRow, { kind: "api" }>, "connector" | "spare" | "way">;
+
+/** Opens the dialog that sets by hand what a request is: the functions on the way to it are where it can hang. */
+export function setConnector(where: At, told: Told) {
+  const way = (told.way ?? []).flatMap((w) => {
+    const n = where.snapshot.nodes[w.id];
+    return n && n.kind !== "module" ? [{ ...placeOf(n, w.member), callers: callersOf(where.snapshot, where.index, w.id).length }] : [];
+  });
+  if (way.length) openConnector({ root: where.root, way, ...(told.connector ? { was: told.connector } : {}) });
+}
+const changeConnectors = async (where: At, change: (list: Connector[]) => Connector[]) => {
+  const error = await saveConnectors(where.root, change, where.snapshot);
+  if (error) useExplorer.getState().notify(error);
+};
+/** Opens the first line a connector rests on. */
+function showWhy(where: At, c: Connector) {
+  const proof = c.because?.[0];
+  const n = proof && Object.values(where.snapshot.nodes).find((x) => x.filePath === proof.file && x.kind === "module");
+  if (n) showNodeCode(n.id, proof!.line);
+}
+
+/** A connector's own entries, on its request: change · why · confirm; and Remove, which goes last. */
+export function connectorEntries(where: At, told: Told): { own: MenuEntry[]; last: MenuEntry[] } {
+  const c = told.connector;
+  // (only the project's own requests: a backend's are its own project's to say)
+  if (where.chain.length) return { own: [], last: [] };
+  if (!c) return { own: told.way?.length ? [item("connect", "Set what this request is…", () => setConnector(where, told), { icon: <IconEdit size={I} />, note: "The code doesn't tell" })] : [], last: [] };
+  return {
+    own: [
+      item("connect", "Change what this request is…", () => setConnector(where, told), { icon: <IconEdit size={I} /> }),
+      ...(c.because?.length ? [item("why", "Show why", () => showWhy(where, c), { icon: <IconFile size={I} />, hint: at(c.because[0]!.file, c.because[0]!.line) })] : []),
+      ...(c.state === "suggested" ? [item("confirm", "Confirm it", () => void changeConnectors(where, (all) => withConnector(all, { ...c, state: "confirmed" })))] : []),
+    ],
+    last: [item("disconnect", "Remove the connector", () => void changeConnectors(where, (all) => withoutConnector(all, c)), { icon: <IconTrash size={I} /> })],
+  };
+}
+
+/** The dialog that sets a connector: Copy ▸. */
+export const connectorDialogEntries = (request: string, endpoint: string): MenuEntry[] =>
+  groups([{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy-request", "The request", () => copyText(request, "the request")), ...(endpoint ? [item("copy-endpoint", "The endpoint", () => copyText(endpoint, "the endpoint"))] : [])] }]);
+
+/** A request: Open the call · what its backend offers, and its connector · Copy ▸ · Ask Claude · Remove the connector. */
+export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, address: string, owner: string, told: Told = {}): MenuEntry[] {
   const from = where.chain.at(-1)?.name;
   const text = `${call.method} ${address}`;
   const n = where.snapshot.nodes[owner];
+  const connector = connectorEntries(where, told);
   return groups(
     [item("open", "Open the call", () => openPlace(where, owner, call.line), { icon: <IconFile size={I} />, ...(n ? { hint: at(n.filePath, call.line) } : {}) })],
+    connector.own,
     a
       ? [
           ...(a.dir ? [item("as-project", `Open ${a.backend.name} as a project`, () => openAsProject(readDirOf(a.dir!, a.backend)), { icon: <IconFolderOpen size={I} /> }), item("again", `Read ${a.backend.name} again`, () => void readBackend(a.dir!, a.backend, true), { icon: <IconRescan size={I} /> })] : a.backend.git ? [item("clone", `Clone ${a.backend.name}…`, () => cloneBackend(where.root, a.backend), { icon: <IconDownload size={I} /> })] : []),
@@ -68,6 +115,7 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
       },
     ],
     [item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
+    connector.last,
   );
 }
 

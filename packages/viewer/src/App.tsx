@@ -84,6 +84,7 @@ import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
 import { CloneDialog } from "./components/clone/CloneDialog.tsx";
 import { BackendsHost } from "./components/backends/BackendsDialog.tsx";
+import { ConnectorHost } from "./components/backends/ConnectorDialog.tsx";
 import { read, registerProjectHost } from "./lib/projects.ts";
 import { Notice } from "./components/Notice.tsx";
 import { ChangesModal } from "./components/git/ChangesModal.tsx";
@@ -655,6 +656,7 @@ export function App() {
       <DropZones />
       <BlameHost />
       <BackendsHost />
+      <ConnectorHost />
       <CloneDialog />
       <ProjectDialogs />
       <TicketPicker />

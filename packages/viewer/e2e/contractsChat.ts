@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
-import { fixtureLogin, sessionFetch, signIn, trustAgain } from "./session.ts";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5255);
@@ -305,7 +305,6 @@ try {
     // the user's own flow around it: broken goes to one step, held to the end
     const step = (id: string, instructions: string) => ({ id, kind: "agent", label: id, agent: "", instructions, x: 0, y: 0 });
     const saved = await sessionFetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 4, name: "keep", max: 3, layout: "LR", start: "build", nodes: [step("build", breakIt), { id: "contracts", kind: "contracts", label: "Contracts", x: 240, y: 0 }, step("repair", breakIt.replace("if (false) return running!", "if (running) return running")), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "build", to: "contracts", when: "always" }, { id: "b", from: "contracts", to: "repair", when: "fail" }, { id: "c", from: "contracts", to: "end", when: "pass" }, { id: "d", from: "repair", to: "contracts", when: "always" }] } }) });
-    await trustAgain(url, proj);
     check(saved.status === 200, `the flow is saved (${saved.status})`);
     await flows();
     prompts.length = 0;
@@ -328,7 +327,6 @@ try {
 
     // a flow that starts when a contract line breaks: by a file changed outside the app
     const w = await sessionFetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 6, name: "watchdog", max: 3, layout: "LR", start: "broke", nodes: [{ id: "broke", kind: "event", label: "Contract broken", on: "contractBroken", x: 0, y: 0 }, step("look", "Say what broke"), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "broke", to: "look", when: "always" }, { id: "b", from: "look", to: "end", when: "always" }] } }) });
-    await trustAgain(url, proj);
     check(w.status === 200, `the watching flow is saved (${w.status})`);
     await flows();
     const guard = place.side.getByRole("listitem", { name: "watchdog" });

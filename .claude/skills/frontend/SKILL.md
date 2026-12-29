@@ -151,8 +151,8 @@ src/components/debug/   Debug in the live preview (the preview bar's bug toggle,
                         member chain; `frameFor`; `HoverValueCache` per pause), `hoverValue` in lib/debugger.ts
                         (evaluate silent + `pure` → CDP throwOnSideEffect), the DOM card in debug/valueTreeDom.ts.
 e2e/session.ts          every script signs in to its dev server and trusts its projects through this (`signIn`, `openViewer`,
-                        `fixtureLogin` for the page's httpCredentials, `sessionFetch` for its own calls, `trustAgain` / `keepTrusted`
-                        after it writes agents, skills or flows, `trustWhenAsked` when it opens more projects). A server of your own:
+                        `fixtureLogin` for the page's httpCredentials, `sessionFetch` for its own calls,
+                        `trustWhenAsked` when it opens more projects). A server of your own:
                         VIEWER_URL + VIEWER_PASSWORD (the password it printed)
 e2e/trust.ts            Restricted mode and the trust dialog (IDE-71, lib/workspaceTrust.ts, own server on 5641; `bun run e2e:trust`)
 e2e/smoke.ts            headless smoke test (playwright-core; starts its own server on the next-app fixture)

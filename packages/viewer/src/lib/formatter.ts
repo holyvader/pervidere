@@ -4,7 +4,7 @@
  * (Settings → Editor). Known per folder (a monorepo's packages may differ), asked once.
  *
  * It always follows the project: its own formatter and its linter's safe fixes (Biome's `check`, else
- * ESLint), only in projects trusted for this session.
+ * ESLint), only in trusted projects.
  */
 import { type FormatterInfo, fetchFormatter, formatCode } from "./api.ts";
 import { readSetting } from "./settings.ts";

@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { fixtureLogin, signIn, trustAgain, trustWhenAsked } from "./session.ts";
+import { fixtureLogin, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5251);
@@ -278,7 +278,7 @@ try {
   };
   const trust = async () => {
     await waits.getByRole("button", { name: "Review trust" }).click();
-    await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Trust for this session" }).click();
+    await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Trust project" }).click();
   };
   const agent = <T,>(read: string) => page.evaluate((r) => new Function("a", `return ${r}`)((window as any).__pvAgent.getState()), read) as Promise<T>;
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
@@ -322,7 +322,6 @@ try {
 
   // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
   writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
-  await trustAgain(new URL(url).origin, web);
   await say("[[sleep 4000]]");
   await until(() => agent<boolean>("a.running"), 5000);
   await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();

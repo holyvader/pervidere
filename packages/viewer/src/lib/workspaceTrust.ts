@@ -31,14 +31,12 @@ export interface TrustAsk {
 interface TrustState {
   /** What the server last said, by folder. */
   trusted: Record<string, boolean>;
-  /** Trusted once in this window: restricted again means its assistant files changed, or the user chose it. */
-  before: Record<string, boolean>;
   ask?: TrustAsk;
   review?: TrustReview;
   error?: string;
   busy?: boolean;
 }
-export const useTrust = create<TrustState>(() => ({ trusted: {}, before: {} }));
+export const useTrust = create<TrustState>(() => ({ trusted: {} }));
 
 const ENDPOINT = "/api/workspace/trust";
 async function request(path: string, change?: { trust: boolean; digest: string }): Promise<TrustReview> {
@@ -51,7 +49,7 @@ async function request(path: string, change?: { trust: boolean; digest: string }
 }
 
 const setTrusted = (root: string, yes: boolean) => {
-  useTrust.setState((s) => ({ trusted: { ...s.trusted, [root]: yes }, before: yes ? { ...s.before, [root]: true } : s.before }));
+  useTrust.setState((s) => ({ trusted: { ...s.trusted, [root]: yes } }));
   setWorkspaceTrust(root, yes);
 };
 

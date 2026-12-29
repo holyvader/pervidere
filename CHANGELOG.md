@@ -14,6 +14,8 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 ## 0.8.105
 - Better: Restricted mode explains itself (#235)
   A dialog asks when a project or a backend's code opens, and when something you do needs trust. It says why, what works without it, and lets you trust the project or stay restricted.
+- Better: A project you trusted stays trusted (#235)
+  Also after a restart, and when its flows, agents or other assistant files change. Restrict it again from Trusted in the bottom bar.
 - Fixed: Projects with linked or many assistant files can be trusted (#235)
   Review project trust did nothing for them. The review now names the links and where they lead.
 - Fixed: The code of a backend in another repository opens again (#235)

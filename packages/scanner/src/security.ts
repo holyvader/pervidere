@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, type Stats } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, statSync, writeFileSync, type Stats } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { formatterFor } from "./formatter.ts";
 import { under } from "./projectAccess.ts";
@@ -120,7 +120,8 @@ type Identity = ReturnType<typeof projectIdentity>;
 
 /** Whether two folders hold the same assistant files. */
 const sameDefinitions = (a: Identity, b: Identity) => a.parts.size === b.parts.size && [...a.parts].every(([file, value]) => b.parts.get(file) === value);
-const inode = (dir: string) => { const s = lstatSync(dir); return `${s.dev}:${s.ino}`; };
+/** Tells a folder from another one put at its path. (Not the device: its number can change when the computer restarts.) */
+const inode = (dir: string) => String(lstatSync(dir).ino);
 
 type Reply = { status: number; body: object };
 const denied = (error: string): Reply => ({ status: 403, body: { error } });
@@ -132,34 +133,62 @@ const run = new Set([
   "/api/git/commit-message", "/api/preview", "/api/debug",
 ]);
 
-/** Private to one server instance. Decisions never come from project files or renderer settings. */
+const record = (v: unknown): [string, unknown][] => (v && typeof v === "object" ? Object.entries(v) : []);
+
+/**
+ * What the user trusted, kept in `store` (the app's own data folder) until they restrict it. Decisions never come
+ * from project files or renderer settings.
+ */
 export class WorkspacePolicy {
+  /** Trusted folders, each with the folder it was (`inode`). */
   private trusted = new Map<string, string>();
   private branches = new Map<string, string>();
-  /** Worktrees the app made from a project's chat: the project, and the folder as it was made. */
+  /** Worktrees the app made from a project's chat, with the project's assistant files: the project, and the folder as it was made. */
   private made = new Map<string, { from: string; id: string }>();
-  constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined, private backend: (dir: string) => boolean = () => false) {}
+  constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined, private backend: (dir: string) => boolean = () => false, private store?: string) {
+    if (!store) return;
+    try {
+      const saved = JSON.parse(readFileSync(store, "utf8")) as { trusted?: unknown; made?: unknown };
+      for (const [root, id] of record(saved.trusted)) if (typeof id === "string") this.trusted.set(root, id);
+      for (const [root, link] of record(saved.made)) {
+        const { from, id } = (link ?? {}) as Record<string, unknown>;
+        if (typeof from === "string" && typeof id === "string") this.made.set(root, { from, id });
+      }
+    } catch {
+      // none yet, or unreadable: nothing is trusted
+    }
+  }
+
+  private save() {
+    if (!this.store) return;
+    mkdirSync(dirname(this.store), { recursive: true });
+    const tmp = `${this.store}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ trusted: Object.fromEntries(this.trusted), made: Object.fromEntries(this.made) }), { mode: 0o600 });
+    renameSync(tmp, this.store);
+  }
 
   branch(path: string, owner: string) {
     this.branches.set(realpathSync(path), realpathSync(owner));
   }
 
-  /** A worktree just made from a chat of `owner`: trusted while its project is and their assistant files are the same. */
+  /** A worktree just made from a chat of `owner`: with the same assistant files, it is trusted while its project is. */
   inherit(path: string, owner: string) {
     const dir = realpathSync(path);
-    this.made.set(dir, { from: realpathSync(owner), id: inode(dir) });
+    const from = realpathSync(owner);
+    if (!sameDefinitions(projectIdentity(dir), projectIdentity(from))) return;
+    this.made.set(dir, { from, id: inode(dir) });
+    this.save();
   }
 
-  private approved(root: string, current: Identity, seen: string[] = []): boolean {
-    if (this.trusted.get(root) === current.digest) return true;
-    const link = this.made.get(root);
-    // another folder at the same path isn't the one that was made
-    if (!link || seen.includes(root) || link.id !== inode(root)) return false;
+  private approved(root: string, seen: string[] = []): boolean {
     try {
-      const from = projectIdentity(link.from);
-      return this.approved(link.from, from, [...seen, root]) && sameDefinitions(current, from);
+      // another folder at the same path isn't the one that was trusted
+      const id = inode(root);
+      if (this.trusted.get(root) === id) return true;
+      const link = this.made.get(root);
+      return !!link && link.id === id && !seen.includes(root) && this.approved(link.from, [...seen, root]);
     } catch {
-      return false; // the project is gone, or can't be reviewed
+      return false; // the folder is gone
     }
   }
 
@@ -199,27 +228,28 @@ export class WorkspacePolicy {
       if (approval && method === "POST" && b.trust === false) {
         this.trusted.delete(root);
         this.made.delete(root);
+        this.save();
         return { status: 200, body: { trusted: false } };
       }
-      const current = projectIdentity(root);
-      if (this.trusted.get(root) !== current.digest) this.trusted.delete(root);
       if (approval) {
+        const current = projectIdentity(root);
         if (method === "POST") {
           if (b.trust !== true || b.digest !== current.digest) return denied("Configuration changed. Review it again.");
-          this.trusted.set(root, current.digest);
+          this.trusted.set(root, inode(root));
+          this.save();
         } else if (method !== "GET") return { status: 405, body: {} };
         const info = formatterFor(root, join(root, "index.ts"));
         const tools = [info.config, info.bin, info.eslint?.config, info.eslint?.bin].filter(Boolean);
-        return { status: 200, body: { digest: current.digest, files: current.files, notes: current.notes, root, tools, trusted: this.approved(root, current) } };
+        return { status: 200, body: { digest: current.digest, files: current.files, notes: current.notes, root, tools, trusted: this.approved(root) } };
       }
-      if (!this.approved(root, current)) return restricted(root);
+      if (!this.approved(root)) return restricted(root);
       if (path === "/api/terminal/open" && typeof b.cwd === "string") {
         const cwd = realpathSync(b.cwd);
         if (cwd !== dir && !under(dir, cwd)) return denied("Choose a terminal folder in this project.");
       }
       if (root !== dir && (owner || this.branches.has(dir))) {
         // A worktree may have diverged. Do not silently inherit different instructions.
-        if (!sameDefinitions(projectIdentity(dir), current))
+        if (!sameDefinitions(projectIdentity(dir), projectIdentity(root)))
           return denied("Assistant configuration differs in this worktree. Review it as a separate project.");
       }
     } catch (e) {

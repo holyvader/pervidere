@@ -71,7 +71,7 @@ try {
   check(text.includes("Restricted mode") && text.includes("runs nothing in it until you trust it") && text.includes("Works without trust") && text.includes("Needs trust"), "opening a project asks, and says why");
   check(text.includes("CLAUDE.md is a link to AGENTS.md") && /\.claude\/skills leads out of the project, to .*shared/.test(text) && text.includes(".claude/commands is too big to read in full"), "linked and large assistant files are named, not refused");
   await shot("1-opened");
-  const sizes = await dialog.getByRole("button", { name: /^(Stay in Restricted mode|Trust for this session)$/ }).evaluateAll((els) => els.map((e) => ({ h: e.getBoundingClientRect().height, ring: e.matches(":focus-visible") ? parseFloat(getComputedStyle(e).outlineOffset) + parseFloat(getComputedStyle(e).outlineWidth) : 0 })));
+  const sizes = await dialog.getByRole("button", { name: /^(Stay in Restricted mode|Trust project)$/ }).evaluateAll((els) => els.map((e) => ({ h: e.getBoundingClientRect().height, ring: e.matches(":focus-visible") ? parseFloat(getComputedStyle(e).outlineOffset) + parseFloat(getComputedStyle(e).outlineWidth) : 0 })));
   check(sizes.length === 2 && sizes[0]!.h === sizes[1]!.h && sizes.every((s) => s.ring <= 0), `both answers look the same height, focused or not (${JSON.stringify(sizes)})`);
   await dialog.locator("[data-trust-files] [data-menu]").first().click({ button: "right" });
   check((await menu.innerText()).includes("Copy path") && (await menu.innerText()).includes("Open the file"), "an assistant file's right-click menu");
@@ -103,7 +103,7 @@ try {
   // the status bar
   await status("Restricted mode").click({ button: "right" });
   await menu.getByRole("menuitem", { name: "Review project trust" }).click();
-  await dialog.getByRole("button", { name: "Trust for this session" }).click();
+  await dialog.getByRole("button", { name: "Trust project" }).click();
   await gone();
   await status("Trusted").waitFor();
   check(true, "Review project trust, from the menu, trusts it");
@@ -113,14 +113,14 @@ try {
   await page.waitForTimeout(1500);
   check(!(await dialog.isVisible()), "then the assistant starts");
 
-  // its files change: the next action asks again
+  // its files change, and the page starts anew: still trusted
   writeFileSync(join(tmp, "shared/review/SKILL.md"), "Review twice.\n");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await status("Restricted mode").waitFor();
-  await status("Restricted mode").click();
-  await dialog.getByText("Its assistant files changed since you trusted it").waitFor();
-  check(true, "a change behind a link takes the trust back, and the dialog says so");
-  await dialog.getByRole("button", { name: "Trust for this session" }).click();
+  await page.waitForTimeout(1000);
+  check(await status("Trusted").isVisible(), "a change of its assistant files leaves it trusted");
+  await page.reload();
+  await status("Trusted").waitFor({ timeout: 30_000 });
+  check(!(await dialog.isVisible()), "opened again, it doesn't ask");
   await status("Trusted").click();
   await dialog.getByRole("heading", { name: "shop is trusted" }).waitFor();
   await dialog.getByRole("button", { name: "Restrict project" }).click();

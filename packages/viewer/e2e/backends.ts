@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { API, BILLING, SEARCH, WEB } from "./backendsFixture.ts";
-import { fixtureLogin, signIn, trustAgain } from "./session.ts";
+import { fixtureLogin, signIn, trustProject } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5634);
@@ -312,7 +312,7 @@ try {
   await answered();
   ok("the page's code opens at the request, read-only");
   await page.keyboard.press("Escape");
-  await trustAgain(url, api);
+  await trustProject(url, api);
   // comparing: the endpoints the changes reach
   writeFileSync(join(api, "src/articles.js"), readFileSync(join(api, "src/articles.js"), "utf8").replace("body: true", "body: true, id: true"));
   await page.evaluate((dir) => import("/src/lib/projects.ts" as string).then((m) => m.read(dir, { diff: { worktree: true, base: "main" } })), api);

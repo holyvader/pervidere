@@ -250,7 +250,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
     configureServer(server) {
       server.config.logger.info(`  ➜  Snapshots: ${dir}`);
 
-      const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir, readAsBackend);
+      const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir, readAsBackend, join(threadsCtx.dataDir, "trusted-projects.json"));
       sweepAttachments(join(dir, "..", "agent-attachments"));
       const login = localLogin();
       server.middlewares.use((req, res, next) => {

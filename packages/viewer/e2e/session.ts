@@ -21,22 +21,11 @@ export async function signIn(server: ChildProcess, ...roots: string[]) {
   if (process.env.KEEP) console.log(`(KEEP=1: sign in at ${base}/ as ${fixtureLogin(base).username}, password ${fixtureLogin(base).password})`);
 }
 
-/** Trusts a project again: writing its agents, skills or flows takes the trust back, as in the app. */
-export const trustAgain = (url: string, root: string) => ready(url, root);
-
-/**
- * Trusts the project again before each thing the page runs in it: for a script that keeps saving flows, agents and
- * skills, each of which takes the trust back.
- */
-export async function keepTrusted(page: Page, url: string, root: string) {
-  await page.route(/\/api\/(agent|threads|scripts|tests|git|terminal|mcp)(\/|\?|$)/, async (route) => {
-    if (route.request().method() === "POST") await trustAgain(url, root).catch(() => undefined);
-    await route.fallback();
-  });
-}
+/** Trusts a project (or a folder read as a backend) without the dialog. */
+export const trustProject = (url: string, root: string) => ready(url, root);
 
 /** Answers the trust dialog (IDE-71) each time another project of the script opens: trusted, as its first one is. Returns what stops it. */
-export async function trustWhenAsked(page: Page, answer: "Trust for this session" | "Stay in Restricted mode" = "Trust for this session") {
+export async function trustWhenAsked(page: Page, answer: "Trust project" | "Stay in Restricted mode" = "Trust project") {
   const yes = page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: answer });
   // (the button is off while the answer is on its way, and gone after it)
   await page.addLocatorHandler(yes, () => yes.click({ timeout: 2000 }).catch(() => undefined));

@@ -47,7 +47,7 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-// signs in to this run's own server and approves the fixture copy, as Trust for this session does
+// signs in to this run's own server and approves the fixture copy, as Trust project does
 await waitFor(server, /(http:\/\/localhost:\d+)\//, 30_000, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────

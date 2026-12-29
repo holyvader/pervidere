@@ -61,18 +61,17 @@ const WHY: Record<TrustNote["why"], (n: TrustNote) => string> = {
   link: (n) => `is a link to ${n.to}`,
   outside: (n) => `leads out of the project, to ${n.to}`,
   broken: (n) => `is a link to ${n.to}, which isn't there`,
-  large: () => "is too big to read in full: past the first part, changes are told by size and date",
+  large: () => "is too big to read in full",
   unread: () => "can't be read here",
 };
 export const noteText = (n: TrustNote) => WHY[n.why](n);
 
 /** Why the dialog is open, in a sentence. */
-export function askText(ask: TrustAsk, name: string, review: TrustReview | undefined, before: boolean) {
-  if (review?.trusted) return `${name} may run its tools until the app closes. Restricting it blocks new launches. What runs already goes on until you stop it.`;
-  const again = before ? "Its assistant files changed since you trusted it, or you restricted it. " : "";
-  if (ask.reason === "refused") return `${ask.what ?? "This"} needs your trust first. ${again}Until then the app runs nothing in ${name}.`;
+export function askText(ask: TrustAsk, name: string, review: TrustReview | undefined) {
+  if (review?.trusted) return `${name} may run its tools until you restrict it. Restricting it blocks new launches. What runs already goes on until you stop it.`;
+  if (ask.reason === "refused") return `${ask.what ?? "This"} needs your trust first. Until then the app runs nothing in ${name}.`;
   if (ask.reason === "backend") return `${name} is another repository. Its code opens read-only either way. Trust it if you will also open it as a project and run things there.`;
-  return `${again}${name} is in Restricted mode: the app runs nothing in it until you trust it. A project can bring its own scripts, tool settings and instructions for assistants, and they run with your account's permissions.`;
+  return `${name} is in Restricted mode: the app runs nothing in it until you trust it. A project can bring its own scripts, tool settings and instructions for assistants, and they run with your account's permissions.`;
 }
 
 function Column({ title, icon, items }: { title: string; icon: ReactNode; items: string[] }) {
@@ -93,7 +92,6 @@ function Column({ title, icon, items }: { title: string; icon: ReactNode; items:
 /** Trust a project or stay in Restricted mode: why it asks, what works without, what comes with the project. */
 export function TrustDialog() {
   const { ask, review, error, busy } = useTrust();
-  const before = useTrust((s) => !!ask && !!s.before[ask.root]);
   const openRoot = useExplorer((s) => s.snapshot?.rootDir);
   const stay = useRef<HTMLButtonElement>(null);
   if (!ask) return null;
@@ -118,14 +116,14 @@ export function TrustDialog() {
           </Button>
           {review && (
             <Button size="sm" _focusVisible={{ outlineOffset: "-2px" }} disabled={busy} onClick={() => void answerTrust(!trusted)}>
-              {trusted ? "Restrict project" : "Trust for this session"}
+              {trusted ? "Restrict project" : "Trust project"}
             </Button>
           )}
         </Flex>
       }
     >
       <Flex direction="column" gap="4" data-trust={ask.reason}>
-        <Text fontSize="sm">{askText(ask, name, review, before)}</Text>
+        <Text fontSize="sm">{askText(ask, name, review)}</Text>
         {error && (
           <Alert status="error" title={review ? "Not changed" : "The project can't be reviewed"}>
             {error}
@@ -173,7 +171,7 @@ export function TrustDialog() {
                 Runs on save: {review.tools.join(", ")}
               </Text>
             )}
-            <Text mt="2" fontSize="xs" color="fg.muted">Trust lasts until the app closes. If these files change, it asks again.</Text>
+            <Text mt="2" fontSize="xs" color="fg.muted">It stays trusted until you restrict it, also after a restart and when these files change. The status bar opens this again.</Text>
           </Box>
         )}
       </Flex>

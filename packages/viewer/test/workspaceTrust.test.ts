@@ -15,7 +15,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(a.body), { status: a.status });
   }) as unknown as typeof fetch;
   closeTrust();
-  useTrust.setState({ trusted: {}, before: {} });
+  useTrust.setState({ trusted: {} });
 });
 afterEach(() => {
   closeTrust();
@@ -34,10 +34,10 @@ test("IDE-71 a refused action opens the dialog, named; what runs by itself doesn
 });
 
 test("IDE-71 the dialog says why it asks, for each reason", () => {
-  expect(askText({ root: "/p", reason: "opened" }, "shop", review(false), false)).toContain("the app runs nothing in it until you trust it");
-  expect(askText({ root: "/p", reason: "backend" }, "shop-api", review(false), false)).toContain("read-only either way");
-  expect(askText({ root: "/p", reason: "refused", what: "Running tests" }, "shop", review(false), true)).toMatch(/Running tests needs your trust first\. .*changed since you trusted it/);
-  expect(askText({ root: "/p", reason: "review" }, "shop", review(true), true)).toContain("Restricting it");
+  expect(askText({ root: "/p", reason: "opened" }, "shop", review(false))).toContain("the app runs nothing in it until you trust it");
+  expect(askText({ root: "/p", reason: "backend" }, "shop-api", review(false))).toContain("read-only either way");
+  expect(askText({ root: "/p", reason: "refused", what: "Running tests" }, "shop", review(false))).toContain("Running tests needs your trust first.");
+  expect(askText({ root: "/p", reason: "review" }, "shop", review(true))).toContain("until you restrict it");
   expect(noteText({ file: "CLAUDE.md", why: "outside", to: "/home/x/CLAUDE.md" })).toBe("leads out of the project, to /home/x/CLAUDE.md");
 });
 

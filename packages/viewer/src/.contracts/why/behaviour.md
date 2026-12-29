@@ -138,3 +138,6 @@ tickets: #252
 
 ## IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
 Bart (2026-12-29) asked for a select with the available fonts; before, the name had to be typed, and a wrong one changed nothing without a word. Fonts of other widths are listed too, after the code ones, since the typed name allowed them
+
+## IDE-87 looking for requests the code doesn't tell, after a project is read, never holds the window: it goes on a bit at a time and stops when the project is read again
+Bart (2026-12-29): loading a TypeScript project feels like it blocks the main thread. This walk of every call tree held the window for 1.4 to 1.8 s on 2,752 files, after each read and so after each saved file. It stays in the window, in slices of 8 ms, because handing the project to a worker copies all of it, which holds the window too

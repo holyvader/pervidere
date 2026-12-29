@@ -38,7 +38,8 @@ export type CallRow =
   /** A library's hook or function it calls (`useParams` from the router, `queryOptions`…); `lib`: the package's node, if known. */
   | { kind: "lib"; name: string; lib?: string; via: "hook" | "call"; owner: string; line?: number };
 
-const CALLS: Record<string, "hook" | "call" | "action"> = { usesHook: "hook", invokes: "call", invokesAction: "action" };
+/** The relations a call tree follows. */
+export const CALLS: Record<string, "hook" | "call" | "action"> = { usesHook: "hook", invokes: "call", invokesAction: "action" };
 const MAX_DEPTH = 14;
 /** The framework's own: every component uses them, they'd only crowd the tree. */
 const COMMON_LIBS = /^(vue|svelte|solid-js(\/web|\/store)?|@angular\/core|react|react-dom|react-dom\/client|react\/jsx-runtime)$/;

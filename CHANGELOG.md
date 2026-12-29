@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.123
+- Fixed: Loading a project no longer freezes the app
+  The search for requests the code doesn't tell held the window for a second or more after every read of a big project, also after each saved file. It now runs a bit at a time.
+  Projects are read beside the app's server, so saving, opening files and the terminal answer meanwhile.
+  A project where nothing changed is read once, not twice, when the app starts.
+
 ## 0.8.122
 - New: Connectors tell you when the code changed under them
   A connector whose function changed, or whose quoted line moved, says "check it" beside its request. Say it's still right, or have an assistant check it again.

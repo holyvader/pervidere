@@ -1,8 +1,8 @@
 import { basename } from "node:path";
-import type { ScanEvent, Snapshot } from "@pervidere/schema";
+import type { ScanEvent, Snapshot, SnapshotIndexEntry } from "@pervidere/schema";
 import { scanDiff } from "./diffScan.ts";
 import { latestTree } from "./latestScan.ts";
-import { addTypes, type ScanOptions, scanStructure, writeSnapshot } from "./scan.ts";
+import { addTypes, alreadyTyped, type ScanOptions, scanStructure, writeSnapshot } from "./scan.ts";
 
 export type { ScanEvent };
 
@@ -10,7 +10,7 @@ export type { ScanEvent };
  * A scan as a stream of events, for UIs: the structure snapshot is written (and announced) first,
  * so the diagram can show right away; the type pass then runs and overwrites the same file.
  *
- * The packaged app's server runs this in-process; `pervidere-scan --events` prints it as NDJSON for the
+ * The packaged app's server runs this on a thread of its own (apart.ts); `pervidere-scan --events` prints it as NDJSON for the
  * Vite dev plugin. Both send the events (`ScanEvent`, in @pervidere/schema) to the viewer as NDJSON.
  */
 export interface ScanJobOptions extends Omit<ScanOptions, "onCount"> {
@@ -24,6 +24,8 @@ export interface ScanJobOptions extends Omit<ScanOptions, "onCount"> {
   latest?: boolean | string;
   /** Where commits are exported (`exportCommit`): the app's data in the desktop app; the temp folder by default. */
   treesDir?: string;
+  /** Who puts what was written in the index (writeSnapshot). */
+  index?: (entry: SnapshotIndexEntry) => void;
 }
 
 /** What a UI asks to compare: a base ref, and a head ref or a pull / merge request's ref. */
@@ -77,13 +79,13 @@ export async function runScanJob(input: string, opts: ScanJobOptions, emit: (e: 
         ...opts.diff,
         onStructure: (snap) => {
           emit({ type: "progress", stage: "graph" });
-          file = basename(writeSnapshot(snap, opts.outDir));
+          file = basename(writeSnapshot(snap, opts.outDir, opts.index));
           emit({ type: "result", file, stdout: summary(snap), ms: ms(), warnings, typesPending });
           warnings = [];
         },
       });
       if (typesPending) {
-        writeSnapshot(typed, opts.outDir);
+        writeSnapshot(typed, opts.outDir, opts.index);
         emit({ type: "types", file, ms: ms(), typed: typed.stats.types, warnings });
       }
       emit({ type: "done" });
@@ -93,13 +95,16 @@ export async function runScanJob(input: string, opts: ScanJobOptions, emit: (e: 
     const asProject = (s: Snapshot) => (latest ? latest.finish(s) : s);
     const structure = await scanStructure(latest?.path ?? input, scanOpts);
     emit({ type: "progress", stage: "graph" });
-    const file = basename(writeSnapshot(asProject(structure.snapshot), opts.outDir));
-    const typesPending = opts.types !== false;
+    // nothing changed since the types were read: they are all in it, and there's no second pass
+    const typed = opts.types !== false && alreadyTyped(structure);
+    if (typed) structure.snapshot.stats.types = true;
+    const file = basename(writeSnapshot(asProject(structure.snapshot), opts.outDir, opts.index));
+    const typesPending = opts.types !== false && !typed;
     emit({ type: "result", file, stdout: summary(structure.snapshot), ms: ms(), warnings, typesPending });
     if (typesPending) {
       warnings = [];
       const typed = asProject(await addTypes(structure, scanOpts));
-      writeSnapshot(typed, opts.outDir);
+      writeSnapshot(typed, opts.outDir, opts.index);
       emit({ type: "types", file, ms: ms(), typed: typed.stats.types, warnings });
     }
     emit({ type: "done" });

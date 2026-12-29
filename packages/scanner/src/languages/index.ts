@@ -26,7 +26,7 @@ const READERS: Record<Lang, typeof readJava> = { java: readJava, kotlin: readKot
 
 /** The Java, Kotlin and C# files of a folder, read. */
 export async function readLanguages(dir: string, files?: string[]): Promise<FileModel[]> {
-  const mine = (files ?? (await projectFiles(dir))).filter((f) => LANG_OF[extname(f).slice(1)] && !TESTS.test(f)).slice(0, FILES_MAX);
+  const mine = (files ?? (await projectFiles(dir))).filter((f) => LANG_OF[extname(f).slice(1)] && !TESTS.test(f)).sort().slice(0, FILES_MAX);
   const out: FileModel[] = [];
   let n = 0;
   for (const path of mine) {

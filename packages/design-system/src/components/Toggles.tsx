@@ -96,6 +96,35 @@ export interface SegmentOption {
   marked?: boolean;
 }
 
+/** A segment in the well (the `line` look is lineTabs.css, shared with the side panel's tabs). */
+const wellSegment = (on: boolean, named: boolean, tone: string | undefined, o: SegmentOption) =>
+  ({
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "6px",
+    px: on && named ? "9px" : "7px",
+    lineHeight: "1",
+    fontSize: textPx(12),
+    fontWeight: on ? "semibold" : "medium",
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+    color: on ? (tone ? "bg" : "fg") : o.marked ? "fg.muted" : tone ? `${tone}.fg` : "fg.subtle",
+    bg: on ? (tone ? `${tone}.fg` : "panel.bg") : "transparent",
+    boxShadow:
+      on && !tone
+        ? "0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 1px var(--chakra-colors-border-emphasized)"
+        : o.marked
+          ? "inset 0 0 0 1px var(--chakra-colors-border-emphasized)"
+          : undefined,
+    // hover eases; the switch itself is instant
+    transition: on ? undefined : "background-color var(--pv-dur-hover, 100ms) ease, color var(--pv-dur-hover, 100ms) ease",
+    _hover: on || o.disabled ? undefined : { color: tone ? `${tone}.fg` : "fg", bg: tone ? "blackAlpha.200" : "bg.emphasized" },
+    _focusVisible: { outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "1px" },
+    // the label's box trimmed to cap height and baseline, so the text sits in the optical middle
+    css: { "& svg": { flexShrink: 0 }, "& > span": { textBox: "trim-both cap alphabetic" } },
+  }) as const;
+
 /**
  * THE switch of the app: one choice of a few, side by side (a radio group drawn as a segmented
  * control): an inset well with two cut corners (shapes.css), the chosen segment raised in the same shape. Every mode switch uses it
@@ -104,7 +133,8 @@ export interface SegmentOption {
  * (`diff.changed` → its `fg` / `subtle`). `compact`: segments not chosen show only their icon (name
  * in the tooltip). `labelClassName` goes on every label (e.g. a class that hides it when narrow).
  * `look="line"`: flat on the bar it's in, as high as the bar, the chosen segment underlined on the
- * bar's own edge (the file views in the editor's path row; the bar stretches it).
+ * bar's own edge (the file views in the editor's path row; the bar stretches it). Its style is
+ * `.pv-line` (lineTabs.css), which the side panel's tabs wear too.
  */
 export function SegmentedControl({
   value,
@@ -164,41 +194,12 @@ export function SegmentedControl({
             disabled={o.disabled}
             title={o.tooltip ? undefined : o.title}
             data-on={on || undefined}
-            className={line ? undefined : "pv-cut pv-cut--sm"}
+            className={line ? "pv-line" : "pv-cut pv-cut--sm"}
+            data-marked={(line && o.marked) || undefined}
             onClick={() => onValueChange(o.value)}
             onContextMenu={onSegmentContextMenu ? (e) => onSegmentContextMenu(o.value, e) : undefined}
-            display="inline-flex"
-            alignItems="center"
-            justifyContent="center"
-            gap="6px"
-            px={on && named ? "9px" : "7px"}
-            lineHeight="1"
-            fontSize={textPx(12)}
-            fontWeight={on ? "semibold" : "medium"}
-            whiteSpace="nowrap"
-            cursor="pointer"
-            color={on ? (tone && !line ? "bg" : "fg") : o.marked || line ? "fg.muted" : tone ? `${tone}.fg` : "fg.subtle"}
-            bg={on && !line ? (tone ? `${tone}.fg` : "panel.bg") : "transparent"}
-            boxShadow={
-              line
-                ? on
-                  ? "inset 0 -2px 0 var(--chakra-colors-selection-solid)"
-                  : o.marked
-                    ? "inset 0 -2px 0 var(--chakra-colors-border-emphasized)"
-                    : undefined
-                : on && !tone
-                ? "0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 1px var(--chakra-colors-border-emphasized)"
-                : o.marked
-                  ? "inset 0 0 0 1px var(--chakra-colors-border-emphasized)"
-                  : undefined
-            }
-            // hover eases; the switch itself is instant
-            transition={on ? undefined : "background-color var(--pv-dur-hover, 100ms) ease, color var(--pv-dur-hover, 100ms) ease"}
-            _hover={on || o.disabled ? undefined : { color: tone ? `${tone}.fg` : "fg", bg: line ? "bg.subtle" : tone ? "blackAlpha.200" : "bg.emphasized" }}
             _disabled={{ opacity: 0.4, cursor: "default" }}
-            _focusVisible={{ outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: line ? "-2px" : "1px" }}
-            // the label's box trimmed to cap height and baseline, so the text sits in the optical middle
-            css={{ "& svg": { flexShrink: 0 }, "& > span": { textBox: "trim-both cap alphabetic" } }}
+            {...(line ? {} : wellSegment(on, !!named, tone, o))}
           >
             {o.icon}
             {named && <span className={labelClassName}>{o.label}</span>}

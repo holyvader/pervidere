@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.102
+- Better: The side panel's tabs look like Code and Render tree
+  Details, the assistant and its chats are flat names with a line under the current one, instead of two rows of cut tabs.
+
 ## 0.8.101
 - Better: A new thread is another chat in the folder you have open (#234)
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.

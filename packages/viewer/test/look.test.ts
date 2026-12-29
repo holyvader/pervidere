@@ -113,6 +113,16 @@ test("LOOK-R9 the columns left of the code keep their width while a file scrolls
   expect(folds).toMatch(/"\.cm-pvFold": \{[^}]*\bwidth: "1\.4em"/);
 });
 
+test("LOOK-R10 the side panel's tabs and chats look like a file's views", () => {
+  const text = (file: string) => sources.find((s) => s.file === file)!.text;
+  // one style, the design system's: the file views' switch, Details / the assistant, the chats
+  for (const file of ["design-system/src/components/Toggles.tsx", "viewer/src/components/SidebarTabs.tsx", "viewer/src/components/agent/Threads.tsx"]) expect(text(file), file).toMatch(/\bpv-line\b/);
+  expect(text("viewer/src/components/views/FileViewSwitch.tsx")).toContain('look="line"');
+  // and none of the cut tabs' shape beside it
+  for (const file of ["viewer/src/components/SidebarTabs.tsx", "viewer/src/components/agent/Threads.tsx"]) expect(text(file), file).not.toContain("pv-ttab");
+  expect(viewer.filter((s) => /\.pv-line[^{}]*\{[^}]*(?:box-shadow|text-transform|font-size)/.test(s.text)).map((s) => s.file)).toEqual([]);
+});
+
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */
 function hueOf(value: string): number | undefined {
   const m = /oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)/.exec(value);

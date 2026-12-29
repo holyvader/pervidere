@@ -11,8 +11,9 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { placeOf } from "./place.ts";
+import { keepTrust, placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
+import { fixtureLogin, ready, sessionFetch, waitFor } from "../../scanner/test/localSession.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5199);
@@ -53,18 +54,12 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
+await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ httpCredentials: fixtureLogin(url), viewport: { width: 1600, height: 950 } });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */
@@ -81,6 +76,11 @@ page.on("response", async (r) => {
   const body = await r.text().catch(() => "");
   bad.push(`${r.status()} ${r.request().method()} ${r.url()} ${r.request().postData() ?? ""} → ${body.slice(0, 200)}`);
 });
+await keepTrust(page, url, proj);
+const until = async (fn: () => Promise<boolean>, ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
+  return false;
+};
 let failures = 0;
 const fail = (msg: string) => {
   failures++;
@@ -139,7 +139,7 @@ async function allOptions(): Promise<Record<string, unknown>[]> {
   return [...text.matchAll(/fake-options (\{.*\})/g)].map((m) => JSON.parse(m[1]!));
 }
 const lastOptions = async () => (await allOptions()).at(-1) ?? {};
-const history = async () => (await (await fetch(`${url}api/agent/history?path=${encodeURIComponent(proj)}`)).json()) as { current?: { sessionId?: string } };
+const history = async () => (await (await sessionFetch(`${url}api/agent/history?path=${encodeURIComponent(proj)}`)).json()) as { current?: { sessionId?: string } };
 async function newConversation() {
   const b = panel().getByRole("button", { name: /^New conversation/ });
   if (await b.isEnabled()) await b.click();
@@ -172,7 +172,7 @@ const setView = (v: string) => page.evaluate((m) => (window as any).__pv.getStat
 try {
   await open();
   // ── F0: the fake agent ──────────────────────────────────────────────────────────────────────────
-  const status = (await (await fetch(`${url}api/agent`)).json()) as { claude: string; fake?: boolean };
+  const status = (await (await sessionFetch(`${url}api/agent`)).json()) as { claude: string; fake?: boolean };
   check(status.claude === "fake" && status.fake === true, "F0.1 GET /api/agent says the fake agent");
   await openPanel();
   await panel().getByText("Fake agent").waitFor({ timeout: 5000 }).catch(() => {});
@@ -260,7 +260,8 @@ try {
     await page.waitForTimeout(600);
     check((await picker.locator("option").allTextContents()).includes("my-agent"), "F3.3 a new .claude/agents file is listed on reopening the picker");
     await picker.selectOption("");
-    const bad = (await fetch(`${url}api/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, prompt: "x", agent: "--x" }) })).status;
+    await ready(url, proj); // the file above is one the project is trusted with
+    const bad = (await sessionFetch(`${url}api/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, prompt: "x", agent: "--x" }) })).status;
     check(bad === 400, "F3.4 agent \"--x\" → 400");
   }
 
@@ -284,7 +285,7 @@ try {
     await fill("ID", "../x");
     await lib().getByRole("button", { name: "Save" }).click();
     check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 ID ../x rejected in the form");
-    const api = await fetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
+    const api = await sessionFetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
     check(api.status === 400, "F4.5 …and by the API (400)");
     await fill("ID", "doc-writer");
     await fill("Name", "doc-writer");
@@ -362,6 +363,7 @@ try {
     await skills.getByRole("listitem", { name: "greet" }).getByLabel("Use skill greet").click({ force: true });
     await place.menu("greet", "Use in chat");
     await box().waitFor();
+    await until(async () => (await box().inputValue()) === "/greet ", 3000);
     check((await box().inputValue()) === "/greet ", `F5.4 Use puts "/greet " in the textbox (${JSON.stringify(await box().inputValue())})`);
     await page.keyboard.type("hi");
     check((await box().inputValue()) === "/greet hi", `F5.4 …the caret after it: typing goes on from there (${JSON.stringify(await box().inputValue())})`);
@@ -422,10 +424,6 @@ try {
 
   // ── F1: follow Claude (Diagram, Code, Render tree) ─────────────────────────────────────────────
   const activeTab = () => page.locator('[role="tab"][aria-selected="true"] .pv-codev__tab-name').first().textContent().catch(() => null);
-  const until = async (fn: () => Promise<boolean>, ms: number) => {
-    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
-    return false;
-  };
   {
     await newConversation();
     await pickMode("Edit");
@@ -643,43 +641,51 @@ try {
   {
     await newConversation();
     await setView("code");
-    const row = panel().getByRole("group", { name: "Goes with the message" });
-    const said = async () => (await row.count()) ? (await row.innerText()).replace(/\s+/g, " ").trim() : "";
+    const chip = panel().locator("[data-include]");
+    const said = async () => ((await chip.count()) ? (await chip.innerText()).replace(/\s+/g, " ").trim() : "");
     const sentRefs = () => page.evaluate(() => (window as any).__pvAgent.getState().items.findLast((i: any) => i.kind === "user")?.refs?.map((r: any) => r.label).join() ?? "");
     await page.evaluate(() => { const s = (window as any).__pv; s.setState({ selection: [], selectedId: undefined, inspectedId: undefined }); });
-    const file = await activeTab();
-    check((await said()) === `Open file: ${file}`, `S1.1 nothing picked: the open file (${await said()})`);
+    const file = (await activeTab()) ?? "";
+    check((await said()) === `Include ${file}` && (await chip.getAttribute("aria-pressed")) === "false", `S1.1 the open file is offered, not included (${await said()})`);
+    await shot("chip-off");
+    await send("[[say ok]]");
+    check((await sentRefs()) === "", "S1.1 …and isn't sent");
+    await chip.click();
+    check((await said()) === `Included ${file}` && (await chip.getAttribute("aria-pressed")) === "true", `S1.1 a press includes it (${await said()})`);
+    await shot("chip-on");
+    await send("[[say ok]]");
+    check((await sentRefs()) === file, `S1.1 …and it's sent (${await sentRefs()})`);
     // not on the diagram: only the details have it (it used to be left out without a word)
     await page.evaluate(() => {
       const s = (window as any).__pv.getState();
       s.inspect((Object.values(s.snapshot.nodes) as any[]).find((n) => n.kind === "hook" && !n.missing && !s.graph.elements.some((e: any) => e.id === n.id)).id);
     });
     const picked = await said();
-    check(/^Selected: \S+/.test(picked), `S1.2 picked, not on the diagram: it goes along (${picked})`);
+    check(/^Included \S+/.test(picked) && !picked.includes(file), `S1.2 something else pointed at: still included (${picked})`);
     await send("[[say ok]]");
-    check(`Selected: ${await sentRefs()}` === picked, `S1.2 …and is what was sent (${await sentRefs()})`);
+    check(`Included ${await sentRefs()}` === picked, `S1.2 …and is what was sent (${await sentRefs()})`);
     // lines selected in the code win
     await page.locator(".cm-content .cm-line").first().click();
     await page.keyboard.press("Control+Home");
     await page.waitForTimeout(300);
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+ArrowDown");
-    check((await said()) === `Selected lines: ${file}:1-2`, `S1.3 two lines selected (${await said()})`);
+    check((await said()) === `Included ${file}:1-2`, `S1.3 two lines selected (${await said()})`);
     // a message queued keeps what it was written with
     await type("[[sleep 2000]] first");
     await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
     await type("[[say later]]");
     await page.locator(".cm-content .cm-line").first().click();
-    check((await said()).startsWith("Selected lines") === false, `S1.4 only a caret: no lines (${await said()})`);
+    check(!/:1-2$/.test(await said()), `S1.4 only a caret: no lines (${await said()})`);
     await until(async () => /later/.test(await log().innerText()) && !(await page.evaluate(() => (window as any).__pvAgent.getState().queue?.length)), 10000);
     await idle();
     check((await sentRefs()) === `${file}:1-2`, `S1.4 the queued message was sent with the lines it was written with (${await sentRefs()})`);
-    // left out: stays out after sending, until something else is pointed at
-    await row.getByText(picked.replace("Selected: ", "")).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Leave this out of the message" }).click();
-    check((await row.count()) === 0, "S1.5 right-click › Leave this out puts the row away");
+    // its menu says it too; off stays off
+    await chip.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Don't include it" }).click();
+    check((await chip.getAttribute("aria-pressed")) === "false" && /^Include /.test(await said()), "S1.5 right-click › Don't include it leaves it out");
     await send("[[say ok]]");
-    check((await row.count()) === 0 && (await sentRefs()) === "", "S1.5 …and it stays out for the messages after it");
+    check((await sentRefs()) === "", "S1.5 …for the messages after it");
     await page.evaluate(() => (window as any).__pv.getState().inspect(undefined));
     await setView("diagram");
   }
@@ -959,7 +965,7 @@ try {
     await page.waitForTimeout(300);
     // the server's copy is served sandboxed
     const id = await page.evaluate(() => ((window as any).__pvAgent.getState().items.find((i: any) => i.kind === "user")?.files ?? [])[0]?.id);
-    const res = await fetch(`${url}api/agent/attachment?id=${id}`);
+    const res = await sessionFetch(`${url}api/agent/attachment?id=${id}`);
     check(res.ok && (res.headers.get("content-security-policy") ?? "").includes("sandbox") && res.headers.get("content-type") === "image/png", "A1.15 the saved copy is served as an image, sandboxed");
   }
 

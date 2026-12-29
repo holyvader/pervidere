@@ -207,7 +207,7 @@ try {
   const seen = (await page.evaluate(() => (window as any).__scanSeen)) as string[];
   check(seen.some((s) => /files|types/i.test(s)), `the status bar said what was read (${[...new Set(seen.map((s) => s.split(/[·…]/)[0]!.trim()))].join(", ")})`);
   check((await page.locator(".pv-status").innerText()).includes("elements"), "…and gave the place back to the project's numbers");
-  const chip = page.locator(".pv-req--chip");
+  const chip = page.locator("[data-request].pv-req--chip");
   await until(async () => (await chip.count()) === 1, 10000);
   check((await chip.innerText()) === "#482", "the top bar's chip: #482");
   await chip.focus();

@@ -55,3 +55,19 @@ Bart (2026-12-28): "unless user asks about it in the chat - then it should creat
 ## IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
 The server runs no assistant in a folder the user has not trusted (docs/security.md). Sent at once, the message was refused and lost, although the chat said it went on there. Bart (2026-12-29) chose to carry the project's trust over rather than ask for each worktree (SEC-7)
 tickets: #234, #236
+
+## IDE-67 a flow that runs, in any project, in the chat or outside it, shows in the top bar of every view; once it ended it stays there while its changes wait for you, or until you have seen that it failed
+Bart (2026-12-29): "if flow starts, I should see it no matter wherever I am". From three drawings he picked the pill in the top bar over a card in the corner and a strip under the bar. It replaced the status bar's Flows text, so there is one place to look
+tickets: #239
+
+## IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run or Agents & flows is on screen; it is answered there, and never takes the focus
+Bart (2026-12-29) picked it with the pill. It doesn't open over the flow's own run or conversation, which shows the same, nor over the lists of Agents & flows, which say it needs you; one you started yourself shows where you started it
+tickets: #239
+
+## IDE-69 the file, lines or elements you point at are only offered over the message box and sent while included; that is off until you turn it on, and then one on or off is kept for every chat, project and assistant
+Bart (2026-12-29): the chat should suggest the selected file, not selected by default, and keep the previous state, selected or not, not the file. Before, it went along with every message until you left it out, and came back with the next file
+tickets: #239
+
+## IDE-70 in Agents & flows a flow's runs are listed beside it and one of them beside those: a press on a flow lists its runs, and its editor opens with a double-click, Open flow or the menu
+Bart (2026-12-29): the runs, then a list under the flows, belong in a column between the list and the details
+tickets: #239

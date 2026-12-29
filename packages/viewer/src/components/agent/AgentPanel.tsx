@@ -1,6 +1,6 @@
 
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconNewChat, IconPermission, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconNewChat, IconPermission, IconPlus, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
@@ -40,7 +40,7 @@ import { isEditable } from "../menus/textMenu.tsx";
 import { conversationMenu, conversationText } from "./conversationMenu.tsx";
 import type { MenuEntry } from "@pervidere/design-system";
 import { elementMenu } from "../menus/elementMenu.tsx";
-import { copyText, groups } from "../menus/menuParts.ts";
+import { copyText, groups, I } from "../menus/menuParts.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
@@ -728,9 +728,24 @@ function DenyWith({ id }: { id: string }) {
   );
 }
 
+/** A ref's menu: an element's own while the diagram has it, else its place; `last` after it. */
+function refEntries(r: AgentRef, last: MenuEntry[]): MenuEntry[] {
+  const snap = useExplorer.getState().snapshot;
+  const live = !!snap && (r.id.startsWith("dir:") || !!snap.nodes[r.id]) && snap.diff?.nodes[r.id] !== "removed";
+  const where = whereOf(r);
+  return live && !r.lines
+    ? elementMenu(r.id, { destructive: last })
+    : groups(
+        r.path ? [{ type: "item", value: "open", label: "Open in Code", onSelect: () => (useExplorer.getState().setViewMode("code"), openCode({ file: r.path!, line: r.lines?.[0] ?? 1 })) }] : [],
+        [{ type: "item", value: "copy", label: "Copy path:lines", onSelect: () => copyText(where ?? r.label, "the place") }],
+        last,
+      );
+}
+const whereOf = (r: AgentRef) => (r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? `-${r.lines[1]}` : ""}` : r.path);
+
 /** An element of the diagram attached to a message: its name, and where (hover: file and lines). */
-function RefChip({ r, onRemove, onLeave, linkable, dashed }: { r: AgentRef; onRemove?: () => void; /** Its row is left out as a whole: in the menu only. */ onLeave?: () => void; linkable?: boolean; dashed?: boolean }) {
-  const where = r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? `-${r.lines[1]}` : ""}` : r.path;
+function RefChip({ r, onRemove, linkable }: { r: AgentRef; onRemove?: () => void; linkable?: boolean }) {
+  const where = whereOf(r);
   // still on the diagram's snapshot (not deleted since): a click shows it
   const live = useExplorer((s) => !!s.snapshot && (r.id.startsWith("dir:") || !!s.snapshot.nodes[r.id]) && s.snapshot.diff?.nodes[r.id] !== "removed");
   return (
@@ -746,26 +761,12 @@ function RefChip({ r, onRemove, onLeave, linkable, dashed }: { r: AgentRef; onRe
       bg="bg.subtle"
       color="fg"
       borderWidth="1px"
-      borderStyle={dashed ? "dashed" : "solid"}
-      borderColor={dashed ? "border.emphasized" : "border.muted"}
+      borderColor="border.muted"
       fontSize={textPx(11.5)}
       title={`${r.kind}: ${where}`}
       // before the mention inside (its element menu): the chip's own, with Don't attach
       onContextMenuCapture={(e) => {
-        const remove: MenuEntry[] = onRemove ? [{ type: "item", value: "detach", label: "Don't attach", onSelect: onRemove }] : onLeave ? [{ type: "item", value: "leave", label: LEAVE_OUT, onSelect: onLeave }] : [];
-        const node = live && !r.lines ? r.id : undefined;
-        openMenu(
-          e,
-          () =>
-            node
-              ? elementMenu(node, { destructive: remove })
-              : groups(
-                  r.path ? [{ type: "item", value: "open", label: "Open in Code", onSelect: () => (useExplorer.getState().setViewMode("code"), openCode({ file: r.path!, line: r.lines?.[0] ?? 1 })) }] : [],
-                  [{ type: "item", value: "copy", label: "Copy path:lines", onSelect: () => copyText(where ?? r.label, "the place") }],
-                  remove,
-                ),
-          r.label,
-        );
+        openMenu(e, () => refEntries(r, onRemove ? [{ type: "item", value: "detach", label: "Don't attach", onSelect: onRemove }] : []), r.label);
       }}
     >
       <Text as="span" fontFamily="mono" truncate minW="0">
@@ -776,39 +777,45 @@ function RefChip({ r, onRemove, onLeave, linkable, dashed }: { r: AgentRef; onRe
   );
 }
 
-const POINTED_LABEL: Record<Pointed["how"], string> = { lines: "Selected lines", selection: "Selected", file: "Open file" };
-const POINTED_WHY = `Goes with your message: the lines selected in the code, else what the details show, else the open file.`;
-const LEAVE_OUT = "Leave this out of the message";
+const POINTED_NOUN: Record<Pointed["how"], string> = { lines: "The lines selected in the code", selection: "What you have selected", file: "The file you have open" };
+
+/** The chip's menu: on or off, then what it stands for. */
+export function pointedEntries(refs: readonly AgentRef[], on: boolean): MenuEntry[] {
+  const flip: MenuEntry = { type: "item", value: "include", label: on ? "Don't include it" : "Include it", icon: on ? <IconClose size={I} /> : <IconPlus size={I} />, onSelect: () => useAgent.getState().setIncludePointed(!on) };
+  return groups([flip], refs.length === 1 ? refEntries(refs[0]!, []) : [{ type: "item", value: "copy", label: "Copy their paths", onSelect: () => copyText(refs.map((r) => whereOf(r) ?? r.label).join("\n"), "the paths") }]);
+}
 
 /**
- * What goes with the next message without being attached (lib/pointed.ts), named for what it is and
- * dashed: it follows what's pointed at. What this row shows is exactly what is sent. × leaves it out
- * and puts the row away until something else is pointed at.
+ * What's pointed at (lib/pointed.ts), offered over the message box: one press includes it with every
+ * message from then on, another leaves it out. On or off is kept; what it names follows what you have
+ * open or selected. Nothing it names is sent while it's off.
  */
-function PointedRow() {
+function PointedChip() {
   const pointed = usePointed();
   const attached = useAgent((s) => s.refs);
-  const off = useAgent((s) => s.pointedOff);
+  const on = useAgent((s) => s.includePointed);
   const refs = useMemo(() => pointed?.refs.filter((r) => !attached.some((a) => a.id === r.id)) ?? [], [pointed, attached]);
-  if (!pointed || !refs.length || off === pointed.key) return null;
-  const shown = refs.slice(0, 4);
-  const more = refs.length - shown.length;
-  const leave = () => useAgent.getState().leavePointed();
+  if (!pointed || !refs.length) return null;
+  const shown = refs.slice(0, 3).map((r) => r.label).join(", ");
+  const more = refs.length - 3;
   return (
-    <Flex align="center" gap="1" wrap="wrap" mb="2" role="group" aria-label="Goes with the message">
-      <Text as="span" fontSize={textPx(11)} color="fg.subtle" mr="0.5" title={POINTED_WHY}>
-        {POINTED_LABEL[pointed.how]}:
-      </Text>
-      {shown.map((r) => (
-        <RefChip key={r.id} r={r} linkable dashed onLeave={leave} />
-      ))}
-      {more > 0 && (
-        <Text as="span" fontSize={textPx(11)} color="fg.subtle" title={pointed.cut ? `The first ${SELECTION_MAX} selected go with the message` : undefined}>
-          +{more} more
-        </Text>
-      )}
-      <ActionIconButton label={LEAVE_OUT} icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" onClick={leave} />
-    </Flex>
+    <button
+      type="button"
+      className="pv-include pv-cut pv-cut--sm"
+      data-include={pointed.how}
+      data-menu=""
+      aria-pressed={on}
+      title={`${POINTED_NOUN[pointed.how]}${on ? " goes with your messages. Press to leave it out." : " isn't sent. Press to include it with your messages."}\n${refs.slice(0, 12).map(whereOf).join("\n")}${pointed.cut ? `\nOnly the first ${SELECTION_MAX} selected` : ""}`}
+      // a mouse press leaves the focus in the message box: typing goes on
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => useAgent.getState().setIncludePointed(!on)}
+      onContextMenu={(e) => openMenu(e, () => pointedEntries(refs, on), shown)}
+    >
+      {on ? <IconCheck size={13} aria-hidden /> : <IconPlus size={13} aria-hidden />}
+      <span>{on ? "Included" : "Include"}</span>
+      <span className="pv-include__what">{shown}</span>
+      {more > 0 && <span>+{more} more</span>}
+    </button>
   );
 }
 
@@ -827,7 +834,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const follows = useExplorer((s) => !!s.snapshot && !isComparison(s.snapshot) && !s.snapshot.commit);
   const refs = useAgent((s) => s.refs);
   const pointed = usePointed();
-  const pointedOff = useAgent((s) => s.pointedOff);
+  const included = useAgent((s) => s.includePointed);
   const focusToken = useAgent((s) => s.focusToken);
   const allowBypass = useAgent((s) => s.allowBypass);
   const engine = useEngine() ?? "claude";
@@ -949,13 +956,13 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     ? "Write the next message…"
     : revising && mode === "plan"
       ? "What should change in the plan?"
-      : refs.length || files.length || (pointed && pointed.how !== "file" && pointed.key !== pointedOff)
+      : refs.length || files.length || (included && pointed && pointed.how !== "file")
         ? `What should ${ai} do with these?`
         : sayAs(MODE_PLACEHOLDER[mode], engine);
   const context = (
     <>
       {/* (an answer to Claude's question goes alone) */}
-      {!question && <PointedRow />}
+      {!question && <PointedChip />}
       {isClaude && <McpAsk />}
       {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">

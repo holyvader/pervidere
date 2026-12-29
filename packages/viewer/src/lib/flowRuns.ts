@@ -6,9 +6,10 @@ import { canRun, runGraph, runScriptIn, stopLoop, useLoop } from "./agentLoop.ts
 import { runView, tellApart } from "./attention.ts";
 import type { FlowEvent } from "./flowEvents.ts";
 import { PUBLISHES, publishesWork } from "./flowFiles.ts";
-import { runOutcome } from "./flowRunView.ts";
+import { planOf, runOutcome } from "./flowRunView.ts";
 import { usePlace } from "./libraryPlace.ts";
 import { useLoopEditor } from "./loopEditor.ts";
+import { switchTo } from "./openProjects.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { shownName } from "./shownName.ts";
 import { convOf, createFlowThread, finishThread, loadThreads, selectThread, threadState, useThreads } from "./threads.ts";
@@ -32,6 +33,8 @@ export interface FlowRun {
   scope: LibraryScope;
   /** What started it, in a few words. */
   why: string;
+  /** Its steps by name, as they were when it began. */
+  plan?: string[];
   /** You started it. */
   byHand?: true;
   at: number;
@@ -64,6 +67,8 @@ interface FlowRunsState {
   place: Record<string, FlowPlace>;
   /** The run on screen in the Flows view. */
   shown?: string;
+  /** Whose runs the Runs column lists (`flowId`); none: every flow's. */
+  of?: string;
   /** A question before a flow runs: where it works, and with `on` whether it may run by itself. */
   asking?: { root: string; graph: LoopGraph; scope: LibraryScope; on?: true };
 }
@@ -75,6 +80,15 @@ const NONE: FlowRun[] = [];
 /** A project's runs, the newest first. */
 export const runsOf = (root: string | undefined, s = useFlowRuns.getState()): FlowRun[] => (root && s.runs[root]) || NONE;
 export const runOf = (root: string | undefined, id: string | undefined, s = useFlowRuns.getState()) => runsOf(root, s).find((r) => r.id === id);
+/** Which runs the Runs column lists: one flow's (`flowId`), else every flow's. */
+export const columnRuns = (runs: FlowRun[], of: string | undefined, root: string): FlowRun[] => (of?.startsWith(`${root}\n`) ? runs.filter((r) => flowId(root, r.scope, r.flow) === of) : runs);
+/** The Runs column on a flow (`flowId`; none: on every one's), its newest run beside it. The flow editor lies over them, so it closes; what's unsaved there is kept. */
+export function showRunsOf(of: string | undefined): void {
+  useLoopEditor.getState().close();
+  useFlowRuns.setState({ of, shown: undefined });
+  usePlace.setState({ tab: "flow", page: undefined });
+  showFlows();
+}
 function putRuns(root: string, fn: (runs: FlowRun[]) => FlowRun[]) {
   const runs = { ...useFlowRuns.getState().runs, [root]: fn(runsOf(root)) };
   // a copy that waits for you is never dropped from the list
@@ -105,14 +119,27 @@ export function showFlows(run?: string) {
   const ex = useExplorer.getState();
   if (!ex.snapshot) return;
   if (run) {
-    useFlowRuns.setState({ shown: run });
+    const root = ex.snapshot.rootDir;
+    const r = runOf(root, run);
+    // the column lists it: every flow's runs, unless they are its flow's
+    useFlowRuns.setState((s) => ({ shown: run, of: r && s.of === flowId(root, r.scope, r.flow) ? s.of : undefined }));
     usePlace.setState({ tab: "flow", query: "", page: undefined });
   }
-  const id = run ?? useFlowRuns.getState().shown ?? runsOf(ex.snapshot.rootDir)[0]?.id;
+  const { of, shown } = useFlowRuns.getState();
+  const id = run ?? shown ?? columnRuns(runsOf(ex.snapshot.rootDir), of, ex.snapshot.rootDir)[0]?.id;
   if (id) void ensureHistory(ex.snapshot.rootDir, id);
   if (ex.pluginSpace?.view !== "flows") ex.enterPluginSpace("flows");
 }
 runView.show = showFlows;
+/** A run of any project: its project first, then the Flows view on it. */
+export async function showRun(root: string, run: string): Promise<void> {
+  const here = () => useExplorer.getState().snapshot?.rootDir === root;
+  if (!here()) await switchTo(root);
+  if (!here()) return;
+  // the flow editor lies over the view
+  useLoopEditor.getState().close();
+  showFlows(run);
+}
 /** The run's conversation in the Claude panel, to go on talking about it. */
 export function talkAbout(root: string, r: FlowRun) {
   useAgent.getState().setOpen(true);
@@ -176,11 +203,12 @@ export async function startRun(root: string, graph: LoopGraph, scope: LibrarySco
   } catch (e) {
     return void notify(`${shownName(graph)} didn't start: ${(e as Error).message}`);
   }
-  const run: FlowRun = { id: rec.id, flow: graph.name, ...(graph.title ? { title: graph.title } : {}), scope, why: event?.title ?? "You ran it", ...(event ? {} : { byHand: true as const }), at: Date.now(), state: "running", where, ...(rec.branch ? { branch: rec.branch } : {}) };
+  const run: FlowRun = { id: rec.id, flow: graph.name, ...(graph.title ? { title: graph.title } : {}), scope, why: event?.title ?? "You ran it", plan: planOf(graph), ...(event ? {} : { byHand: true as const }), at: Date.now(), state: "running", where, ...(rec.branch ? { branch: rec.branch } : {}) };
   putRuns(root, (runs) => [run, ...runs]);
   await ensureHistory(root, rec.id);
   threadHooks.update(root, rec.id, () => ({ startedAt: new Date(run.at).toISOString() }));
   if (!event) showFlows(run.id);
+  else tellApart(root, `${runName(run)} started`, `${run.why}. It works in ${where === "copy" ? "its own copy" : "the project folder"}.`, () => void showRun(root, run.id), true);
   const note = (text: string) => threadHooks.update(root, rec.id, (s) => ({ items: [...s.items, { kind: "note", text } as AgentItem] }));
   const limit = graph.limit ?? LIMIT_DEFAULT;
   const clock = timeLimit(root, rec.id, limit);
@@ -203,7 +231,7 @@ export async function startRun(root: string, graph: LoopGraph, scope: LibrarySco
   patchRun(root, rec.id, { ...end, endedAt: Date.now(), ...(changes ? { changes } : {}) });
   void loadThreads(root);
   const done = runOf(root, rec.id)!;
-  if (done.state === "failed" && !done.byHand) tellApart(root, `${runName(done)} failed`, done.detail ?? "", () => showFlows(done.id));
+  if (done.state === "failed" && !done.byHand) tellApart(root, `${runName(done)} failed`, done.detail ?? "", () => void showRun(root, done.id));
   return done;
 }
 async function tidy(root: string, id: string): Promise<boolean> {

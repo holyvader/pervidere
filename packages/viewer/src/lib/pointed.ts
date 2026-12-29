@@ -5,9 +5,9 @@ import { type AgentRef, codeRef, refsOf, SELECTION_MAX } from "./agentRefs.ts";
 import { fileNodeId, useCodeEditor } from "./codeEditor.ts";
 
 /*
- * What goes with a message to Claude without being attached: exactly one thing, the one the row over
- * the message box names (Bart, 2026-12-23: a file picked in the tree went along only when it happened
- * to be on the diagram). In order:
+ * What may go with a message without being attached: exactly one thing, the one the chip over the
+ * message box offers, and only while it's included (Bart, 2026-12-29: suggested, off by default, and
+ * on or off is what's remembered, never the file). The most exact thing pointed at, in order:
  *   1. the lines selected in the code in front;
  *   2. what the details show: picked in the tree, on the diagram, in a render or call tree (all of a
  *      multiple selection);
@@ -19,8 +19,6 @@ export interface Pointed {
   refs: AgentRef[];
   /** More was selected than is sent. */
   cut?: boolean;
-  /** What "leave it out" remembers: it holds until something else is pointed at. */
-  key: string;
 }
 
 export interface PointedInput {
@@ -35,7 +33,7 @@ export interface PointedInput {
 
 export function pointedAt({ snapshot, selection, inspectedId, file, lines }: PointedInput): Pointed | undefined {
   if (!snapshot) return undefined;
-  const as = (how: Pointed["how"], refs: AgentRef[], cut = false): Pointed => ({ how, refs, ...(cut ? { cut } : {}), key: `${how}\n${refs.map((r) => r.id).sort().join("\n")}` });
+  const as = (how: Pointed["how"], refs: AgentRef[], cut = false): Pointed => ({ how, refs, ...(cut ? { cut } : {}) });
   if (file && lines) return as("lines", [codeRef(file, lines[0], lines[1])]);
   const fileId = file ? fileNodeId(snapshot, file) : undefined;
   // (the details follow the file opened: that's the open file, not a pick)

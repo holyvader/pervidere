@@ -125,3 +125,11 @@ IDE-65 a worktree is made for a chat only when you ask for one: the app makes it
   tags: assistants, projects
 IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
   tags: assistants, projects, security
+IDE-67 a flow that runs, in any project, in the chat or outside it, shows in the top bar of every view; once it ended it stays there while its changes wait for you, or until you have seen that it failed
+  tags: flows
+IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run or Agents & flows is on screen; it is answered there, and never takes the focus
+  tags: flows
+IDE-69 the file, lines or elements you point at are only offered over the message box and sent while included; that is off until you turn it on, and then one on or off is kept for every chat, project and assistant
+  tags: assistants
+IDE-70 in Agents & flows a flow's runs are listed beside it and one of them beside those: a press on a flow lists its runs, and its editor opens with a double-click, Open flow or the menu
+  tags: flows

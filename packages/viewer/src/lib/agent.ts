@@ -652,6 +652,7 @@ export function noteLimits(rows: AgentLimit[], complete: boolean) {
 
 const OPEN_KEY = "pervidere.agentOpen";
 const FOLLOW_KEY = "pervidere.agentFollow";
+const INCLUDE_KEY = "pervidere.includePointed";
 const MODE_KEY = "pervidere.agentMode";
 const MODEL_KEY = "pervidere.agentModel";
 const SKILLS_OFF_KEY = "pervidere.agentSkillsOff";
@@ -803,7 +804,7 @@ export interface AgentState extends Conversation {
   answer: (id: string, allow: boolean, always?: boolean, message?: string) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
   enqueue: (text: string, files?: AgentFile[], refs?: AgentRef[]) => void;
-  /** What goes with the message being sent, as the box shows it: what's attached (then no more), and what's pointed at (lib/pointed.ts). */
+  /** What goes with the message being sent, as the box shows it: what's attached (then no more), and what's pointed at when that is included (lib/pointed.ts). */
   takeRefs: () => AgentRef[];
   /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files and elements go back to the composer: Edit). */
   unqueue: (id: string, restoreFiles?: boolean) => string | undefined;
@@ -833,8 +834,8 @@ export interface AgentState extends Conversation {
   discard: () => Promise<string | undefined>;
   /** A discard is in progress. */
   discarding: boolean;
-  /** What's pointed at and left out of the messages (its key), until something else is pointed at. */
-  pointedOff?: string;
+  /** Whether what's pointed at goes with the messages: off until you say so, then kept, one for every chat, project and assistant (`pervidere.includePointed`). */
+  includePointed: boolean;
   /** This conversation's id and when it started (kept with the project). */
   conversationId: string;
   startedAt?: string;
@@ -850,8 +851,7 @@ export interface AgentState extends Conversation {
   /** The Library's tab: Agents each time it opens, unless the opener asks for another (the Loop popover's "Edit loops…"). */
   /** Loads a thread's conversations: the one going on comes back, the ones before it go to History. */
   loadHistory: (rootDir: string, thread?: string) => Promise<void>;
-  /** Leaves what's pointed at now out of the messages. */
-  leavePointed: () => void;
+  setIncludePointed: (on: boolean) => void;
   /** Follow Claude: the views go where it edits (`pervidere.agentFollow`). */
   follow: boolean;
   setFollow: (on: boolean) => void;
@@ -913,6 +913,7 @@ function endTurn({ root, thread }: { root: string; thread: string }) {
 
 export const useAgent = create<AgentState>((set, get) => ({
   ...EMPTY_CONVERSATION,
+  includePointed: readSetting(INCLUDE_KEY, false),
   follow: readSetting(FOLLOW_KEY, true),
   fresh: [],
   mode: ((m) => (MODES.includes(m as AgentMode) && (m !== "bypass" || readSetting(ALLOW_BYPASS_KEY, false)) ? (m as AgentMode) : "edit"))(readSetting<string>(MODE_KEY, "edit")),
@@ -1165,10 +1166,9 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   // the server stops the session; the stream then ends by itself (cancelled, done)
   takeRefs: () => {
-    const { refs, pointedOff } = get();
+    const { refs, includePointed } = get();
     const have = new Set(refs.map((r) => r.id));
-    const p = pointedNow();
-    const pointed = p && p.key !== pointedOff ? p.refs.filter((r) => !have.has(r.id)) : [];
+    const pointed = (includePointed ? pointedNow()?.refs : undefined)?.filter((r) => !have.has(r.id)) ?? [];
     if (refs.length) set({ refs: [] });
     return [...refs, ...pointed];
   },
@@ -1273,7 +1273,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
   },
 
-  leavePointed: () => set({ pointedOff: pointedNow()?.key }),
+  setIncludePointed: (includePointed) => (writeSetting(INCLUDE_KEY, includePointed || undefined), set({ includePointed })),
 
   keep: () => {
     const n = get().changed.length;
@@ -1737,17 +1737,6 @@ useAgent.subscribe((s, prev) => {
   // a swap of threads (lib/threads.ts) changes historyFor / historyThread with the items: not a change to save
   if (s.historyFor !== prev.historyFor || s.historyThread !== prev.historyThread) return;
   if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.background !== prev.background || s.answered !== prev.answered || s.lanes !== prev.lanes)) scheduleSave();
-});
-// left out until something else is pointed at: pointed at again later, it goes along again
-const pointedMoved = () => {
-  const off = useAgent.getState().pointedOff;
-  if (off !== undefined && off !== pointedNow()?.key) useAgent.setState({ pointedOff: undefined });
-};
-useExplorer.subscribe((s, prev) => {
-  if (s.selection !== prev.selection || s.inspectedId !== prev.inspectedId || s.area !== prev.area || s.viewMode !== prev.viewMode) pointedMoved();
-});
-useCodeEditor.subscribe((s, prev) => {
-  if (s.active !== prev.active || s.picked !== prev.picked) pointedMoved();
 });
 // (a project opened: lib/threads.ts swaps its thread's conversation in, loading its history the first time)
 // the panel was left open last time: whether Claude Code is there is asked now (opening it asks otherwise)

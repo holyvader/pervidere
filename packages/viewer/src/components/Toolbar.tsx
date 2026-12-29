@@ -1,6 +1,7 @@
 import { keyHint } from "../lib/keymap.ts";
-import { ActionIconButton, Box, BrandMark, Flex, Kbd, Text, textPx, ToolGroup } from "@pervidere/design-system";
+import { ActionIconButton, Box, BrandMark, Flex, Text, textPx, ToolGroup } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
+import { FlowPill } from "./flows/FlowPill.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
 import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
@@ -21,8 +22,8 @@ export interface ToolbarProps {
 }
 
 /**
- * The title bar, as an IDE's: on the left the mark, the project switcher and git; in the middle the
- * command center (quick open, ⌘P: QuickOpen.tsx); on the right Claude and the settings. The views
+ * The title bar, as an IDE's: on the left the mark, the project switcher, git and the flow that runs
+ * (FlowPill); on the right the command center (quick open, ⌘P: QuickOpen.tsx), Compare and Claude. The views
  * are the first tabs of every view's editor tab strip (views/ViewStrip.tsx).
  * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
@@ -33,7 +34,7 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
     <Flex align="center" gap="2" pl="3" pr="2" h="38px" flexShrink={0} minW="0" bg="panel.bg" borderBottomWidth="1px" borderColor="border">
       {/* the project (switch, refresh, open another), then git (branch, compare); a comparison's controls are on the Git bar under this one */}
       {/* the open projects are in the Projects panel (activity bar), not tabs here; the command
-          center gives way first, the right part keeps its size */}
+          center gives way first, then the flow's words */}
       <Flex flex="1 1 auto" minW="0" align="center" gap="1">
         <Flex align="center" gap="8px" flexShrink={0} mr="1">
           <BrandMark />
@@ -45,12 +46,13 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
         <FolderSwitcher list={list} onScanPath={onScanPath} onBrowse={onScan} onManage={onManageSnapshots} />
         <GitControls />
         <NeedsYouChip />
+        <FlowPill />
       </Flex>
 
       {/* the command center: quick open in every view */}
       {hasProject && <CommandCenter />}
 
-      <Flex flex="1 0 auto" justify="flex-end" align="center" gap="2">
+      <Flex flexShrink={0} align="center" gap="2">
         <CompareButton />
         <ToolGroup>
           <AgentButton />
@@ -67,8 +69,8 @@ function CommandCenter() {
       as="button"
       align="center"
       gap="2"
-      flex="0 1000 360px"
-      minW="150px"
+      flex="0 1000 230px"
+      minW="120px"
       h="26px"
       px="2.5"
       className="pv-cut"
@@ -87,9 +89,6 @@ function CommandCenter() {
       <Text as="span" truncate>
         Search files and symbols
       </Text>
-      <Kbd size="sm" ml="auto" flexShrink={0}>
-        {MOD}P
-      </Kbd>
     </Flex>
   );
 }

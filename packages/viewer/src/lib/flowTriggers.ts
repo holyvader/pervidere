@@ -254,7 +254,7 @@ async function drain() {
       }
       const event = await toldNow(at, id, first, l.graph);
       if (!event || root !== at) continue;
-      useExplorer.getState().notify(`${event.title}: the flow ${shownName(l.graph)} started`);
+      // the top bar's pill says it, in every view (lib/flowPill.ts)
       // turned on before there was a choice: in the project's folder, as it was then
       await startRun(at, l.graph, scope, useFlowRuns.getState().place[id] ?? "project", event);
       if (strikesOf(runsOf(at), l.name, scope, useFlowTriggers.getState().times[id]?.on ?? 0) >= STRIKES) {

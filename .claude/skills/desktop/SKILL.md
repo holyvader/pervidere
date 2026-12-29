@@ -9,7 +9,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - `packages/server` (`@pervidere/server`) — `src/server.ts` is the packaged app's backend: `Bun.serve` on
   127.0.0.1 (port from `--port`, 0 = random), serves the built viewer and the **same API as the Vite
   plugin** (`/api/snapshots`, `/api/fs`, `POST /api/scan`, `/api/git/*`…), with the same loopback-Host /
-  same-Origin guard. Scans run in-process via `@pervidere/scanner`'s `scan` + `writeSnapshot`. Prints
+  same-Origin guard. Reading a project runs on a thread of its own (`@pervidere/scanner/apart`: `scanApart`, `refreshApart`, `snapshotApart`; SRV-R2), never on the server's: linking and writing a big one takes seconds. Prints
   `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
   **Any API change must land in both** `packages/viewer/vite-plugin-snapshots.ts` and `server.ts`.
 - `packages/server/build.ts` — builds the viewer, generates `src/embedded.generated.ts`
@@ -149,7 +149,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   (`PERVIDERE_CLAUDE_PATH` overrides). Test the sidecar with `env -i HOME USER LOGNAME TMPDIR PATH=/usr/bin:/bin`:
   without `USER`/`TMPDIR` the CLI can't read its Keychain login and answers "Not logged in".
   With `snapshot` in the request the open snapshot follows the edits (`scanner/src/refresh.ts`: same
-  file, debounced, typed once per turn); the sidecar refreshes in-process, the Vite plugin through
+  file, debounced, typed once per turn); the sidecar refreshes through `refreshApart`, the Vite plugin through
   `cli.ts --refresh`. The viewer's own refresh deletes older snapshots, so a refresh whose file is gone
   takes the project's newest working-tree snapshot (`--root`) and the session follows that one.
   Claude's changes are a comparison (`scanner/src/sessionDiff.ts`): a conversation's first turn takes a
@@ -228,13 +228,13 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **Scans stream** (`POST /api/scan` → NDJSON `ScanEvent`s, the type is in @pervidere/schema): progress, a
   `result` once the structure snapshot is written, then `types` when the typed snapshot has
   replaced the same file. Shared producer: `runScanJob` in `@pervidere/scanner/job`. The server runs it
-  in-process; the Vite plugin pipes `pervidere-scan --events`. Change one, check both.
+  through `scanApart` (`workers/job.worker.ts`; the snapshot index is changed on the server's thread only, files are written whole with `writeWhole`); the Vite plugin pipes `pervidere-scan --events`. Change one, check both.
   Cancelling: the page aborts the request. The server's `req.signal` / stream `cancel()` aborts the
   job; the plugin SIGTERMs the CLI, which aborts its job. Either way the type checker is killed.
 - **The parser worker's path inside the executable** isn't next to the server: entry points are laid
   out relative to their common folder, so it's `/$bunfs/root/scanner/src/workers/extract.worker.js`.
   `build.ts` passes it as `process.env.PERVIDERE_EXTRACT_WORKER` (define), and the guard checks the path is in
-  the binary. When it was missing, every project over 48 files (the inline threshold) hung in the
+  the binary. `PERVIDERE_JOB_WORKER` is the same for the worker that reads a project. When it was missing, every project over 48 files (the inline threshold) hung in the
   file step, while small test projects passed. **Always test the packaged server on a big project.**
 - A worker `error` now fails the scan with its message (it used to wait forever).
 - `Bun.serve({ idleTimeout: 0 })`: the default 10s idle limit cut scan streams during quiet

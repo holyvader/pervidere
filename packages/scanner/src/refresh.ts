@@ -22,7 +22,7 @@ export interface RefreshResult {
  * deletes the older snapshots of a view): its newest working-tree snapshot is refreshed instead, and
  * named in the result.
  */
-export async function refreshSnapshot(outDir: string, file: string, opts: { types?: boolean; rootDir?: string; signal?: AbortSignal; onWarn?: (m: string) => void } = {}): Promise<RefreshResult> {
+export async function refreshSnapshot(outDir: string, file: string, opts: { types?: boolean; rootDir?: string; signal?: AbortSignal; onWarn?: (m: string) => void; index?: (entry: SnapshotIndexEntry) => void } = {}): Promise<RefreshResult> {
   const t0 = performance.now();
   const name = pickSnapshot(outDir, basename(file), opts.rootDir);
   const path = join(outDir, name);
@@ -32,7 +32,7 @@ export async function refreshSnapshot(outDir: string, file: string, opts: { type
   const structure = await scanStructure(old.rootDir, scanOpts);
   const fresh = opts.types ? await addTypes(structure, scanOpts) : structure.snapshot;
   opts.signal?.throwIfAborted();
-  writeSnapshot({ ...fresh, createdAt: old.createdAt }, outDir);
+  writeSnapshot({ ...fresh, createdAt: old.createdAt }, outDir, opts.index);
   return { file: name, ms: Math.round(performance.now() - t0), typed: fresh.stats.types, nodeCount: Object.keys(fresh.nodes).length };
 }
 

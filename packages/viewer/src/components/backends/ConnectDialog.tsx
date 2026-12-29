@@ -2,11 +2,12 @@ import { Alert, Box, Button, Checkbox, Flex, FormField, Modal, Spinner, Text, Te
 import { IconAgent } from "@pervidere/design-system/icons";
 import type { Connector, ConnectorsDraft, ConnectorWork } from "@pervidere/schema";
 import { useEffect, useRef, useState } from "react";
-import { mayBeOpen, newRequests, openRequests, requestsWord } from "../../graph/connectorWork.ts";
+import { mayBeOpen, newRequests, readRequests, requestsWord } from "../../graph/connectorWork.ts";
 import { connectorKey } from "../../graph/connectors.ts";
 import { currentEngine, pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
 import { nameOf, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { acceptConnect, closeConnect, connectRequests, dropConnect, startConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
+import { inSlices } from "../../lib/inSlices.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useExplorer } from "../../store.ts";
 import { AssistantSelect } from "../agent/ComposerControls.tsx";
@@ -36,9 +37,12 @@ function useNewRequests() {
   const before = useRef<{ root: string; snapshot: unknown; work: readonly ConnectorWork[] }>(undefined);
   useEffect(() => {
     if (!snapshot || !index) return;
-    // (after the screen has what was read: the trees are walked to their ends)
-    const t = setTimeout(() => {
-      const work = mayBeOpen(snapshot) ? openRequests(snapshot, index, connectors) : [];
+    const stop = new AbortController();
+    // (after the screen has what was read, and a bit at a time: the trees are walked to their ends)
+    const t = setTimeout(async () => {
+      const read = mayBeOpen(snapshot) ? await inSlices(readRequests(snapshot, index, connectors), stop.signal) : undefined;
+      if (stop.signal.aborted) return;
+      const work = read?.work ?? [];
       const was = before.current;
       const again = was?.root === snapshot.rootDir && was.snapshot !== snapshot;
       before.current = { root: snapshot.rootDir, snapshot, work };
@@ -47,7 +51,10 @@ function useNewRequests() {
       const n = fresh.reduce((sum, w) => sum + Math.max(1, w.ways.length), 0);
       if (n) useExplorer.getState().notify(`${n === 1 ? "A new request ends" : `${n} new requests end`} in a shared client: the code doesn't tell what ${n === 1 ? "it is" : "they are"}`, { label: `Connect ${n === 1 ? "it" : "them"}…`, run: () => connectRequests(fresh, "New since the project was read last") });
     }, 400);
-    return () => clearTimeout(t);
+    return () => {
+      stop.abort();
+      clearTimeout(t);
+    };
   }, [snapshot, index, connectors]);
 }
 

@@ -92,6 +92,11 @@ export interface TypesResult {
   failed: number;
 }
 
+/** The files whose types have to be asked for: not typed yet, or typed when they or what they import were different. */
+export const needTypes = (files: readonly FileExtract[], keyOf: (f: FileExtract) => string): FileExtract[] =>
+  // type declarations need no checker: their text is the preview
+  files.filter((f) => !COMPONENT_EXT.test(f.absPath) && f.decls.some((d) => d.kind !== "type") && f.typesKey !== keyOf(f));
+
 export async function applyTypes(
   files: FileExtract[],
   opts: {
@@ -107,8 +112,7 @@ export async function applyTypes(
     signal?: AbortSignal;
   },
 ): Promise<TypesResult> {
-  // type declarations need no checker: their text is the preview
-  const todo = files.filter((f) => !COMPONENT_EXT.test(f.absPath) && f.decls.some((d) => d.kind !== "type") && f.typesKey !== opts.keyOf(f));
+  const todo = needTypes(files, opts.keyOf);
   const res: TypesResult = { queried: 0, skipped: files.length - todo.length, failed: 0 };
   if (!todo.length) return res;
 

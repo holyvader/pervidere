@@ -1,4 +1,4 @@
-import { realpathSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { SCHEMA_VERSION, type Snapshot, type SnapshotIndexEntry } from "@pervidere/schema";
 import { loadCache, saveCache } from "./cache.ts";
@@ -6,10 +6,12 @@ import { collectFiles } from "./collect.ts";
 import type { FileExtract } from "./extract/types.ts";
 import { buildGraph } from "./graph.ts";
 import { mergeSingleExportModules } from "./merge.ts";
+import { indexSnapshot, indexViewOf } from "./indexFile.ts";
 import { SCAN_VERSION } from "./version.ts";
 import { discoverProject } from "./project.ts";
 import { frameworkInfos, snapshotFields } from "./frameworks/index.ts";
-import { applyTypes } from "./types/tsgo.ts";
+import { applyTypes, needTypes } from "./types/tsgo.ts";
+import { writeWhole } from "./wholeFile.ts";
 
 export interface ScanOptions {
   /** Additional analysis scope chosen by a caller opening a monorepo. Never inferred from imports. */
@@ -119,6 +121,18 @@ export async function scanStructure(input: string, opts: ScanOptions = {}): Prom
   return { ...partial, snapshot };
 }
 
+/** Types depend on the file itself and what it imports. */
+const typesKeyIn = (files: ReadonlyMap<string, FileExtract>) => (f: FileExtract) => {
+  const deps = f.imports
+    .map((i) => (i.resolved?.kind === "local" ? files.get(i.resolved.path)?.stamp : undefined))
+    .filter(Boolean)
+    .sort();
+  return `${f.stamp}|${deps.join(",")}`;
+};
+
+/** Whether a structure scan has all its types already, from the cache: nothing it read changed since it was typed. */
+export const alreadyTyped = (scan: StructureScan): boolean => needTypes([...scan.files.values()], typesKeyIn(scan.files)).length === 0;
+
 /**
  * The TypeScript type pass on a structure scan. Returns the typed snapshot — same `createdAt`, so it
  * replaces the structure snapshot's file. Never throws: if types fail, the scan stays untyped (warned).
@@ -126,14 +140,7 @@ export async function scanStructure(input: string, opts: ScanOptions = {}): Prom
 export async function addTypes(scan: StructureScan, opts: ScanOptions = {}): Promise<Snapshot> {
   const phase = phaseTimer(scan.phases, opts.onProgress);
   const { files, info } = scan;
-  // Types depend on the file itself and what it imports.
-  const keyOf = (f: FileExtract) => {
-    const deps = f.imports
-      .map((i) => (i.resolved?.kind === "local" ? files.get(i.resolved.path)?.stamp : undefined))
-      .filter(Boolean)
-      .sort();
-    return `${f.stamp}|${deps.join(",")}`;
-  };
+  const keyOf = typesKeyIn(files);
   let typed = true;
   try {
     opts.onProgress?.(`types: ${files.size} files, tsconfig ${info.tsconfig ?? "(none)"}`);
@@ -168,38 +175,16 @@ export async function scan(input: string, opts: ScanOptions = {}): Promise<Snaps
   return opts.types === false ? structure.snapshot : addTypes(structure, opts);
 }
 
-/** `main 1a2b3c4`; a ref that is a sha (or its start) just as the short sha. */
-/** What an index entry records of a snapshot's view: which one it is, its branch or comparison. */
-export function indexViewOf(snapshot: Pick<Snapshot, "diff" | "commit">): Pick<SnapshotIndexEntry, "kind" | "diff" | "commit"> {
-  const d = snapshot.diff;
-  if (d)
-    return {
-      kind: "diff",
-      diff: { base: refLabel(d.base.ref, d.compared), head: refLabel(d.head.ref, d.head.sha), changes: Object.keys(d.nodes).length, ...(d.head.worktree ? { worktree: true } : {}), against: d.against },
-    };
-  if (snapshot.commit) return { kind: "branch", commit: { ref: snapshot.commit.ref, sha: snapshot.commit.sha } };
-  return { kind: "worktree" };
-}
-
-const refLabel = (ref: string, sha: string) => (sha.startsWith(ref) ? sha.slice(0, 7) : `${ref} ${sha.slice(0, 7)}`);
-
-/** Writes `<out>/<timestamp>.json` and updates `<out>/index.json` (same file → replaced). Returns the snapshot path. */
-export function writeSnapshot(snapshot: Snapshot, outDir: string): string {
+/**
+ * Writes `<out>/<timestamp>.json` and puts it in the index. Returns the snapshot path. `index`: who changes the
+ * index instead, when this runs beside the server's thread, which changes it too (apart.ts).
+ */
+export function writeSnapshot(snapshot: Snapshot, outDir: string, index: (entry: SnapshotIndexEntry) => void = (e) => indexSnapshot(outDir, e)): string {
   mkdirSync(outDir, { recursive: true });
   const file = `${snapshot.createdAt.replace(/[:.]/g, "-")}.json`;
   const path = join(outDir, file);
-  writeFileSync(path, JSON.stringify(snapshot));
-  const indexPath = join(outDir, "index.json");
-  let index: SnapshotIndexEntry[] = [];
-  if (existsSync(indexPath)) {
-    try {
-      index = JSON.parse(readFileSync(indexPath, "utf8"));
-    } catch {
-      index = [];
-    }
-  }
-  index = index.filter((e) => e.file !== file); // a typed snapshot replaces its structure-only version
-  index.unshift({
+  writeWhole(path, JSON.stringify(snapshot));
+  index({
     file,
     createdAt: snapshot.createdAt,
     rootDir: snapshot.rootDir,
@@ -210,6 +195,5 @@ export function writeSnapshot(snapshot: Snapshot, outDir: string): string {
     ...(snapshot.scanVersion ? { scanVersion: snapshot.scanVersion } : {}),
     ...indexViewOf(snapshot),
   });
-  writeFileSync(indexPath, JSON.stringify(index, null, 2));
   return path;
 }

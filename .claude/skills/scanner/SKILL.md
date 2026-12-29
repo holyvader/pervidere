@@ -21,6 +21,8 @@ discoverProject (project.ts)      dir → glob source files │ file → single 
   → writeSnapshot (scan.ts)       <out>/<ISO>.json + index.json
 ```
 
+`runScanJob` (job.ts) is structure, then types; when the cache has every type (`alreadyTyped`) there is no second pass (`typesPending: false`). The app's server calls it through `apart.ts`, on its own thread.
+
 **Never write into the scanned project** on the app's own account (Bart). The CLI's default `<out>` is the dev server's folder (`PERVIDERE_SNAPSHOTS`, else this repo's `.explorer/snapshots`).
 
 Incremental cache (`cache.ts`): `<system cache folder>/dev.pervidere.app/projects/<name>-<hash of root>/extract-v<EXTRACT_VERSION>.json` (`PERVIDERE_CACHE_DIR` overrides; tests get a temp one from `packages/scanner/test/preload.ts`), keyed by mtime+size. Up to 0.8.5 it was `<root>/.explorer/cache`: read once if there, then removed; anything else in an old `.explorer` stays, which is why file lists, git and watchers still skip that name. Types are re-queried when `typesKey` changes (own stamp + direct deps' stamps).

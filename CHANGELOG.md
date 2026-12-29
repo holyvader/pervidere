@@ -12,14 +12,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.104
-- New: A running flow shows in the top bar, wherever you are
+- New: A running flow shows in the top bar, wherever you are (#239)
   It says the step it is at, when it needs you, and how it ended. Click it for the steps, Stop and Take the changes; you can answer its questions there.
   It also shows a flow of another project. A flow that starts by itself opens its card for a few seconds, and tells you outside the app too.
-- Better: You choose whether the chat gets the file you have open
+- Better: You choose whether the chat gets the file you have open (#239)
   "Include" over the message box is off at first. Press it and what you have open or selected goes with your messages, until you press it again.
-- Better: A flow's runs have their own column in Agents & flows
+- Better: A flow's runs have their own column in Agents & flows (#239)
   Click a flow to list its runs. Double-click it, or press Open flow, to edit it.
-- Better: The ticket and the PR in the top bar look the same, and Search is on the right
+- Better: The ticket and the PR in the top bar look the same, and Search is on the right (#239)
 
 ## 0.8.102
 - Better: The chats in the side panel look like Code and Render tree

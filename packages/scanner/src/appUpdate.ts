@@ -98,9 +98,17 @@ type Run = (cmd: string, args: string[]) => Promise<string>;
 const execRun: Run = (cmd, args) =>
   new Promise((ok, no) => execFile(cmd, args, { timeout: 180_000, maxBuffer: 1_000_000 }, (e, out, err) => (e ? no(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
 
-/** Never derive the expected publisher from the download, feed or environment. */
-export async function verifyPublisher(installed: string, staged: string, run: Run = execRun) {
+/** Only the installed bundle selects the update policy. Missing or invalid settings fail closed. */
+export async function verifyUpdateBundle(installed: string, staged: string, run: Run = execRun) {
   const team = await run("/usr/bin/plutil", ["-extract", "PervidereTeam", "raw", "-o", "-", join(installed, "Contents/Info.plist")]);
+  if (team === "adhoc") {
+    // The local signature covers integrity only. Developer ID builds never take this path.
+    const appRule = `-R=identifier "${BUNDLE_ID}"`;
+    for (const app of [installed, staged])
+      await run("/usr/bin/codesign", ["--verify", "--strict", "--deep", appRule, app]);
+    await run("/usr/bin/codesign", ["--verify", "--strict", join(staged, "Contents/Resources/pervidere-server")]);
+    return;
+  }
   if (!/^[A-Z0-9]{10}$/.test(team)) throw new Error("No verified Developer ID. Install a signed build manually.");
   const signer = `anchor apple generic and certificate leaf[subject.OU] = "${team}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`;
   const verify = (path: string, req: string) => run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R=" + req, path]);
@@ -251,7 +259,7 @@ export class AppUpdater {
       const read = (key: string) => this.o.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist]);
       if ((await read("CFBundleIdentifier")) !== BUNDLE_ID) throw new Error("the archive holds another app.");
       if ((await read("CFBundleShortVersionString")) !== f.version) throw new Error("the archive holds another version.");
-      await verifyPublisher(this.o.app, app, this.o.run);
+      await verifyUpdateBundle(this.o.app, app, this.o.run);
       this.set({ phase: "ready" });
       this.o.onLog(`update: ${f.version} downloaded and checked`);
     } catch (e) {

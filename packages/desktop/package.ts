@@ -46,7 +46,7 @@ const [appDir] = await packager({
   icon: join(here, "icons/icon.icns"),
   darwinDarkModeSupport: true,
   // the sidecar is a Bun executable: Bun needs macOS 13
-  extendInfo: { LSMinimumSystemVersion: "13.0", ...(team ? { PervidereTeam: team } : {}) },
+  extendInfo: { LSMinimumSystemVersion: "13.0", PervidereTeam: team ?? "adhoc" },
   ...(identity ? { osxSign: { identity, hardenedRuntime: true, continueOnError: false } } : {}),
   asar: true,
   overwrite: true,
@@ -73,8 +73,8 @@ if (identity) {
   const archive = join(stage, "to-notarize.zip");
   execFileSync("ditto", ["-c", "-k", "--keepParent", app, archive]);
   notarize(archive, app);
-  const { verifyPublisher } = await import("../scanner/src/appUpdate.ts");
-  await verifyPublisher(app, app);
+  const { verifyUpdateBundle } = await import("../scanner/src/appUpdate.ts");
+  await verifyUpdateBundle(app, app);
 }
 
 // what the app downloads to update itself (scanner/src/appUpdate.ts, the same name): ditto keeps the

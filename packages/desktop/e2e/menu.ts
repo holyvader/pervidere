@@ -210,6 +210,8 @@ try {
     await page.evaluate(() => ((window as unknown as { __e2eAlive: number }).__e2eAlive = 1));
     // "Claude is waiting" (viewer lib/attention.ts): the app itself may notify, a previewed app in its frame may not
     check((await page.evaluate(() => Notification.permission)) === "granted", "the page may show notifications");
+    // Settings › Editor › Code font (viewer lib/codeFonts.ts)
+    check(await page.evaluate(async () => (await (window as unknown as { queryLocalFonts: () => Promise<unknown[]> }).queryLocalFonts()).length > 0), "the page may list the installed fonts");
     const refused = await app.evaluate(({ BrowserWindow }) => new Promise<boolean>((done) => {
       const wc = BrowserWindow.getAllWindows()[0]!.webContents;
       const t = setTimeout(() => done(false), 5000);

@@ -65,9 +65,10 @@ const isLoopback = (url) => {
 /**
  * What a page may be granted (Electron grants every permission asked otherwise: camera, microphone,
  * location, USB…). The viewer copies text and may go full screen; its own top frame only (never a previewed app) also
- * reads the clipboard (the terminal's Paste) and shows notifications (Claude is waiting); nothing else is used.
+ * reads the clipboard (the terminal's Paste), shows notifications (Claude is waiting) and lists the installed
+ * fonts (Settings › Editor › Code font); nothing else is used.
  */
-const TOP_FRAME_ONLY = new Set(["clipboard-read", "notifications"]);
+const TOP_FRAME_ONLY = new Set(["clipboard-read", "notifications", "local-fonts"]);
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 
 /** @type {import("node:child_process").ChildProcess | null} */

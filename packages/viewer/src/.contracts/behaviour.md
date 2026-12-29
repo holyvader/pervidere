@@ -167,3 +167,5 @@ IDE-84 what runs in any project, open or not, is over the Projects list, with it
   tags: projects, scripts
 IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
   tags: files
+IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
+  tags: editor

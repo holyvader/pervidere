@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.112
+- Better: Callees and Callers in the Call tree look like Code, Render tree and Call tree above them (#246)
+  They keep their place at the right end of the row, and a right-click has both, Expand all and Collapse all.
+- Better: The Call tree has more of the editor's colours (#246)
+  Functions, parameters, defaults, objects and the filled in parts of an address each have the colour your theme gives them in Code; a class reads new Name(…).
+- Fixed: Line numbers in the Call tree take one width, so the levels line up (#246)
+  The number at the left is the line of the call. After a file's name is now the line where the function is written; press it to open it.
+
 ## 0.8.111
 - New: Markdown files open as a page to read (#245)
   One switch, Read, Split and Code, replaces the two that stood side by side. SVG files have Picture, Split and Code.

@@ -1,4 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
+import { IconCallees, IconCallers, IconCollapseAll, IconExpandAll } from "@pervidere/design-system/icons";
+import { createElement, type ReactNode } from "react";
 import { noViewWhy } from "./fileViews.ts";
 import { MOD, VIEWS } from "./views.tsx";
 import type { FileCan, FileView, PanelId } from "./viewModel.ts";
@@ -33,6 +35,22 @@ export function fileViewMenuEntries(o: { file?: string; shown: FileView; can: Fi
   }));
   const root: MenuEntry[] = o.onAppRoot ? [{ type: "item", value: "app-root", label: "Open App Root in the Render Tree", onSelect: o.onAppRoot }] : [];
   return [...views, ...root, { type: "separator" }, ...panels];
+}
+
+/** The Call tree's two directions, on its switch and in its menu. */
+export const DIRECTIONS: { value: "callees" | "callers"; label: string; icon: ReactNode; hint: (rendered: boolean) => string }[] = [
+  { value: "callees", label: "Callees", icon: createElement(IconCallees, { size: 14 }), hint: () => "what it calls, down to its API calls" },
+  { value: "callers", label: "Callers", icon: createElement(IconCallers, { size: 14 }), hint: (rendered) => (rendered ? "who renders it" : "who calls it, so what a change to it reaches") },
+];
+
+/** The right-click menu of the Call tree's switch: both directions (the one shown ticked), then the tree's folds. Pure, for the unit test. */
+export function callToolsMenuEntries(o: { dir: "callees" | "callers"; byRender?: boolean; onDirection?: (d: "callees" | "callers") => void; onExpand: () => void; onCollapse: () => void }): MenuEntry[] {
+  const directions: MenuEntry[] = DIRECTIONS.map((d) => ({ type: "item", value: d.value, label: d.value === o.dir ? `${d.label} ✓` : d.label, icon: d.icon, disabled: !o.onDirection, onSelect: () => o.onDirection?.(d.value) }));
+  const folds: MenuEntry[] = [
+    { type: "item", value: "expand-all", label: "Expand all", icon: createElement(IconExpandAll, { size: 14 }), disabled: o.dir !== "callees", onSelect: o.onExpand },
+    { type: "item", value: "collapse-all", label: "Collapse all", icon: createElement(IconCollapseAll, { size: 14 }), disabled: o.dir !== "callees", onSelect: o.onCollapse },
+  ];
+  return [...directions, { type: "separator" }, ...folds];
 }
 
 /** The "no render tree here" notice's right-click menu: its button, then Copy. Exported for the unit test. */

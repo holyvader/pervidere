@@ -2,11 +2,13 @@ import { fileStarts } from "../../lib/fileViews.ts";
 import { ContextMenu, type MenuEntry, SegmentedControl } from "@pervidere/design-system";
 import { IconCollapseAll, IconExpandAll, IconFocus } from "@pervidere/design-system/icons";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { Fragment, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type CallRow, callersOf, callTree, signatureOf } from "../../graph/callTree.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import { displayName } from "../../lib/displayName.ts";
+import { gutterDigits } from "../../lib/callCode.ts";
+import { callToolsMenuEntries, DIRECTIONS } from "../../lib/fileViewMenus.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { pinnedTree, type StackNode } from "../../graph/renderStack.ts";
@@ -38,7 +40,7 @@ import { routeEndpoints, routeOfFile } from "../../graph/routeEndpoints.ts";
 import { runsFor, servedIn, servedName } from "../../graph/served.ts";
 import { useServedPick } from "../../lib/showEndpoints.ts";
 import { ServedSection } from "./ServedSection.tsx";
-import { CallName, CallSignature, CloseBrace, IndentGuides, KeyText, signatureText, Tok } from "./callParts.tsx";
+import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, KeyText, signatureText, Tok } from "./callParts.tsx";
 import { RequestRow } from "../backends/RequestRow.tsx";
 import { OutsideCallers } from "../backends/OutsideCallers.tsx";
 import { useBackendsOf } from "../backends/useAnswer.ts";
@@ -201,6 +203,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     });
     return out;
   }, [all]);
+  // the line numbers' column: one width for the whole tree (LOOK-R12)
+  const digits = useMemo(() => gutterDigits(all.map((f) => f.row)), [all]);
   const inTree = useMemo(() => new Set(all.flatMap((f) => (f.row.kind === "el" || f.row.kind === "query" ? [f.row.id] : []))), [all]);
 
   // the selection starts the tree — unless it's already in it (a row clicked, Find): then it's only marked.
@@ -426,7 +430,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   };
   const keyText = (key: string[]) => `[${key.map((k) => (k.startsWith("{") ? k : `'${k}'`)).join(", ")}]`;
   // the gutter: the call's line (in the caller's file); a click opens the code there
-  const lineNo = (from: string | undefined, line: number | undefined, cov?: CallCov) => {
+  const lineNo = (from: string | undefined, line: number | undefined, cov?: CallCov, what = "Called") => {
     const n = from ? snapshot.nodes[from] : undefined;
     if (!n || !line) return <span className="pv-calls__ln" />;
     return (
@@ -434,7 +438,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         type="button"
         className="pv-calls__ln"
         data-cov={cov?.state}
-        title={`${cov ? `${cov.sentence}\n` : ""}${n.filePath}:${line} — open the code here`}
+        title={`${cov ? `${cov.sentence}\n` : ""}${what} at ${n.filePath}:${line} — open the code here`}
         aria-label={`Open ${n.filePath} at line ${line}`}
         onClick={(e) => {
           e.stopPropagation();
@@ -469,21 +473,25 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   };
   const branchable = (f: Flat) => f.branch;
 
+  const expandAll = () => setKeys(new Set(all.filter(branchable).map((f) => f.key)));
+  const collapseAll = () => setKeys(new Set());
+  const toolsMenu = (e: MouseEvent) => openMenu(e, () => callToolsMenuEntries({ dir, byRender, onDirection: isFile ? undefined : setDirection, onExpand: expandAll, onCollapse: collapseAll }), "Call tree");
+  // the switch last, under the file's own (FileViewSwitch) and in its look: it stays put when the other two go
   const callTools = (
     <>
-            {!isFile && (
-              <SegmentedControl
-                label="Call hierarchy"
-                value={dir}
-                onValueChange={(v) => setDirection(v as "callees" | "callers")}
-                options={[
-                  { value: "callees", label: "Callees", title: "What it calls, down to its API calls" },
-                  { value: "callers", label: "Callers", title: byRender ? "Who renders it" : "Who calls it: what a change to it reaches" },
-                ]}
-              />
-            )}
-            {dir === "callees" && <ToolIcon label="Expand all" icon={<IconExpandAll />} onClick={() => setKeys(new Set(all.filter(branchable).map((f) => f.key)))} />}
-            {dir === "callees" && <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set())} />}
+      {dir === "callees" && <ToolIcon label="Expand all" icon={<IconExpandAll />} onClick={expandAll} />}
+      {dir === "callees" && <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={collapseAll} />}
+      {!isFile && (
+        <span className="pv-calls__dir" data-menu="" onContextMenu={toolsMenu}>
+          <SegmentedControl
+            label="Call hierarchy"
+            look="line"
+            value={dir}
+            onValueChange={(v) => setDirection(v as "callees" | "callers")}
+            options={DIRECTIONS.map((d) => ({ value: d.value, label: d.label, icon: d.icon, title: `${d.label}: ${d.hint(byRender)}` }))}
+          />
+        </span>
+      )}
     </>
   );
   return (
@@ -515,7 +523,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         {/* the tables and fields it reads and writes */}
         {dir === "callees" && <DatabaseSection id={endpoint ?? endpointsRoute ?? rootNode.id} />}
         {dir === "callees" && (
-        <div ref={treeBox} className="pv-rtree__list pv-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-pv-lang={editorLanguage(rootNode.filePath)} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
+        <div ref={treeBox} className="pv-rtree__list pv-calls__code" role="tree" aria-label={`What ${displayName(rootNode)} calls`} data-pv-lang={editorLanguage(rootNode.filePath)} style={{ "--pv-calls-digits": digits } as CSSProperties} onKeyDown={(e) => stepRows(e, e.currentTarget)}>
           {rows.length === 0 && (
             <p className="pv-view__note pv-rtree__empty">
               {endpoint ? "Its handler isn't the project's own code, or calls nothing" : isFile ? "Nothing in this file calls anything" : "It calls nothing"} of the project's or a library's.
@@ -575,12 +583,19 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 </button>
               </>
             );
-            const src = (code: ReactNode, note?: string) => (
+            const src = (code: ReactNode, note?: string, place?: ReactNode) => (
               <span className="pv-calls__src">
                 <IndentGuides depth={indent} />
                 {code}
                 {end}
-                {note && <Tok k="cmt">{`  // ${note}`}</Tok>}
+                {(note || place) && (
+                  <Tok k="cmt">
+                    {"  // "}
+                    {place}
+                    {place && note && " · "}
+                    {note}
+                  </Tok>
+                )}
               </span>
             );
             if (row.kind === "api")
@@ -619,7 +634,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                     <>
                       <Tok k="fn">useContext</Tok>
                       <Tok k="punct">(</Tok>
-                      <Tok k="type">{row.name}</Tok>
+                      <Tok k="global">{row.name}</Tok>
                       <Tok k="punct">)</Tok>
                     </>,
                     row.providers.length ? `provided by ${row.providers.map((p) => label(snapshot.nodes[p], p)).join(", ")}` : "no provider in the project (its default value)",
@@ -665,7 +680,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             if (row.kind === "query")
               return (
                 <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={0} aria-current={row.id === selectedId || undefined} className="pv-rtree__row pv-calls__row" onClick={() => showDetails(row.id)} onContextMenu={(e) => rowMenu(e, row.id)}>
-                  {lineNo(row.id, row.line)}
+                  {lineNo(row.id, row.line, undefined, "Written")}
                   {fold}
                   {src(
                     <>
@@ -681,10 +696,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             const query = n?.queries?.find((q) => q.kind === "query" && q.key);
             const mutation = n?.queries?.some((q) => q.kind === "mutation");
             const change = changeOf(snapshot, row.id);
-            const file = n?.filePath.split("/").pop();
             // a file's declaration (the tree's first level): written as it is declared
             const decl = isFile && f.depth === 0 && row.id !== rootNode.id;
-            const note = row.id === rootNode.id ? undefined : [decl ? undefined : file, query?.key ? `query ${keyText(query.key)}` : mutation ? "mutation" : undefined, row.via === "action" || n?.kind === "serverAction" ? "server action" : undefined].filter(Boolean).join(" · ");
+            const note = row.id === rootNode.id ? undefined : [query?.key ? `query ${keyText(query.key)}` : mutation ? "mutation" : undefined, row.via === "action" || n?.kind === "serverAction" ? "server action" : undefined].filter(Boolean).join(" · ");
             const baseRow = !isFile && f.depth === 0 && n ? baseCalls?.byName.get(row.member ?? n.name) : undefined;
             const cc = ccov?.get(callKey(row));
             const entered = cc?.entered === undefined ? "none" : cc.entered === 0 ? "missed" : "covered";
@@ -722,7 +736,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 }}
                 onContextMenu={(e) => rowMenu(e, row.id, row.site)}
               >
-                {lineNo(row.site?.from, row.site?.line, cc)}
+                {lineNo(row.site?.from, row.site?.line, cc, decl || (endpoint && f.depth === 0) ? "Written" : "Called")}
                 {fold}
                 {src(
                   <>
@@ -737,7 +751,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                             ⚠
                           </span>
                         )}
-                        <CallName name={row.member && n ? `${displayName(n)}.${row.member}` : n ? displayName(n) : row.id} />
+                        <CallName name={row.member && n ? `${displayName(n)}.${row.member}` : n ? displayName(n) : row.id} of={decl ? undefined : n} />
                         {n ? <CallSignature owner={n} member={row.member} /> : <Tok k="punct">()</Tok>}
                       </span>
                     )}
@@ -760,6 +774,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                     )}
                   </>,
                   note || undefined,
+                  !decl && n && row.id !== rootNode.id ? <Declared n={n} member={row.member} open={(line) => showNodeCode(n.id, line)} /> : undefined,
                 )}
               </div>
               </Fragment>

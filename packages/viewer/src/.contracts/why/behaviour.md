@@ -113,3 +113,7 @@ tickets: #245
 ## IDE-79 in Split a Markdown file's page and source scroll together, led by the one you use; a jump to a line goes to its place on the page too
 Bart (2026-12-29), same redesign: the two halves of Split scrolled apart, so the page was soon somewhere else than the code beside it. Only the one in use leads, or they would push each other
 tickets: #245
+
+## IDE-80 in the call tree the number at the left is the line of the call, in the caller's file; the number after a file's name is the line there where what's called is written, and each opens its own
+Bart (2026-12-29) took the numbers for wrong ones. They were the lines of the calls, but the only file named on the row was the one of what's called, so 42 beside revalidateReservation.ts read as a line of that file
+tickets: #246

@@ -85,6 +85,8 @@ export {
   MousePointerClick as IconSelect,
   Import as IconImport,
   ArrowRightLeft as IconRelations,
+  ArrowRightFromLine as IconCallees, // what it calls
+  ArrowRightToLine as IconCallers, // who calls it
   Redo2 as IconRedo,
   Ungroup as IconUngroup,
   FolderTree as IconFolderTree,

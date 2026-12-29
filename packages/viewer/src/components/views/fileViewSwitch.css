@@ -4,3 +4,8 @@
 .pv-fileview-switch { display: inline-flex; align-self: stretch; flex-shrink: 0; margin-left: auto; margin-right: -7px; }
 .pv-codev__path { container-type: inline-size; }
 @container (max-width: 700px) { .pv-viewswitch button:not([data-on]) > span { display: none; } }
+/* The Call tree's Callees / Callers (CallTreeView.tsx), on the row under it: the same look, at the same edge. */
+.pv-calls .pv-crumbs { container-type: inline-size; }
+.pv-calls .pv-fileview__tools { align-self: stretch; margin-right: -7px; }
+.pv-calls__dir { display: inline-flex; align-self: stretch; flex-shrink: 0; margin-left: 4px; }
+@container (max-width: 480px) { .pv-calls__dir button:not([data-on]) > span { display: none; } }

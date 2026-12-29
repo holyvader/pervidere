@@ -51,3 +51,13 @@ Bart (2026-12-28): Lite stopped doing anything. With the panel the only view of 
 
 ## IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
 Bart (2026-12-28): with the Details moved next to Scripts there were two bars with a collapse and an x, and the chat's x did nothing. Only panels collapse, not what is inside them
+
+## IDE-64 a new thread is another chat in the folder you have open, never a copy of the project; when two chats of a folder want to work at once, the later one's message waits for its turn
+Bart (2026-12-28): he doesn't want duplicated functionality. A new thread used to make a worktree of its own by default, beside the ones of the Projects list, even from inside a ticket's worktree. Two assistants writing in one folder would overwrite each other, so they take turns; a message that waits offers a new worktree. Flows still choose between their own copy and the project's folder (IDE-18)
+
+## IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
+Bart (2026-12-28): "unless user asks about it in the chat - then it should create a new workspace and switch to it (it should be marked in the projects panel)". The assistant asks with a block in its answer, like a flow it draws, because that works the same in Claude, Codex and Gemini. A session belongs to its folder, so the chat there is a new one and gets the task in writing
+
+## IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
+The server runs no assistant in a folder the user has not trusted (docs/security.md). Sent at once, the message was refused and lost, although the chat said it went on there. Bart (2026-12-29) chose to carry the project's trust over rather than ask for each worktree (SEC-7)
+tickets: #234, #236

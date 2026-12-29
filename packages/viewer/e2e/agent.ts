@@ -187,7 +187,7 @@ try {
   await send("hi in edit");
   {
     const o = await lastOptions();
-    check(o.permissionMode === "acceptEdits" && !((o.disallowedTools as string[]) ?? []).length, "F6.2 Edit → acceptEdits, nothing disallowed");
+    check(o.permissionMode === "acceptEdits" && ((o.disallowedTools as string[]) ?? []).join() === "EnterWorktree,ExitWorktree", "F6.2 Edit → acceptEdits, only Claude Code's own worktrees disallowed");
   }
   // Claude Code's modes: Ask before edits asks for each edit; Auto; Bypass only once allowed in Settings
   await pickMode("Ask before edits");

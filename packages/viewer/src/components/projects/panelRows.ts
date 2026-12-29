@@ -119,6 +119,7 @@ const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: 
 /** The row's tooltip: everything that identifies it, one fact a line. */
 export function rowTip(r: PanelRow, project?: string): Tip {
   const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];
+  if (r.chat) facts.push({ label: "From the chat", value: r.chat });
   if (project) facts.push({ label: "Project", value: project });
   if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });
   else if (r.head) facts.push({ label: "Detached at", value: r.head, code: true });

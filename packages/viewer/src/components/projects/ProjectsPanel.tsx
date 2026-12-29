@@ -289,6 +289,11 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
                 {row.badge}
               </span>
             )}
+            {row.chat && (
+              <span className="pv-proj__chat" role="img" aria-label="Asked for in a chat">
+                <IconAgent size={12} />
+              </span>
+            )}
             <span className={`pv-proj__title pv-proj__trunc${row.titleIsBranch ? " pv-proj__mono" : ""}`}>{row.title}</span>
             {row.version && <span className="pv-proj__muted">{row.version}</span>}
           </div>

@@ -8,3 +8,4 @@ SEC-3 a key goes only to the addresses declared for it, and never comes back in 
 SEC-4 a new project can be read and saved, but launching tools requires current session approval for its assistant definitions
 SEC-5 project file operations respect canonical boundaries and protected directories
 SEC-6 project logins and assistant attachments have limited scope and lifetime
+SEC-7 a worktree the app makes from a chat is trusted only while its project is and their assistant files are the same; restricting either one restricts it

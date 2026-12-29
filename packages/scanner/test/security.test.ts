@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -112,4 +112,57 @@ test("SEC-6 an attachment shared by two histories is kept until its last referen
   expect(existsSync(join(store, id))).toBe(true);
   writeHistory(dir, home, { past: [] });
   expect(existsSync(join(store, id))).toBe(false);
+});
+
+test("SEC-7 a chat's worktree is trusted while its project is, with the same assistant files", () => {
+  const tree = join(tmp, "tree");
+  put(join(root, "CLAUDE.md"));
+  put(join(tree, "CLAUDE.md"));
+  policy = new WorkspacePolicy(p => p === root || p === tree);
+  const run = () => policy.check(new URL("http://localhost/api/agent"), "POST", { path: tree })?.status;
+  const review = () => (policy.check(new URL("http://localhost/api/workspace/trust?path=" + encodeURIComponent(tree)), "GET", undefined)?.body as { trusted?: boolean }).trusted;
+  trust();
+  // made another way: reviewed like any folder
+  expect(run()).toBe(403);
+  policy.inherit(tree, root);
+  expect(run()).toBeUndefined();
+  expect(review()).toBe(true);
+  // different files, or one more
+  put(join(tree, "CLAUDE.md"), "two");
+  expect(run()).toBe(403);
+  put(join(tree, "CLAUDE.md"));
+  put(join(tree, ".mcp.json"), "{}");
+  expect(review()).toBe(false);
+  rmSync(join(tree, ".mcp.json"));
+  expect(run()).toBeUndefined();
+  // it ends with the project's, also when the project's files change
+  post("workspace/trust", { trust: false });
+  expect(run()).toBe(403);
+  trust();
+  put(join(root, "CLAUDE.md"), "two");
+  put(join(tree, "CLAUDE.md"), "two");
+  expect(run()).toBe(403);
+  trust();
+  expect(run()).toBeUndefined();
+  // restricted by itself, it stays so, and the project keeps its own
+  policy.check(new URL("http://localhost/api/workspace/trust"), "POST", { path: tree, trust: false });
+  expect(run()).toBe(403);
+  expect(post("agent")).toBeUndefined();
+});
+
+test("SEC-7 another folder at the same path isn't trusted, nor worktrees made from each other", () => {
+  const tree = join(tmp, "tree");
+  mkdirSync(tree);
+  policy = new WorkspacePolicy(p => p === root || p === tree);
+  const run = () => policy.check(new URL("http://localhost/api/agent"), "POST", { path: tree })?.status;
+  trust();
+  policy.inherit(tree, root);
+  expect(run()).toBeUndefined();
+  renameSync(tree, join(tmp, "old"));
+  mkdirSync(tree);
+  expect(run()).toBe(403);
+  post("workspace/trust", { trust: false });
+  policy.inherit(tree, root);
+  policy.inherit(root, tree);
+  expect(run()).toBe(403);
 });

@@ -123,3 +123,9 @@ IDE-62 the assistant is its panel or lite mode's message box, never both: Lite w
   tags: assistants
 IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
   tags: menus
+IDE-64 a new thread is another chat in the folder you have open, never a copy of the project; when two chats of a folder want to work at once, the later one's message waits for its turn
+  tags: assistants, projects
+IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
+  tags: assistants, projects
+IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
+  tags: assistants, projects, security

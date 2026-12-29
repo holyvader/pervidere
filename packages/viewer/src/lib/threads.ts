@@ -212,11 +212,11 @@ export async function loadThreads(dir: string): Promise<void> {
   }
 }
 
-/** Creates a thread (POST /api/threads) and shows it. */
-export async function createThread(title: string, isolated: boolean): Promise<ThreadRecord> {
+/** Creates a thread (POST /api/threads), another chat in the project's own folder, and shows it. */
+export async function createThread(title: string): Promise<ThreadRecord> {
   const key = screenKey();
   if (!key) throw new Error("Open a project first");
-  const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: key.root, title, isolated }) });
+  const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: key.root, title, isolated: false }) });
   const data = (await res.json()) as ThreadRecord & { error?: string };
   if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't create the thread (${res.status})`);
   patchProject(key.root, (p) => ({ list: [...p.list, data] }));

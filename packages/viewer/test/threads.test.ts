@@ -87,8 +87,7 @@ describe("conversations per thread (F2.2.b)", () => {
 
 describe("AI settings (F3.1.a)", () => {
   test("the project's fields win over mine, field by field; empty fields fall through", () => {
-    expect(effectiveAi({ model: "sonnet", effort: "low", instructions: "be brief" }, { effort: "high", instructions: "  " })).toEqual({ isolated: true, model: "sonnet", effort: "high", instructions: "be brief" });
-    expect(effectiveAi({}, { isolated: false }).isolated).toBe(false);
+    expect(effectiveAi({ model: "sonnet", effort: "low", instructions: "be brief" }, { effort: "high", instructions: "  " })).toEqual({ model: "sonnet", effort: "high", instructions: "be brief" });
     expect(cleanAi({ effort: "huge" as never, instructions: "x".repeat(5000) })).toEqual({ instructions: "x".repeat(4000) });
   });
 
@@ -98,8 +97,8 @@ describe("AI settings (F3.1.a)", () => {
     expect(readAi("/p").model).toBe("opus");
     writeAi("user", undefined, { model: "sonnet" });
     writeAi("project", "/p", { effort: "max", instructions: "use tabs" });
-    expect(readAi("/p")).toEqual({ isolated: true, model: "sonnet", effort: "max", instructions: "use tabs" });
-    expect(readAi("/q")).toEqual({ isolated: true, model: "sonnet" });
+    expect(readAi("/p")).toEqual({ model: "sonnet", effort: "max", instructions: "use tabs" });
+    expect(readAi("/q")).toEqual({ model: "sonnet" });
     expect(threadHooks.settings("/p")).toEqual({ model: "sonnet", effort: "max", instructions: "use tabs" });
     writeAi("project", "/p", {});
     expect(localStorage.getItem("pervidere.ai.project:/p")).toBeNull();

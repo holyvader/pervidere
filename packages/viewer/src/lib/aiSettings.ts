@@ -18,8 +18,6 @@ export interface AiSettings {
   mode?: string;
   effort?: (typeof EFFORTS)[number];
   instructions?: string;
-  /** New threads get their own copy of the repo (a git worktree). */
-  isolated?: boolean;
 }
 export type AiScope = "user" | "project";
 
@@ -34,13 +32,12 @@ export function cleanAi(s: AiSettings): AiSettings {
   if (s.effort && EFFORTS.includes(s.effort)) out.effort = s.effort;
   const text = s.instructions?.trim();
   if (text) out.instructions = text.slice(0, INSTRUCTIONS_MAX);
-  if (typeof s.isolated === "boolean") out.isolated = s.isolated;
   return out;
 }
 
 /** Mine first, the project's over it: what a turn in `root` uses. */
-export function effectiveAi(user: AiSettings, project: AiSettings): AiSettings & { isolated: boolean } {
-  return { isolated: true, ...cleanAi(user), ...cleanAi(project) };
+export function effectiveAi(user: AiSettings, project: AiSettings): AiSettings {
+  return { ...cleanAi(user), ...cleanAi(project) };
 }
 
 /** My settings; the composer's old model and mode keys read as mine until saved once. */

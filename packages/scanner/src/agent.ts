@@ -14,6 +14,7 @@ import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
 import { handoffProblem } from "./agentLoops.ts";
 import { flowRule } from "./flowDraft.ts";
+import { WORKTREE_RULE } from "./worktreeRule.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
@@ -380,7 +381,7 @@ export const laneLine = (scope?: string) => (scope !== undefined ? `You run besi
 /** What a writer lane is told (spec 3.5). */
 export const treeLine = (dir: string, branch: string) =>
   `You run beside other agents, in your own copy of the project at ${dir} (a git worktree on branch ${branch}). Work only there, with relative paths. Dependencies aren't installed in it: install them if you need them. Don't switch branches, stash, or touch other worktrees. You may commit; uncommitted changes are collected too.`;
-/** The tools a writer may never use: a worktree switch would leave its copy (A3). */
+/** The tools no turn may use: a worktree switch would leave the folder it works in (a writer's copy too: A3). */
 export const TREE_DISALLOWED = ["EnterWorktree", "ExitWorktree"];
 
 const lstatExists = (p: string) => {
@@ -1112,13 +1113,15 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}`) + (role ? `\n\n${roleText(role)}` : "") + (roles.length ? `\n\n${roleSkillsText(roles.map((s) => s.name), engine === "codex" ? "$" : "")}` : "") + (builtin ? `\n\n${builtin}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}\n\n${WORKTREE_RULE}`) + (role ? `\n\n${roleText(role)}` : "") + (roles.length ? `\n\n${roleSkillsText(roles.map((s) => s.name), engine === "codex" ? "$" : "")}` : "") + (builtin ? `\n\n${builtin}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
     ...(turn.fork ? writerOptions(modeOptions(req, dir)) : {}),
     // servers that came with the repository wait for your answer (mcp/approval.ts): Claude Code run this way asks nothing
     ...withoutServers(turn.fork ? writerOptions(modeOptions(req, dir)) : modeOptions(req, dir), engine === "claude" ? unanswered(turn.isolated || turn.fork ? (turn.configRoot ?? dir) : dir, { home: homedir() }) : []),
+    // the app makes the worktrees (worktreeRule.ts): Claude Code's own would leave the folder the app shows
+    disallowedTools: [...(modeOptions(req, dir).disallowedTools ?? []), ...TREE_DISALLOWED],
     ...(req.resume ? { resume: req.resume } : {}),
     ...(req.model ? { model: req.model } : {}),
     ...(req.effort ? { effort: req.effort } : {}),

@@ -19,7 +19,7 @@ export async function gitBranchRequest(sub: string, method: string | undefined, 
   // the Projects panel (worktrees.ts)
   const wt = await import("./worktrees.ts");
   if (sub === "/worktrees") return wt.listWorktrees(ctx, b.paths);
-  if (sub === "/worktree") return wt.gitCreateWorktree(ctx, b.path, b.branch, b.base, b.issue);
+  if (sub === "/worktree") return wt.gitCreateWorktree(ctx, b.path, b.branch, b.base, b.issue, b.chat);
   if (sub === "/worktree-remove") return wt.gitRemoveWorktree(ctx, b.path, b.tree, b.branch, b.force);
   if (sub === "/worktree-prune") return wt.gitPruneWorktrees(b.path);
   // the Welcome tab (setup.ts)

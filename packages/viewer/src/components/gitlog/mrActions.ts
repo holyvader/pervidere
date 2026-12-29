@@ -39,7 +39,7 @@ export async function askReview(r: HostRequestRow, by = currentEngine()) {
   const detail = d && d !== "loading" && !d.error ? (d as HostRequestDetail) : undefined;
   const title = `Review ${mrMark(r)}${r.title ? `: ${r.title.slice(0, 40)}` : ""}`;
   try {
-    await createThread(title, false);
+    await createThread(title);
     if (by) pickAssistant(by);
   } catch (e) {
     return notify(`Couldn't start a thread: ${(e as Error).message}`);

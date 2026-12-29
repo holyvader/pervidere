@@ -268,6 +268,82 @@ try {
   await until(async () => (await panel.getByRole("group", { name: "Missing folders" }).count()) === 0, 5000);
   check((await panel.getByRole("group", { name: "Missing folders" }).count()) === 0, "…and it isn't listed as a missing folder (its snapshots went with it)");
 
+  // ── chats share the folder, and a worktree asked for in one (IDE-64, IDE-65) ───────────────────
+  const say = async (text: string) => {
+    const box = page.getByRole("textbox", { name: /^Message/ }).first();
+    await box.click();
+    await box.fill(text);
+    await page.keyboard.press("Enter");
+  };
+  const trust = async () => {
+    await waits.getByRole("button", { name: "Review trust" }).click();
+    await page.getByRole("dialog", { name: /^Project trust/ }).getByRole("button", { name: "Trust for this session" }).click();
+  };
+  const agent = <T,>(read: string) => page.evaluate((r) => new Function("a", `return ${r}`)((window as any).__pvAgent.getState()), read) as Promise<T>;
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+  await page.getByRole("button", { name: "New thread" }).waitFor({ timeout: 10000 });
+  await say("[[sleep 2500]]");
+  await until(() => agent<boolean>("a.running"), 5000);
+  await page.getByRole("button", { name: "New thread" }).click();
+  const nt = page.getByRole("dialog", { name: /^New thread/ });
+  await nt.getByRole("textbox", { name: /^Title/ }).fill("Header work");
+  check((await nt.getByRole("switch").count()) === 0 && (await nt.innerText()).includes("Another chat in the same folder"), "IDE-64 the New thread dialog offers no copy of the project");
+  await shot("new-thread");
+  await nt.getByRole("button", { name: "Create thread" }).click();
+  await nt.waitFor({ state: "hidden" });
+  await say("[[where]]");
+  const waits = page.getByRole("list", { name: "Queued messages" });
+  check(await until(async () => (await waits.innerText()).includes("Waits for “Main”"), 5000), "IDE-64 its message waits for the chat that works in the folder");
+  await shot("waiting-chat");
+  const wm = await menuText(waits.getByRole("listitem"));
+  check(wm.includes("Do it in a new worktree"), `the waiting message's menu (${wm})`);
+  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-where"), 10000), "IDE-64 …and goes by itself once that one ends");
+  const said = await agent<string>("JSON.stringify(a.items)");
+  check(said.includes(web) && !said.includes("/threads/") && gitIn(web)("worktree", "list").trim().split("\n").length === 3, "IDE-64 it works in the same folder: no worktree was made");
+
+  await say("[[worktree fix/header Tidy the header]]");
+  await until(async () => ((await root()) ?? "").startsWith(worktrees), 30000);
+  const chatTree = (await root()) ?? "";
+  check(chatTree.startsWith(worktrees) && gitIn(chatTree)("branch", "--show-current").trim() === "fix/header", `IDE-65 asked in the chat, the app made the worktree and opened it (${chatTree})`);
+  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-options") && (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the header") && !(await agent<boolean>("a.running")), 15000), "IDE-65 IDE-66 trusted like its project, the chat goes on there with the task at once");
+  check((await agent<string>("JSON.stringify(a.items)")).includes("From the chat “Header work” in web-app"), "IDE-65 …and says where it came from");
+  await until(async () => (await row(chatTree).locator(".pv-proj__chat").count()) === 1, 10000);
+  check((await row(chatTree).locator(".pv-proj__chat").count()) === 1 && (await row(chatTree).getAttribute("data-origin")) === "claude" && (await panel.locator(".pv-proj__chat").count()) === 1, "IDE-65 only its row is marked");
+  await page.waitForTimeout(500);
+  await shot("chat-worktree");
+  await row(web).click();
+  await until(async () => (await root()) === web, 10000);
+  const card = page.locator('[data-worktree-card="fix/header"]');
+  check(await until(() => card.getByRole("button", { name: "Open worktree" }).isVisible(), 8000), "IDE-65 the chat that asked has a card that opens it");
+  const cm = await menuText(card);
+  check(cm.includes("Open worktree") && cm.includes("Copy branch name") && cm.includes("Copy task"), `the card's menu (${cm})`);
+  await shot("worktree-card");
+
+  // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
+  writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
+  await ready(new URL(url).origin, web);
+  await say("[[sleep 4000]]");
+  await until(() => agent<boolean>("a.running"), 5000);
+  await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();
+  await say("Tidy the footer");
+  await waits.getByRole("button", { name: "Do it in a new worktree" }).click({ timeout: 5000 });
+  await until(async () => ((await root()) ?? "").includes("tidy-the-footer"), 30000);
+  const own = (await root()) ?? "";
+  check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 with other assistant files than its project, it is restricted and the message waits");
+  await shot("restricted-worktree");
+  const um = await menuText(waits.getByRole("listitem"));
+  check(um.includes("Review trust") && !um.includes("Send now"), `the waiting task's menu (${um})`);
+  await trust();
+  check(own.includes("tidy-the-footer") && (await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the footer"), 10000)), `IDE-64 a waiting message goes to a worktree of its own (${own})`);
+  await until(async () => !(await agent<boolean>("a.running")), 10000);
+  for (const dir of [own, chatTree]) {
+    await row(dir).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Close", exact: true }).click();
+    await until(async () => (await row(dir).getAttribute("data-state")) === "closed", 10000);
+  }
+  if ((await root()) !== web) await row(web).click();
+  await until(async () => (await root()) === web, 10000);
+
   // ── no project open ──────────────────────────────────────────────────────────────────────────
   await row(web).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close", exact: true }).click();

@@ -2,7 +2,7 @@ import { Box, Button, Flex, Modal, Text } from "@pervidere/design-system";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useExplorer } from "../store.ts";
 import { openMenu } from "../lib/menuHost.ts";
-import { setWorkspaceTrust } from "../lib/formatter.ts";
+import { REVIEW_TRUST, setWorkspaceTrust } from "../lib/formatter.ts";
 
 interface Review { root: string; digest: string; files: string[]; tools?: string[]; trusted: boolean }
 async function request(path: string, change?: { trust: boolean; digest: string }) {
@@ -46,11 +46,14 @@ function TrustControl({root}: {root: string}) {
     check();
     window.addEventListener("focus", check);
     window.addEventListener("pv-restricted", check);
+    const review = () => void load(true);
+    window.addEventListener(REVIEW_TRUST, review);
     return () => {
       invalidate();
       setWorkspaceTrust(root, false);
       window.removeEventListener("focus", check);
       window.removeEventListener("pv-restricted", check);
+      window.removeEventListener(REVIEW_TRUST, review);
     };
   }, [root, load, invalidate]);
   const change = async () => {

@@ -11,13 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.100
+## 0.8.102
 - Fixed: Lite works again wherever the assistant's panel is (#235)
   It did nothing when the panel was the only view in its sidebar, was moved, or shared a split. The panel and the floating box never show together now.
 - Better: The assistant is on the right by default, with no icon in the title bar (#235)
   Its tab, the folded sidebar's icon and the shortcut open it.
 - Better: Only panels collapse, not the views inside them (#235)
   Left, right and bottom each have one collapse button. The Details and the chat have no collapse or x of their own, also when you move them beside Scripts.
+
+## 0.8.101
+- Better: A new thread is another chat in the folder you have open (#234)
+  It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.
+- New: Ask for a worktree in the chat (#234)
+  Say "do this in a new worktree" and the app makes it, opens it and goes on there. Claude, Codex and Gemini can all do it.
+  It is trusted like its project when their assistant files are the same. Otherwise the task waits in the chat until you trust the folder.
+  The Projects list marks these worktrees, and the tooltip names the chat.
+- Fixed: A project closed right after you came back to it stays closed (#234)
 
 ## 0.8.99
 - Fixed: In-app updates are available again for ad hoc macOS builds.

@@ -45,6 +45,8 @@ export interface PanelRow {
   unsaved: number;
   operation?: string;
   issue?: BranchIssue;
+  /** Asked for in a chat: its title. */
+  chat?: string;
   thread?: WorktreeInfo["thread"];
   state: RowState;
   activity: Activity;
@@ -113,9 +115,9 @@ export function remoteLabel(url: string | undefined): string | undefined {
   return host === "github.com" || host === "gitlab.com" ? m[2] : `${host}/${m[2]}`;
 }
 
-function originOf(w: Pick<WorktreeInfo, "kind" | "issue">): Origin {
+function originOf(w: Pick<WorktreeInfo, "kind" | "issue" | "chat">): Origin {
   if (w.issue) return w.issue.plugin === "jira" ? "jira" : w.issue.plugin === "linear" ? "linear" : "ticket";
-  return w.kind === "main" ? "main" : w.kind === "thread" ? "claude" : w.kind === "parallel" ? "parallel" : "worktree";
+  return w.kind === "main" ? "main" : w.kind === "thread" ? "claude" : w.kind === "parallel" ? "parallel" : w.chat ? "claude" : "worktree";
 }
 const BADGE: Record<WorktreeInfo["kind"], string> = { main: "Main checkout", thread: "Assistant thread", parallel: "Parallel step", worktree: "Worktree" };
 
@@ -231,8 +233,9 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
     if (w.thread) row.thread = w.thread;
     if (w.locked) row.locked = true;
     if (w.app) row.app = true;
+    if (w.chat) row.chat = w.chat;
   }
-  row.haystack = [row.title, row.badge, row.branch, row.dir, row.issue?.kicker, row.issue?.title, row.thread?.title].filter(Boolean).join("\n").toLowerCase();
+  row.haystack = [row.title, row.badge, row.branch, row.dir, row.issue?.kicker, row.issue?.title, row.thread?.title, row.chat].filter(Boolean).join("\n").toLowerCase();
   return row;
 }
 
@@ -335,8 +338,8 @@ async function post(url: string, body: unknown): Promise<{ status: number; body:
 }
 
 /** POST /api/git/worktree: a new branch in a new worktree. */
-export async function createWorktree(path: string, branch: string, opts: { base?: string; issue?: BranchIssue } = {}): Promise<{ dir?: string; tree?: string; error?: string; code?: string }> {
-  const r = await post("/api/git/worktree", { path, branch, ...(opts.base ? { base: opts.base } : {}), ...(opts.issue ? { issue: opts.issue } : {}) });
+export async function createWorktree(path: string, branch: string, opts: { base?: string; issue?: BranchIssue; /** The chat it was asked for in. */ chat?: string } = {}): Promise<{ dir?: string; tree?: string; error?: string; code?: string }> {
+  const r = await post("/api/git/worktree", { path, branch, ...(opts.base ? { base: opts.base } : {}), ...(opts.issue ? { issue: opts.issue } : {}), ...(opts.chat ? { chat: opts.chat } : {}) });
   if (r.status !== 200) return { error: typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`, code: typeof r.body.code === "string" ? r.body.code : undefined };
   return { dir: r.body.dir as string, tree: r.body.tree as string };
 }

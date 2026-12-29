@@ -116,3 +116,4 @@ tickets: #245
 
 ## IDE-80 in the call tree the number at the left is the line of the call, in the caller's file; the number after a file's name is the line there where what's called is written, and each opens its own
 Bart (2026-12-29) took the numbers for wrong ones. They were the lines of the calls, but the only file named on the row was the one of what's called, so 42 beside revalidateReservation.ts read as a line of that file
+tickets: #246

@@ -157,3 +157,7 @@ IDE-79 in Split a Markdown file's page and source scroll together, led by the on
   tags: files
 IDE-80 in the call tree the number at the left is the line of the call, in the caller's file; the number after a file's name is the line there where what's called is written, and each opens its own
   tags: files
+IDE-81 the call tree starts again at what you double-click in it, at Focus call tree here and at a caller you press, whatever file it is in; the open file's name in front of it leads back
+  tags: files
+IDE-82 a file that declares no component but renders one, as an app's entry file does, has a Render tree that starts at the file, and Open App Root shows it
+  tags: files

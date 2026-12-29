@@ -45,12 +45,26 @@ test("LOOK-R12 the call tree's line numbers are as wide as the longest one, what
   expect(gutterDigits([el(7), { kind: "api", owner: "a.ts#y", call: { method: "GET", path: "/a", line: 3, via: "fetch" } } as CallRow])).toBe(4);
 });
 
+test("IDE-81 the call tree starts again at a row or a caller, and leads back to the file", async () => {
+  // (in the browser: e2e/callTree.ts, e2e/coverageLens.ts)
+  const view = await Bun.file(new URL("../src/components/views/CallTreeView.tsx", import.meta.url)).text();
+  // `setRoot` moves only a tree without a file: whatever the user presses goes through `startAt`
+  expect(view.match(/on(?:Click|DoubleClick|Select)[=:] ?\{?\(\) => setRoot\(/g)).toBeNull();
+  expect(view.match(/\bstartAt\((?:id|c|row\.id)\)/g)).toHaveLength(4);
+  let back = 0;
+  const [first] = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => back++ }, dir: "callers", onExpand: () => {}, onCollapse: () => {} });
+  if (first?.type === "item") first.onSelect?.();
+  expect([first?.type === "item" && first.label, back]).toEqual(["Back to a.ts", 1]);
+});
+
 test("the switch's right-click menu: both directions, then the folds", () => {
   const picked: string[] = [];
   const entries = (dir: "callees" | "callers", file = false) => callToolsMenuEntries({ dir, onDirection: file ? undefined : (d) => picked.push(d), onExpand: () => picked.push("expand"), onCollapse: () => picked.push("collapse") });
   const seen = (es: ReturnType<typeof entries>) => es.map((e) => (e.type === "item" ? `${e.label}${e.disabled ? " (off)" : ""}` : "|"));
   expect(seen(entries("callees"))).toEqual(["Callees ✓", "Callers", "|", "Expand all", "Collapse all"]);
   expect(seen(entries("callers"))).toEqual(["Callees", "Callers ✓", "|", "Expand all (off)", "Collapse all (off)"]);
+  const away = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => picked.push("back") }, dir: "callers", onExpand: () => {}, onCollapse: () => {} });
+  expect(seen(away).slice(0, 3)).toEqual(["Back to a.ts", "|", "Callees (off)"]);
   for (const e of entries("callees")) if (e.type === "item") e.onSelect?.();
   expect(picked).toEqual(["callees", "callers", "expand", "collapse"]);
 });

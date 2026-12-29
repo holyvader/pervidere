@@ -137,6 +137,18 @@ try {
   const after = await dir.boundingBox();
   check(Math.abs(before!.x + before!.width - after!.x - after!.width) < 1, "the switch keeps its place when the direction changes", { before, after });
   await shot("callers");
+  // a caller pressed: the tree starts there, and the open file's name leads back
+  await page.locator(".pv-calls__caller-open", { hasText: "useBooking" }).click();
+  await page.locator(".pv-calls__title", { hasText: "useBooking" }).waitFor({ timeout: 4000 }).catch(() => {});
+  check((await page.locator(".pv-calls__title").innerText()).includes("useBooking"), "IDE-81 a press on a caller starts the tree at it");
+  const crumb = page.locator(".pv-calls .pv-crumbs button", { hasText: "booking.ts" });
+  await shot("started-at-caller");
+  await crumb.focus();
+  await page.keyboard.press("Shift+F10");
+  await menu.waitFor({ state: "visible", timeout: 3000 });
+  await menu.getByRole("menuitem", { name: "Back to booking.ts" }).click();
+  await page.locator(".pv-calls__title", { hasText: "getBooking" }).waitFor({ timeout: 4000 }).catch(() => {});
+  check((await page.locator(".pv-calls__title").innerText()).includes("getBooking") && (await crumb.count()) === 0, "IDE-81 Back to booking.ts (its ⇧F10 menu) shows the file's tree again");
   await dir.getByRole("radio", { name: "Callees" }).click();
 } catch (e) {
   check(false, String(e));

@@ -117,3 +117,11 @@ tickets: #245
 ## IDE-80 in the call tree the number at the left is the line of the call, in the caller's file; the number after a file's name is the line there where what's called is written, and each opens its own
 Bart (2026-12-29) took the numbers for wrong ones. They were the lines of the calls, but the only file named on the row was the one of what's called, so 42 beside revalidateReservation.ts read as a line of that file
 tickets: #246
+
+## IDE-81 the call tree starts again at what you double-click in it, at Focus call tree here and at a caller you press, whatever file it is in; the open file's name in front of it leads back
+Since the views belong to the open file, the tree always started at the file, so these did nothing. Found on 2026-12-29, when Bart asked to fix the failing coverage checks: the callers of a function in a file that calls nothing couldn't be seen
+tickets: #247
+
+## IDE-82 a file that declares no component but renders one, as an app's entry file does, has a Render tree that starts at the file, and Open App Root shows it
+Found the same day by the same checks: Open App Root opened main.tsx and said it had no render tree
+tickets: #247

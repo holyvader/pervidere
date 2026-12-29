@@ -39,7 +39,7 @@ import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
 import { PreviewLogins, previewLoginsApi } from "@pervidere/scanner/preview-logins";
 import { handOver, importSecrets, KeychainOwner } from "@pervidere/scanner/keychain-handover";
-import { verifyPublisher, AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
+import { verifyUpdateBundle, AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
 import { projectChanges, revertFile, revertFiles, revertProject } from "@pervidere/scanner/revert";
@@ -1449,7 +1449,7 @@ process.stdin.on("data", (d) => {
   if (String(d).includes("hand-over") && keychainOwner && values.app) {
     const dataDir = dirname(snapshotsDir);
     const staged = join(dataDir, "update", "staged", "Pervidere.app");
-    void verifyPublisher(values.app, staged)
+    void verifyUpdateBundle(values.app, staged)
       .then(() => handOver([pluginsCtx.secrets, previewLogins], keychainOwner, join(staged, "Contents", "Resources", "pervidere-server"), dataDir))
       .then((n) => log(`update: ${n} sign-in(s) handed to the new version`))
       .catch(() => {

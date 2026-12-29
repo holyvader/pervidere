@@ -1,10 +1,10 @@
-/** macOS only. A correctly checksummed ad hoc build must never reach install or keychain handover. */
+/** macOS only. Reject tampered bundles and publisher mismatches, then check the release ZIP. */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AppUpdater, archiveName, feedFrom, verifyPublisher } from "../../scanner/src/appUpdate.ts";
+import { AppUpdater, archiveName, feedFrom, verifyUpdateBundle } from "../../scanner/src/appUpdate.ts";
 
 if (process.platform !== "darwin") throw new Error("macOS only");
 const desktop = resolve(import.meta.dir, "..");
@@ -44,6 +44,9 @@ try {
   sh("codesign", "--force", "--deep", "--sign", "-", newApp);
   const cdhash = (f: string) => /CDHash=(\w+)/.exec(spawnSync("codesign", ["-dvvv", f], { encoding: "utf8" }).stderr)?.[1];
   if (!cdhash(serverOf(app)) || cdhash(serverOf(app)) === cdhash(serverOf(newApp))) throw new Error("The new build has the old one's code hash: the keychain check would prove nothing");
+  // In ad hoc CI, modifying the sealed plist must fail even with a matching ZIP digest.
+  // Developer ID CI instead checks rejection of an intact ad hoc replacement.
+  if (!process.env.PERVIDERE_TEAM_ID) sh("plutil", "-insert", "TestAfterSigning", "-bool", "YES", plist(newApp));
   let offered = next;
   let zip = join(tmp, archiveName(next, arch));
   sh("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", newApp, zip);
@@ -58,7 +61,7 @@ try {
       return new Response(`# Changelog\n\n## ${offered}\n- New: A test release\n`);
     },
   });
-  if (process.env.PERVIDERE_TEAM_ID) await verifyPublisher(built, app);
+  if (process.env.PERVIDERE_TEAM_ID) await verifyUpdateBundle(built, app);
   let installed = false;
   const updater = new AppUpdater({
     app, version, dir: join(tmp, "updates"), arch,
@@ -70,13 +73,13 @@ try {
   await until("verification", 180_000, () => !["downloading", "verifying"].includes(updater.state().phase));
   const result = updater.install();
   if (installed || !result.error || result.phase !== "available" || versionIfThere(app) !== version)
-    throw new Error("Ad hoc release was not rejected");
-  if (!/PervidereTeam|Developer ID|requirement|signature|signed|code object/i.test(result.error))
+    throw new Error("Unexpected update candidate was not rejected");
+  if (!/PervidereTeam|Developer ID|requirement|signature|signed|code object|invalid|modified|sealed|Info.plist/i.test(result.error))
     throw new Error(result.error);
   console.log("The original build was retained. No handover requested.");
 
-  // The actual signed release zip should reach the handover boundary. Keep real secrets out of CI.
-  if (process.env.PERVIDERE_TEAM_ID) {
+  // Check the actual release ZIP in both modes. Keep real secrets out of CI.
+  {
     offered = version;
     zip = join(desktop, "out", archiveName(version, arch));
     digest = `sha256:${createHash("sha256").update(readFileSync(zip)).digest("hex")}`;
@@ -86,10 +89,10 @@ try {
       onInstall: update => { installed = update.version === version; },
     });
     if ((await valid.check()).phase !== "available" || valid.download().phase !== "downloading")
-      throw new Error("Missing signed test release");
+      throw new Error("Missing test archive");
     await until("signed verification", 180_000, () => !["downloading", "verifying"].includes(valid.state().phase));
     const checked = valid.install();
-    if (!installed || checked.phase !== "ready") throw new Error(checked.error ?? "Signed release was rejected");
+    if (!installed || checked.phase !== "ready") throw new Error(checked.error ?? "Release archive was rejected");
   }
 } finally {
   await feed?.stop(true);

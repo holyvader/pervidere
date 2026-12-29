@@ -73,9 +73,14 @@ jobs:
           IDENTITY: ${{ vars.PERVIDERE_SIGN_IDENTITY }}
         run: |
           set -euo pipefail
-          if [[ -z "$CERT" || -z "$CERT_PASSWORD" || -z "$APPLE_ID" || -z "$APP_PASSWORD" || -z "$TEAM" || -z "$IDENTITY" ]]; then
-            echo "::warning::Signing is not configured. Testing a local build only. Release skipped."
+          if [[ -z "$CERT$CERT_PASSWORD$APPLE_ID$APP_PASSWORD$TEAM$IDENTITY" ]]; then
+            echo "::notice::Publishing an ad hoc build without Apple Developer ID or notarization."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [[ -z "$CERT" || -z "$CERT_PASSWORD" || -z "$APPLE_ID" || -z "$APP_PASSWORD" || -z "$TEAM" || -z "$IDENTITY" ]]; then
+            echo "::error::Apple signing settings are incomplete. See README.md."
+            exit 1
           fi
           [[ "$TEAM" =~ ^[A-Z0-9]{10}$ && "$IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]
           keychain="$RUNNER_TEMP/release.keychain-db"
@@ -97,7 +102,7 @@ jobs:
       - run: bun run desktop:build
       - run: node packages/desktop/e2e/security.cjs
       - run: bun test packages/scanner/test/appUpdate.test.ts packages/scanner/test/keychainHandover.test.ts packages/desktop/test/update.test.ts
-      # A valid archive checksum cannot authorize a different publisher.
+      # Test both a rejected candidate and the actual release archive.
       - run: bun packages/desktop/e2e/update.ts
       - uses: actions/upload-artifact@v4
         with:
@@ -110,7 +115,7 @@ jobs:
 
   publish:
     needs: [version, macos]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.macos.outputs.signed == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.macos.outputs.signed == 'true' || needs.macos.outputs.signed == 'false')
     runs-on: ubuntu-latest
     permissions:
       contents: write # creates the release and its tag
@@ -123,6 +128,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
+          SIGNED: ${{ needs.macos.outputs.signed }}
         run: |
           awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
+          if [[ "$SIGNED" == false ]]; then
+            printf '\nThis macOS build uses an ad hoc signature. Apple Developer ID and notarization are pending. See the README for details.\n' >> notes.md
+          fi
           gh release create "desktop-v$VERSION" out/*.zip out/*.dmg --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest

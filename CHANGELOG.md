@@ -19,6 +19,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Better: Only panels collapse, not the views inside them (#235)
   Left, right and bottom each have one collapse button. The Details and the chat have no collapse or x of their own, also when you move them beside Scripts.
 
+## 0.8.99
+- Fixed: In-app updates are available again for ad hoc macOS builds.
+  This release includes the security changes from 0.8.98, which was not published.
+  Apple Developer ID signing and notarization are still pending.
+
 ## 0.8.98
 - New: New projects open in Restricted mode. Review the project before running its tools or assistants.
   Git addresses, project files, imports and saved preview logins have tighter checks.

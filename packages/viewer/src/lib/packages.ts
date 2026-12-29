@@ -2,8 +2,9 @@ import { addOutput, INSTALL_SCRIPT, type PackageFolder, type PackagesInfo, type 
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useDiskFiles } from "./diskFiles.ts";
+import { type Culprit, culpritsOf } from "./packagesFailure.ts";
 import { isPackageFile, signature } from "./packagesText.ts";
-import { setBeforeRun, useScripts } from "./scripts.ts";
+import { type RunView, setBeforeRun, useScripts } from "./scripts.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { isAway } from "./workspace.ts";
 
@@ -12,24 +13,25 @@ import { isAway } from "./workspace.ts";
  * installed, in the project and its subfolders (scanner/src/packages.ts). Read when a project opens,
  * when one of those files changes on disk, after an install, and now and then while something is
  * outdated (an install in a terminal changes only node_modules, which nobody watches). It shows in the
- * status bar's ⚠ list, as the Welcome tab's "Update packages" step, and as a question before a script
- * starts. Nothing is installed until asked, or with "Install first" chosen in Settings › Project.
+ * status bar's ⚠ list and as the Welcome tab's "Update packages" step. A script starts without a
+ * question; when it failed because of these packages, the Scripts tab suggests the install (Bart,
+ * 2026-12-29). Nothing is installed until asked, or with "Always install first" in Settings › Project.
  */
 
 export type BeforeStart = "ask" | "install" | "nothing";
 export interface PackagesSettings {
   on: boolean;
   subfolders: boolean;
-  /** When a script starts and its folder's packages are outdated. */
+  /** For a script whose folder's packages are outdated. "ask": suggested once it failed because of them. */
   start: BeforeStart;
 }
 export const PACKAGES_KEY = "pervidere.packages";
 export const PACKAGES_DISMISSED_KEY = "pervidere.packagesDismissed";
 export const PACKAGES_IGNORED_KEY = "pervidere.packagesIgnored";
 export const BEFORE_START: { value: BeforeStart; label: string }[] = [
-  { value: "ask", label: "Ask first" },
+  { value: "ask", label: "Suggest after a failure" },
   { value: "install", label: "Always install first" },
-  { value: "nothing", label: "Just start it" },
+  { value: "nothing", label: "Never" },
 ];
 const DEFAULTS: PackagesSettings = { on: true, subfolders: true, start: "ask" };
 const readSettings = (): PackagesSettings => {
@@ -47,12 +49,6 @@ export interface Installing {
   /** The end of a failed one's output. */
   log?: string;
 }
-export interface PackagesQuestion {
-  root: string;
-  script: string;
-  folder: PackageFolder;
-  answer: (a: "install" | "start" | "cancel") => void;
-}
 interface PackagesState extends PackagesSettings {
   /** Every folder that differs, per project (the ignored ones too). */
   info: Record<string, PackageFolder[]>;
@@ -65,7 +61,10 @@ interface PackagesState extends PackagesSettings {
   busy: Record<string, boolean>;
   /** Projects whose packages were just brought up to date, and when. */
   done: Record<string, number>;
-  question?: PackagesQuestion;
+  /** Projects nothing was ever installed in, with what they ask for. */
+  never: Record<string, PackageFolder>;
+  /** Failed runs whose suggestion was put away. */
+  notNow: string[];
 }
 export const usePackages = create<PackagesState>(() => ({
   ...readSettings(),
@@ -75,6 +74,8 @@ export const usePackages = create<PackagesState>(() => ({
   installs: {},
   busy: {},
   done: {},
+  never: {},
+  notNow: [],
 }));
 
 export function setPackagesSetting<K extends keyof PackagesSettings>(key: K, value: PackagesSettings[K]) {
@@ -82,7 +83,7 @@ export function setPackagesSetting<K extends keyof PackagesSettings>(key: K, val
   const { on, subfolders, start } = usePackages.getState();
   const now = { on, subfolders, start };
   writeSetting(PACKAGES_KEY, JSON.stringify(now) === JSON.stringify(DEFAULTS) ? undefined : now);
-  if (key === "on" && !value) usePackages.setState({ info: {}, done: {} });
+  if (key === "on" && !value) usePackages.setState({ info: {}, done: {}, never: {} });
   else if (key !== "start") void checkPackages();
 }
 
@@ -108,12 +109,14 @@ export async function checkPackages(root = rootNow(), during = false): Promise<v
   const n = (asked.get(root) ?? 0) + 1;
   asked.set(root, n);
   let folders: PackageFolder[];
+  let never: PackageFolder | undefined;
   try {
     const res = await fetch("/api/git/packages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, subfolders }) });
     if (!res.ok) return;
     const got = (await res.json()) as PackagesInfo;
     // the folder as the page names it (the server's has its links resolved)
     folders = got.folders.map((f) => ({ ...f, dir: f.path ? `${root}/${f.path}` : root }));
+    never = got.never && { ...got.never, dir: root };
   } catch {
     return; // as last known
   }
@@ -123,7 +126,8 @@ export async function checkPackages(root = rootNow(), during = false): Promise<v
     const same = signature(s.info[root] ?? NONE) === signature(folders) && !!s.info[root];
     // a folder that failed and is fine now
     const installs = Object.fromEntries(Object.entries(s.installs).filter(([dir, i]) => i.state === "running" || !(dir === root || dir.startsWith(`${root}/`)) || folders.some((f) => f.dir === dir)));
-    return { installs, ...(same ? {} : { info: { ...s.info, [root]: folders } }) };
+    const { [root]: _, ...others } = s.never;
+    return { installs, never: never ? { ...others, [root]: never } : others, ...(same ? {} : { info: { ...s.info, [root]: folders } }) };
   });
 }
 
@@ -223,38 +227,46 @@ export const clearDone = (root: string) =>
     return { done };
   });
 
-// ── Before a script starts ───────────────────────────────────────────────────────────────────────
+// ── A script and its packages ────────────────────────────────────────────────────────────────────
 
-/** Whether the script may start: its folder's packages are up to date, were installed first, or the answer was to start anyway. */
+/** Before a script starts: with "Always install first" its folder's outdated packages are installed; false when that failed. Nothing is asked. */
 export async function beforeScript(dir: string, script: string): Promise<boolean> {
   const { on, start } = usePackages.getState();
-  if (!on || start === "nothing" || dir !== rootNow()) return true;
+  if (!on || start !== "install" || script === INSTALL_SCRIPT || dir !== rootNow()) return true;
   // as it is now, not as last read; a slow disk doesn't hold the script up
   await Promise.race([checkPackages(dir), new Promise((r) => setTimeout(r, 2000))]);
-  const folder = outdatedNow(dir).find((f) => f.dir === dir);
-  if (!folder || usePackages.getState().busy[dir]) return true;
-  // "Dismiss until they change" goes for the question too
-  if (start === "ask" && isDismissed(outdatedNow(dir), usePackages.getState().dismissed[dir])) return true;
-  usePackages.getState().question?.answer("cancel");
-  if (start !== "install") {
-    useScripts.getState().show(script);
-    const answer = await new Promise<"install" | "start" | "cancel">((resolve) =>
-      usePackages.setState({
-        question: {
-          root: dir,
-          script,
-          folder,
-          answer: (a) => {
-            usePackages.setState({ question: undefined });
-            resolve(a);
-          },
-        },
-      }),
-    );
-    if (answer !== "install") return answer === "start";
-  }
+  if (!outdatedNow(dir).some((f) => f.dir === dir) || usePackages.getState().busy[dir]) return true;
   // its output is on screen while it runs, and stays there if it fails
   return installPackages(dir, [dir], true);
+}
+
+/** A script that failed because of packages its folder still has to install. */
+export interface PackagesFailure {
+  root: string;
+  script: string;
+  /** The run, for Not now. */
+  run: string;
+  folder: PackageFolder;
+  culprits: Culprit[];
+  /** Nothing was ever installed there. */
+  never?: boolean;
+}
+type FailureState = Pick<PackagesState, "on" | "start" | "info" | "ignored" | "never" | "notNow">;
+/** What to suggest under a run: only after it failed, and only when its output blames a package that differs. */
+export function failureOf(view: RunView | undefined, dir: string | undefined, s: FailureState): PackagesFailure | undefined {
+  const run = view?.summary;
+  if (!run || !dir || run.status !== "failed" || run.script === INSTALL_SCRIPT || !s.on || s.start === "nothing" || s.notNow.includes(run.id)) return undefined;
+  const never = s.never[dir];
+  const folder = never ?? outdatedOf(s.info[dir], s.ignored).find((f) => f.dir === dir);
+  if (!folder) return undefined;
+  const culprits = culpritsOf(view.log, folder);
+  return culprits.length ? { root: dir, script: run.script, run: run.id, folder, culprits, ...(never ? { never: true } : {}) } : undefined;
+}
+export const notNow = (run: string) => usePackages.setState((s) => ({ notNow: [...s.notNow, run] }));
+/** Installs, then runs the script again the way it ran; a failed install stays on screen instead. */
+export async function installAndRunAgain(f: PackagesFailure): Promise<void> {
+  if (!(await installPackages(f.root, [f.folder.dir], true)) || useScripts.getState().dir !== f.root) return;
+  await useScripts.getState().restart(f.script, { noAsk: true });
 }
 
 // ── Following the project ────────────────────────────────────────────────────────────────────────
@@ -274,7 +286,6 @@ export function startPackages(): () => void {
   const offs = [
     useExplorer.subscribe((s, p) => {
       if (s.snapshot === p.snapshot || (s.snapshot?.rootDir === p.snapshot?.rootDir && !!s.snapshot?.diff === !!p.snapshot?.diff)) return;
-      usePackages.getState().question?.answer("cancel");
       soon();
     }),
     useDiskFiles.subscribe((s, p) => {
@@ -282,14 +293,16 @@ export function startPackages(): () => void {
       if (!root) return;
       if (s.all !== p.all || Object.keys(s.versions).some((k) => s.versions[k] !== p.versions[k] && k.startsWith(`${root}|`) && isPackageFile(k.slice(root.length + 1)))) soon();
     }),
-    // an install from the Scripts tab, the tests panel…
+    // an install from the Scripts tab, the tests panel…, and a script that failed: is it the packages?
     useScripts.subscribe((s, p) => {
-      if (s.dir && s.dir === p.dir && s.runs[INSTALL_SCRIPT]?.summary.status !== p.runs[INSTALL_SCRIPT]?.summary.status) soon();
+      if (!s.dir || s.dir !== p.dir || s.runs === p.runs) return;
+      const failed = Object.values(s.runs).some((r) => r.summary.status === "failed" && p.runs[r.summary.script]?.summary.status !== "failed");
+      if (failed || s.runs[INSTALL_SCRIPT]?.summary.status !== p.runs[INSTALL_SCRIPT]?.summary.status) soon();
     }),
   ];
   const again = setInterval(() => {
     const root = rootNow();
-    if (root && !document.hidden && outdatedNow(root).length) void checkPackages(root);
+    if (root && !document.hidden && (outdatedNow(root).length || usePackages.getState().never[root])) void checkPackages(root);
   }, AGAIN_MS);
   return () => {
     clearTimeout(timer);

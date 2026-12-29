@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.115
+- Better: Installing packages is suggested only when a script failed because of them
+  A script starts at once, without the question about packages. If its output blames a package that is missing or outdated, the Scripts tab says which one, with Install and run again.
+  Settings › Project › Packages can still install them first every time, or never suggest it.
+
 ## 0.8.114
 - Better: Choosing a backend's folder is enough to add it
   Its repository, name and place in the repository are filled in from git. The repository is optional: a folder that isn't in git works too.

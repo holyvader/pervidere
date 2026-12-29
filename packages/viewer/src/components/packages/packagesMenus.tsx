@@ -2,8 +2,8 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconClose, IconCopy, IconFile, IconOpen, IconPlay, IconRescan, IconSettings, IconStar } from "@pervidere/design-system/icons";
 import type { PackageChange, PackageFolder } from "@pervidere/schema";
 import { openCode, openPlainFile } from "../../lib/codeEditor.ts";
-import { checkPackages, dismissPackages, ignoreFolder, installPackages, type PackagesQuestion, usePackages } from "../../lib/packages.ts";
-import { causeText, changeText, folderText } from "../../lib/packagesText.ts";
+import { checkPackages, dismissPackages, ignoreFolder, installAndRunAgain, installPackages, notNow, type PackagesFailure, usePackages } from "../../lib/packages.ts";
+import { causeText, changeText, failedText, folderText } from "../../lib/packagesText.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { openWelcome } from "../../lib/welcome.ts";
 import { showCode, useExplorer } from "../../store.ts";
@@ -12,8 +12,8 @@ import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
 /*
- * The outdated packages' right-click menus (the status bar's list, the Welcome step, the question
- * before a script), in the house order: navigate · own actions · copy · Ask Claude · putting away last.
+ * The outdated packages' right-click menus (the status bar's list, the Welcome step, a script
+ * that failed because of them), in the house order: navigate · own actions · copy · Ask Claude · putting away last.
  */
 
 const item = (value: string, label: string, onSelect: () => void, extra: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...extra });
@@ -112,11 +112,18 @@ export function packageEntries(f: PackageFolder, c: PackageChange, a: PackagesAc
   );
 }
 
-/** The question before a script starts. */
-export function questionEntries(q: PackagesQuestion): MenuEntry[] {
+/** A script that failed because of its packages. */
+export function failureEntries(f: PackagesFailure, busy: boolean): MenuEntry[] {
   return groups(
-    [item("install-start", "Install and start", () => q.answer("install"), { icon: <IconPlay size={I} /> }), item("start", "Start anyway", () => q.answer("start")), item("packages-settings", "Package settings…", later(openPackagesSettings), { icon: <IconSettings size={I} /> })],
-    [item("copy-list", "Copy the list", () => copyText(folderText(q.folder, folderName(q.folder)), "the list"), { icon: <IconCopy size={I} /> })],
-    [item("cancel", "Don't start it", () => q.answer("cancel"), { icon: <IconClose size={I} /> })],
+    [
+      item("install-again", "Install and run again", () => void installAndRunAgain(f), { icon: <IconPlay size={I} />, disabled: busy }),
+      item("packages-settings", "Package settings…", later(openPackagesSettings), { icon: <IconSettings size={I} /> }),
+    ],
+    [
+      item("copy-reason", "Copy the reason", () => copyText(failedText(f.script, f.culprits), "the reason"), { icon: <IconCopy size={I} /> }),
+      item("copy-command", "Copy the command", () => copyText(f.folder.command, "the command")),
+      item("copy-list", "Copy the list", () => copyText(folderText(f.folder, folderName(f.folder)), "the list")),
+    ],
+    [item("not-now", "Not now", () => notNow(f.run), { icon: <IconClose size={I} /> })],
   );
 }

@@ -1263,11 +1263,15 @@ export interface PackageFolder {
   changes: PackageChange[];
   /** How many more differ that no package.json here names: what the packages use themselves. */
   others: number;
+  /** The names of those. */
+  otherNames?: string[];
 }
 /** What is installed against what package.json and the lockfile ask for (POST /api/git/packages): only the folders that differ. */
 export interface PackagesInfo {
   dir: string;
   folders: PackageFolder[];
+  /** The project's own folder when nothing was ever installed in it, with all its package.json asks for. No notice: it explains a script that failed. */
+  never?: PackageFolder;
 }
 
 export interface GitRepo {

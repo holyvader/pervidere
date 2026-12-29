@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PackageFolder, PackagesInfo } from "@pervidere/schema";
 import { gitBranchRequest } from "../src/gitBranchRoutes.ts";
-import { coveredBy, outdatedPackages, yamlMaps } from "../src/packages.ts";
+import { coveredBy, neverInstalled, outdatedPackages, yamlMaps } from "../src/packages.ts";
 
 /* Installed against asked for, on folders written by hand in each manager's format (none is run). */
 
@@ -159,6 +159,15 @@ describe("folders", () => {
     const dir = project({ "package.json": PKG, "package-lock.json": npmLock("1.0.0"), ...sub }, { ...HAVE, "tools/node_modules/a": "0.9.0" });
     expect(await check(dir)).toEqual([["tools", "yarn install", "a 0.9.0 > 1.0.0 @"]]);
     expect(await check(dir, false)).toEqual([]);
+  });
+  test("what the packages use is named too; a folder nothing was installed in says all it asks for", async () => {
+    const files = { "package.json": PKG, "package-lock.json": npmLock("1.0.0") };
+    const behind = project(files, { ...HAVE, "node_modules/a/node_modules/deep": "4.0.0" });
+    expect((await outdatedPackages(behind, undefined))[0]).toMatchObject({ others: 1, otherNames: ["deep"] });
+    expect(neverInstalled(behind, undefined)).toBeUndefined();
+    const fresh = project(files);
+    expect(neverInstalled(fresh, undefined)).toMatchObject({ dir: fresh, command: "npm install", changes: [{ name: "@s/b", want: "2.0.0", in: [""] }, { name: "a", want: "^1.0.0", in: [""] }] });
+    expect(neverInstalled(project({ "package.json": { name: "x" } }), undefined)).toBeUndefined();
   });
   test("workspace lists", () => {
     expect(coveredBy(["packages/*", "!packages/old"], "packages/ui")).toBe(true);

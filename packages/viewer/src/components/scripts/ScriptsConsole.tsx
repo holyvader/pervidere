@@ -1,11 +1,12 @@
 import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@pervidere/design-system";
 import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
 import { firstScript, isInstall, onScreen, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
-import { usePackages } from "../../lib/packages.ts";
-import { PackagesQuestionCard } from "../packages/PackagesList.tsx";
+import { failureOf, usePackages } from "../../lib/packages.ts";
+import { PackagesFailureCard } from "../packages/PackagesList.tsx";
 import { wishFocus } from "../../lib/terminal.ts";
 import { clearTerminalScreen, ScriptScreen } from "../terminal/TerminalPanel.tsx";
 import { FreePortButton } from "./FreePort.tsx";
@@ -44,7 +45,7 @@ export function RunMark({ run }: { run?: RunView }) {
 }
 
 export function ScriptsConsole() {
-  const { open, info, error, runs, selected, screens } = useScripts();
+  const { open, dir, info, error, runs, selected, screens } = useScripts();
   const { run, stop, restart, show, close, dismiss, showScreen } = useScripts.getState();
   const clearLog = (name: string) => {
     const s = useScripts.getState().runs[name]?.summary;
@@ -52,7 +53,7 @@ export function ScriptsConsole() {
     if (s?.terminal) clearTerminalScreen(s.id);
   };
   const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
-  const question = usePackages((s) => s.question);
+  const packages = usePackages(useShallow(({ on, start, info, ignored, never, notNow }) => ({ on, start, info, ignored, never, notNow })));
   const sheet = useRef<HTMLElement>(null);
   // the output's view (design A): Raw and Group repeats are kept, the filter is this console's
   const [raw, setRaw] = usePersistentState<boolean>("pervidere.scripts.raw", false);
@@ -79,6 +80,7 @@ export function ScriptsConsole() {
     if (screenOn && (!at || at === document.body || sheet.current?.contains(at))) wishFocus();
   }, [screenOn, pickedRun?.summary.id]);
 
+  const failure = useMemo(() => (open ? failureOf(pickedRun, dir, packages) : undefined), [open, pickedRun, dir, packages]);
   if (!open) return null;
   const names = Object.keys(info?.scripts ?? {});
   const current = picked;
@@ -215,7 +217,8 @@ export function ScriptsConsole() {
           {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
           {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current!)} />}
         </Flex>
-        {question && question.root === info?.dir && question.script === current ? <PackagesQuestionCard q={question} /> : (() => {
+        {failure && <PackagesFailureCard f={failure} />}
+        {(() => {
           const log = view?.log ?? "";
           const clear = current && view ? () => clearLog(current) : undefined;
           const onLink = (file: string, line: number, col?: number) => {

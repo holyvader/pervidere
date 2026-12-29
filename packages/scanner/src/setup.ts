@@ -74,7 +74,7 @@ export function envPlan(dir: string, mainDir: string | undefined, pkg: Pkg | und
 }
 
 /** The packages are there: node_modules (or Yarn's .pnp.cjs) here or above, up to the repository's top. */
-function installed(dir: string, top: string | undefined): boolean {
+export function installed(dir: string, top: string | undefined): boolean {
   for (let at = dir; ; at = dirname(at)) {
     if (existsSync(join(at, "node_modules")) || existsSync(join(at, ".pnp.cjs"))) return true;
     if (!top || at === top || dirname(at) === at) return false;

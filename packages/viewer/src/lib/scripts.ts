@@ -23,11 +23,11 @@ export interface RunView {
 export interface RunOptions {
   debug?: boolean;
   reveal?: boolean;
-  /** Started by the app itself, or asked already: no question about outdated packages first. */
+  /** Started by the app itself, or installed just now: no install first. */
   noAsk?: boolean;
 }
 
-/** What goes first when a script is started: false stops it (lib/packages.ts: "Install 2 packages before dev starts?"). */
+/** What goes first when a script is started: false stops it (lib/packages.ts: "Always install first"). */
 let beforeRun: ((dir: string, script: string) => Promise<boolean>) | undefined;
 export const setBeforeRun = (f: typeof beforeRun) => void (beforeRun = f);
 
@@ -42,7 +42,7 @@ interface ScriptsState {
   open: boolean;
   selected?: string;
   load: (dir: string | undefined) => Promise<void>;
-  /** `debug`: with the Node inspector on (the Debug panel's breakpoints stop in its processes). False: not started (the packages question was cancelled). */
+  /** `debug`: with the Node inspector on (the Debug panel's breakpoints stop in its processes). False: not started (the install that goes first failed). */
   run: (script: string, opts?: RunOptions) => Promise<boolean>;
   stop: (script: string) => Promise<void>;
   /** Stops it and runs it again (`debug`: as asked, else as it ran). */
@@ -253,7 +253,7 @@ export const useScripts = create<ScriptsState>((set, get) => {
     restart: async (script, opts) => {
       const run = get().runs[script];
       const debug = opts?.debug ?? !!run?.summary.debug;
-      // asked before it's stopped: cancelled, it keeps running
+      // installed before it's stopped: if that fails, it keeps running
       const dir = get().dir;
       if (dir && script !== INSTALL_SCRIPT && !opts?.noAsk && beforeRun && (!(await beforeRun(dir, script)) || get().dir !== dir)) return;
       if (run?.summary.status === "running") {

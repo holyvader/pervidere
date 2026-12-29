@@ -253,7 +253,10 @@ try {
   await shot("codex-role-skills");
   await main.getByRole("button", { name: "Save" }).click();
   await planner.waitFor();
-  check(readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes."), "B3 ENG-4 a role gets a skill, in its own file");
+  // (its row is there before the save too)
+  const hasSkill = () => readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes.");
+  for (let i = 0; i < 50 && !hasSkill(); i++) await page.waitForTimeout(100);
+  check(hasSkill(), "B3 ENG-4 a role gets a skill, in its own file");
   await place.leave();
   await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "planner" });
   await box("Codex").fill("/");

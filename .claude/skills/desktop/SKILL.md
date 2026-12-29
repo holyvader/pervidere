@@ -260,7 +260,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - **Updates** (Settings › Updates; Bart 2026-12-23: no paid Apple account, so not Electron's autoUpdater, which needs a
   Developer ID): the sidecar gets `--app <bundle> --app-version <v>` from a packaged macOS app only and runs
   `scanner/src/appUpdate.ts` (`/api/app-update`, + `/check|download|cancel|install`; the Vite plugin answers `supported: false`):
-  GitHub's public release list, size + SHA-256 (the asset's `digest`), then bundle id, version, `codesign --verify`. Install
+  the newest release's `latest.json` (written by package.ts; not GitHub's API, contract UPD-4), size + SHA-256 from it, then bundle id, version, `codesign --verify`. Install
   prints `PERVIDERE_INSTALL_UPDATE=` on stdout; main.cjs closes the window (the unsaved files prompt; Stay forgets it) and on
   `will-quit` starts `update.cjs`'s script, which waits for the app to end, swaps by renames in the app's folder, puts the old
   one back on failure (`<data>/update/last.json`, shown next launch) and opens the app. Test the whole path on a Mac with

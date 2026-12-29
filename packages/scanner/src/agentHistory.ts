@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { atomicText } from "./projectAccess.ts";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { AgentConversationRecord, AgentHistory } from "@pervidere/schema";
 
 /*
@@ -50,12 +51,38 @@ export function parseHistory(body: unknown): AgentHistory | { error: string } {
   return { ...(b.current ? { current: b.current as AgentConversationRecord } : {}), past: (b.past as AgentConversationRecord[]).slice(0, HISTORY_KEPT) };
 }
 
+function attachmentIds(history: AgentHistory) {
+  const ids = new Set<string>();
+  for (const c of [...history.past, history.current]) {
+    if (!Array.isArray(c?.items)) continue;
+    for (const item of c.items as { kind?: string; files?: { id?: string }[] }[]) {
+      if (item?.kind !== "user" || !Array.isArray(item.files)) continue;
+      for (const f of item.files) if (f?.id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(f.id)) ids.add(f.id);
+    }
+  }
+  return ids;
+}
+
 /** Saves a project's conversations (written whole, then renamed into place: never half a file). */
 export function writeHistory(dir: string, rootDir: string, history: AgentHistory, thread?: string): void {
-  const text = JSON.stringify({ rootDir: real(rootDir), ...history });
-  if (text.length > HISTORY_MAX_BYTES) throw new Error("The conversation history is too large to keep");
+  const previous = attachmentIds(readHistory(dir, rootDir, thread));
+  const text = JSON.stringify({ rootDir: real(rootDir), ...history }, (key,value) => key === "thumb" && typeof value === "string" && value.startsWith("data:image/") ? undefined : value);
+  if (Buffer.byteLength(text) > HISTORY_MAX_BYTES) throw new Error("The conversation history is too large to keep");
   mkdirSync(dir, { recursive: true });
   const file = historyFile(dir, rootDir, thread);
-  writeFileSync(`${file}.tmp`, text);
-  renameSync(`${file}.tmp`, file);
+  atomicText(file, text);
+  for (const id of attachmentIds(history)) previous.delete(id);
+  if (!previous.size) return;
+  try {
+    // Cleanup only when every other history can be checked.
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue;
+      const other = JSON.parse(readFileSync(join(dir, name), "utf8")) as AgentHistory;
+      for (const id of attachmentIds(other)) previous.delete(id);
+      if (!previous.size) return;
+    }
+    const store = join(dirname(dir), "agent-attachments");
+    if (dirname(dir) !== dir && dir.endsWith("agent-history") && lstatSync(store).isDirectory())
+      for (const id of previous) rmSync(join(store, id), { recursive: true, force: true });
+  } catch { /* Keep the copy for scheduled cleanup when uncertain. */ }
 }

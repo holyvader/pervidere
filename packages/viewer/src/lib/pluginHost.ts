@@ -1,5 +1,5 @@
 import { LEGACY_PLUGIN_GLOBAL } from "@pervidere/schema/legacy";
-import { allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
+import { PLUGIN_BOOT, allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
 import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
 
 /*
@@ -19,19 +19,7 @@ export const CSP = "default-src 'none'; script-src 'unsafe-inline'; worker-src b
  * one message from the parent (code + port), makes the worker, hands it the port and stops
  * listening. It never reads the worker's messages; it forwards only the worker's errors, cut short.
  */
-export const BOOTSTRAP = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>
-(function () {
-  function take(e) {
-    if (e.source !== parent || !e.data || typeof e.data.code !== "string" || !e.ports || !e.ports[0]) return;
-    removeEventListener("message", take);
-    var w = new Worker(URL.createObjectURL(new Blob([e.data.code], { type: "text/javascript" })));
-    w.onerror = function (ev) { ev.preventDefault(); parent.postMessage({ t: "error", message: String(ev.message).slice(0, 200) }, "*"); };
-    w.postMessage(null, [e.ports[0]]);
-  }
-  addEventListener("message", take);
-  parent.postMessage({ t: "ready" }, "*");
-})();
-</script></head><body></body></html>`;
+export const BOOTSTRAP = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>${PLUGIN_BOOT}</script></head><body></body></html>`;
 
 /** The iframe's attributes (A4): no `allow`, no `src`. */
 export const frameAttributes = (id: string): Record<string, string> => ({ sandbox: "allow-scripts", hidden: "", "data-pv-plugin": id, srcdoc: BOOTSTRAP });

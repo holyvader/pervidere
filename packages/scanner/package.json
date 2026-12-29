@@ -19,6 +19,8 @@
   },
   "exports": {
     ".": "./src/scan.ts",
+    "./api-guard": "./src/apiGuard.ts",
+    "./security": "./src/security.ts",
     "./scan": "./src/scan.ts",
     "./job": "./src/job.ts",
     "./git": "./src/gitRoutes.ts",

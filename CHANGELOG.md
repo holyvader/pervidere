@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.98
+- New: New projects open in Restricted mode. Review the project before running its tools or assistants.
+  Git addresses, project files, imports and saved preview logins have tighter checks.
+  Desktop updates require a verified publisher. Agent activity logs omit message content.
+
 ## 0.8.97
 - Better: Long paths in the assistant's chat fit on their line (#233)
   Folders in the middle become "...", so the start, the file name and the line stay in sight. The tooltip has the whole path.

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import { attachmentMenu, fileTitle } from "../src/components/agent/attachmentMenu.tsx";
 import { conversationText } from "../src/components/agent/conversationMenu.tsx";
+import { useThreads } from "../src/lib/threads.ts";
 import { threadHooks, useAgent } from "../src/lib/agent.ts";
 import { ATTACH_FILE_MAX, ATTACH_MAX, ATTACH_TOTAL_MAX, type AgentFile, attachmentsPayload, attachmentUrl, fileKind, fileUrl, fitAttachments, fitEdge, keptFile, seenInline, sizeText } from "../src/lib/agentFiles.ts";
 
@@ -95,6 +96,8 @@ describe("the attachment menu", () => {
 describe("the queue keeps a message's files", () => {
   test("enqueue with files; Edit puts them back in the composer, Remove doesn't", () => {
     const key = threadHooks.key;
+    const { shown } = useThreads.getState();
+    useThreads.setState({ shown: { root: "/p", thread: "main" } });
     threadHooks.key = () => ({ root: "/p", thread: "main" });
     try {
       useAgent.setState({ queue: undefined, files: [] });
@@ -109,6 +112,7 @@ describe("the queue keeps a message's files", () => {
       expect(useAgent.getState().files.map((f) => f.name)).toEqual(["shot.png"]);
     } finally {
       threadHooks.key = key;
+      useThreads.setState({ shown });
       useAgent.setState({ queue: undefined, files: [] });
     }
   });

@@ -4,7 +4,7 @@
  * (Settings → Editor). Known per folder (a monorepo's packages may differ), asked once.
  *
  * It always follows the project: its own formatter and its linter's safe fixes (Biome's `check`, else
- * ESLint), as its CLIs would, with no question first (as the Scripts view runs its scripts).
+ * ESLint), only in projects trusted for this session.
  */
 import { type FormatterInfo, fetchFormatter, formatCode } from "./api.ts";
 import { readSetting } from "./settings.ts";
@@ -13,6 +13,14 @@ export const FORMAT_ON_SAVE_KEY = "pervidere.formatOnSave";
 export const formatOnSave = () => readSetting(FORMAT_ON_SAVE_KEY, true);
 
 export const DEFAULT_FORMATTER: FormatterInfo = { indent: { tabs: false, width: 2 } };
+
+const trusted = new Set<string>();
+export function setWorkspaceTrust(root: string, value: boolean) {
+  if (value) trusted.add(root);
+  else trusted.delete(root);
+}
+export const isWorkspaceTrusted = (root?: string) => !!root && trusted.has(root);
+export const canFormatOnSave = (root: string) => trusted.has(root) && formatOnSave();
 
 const known = new Map<string, FormatterInfo>();
 const asked = new Map<string, Promise<FormatterInfo>>();

@@ -5,3 +5,6 @@ tags: security
 SEC-1 a saved key or password is only in the computer's keychain: never in a file, never sent back to the screen
 SEC-2 a plugin reaches only the addresses it declares, and never one inside your network
 SEC-3 a key goes only to the addresses declared for it, and never comes back in an answer
+SEC-4 a new project can be read and saved, but launching tools requires current session approval for its assistant definitions
+SEC-5 project file operations respect canonical boundaries and protected directories
+SEC-6 project logins and assistant attachments have limited scope and lifetime

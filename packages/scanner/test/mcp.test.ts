@@ -122,11 +122,12 @@ describe("MCP servers in the assistants' files", () => {
     expect((await saveServer(dir, "linear", [{ assistant: "codex", place: "user", def: http, add: true }], ctx())).results[0]!.error).toContain("already has a server named linear");
   });
   test("MCP-2 an edit changes that server only: comments, unknown settings, the file's mode and other servers stay", async () => {
-    put(at.codex(), CODEX);
+    const original = CODEX.replace('KEY = "s3cret"', 'REGION = "test"');
+    put(at.codex(), original);
     chmodSync(at.codex(), 0o640);
     const def = (await entry("docs", "codex"))!.def!;
     expect((await saveServer(dir, "docs", [{ assistant: "codex", place: "user", def: { ...def, args: ["-y", "docs-mcp@2"] } }], ctx())).results).toEqual([{ assistant: "codex" }]);
-    expect(read(at.codex())).toBe(CODEX.replace(/args = \[[^\]]*\]/, 'args = ["-y", "docs-mcp@2"]'));
+    expect(read(at.codex())).toBe(original.replace(/args = \[[^\]]*\]/, 'args = ["-y", "docs-mcp@2"]'));
     expect(statSync(at.codex()).mode & 0o777).toBe(0o640);
     const g = '{\n    // keep me\n    "theme": "x",\n    "mcpServers": {\n        "a": { "command": "a", "timeout": 5 }, // first\n        "b": { "command": "b" }\n    }\n}\n';
     put(at.gemini(), g);
@@ -177,9 +178,10 @@ describe("MCP servers in the assistants' files", () => {
     expect(e.def!.env).toEqual({ DOCS: MCP_KEPT, KEY: MCP_KEPT });
     await saveServer(dir, "docs", [{ assistant: "codex", place: "user", def: { ...e.def!, env: { DOCS: "https://new", KEY: MCP_KEPT } } }], ctx());
     expect(read(at.codex())).toBe(CODEX.replace("https://docs.example", "https://new"));
-    // another assistant gets the value from the file that has it
-    await saveServer(dir, "api", [{ assistant: "gemini", place: "user", def: (await entry("api", "claude"))!.def!, add: true }], ctx());
-    expect(JSON.parse(read(at.gemini())).mcpServers.api.headers).toEqual({ Authorization: "Bearer abc123", "X-Var": "$KEY" });
+    // A held literal is not copied into another assistant's configuration.
+    const copy = await saveServer(dir, "api", [{ assistant: "gemini", place: "user", def: (await entry("api", "claude"))!.def!, add: true }], ctx());
+    expect(copy.results[0]!.error).toContain("environment variable");
+    expect(existsSync(at.gemini())).toBe(false);
     expect((await saveServer(dir, "zz", [{ assistant: "gemini", place: "user", def: { ...http, headers: { A: MCP_KEPT } }, add: true }], ctx())).results[0]!.error).toContain("Write the value of A again");
   });
   test("your own file may be a link (dotfiles): the real one is written; the project's is refused", async () => {
@@ -230,6 +232,13 @@ describe("servers that came with the repository", () => {
     expect((await entry("web", "claude", "project"))?.use).toBe("no");
     await use("web", true);
     expect(answers(dir, h())("web")).toBe("yes");
+  });
+  test("MCP-4 a changed definition behind the same name needs a fresh answer", async () => {
+    await use("db", true);
+    put(join(dir, ".mcp.json"), '{"mcpServers":{"db":{"command":"node","args":["new.js"]}}}');
+    expect(unanswered(dir, h())).toEqual(["db"]);
+    await use("db", true);
+    expect(unanswered(dir, h())).toEqual([]);
   });
   test("MCP-4 the repository can't answer for you", () => {
     put(join(dir, ".claude/settings.json"), '{"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["db"]}');

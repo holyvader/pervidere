@@ -90,8 +90,15 @@ export function updatedLabel(iso: string | undefined, now = Date.now()): string 
 export const selectedRepo = (s: CloneState = useClone.getState()) => s.listing?.repos.find((r) => repoKey(r) === s.selected);
 
 /** What Clone would fetch now (the pasted address, else the selected repository's URL). */
+export function privateCloneAddress(input: string) {
+  try {
+    const url = new URL(input.trim());
+    return !!(url.password || (url.protocol !== "ssh:" && url.username) || url.search || url.hash);
+  } catch { return false; }
+}
+
 export function cloneSource(s: CloneState = useClone.getState()): string | undefined {
-  if (s.source === "url") return s.url.trim() || undefined;
+  if (s.source === "url") return privateCloneAddress(s.url) ? undefined : s.url.trim() || undefined;
   const r = selectedRepo(s);
   return r ? cloneUrlOf(r, s.listing?.hosts ?? [], s.protocol) : undefined;
 }
@@ -148,7 +155,7 @@ export function selectRepo(r: CloneRepo) {
 
 export function setPastedUrl(url: string) {
   const s = useClone.getState();
-  useClone.setState({ url, ...(s.nameTouched ? {} : { folderName: folderNameOf(url) }) });
+  useClone.setState({ url, ...(s.nameTouched ? {} : { folderName: privateCloneAddress(url) ? "" : folderNameOf(url) }) });
 }
 
 let abort: AbortController | undefined;

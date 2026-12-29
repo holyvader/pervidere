@@ -1,3 +1,4 @@
+import { allowedName } from "./projectAccess.ts";
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, GitToolStatus, RequestSource, ReviewThreadList } from "@pervidere/schema";
@@ -373,16 +374,10 @@ const SOURCE_MAX = 2 * 1024 * 1024;
 const READABLE = /\.(?:[cm]?[jt]sx?|json|css|scss|sass|less|svg|md|mdx|vue|svelte|astro|graphql|gql)$/i;
 /** A hidden file or folder on the way (`.env`, `.ssh/`); `.` and `..` are left to the containment check. */
 const HIDDEN_SEGMENT = /(?:^|[\\/])\.(?!\.?(?:[\\/]|$))/;
-/**
- * Folders the code view never reads in, whatever the file: git's own store, and credential folders
- * (a project scanned from the home folder). Everything else in the project opens, as an IDE's would.
- */
-const NEVER_READ = new Set([".git", ".ssh", ".gnupg", ".aws"]);
-
 /** Whether the code view may read this working-tree file at all (its extension, no hidden folder). */
 export const isReadableSource = (file: string): boolean => READABLE.test(file) && !HIDDEN_SEGMENT.test(file);
-/** Whether the code view may open this project file (any file, dotfiles too, but nothing in `NEVER_READ`). */
-export const isOpenableFile = (file: string): boolean => !!file && !file.split(/[\\/]/).some((part) => NEVER_READ.has(part));
+/** Whether the code view may open this project file (any file, dotfiles too, except protected paths). */
+export const isOpenableFile = allowedName;
 
 /** How much of a file is looked at to tell binary from text (git's own rule: a NUL byte in it). */
 const BINARY_SNIFF = 8000;
@@ -402,7 +397,7 @@ function readWorktree(root: string, file: string): SourceRead | { error: string 
   const realRoot = realpathSync(root);
   const real = realpathSync(abs);
   const rel = relative(realRoot, real);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
+  if (!rel || !allowedName(rel) || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
   const st = statSync(real);
   if (!st.isFile()) return { error: "Not a file" };
   const fd = openSync(real, "r");

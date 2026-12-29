@@ -1,3 +1,4 @@
+import { waitFor, sessionFetch } from "./localSession.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -14,26 +15,12 @@ const fixtures = join(repoRoot, "packages/fixtures/plugins");
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
-  return new Promise((ok, fail) => {
-    let out = "";
-    const on = (d: Buffer) => {
-      out += d;
-      const m = re.exec(out.replace(ANSI, ""));
-      if (m) ok(m[1]!);
-    };
-    p.stdout!.on("data", on);
-    p.stderr!.on("data", on);
-    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
-  });
-}
 
 beforeAll(async () => {
   const env = { ...process.env, PERVIDERE_PLUGINS_DIR: fixtures };
-  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5500 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
   [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
 }, 40000);
@@ -51,7 +38,7 @@ afterAll(() => {
 const both = async (path: string, init?: RequestInit) => {
   const out: Record<string, { status: number; body: Record<string, unknown>; cache: string | null }> = {};
   for (const [name, base] of Object.entries(urls)) {
-    const res = await fetch(`${base.replace(/\/$/, "")}${path}`, init);
+    const res = await sessionFetch(`${base.replace(/\/$/, "")}${path}`, init);
     out[name] = { status: res.status, cache: res.headers.get("cache-control"), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
   }
   return out as Record<"desktop" | "vite", { status: number; body: Record<string, unknown>; cache: string | null }>;
@@ -102,8 +89,8 @@ describe("both servers answer /api/plugins alike", () => {
       ["/api/git/branch", undefined, 405],
       ["/api/git/branch", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }, 415],
       ["/api/git/branch", json({ path: tmp, name: "x" }, { Origin: "null" }), 403],
-      ["/api/git/branch", json({ path: tmp, name: "pervidere/x" }), 400],
-      ["/api/git/branch-issue", json({ path: tmp, branch: "x" }), 400],
+      ["/api/git/branch", json({ path: tmp, name: "pervidere/x" }), 403],
+      ["/api/git/branch-issue", json({ path: tmp, branch: "x" }), 403],
     ];
     for (const [path, init, status, code] of cases) {
       const r = await both(path, init);

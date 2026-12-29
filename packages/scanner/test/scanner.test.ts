@@ -223,7 +223,7 @@ describe("aliases and externals: only packages are external", () => {
       "packages/ui/src/Button.tsx": `import { cn } from "@/lib/cn";\nimport { Icon } from "@/icons/Icon";\nexport function Button() { cn(); return <Icon />; }`,
       "packages/ui/src/lib/cn.ts": `export const cn = () => "";`,
     });
-    const s = await scan(join(root, "apps/web/page.tsx"), { cache: false, types: false, mergeSingleExport: false });
+    const s = await scan(join(root, "apps/web/page.tsx"), { analysisRoot: root, cache: false, types: false, mergeSingleExport: false });
     const cn = Object.keys(s.nodes).find((id) => id.endsWith("packages/ui/src/lib/cn.ts"));
     expect(cn && kindOf(s, cn)).toBe("module");
     // ui's "@/icons/Icon" means packages/ui/src/icons/Icon (missing) — not apps/web/icons, not a package

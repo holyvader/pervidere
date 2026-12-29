@@ -8,7 +8,7 @@ import { answer, answers, mcpJsonFiles } from "./approval.ts";
 import type { checkServers } from "./check.ts";
 import { mcpCommands } from "./commands.ts";
 import { Broken, changed, type Homes, parseText, type Place, placeOf, rewrite, serversIn, shown, textOf } from "./files.ts";
-import { changesFor, differences, extraKeys, isRecord, masked, newName, parseDef, type Raw, readDef, unmasked, Unsupported } from "./format.ts";
+import { credentialProblem, changesFor, differences, extraKeys, isRecord, masked, newName, parseDef, type Raw, readDef, unmasked, Unsupported } from "./format.ts";
 
 /*
  * The MCP servers of Claude Code, Codex and Gemini CLI, read from their own files and changed there: the app
@@ -89,6 +89,8 @@ export async function listServers(project: string | undefined, ctx: McpContext =
         let why: string | undefined;
         try {
           def = readDef(e, raw);
+          why = credentialProblem(def, def);
+          if (why) def = undefined;
         } catch (err) {
           if (!(err instanceof Unsupported)) throw err;
           why = err.message;
@@ -143,6 +145,8 @@ async function change(dir: string, name: string, c: McpChange, h: Homes, from: r
     const old = c.was && c.was !== c.place ? placeOf(e, c.was, dir, h) : undefined;
     const theirs = c.from ? PLACES[c.from].map((x) => defAt(placeOf(c.from!, x, dir, h), name)) : [];
     const def = unmasked(c.def, [...theirs, ...(c.add ? [] : [defAt(old ?? p, name)]), ...from]);
+    const problem = credentialProblem(def, old || c.add || c.from ? undefined : defAt(p, name));
+    if (problem) throw new Error(problem);
     if (old) {
       const raw = serversIn(old, content(old))[name];
       if (!raw) throw new Error("It isn't there any more");

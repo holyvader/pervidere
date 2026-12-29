@@ -20,13 +20,13 @@ import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { appUpdateRequest } from "../scanner/src/appUpdate.ts";
 import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
-import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "../scanner/src/threads.ts";
+import { resolveThread, historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
 import { BACKENDS_BODY_MAX, backendsRequest } from "../scanner/src/backends.ts";
-import { ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
+import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "../scanner/src/flowFiles.ts";
@@ -38,7 +38,9 @@ import { parseHistory, readHistory, writeHistory } from "../scanner/src/agentHis
 import { upgradeIndex } from "../scanner/src/snapshotIndex.ts";
 import { THREADS_BODY_MAX, threadsRequest } from "../scanner/src/threadsFinish.ts";
 import { followProject } from "../scanner/src/watch.ts";
-import { readBody, TOO_LARGE } from "./readBody.ts";
+import { requestBudget } from "../scanner/src/apiGuard.ts";
+import { localLogin, WorkspacePolicy } from "../scanner/src/security.ts";
+import { cacheBody, readBody, TOO_LARGE } from "./readBody.ts";
 import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "../scanner/src/clone.ts";
 import { SCAN_VERSION } from "../scanner/src/version.ts";
 
@@ -79,6 +81,7 @@ function turnSink(res: ServerResponse): TurnSink {
 }
 function json(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
+  res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
 }
@@ -247,9 +250,34 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
     configureServer(server) {
       server.config.logger.info(`  ➜  Snapshots: ${dir}`);
 
-      server.middlewares.use("/api", (req, res, next) => {
+      const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir);
+      sweepAttachments(join(dir, "..", "agent-attachments"));
+      const login = localLogin();
+      server.middlewares.use((req, res, next) => {
+        if (login(req.headers.authorization ?? null)) return next();
+        res.setHeader("WWW-Authenticate", 'Basic realm="Pervidere"');
+        res.statusCode = 401;
+        res.end("Local login required");
+      });
+      server.middlewares.use("/api", async (req, res, next) => {
         if (!isTrusted(req)) return json(res, 403, { error: "Forbidden: the snapshot API only serves the local viewer" });
-        next();
+        try {
+          const url = new URL("/api" + req.url, "http://localhost");
+          let input: unknown;
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            const budget = requestBudget(url.pathname, req.method, req.headers["content-type"] ?? "");
+            if (typeof budget !== "number") return json(res, budget.status, budget.body);
+            const raw = await readBody(req, budget);
+            cacheBody(req, raw);
+            if (raw) input = JSON.parse(raw);
+          }
+          const decision = policy.check(url, req.method ?? "", input);
+          if (decision) return json(res, decision.status, decision.body);
+          next();
+        } catch (e) {
+          const big = (e as Error).message === TOO_LARGE;
+          return json(res, big ? 413 : 400, { error: big ? TOO_LARGE : "Invalid JSON body" });
+        }
       });
 
       // the Code view's go to declaration / find usages (TypeScript's checker, scanner/src/codeNav.ts)
@@ -263,7 +291,9 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             body = undefined;
           }
         }
-        const r = await codeRequest(url.pathname.slice(1), url.searchParams, req.method, body);
+        const controller = new AbortController();
+        res.once("close", () => controller.abort());
+        const r = await codeRequest(url.pathname.slice(1), url.searchParams, req.method, body, controller.signal);
         if (r.raw) {
           res.writeHead(200, r.raw.headers);
           return void res.end(r.raw.bytes);
@@ -307,7 +337,9 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
                 return json(res, "error" in r ? 400 : 200, r);
               }
               if (typeof body.path !== "string" || !body.path || typeof body.sha !== "string") return json(res, 400, { error: "path and sha are required" });
-              return json(res, 200, await prepareBranchRun(resolve(body.path), body.sha));
+              const branch = await prepareBranchRun(resolve(body.path), body.sha);
+              policy.branch(branch.dir, body.path);
+              return json(res, 200, branch);
             } catch (e) {
               return json(res, 400, { error: (e as Error).message });
             }
@@ -867,7 +899,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           const baseline = getBaseline(body.baseline, resolve(body.path));
           if (!baseline) return json(res, 404, { error: "That conversation's starting point is gone (the server restarted): nothing to discard against" });
           try {
-            return json(res, 200, await discardAndRefresh(baseline, files, { snapshotsDir: dir, snapshot, refresh: (f, root) => refreshSnapshot(f, true, root), onWarn: (m) => server.config.logger.warn(`agent: ${m}`) }));
+            return json(res, 200, await discardAndRefresh(baseline, files, { snapshotsDir: dir, snapshot, refresh: (f, root) => refreshSnapshot(f, true, root), onWarn: () => server.config.logger.warn("Agent discard warning") }));
           } catch (e) {
             return json(res, 400, { error: (e as Error).message });
           }
@@ -908,7 +940,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           root: parsed.path,
           thread: parsed.thread,
           sink: turnSink(res),
-          run: (emit, signal) => runAgent({ ...parsed, path: resolve(parsed.path) }, emit, { signal, onLog: (m) => server.config.logger.info(m), refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") }),
+          run: (emit, signal) => runAgent({ ...parsed, path: resolve(parsed.path) }, emit, { signal, onLog: () => {}, refresh: refreshSnapshot, snapshotsDir: dir, threads: threadsCtx, attachmentsDir: join(dir, "..", "agent-attachments") }),
         }));
       });
 

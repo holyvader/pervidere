@@ -146,6 +146,7 @@ function draw(img: ImageBitmap, w: number, h: number): HTMLCanvasElement {
 
 /** Reads a dropped / pasted / picked file into an attachment (scaling a big image down, making its thumbnail). */
 export async function readAttachment(file: File | Blob, name?: string): Promise<AgentFile> {
+  if (file.size > ATTACH_FILE_MAX) throw new Error("Attachment exceeds 20 MiB");
   const fileName = name ?? ((file as File).name || "pasted");
   const id = crypto.randomUUID();
   let blob: Blob = file;
@@ -157,6 +158,10 @@ export async function readAttachment(file: File | Blob, name?: string): Promise<
   if (kind === "image" && type !== "image/svg+xml") {
     const img = await createImageBitmap(file).catch(() => undefined);
     if (img) {
+      if (img.width * img.height > 64_000_000) {
+        img.close();
+        throw new Error("Choose an image smaller than 64 megapixels.");
+      }
       const big = img.width > IMAGE_EDGE || img.height > IMAGE_EDGE || file.size > IMAGE_BYTES;
       // only images Claude sees inline are scaled (and an animated GIF only when it must be)
       if (INLINE_IMAGE_TYPES.includes(type) && big) {

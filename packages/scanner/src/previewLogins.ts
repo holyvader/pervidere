@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { atomicText } from "./projectAccess.ts";
+import { join } from "node:path";
 import type { PreviewLogin } from "@pervidere/schema";
 import type { SecretStore } from "./keychainStore.ts";
 import { loginTicket, previews } from "./preview/proxy.ts";
@@ -59,9 +60,7 @@ export class PreviewLogins {
     return { ...this.saved(), ...this.session };
   }
   private write(ix: Record<string, Entry>) {
-    writeFileSync(`${this.file}.tmp`, JSON.stringify(ix, null, 1), { mode: 0o600 });
-    chmodSync(`${this.file}.tmp`, 0o600);
-    renameSync(`${this.file}.tmp`, this.file);
+    atomicText(this.file, JSON.stringify(ix, null, 1));
   }
   private serial<T>(run: () => Promise<T>): Promise<T> {
     const next = this.tail.then(run, run);
@@ -69,19 +68,19 @@ export class PreviewLogins {
     return next;
   }
 
-  /** The logins saved for an address, this project's first. */
+  /** A login is local to both the project and the upstream origin. */
   list(origin: string, root: string): PreviewLogin[] {
     return Object.entries(this.all())
-      .filter(([, e]) => e.origin === origin)
-      .map(([id, e]) => ({ id, username: e.username, ...(e.root === root ? {} : { project: basename(e.root) }) }))
-      .sort((a, b) => Number(!!a.project) - Number(!!b.project) || a.username.localeCompare(b.username));
+      .filter(([, e]) => e.origin === origin && e.root === root)
+      .map(([id, e]) => ({ id, username: e.username }))
+      .sort((a, b) => a.username.localeCompare(b.username));
   }
 
   /** Adds a login, or changes one (`id`; an empty password keeps the saved one, the address never changes). */
   save(e: Entry, password: string, id?: string): Promise<void> {
     return this.serial(async () => {
       const old = id ? this.all()[id] : undefined;
-      if (id && !old) throw new Error("That login isn't saved any more");
+      if (id && (!old || old.origin !== e.origin || old.root !== e.root)) throw new Error("That login isn't saved any more");
       const key = id ?? randomUUID();
       if (password) await this.store.set(PREFIX + key, password);
       const entry = old ? { ...old, username: e.username } : e;
@@ -91,9 +90,10 @@ export class PreviewLogins {
   }
 
   /** The keychain first: a delete that fails leaves the login listed. */
-  remove(id: string): Promise<void> {
+  remove(id: string, root: string, origin: string): Promise<void> {
     return this.serial(async () => {
-      if (!this.all()[id]) return;
+      const item = this.all()[id];
+      if (!item || item.root !== root || item.origin !== origin) return;
       await this.store.delete(PREFIX + id);
       delete this.session[id];
       const ix = this.saved();
@@ -105,9 +105,9 @@ export class PreviewLogins {
   }
 
   /** The login, only for the address it was saved for. */
-  async valueFor(id: string, origin: string): Promise<{ username: string; password: string } | null> {
+  async valueFor(id: string, origin: string, root: string): Promise<{ username: string; password: string } | null> {
     const e = this.all()[id];
-    if (!e || e.origin !== origin) return null;
+    if (!e || e.origin !== origin || e.root !== root) return null;
     const password = await this.store.get(PREFIX + id);
     return password === null ? null : { username: e.username, password };
   }
@@ -143,13 +143,14 @@ export async function previewLoginsApi(logins: PreviewLogins, body: unknown): Pr
       return { status: 200, body: { logins: logins.list(origin, b.root), backend: logins.store.backend } };
     }
     if (b.op === "delete" && id) {
-      await logins.remove(id);
+      if (typeof b.root !== "string" || !originOf(b.origin)) return fail(400, "origin and root are required");
+      await logins.remove(id, b.root, originOf(b.origin)!);
       return { status: 200, body: {} };
     }
     if (b.op === "ticket" && id && typeof b.proxy === "string") {
       const at = previews.get(b.proxy);
       if (!at) return fail(404, "The live preview isn't connected");
-      const value = await logins.valueFor(id, new URL(at.upstream).origin);
+      const value = await logins.valueFor(id, new URL(at.upstream).origin, at.root);
       if (!value) return fail(404, "This login can't be read for this address. Edit it and enter the password again.");
       return { status: 200, body: { ticket: loginTicket(b.proxy, value) } };
     }

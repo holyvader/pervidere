@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { WorkspacePolicy, bodyLimit, projectIdentity, sessionMatches } from "../src/security.ts";
+import { atomicText, projectFile } from "../src/projectAccess.ts";
+import { cloneUrlProblem } from "../src/clone.ts";
+import { ambiguousEntry } from "../src/agentLibrary.ts";
+import { codeRequest, searchFiles } from "../src/codeNav.ts";
+import { credentialProblem } from "../src/mcp/format.ts";
+import { matchesType, saveAttachments } from "../src/agentAttachments.ts";
+import { parseHistory, writeHistory, historyFile } from "../src/agentHistory.ts";
+
+let tmp: string, root: string, home: string, policy: WorkspacePolicy;
+const put = (path: string, text = "one") => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+};
+beforeEach(() => {
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-policy-")));
+  root = join(tmp, "project");
+  home = join(tmp, "home");
+  mkdirSync(root);
+  mkdirSync(home);
+  policy = new WorkspacePolicy(p => p === root);
+});
+afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+const post = (route: string, data = {}) => policy.check(new URL("http://localhost/api/" + route), "POST", { path: root, project: root, root, ...data });
+const trust = () => post("workspace/trust", { trust: true, digest: projectIdentity(root).digest });
+
+test("SEC-4 reading and saving are independent from permission to launch tools", async () => {
+  expect(post("code/save")).toBeUndefined();
+  expect((await codeRequest("save", new URLSearchParams(), "POST", { path: root, file: "a.ts", text: "one" })).status).toBe(200);
+  let starts = 0;
+  const launch = () => { if (!post("code/format")) starts++; };
+  launch();
+  expect(starts).toBe(0);
+  for (const route of ["scripts/run","terminal/open","tests/run","tests/run-changed","debug","agent","git/commit","threads","mcp/check","preview","agent/flow-draft"])
+    expect(post(route)?.status).toBe(403);
+  expect(trust()?.status).toBe(200);
+  launch();
+  expect(post("terminal/open", { cwd: home })?.status).toBe(403);
+  post("workspace/trust", { trust: false });
+  launch();
+  expect(starts).toBe(1);
+});
+
+for (const engine of ["claude", "codex", "gemini"] as const) {
+  test(`SEC-4 ${engine} changed and ambiguous skills invalidate approval`, () => {
+    const rel = (engine === "claude" ? ".claude" : ".agents") + "/skills/sample/SKILL.md";
+    put(join(root, rel));
+    put(join(home, rel));
+    expect(ambiguousEntry(engine, root, undefined, ["sample"], home)).toBe("sample");
+    const {digest} = projectIdentity(root);
+    trust();
+    expect(post("agent")).toBeUndefined();
+    put(join(root, rel), "two");
+    expect(post("agent")?.status).toBe(403);
+    expect(post("workspace/trust", { trust: true, digest })?.status).toBe(403);
+    trust();
+    put(join(tmp, ".mcp.json"), "{}");
+    expect(post("agent")?.status).toBe(403);
+  });
+}
+
+test("SEC-4 sessions and indexed project roots are separate", () => {
+  expect(sessionMatches("session", "session")).toBe(true);
+  for (const value of [null, "expired", "sessiøn", ""]) expect(sessionMatches("session", value)).toBe(false);
+  expect(post("workspace/trust", {path: home, trust: true, digest: projectIdentity(home).digest})?.status).toBe(403);
+  expect(post("code/save?path=" + encodeURIComponent(home))?.status).toBe(403);
+  expect(bodyLimit("/api/agent")).toBeGreaterThan(bodyLimit("/api/agent/history"));
+  expect(bodyLimit("/api/agent")).toBeLessThan(50 * 1024 * 1024);
+});
+
+test("SEC-5 saves preserve permissions, outside links and protected names stay out", async () => {
+  put(join(home, "a.ts"));
+  symlinkSync(home, join(root, "other"));
+  symlinkSync(join(home, "a.ts"), join(root, "a.ts"));
+  for (const name of ["a.ts", "other/a.ts", "../home/a.ts", ".Git/config", ".SSH/config", join(home, "a.ts")]) {
+    expect(() => projectFile(root, name)).toThrow();
+    expect(() => projectFile(root, name, true)).toThrow();
+  }
+  writeFileSync(join(root, "local.ts"), "one", { mode: 0o600 });
+  atomicText(projectFile(root, "local.ts", true), "two");
+  expect(statSync(join(root, "local.ts")).mode & 0o777).toBe(0o600);
+  expect(readFileSync(join(home, "a.ts"), "utf8")).toBe("one");
+  expect((await searchFiles(root, "one")).locations).toHaveLength(0);
+  expect((await searchFiles(root, "two", {}, AbortSignal.abort())).error).toMatch(/cancelled/);
+});
+
+test("MCP and Git reject literal credential fields and preserve references and SSH names", () => {
+  expect(credentialProblem({ type: "command", command: "service", env: { API_KEY: "literal" } })).toBeTruthy();
+  expect(credentialProblem({ type: "command", command: "service", args: ["--token", "literal"] })).toBeTruthy();
+  expect(credentialProblem({ type: "command", command: "service", env: { API_KEY: "$TOKEN" } })).toBeUndefined();
+  for (const url of ["https://user@host/repo", "https://host/repo?token=literal", "ssh://user:pass@host/repo"])
+    expect(cloneUrlProblem(url)).toBeTruthy();
+  expect(cloneUrlProblem("ssh://git@host/repo")).toBeUndefined();
+  expect(cloneUrlProblem("git@host:repo")).toBeUndefined();
+});
+
+test("SEC-6 an attachment shared by two histories is kept until its last reference is removed", () => {
+  expect(matchesType("image/png", Buffer.from("plain text"))).toBe(false);
+  const id = randomUUID();
+  const dir = join(tmp, "agent-history"), store = join(tmp, "agent-attachments");
+  saveAttachments(store, [{ id, name: "note.txt", type: "text/plain", data: "YQ==" }]);
+  const history = parseHistory({ past: [], current: { id: "c", startedAt: "today", items: [{ kind: "user", files: [{ id, thumb: "data:image/png;base64,test" }] }] } });
+  if ("error" in history) throw Error(history.error);
+  for (const p of [home, root]) writeHistory(dir, p, history);
+  expect(readFileSync(historyFile(dir, home), "utf8")).not.toContain("data:image");
+  writeHistory(dir, root, { past: [] });
+  expect(existsSync(join(store, id))).toBe(true);
+  writeHistory(dir, home, { past: [] });
+  expect(existsSync(join(store, id))).toBe(false);
+});

@@ -122,6 +122,9 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
 - TypeScript 7's Go binary can't run from inside a Bun executable → it ships as a resource folder,
   and the scanner takes its path from `PERVIDERE_TSGO_PATH` (`types/tsgo.ts`). The npm build of tsgo does
   **not** embed its lib files: without `lib.*.d.ts` next to it, it panics on the first request.
+- Tree-sitter's grammars (Java, Kotlin, C#: `packages/scanner/grammars/*.wasm`) and its own `web-tree-sitter.wasm` ship the same way:
+  `build.ts` copies them to `binaries/grammars/`, `package.ts` makes it a resource, `main.cjs` names it in `PERVIDERE_GRAMMARS_DIR`
+  (`scanner/src/languages/grammars.ts`). Without the folder the server still runs: those languages are left out, with a line in the log.
 - The tsgo async client never rejects pending requests when its process dies, which used to hang
   the scan (the UI showed "scanning" forever). `applyTypes` watches the child and races its exit, so a
   crash becomes a "type pass skipped" warning and the scan finishes without types.

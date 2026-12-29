@@ -18,6 +18,8 @@ const res = app.isPackaged ? process.resourcesPath : path.join(__dirname, "binar
 // (from source only, tests: another program in its place, with the same arguments and pipes)
 const serverBin = (!app.isPackaged && process.env.PERVIDERE_SIDECAR_BIN) || path.join(res, app.isPackaged ? "pervidere-server" : `pervidere-server-${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`);
 const tsgo = path.join(res, "tsgo", process.platform === "win32" ? "tsc.exe" : "tsc");
+// tree-sitter's grammars for Java, Kotlin and C# backends (WebAssembly files the sidecar reads from a folder)
+const grammars = path.join(res, "grammars");
 // the app's built-in plugins (the assistants, Linear, Jira): the repo's plugins/, copied by the sidecar build
 const builtinPlugins = path.join(res, "builtin-plugins");
 const loadingPage = app.isPackaged ? path.join(res, "loading", "index.html") : path.join(__dirname, "loading/index.html");
@@ -199,7 +201,7 @@ function start(win) {
   mkdirSync(logDir, { recursive: true });
   sidecar = spawn(serverBin, ["--port", "0", "--snapshots", path.join(dataDir, "snapshots"), "--log", path.join(logDir, "server.log"), "--builtin-plugins", builtinPlugins, ...(bundle ? ["--app", bundle, "--app-version", app.getVersion()] : [])], {
     // NODE_USE_SYSTEM_CA: Bun then trusts the OS certificate store (macOS keychain) for every HTTPS call, not only its bundled roots.
-    env: { ...process.env, NODE_USE_SYSTEM_CA: "1", PERVIDERE_TSGO_PATH: tsgo, PERVIDERE_CDP_PIPE: "3,4" },
+    env: { ...process.env, NODE_USE_SYSTEM_CA: "1", PERVIDERE_TSGO_PATH: tsgo, PERVIDERE_GRAMMARS_DIR: grammars, PERVIDERE_CDP_PIPE: "3,4" },
     // fds 3 and 4: the live preview's debugger (the sidecar writes 3, reads 4), see bridgeDebugger
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
   });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Packages the desktop app for macOS: `Pervidere.app` with the sidecar (built by
- * `bun run sidecar` into binaries/), tsgo, the built-in plugins and the loading page as resources, signed locally or with Developer ID, and a
+ * `bun run sidecar` into binaries/), tsgo, the grammars, the built-in plugins and the loading page as resources, signed locally or with Developer ID, and a
  * .dmg next to it in out/ (its window: dmg/). The version is package.json's.
  *   bun run build      (sidecar + this)
  */
@@ -26,6 +26,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 cpSync(join(binaries, `pervidere-server-${triple}`), join(stage, "pervidere-server"));
 cpSync(join(binaries, "tsgo"), join(stage, "tsgo"), { recursive: true });
+cpSync(join(binaries, "grammars"), join(stage, "grammars"), { recursive: true });
 cpSync(join(binaries, "builtin-plugins"), join(stage, "builtin-plugins"), { recursive: true });
 cpSync(join(here, "loading"), join(stage, "loading"), { recursive: true });
 for (const f of ["trayTemplate.png", "trayTemplate@2x.png"]) cpSync(join(here, "tray", f), join(stage, "tray", f));
@@ -54,7 +55,7 @@ const [appDir] = await packager({
   prune: false,
   // only main.cjs, menu.cjs (the menu bar), background.cjs (flows with the window closed), previewWindow.cjs (the live preview's own window), legacy.cjs (the old app's data), update.cjs (replacing the app) and package.json go into the app
   ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/(menu|background|previewWindow)\.d\.cts$/, /^\/tray/, /^\/package\.ts$/, /^\/icon\.svg$/],
-  extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "builtin-plugins"), join(stage, "loading"), join(stage, "tray")],
+  extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "grammars"), join(stage, "builtin-plugins"), join(stage, "loading"), join(stage, "tray")],
 });
 const app = join(appDir!, `${name}.app`);
 

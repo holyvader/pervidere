@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.123
+- New: A backend written in Java, Kotlin or C# shows its endpoints, and a request goes on through its code to the database
+  Spring, JAX-RS, Micronaut, Ktor, ASP.NET controllers and minimal APIs; Spring Data, JPA, Exposed and EF Core tables.
+  A call is followed where the type it is made on is written; where it can't be told, nothing is guessed.
+
 ## 0.8.122
 - New: Connectors tell you when the code changed under them
   A connector whose function changed, or whose quoted line moved, says "check it" beside its request. Say it's still right, or have an assistant check it again.

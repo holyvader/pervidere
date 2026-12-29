@@ -250,6 +250,8 @@ try {
   await menu.getByRole("menuitem", { name: /Say which backend/ }).click();
   const existing = dialog.locator('[data-backend-row="shop-api"]');
   await existing.getByRole("button", { name: "Use this one: shop-api" }).waitFor({ timeout: 5000 });
+  // (the menu that opened the dialog is gone: an Escape for it would close the dialog)
+  await menu.waitFor({ state: "hidden" });
   check(/Which backend answers this request\?/.test(await dialog.innerText()) && !(await dialog.locator("[data-backend-form]").isVisible()), "BACK-9 the backends already added come first");
   const useMenu = await menuOf(existing, "keyboard");
   check(has(useMenu, ["This one answers the request", "Change…"]), "a backend to pick: its menu (⇧F10)", useMenu);

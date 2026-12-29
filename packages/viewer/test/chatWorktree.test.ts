@@ -4,7 +4,9 @@ import { WORKTREE_RULE, worktreeBlock } from "../../scanner/src/worktreeRule.ts"
 import { appendPrompt } from "../../scanner/src/agent.ts";
 import { worktreeCardEntries } from "../src/components/agent/worktreeMenu.tsx";
 import { branchFromText, readWorktreeAsk, worktreeBlockOf, worktreeOn } from "../src/lib/chatWorktree.ts";
-import { EMPTY_CONVERSATION, folderHolder, threadHooks, useAgent } from "../src/lib/agent.ts";
+import { EMPTY_CONVERSATION, folderHolder, threadHooks, useAgent, worktreeHooks } from "../src/lib/agent.ts";
+import { setWorkspaceTrust } from "../src/lib/formatter.ts";
+import { useTrustWaits } from "../src/lib/chatWorktree.ts";
 import { createThread, useThreads } from "../src/lib/threads.ts";
 import { useExplorer } from "../src/store.ts";
 
@@ -33,6 +35,46 @@ describe("IDE-64 a new thread is another chat in the same folder", () => {
     }
   });
   test("IDE-64 nobody holds a folder while nothing runs", () => expect(folderHolder({ root: "/p", thread: "main" })).toBeUndefined());
+});
+
+describe("IDE-66 a chat's new worktree waits for trust", () => {
+  const send = useAgent.getState().send;
+  afterEach(() => {
+    useAgent.setState({ send });
+    useTrustWaits.setState({ "/t/fix": undefined });
+    setWorkspaceTrust("/t/fix", false);
+  });
+  const run = async (trusted: boolean) => {
+    const sent: unknown[] = [];
+    useAgent.setState({ send: (async (text: string, over: unknown) => void sent.push([text, over])) as never });
+    globalThis.fetch = (async (url: string) => {
+      if (url === "/api/git/worktree") return Response.json({ dir: "/t/fix", tree: "/t/fix", branch: "fix" });
+      if (String(url).startsWith("/api/workspace/trust")) return Response.json({ trusted });
+      return Response.json({});
+    }) as unknown as typeof fetch;
+    await worktreeHooks.asked!({ root: "/p", thread: "main" }, worktreeBlock({ branch: "fix", task: "Fix it" }), { engine: "codex", mode: "edit" });
+    return sent;
+  };
+  const queue = () => (threadHooks.get("/t/fix", "main").queue ?? []).map((q) => q.text);
+
+  test("IDE-66 the task waits in the queue, and goes to the same assistant once the folder is trusted", async () => {
+    const sent = await run(false);
+    expect(sent).toEqual([]);
+    expect(queue()).toEqual(["Fix it"]);
+    setWorkspaceTrust("/elsewhere", true);
+    expect(sent).toEqual([]);
+    setWorkspaceTrust("/t/fix", true);
+    setWorkspaceTrust("/t/fix", true); // asked again when the window gets the focus
+    expect(sent).toEqual([["Fix it", { target: { root: "/t/fix", thread: "main" }, engine: "codex", mode: "edit", files: [], refs: [] }]]);
+    expect(queue()).toEqual([]);
+  });
+  test("IDE-66 taken out of the queue, it isn't sent by trusting", async () => {
+    const sent = await run(false);
+    threadHooks.update("/t/fix", "main", () => ({ queue: undefined }));
+    setWorkspaceTrust("/t/fix", true);
+    expect(sent).toEqual([]);
+  });
+  test("IDE-66 a trusted folder gets it at once", async () => expect(await run(true)).toHaveLength(1));
 });
 
 describe("IDE-65 a worktree asked for in a chat", () => {

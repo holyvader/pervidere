@@ -8,7 +8,7 @@ import { engineQuery, findClaude, withoutServers } from "./assistantRun.ts";
 import { parseRules } from "./flowFileRules.ts";
 import { type FileMark, takeMark, turnHits } from "./flowFiles.ts";
 import { type AgentAttachment, parseAttachments, promptWith, saveAttachments } from "./agentAttachments.ts";
-import { builtinFor, ENTRY_NAME, readLibrary, roleFor, skillsCalled, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
+import { ambiguousEntry, builtinFor, ENTRY_NAME, readLibrary, roleFor, skillsCalled, skillsNamed, withBuiltinSkills } from "./agentLibrary.ts";
 import { unanswered } from "./mcp/approval.ts";
 import { CommandsHeard } from "./mcp/commands.ts";
 import { heldTurns } from "./heldTurns.ts";
@@ -814,6 +814,11 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const at = turn.configRoot ?? dir;
   const wanted = role?.skills ?? (engine === "claude" && req.agent ? readLibrary(at).agents.find((a) => a.name === req.agent && a.source !== "builtin")?.skills : undefined) ?? [];
   const roles = skillsCalled(engine, engine === "codex" ? dir : at, wanted, req.skillsOff).filter((s) => !skills.includes(s) && !skills.some((x) => x.name === s.name));
+  const collision = ambiguousEntry(engine, at, req.agent, [...skills.map(s => s.name), ...wanted]);
+  if (collision) {
+    emit({ type: "error", message: `More than one definition of “${collision}”. Rename one in Agents & flows before sending.` });
+    return emit({ type: "done" });
+  }
   const roleSkills = req.resume ? [] : roles.filter((s) => s.source !== "builtin").map((s) => ({ ...s, role: true as const }));
   const builtin = withBuiltinSkills("", req.resume ? [] : roles).text.replaceAll("The user asks for the skill", "Your role works with the skill");
   // the app's own: their text goes along, for every assistant

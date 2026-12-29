@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { type AgentItem, engineOf, modeFor, type QueuedMessage, threadHooks, useAgent, worktreeHooks } from "./agent.ts";
 import { nameOf } from "./assistants.ts";
+import { trustListeners } from "./formatter.ts";
 import { switchTo, useOpenProjects } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
 import { createWorktree, refreshProjects, useProjectsPanel } from "./projectsPanel.ts";
@@ -122,9 +123,45 @@ async function moveOn(from: Key, ask: WorktreeAsk, as: TurnAs, first?: Pick<Queu
     threadHooks.update(from.root, from.thread, () => ({ queue: undefined }));
     threadHooks.update(to.root, to.thread, () => ({ queue }));
   }
-  void useAgent.getState().send(first.text, { target: to, ...(as.engine ? { engine: as.engine } : {}), mode: as.mode, ...(as.model ? { model: as.model } : {}), files: first.files ?? [], refs: first.refs ?? [] });
+  if (await trustedNow(dir)) {
+    sendAs(to, first, as);
+    return undefined;
+  }
+  // a new folder opens in Restricted mode: the task waits, first in line, until the user trusts it
+  const id = `trust-${Date.now().toString(36)}`;
+  threadHooks.update(to.root, to.thread, (s) => ({ queue: [{ id, text: first.text, ...(first.files?.length ? { files: first.files } : {}), ...(first.refs?.length ? { refs: first.refs } : {}) }, ...(s.queue ?? [])] }));
+  useTrustWaits.setState({ [dir]: { id, as } });
+  note(to, "This worktree is in Restricted mode. Review and trust it, and the message below is sent.");
   return undefined;
 }
+
+const sendAs = (to: Key, m: Pick<QueuedMessage, "text" | "files" | "refs">, as: TurnAs) =>
+  void useAgent.getState().send(m.text, { target: to, ...(as.engine ? { engine: as.engine } : {}), mode: as.mode, ...(as.model ? { model: as.model } : {}), files: m.files ?? [], refs: m.refs ?? [] });
+
+/** Worktrees whose first message waits for the user's trust, and who it goes to. */
+export const useTrustWaits = create<Record<string, { id: string; as: TurnAs } | undefined>>(() => ({}));
+
+/** Whether the server runs assistants in the folder. It decides (scanner/src/security.ts); not knowing is no. */
+async function trustedNow(dir: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/workspace/trust?${new URLSearchParams({ path: dir })}`, { cache: "no-store" });
+    return res.ok && ((await res.json()) as { trusted?: boolean }).trusted === true;
+  } catch {
+    return false;
+  }
+}
+
+trustListeners.add((root) => {
+  const w = useTrustWaits.getState()[root];
+  if (!w) return;
+  useTrustWaits.setState({ [root]: undefined });
+  const to: Key = { root, thread: "main" };
+  const q = threadHooks.get(root, "main").queue?.find((m) => m.id === w.id);
+  // taken out of the queue meanwhile: nothing to send
+  if (!q) return;
+  threadHooks.update(root, "main", (s) => ({ queue: s.queue?.filter((m) => m.id !== w.id) }));
+  sendAs(to, q, w.as);
+});
 
 /** An answer's block carried out. What can't be read, or made, is said on its card (WorktreeCard). */
 worktreeHooks.asked = async (key, text, turn) => {

@@ -1,3 +1,4 @@
+import { fixtureLogin, waitFor } from "../../scanner/test/localSession.ts";
 /**
  * The app stays usable however many of its streams are open (terminals, running scripts, assistants'
  * turns, the file watcher): Chromium gives a page six connections to one server, and each stream keeps
@@ -50,21 +51,16 @@ if (!vdist) {
 let server: ChildProcess | undefined;
 let app: ElectronApplication | undefined;
 try {
-  server = spawn("bun", [join(repo, "packages/server/src/server.ts"), "--port", "0", "--snapshots", snapshots, "--static", vdist], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1" }, stdio: ["pipe", "pipe", "ignore"] });
-  const url = await new Promise<string>((ok, no) => {
-    let out = "";
-    setTimeout(() => no(new Error("the server didn't start")), 30_000);
-    server!.stdout!.on("data", (d) => {
-      const m = /PERVIDERE_SERVER_URL=(\S+)/.exec((out += d));
-      if (m) ok(m[1]!);
-    });
-  });
+  server = spawn("bun", [join(repo, "packages/server/src/server.ts"), "--port", "0", "--snapshots", snapshots, "--static", vdist], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+  const url = await waitFor(server, /PERVIDERE_SERVER_URL=(\S+)/, 30000, project);
   app = await _electron.launch({
     executablePath: createRequire(join(desktop, "package.json"))("electron") as unknown as string,
     args: ["--no-sandbox", `--user-data-dir=${join(tmp, "electron")}`, desktop],
     env: { ...process.env, PERVIDERE_SIDECAR_URL: url, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" },
   });
+  await app.context().setHTTPCredentials(fixtureLogin(url));
   const page = await app.firstWindow();
+  await page.goto(url);
   await page.waitForURL((u) => u.href.startsWith(url));
   await page.waitForLoadState();
   await page.locator(".pv-codev, .pv-ftree, [role=treeitem]").first().waitFor();

@@ -123,3 +123,5 @@ IDE-64 a new thread is another chat in the folder you have open, never a copy of
   tags: assistants, projects
 IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
   tags: assistants, projects
+IDE-66 a chat's new worktree opens in Restricted mode like any other folder: its first message waits in sight, with a way to review the folder, and goes by itself once you trust it
+  tags: assistants, projects, security

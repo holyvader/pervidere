@@ -1,3 +1,4 @@
+import { waitFor, sessionFetch } from "./localSession.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -16,20 +17,6 @@ const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
 /** A project the app had open whose folder is gone: reading its tests throws (the 500 row). */
 const gone = join(tmp, "gone");
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
-  return new Promise((ok, fail) => {
-    let out = "";
-    const on = (d: Buffer) => {
-      out += d;
-      const m = re.exec(out.replace(ANSI, ""));
-      if (m) ok(m[1]!);
-    };
-    p.stdout!.on("data", on);
-    p.stderr!.on("data", on);
-    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
-  });
-}
 
 beforeAll(async () => {
   for (const [name, dir] of Object.entries(projects)) {
@@ -42,9 +29,9 @@ beforeAll(async () => {
   const env = { ...process.env, PERVIDERE_FAKE_TESTS: "1", PERVIDERE_THREADS_DIR: join(tmp, "threads"), PERVIDERE_TESTS_WATCH_QUIET_MS: "50" };
   const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5500 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000, projects.desktop), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000, projects.vite)]);
 }, 40000);
 afterAll(() => {
   for (const p of procs) {
@@ -59,7 +46,7 @@ afterAll(() => {
 
 type Name = "desktop" | "vite";
 const call = async (name: Name, path: string, init?: RequestInit) => {
-  const res = await fetch(`${urls[name].replace(/\/$/, "")}${path.replaceAll("$P", encodeURIComponent(projects[name]))}`, init && typeof init.body === "string" ? { ...init, body: init.body.replaceAll("$P", projects[name]) } : init);
+  const res = await sessionFetch(`${urls[name].replace(/\/$/, "")}${path.replaceAll("$P", encodeURIComponent(projects[name]))}`, init && typeof init.body === "string" ? { ...init, body: init.body.replaceAll("$P", projects[name]) } : init);
   const text = await res.text();
   let body: Record<string, unknown>;
   try {
@@ -189,7 +176,7 @@ describe("both servers answer /api/tests alike (A15)", () => {
     const got: Record<string, unknown[]> = {};
     for (const name of ["desktop", "vite"] as const) {
       const ctl = new AbortController();
-      const res = await fetch(`${urls[name].replace(/\/$/, "")}/api/tests/watch?path=${encodeURIComponent(projects[name])}`, { signal: ctl.signal });
+      const res = await sessionFetch(`${urls[name].replace(/\/$/, "")}/api/tests/watch?path=${encodeURIComponent(projects[name])}`, { signal: ctl.signal });
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("application/x-ndjson");
       const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();

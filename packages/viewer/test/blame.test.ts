@@ -87,7 +87,8 @@ describe("pure parts", () => {
 
 describe("menus", () => {
   beforeEach(() => {
-    useExplorer.setState({ snapshot: { rootDir: "/p", nodes: {}, edges: [] } as unknown as Snapshot });
+    // Use a distinct fixture so a previous test's cached "not a repository" status cannot apply.
+    useExplorer.setState({ snapshot: { rootDir: "/blame-menu-fixture", nodes: {}, edges: [] } as unknown as Snapshot });
     useBlame.setState({ on: {}, data: {}, origins: {}, details: {}, popover: undefined, changes: undefined });
   });
   const at = { x: 1, y: 1 };
@@ -98,14 +99,14 @@ describe("menus", () => {
     expect(sub(m, "copy")).toEqual(["Path:line", "Relative path"]);
     expect(labels(lineNumberMenu({ file: "src/App.tsx", line: 4, writable: false, at }))).toEqual(["Copy", "|", "Ask Claude about line 4"]);
     // a comparison: no blame
-    useExplorer.setState({ snapshot: { rootDir: "/p", nodes: {}, edges: [], diff: { base: {}, head: {} } } as unknown as Snapshot });
+    useExplorer.setState({ snapshot: { rootDir: "/blame-menu-fixture", nodes: {}, edges: [], diff: { base: { ref: "main", sha: "1".repeat(40) }, head: { ref: "feature", sha: "2".repeat(40) } } } as unknown as Snapshot });
     expect(blameApplies()).toBe(false);
     expect(labels(lineNumberMenu({ file: "src/App.tsx", line: 4, writable: true, at }))).toEqual(["Copy", "|", "Ask Claude about line 4"]);
   });
 
   test("annotate toggles to Close Annotations, per file", () => {
     expect((annotateEntry("a.ts") as { label: string }).label).toBe("Annotate with Git Blame");
-    useBlame.setState({ on: { "/p|a.ts": true }, data: { "/p|a.ts": { phase: "ready", blame: { file: "a.ts", commits: [], lines: [] } } } });
+    useBlame.setState({ on: { "/blame-menu-fixture|a.ts": true }, data: { "/blame-menu-fixture|a.ts": { phase: "ready", blame: { file: "a.ts", commits: [], lines: [] } } } });
     expect((annotateEntry("a.ts") as { label: string }).label).toBe("Close Annotations");
     expect((annotateEntry("b.ts") as { label: string }).label).toBe("Annotate with Git Blame");
     toggleBlame("a.ts", false);

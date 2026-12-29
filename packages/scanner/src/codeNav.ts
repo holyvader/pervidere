@@ -1,3 +1,5 @@
+import { Worker as SearchWorker } from "node:worker_threads";
+import { atomicText, projectFile, under } from "./projectAccess.ts";
 import { CONTRACTS_DIR } from "@pervidere/schema/contracts";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -287,8 +289,8 @@ export function setBuffer(root: string, file: string, text: string | null) {
  * it (`expected`: a hash of the text it was loaded with) — the editor then says so instead.
  */
 export function saveFile(root: string, file: string, text: string, expected?: string): { saved: boolean; conflict?: boolean; error?: string } {
-  const path = join(resolve(root), file);
   try {
+    const path = projectFile(root, file, true);
     if (expected !== undefined) {
       let now = "";
       try {
@@ -298,9 +300,8 @@ export function saveFile(root: string, file: string, text: string, expected?: st
       }
       if (textHash(now) !== expected) return { saved: false, conflict: true };
     }
-    writeFileSync(`${path}.pv-save`, text);
+    atomicText(path, text);
     byHand(path);
-    renameSync(`${path}.pv-save`, path);
     setBuffer(root, file, null);
     return { saved: true };
   } catch (e) {
@@ -318,9 +319,10 @@ export function deleteFile(root: string, file: string, trash = process.platform 
   try {
     const st = lstatSync(path);
     if (!st.isFile() && !st.isSymbolicLink()) return { deleted: false, error: "Only a file can be deleted here" };
+    if (!actionPath(file)) return { deleted: false, error: "Not a project file" };
     const realTop = realpathSync(top);
     const realDir = realpathSync(dirname(path));
-    if (realDir !== realTop && !realDir.startsWith(realTop + sep)) return { deleted: false, error: "The file isn't inside the project" };
+    if (realDir !== realTop && !under(realTop, realDir)) return { deleted: false, error: "The file isn't inside the project" };
     let trashed = false;
     {
       if (trash && existsSync(trash)) {
@@ -357,7 +359,7 @@ function insideProject(top: string, path: string): boolean {
   let dir = dirname(path);
   while (!existsSync(dir) && dir !== dirname(dir)) dir = dirname(dir);
   const real = realpathSync(dir);
-  return real === realTop || real.startsWith(realTop + sep);
+  return path !== top && (real === realTop || under(realTop, real));
 }
 
 /** The Trash (macOS) or removed: a file or a whole folder. */
@@ -409,7 +411,7 @@ export function fileAction(root: string, action: FileAction, file: unknown, to?:
     const dest = join(top, to);
     if (!insideProject(top, dest)) return { ok: false, error: "The destination isn't inside the project" };
     if (dest === path) return { ok: false, error: "That's the same place" };
-    if (existsSync(dest)) return { ok: false, error: `${to} already exists` };
+    if (lstatSync(dest, { throwIfNoEntry: false })) return { ok: false, error: `${to} already exists` };
     if (lstatSync(path).isDirectory() && (dest + sep).startsWith(path + sep)) return { ok: false, error: "A folder can't go inside itself" };
     byHand(dest);
     mkdirSync(dirname(dest), { recursive: true });
@@ -1557,7 +1559,7 @@ export async function rawImage(root: string, file: string, rev?: string): Promis
     } else {
       const real = realpathSync(join(root, file));
       const rel = relative(realpathSync(root), real);
-      if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { status: 403, error: "Outside the project folder" };
+      if (!rel || !isOpenableFile(rel) || rel.startsWith("..") || isAbsolute(rel)) return { status: 403, error: "Outside the project folder" };
       const st = statSync(real);
       if (!st.isFile()) return { status: 404, error: "Not a file" };
       if (st.size > RAW_MAX) return { status: 413, error: "Too large" };
@@ -1641,7 +1643,7 @@ export function listDir(root: string, dir: string): { files: string[]; dirs: str
     const realRoot = realpathSync(root);
     const real = realpathSync(join(root, dir));
     const rel = relative(realRoot, real);
-    if (!rel || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
+    if (!rel || !isOpenableFile(rel) || rel.startsWith("..") || isAbsolute(rel)) return { error: "Outside the project folder" };
     const files: string[] = [];
     const dirs: string[] = [];
     const entries = readdirSync(real, { withFileTypes: true });
@@ -1671,8 +1673,32 @@ export interface SearchOptions {
   include?: string;
 }
 
+// No query or file contents become source code. Isolate the regexp engine so the
+// request can be cancelled even while it is matching a single long line.
+const searchProgram = String.raw`
+  const { parentPort } = require("node:worker_threads");
+  parentPort.on("message", ({ batch, source, flags, limit }) => {
+    const found = [];
+    const re = new RegExp(source, flags);
+    for (const [file, text] of batch) {
+      const lines = text.split("\n");
+      for (let i=0; i<lines.length; i++) {
+        const line = lines[i].replace(/\r$/, "");
+        re.lastIndex = 0;
+        for (let m = re.exec(line); m; m = re.exec(line)) {
+          if (!m[0]) { re.lastIndex++; continue; }
+          found.push({ file, line: i+1, col: m.index, endCol: m.index+m[0].length, text: line.slice(0,400) });
+          if (found.length >= limit) return parentPort.postMessage(found);
+        }
+      }
+    }
+    parentPort.postMessage(found);
+  });
+`;
+let searches = 0;
+
 /** Find in files: every match of `query` in the project's text files (capped at SEARCH_MAX). */
-export async function searchFiles(root: string, query: string, opts: SearchOptions = {}): Promise<{ locations: CodeLocation[]; truncated?: boolean; error?: string }> {
+export async function searchFiles(root: string, query: string, opts: SearchOptions = {}, signal?: AbortSignal): Promise<{ locations: CodeLocation[]; truncated?: boolean; error?: string }> {
   if (!query) return { locations: [] };
   let re: RegExp;
   try {
@@ -1682,33 +1708,68 @@ export async function searchFiles(root: string, query: string, opts: SearchOptio
     return { locations: [], error: `Not a valid regular expression: ${(e as Error).message}` };
   }
   const locations: CodeLocation[] = [];
-  const base = resolve(root);
-  for (const rel of await projectFiles(base)) {
-    if (opts.include && !rel.includes(opts.include)) continue;
-    const path = join(base, rel);
-    let text: string;
-    try {
-      if (statSync(path).size > SEARCH_FILE_MAX) continue;
-      text = readFileSync(path, "utf8");
-    } catch {
-      continue;
-    }
-    if (text.includes("\0")) continue; // binary
-    const lines = text.split("\n");
-    for (let n = 0; n < lines.length; n++) {
-      const line = lines[n]!.replace(/\r$/, "");
-      re.lastIndex = 0;
-      for (let m = re.exec(line); m; m = re.exec(line)) {
-        if (!m[0]) {
-          re.lastIndex++;
-          continue;
-        }
-        locations.push({ file: rel, line: n + 1, col: m.index, endCol: m.index + m[0].length, text: line.length > 400 ? line.slice(0, 400) : line });
-        if (locations.length >= SEARCH_MAX) return { locations, truncated: true };
+  if (signal?.aborted) return { locations, error: "Search cancelled" };
+  if (searches >= 4) return { locations, error: "Too many searches. Please retry." };
+  const worker = new SearchWorker(searchProgram, { eval: true });
+  searches++;
+  const deadline = Date.now() + 8_000;
+  let batch: [string, string][] = [];
+  let bytes = 0;
+  let failure: Error | undefined;
+  const fail = (error: Error) => { failure = error; };
+  worker.on("error", fail);
+  const flush = async () => {
+    signal?.throwIfAborted();
+    if (!batch.length) return;
+    if (failure) throw failure;
+    const matches = await new Promise<CodeLocation[]>((ok,no) => {
+      const timer = setTimeout(() => finish(undefined, new Error("Search timed out. Narrow the search.")), Math.max(0, deadline - Date.now()));
+      const abort = () => finish(undefined, new Error("Search cancelled"));
+      signal?.addEventListener("abort", abort, { once: true });
+      const result = (m: CodeLocation[]) => finish(m);
+      const error = (e: Error) => finish(undefined,e);
+      function finish(m?: CodeLocation[], e?: Error) {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        worker.off("error", error);
+        worker.off("message", result);
+        if (e) no(e);
+        else ok(m ?? []);
       }
+      worker.once("error", error);
+      worker.once("message", result);
+      worker.postMessage({ batch, source: re.source, flags: re.flags, limit: SEARCH_MAX - locations.length });
+    });
+    batch = [];
+    bytes = 0;
+    locations.push(...matches);
+  };
+  try {
+    const base = resolve(root);
+    for (const rel of await projectFiles(base)) {
+      signal?.throwIfAborted();
+      if (Date.now() >= deadline) return { locations, truncated: true };
+      if (opts.include && !rel.includes(opts.include)) continue;
+      try {
+        const path = projectFile(base, rel);
+        const size = statSync(path).size;
+        if (size > SEARCH_FILE_MAX) continue;
+        const text = readFileSync(path, "utf8");
+        if (text.includes("\0")) continue;
+        bytes += size;
+        batch.push([rel,text]);
+      } catch { continue; }
+      if (batch.length >= 100 || bytes >= 1024*1024) await flush();
+      if (locations.length >= SEARCH_MAX) return { locations, truncated: true };
     }
+    await flush();
+    return { locations, ...(locations.length >= SEARCH_MAX ? { truncated: true } : {}) };
+  } catch (e) {
+    return { locations, error: (e as Error).message };
+  } finally {
+    searches--;
+    void worker.terminate();
   }
-  return { locations };
 }
 
 // ---- go to implementation -------------------------------------------------------------------
@@ -1894,7 +1955,7 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
       const byFile = new Map<string, RenameEdit[]>();
       for (const e of edits) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
       for (const [rel, list] of byFile) {
-        const path = join(root, rel);
+        const path = projectFile(root, rel, true);
         const text = readFileSync(path, "utf8");
         const starts = lineStarts(text);
         let out = text;
@@ -1903,9 +1964,8 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
           if (out.slice(at, at + (e.endCol - e.col)) !== name) throw new Error(`${rel} changed since it was read: open it again and retry`);
           out = out.slice(0, at) + e.insert + out.slice(at + (e.endCol - e.col));
         }
-        writeFileSync(`${path}.pv-rename`, out);
+        atomicText(path, out);
         byHand(path);
-        renameSync(`${path}.pv-rename`, path);
       }
       // the checker reads the files again on the next question
       texts.clear();
@@ -1919,7 +1979,7 @@ export function renameSymbol(root: string, file: string, line: number, col: numb
 }
 
 /** One handler for `/api/code/*` in both servers: an operation at a position, a file's problems, or a search. */
-export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown): Promise<{ status: number; body: unknown; raw?: RawFile }> {
+export async function codeRequest(op: string, q: URLSearchParams, method = "GET", body?: unknown, signal?: AbortSignal): Promise<{ status: number; body: unknown; raw?: RawFile }> {
   const root = q.get("path");
   if (op === "raw") {
     // an image of the project, as bytes (the Markdown preview's relative images)
@@ -1966,7 +2026,9 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     const b = (op === "format" ? (body ?? {}) : { path: root, file: q.get("file") }) as { path?: unknown; file?: unknown; text?: unknown };
     if (op === "format" && method !== "POST") return { status: 405, body: { error: "POST only" } };
     if (typeof b.path !== "string" || typeof b.file !== "string" || !b.file || b.file.split(/[\\/]/).includes("..") || isAbsolute(b.file)) return { status: 400, body: { error: "path and a file inside it are required" } };
-    const abs = join(resolve(b.path), b.file);
+    let abs: string;
+    try { abs = projectFile(b.path, b.file, true); }
+    catch { return { status: 403, body: { error: "Not a project file" } }; }
     if (op === "formatter") return { status: 200, body: formatterFor(b.path, abs) };
     if (typeof b.text !== "string") return { status: 400, body: { error: "text is required" } };
     return { status: 200, body: await formatText(b.path, abs, b.text) };
@@ -1982,7 +2044,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
   if (op === "search") {
     if (!root) return { status: 400, body: { error: "path is required" } };
     const flag = (k: string) => q.get(k) === "1";
-    return { status: 200, body: await searchFiles(root, q.get("q") ?? "", { regex: flag("regex"), caseSensitive: flag("case"), word: flag("word"), include: q.get("include") || undefined }) };
+    return { status: 200, body: await searchFiles(root, q.get("q") ?? "", { regex: flag("regex"), caseSensitive: flag("case"), word: flag("word"), include: q.get("include") || undefined }, signal) };
   }
   if (op === "files") {
     // the project's files with these extensions, imported or not (plugin languages in quick open, A16)
@@ -2020,6 +2082,10 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     const file = q.get("file");
     if (!root || !file) return { status: 400, body: { error: "path and file are required" } };
     if (file.split(/[\\/]/).includes("..")) return { status: 400, body: { error: "file must be inside the project" } };
+    if (!q.get("rev")) {
+      try { projectFile(root, file, true); }
+      catch { return { status: 403, body: { error: "Not a project file" } }; }
+    }
     return { status: 200, body: await fileProblems(resolve(root), file, q.get("rev") ?? undefined) };
   }
   if (op === "completions" || op === "completionDetail") {
@@ -2061,5 +2127,9 @@ export function parseCodeNavQuery(q: URLSearchParams): { root: string; file: str
   if (!root || !file) return { error: "path and file are required" };
   if (!Number.isInteger(line) || line < 1 || !Number.isInteger(col) || col < 0) return { error: "line (from 1) and col (from 0) are required" };
   if (file.split(/[\\/]/).includes("..")) return { error: "file must be inside the project" };
+  if (!q.get("rev")) {
+    try { projectFile(root, file, true); }
+    catch { return { error: "Not a project file" }; }
+  }
   return { root, file, line, col, rev: q.get("rev") ?? undefined };
 }

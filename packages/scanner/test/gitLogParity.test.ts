@@ -1,3 +1,4 @@
+import { waitFor, sessionFetch, indexFixture } from "./localSession.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -18,28 +19,15 @@ const procs: ChildProcess[] = [];
 type Name = "desktop" | "vite" | "desktopNoGit" | "viteNoGit";
 const urls: Record<Name, string> = { desktop: "", vite: "", desktopNoGit: "", viteNoGit: "" };
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
-  return new Promise((ok, fail) => {
-    let out = "";
-    const on = (d: Buffer) => {
-      out += d;
-      const m = re.exec(out.replace(ANSI, ""));
-      if (m) ok(m[1]!);
-    };
-    p.stdout!.on("data", on);
-    p.stderr!.on("data", on);
-    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
-  });
-}
 
 function start(extra: Record<string, string>, tag: string): [Promise<string>, Promise<string>] {
+  for (const name of ["desktop", "vite"]) indexFixture(join(tmp, `snap-${name}-${tag}`), fx.root, join(tmp, "unborn"));
   const env = { ...process.env, PERVIDERE_FAKE_HOST: "1", PERVIDERE_FAKE_HOST_FILE: fx.worldFile, ...extra };
-  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, `snap-desktop-${tag}`)], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, `snap-desktop-${tag}`)], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5600 + Math.floor(Math.random() * 300);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, `snap-vite-${tag}`, "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, `snap-vite-${tag}`) }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  return [waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 30000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000)];
+  return [waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 30000, fx.root), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 40000, fx.root)];
 }
 
 /*
@@ -57,7 +45,7 @@ beforeAll(async () => {
   const P0 = `path=${encodeURIComponent(fx.root)}`;
   await Promise.all(
     (Object.keys(urls) as Name[]).map(async (name) => {
-      for (const path of [`/api/git/refs?${P0}`, `/api/git/log?${P0}&limit=1`, `/api/git/switch-check?${P0}&branch=main`]) await fetch(`${urls[name].replace(/\/$/, "")}${path}`).then((r) => r.arrayBuffer());
+      for (const path of [`/api/git/refs?${P0}`, `/api/git/log?${P0}&limit=1`, `/api/git/switch-check?${P0}&branch=main`]) await sessionFetch(`${urls[name].replace(/\/$/, "")}${path}`).then((r) => r.arrayBuffer());
     }),
   );
 }, 120_000);
@@ -76,7 +64,7 @@ type Res = { status: number; body: Record<string, unknown>; cache: string | null
 async function both(path: string, init?: RequestInit, pair: [Name, Name] = ["desktop", "vite"]): Promise<[Res, Res]> {
   const out: Res[] = [];
   for (const name of pair) {
-    const res = await fetch(`${urls[name].replace(/\/$/, "")}${path}`, init);
+    const res = await sessionFetch(`${urls[name].replace(/\/$/, "")}${path}`, init);
     out.push({ status: res.status, cache: res.headers.get("cache-control"), body: (await res.json().catch(() => ({}))) as Record<string, unknown> });
   }
   return out as [Res, Res];
@@ -162,7 +150,7 @@ describe("both servers answer the Git panel's routes alike", () => {
         [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root, name: "x".repeat(5000) })), 413],
         [`/api/git/${sub}`, json("not json"), 400],
         // the fixture isn't one of the servers' read projects: refused before git runs
-        [`/api/git/${sub}`, json(JSON.stringify({ path: fx.root, name: "try/x", branch: "feat/login", sha: S.D })), 400],
+        [`/api/git/${sub}`, json(JSON.stringify({ path: tmp, name: "try/x", branch: "feat/login", sha: S.D })), 403],
       );
     }
     for (const [path, init, status] of cases) {
@@ -193,7 +181,7 @@ describe("both servers answer the Git panel's routes alike", () => {
       [json(JSON.stringify({ ...ok, remote: "a..b" })), 400],
       [json(JSON.stringify({ ...ok, remote: "a/b" })), 400],
       // the fixture isn't one of the servers' read projects: refused before git runs
-      [json(JSON.stringify(ok)), 400],
+      [json(JSON.stringify({ ...ok, path: tmp })), 403],
     ];
     for (const [init, status] of cases) {
       const [d, v] = await both("/api/git/provider", init);
@@ -201,8 +189,8 @@ describe("both servers answer the Git panel's routes alike", () => {
       if (status !== 413) expect([init?.body, d.body]).toEqual([init?.body, v.body]);
       expect([d.cache, v.cache]).toEqual(["no-store", "no-store"]);
     }
-    const [d] = await both("/api/git/provider", json(JSON.stringify(ok)));
-    expect(String(d.body.error)).toContain("Not a project the app has read");
+    const [d] = await both("/api/git/provider", json(JSON.stringify({ ...ok, path: tmp })));
+    expect(String(d.body.error)).toContain("Open this folder");
   }, TEST_MS);
   test("review #3 no commit yet (a fresh git init): /status lists every file as new, alike on both servers", async () => {
     const fresh = join(tmp, "unborn");

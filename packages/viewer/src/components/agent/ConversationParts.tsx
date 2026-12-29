@@ -2,7 +2,8 @@ import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx
 import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { aiName, type AgentItem, folderHolder, type QueuedMessage, threadHooks, useAgent } from "../../lib/agent.ts";
-import { queuedToWorktree } from "../../lib/chatWorktree.ts";
+import { queuedToWorktree, useTrustWaits } from "../../lib/chatWorktree.ts";
+import { reviewTrust } from "../../lib/formatter.ts";
 import { useThreads } from "../../lib/threads.ts";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { ensureRequestInfo, openChatRequest, useRequestInfo } from "../../lib/chatRemote.ts";
@@ -327,6 +328,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
   const running = useAgent((s) => s.running);
   const key = threadHooks.key();
   const other = !running && key ? folderHolder(key) : undefined;
+  const untrusted = useTrustWaits((s) => (key?.thread === "main" ? s[key.root]?.id : undefined));
   const byWhom = other && (useThreads.getState().byProject[other.root]?.list.find((t) => t.id === other.thread)?.title ?? "Main");
   return (
     <Flex direction="column" gap="3" mt="6" role="list" aria-label="Queued messages">
@@ -361,9 +363,9 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
             )}
           </Box>
           <Flex align="center" gap="0.5" color="fg.subtle" fontSize={textPx(13)}>
-            {other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${aiName()} finishes`}
-            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={() => void (other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
-              {other ? "Do it in a new worktree" : "Send now"}
+            {untrusted ? "Waits until you trust this worktree" : other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${aiName()} finishes`}
+            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={() => void (untrusted ? reviewTrust() : other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
+              {untrusted ? "Review trust" : other ? "Do it in a new worktree" : "Send now"}
             </Button>
             <ActionIconButton label="Remove from the queue" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => void unqueue(q.id)} />
           </Flex>

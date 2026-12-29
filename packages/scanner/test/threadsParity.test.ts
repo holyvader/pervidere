@@ -1,3 +1,4 @@
+import { waitFor, sessionFetch, indexFixture } from "./localSession.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -14,20 +15,6 @@ const project = join(tmp, "proj");
 const procs: ChildProcess[] = [];
 const urls: Record<"desktop" | "vite", string> = { desktop: "", vite: "" };
 
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function waitFor(p: ChildProcess, re: RegExp, ms: number): Promise<string> {
-  return new Promise((ok, fail) => {
-    let out = "";
-    const on = (d: Buffer) => {
-      out += d;
-      const m = re.exec(out.replace(ANSI, ""));
-      if (m) ok(m[1]!);
-    };
-    p.stdout!.on("data", on);
-    p.stderr!.on("data", on);
-    setTimeout(() => fail(new Error(`server didn't start: ${out.slice(-500)}`)), ms);
-  });
-}
 
 beforeAll(async () => {
   mkdirSync(project);
@@ -36,12 +23,13 @@ beforeAll(async () => {
   writeFileSync(join(project, "a.txt"), "a\n");
   git("add", "-A");
   git("commit", "-qm", "init");
+  for (const name of ["desktop", "vite"]) indexFixture(join(tmp, `snap-${name}`), project);
   const env = { ...process.env, PERVIDERE_THREADS_DIR: join(tmp, "threads") };
-  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const desktop = spawn("bun", [join(repoRoot, "packages/server/src/server.ts"), "--port", "0", "--snapshots", join(tmp, "snap-desktop")], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const port = 5400 + Math.floor(Math.random() * 90);
-  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite", "index.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const vite = spawn("bunx", ["vite", "--port", String(port), "--strictPort"], { cwd: join(repoRoot, "packages/viewer"), env: { ...env, PERVIDERE_SNAPSHOTS: join(tmp, "snap-vite") }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   procs.push(desktop, vite);
-  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000)]);
+  [urls.desktop, urls.vite] = await Promise.all([waitFor(desktop, /PERVIDERE_SERVER_URL=(\S+)/, 20000, project), waitFor(vite, /Local:\s+(http:\/\/\S+?)\/?\s/, 30000, project)]);
 }, 40000);
 afterAll(() => {
   for (const p of procs) {
@@ -57,7 +45,7 @@ afterAll(() => {
 const both = async (path: string, init?: RequestInit) => {
   const out: Record<string, { status: number; body: Record<string, unknown> }> = {};
   for (const [name, base] of Object.entries(urls)) {
-    const res = await fetch(`${base.replace(/\/$/, "")}${path}`, init);
+    const res = await sessionFetch(`${base.replace(/\/$/, "")}${path}`, init);
     out[name] = { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
   }
   return out as Record<"desktop" | "vite", { status: number; body: Record<string, unknown> }>;
@@ -98,10 +86,10 @@ describe("both servers answer /api/threads alike (F2.1.h)", () => {
     expect((list.desktop.body.threads as unknown[]).length).toBe(1);
   }, 20000);
 
-  test("F1.12 the fork routes answer alike: unknown project 400, lists, bad bodies, finish 404, the cap 413, a cross-site Origin 403", async () => {
+  test("F1.12 the fork routes answer alike: unknown project 403, lists, bad bodies, finish 404, the cap 413, a cross-site Origin 403", async () => {
     const q = `?path=${encodeURIComponent(project)}`;
     const cases: [string, RequestInit | undefined, number][] = [
-      ["/api/threads/fork", json({ path: project, group: "build", lanes: [{ lane: "dev-a" }] }), 400],
+      ["/api/threads/fork", json({ path: tmp, group: "build", lanes: [{ lane: "dev-a" }] }), 403],
       ["/api/threads/fork", json({ path: project, group: "build", lanes: [{ lane: "../x" }] }), 400],
       ["/api/threads/fork", json({ path: project, group: "build", lanes: [] }, "text/plain"), 415],
       [`/api/threads/forks${q}`, undefined, 200],

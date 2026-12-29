@@ -16,7 +16,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.
 - New: Ask for a worktree in the chat (#234)
   Say "do this in a new worktree" and the app makes it, opens it and goes on there. Claude, Codex and Gemini can all do it.
+  The worktree opens in Restricted mode. The task waits in the chat and starts when you trust the folder.
   The Projects list marks these worktrees, and the tooltip names the chat.
+- Fixed: A project closed right after you came back to it stays closed (#234)
+
+## 0.8.98
+- New: New projects open in Restricted mode. Review the project before running its tools or assistants.
+  Git addresses, project files, imports and saved preview logins have tighter checks.
+  Desktop updates require a verified publisher. Agent activity logs omit message content.
 
 ## 0.8.97
 - Better: Long paths in the assistant's chat fit on their line (#233)

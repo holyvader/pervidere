@@ -55,7 +55,8 @@ export class Broken extends Error {
 /** The file's text; none when there's no file. */
 export function textOf(file: string): string | undefined {
   try {
-    if (!statSync(file).isFile()) throw new Broken("It isn't a file");
+    const info = statSync(file);
+    if (!info.isFile() || info.size > 2 * 1024 * 1024) throw new Broken("Expected a file of at most 2 MiB");
     return readFileSync(file, "utf8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;

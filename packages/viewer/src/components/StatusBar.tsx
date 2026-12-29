@@ -18,6 +18,7 @@ import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { IntroStatusItem } from "./intro/IntroCard.tsx";
+import { WorkspaceTrust } from "./WorkspaceTrust.tsx";
 import { ServerDownStatusItem } from "./ServerDown.tsx";
 import { countNodes } from "../graph/packages.ts";
 import { ScanStatus } from "./ScanStatus.tsx";
@@ -78,6 +79,7 @@ export function StatusBar() {
       <FlowsStatusItem />
       <PreviewOutStatusItem />
       <CoverageStatusItem />
+      <WorkspaceTrust />
       <ServerDownStatusItem />
       <ProblemsChip />
       <WarningsChip />

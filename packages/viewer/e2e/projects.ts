@@ -14,6 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, waitFor } from "../../scanner/test/localSession.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5251);
@@ -71,17 +72,11 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
+await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, web);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 900 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -281,6 +276,10 @@ try {
     await box.fill(text);
     await page.keyboard.press("Enter");
   };
+  const trust = async () => {
+    await waits.getByRole("button", { name: "Review trust" }).click();
+    await page.getByRole("dialog", { name: /^Project trust/ }).getByRole("button", { name: "Trust for this session" }).click();
+  };
   const agent = <T,>(read: string) => page.evaluate((r) => new Function("a", `return ${r}`)((window as any).__pvAgent.getState()), read) as Promise<T>;
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
   await page.getByRole("button", { name: "New thread" }).waitFor({ timeout: 10000 });
@@ -303,11 +302,16 @@ try {
   const said = await agent<string>("JSON.stringify(a.items)");
   check(said.includes(web) && !said.includes("/threads/") && gitIn(web)("worktree", "list").trim().split("\n").length === 3, "IDE-64 it works in the same folder: no worktree was made");
 
-  await say("[[worktree fix/header Tidy the header [[where]]]]");
+  await say("[[worktree fix/header Tidy the header]]");
   await until(async () => ((await root()) ?? "").startsWith(worktrees), 30000);
   const chatTree = (await root()) ?? "";
   check(chatTree.startsWith(worktrees) && gitIn(chatTree)("branch", "--show-current").trim() === "fix/header", `IDE-65 asked in the chat, the app made the worktree and opened it (${chatTree})`);
-  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the header") && !(await agent<boolean>("a.running")), 15000), "IDE-65 the chat goes on there with the task");
+  check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 its task waits: the worktree opens in Restricted mode");
+  await shot("restricted-worktree");
+  const um = await menuText(waits.getByRole("listitem"));
+  check(um.includes("Review trust") && !um.includes("Send now"), `the waiting task's menu (${um})`);
+  await trust();
+  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-options") && (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the header") && !(await agent<boolean>("a.running")), 15000), "IDE-65 IDE-66 trusted, the chat goes on there with the task");
   check((await agent<string>("JSON.stringify(a.items)")).includes("From the chat “Header work” in web-app"), "IDE-65 …and says where it came from");
   await until(async () => (await row(chatTree).locator(".pv-proj__chat").count()) === 1, 10000);
   check((await row(chatTree).locator(".pv-proj__chat").count()) === 1 && (await row(chatTree).getAttribute("data-origin")) === "claude" && (await panel.locator(".pv-proj__chat").count()) === 1, "IDE-65 only its row is marked");
@@ -329,6 +333,7 @@ try {
   await waits.getByRole("button", { name: "Do it in a new worktree" }).click({ timeout: 5000 });
   await until(async () => ((await root()) ?? "").includes("tidy-the-footer"), 30000);
   const own = (await root()) ?? "";
+  await trust();
   check(own.includes("tidy-the-footer") && (await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the footer"), 10000)), `IDE-64 a waiting message goes to a worktree of its own (${own})`);
   await until(async () => !(await agent<boolean>("a.running")), 10000);
   for (const dir of [own, chatTree]) {

@@ -295,7 +295,7 @@ export function AttachButton({ disabled }: { disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <ActionIconButton label="Attach images or files (or drop / paste them)" icon={<IconAttachment />} {...BOX_BUTTON} variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
+      <ActionIconButton label="Attach images or files (or drop / paste them)" title="Shared with the assistant on send. Copies in the app’s agent-attachments folder are cleaned up after 30 days." icon={<IconAttachment />} {...BOX_BUTTON} variant="ghost" color="fg.subtle" disabled={disabled} onClick={() => input.current?.click()} />
       <input
         ref={input}
         type="file"

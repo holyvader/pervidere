@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.117
+- New: Pick the code font from a list
+  Settings › Editor › Code font lists the fonts installed on this computer, the fixed-width ones first. Right-click the row to go back to the app's font.
+
 ## 0.8.116
 - Better: Requests of a generated API client show their real address in the Call tree and Endpoints
   A client made by openapi-generator (and ones shaped like it) no longer ends in GET '{input}': each method shows its method and path, with the base address its client is made with.

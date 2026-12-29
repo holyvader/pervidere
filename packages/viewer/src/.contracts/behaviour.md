@@ -163,3 +163,5 @@ IDE-82 a file that declares no component but renders one, as an app's entry file
   tags: files
 IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
   tags: scripts
+IDE-84 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
+  tags: editor

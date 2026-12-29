@@ -32,10 +32,11 @@ import { BEFORE_START, type BeforeStart, checkPackages, setIgnored, setPackagesS
 import { labelOf } from "../../lib/projectLabels.ts";
 import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { LayoutMode } from "../../graph/squareLayout.ts";
 import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
-import { type AutoSave, cleanFont, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
+import { type AutoSave, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
+import { ASK_FOR_ALL, codeFontOptions, readCodeFonts, useCodeFonts } from "../../lib/codeFonts.ts";
 import { readSetting, usePersistentState } from "../../lib/settings.ts";
 import { type Keymap, KEYMAPS, useKeymap } from "../../lib/keymap.ts";
 import { hiddenHere } from "../../graph/packages.ts";
@@ -126,11 +127,11 @@ function NumberSetting({ label, value, min, max, step = 1, onChange }: { label: 
   );
 }
 
-/** The code's font: a family installed on this computer, taken on blur or Enter (empty: the app's). */
+/** The code's font, picked from the ones on this computer (lib/codeFonts.ts). */
 function FontSetting({ value }: { value: string }) {
-  const [draft, setDraft] = useState(value);
-  const commit = () => (setDraft(cleanFont(draft).trim()), setEditorPrefs({ fontFamily: cleanFont(draft).trim() }));
-  return <Input size="xs" width="210px" fontFamily="mono" placeholder="The app's (JetBrains Mono…)" aria-label="Code font" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+  const fonts = useCodeFonts((s) => s.fonts);
+  useEffect(() => void readCodeFonts(), []);
+  return <Select size="xs" width="210px" label="Code font" menu value={value} options={codeFontOptions(value, fonts)} onValueChange={(v) => (v === ASK_FOR_ALL ? void readCodeFonts(true) : setEditorPrefs({ fontFamily: v }))} />;
 }
 
 /** A branch name, taken on blur or Enter (empty: the default branch). */
@@ -763,9 +764,10 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "code-font",
       section: "Editor",
       label: "Code font",
-      hint: "The name of a font installed on this computer, such as Fira Code",
+      hint: "The fonts installed on this computer, the fixed-width ones first",
       keywords: "font family code typeface monospace ligatures jetbrains mono fira cascadia menlo",
       control: <FontSetting value={code.fontFamily} />,
+      menu: () => updatesSettingEntries("Code font", { reset: code.fontFamily ? () => setEditorPrefs({ fontFamily: "" }) : undefined }, "Editor"),
     },
     {
       id: "code-tab-size",

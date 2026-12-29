@@ -371,6 +371,28 @@ await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
 await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
 await expectMenu("settings: Target branch row", page.locator('[data-setting="what-changed-target"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
+
+// Settings › Editor › Code font: the fonts of this computer; the one picked is the code's, the menu goes back to the app's
+await page.keyboard.press("Escape");
+await page.context().grantPermissions(["local-fonts"]);
+await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Editor"));
+{
+  const font = page.getByRole("combobox", { name: "Code font", exact: true });
+  const codeFont = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--pv-code-font"));
+  const mono = font.locator('optgroup[label="Code fonts"] option');
+  await mono.first().waitFor({ state: "attached", timeout: 10000 }).catch(() => fail("IDE-84 the code font's list has this computer's fixed-width fonts"));
+  const name = (await mono.first().textContent())!;
+  await font.selectOption(name);
+  check((await codeFont()).startsWith(`"${name}"`), `IDE-84 the font picked is the code's (${name}, ${await mono.count()} code fonts, ${await font.locator('optgroup[label="Other fonts"] option').count()} others)`);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await expectMenu("settings: Code font row", page.locator('[data-setting="code-font"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
+  await font.focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Reset to default" }).click();
+  check((await codeFont()) === "", "Code font: ⇧F10 opens its menu, Reset gives the app's font again");
+}
+await page.keyboard.press("Escape");
+await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Updates"));
 {
   const sh = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: new URL("../../..", import.meta.url).pathname }).stdout.toString().trim();
   const branch = sh("rev-parse", "--abbrev-ref", "HEAD");

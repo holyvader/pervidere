@@ -128,3 +128,6 @@ tickets: #247
 
 ## IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
 Bart (2026-12-29): the app asked "Install 17 packages before dev starts?" although dev would have run. Show the suggestion when we know the script failed because of that, otherwise none. The status bar and the Welcome tab still say what is outdated
+
+## IDE-84 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
+Bart (2026-12-29) asked for a select with the available fonts; before, the name had to be typed, and a wrong one changed nothing without a word. Fonts of other widths are listed too, after the code ones, since the typed name allowed them

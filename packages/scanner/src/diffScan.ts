@@ -68,8 +68,8 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
 
   const { base: _b, head: _h, request: _r, requestInfo, worktree: _w, against: _a, treesDir: _t, onStructure, ...scanOpts } = opts;
   // progress counts follow the head's scan (the one the UI waits on)
-  const base = await scanStructure(at(baseTree), { ...scanOpts, types: false, onCount: undefined });
-  const head = await scanStructure(at(headTree), { ...scanOpts, types: false });
+  const base = await scanStructure(at(baseTree), { ...scanOpts, analysisRoot: baseTree, types: false, onCount: undefined });
+  const head = await scanStructure(at(headTree), { ...scanOpts, analysisRoot: opts.worktree ? opts.analysisRoot : headTree, types: false });
 
   // changed files under the scanned folder, relative to it
   const prefix = sub ? `${sub}/` : "";

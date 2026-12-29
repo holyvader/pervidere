@@ -1,3 +1,4 @@
+import { under } from "./projectAccess.ts";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
@@ -385,7 +386,7 @@ export function agentFromText(text: string, fallbackName: string, source: AgentD
 }
 
 /** The agents and skills an assistant has in a project: built-ins (unless a file agent has the name), the project's, the user's. */
-export function readLibrary(project: string, home: string = homedir(), engine: AgentEngine = "claude"): AgentLibrary {
+export function readLibrary(project: string, home: string = homedir(), engine: AgentEngine = "claude", allDefinitions = false): AgentLibrary {
   const root = real(project) ?? project;
   let truncated = false;
   const agents: AgentDef[] = [];
@@ -398,6 +399,7 @@ export function readLibrary(project: string, home: string = homedir(), engine: A
     if (names.length > LIST_MAX) truncated = true;
     for (const n of names.slice(0, LIST_MAX)) {
       const file = join(dir, n);
+      if (source === "project" && !under(root, real(file) ?? file)) continue;
       const r = readSmall(file);
       if (r.big) truncated = true;
       if (r.text === undefined) continue;
@@ -413,6 +415,7 @@ export function readLibrary(project: string, home: string = homedir(), engine: A
     if (names.length > LIST_MAX) truncated = true;
     for (const n of names.slice(0, LIST_MAX)) {
       const file = join(dir, n, "SKILL.md");
+      if (source === "project" && !under(root, real(file) ?? file)) continue;
       const r = readSmall(file);
       if (r.big) truncated = true;
       if (r.text === undefined) continue;
@@ -420,7 +423,7 @@ export function readLibrary(project: string, home: string = homedir(), engine: A
       const name = fm.data.name || n;
       // the same skill in two folders the assistant reads: the one it uses
       if (engine !== "claude") {
-        if (taken.has(`n:${name}`) || taken.has(`i:${n}`)) continue;
+        if (!allDefinitions && (taken.has(`n:${name}`) || taken.has(`i:${n}`))) continue;
         taken.add(`n:${name}`).add(`i:${n}`);
       }
       skills.push({ name, ...titled(skillTitle(r.text), name), description: fm.data.description ?? "", source, file, body: fm.body.trim(), id: n, ...place(file), ...(ENTRY_NAME.test(name) ? {} : { invalid: invalidName(engine) }) });
@@ -451,6 +454,22 @@ export function builtinFor(project: string, name: string, home?: string): AgentD
   const b = BUILTIN_AGENTS.find((a) => a.name === name);
   if (!b) return undefined;
   return readLibrary(project, home).agents.some((a) => a.name === name && a.source !== "builtin") ? undefined : b;
+}
+
+/** Bare names cannot disambiguate definitions from different sources. */
+export function ambiguousEntry(engine: AgentEngine, dir: string, agent: string | undefined, names: string[], home?: string) {
+  if (!agent && !names.length) return;
+  const lib = readLibrary(dir, home, engine, true);
+  if (agent) {
+    const definitions = lib.agents.filter(a => a.name === agent && a.source !== "builtin");
+    if (definitions.length > 1 || (definitions.length && builtinsOf(engine).some(a => a.name === agent))) return agent;
+  }
+  const linked = lib.agents.find(a => a.name === agent)?.skills ?? [];
+  for (const raw of [...names, ...linked]) {
+    const name = raw.replace(/^[$/]/, "");
+    const definitions = lib.skills.filter(s => (s.name === name || s.id === name) && s.source !== "builtin");
+    if (definitions.length > 1 || (definitions.length && BUILTIN_SKILLS.some(s => s.name === name))) return name;
+  }
 }
 
 /** An agent as a turn of Codex or Gemini takes it on (the app hands it over: neither starts as one of its agents by itself). */

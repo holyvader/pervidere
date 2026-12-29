@@ -182,6 +182,32 @@ const ENV = /^[A-Za-z_]\w{0,100}$/;
 const oneLine = (v: unknown, max = 4000): v is string => typeof v === "string" && v.length <= max && !/[\r\n\0]/.test(v);
 export const newName = (v: unknown): v is string => typeof v === "string" && NAME.test(v);
 
+const sensitive = /(?:auth(?:orization)?|cookie|secret|token|password|passwd|api[-_]?key|private[-_]?key|^key$)/i;
+
+/** Existing literal values may stay in place, never copy them to a new file or destination. */
+export function credentialProblem(d: McpDef, old?: McpDef) {
+  const hint = "Use an environment variable such as $TOKEN instead of a credential in the file.";
+  if (d.url) {
+    try {
+      const url = new URL(d.url);
+      if (url.username || url.password) return hint;
+      for (const [k,v] of url.searchParams) if (sensitive.test(k) && !SAFE.test(v)) return hint;
+    } catch { if (!has(d.url)) return "Check the server address"; }
+  }
+  for (const field of ["env","headers"] as const) {
+    for (const [key,v] of Object.entries(d[field] ?? {})) {
+      if (!v || SAFE.test(v) || v === MCP_KEPT) continue;
+      if (old && old[field]?.[key] === v && old.url === d.url && old.command === d.command && equal(old.args,d.args)) continue;
+      if (sensitive.test(key) || /^(Bearer|Basic|Token)\s/i.test(v)) return hint;
+    }
+  }
+  const args = d.args ?? [];
+  for (let i=0; i<args.length; i++) {
+    const [arg, value] = args[i]!.split("=",2);
+    if (arg?.startsWith("-") && sensitive.test(arg) && !SAFE.test(value ?? args[i+1] ?? "")) return hint;
+  }
+}
+
 /** Checks what the screen sent. A string: what's wrong with it. */
 export function parseDef(v: unknown): McpDef | string {
   if (!isRecord(v)) return "The server is missing";

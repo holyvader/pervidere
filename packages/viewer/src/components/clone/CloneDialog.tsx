@@ -3,7 +3,7 @@ import { IconChevronRight, IconDownload, IconFolder, IconLock, IconParentDir, Ic
 import type { CloneRepo } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type FsListing, listDir } from "../../lib/api.ts";
-import { cancelClone, closeCloneDialog, cloneSource, cloneUrlOf, loadCloneRepos, repoKey, selectRepo, setPastedUrl, startCloneNow, updatedLabel, useClone, visibleRepos } from "../../lib/cloneRepo.ts";
+import { cancelClone, privateCloneAddress, closeCloneDialog, cloneSource, cloneUrlOf, loadCloneRepos, repoKey, selectRepo, setPastedUrl, startCloneNow, updatedLabel, useClone, visibleRepos } from "../../lib/cloneRepo.ts";
 import { openRequestPage } from "../../lib/openPage.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { cloneAreaMenuEntries, hostMenuEntries, repoMenuEntries } from "./cloneMenus.tsx";
@@ -53,7 +53,7 @@ function CloneDialogBody() {
   const [problem, setProblem] = useState<{ key: string; error?: string }>();
   const checkKey = `${source === "url" ? url.trim() : ""}\n${parent.trim()}\n${folderName.trim()}`;
   useEffect(() => {
-    if (!parent.trim() || !folderName.trim()) return;
+    if (!parent.trim() || !folderName.trim() || (source === "url" && privateCloneAddress(url))) return;
     const t = setTimeout(() => {
       const q = new URLSearchParams({ parentDir: parent.trim(), folderName: folderName.trim(), ...(source === "url" && url.trim() ? { url: url.trim() } : {}) });
       fetch(`/api/clone/check?${q}`)
@@ -63,7 +63,7 @@ function CloneDialogBody() {
     }, 250);
     return () => clearTimeout(t);
   }, [checkKey, parent, folderName, source, url]);
-  const shownProblem = problem?.key === checkKey ? problem.error : undefined;
+  const shownProblem = source === "url" && privateCloneAddress(url) ? "Remove credentials, query and fragment. Use SSH or your Git credential manager." : problem?.key === checkKey ? problem.error : undefined;
   const canClone = !!target && !!dest && !shownProblem && !running;
 
   // ↑ ↓ from the search box or a row move the selection; Enter clones it
@@ -266,6 +266,7 @@ function CloneDialogBody() {
               Repository URL
             </Text>
             <Input ref={urlRef} size="sm" fontFamily="mono" value={url} onChange={(e) => setPastedUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && canClone && void startCloneNow()} placeholder="https://github.com/owner/repo.git  or  git@gitlab.example.com:group/repo.git" aria-label="Repository URL" data-clone-url="" />
+            {/^(http|git):\/\//i.test(url.trim()) && <div role="alert">This connection is unencrypted. Prefer HTTPS or SSH.</div>}
           </Box>
         )}
 

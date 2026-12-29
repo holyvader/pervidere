@@ -9,6 +9,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, waitFor } from "../../scanner/test/localSession.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5401);
@@ -36,9 +37,6 @@ const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(
   detached: true,
   stdio: ["ignore", "pipe", "pipe"],
 });
-let serverLog = "";
-server.stdout!.on("data", (d) => (serverLog += d));
-server.stderr!.on("data", (d) => (serverLog += d));
 const stopServer = () => {
   if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, project ${proj})`);
   try {
@@ -49,18 +47,12 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+// signs in to this run's own server and approves the fixture copy, as Trust for this session does
+await waitFor(server, /(http:\/\/localhost:\d+)\//, 30_000, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */

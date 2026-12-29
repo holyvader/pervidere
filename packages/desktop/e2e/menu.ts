@@ -1,3 +1,4 @@
+import { fixtureLogin, ready, waitFor } from "../../scanner/test/localSession.ts";
 /**
  * The desktop app's menu bar end to end (spec F0–F6, owner feedback OF1 / OF2), headless on Linux:
  * the real Electron shell (main.cjs from source) on the real sidecar from source with the production
@@ -85,20 +86,8 @@ if (!vdist) {
 // ── the sidecar from source ─────────────────────────────────────────────────────────────────────
 const server = spawn("bun", [join(repo, "packages/server/src/server.ts"), "--port", "0", "--snapshots", snapshots, "--static", vdist], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1" }, stdio: ["pipe", "pipe", "pipe"] });
 children.push(server);
-let serverLog = "";
-const sidecar = await new Promise<string>((ok, no) => {
-  const t = setTimeout(() => no(new Error(`the server didn't start:\n${serverLog}`)), 30000);
-  server.stdout!.on("data", (d) => {
-    serverLog += d;
-    const m = /PERVIDERE_SERVER_URL=(\S+)/.exec(serverLog);
-    if (m) {
-      clearTimeout(t);
-      ok(m[1]!);
-    }
-  });
-  server.stderr!.on("data", (d) => (serverLog += d));
-});
-
+const sidecar = await waitFor(server, /PERVIDERE_SERVER_URL=(\S+)/, 30000, appDir);
+await ready(sidecar, repoDir);
 // ── Electron ────────────────────────────────────────────────────────────────────────────────────
 async function launch(sidecarUrl: string) {
   const app = await _electron.launch({
@@ -108,6 +97,10 @@ async function launch(sidecarUrl: string) {
     timeout: 30000,
   });
   apps.push(app);
+  if (sidecarUrl === sidecar) {
+    await app.context().setHTTPCredentials(fixtureLogin(sidecar));
+    await (await app.firstWindow()).goto(sidecar);
+  }
   return app;
 }
 

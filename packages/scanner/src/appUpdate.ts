@@ -7,13 +7,13 @@ import type { AppRelease, AppUpdateState } from "@pervidere/schema";
 
 /*
  * The desktop app updating itself (Settings › Updates). Electron's own updater needs an app signed
- * with a paid Apple certificate; Pervidere is signed ad hoc, so this does it by hand:
+ * with a paid Apple certificate. The custom installer pins the running app’s publisher:
  *   check     GitHub's public release list: the newest `desktop-v<version>` with an archive for this CPU
  *   download  the .zip, its size and SHA-256 checked against what GitHub lists for it
  *   verify    unpacked: the bundle id, the version and the signature's integrity
  *   install   handed to the shell (`onInstall`), which quits, swaps the bundles and opens the new one
  *             (packages/desktop/update.cjs); a swap that failed is read back from last.json next launch
- * What's trusted is GitHub over TLS: the checksum catches a broken download, not a compromised account.
+ * The checksum checks the transfer. Publisher trust comes from the installed app.
  */
 
 export const REPO = "holyvader/pervidere";
@@ -97,6 +97,19 @@ export function blockedReason(app: string): string | undefined {
 type Run = (cmd: string, args: string[]) => Promise<string>;
 const execRun: Run = (cmd, args) =>
   new Promise((ok, no) => execFile(cmd, args, { timeout: 180_000, maxBuffer: 1_000_000 }, (e, out, err) => (e ? no(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
+
+/** Never derive the expected publisher from the download, feed or environment. */
+export async function verifyPublisher(installed: string, staged: string, run: Run = execRun) {
+  const team = await run("/usr/bin/plutil", ["-extract", "PervidereTeam", "raw", "-o", "-", join(installed, "Contents/Info.plist")]);
+  if (!/^[A-Z0-9]{10}$/.test(team)) throw new Error("No verified Developer ID. Install a signed build manually.");
+  const signer = `anchor apple generic and certificate leaf[subject.OU] = "${team}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`;
+  const verify = (path: string, req: string) => run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R=" + req, path]);
+  const appRule = `identifier "${BUNDLE_ID}" and ${signer}`;
+  await verify(installed, appRule);
+  await verify(staged, appRule);
+  await verify(join(staged, "Contents/Resources/pervidere-server"), signer);
+  await run("/usr/sbin/spctl", ["--assess", "--type", "execute", staged]);
+}
 
 export interface UpdaterOptions {
   /** The running bundle (…/Pervidere.app). */
@@ -238,7 +251,7 @@ export class AppUpdater {
       const read = (key: string) => this.o.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist]);
       if ((await read("CFBundleIdentifier")) !== BUNDLE_ID) throw new Error("the archive holds another app.");
       if ((await read("CFBundleShortVersionString")) !== f.version) throw new Error("the archive holds another version.");
-      await this.o.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
+      await verifyPublisher(this.o.app, app, this.o.run);
       this.set({ phase: "ready" });
       this.o.onLog(`update: ${f.version} downloaded and checked`);
     } catch (e) {

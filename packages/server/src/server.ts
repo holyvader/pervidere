@@ -7,6 +7,10 @@
  *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>] [--app <bundle> --app-version <v>]
  * Prints `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
+import { requestBudget } from "@pervidere/scanner/api-guard";
+import { localLogin, sessionMatches, WorkspacePolicy } from "@pervidere/scanner/security";
+import { createHash, randomBytes } from "node:crypto";
+import { PLUGIN_BOOT } from "@pervidere/schema/plugins";
 import { contractsBodyMax, contractsGate, contractsRequest } from "@pervidere/scanner/contracts-routes";
 import { THREADS_BODY_MAX, threadsRequest } from "@pervidere/scanner/threads-finish";
 import { MCP_BODY_MAX, mcpRequest } from "@pervidere/scanner/mcp-routes";
@@ -27,7 +31,7 @@ import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-wri
 import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "@pervidere/scanner/agent";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "@pervidere/scanner/held-turns";
 import { sweepForks } from "@pervidere/scanner/forks";
-import { historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "@pervidere/scanner/threads";
+import { resolveThread, historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "@pervidere/scanner/threads";
 import { refreshSnapshot } from "@pervidere/scanner/refresh";
 import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
@@ -35,12 +39,12 @@ import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
 import { freePort, portListeners } from "@pervidere/scanner/ports";
 import { PreviewLogins, previewLoginsApi } from "@pervidere/scanner/preview-logins";
 import { handOver, importSecrets, KeychainOwner } from "@pervidere/scanner/keychain-handover";
-import { AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
+import { verifyPublisher, AppUpdater, appUpdateRequest, feedFrom } from "@pervidere/scanner/app-update";
 import { SCAN_VERSION } from "@pervidere/scanner/version";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "@pervidere/scanner/session-diff";
 import { projectChanges, revertFile, revertFiles, revertProject } from "@pervidere/scanner/revert";
 import { prepareBranchRun, removeBranchRun } from "@pervidere/scanner/branch-run";
-import { ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
+import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { BACKENDS_BODY_MAX, backendsRequest } from "@pervidere/scanner/backends";
@@ -94,18 +98,19 @@ if (logFile) {
   }
 }
 function log(msg: string) {
-  const line = `${new Date().toISOString()} ${msg}`;
+  const line = `${new Date().toISOString()} ${msg.replace(/[\r\n]/g, " ").slice(0, 2048)}`;
   console.error(line);
   if (logFile) {
     try {
-      appendFileSync(logFile, line + "\n");
+      if (existsSync(logFile) && statSync(logFile).size >= 4 * 1024 * 1024) renameSync(logFile, logFile + ".1");
+      appendFileSync(logFile, line + "\n", { mode: 0o600 });
     } catch {
       /* logging must never break the server */
     }
   }
 }
-process.on("uncaughtException", (e) => log(`uncaught: ${e.stack ?? e}`));
-process.on("unhandledRejection", (e) => log(`unhandled rejection: ${(e as Error)?.stack ?? e}`));
+process.on("uncaughtException", () => log("uncaught exception"));
+process.on("unhandledRejection", () => log("unhandled rejection"));
 
 const snapshotsDir = resolve(values.snapshots ?? join(homedir(), existsSync(join(homedir(), LEGACY_HOME_DIR)) ? LEGACY_HOME_DIR : ".pervidere", "snapshots"));
 mkdirSync(snapshotsDir, { recursive: true });
@@ -134,11 +139,16 @@ const pluginsCtx = pluginsContext(pluginsDir, dirname(snapshotsDir), process.env
 const previewLogins = new PreviewLogins(pluginsCtx.secrets.store, dirname(snapshotsDir));
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
+sweepAttachments(agentAttachmentsDir);
+const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir);
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
 void sweepThreads(threadsCtx).then((r) => (r.removed.length || r.lost.length) && log(`threads: swept ${r.removed.length}, lost ${r.lost.length}`)).catch((e) => log(`threads: sweep failed: ${(e as Error).message}`));
 
 /** A request's body as text, read with a cap (A23): null when it is larger. */
+const bodies = new WeakMap<Request, string>();
 async function readCapped(req: Request, max: number): Promise<string | null> {
+  const saved = bodies.get(req);
+  if (saved !== undefined) return Buffer.byteLength(saved) <= max ? saved : null;
   if (Number(req.headers.get("content-length") ?? 0) > max) return null;
   const reader = req.body?.getReader();
   if (!reader) return "";
@@ -189,7 +199,7 @@ const SOURCE_FILE = /\.(tsx?|jsx?|mjs|cjs|mts|cts)$/;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build", "out", "coverage", ".turbo", ".explorer"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
-const json = (body: unknown, status = 200) => Response.json(body, { status });
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /** A turn's events as the response (NDJSON). `start` is given where they go and returns what to call when the page went away (none: there is no turn). */
 function turnResponse(req: Request, start: (sink: TurnSink) => (() => void) | undefined): Response | undefined {
@@ -315,12 +325,30 @@ const updater =
 async function api(req: Request, url: URL): Promise<Response> {
   if (!isTrusted(req)) return json({ error: "Forbidden: the API only serves the local app" }, 403);
   const path = url.pathname;
+  let input: unknown;
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const budget = requestBudget(path, req.method, req.headers.get("content-type") ?? "");
+    if (typeof budget !== "number") return json(budget.body, budget.status);
+    const raw = await readCapped(req, budget);
+    if (raw === null) return json({ error: "Request body too large" }, 413);
+    bodies.set(req, raw);
+    if (raw) {
+      try { input = JSON.parse(raw); }
+      catch { return json({ error: "Invalid JSON body" }, 400); }
+    }
+  }
+  const parsedBody = async <T = any>(): Promise<T> => {
+    if (input === undefined) throw new SyntaxError("Missing JSON body");
+    return input as T;
+  };
+  const decision = policy.check(url, req.method, input);
+  if (decision) return json(decision.body, decision.status);
 
   if ((path === "/api/snapshots" || path === "/api/snapshots/") && req.method === "DELETE") {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let body: { files?: string[] };
     try {
-      body = await req.json();
+      body = await parsedBody();
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
@@ -346,14 +374,14 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let entries: Record<string, unknown>;
     try {
-      entries = ((await req.json()) as { entries?: Record<string, unknown> }).entries ?? {};
+      entries = ((await parsedBody()) as { entries?: Record<string, unknown> }).entries ?? {};
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
     // the viewer's own keys, string values only
     const kept = Object.fromEntries(Object.entries(entries).filter(([k, v]) => k.startsWith(SETTING_PREFIX) && typeof v === "string"));
     const text = JSON.stringify(kept);
-    if (text.length > STORAGE_MAX) return json({ error: "Too large" }, 413);
+    if (Buffer.byteLength(text) > STORAGE_MAX) return json({ error: "Too large" }, 413);
     writeFileSync(`${storageFile}.tmp`, text);
     renameSync(`${storageFile}.tmp`, storageFile);
     return json({ ok: true });
@@ -361,8 +389,8 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // the Code view's go to declaration / find usages (TypeScript's checker, scanner/src/codeNav.ts)
   if (path.startsWith("/api/code/")) {
-    const body = req.method === "POST" ? await req.json().catch(() => undefined) : undefined;
-    const r = await codeRequest(path.slice("/api/code/".length), url.searchParams, req.method, body);
+    const body = req.method === "POST" ? await parsedBody().catch(() => undefined) : undefined;
+    const r = await codeRequest(path.slice("/api/code/".length), url.searchParams, req.method, body, req.signal);
     if (r.raw) return new Response(new Uint8Array(r.raw.bytes), { status: 200, headers: r.raw.headers });
     return json(r.body, r.status);
   }
@@ -373,7 +401,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let url: URL;
     try {
-      url = new URL(((await req.json()) as { url?: string }).url ?? "");
+      url = new URL(((await parsedBody()) as { url?: string }).url ?? "");
     } catch {
       return json({ error: "Invalid URL" }, 400);
     }
@@ -443,7 +471,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/reveal") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const target = ((await req.json().catch(() => ({}))) as { path?: unknown }).path;
+    const target = ((await parsedBody().catch(() => ({}))) as { path?: unknown }).path;
     if (typeof target !== "string" || (!target.startsWith("/") && !/^[A-Za-z]:[\\/]/.test(target))) return json({ error: "An absolute path is needed" }, 400);
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
     if (/[\u0000-\u001f\u007f"]/.test(target)) return json({ error: "Invalid characters in the path" }, 400);
@@ -482,7 +510,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     // the Changes view's selected files: [{file, from?}], at most a few thousand
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
     if (typeof body.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     const many = revertList(body.files);
     if (body.files !== undefined && !many) return json({ error: "files must be a list of {file, from?}" }, 400);
@@ -506,7 +534,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/git/trees/remove") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { shas?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { shas?: unknown };
     if (!Array.isArray(body.shas) || !body.shas.every((x) => typeof x === "string")) return json({ error: "shas is required" }, 400);
     const removed = removeTrees(body.shas as string[], treesDir);
     if (removed.length) log(`trees removed: ${removed.map((x) => x.slice(0, 8)).join(", ")}`);
@@ -515,7 +543,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/git/run-branch" || path === "/api/git/run-branch/remove") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { path?: unknown; sha?: unknown; dir?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; sha?: unknown; dir?: unknown };
     try {
       if (path.endsWith("/remove")) {
         if (typeof body.dir !== "string" || !body.dir) return json({ error: "dir is required" }, 400);
@@ -524,6 +552,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
       if (typeof body.path !== "string" || !body.path || typeof body.sha !== "string") return json({ error: "path and sha are required" }, 400);
       const r = await prepareBranchRun(resolve(body.path), body.sha, branchRunsDir);
+      policy.branch(r.dir, body.path);
       log(`run branch: ${body.sha.slice(0, 12)} of ${body.path} in ${r.dir}`);
       return json(r);
     } catch (e) {
@@ -536,7 +565,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/git/fetch" || path === "/api/git/pull") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { path?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { path?: unknown };
     if (typeof body.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     log(`git ${path.endsWith("fetch") ? "fetch" : "pull"}: ${body.path}`);
     return json(path.endsWith("fetch") ? await gitFetch(resolve(body.path)) : await gitPull(resolve(body.path)));
@@ -654,7 +683,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let body: { port?: unknown; pids?: unknown };
     try {
-      body = await req.json();
+      body = await parsedBody();
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
@@ -669,7 +698,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let body: { target?: unknown; path?: unknown; connect?: unknown; check?: unknown };
     try {
-      body = await req.json();
+      body = await parsedBody();
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
@@ -685,7 +714,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/preview-logins") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const r = await previewLoginsApi(previewLogins, await req.json().catch(() => undefined));
+    const r = await previewLoginsApi(previewLogins, await parsedBody().catch(() => undefined));
     return json(r.body, r.status);
   }
 
@@ -719,7 +748,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   if (path.startsWith("/api/terminal/")) {
     const op = path.slice("/api/terminal/".length);
-    const r = await terminalRequest(op, req.method, req.headers.get("content-type") ?? "", () => req.json());
+    const r = await terminalRequest(op, req.method, req.headers.get("content-type") ?? "", () => parsedBody());
     // (never what's typed: only that a shell opened or closed)
     if (op === "open" || op === "close") log(`terminal ${op}: ${r.status}`);
     return json(r.body, r.status);
@@ -737,7 +766,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
     let body: { path?: unknown; script?: unknown; id?: unknown; debug?: unknown };
     try {
-      body = await req.json();
+      body = await parsedBody();
     } catch {
       return json({ error: "Invalid JSON body" }, 400);
     }
@@ -799,7 +828,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/debug") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const r = await debugRequest(await req.json().catch(() => null));
+    const r = await debugRequest(await parsedBody().catch(() => null));
     return json(r.body, r.status);
   }
   if (path === "/api/debug/events") {
@@ -984,13 +1013,14 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const sent: unknown = await req.json().catch(() => null);
+    const sent: unknown = await parsedBody().catch(() => null);
     const parsed = parseAgentRequest(sent);
     if ("error" in parsed) return json(parsed, 400);
     if (!existsSync(resolve(parsed.path))) return json({ error: `Path not found: ${parsed.path}` }, 400);
     const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
     if ("error" in turn) return json({ error: turn.error }, turn.status);
     // the open snapshot follows the edits: read again in-process (never while a project is opening)
+    const correlation = randomBytes(8).toString("hex");
     const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
       if (scanning) throw new Error("A project is opening: the diagram catches up after it");
       return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
@@ -1003,9 +1033,9 @@ async function api(req: Request, url: URL): Promise<Response> {
         sink,
         run: (emit, signal) =>
           runAgent({ ...parsed, path: resolve(parsed.path) }, (e) => {
-            if (e.type !== "delta") log(`agent: ${JSON.stringify(e).slice(0, 300)}`);
+            if (e.type !== "delta") log(`agent ${correlation} ${e.type}`);
             emit(e);
-          }, { signal, onLog: log, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }),
+          }, { signal, onLog: () => {}, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }),
       }),
     )!;
   }
@@ -1013,7 +1043,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/attach") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const b = (await req.json().catch(() => ({}))) as { turn?: unknown; after?: unknown } | null;
+    const b = (await parsedBody().catch(() => ({}))) as { turn?: unknown; after?: unknown } | null;
     return turnResponse(req, (sink) => attachTurn(b?.turn, b?.after, sink)) ?? json({ error: "No such turn is running" }, 404);
   }
   // The Claude panel's conversations, kept with the project: read on open, saved as they change
@@ -1026,7 +1056,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     if (req.method !== "PUT") return json({ error: "GET or PUT only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => null)) as { path?: unknown; history?: unknown; thread?: unknown } | null;
+    const body = (await parsedBody().catch(() => null)) as { path?: unknown; history?: unknown; thread?: unknown } | null;
     if (typeof body?.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     const history = parseHistory(body.history);
     if ("error" in history) return json(history, 400);
@@ -1103,7 +1133,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   // The agents and skills Claude Code reads for a project (scanner/src/agentLibrary.ts): list, save, delete
   if (path === "/api/agent/library" || path.startsWith("/api/agent/library/")) {
-    const body = req.method === "POST" ? await req.json().catch(() => undefined) : undefined;
+    const body = req.method === "POST" ? await parsedBody().catch(() => undefined) : undefined;
     const r = libraryRequest(path.slice("/api/agent/library".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { running: libraryBusy(body) });
     return json(r.body, r.status);
   }
@@ -1186,7 +1216,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/discard") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { path?: unknown; baseline?: unknown; files?: unknown; snapshot?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; baseline?: unknown; files?: unknown; snapshot?: unknown };
     if (typeof body.path !== "string" || typeof body.baseline !== "string") return json({ error: "path and baseline are required" }, 400);
     const files = parseDiscardFiles(body.files);
     if (files && "error" in files) return json(files, 400);
@@ -1200,8 +1230,8 @@ async function api(req: Request, url: URL): Promise<Response> {
     const job: ScanJob = { abort: new AbortController() };
     scanning = job;
     try {
-      const r = await discardAndRefresh(baseline, files, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshSnapshot(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }), onWarn: (m) => log(`agent: ${m}`) });
-      log(`agent: discarded ${r.restored.length} file(s) in ${baseline.dir}`);
+      const r = await discardAndRefresh(baseline, files, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshSnapshot(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }), onWarn: () => log("agent discard warning") });
+      log("agent discarded files " + r.restored.length);
       return json(r);
     } catch (e) {
       return json({ error: (e as Error).message }, 400);
@@ -1213,7 +1243,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/refresh") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { path?: unknown; baseline?: unknown; snapshot?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; baseline?: unknown; snapshot?: unknown };
     if (typeof body.path !== "string" || typeof body.baseline !== "string") return json({ error: "path and baseline are required" }, 400);
     const snapshot = parseDiscardSnapshot(body.snapshot);
     if (!snapshot || typeof snapshot === "object") return json(snapshot ?? { error: "snapshot is required" }, 400);
@@ -1235,7 +1265,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/agent/permission" || path === "/api/agent/stop") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
-    const body = (await req.json().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
+    const body = (await parsedBody().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
     return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json({ ok: true }) : json({ error: "No such question is waiting" }, 404);
@@ -1261,7 +1291,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const enc = new TextEncoder();
     const queued: CloneEvent[] = [];
     const send = (e: CloneEvent) => {
-      if (e.type !== "progress") log(`clone: ${JSON.stringify(e).slice(0, 300)}`);
+      if (e.type !== "progress") log("clone event " + e.type);
       if (!controller) return void queued.push(e);
       try {
         controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
@@ -1310,7 +1340,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     let body: { path?: string; types?: boolean; merge?: boolean; diff?: unknown; latest?: unknown };
     let diff: ReturnType<typeof parseDiffRequest>;
     try {
-      body = await req.json();
+      body = await parsedBody();
       diff = parseDiffRequest(body.diff);
     } catch (e) {
       return json({ error: e instanceof SyntaxError ? "Invalid JSON body" : (e as Error).message }, 400);
@@ -1328,7 +1358,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const enc = new TextEncoder();
     const send = (e: ScanEvent) => {
       if (e.type === "result") job.file = e.file;
-      if (e.type !== "progress") log(`scan: ${JSON.stringify(e).slice(0, 300)}`);
+      if (e.type !== "progress") log("scan event " + e.type);
       try {
         controller?.enqueue(enc.encode(JSON.stringify(e) + "\n"));
       } catch {
@@ -1371,6 +1401,13 @@ async function api(req: Request, url: URL): Promise<Response> {
   return json({ error: "not found" }, 404);
 }
 
+// Electron reads the session once from the child pipe, before navigation. Never put it in a URL or child environment.
+const desktop = !!process.env.PERVIDERE_CDP_PIPE;
+const secret = randomBytes(32).toString("hex");
+const standalone = desktop ? undefined : localLogin();
+if (desktop) console.log("PERVIDERE_SESSION=" + secret);
+
+const hashScript = (text: string) => "'sha256-" + createHash("sha256").update(text).digest("base64") + "'";
 const server = Bun.serve({
   hostname: "127.0.0.1",
   // Scans stream progress, with long quiet stretches (TypeScript loading a big project): no 10s idle cut-off.
@@ -1378,12 +1415,27 @@ const server = Bun.serve({
   port: Number(values.port),
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith("/api/")) return api(req, url);
+    if (standalone && !standalone(req.headers.get("authorization")))
+      return new Response("Local login required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Pervidere"' } });
+    if (url.pathname.startsWith("/api/")) {
+      if (desktop && !sessionMatches(secret, req.headers.get("x-pervidere-session"))) return json({ error: "Invalid session" }, 403);
+      return api(req, url);
+    }
     // the viewer (single-page app): known asset, else index.html
     const file = assets[url.pathname] ?? assets["/index.html"];
     if (file === assets["/index.html"]) console.error(`viewer page served (${url.pathname})`);
     if (!file) return new Response("Viewer not available", { status: 500 });
-    return new Response(Bun.file(file));
+    if (file !== assets["/index.html"] && file !== assets["/preview-window.html"]) return new Response(Bun.file(file));
+    const html = await Bun.file(file).text();
+    const boot = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+    const csp = [
+      "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'none'",
+      "script-src 'self' " + hashScript(boot) + " " + hashScript(PLUGIN_BOOT),
+      "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:",
+      "connect-src 'self' blob: data:", "img-src 'self' data: blob:", "media-src 'self' blob: data:",
+      "frame-src 'self' blob: http://localhost:* http://127.0.0.1:*",
+    ].join("; ");
+    return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
   },
 });
 
@@ -1396,9 +1448,14 @@ process.stdin.on("data", (d) => {
   // quitting for an update: the sign-ins go to the new build first (main.cjs waits for the answer, then quits)
   if (String(d).includes("hand-over") && keychainOwner && values.app) {
     const dataDir = dirname(snapshotsDir);
-    void handOver([pluginsCtx.secrets, previewLogins], keychainOwner, join(dataDir, "update", "staged", "Pervidere.app", "Contents", "Resources", "pervidere-server"), dataDir)
+    const staged = join(dataDir, "update", "staged", "Pervidere.app");
+    void verifyPublisher(values.app, staged)
+      .then(() => handOver([pluginsCtx.secrets, previewLogins], keychainOwner, join(staged, "Contents", "Resources", "pervidere-server"), dataDir))
       .then((n) => log(`update: ${n} sign-in(s) handed to the new version`))
-      .catch((e) => log(`update: sign-ins not handed over: ${(e as Error).message}`))
+      .catch(() => {
+        log("update: publisher or migration check failed");
+        console.log("PERVIDERE_UPDATE_REFUSED");
+      })
       .finally(() => console.log("PERVIDERE_HANDED_OVER"));
     return;
   }

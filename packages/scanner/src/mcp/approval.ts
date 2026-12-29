@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -45,6 +46,22 @@ const tracked = (file: string) => {
 };
 const LOCAL = join(".claude", "settings.local.json");
 
+// Claude persists names. Pin the effective sources and definitions during this session too.
+const pinned = new Map<string, string>();
+function fingerprints(dir: string) {
+  const values = new Map<string, string>();
+  for (const file of mcpJsonFiles(dir)) {
+    try {
+      const text = textOf(file);
+      if (text === undefined) continue;
+      const servers = serversIn({ assistant: "claude", place: "project", file, at: ["mcpServers"] }, parseText({ assistant: "claude" }, text));
+      for (const [name, def] of Object.entries(servers))
+        values.set(name, createHash("sha256").update(JSON.stringify([values.get(name), file, def])).digest("hex"));
+    } catch { /* unreadable definitions cannot be approved */ }
+  }
+  return values;
+}
+
 export function answers(dir: string, h: Homes): (name: string) => "ask" | "yes" | "no" {
   const user = settings(join((!h.plain && process.env.CLAUDE_CONFIG_DIR) || join(h.home, ".claude"), "settings.json"));
   const places = [...new Set([dir, repoOf(dir) ?? dir])];
@@ -54,7 +71,16 @@ export function answers(dir: string, h: Homes): (name: string) => "ask" | "yes" 
   const no = new Set(all.flatMap((s) => strings(s.disabledMcpjsonServers)));
   const yes = new Set(mine.flatMap((s) => strings(s.enabledMcpjsonServers)));
   const every = mine.some((s) => s.enableAllProjectMcpServers === true);
-  return (name) => (no.has(name) ? "no" : every || yes.has(name) ? "yes" : "ask");
+  const hashes = fingerprints(dir);
+  return (name) => {
+    if (no.has(name)) return "no";
+    if (!every && !yes.has(name)) return "ask";
+    const key = JSON.stringify([dir, name]);
+    const digest = hashes.get(name);
+    if (!digest) return "ask";
+    if (!pinned.has(key)) pinned.set(key, digest);
+    return pinned.get(key) === digest ? "yes" : "ask";
+  };
 }
 
 /** The repository's servers nobody has answered for: a turn starts without them. */
@@ -88,4 +114,8 @@ export async function answer(dir: string, name: string, use: boolean | undefined
     put("disabledMcpjsonServers", use === false);
     return t === "{}\n" ? text : t;
   });
+  const key = JSON.stringify([dir, name]);
+  const digest = use && fingerprints(dir).get(name);
+  if (digest) pinned.set(key, digest);
+  else pinned.delete(key);
 }

@@ -16,6 +16,15 @@ const SWAP_SCRIPT = `
 pid=$1; app=$2; staged=$3; result=$4; version=$5; opener=$6
 dir=$(dirname "$app"); new="$dir/.Pervidere-new.app"; old="$dir/.Pervidere-old.app"
 say() { printf '{"version":"%s","error":"%s"}' "$version" "$1" > "$result"; }
+verify_update() {
+  team=$(/usr/bin/plutil -extract PervidereTeam raw -o - "$app/Contents/Info.plist") || return 1
+  printf '%s' "$team" | /usr/bin/grep -Eq '^[A-Z0-9]{10}$' || return 1
+  rule="identifier \\"dev.pervidere.app\\" and anchor apple generic and certificate leaf[subject.OU] = \\"$team\\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+  /usr/bin/codesign --verify --deep --strict -R="$rule" "$app" &&
+  /usr/bin/codesign --verify --deep --strict -R="$rule" "$new" &&
+  /usr/sbin/spctl --assess --type execute "$new" &&
+  [ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$new/Contents/Info.plist")" = "$version" ]
+}
 i=0
 while kill -0 "$pid" 2>/dev/null; do
   i=$((i + 1))
@@ -25,6 +34,8 @@ done
 rm -rf "$new" "$old"
 if ! mv "$staged" "$new"; then
   rm -rf "$new"; say "macOS didn't let it write next to the app."
+elif [ "$opener" = "/usr/bin/open" ] && ! verify_update; then
+  rm -rf "$new"; say "The publisher or version could not be verified."
 elif ! mv "$app" "$old"; then
   rm -rf "$new"; say "macOS didn't let it replace the app."
 elif ! mv "$new" "$app"; then

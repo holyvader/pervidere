@@ -8,7 +8,7 @@
  * neither Node nor Bun has to be on PATH (the desktop app's sidecar runs as `bun`: BUN_BE_BUN).
  */
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, openSync, lstatSync, readFileSync, readSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
 export type FormatterName = "oxfmt" | "biome" | "prettier" | "dprint";
@@ -74,6 +74,8 @@ const real = (p: string) => {
 /** JSON with comments and trailing commas (configs are JSONC), or undefined. */
 function readJsonc(path: string): Record<string, unknown> | undefined {
   try {
+    const st = lstatSync(path);
+    if (!st.isFile() || st.size > 2 * 1024 * 1024) return;
     const text = readFileSync(path, "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/(^|[^:"'\\])\/\/.*$/gm, "$1")
@@ -139,6 +141,8 @@ function editorconfigIndent(file: string, stop: string): { tabs?: boolean; width
   for (const d of upFrom(dirname(file), stop)) {
     const p = join(d, ".editorconfig");
     if (!existsSync(p)) continue;
+    const st = lstatSync(p, { throwIfNoEntry: false });
+    if (!st?.isFile() || st.size > 256 * 1024) continue;
     const out: { tabs?: boolean; width?: number } = {};
     let applies = false;
     for (const raw of readFileSync(p, "utf8").split("\n")) {
@@ -230,12 +234,20 @@ function shimTarget(bin: string, text: string): string | undefined {
 function runOnStdin(bin: string, args: string[], cwd: string, text: string): Promise<{ code: number | null; out: string; err: string }> {
   const [cmd, argv] = launchOf(bin, args);
   return new Promise((done) => {
-    const child = spawn(cmd, argv, { cwd, env: { ...process.env, BUN_BE_BUN: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(cmd, argv, { cwd, env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: process.env.LANG, SystemRoot: process.env.SystemRoot, BUN_BE_BUN: "1" }, stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     let err = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), FORMAT_TIMEOUT_MS);
-    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
-    child.stderr.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    let remaining = 16 * 1024 * 1024;
+    const take = (d: Buffer) => {
+      remaining -= d.length;
+      if (remaining >= 0) return d.toString("utf8");
+      child.kill("SIGKILL");
+      done({ code: -1, err: "Formatter output limit reached", out: "" });
+      return "";
+    };
+    child.stdout.on("data", (d: Buffer) => (out += take(d)));
+    child.stderr.on("data", (d: Buffer) => (err += take(d)));
     child.on("error", (e) => {
       clearTimeout(timer);
       done({ code: -1, out: "", err: e.message });

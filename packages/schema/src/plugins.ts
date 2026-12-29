@@ -347,3 +347,18 @@ export function pluginBranchError(name: unknown): string | undefined {
   if (!gitBranchName(name)) return `${name} isn't a valid branch name`;
   return undefined;
 }
+
+/** Byte-identical iframe script for the production CSP. */
+export const PLUGIN_BOOT = `
+(function () {
+  function take(e) {
+    if (e.source !== parent || !e.data || typeof e.data.code !== "string" || !e.ports || !e.ports[0]) return;
+    removeEventListener("message", take);
+    var w = new Worker(URL.createObjectURL(new Blob([e.data.code], { type: "text/javascript" })));
+    w.onerror = function (ev) { ev.preventDefault(); parent.postMessage({ t: "error", message: String(ev.message).slice(0, 200) }, "*"); };
+    w.postMessage(null, [e.ports[0]]);
+  }
+  addEventListener("message", take);
+  parent.postMessage({ t: "ready" }, "*");
+})();
+`;

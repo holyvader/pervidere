@@ -7,9 +7,14 @@ import type { IncomingMessage } from "node:http";
 
 export const TOO_LARGE = "Request body too large";
 
+const cached = new WeakMap<object, string>();
+export function cacheBody(req: object, text: string) { cached.set(req, text); }
+
 /** A request's body as text; with `max`, capped while it is read (A23): rejects with `TOO_LARGE`. */
-export function readBody(req: Pick<IncomingMessage, "headers" | "on" | "removeAllListeners" | "resume">, max = Infinity): Promise<string> {
+export function readBody(req: Pick<IncomingMessage, "headers" | "on" | "removeAllListeners" | "resume">, max = 44 * 1024 * 1024): Promise<string> {
   return new Promise((ok, fail) => {
+    const saved = cached.get(req);
+    if (saved !== undefined) return Buffer.byteLength(saved) <= max ? ok(saved) : fail(new Error(TOO_LARGE));
     if (Number(req.headers["content-length"] ?? 0) > max) return fail(new Error(TOO_LARGE));
     // bytes until the end, decoded once: a character split across two chunks stays whole (S6)
     const chunks: Buffer[] = [];

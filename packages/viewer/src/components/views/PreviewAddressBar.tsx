@@ -128,7 +128,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
       edit: (login) => later(() => setLoginAt({ ...underKey(), login }))(),
       remove: removeLogin,
     });
-  const removeLogin = (l: PreviewLogin) => void deleteLogin(l.id).then(saved.refresh, (e: Error) => say(e.message));
+  const removeLogin = (l: PreviewLogin) => void deleteLogin(l.id, snapshot.rootDir, origin).then(saved.refresh, (e: Error) => say(e.message));
   const only = onlyLogin(saved.logins);
 
   const ctx: AddressMenuContext = {

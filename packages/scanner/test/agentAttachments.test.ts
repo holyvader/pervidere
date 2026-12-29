@@ -22,7 +22,7 @@ const ID1 = "11111111-1111-4111-8111-111111111111";
 const ID2 = "22222222-2222-4222-8222-222222222222";
 const ID3 = "33333333-3333-4333-8333-333333333333";
 const b64 = (s: string | Uint8Array) => Buffer.from(s).toString("base64");
-const PNG = b64(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
+const PNG = b64(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]));
 
 describe("parseAttachments", () => {
   test("takes a list of id / name / type / base64 data", () => {
@@ -74,7 +74,7 @@ describe("saving", () => {
     expect(saved.map((s) => s.inline)).toEqual(["image", "document", undefined]);
     expect(readFileSync(saved[2]!.path, "utf8")).toBe("moov");
     expect(dirname(saved[0]!.path)).toBe(join(realpathSync(store), ID1));
-    expect(attachmentFile(store, ID1)).toMatchObject({ name: "shot.png", type: "image/png", size: 7 });
+    expect(attachmentFile(store, ID1)).toMatchObject({ name: "shot.png", type: "image/png", size: 8 });
     expect(attachmentFile(store, ID3)?.type).toBe("video/quicktime");
     expect(attachmentFile(store, "../x")).toBeUndefined();
     expect(attachmentFile(store, "44444444-4444-4444-8444-444444444444")).toBeUndefined();
@@ -109,7 +109,7 @@ describe("the prompt", () => {
       { id: ID2, name: "spec.pdf", type: "application/pdf", data: b64("%PDF") },
     ];
     const saved = [
-      { id: ID1, name: "shot.png", type: "image/png", size: 7, path: "/d/shot.png", inline: "image" as const },
+      { id: ID1, name: "shot.png", type: "image/png", size: 8, path: "/d/shot.png", inline: "image" as const },
       { id: ID2, name: "spec.pdf", type: "application/pdf", size: 4, path: "/d/spec.pdf", inline: "document" as const },
     ];
     const p = promptWith("what's wrong here?", list, saved);
@@ -142,7 +142,7 @@ describe("a turn with attachments (fake agent)", () => {
     const texts = events.flatMap((e) => (e.type === "text" ? [e.text] : []));
     expect(texts).toContain("fake-attachments images=1 documents=0 dirs=2");
     const echo = texts.find((t) => t.startsWith("fake-prompt "))!;
-    expect(echo).toContain("bug.png (image/png, 7 B, shown above)");
+    expect(echo).toContain("bug.png (image/png, 8 B, shown above)");
     expect(echo).toContain(join(realpathSync(store), "77777777-7777-4777-8777-777777777777", "notes.txt"));
     expect(readFileSync(join(store, "77777777-7777-4777-8777-777777777777", "notes.txt"), "utf8")).toBe("hi");
   });

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { realpathSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { SCHEMA_VERSION, type Snapshot, type SnapshotIndexEntry } from "@pervidere/schema";
 import { loadCache, saveCache } from "./cache.ts";
@@ -12,6 +12,8 @@ import { frameworkInfos, snapshotFields } from "./frameworks/index.ts";
 import { applyTypes } from "./types/tsgo.ts";
 
 export interface ScanOptions {
+  /** Additional analysis scope chosen by a caller opening a monorepo. Never inferred from imports. */
+  analysisRoot?: string;
   tsconfig?: string;
   include?: string[];
   exclude?: string[];
@@ -94,6 +96,7 @@ export async function scanStructure(input: string, opts: ScanOptions = {}): Prom
   phase("cacheLoad");
 
   const { files, cacheHits } = await collectFiles(info.initialFiles, {
+    root: opts.analysisRoot ? realpathSync(opts.analysisRoot) : info.rootDir,
     // only an explicit --tsconfig applies to every file; otherwise each file resolves with its
     // nearest tsconfig (monorepo packages and Vite-style references keep their own aliases)
     tsconfig: opts.tsconfig,

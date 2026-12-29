@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Packages the desktop app for macOS: `Pervidere.app` with the sidecar (built by
- * `bun run sidecar` into binaries/), tsgo, the built-in plugins and the loading page as resources, signed ad hoc, and a
+ * `bun run sidecar` into binaries/), tsgo, the built-in plugins and the loading page as resources, signed locally or with Developer ID, and a
  * .dmg next to it in out/ (its window: dmg/). The version is package.json's.
  *   bun run build      (sidecar + this)
  */
@@ -29,6 +29,11 @@ cpSync(join(binaries, "builtin-plugins"), join(stage, "builtin-plugins"), { recu
 cpSync(join(here, "loading"), join(stage, "loading"), { recursive: true });
 for (const f of ["trayTemplate.png", "trayTemplate@2x.png"]) cpSync(join(here, "tray", f), join(stage, "tray", f));
 
+const identity = process.env.PERVIDERE_SIGN_IDENTITY;
+const team = process.env.PERVIDERE_TEAM_ID;
+const profile = process.env.PERVIDERE_NOTARY_PROFILE;
+if ((identity || team || profile) && (!identity || !profile || !team || !/^[A-Z0-9]{10}$/.test(team)))
+  throw new Error("Signing requires a Developer ID identity, Team ID and notarytool profile");
 const [appDir] = await packager({
   dir: here,
   out,
@@ -41,7 +46,8 @@ const [appDir] = await packager({
   icon: join(here, "icons/icon.icns"),
   darwinDarkModeSupport: true,
   // the sidecar is a Bun executable: Bun needs macOS 13
-  extendInfo: { LSMinimumSystemVersion: "13.0" },
+  extendInfo: { LSMinimumSystemVersion: "13.0", ...(team ? { PervidereTeam: team } : {}) },
+  ...(identity ? { osxSign: { identity, hardenedRuntime: true, continueOnError: false } } : {}),
   asar: true,
   overwrite: true,
   prune: false,
@@ -53,8 +59,23 @@ const app = join(appDir!, `${name}.app`);
 
 // ad hoc signature: the nested executables first, then the bundle (Apple Silicon won't run unsigned code)
 const resources = join(app, "Contents/Resources");
-for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
-execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+if (!identity) {
+  for (const bin of [join(resources, "pervidere-server"), join(resources, "tsgo/tsc")]) execFileSync("codesign", ["--force", "--sign", "-", bin], { stdio: "inherit" });
+  execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+}
+function notarize(file: string, staple: string) {
+  if (!profile) return;
+  execFileSync("xcrun", ["notarytool", "submit", file, "--keychain-profile", profile, "--wait"], { stdio: "inherit" });
+  execFileSync("xcrun", ["stapler", "staple", staple], { stdio: "inherit" });
+  execFileSync("xcrun", ["stapler", "validate", staple], { stdio: "inherit" });
+}
+if (identity) {
+  const archive = join(stage, "to-notarize.zip");
+  execFileSync("ditto", ["-c", "-k", "--keepParent", app, archive]);
+  notarize(archive, app);
+  const { verifyPublisher } = await import("../scanner/src/appUpdate.ts");
+  await verifyPublisher(app, app);
+}
 
 // what the app downloads to update itself (scanner/src/appUpdate.ts, the same name): ditto keeps the
 // frameworks' links and the signatures
@@ -108,6 +129,10 @@ try {
   }
 } finally {
   execFileSync("hdiutil", ["detach", mount]);
+}
+if (identity) {
+  execFileSync("codesign", ["--force", "--timestamp", "--sign", identity, dmg]);
+  notarize(dmg, dmg);
 }
 rmSync(spec, { force: true });
 rmSync(stage, { recursive: true, force: true });

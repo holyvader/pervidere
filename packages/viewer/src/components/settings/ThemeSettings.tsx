@@ -458,6 +458,7 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
   const [error, setError] = useState<string>();
   const fileRef = useRef<HTMLInputElement>(null);
   const add = (source: string) => {
+    if (new TextEncoder().encode(source).length > 1024 * 1024) return setError("Choose a theme smaller than 1 MiB.");
     const r = parseThemeFile(source);
     if ("error" in r) return setError(r.error);
     saveCustomTheme(r.theme);
@@ -480,7 +481,8 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
           onChange={(e) => {
             const f = e.currentTarget.files?.[0];
             e.currentTarget.value = "";
-            if (f) void f.text().then(add);
+            if (f && f.size > 1024 * 1024) return setError("Choose a theme smaller than 1 MiB.");
+            if (f) void f.text().then(add, () => setError("Could not read this theme."));
           }}
         />
         <Button size="2xs" variant="outline" rounded="l2" onClick={() => fileRef.current?.click()}>
@@ -494,6 +496,7 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
         rows={5}
         bg="bg"
         placeholder="…or paste it here"
+        maxLength={1024 * 1024}
         aria-label="Theme JSON"
         value={text}
         onChange={(e) => (setText(e.currentTarget.value), setError(undefined))}

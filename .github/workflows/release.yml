@@ -49,7 +49,9 @@ jobs:
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: macos-15 # Apple silicon
-    timeout-minutes: 45
+    timeout-minutes: 90
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,8 +62,42 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      - id: signing
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          TEAM: ${{ vars.PERVIDERE_TEAM_ID }}
+          IDENTITY: ${{ vars.PERVIDERE_SIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CERT" || -z "$CERT_PASSWORD" || -z "$APPLE_ID" || -z "$APP_PASSWORD" || -z "$TEAM" || -z "$IDENTITY" ]]; then
+            echo "::warning::Signing is not configured. Testing a local build only. Release skipped."
+            exit 0
+          fi
+          [[ "$TEAM" =~ ^[A-Z0-9]{10}$ && "$IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          pass="$(openssl rand -hex 32)"
+          echo "::add-mask::$pass"
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          trap 'rm -f "$RUNNER_TEMP/sign.p12"' EXIT
+          printf '%s' "$CERT" | base64 -D > "$RUNNER_TEMP/sign.p12"
+          security import "$RUNNER_TEMP/sign.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          xcrun notarytool store-credentials pervidere-ci --apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APP_PASSWORD"
+          echo "PERVIDERE_TEAM_ID=$TEAM" >> "$GITHUB_ENV"
+          echo "PERVIDERE_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "PERVIDERE_NOTARY_PROFILE=pervidere-ci" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - run: bun run desktop:build
-      # the built app updates itself to a copy with a higher version, from a local release list
+      - run: node packages/desktop/e2e/security.cjs
+      - run: bun test packages/scanner/test/appUpdate.test.ts packages/scanner/test/keychainHandover.test.ts packages/desktop/test/update.test.ts
+      # A valid archive checksum cannot authorize a different publisher.
       - run: bun packages/desktop/e2e/update.ts
       - uses: actions/upload-artifact@v4
         with:
@@ -74,7 +110,7 @@ jobs:
 
   publish:
     needs: [version, macos]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.macos.outputs.signed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # creates the release and its tag
@@ -89,5 +125,4 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
-          printf '\nThe app is not signed by Apple. If macOS blocks a first install, choose Open Anyway in System Settings, Privacy & Security.\n' >> notes.md
           gh release create "desktop-v$VERSION" out/*.zip out/*.dmg --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest

@@ -41,7 +41,7 @@ import { type CodeHooks, fileFacet, indentConf, indentExtensions, languageConf, 
 import { editorPrefs, useEditorPrefs } from "./editorPrefs.ts";
 import { language } from "./codeHighlight.ts";
 import { onLanguagesChange } from "./pluginLanguages.ts";
-import { DEFAULT_FORMATTER, formatOnSave, formatterKnown, formatWithProject } from "./formatter.ts";
+import { DEFAULT_FORMATTER, canFormatOnSave, formatterKnown, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
 import { yamlLevels } from "./yamlLevels.ts";
 import { formatWarnings } from "./warnings.ts";
@@ -248,7 +248,7 @@ async function write(f: FileState, b: FileBase, formatFirst: boolean, reviewed?:
   const input = f.state.doc;
   let text = serialize(input.toString(), base);
   // (YAML only when asked, with Format document: a save never rewrites a workflow or a lockfile)
-  if (formatFirst && formatOnSave() && hasCodeLanguage(file) && !isYamlFile(file)) {
+  if (formatFirst && canFormatOnSave(root) && hasCodeLanguage(file) && !isYamlFile(file)) {
     const formatted = await format(f, b, true);
     if (formatted !== undefined) text = formatted;
   }

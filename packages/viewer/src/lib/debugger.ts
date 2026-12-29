@@ -1,3 +1,4 @@
+import { isWorkspaceTrusted } from "./formatter.ts";
 import type { DebugBreakpoint, DebugConsoleEntry, DebugEvent, DebugPaused, DebugStatus, LiveValue } from "@pervidere/schema";
 import { create } from "zustand";
 import { showCode, useExplorer } from "../store.ts";
@@ -60,7 +61,7 @@ export const useDebugger = create<DebuggerState>(() => ({
 /* ——— server calls ——— */
 
 async function post<T = unknown>(op: string, body: Record<string, unknown> = {}): Promise<T> {
-  const r = await fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op, ...body }) });
+  const r = await fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ root: rootNow(), op, ...body }) });
   const json = (await r.json().catch(() => ({ error: `HTTP ${r.status}` }))) as T & { error?: string };
   if (!r.ok) throw new Error(json.error ?? `HTTP ${r.status}`);
   return json;
@@ -223,6 +224,7 @@ async function attachWhenReady(origin: string) {
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 /** Sends the breakpoints now (a debug test run awaits it before it starts, A4). */
 export async function sendBreakpoints() {
+  if (!isWorkspaceTrusted(rootNow())) return;
   try {
     // the project's folder: the dev server's processes find their files from it
     await post("breakpoints", { list: useDebugger.getState().breakpoints, ...(rootNow() ? { root: rootNow() } : {}) });

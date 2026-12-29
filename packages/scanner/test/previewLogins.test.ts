@@ -35,16 +35,19 @@ test("SEC-1 saved per address: the password in the keychain only, never in an an
   const file = join(dir, "preview-logins.json");
   expect(JSON.stringify(r) + readFileSync(file, "utf8")).not.toContain("s3cret");
   expect(statSync(file).mode & 0o777).toBe(0o600);
-  // a restart still lists it; another address doesn't; another project on the same address says whose it is
+  // a restart still lists it; another address doesn't; another project on the same address is isolated
   const again = new PreviewLogins(osStore(k), dir);
   const { id } = again.list(A, "/work/shop")[0]!;
   expect(again.list("http://localhost:3001", "/work/shop")).toEqual([]);
-  expect(again.list(A, "/work/blog")).toEqual([{ id, username: "ada", project: "shop" }]);
+  expect(again.list(A, "/work/blog")).toEqual([]);
+  expect(await again.valueFor(id, A, "/work/blog")).toBeNull();
+  await again.remove(id, "/work/blog", A);
+  expect(again.list(A, "/work/shop")).toHaveLength(1);
   // edited: an empty password keeps the saved one
   await save(again, { id, username: "ada@x.test", password: "" });
-  expect(await again.valueFor(id, A)).toEqual({ username: "ada@x.test", password: "s3cret" });
-  expect(await again.valueFor(id, "http://localhost:3001")).toBeNull();
-  await previewLoginsApi(again, { op: "delete", id });
+  expect(await again.valueFor(id, A, "/work/shop")).toEqual({ username: "ada@x.test", password: "s3cret" });
+  expect(await again.valueFor(id, "http://localhost:3001", "/work/shop")).toBeNull();
+  await previewLoginsApi(again, { op: "delete", id, root: "/work/shop", origin: A });
   expect([again.list(A, "/work/shop"), k.items.size]).toEqual([[], 0]);
 });
 
@@ -93,5 +96,5 @@ test("an update hands the logins this build made to the new one", async () => {
   const next = new KeychainOwner(dir, "b");
   expect(await importSecrets(JSON.stringify(values), k, next)).toEqual(Object.keys(values));
   const after = new PreviewLogins(osStore(k, next), dir);
-  expect(await after.valueFor(after.list(A, "/work/shop")[0]!.id, A)).toEqual({ username: "ada", password: "s3cret" });
+  expect(await after.valueFor(after.list(A, "/work/shop")[0]!.id, A, "/work/shop")).toEqual({ username: "ada", password: "s3cret" });
 });

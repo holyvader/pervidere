@@ -247,10 +247,10 @@ export class WorkspacePolicy {
         const cwd = realpathSync(b.cwd);
         if (cwd !== dir && !under(dir, cwd)) return denied("Choose a terminal folder in this project.");
       }
-      if (root !== dir && (owner || this.branches.has(dir))) {
-        // A worktree may have diverged. Do not silently inherit different instructions.
+      // An app-made copy of the project (`owner`) follows its trust. Another branch, run beside it, may bring instructions nobody reviewed.
+      if (root !== dir && !owner && this.branches.has(dir)) {
         if (!sameDefinitions(projectIdentity(dir), projectIdentity(root)))
-          return denied("Assistant configuration differs in this worktree. Review it as a separate project.");
+          return denied("The assistant files of this branch differ from the project's. Review it as a separate project.");
       }
     } catch (e) {
       return denied((e as Error).message);

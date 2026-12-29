@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.106
+- Fixed: A flow that runs in its own copy can commit there again (#240)
+  It stopped at its Commit step when the project had flow or agent files that aren't committed, or that git ignores.
+
 ## 0.8.105
 - Better: Restricted mode explains itself (#235)
   A dialog asks when a project or a backend's code opens, and when something you do needs trust. It says why, what works without it, and lets you trust the project or stay restricted.

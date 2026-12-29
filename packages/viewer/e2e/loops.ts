@@ -475,9 +475,7 @@ async function flowsPart() {
   const threads = await strip();
   await putLoop("look", [A("read", "[[say All good here.]]"), E()], C([["read", "end"]]));
   await putLoop("fix", [A("work", "[[write new-note.txt]]\n[[say Wrote it.]]"), { id: "keep", kind: "action", label: "Commit changes", do: "commit", x: 0, y: 0 }, H("check", "Is the note right?"), E()], C([["work", "keep"], ["keep", "check", "pass"], ["check", "end", "pass"]]), { version: 5 });
-  // a copy of the project holds what's committed: with other assistant files than the project it couldn't commit
-  execFileSync("git", ["add", ".claude"], { cwd: proj });
-  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit", "-qm", "flows"], { cwd: proj });
+  // (the flows stay uncommitted: the copy, which holds what's committed, hasn't got them and commits all the same, SEC-10)
   const view = page.getByRole("tab", { name: /^Agents & flows/ });
   await view.click();
   const side = page.locator(".pv-fl-side");

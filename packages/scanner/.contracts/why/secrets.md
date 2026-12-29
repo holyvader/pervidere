@@ -15,3 +15,7 @@ tickets: #235, #236
 ## SEC-9 a folder read as a backend opens its code read-only without being a project; nothing runs in it until it is opened as one and trusted
 The project check (SEC-5) refused the code of a backend in another repository (BACK-4). The app reads only folders it already read as a backend in this session, one file at a time, and never writes there
 tickets: #235, #236
+
+## SEC-10 the copy of a project the app makes for a thread or a flow is trusted while the project is, whatever their assistant files; another branch run beside the project only with the same assistant files
+Such a copy holds what is committed, so with flow or agent files uncommitted or git-ignored it always differed, and a flow stopped at its Commit step after its work. Bart (2026-12-29) chose to let it follow the project: the app made it from a project already trusted, whose own files may change too (SEC-4). A branch or a PR run in Compare can come from someone else, so it keeps the check
+tickets: #240

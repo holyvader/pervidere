@@ -232,6 +232,26 @@ test("SEC-7 a chat's worktree with its project's assistant files is trusted whil
   expect(post("agent")).toBeUndefined();
 });
 
+test("SEC-10 the app's own copy follows its project's trust, another branch needs the same assistant files", () => {
+  const copy = join(tmp, "copy");
+  const branch = join(tmp, "branch");
+  put(join(root, ".claude/loops/fix.json"));
+  mkdirSync(copy);
+  mkdirSync(branch);
+  policy = new WorkspacePolicy(p => p === root || p === copy, p => (p === copy ? root : undefined));
+  policy.branch(branch, root);
+  const at = (route: string, path: string) => policy.check(new URL("http://localhost/api/" + route), "POST", { path })?.status;
+  expect(at("git/commit", copy)).toBe(403);
+  trust();
+  for (const route of ["git/commit", "git/commit-message", "agent", "tests/run"]) expect(at(route, copy)).toBeUndefined();
+  for (const route of ["scripts/run", "preview"]) expect(at(route, branch)).toBe(403);
+  put(join(branch, ".claude/loops/fix.json"));
+  expect(at("scripts/run", branch)).toBeUndefined();
+  post("workspace/trust", { trust: false });
+  expect(at("git/commit", copy)).toBe(403);
+  expect(at("scripts/run", branch)).toBe(403);
+});
+
 test("SEC-7 another folder at the same path isn't trusted, nor worktrees made from each other", () => {
   const tree = join(tmp, "tree");
   mkdirSync(tree);

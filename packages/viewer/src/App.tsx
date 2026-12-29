@@ -446,7 +446,7 @@ export function App() {
         e.preventDefault();
         if (!useExplorer.getState().snapshot) return;
         if (e.shiftKey) void newTerminal();
-        else if (document.activeElement?.closest(".pv-term")) hidePanel();
+        else if (document.activeElement?.closest(".pv-term:not(.pv-term--script)")) hidePanel();
         else showTerminal();
         return;
       }

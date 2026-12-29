@@ -7,7 +7,7 @@ import { hidePanel } from "../../lib/panel.ts";
 import { activeOf, closeTerminal, endedText, newTerminal, pickTerminal, startTerminals, takeFocusWish, terminalNames, terminalsOf, useTerminals } from "../../lib/terminal.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { type TerminalActions, terminalAreaMenu, terminalMenu, terminalTabMenu } from "./terminalMenus.tsx";
+import { scriptScreenMenu, type TerminalActions, terminalAreaMenu, terminalMenu, terminalTabMenu } from "./terminalMenus.tsx";
 import "../tabs.css";
 import "./terminal.css";
 
@@ -143,6 +143,21 @@ export function TerminalPanel() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Clears a terminal's screen from outside it. */
+export const clearTerminalScreen = (id: string) => void screens().then((s) => s.clearScreen(id));
+
+/** A script's own screen, in the Scripts tab: what it prints as it draws it, and what's typed goes to it. */
+export function ScriptScreen({ id, name, ended, onEvents, onClear }: { id: string; name: string; ended: boolean; onEvents: () => void; onClear: () => void }) {
+  useEffect(startTerminals, []);
+  const menu = (s: Screens) =>
+    scriptScreenMenu(ended, s.menuState(id), { openLink: (l) => s.openLink(id, l), copy: () => s.copySelection(id), paste: () => void s.pasteInto(id), selectAll: () => s.selectAll(id), clear: onClear, events: onEvents });
+  return (
+    <div className="pv-term pv-term--script" role="group" aria-label={`${name}: its screen`}>
+      <TerminalScreen key={id} id={id} onMenu={(e, s) => openMenu(e, () => menu(s), name)} />
     </div>
   );
 }

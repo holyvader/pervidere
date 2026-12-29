@@ -1929,6 +1929,12 @@ export interface RunSummary {
   signal?: string;
   /** Started with the Node inspector on (Debug): its processes' breakpoints work. */
   debug?: true;
+  /** It runs in a terminal of its own (its id is the run's, on the terminals' stream): it can be typed into. */
+  terminal?: true;
+  /** It waits for an answer now (a question, a list to pick from). */
+  asks?: true;
+  /** It has waited for one at some time: its screen says more than its log. */
+  asked?: true;
   /** The inspector addresses its Node processes printed (`ws://127.0.0.1:…`). */
   inspectors?: string[];
 }
@@ -1940,7 +1946,20 @@ export interface PortListener {
 }
 
 /** A piece of output; `seq` counts pieces from the run's start (old ones are dropped past `LOG_LIMIT`). */
-export type RunEvent = { type: "out"; seq: number; text: string; stream: "stdout" | "stderr" } | { type: "exit"; run: RunSummary };
+export type RunEvent =
+  /** `up`: the last lines of the output (the unfinished one too) that this takes the place of: a prompt or a spinner drawn again. */
+  | { type: "out"; seq: number; text: string; stream: "stdout" | "stderr"; up?: number }
+  /** It began or stopped waiting for an answer. */
+  | { type: "asks"; run: RunSummary }
+  | { type: "exit"; run: RunSummary };
+
+/** A run's output with one more piece of it. */
+export function addOutput(log: string, e: { text: string; up?: number }): string {
+  if (!e.up) return log + e.text;
+  let at = log.length;
+  for (let i = 0; i < e.up && at >= 0; i++) at = at === 0 ? -1 : log.lastIndexOf("\n", at - 1);
+  return log.slice(0, at + 1) + e.text;
+}
 
 /** A shell the Terminal tab shows, running in a folder (scanner/src/terminal.ts). */
 export interface TerminalInfo {
@@ -1952,6 +1971,8 @@ export interface TerminalInfo {
   /** The shell's name (`zsh`). */
   shell: string;
   startedAt: number;
+  /** A script's own terminal, not a shell of the Terminal tab: the script's name (its screen is in the Scripts tab). */
+  script?: string;
   /** Set once the shell ended: its status, null when a signal ended it. */
   exitCode?: number | null;
 }

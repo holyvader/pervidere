@@ -1,5 +1,5 @@
 import { asksText } from "./questions.ts";
-import { type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
+import { addOutput, type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { shownName } from "./shownName.ts";
 import { sayAs } from "./assistants.ts";
 import { type AgentItem, drainHeld, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
@@ -121,7 +121,7 @@ export async function runScriptIn(dir: string, script: string, signal: AbortSign
       for (const l of lines) {
         if (!l) continue;
         const e = JSON.parse(l) as RunEvent | { type: "missing" };
-        if (e.type === "out") log = (log + e.text).slice(-400_000);
+        if (e.type === "out") log = addOutput(log, e).slice(-400_000);
         else if (e.type === "exit") end = e.run;
       }
     }

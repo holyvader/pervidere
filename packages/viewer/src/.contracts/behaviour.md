@@ -147,3 +147,5 @@ IDE-74 what a flow asks is over the message box until it's answered, the chat's 
   tags: flows, assistants
 IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
   tags: assistants, projects
+IDE-76 a script that asks something is answered where it runs: its screen opens in the Scripts tab, what you type goes to it, and one that waits says so in the list and the status bar
+  tags: scripts

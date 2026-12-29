@@ -44,7 +44,8 @@
     "e2e:contracts": "bun e2e/contracts.ts",
     "e2e:contracts-chat": "bun e2e/contractsChat.ts",
     "e2e:contracts-draft": "bun e2e/contractsDraft.ts",
-    "e2e:message-row": "bun e2e/messageRow.ts"
+    "e2e:message-row": "bun e2e/messageRow.ts",
+    "e2e:interactive": "bun e2e/interactive.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

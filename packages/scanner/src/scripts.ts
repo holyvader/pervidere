@@ -1,8 +1,11 @@
-import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { INSTALL_SCRIPT, type PackageManager, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
+
+import { ScreenLog } from "./screenLog.ts";
+import { forgetSession, openSession } from "./terminal.ts";
+import { userPath, which } from "./userPath.ts";
 
 export type { PackageManager, RunEvent, RunSummary, ScriptsInfo };
 
@@ -55,43 +58,18 @@ export function listScripts(dir: string): ScriptsInfo | { error: string } {
   }
 }
 
-// ---- the user's PATH -----------------------------------------------------------------------------
-
-let shellPath: Promise<string> | undefined;
-
-/** The login shell's PATH (macOS / Linux; once, 5 s at most), with the usual tool folders after it. */
-export function userPath(): Promise<string> {
-  shellPath ??= new Promise((done) => {
-    const home = homedir();
-    const usual = [join(home, ".bun/bin"), join(home, ".volta/bin"), join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
-    const withUsual = (path: string) => [...new Set([...path.split(delimiter).filter(Boolean), ...(process.platform === "win32" ? [] : usual)])].join(delimiter);
-    if (process.platform === "win32") return done(withUsual(process.env.PATH ?? ""));
-    const shell = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
-    const mark = "__PERVIDERE_PATH__";
-    execFile(shell, ["-ilc", `printf '${mark}%s${mark}' "$PATH"`], { timeout: 5000, env: process.env }, (err, stdout) => {
-      const found = !err ? String(stdout).split(mark)[1] : undefined;
-      done(withUsual(found || process.env.PATH || ""));
-    });
-  });
-  return shellPath;
-}
-
-/** Where `exe` is on `path`, or null. */
-export function which(exe: string, path: string): string | null {
-  const names = process.platform === "win32" ? [`${exe}.cmd`, `${exe}.exe`, exe] : [exe];
-  for (const dir of path.split(delimiter)) for (const name of names) if (dir && existsSync(join(dir, name))) return join(dir, name);
-  return null;
-}
-
 // ---- runs --------------------------------------------------------------------------------------
+
+/** What ends a run: its process, or the program in its terminal (`pid` only). */
+type Child = { pid?: number; kill?: ChildProcess["kill"] };
 
 interface Run {
   summary: RunSummary;
-  child: ChildProcess;
+  child: Child;
   /** Stop asked for it: its end is "stopped", not "failed". */
   stopping?: boolean;
   /** Output pieces, the first one being number `first`. */
-  pieces: { text: string; stream: "stdout" | "stderr" }[];
+  pieces: { text: string; stream: "stdout" | "stderr"; up?: number }[];
   first: number;
   size: number;
   listeners: Set<(e: RunEvent) => void>;
@@ -116,6 +94,8 @@ const starting = shared.starting;
 
 // eslint-disable-next-line no-control-regex -- terminal colour codes
 export const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g;
+// eslint-disable-next-line no-control-regex -- terminal colour codes
+const COLOURS = /\u001b\[[0-9;:]*m/g;
 /** A local address in output: `http://localhost:5173/…`, without trailing punctuation (`…:3000.`, `…:3000,`). */
 export const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(?:\/[^\s'"<>)]*[^\s'"<>).,;:!?])?\/?/;
 
@@ -203,7 +183,10 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
   if (!Object.hasOwn(info.scripts, script)) return { error: `No script "${script}" in ${join(info.dir, "package.json")}` };
   const same = [...runs.values()].find((r) => r.summary.dir === info.dir && r.summary.script === script);
   if (same?.summary.status === "running") return same.summary;
-  if (same) runs.delete(same.summary.id);
+  if (same) {
+    runs.delete(same.summary.id);
+    forgetSession(same.summary.id);
+  }
 
   stopAllOnExit();
   const path = await userPath();
@@ -216,29 +199,12 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
   // the built-in install: `<pm> install`; a package.json script: `<pm> run <name>`
   const pmArgs = script === INSTALL_SCRIPT ? ["install"] : ["run", script];
   const [cmd, args] = viaCmd ? ["cmd.exe", ["/d", "/s", "/c", script === INSTALL_SCRIPT ? `""${bin}" install"` : `""${bin}" run "${script}""`]] : [bin, pmArgs];
-  // as in a terminal: many tools look at it (isTTY: a server's UI only for a person, prompts, watch modes)
-  const tty = viaCmd ? null : inTerminal(cmd, args, path);
-  const child = spawn(tty?.[0] ?? cmd, tty?.[1] ?? args, {
-    windowsVerbatimArguments: viaCmd,
-    cwd: info.dir,
-    // its own process group (not on Windows): stopping it stops what it started (vite, tsc…)
-    detached: process.platform !== "win32",
-    windowsHide: true,
-    // stdin open (never written, never ended) as in a terminal: a closed one reads as end of input,
-    // and servers on stdio (MCP) take that as "the client left" and quit at once. In a terminal,
-    // the pipe feeding `script` does that (see inTerminal).
-    stdio: [tty ? "ignore" : "pipe", "pipe", "pipe"],
-    env: {
-      ...process.env,
-      PATH: path,
-      NO_COLOR: "1",
-      FORCE_COLOR: "0",
-      CI: process.env.CI ?? "",
-      ...(tty ? { TERM: "dumb", COLUMNS: String(COLS), LINES: String(ROWS) } : {}),
-      // Debug: every Node process it starts listens for a debugger, each on a free loopback port
-      ...(debug ? { NODE_OPTIONS: `${(process.env.NODE_OPTIONS ?? "").replace(/--inspect(?:-brk|-wait)?(?:=\S*)?/g, "").trim()} ${INSPECT}`.trim() } : {}),
-    },
-  });
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: path,
+    // Debug: every Node process it starts listens for a debugger, each on a free loopback port
+    ...(debug ? { NODE_OPTIONS: `${(process.env.NODE_OPTIONS ?? "").replace(/--inspect(?:-brk|-wait)?(?:=\S*)?/g, "").trim()} ${INSPECT}`.trim() } : {}),
+  };
   const summary: RunSummary = {
     id: `run-${++shared.nextId}`,
     dir: info.dir,
@@ -251,14 +217,12 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
     url: null,
     ...(debug ? { debug: true as const } : {}),
   };
-  const run: Run = { summary, child, pieces: [], first: 0, size: 0, listeners: new Set() };
-  runs.set(summary.id, run);
+  const run: Run = { summary, child: {}, pieces: [], first: 0, size: 0, listeners: new Set() };
 
   const emit = (e: RunEvent) => {
     for (const l of run.listeners) l(e);
   };
   let reported: string | undefined;
-  let carriage = false;
   // Debug: each inspector the run's processes open is attached; at a process's end it's let go (A1)
   const scan = debug
     ? inspectorScan(
@@ -271,18 +235,8 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
         },
       )
     : undefined;
-  const add = (stream: "stdout" | "stderr") => (data: Buffer) => {
-    let text = data.toString("utf8").replace(ANSI, "");
-    // Node's notes about the inspector are the debugger's business, not the script's output
-    if (scan) text = scan(text);
-    if (tty) {
-      // a terminal's line ends (\r\n), and a line redrawn in place (\r: spinners, progress) kept as its last state
-      if (carriage && text && !text.startsWith("\n")) text = `\n${text}`;
-      carriage = text.endsWith("\r");
-      // eslint-disable-next-line no-control-regex -- a terminal's BEL / backspace, on purpose
-      text = text.replace(/\r+$/, "").replace(/\r\n/g, "\n").replace(/[^\n]*\r(?=[^\n])/g, "").replace(/\^D\x08\x08|[\x07\x08]/g, "");
-    }
-    if (!text) return;
+  const add = (stream: "stdout" | "stderr", text: string, up = 0) => {
+    if (!text && !up) return;
     for (const m of text.matchAll(new RegExp(LOCAL_URL.source, "g"))) {
       const u = m[0].replace("0.0.0.0", "localhost");
       summary.url ??= u;
@@ -297,69 +251,90 @@ async function startRun(dir: string, script: string, debug: boolean): Promise<Ru
       if (urls.length < 8 && !urls.some((x) => x.startsWith(origin))) urls.push(u);
     }
     reported ??= KILLED_BY.exec(text)?.[1]?.toUpperCase();
-    run.pieces.push({ text, stream });
+    run.pieces.push({ text, stream, ...(up ? { up } : {}) });
     run.size += text.length;
     while (run.size > LOG_LIMIT && run.pieces.length > 1) {
       run.size -= run.pieces.shift()!.text.length;
       run.first++;
     }
-    emit({ type: "out", seq: run.first + run.pieces.length - 1, text, stream });
+    emit({ type: "out", seq: run.first + run.pieces.length - 1, text, stream, ...(up ? { up } : {}) });
   };
-  child.stdout?.on("data", add("stdout"));
-  child.stderr?.on("data", add("stderr"));
+  const asks = (on: boolean) => {
+    if (!!summary.asks === on || summary.status !== "running") return;
+    if (on) summary.asks = summary.asked = true;
+    else delete summary.asks;
+    emit({ type: "asks", run: summary });
+  };
   const end = (code: number | null, error?: string, signal?: string) => {
     if (summary.status !== "running") return;
-    if (error) add("stderr")(Buffer.from(`${error}\n`));
+    if (error) add("stderr", `${error}\n`);
     // killed (its own signal, or one its wrapper reported while exiting 0): not "done"
     const killed = signal ?? reported;
     summary.status = run.stopping ? "stopped" : code === 0 && !killed ? "exited" : "failed";
     summary.exitCode = code;
     if (killed) summary.signal = killed;
     summary.endedAt = Date.now();
+    delete summary.asks;
     for (const ws of summary.inspectors ?? []) inspectorHooks()?.remove(ws);
     emit({ type: "exit", run: summary });
   };
+  // as in a terminal: many tools look at it (isTTY: a server's UI only for a person, prompts, watch modes), and
+  // what's typed on its screen goes to it (terminal.ts)
+  if (!viaCmd && process.platform !== "win32" && !process.env.PERVIDERE_SCRIPTS_NO_TTY) {
+    const { NO_COLOR: _n, FORCE_COLOR: _f, ...own } = env;
+    const vars = Object.fromEntries(Object.entries({ ...own, TERM: "xterm-256color", COLORTERM: "truecolor" }).filter((e): e is [string, string] => e[1] !== undefined));
+    const screen = new ScreenLog();
+    try {
+      const pty = await openSession(
+        { id: summary.id, project: info.dir, cwd: info.dir, shell: info.manager, script, startedAt: summary.startedAt },
+        { command: [cmd, ...args], cwd: info.dir, env: vars, cols: COLS, rows: ROWS },
+        {
+          data: (raw) => {
+            // Node's notes about the inspector are the debugger's business, not the script's output
+            const drawn = screen.write(scan ? scan(raw.replace(COLOURS, "")) : raw);
+            if (drawn) add("stdout", drawn.text, drawn.up);
+            // (answered: it goes on)
+            if (!screen.waits(true)) asks(false);
+          },
+          quiet: (keys) => asks(screen.waits(keys)),
+          exit: (code) => end(code),
+        },
+      );
+      run.child.pid = pty.pid;
+      summary.terminal = true;
+      runs.set(summary.id, run);
+      return summary;
+    } catch {
+      /* no terminal here (the dev server without bun): plain pipes */
+    }
+  }
+  const child = spawn(cmd, args, {
+    windowsVerbatimArguments: viaCmd,
+    cwd: info.dir,
+    // its own process group (not on Windows): stopping it stops what it started (vite, tsc…)
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    // stdin open (never written, never ended) as in a terminal: a closed one reads as end of input,
+    // and servers on stdio (MCP) take that as "the client left" and quit at once
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...env, CI: env.CI ?? "", NO_COLOR: "1", FORCE_COLOR: "0" },
+  });
+  run.child = child;
+  runs.set(summary.id, run);
+  const plain = (stream: "stdout" | "stderr") => (data: Buffer) => {
+    const text = data.toString("utf8").replace(ANSI, "");
+    add(stream, scan ? scan(text) : text);
+  };
+  child.stdout?.on("data", plain("stdout"));
+  child.stderr?.on("data", plain("stderr"));
   child.on("error", (e) => end(null, e.message));
-  // what the terminal wrapper leaves (the pipe's writer) goes as soon as the shell ends
-  if (tty)
-    child.on("exit", () => {
-      try {
-        if (child.pid) process.kill(-child.pid, "SIGKILL");
-      } catch {
-        /* none left */
-      }
-    });
   child.on("close", (code, signal) => end(code, undefined, signal ?? undefined));
   return summary;
 }
 
-/** The terminal scripts run in: wide enough for a dev server's banner and tables. */
+/** The terminal scripts start in: wide enough for a dev server's banner and tables. A screen that shows it gives it its own size. */
 const COLS = 120;
 const ROWS = 40;
-
-/**
- * A command run in a pseudo-terminal (macOS / Linux, through the system's `script`), so it sees a
- * terminal as it would in the user's: `process.stdin.isTTY` true (some servers start their UI only
- * then: with a pipe they take the caller for an MCP client), prompts, colours off by env, watch modes.
- * `script` needs a stdin it can read that never ends: a pipe from a `sleep` (macOS refuses sockets
- * and FIFOs; `/dev/null` would hand the program an end of input). The pipeline runs in the
- * background and the shell waits for `script` alone, whose status is the program's (once the program
- * ends, its shell ends the sleep: `script` would otherwise wait for that end of input). Null (plain
- * pipes then) on Windows or without `script`.
- */
-function inTerminal(bin: string, args: string[], path: string): [string, string[]] | null {
-  if (process.platform === "win32" || process.env.PERVIDERE_SCRIPTS_NO_TTY) return null;
-  const script = which("script", path) ?? (existsSync("/usr/bin/script") ? "/usr/bin/script" : null);
-  if (!script) return null;
-  const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
-  // the program, then (macOS' `script` waits for its stdin to end, not for the program) the sleep
-  // feeding it ended, so `script` ends too; the program's status is the run's
-  const inner = `stty cols ${COLS} rows ${ROWS} 2>/dev/null; ${[bin, ...args].map(q).join(" ")}; s=$?; pkill -g "$PERVIDERE_PGID" -x sleep 2>/dev/null; exit $s`;
-  const run = process.platform === "darwin" ? `${q(script)} -q /dev/null /bin/sh -c ${q(inner)}` : `${q(script)} -qfec ${q(inner)} /dev/null`;
-  // the sleep keeps nothing of ours open (its stderr away): the run's output ends with the program.
-  // `$$` is the run's process group (it starts detached): the program, in the terminal's own session, is told it
-  return ["/bin/sh", ["-c", `PERVIDERE_PGID=$$; export PERVIDERE_PGID; sleep 2147483647 2>/dev/null | ${run} & wait $!`]];
-}
 
 /**
  * A script killed by a signal, as runners print it: bun's `script "dev" was terminated by signal
@@ -375,6 +350,7 @@ export function dismissRun(id: string): { ok: true } | { error: string } {
   for (const l of run.listeners) l({ type: "exit", run: run.summary });
   run.listeners.clear();
   runs.delete(id);
+  forgetSession(id);
   return { ok: true };
 }
 
@@ -389,21 +365,21 @@ export function stopRun(id: string): RunSummary | { error: string } {
   return run.summary;
 }
 
-export function kill(child: ChildProcess, graceMs = 3000) {
+export function kill(child: Child, graceMs = 3000) {
   const pid = child.pid;
   if (!pid) return;
   if (process.platform === "win32") {
     spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
     return;
   }
-  // the whole tree, not only the group: a terminal (`script`) puts the program in a session of its own
+  // the whole tree, not only the group: a program can put what it starts in a group of its own
   const tree = descendants(pid);
   const signal = (s: NodeJS.Signals) => {
     try {
       process.kill(-pid, s);
     } catch {
       try {
-        child.kill(s);
+        child.kill?.(s);
       } catch {
         /* gone already */
       }

@@ -27,7 +27,7 @@ interface TerminalState {
 }
 export const useTerminals = create<TerminalState>(() => ({ terminals: [], active: {}, known: false, asked: 0 }));
 
-export const terminalsOf = (list: readonly TerminalInfo[], root: string | undefined): TerminalInfo[] => (root ? list.filter((t) => t.project === root) : []);
+export const terminalsOf = (list: readonly TerminalInfo[], root: string | undefined): TerminalInfo[] => (root ? list.filter((t) => t.project === root && !t.script) : []);
 /** The project's terminal on screen: the picked one, else its last. */
 export const activeOf = (s: Pick<TerminalState, "terminals" | "active">, root: string | undefined): TerminalInfo | undefined => {
   const own = terminalsOf(s.terminals, root);
@@ -100,6 +100,8 @@ export function onTerminalEvent(e: TerminalEvent) {
     if (!terminals.some((t) => t.id === e.terminal.id)) useTerminals.setState({ terminals: [...terminals, e.terminal] });
   } else if (e.type === "out") print(e.id, e.text, false);
   else if (e.type === "exit") {
+    // (a script's: how it ended is said over its screen, in the Scripts tab)
+    if (e.terminal.script) return useTerminals.setState({ terminals: terminals.map((t) => (t.id === e.terminal.id ? e.terminal : t)) });
     // `exit` and ⌃D close the tab, as terminal apps do; a shell that failed stays, so its last words can be read
     if (e.terminal.exitCode === 0) return void closeTerminal(e.terminal.id, true);
     useTerminals.setState({ terminals: terminals.map((t) => (t.id === e.terminal.id ? e.terminal : t)) });
@@ -109,6 +111,7 @@ export function onTerminalEvent(e: TerminalEvent) {
     const hadFocus = terminalFocused();
     forget(e.id);
     if (!t) return;
+    if (t.script) return useTerminals.setState({ terminals: terminals.filter((x) => x.id !== e.id) });
     const left = terminals.filter((x) => x.id !== e.id);
     const { closing, active } = useTerminals.getState();
     // the one beside the closed one comes on screen
@@ -191,7 +194,7 @@ export function takeFocusWish(): boolean {
   focusNext = false;
   return f;
 }
-function wishFocus() {
+export function wishFocus() {
   focusNext = true;
   useTerminals.setState((s) => ({ asked: s.asked + 1 }));
 }
@@ -240,7 +243,7 @@ export function pickTerminal(t: TerminalInfo) {
 /** An ended terminal's place taken by a new shell in the same folder. */
 export async function replaceTerminal(id: string) {
   const t = useTerminals.getState().terminals.find((x) => x.id === id);
-  if (!t) return;
+  if (!t || t.script) return;
   await newTerminal(t.cwd === t.project ? undefined : t.cwd);
   await closeTerminal(id, true);
 }

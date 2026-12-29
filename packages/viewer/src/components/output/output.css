@@ -98,3 +98,5 @@
 .pv-logbar__toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; }
 .pv-logbar__toggle input { margin: 0; accent-color: var(--chakra-colors-selection-solid); }
 .pv-logbar__hidden { color: var(--chakra-colors-fg-subtle); }
+.pv-logbar__asks { color: var(--chakra-colors-diff-changed-fg); }
+.pv-logbar__answer { background: color-mix(in srgb, var(--chakra-colors-diff-changed-fg) 14%, transparent); color: var(--chakra-colors-diff-changed-fg); }

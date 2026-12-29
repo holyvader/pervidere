@@ -1,4 +1,4 @@
-import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo, type Snapshot } from "@pervidere/schema";
+import { addOutput, INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo, type Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { sourceOf } from "./diff.ts";
 import { LOCAL_URL } from "./localUrl.ts";
@@ -62,7 +62,7 @@ const lastLine = (text: string) =>
     .at(-1);
 
 /** Follows a run's output until it ends (resolves with how it ended); `onText` sees each piece. */
-async function follow(id: string, gen: number, onText: (text: string) => void): Promise<RunSummary | undefined> {
+async function follow(id: string, gen: number, onText: (text: string, up?: number) => void): Promise<RunSummary | undefined> {
   follower?.abort();
   const abort = (follower = new AbortController());
   let ended: RunSummary | undefined;
@@ -80,7 +80,7 @@ async function follow(id: string, gen: number, onText: (text: string) => void): 
       for (const line of lines) {
         if (!line) continue;
         const e = JSON.parse(line) as RunEvent | { type: "missing" };
-        if (e.type === "out") onText(e.text);
+        if (e.type === "out") onText(e.text, e.up);
         else if (e.type === "exit") ended = e.run;
       }
     }
@@ -125,8 +125,8 @@ export async function runCommit(rootDir: string, sha: string, opts: { base?: boo
     const install = await post<RunSummary>("/api/scripts/run", { path: dir, script: INSTALL_SCRIPT });
     useBranchRun.setState({ runId: install.id });
     let out = "";
-    const installed = await follow(install.id, gen, (t) => {
-      out = (out + t).slice(-4000);
+    const installed = await follow(install.id, gen, (t, up) => {
+      out = addOutput(out, { text: t, up }).slice(-4000);
       if (live()) useBranchRun.setState({ line: lastLine(t) ?? useBranchRun.getState().line });
     });
     if (!live()) return;
@@ -136,8 +136,8 @@ export async function runCommit(rootDir: string, sha: string, opts: { base?: boo
     const dev = await post<RunSummary>("/api/scripts/run", { path: dir, script });
     useBranchRun.setState({ runId: dev.id, ...(dev.url ? { phase: "running", url: dev.url } : {}) });
     out = "";
-    const ended = await follow(dev.id, gen, (t) => {
-      out = (out + t).slice(-4000);
+    const ended = await follow(dev.id, gen, (t, up) => {
+      out = addOutput(out, { text: t, up }).slice(-4000);
       if (!live()) return;
       const url = useBranchRun.getState().url ?? LOCAL_URL.exec(t)?.[0]?.replace("0.0.0.0", "localhost");
       useBranchRun.setState({ line: lastLine(t) ?? useBranchRun.getState().line, ...(url ? { url, phase: "running" } : {}) });

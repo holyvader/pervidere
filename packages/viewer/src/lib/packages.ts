@@ -1,4 +1,4 @@
-import { INSTALL_SCRIPT, type PackageFolder, type PackagesInfo, type RunSummary } from "@pervidere/schema";
+import { addOutput, INSTALL_SCRIPT, type PackageFolder, type PackagesInfo, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { useDiskFiles } from "./diskFiles.ts";
@@ -154,17 +154,15 @@ const post = async <T>(path: string, body: unknown): Promise<T> => {
 /** The end of a run's output. */
 async function tailOf(id: string): Promise<string> {
   const text = await fetch(`/api/scripts/log?id=${encodeURIComponent(id)}&from=0`).then((r) => r.text()).catch(() => "");
-  const out = text
-    .split("\n")
-    .flatMap((l) => {
-      try {
-        const e = JSON.parse(l) as { type: string; text?: string };
-        return e.type === "out" ? [e.text ?? ""] : [];
-      } catch {
-        return [];
-      }
-    })
-    .join("");
+  let out = "";
+  for (const l of text.split("\n")) {
+    try {
+      const e = JSON.parse(l) as RunEvent;
+      if (e.type === "out") out = addOutput(out, e);
+    } catch {
+      /* the last, unfinished line */
+    }
+  }
   return out.trim().split("\n").slice(-12).join("\n");
 }
 

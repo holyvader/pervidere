@@ -3,9 +3,11 @@ import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconS
 import { useEffect, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
-import { firstScript, isInstall, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
+import { firstScript, isInstall, onScreen, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { usePackages } from "../../lib/packages.ts";
 import { PackagesQuestionCard } from "../packages/PackagesList.tsx";
+import { wishFocus } from "../../lib/terminal.ts";
+import { clearTerminalScreen, ScriptScreen } from "../terminal/TerminalPanel.tsx";
 import { FreePortButton } from "./FreePort.tsx";
 import { RunLog } from "./RunLog.tsx";
 import { isClearKey } from "./runLogMenu.tsx";
@@ -27,7 +29,7 @@ import { useExplorer, showCode } from "../../store.ts";
 export function RunMark({ run }: { run?: RunView }) {
   if (!run) return <Box as="span" w="7px" flexShrink={0} />;
   const s = run.summary.status;
-  if (s === "running") return <Box as="span" w="7px" h="7px" rounded="full" flexShrink={0} bg="diff.added.solid" title="running" />;
+  if (s === "running") return <Box as="span" w="7px" h="7px" rounded="full" flexShrink={0} bg={run.summary.asks ? "diff.changed.fg" : "diff.added.solid"} title={run.summary.asks ? "waiting for your answer" : "running"} />;
   if (s === "stopped")
     return (
       <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color="fg.subtle" title="stopped">
@@ -42,8 +44,13 @@ export function RunMark({ run }: { run?: RunView }) {
 }
 
 export function ScriptsConsole() {
-  const { open, info, error, runs, selected } = useScripts();
-  const { run, stop, restart, show, close, dismiss, clearLog } = useScripts.getState();
+  const { open, info, error, runs, selected, screens } = useScripts();
+  const { run, stop, restart, show, close, dismiss, showScreen } = useScripts.getState();
+  const clearLog = (name: string) => {
+    const s = useScripts.getState().runs[name]?.summary;
+    useScripts.getState().clearLog(name);
+    if (s?.terminal) clearTerminalScreen(s.id);
+  };
   const actions = { show, run: (n: string, o?: { debug?: boolean }) => void run(n, o), restart: (n: string, o?: { debug?: boolean }) => void restart(n, o), stop: (n: string) => void stop(n), dismiss: (n: string) => void dismiss(n), clearLog };
   const question = usePackages((s) => s.question);
   const sheet = useRef<HTMLElement>(null);
@@ -63,10 +70,19 @@ export function ScriptsConsole() {
     if (open) sheet.current?.focus({ preventScroll: true });
   }, [open]);
 
+  const picked = selected && info?.scripts[selected] !== undefined ? selected : firstScript(info?.scripts);
+  const pickedRun = picked ? runs[picked] : undefined;
+  const screenOn = open && onScreen(pickedRun, screens);
+  // a question on screen takes the keyboard from the console (the ▶ just pressed), never from an editor or a chat
+  useEffect(() => {
+    const at = document.activeElement;
+    if (screenOn && (!at || at === document.body || sheet.current?.contains(at))) wishFocus();
+  }, [screenOn, pickedRun?.summary.id]);
+
   if (!open) return null;
   const names = Object.keys(info?.scripts ?? {});
-  const current = selected && info?.scripts[selected] !== undefined ? selected : firstScript(info?.scripts);
-  const view = current ? runs[current] : undefined;
+  const current = picked;
+  const view = pickedRun;
   const running = view?.summary.status === "running";
   const port = current ? scriptPort(info?.scripts[current], view) : undefined;
 
@@ -127,6 +143,7 @@ export function ScriptsConsole() {
                 <RunMark run={r} />
                 <span className="pv-scripts__name">{scriptLabel(name)}</span>
                 {install && <span className="pv-scripts__port">deps</span>}
+                {r?.summary.asks && <span className="pv-scripts__asks">asks</span>}
                 {r?.summary.status === "running" && r.summary.url && <span className="pv-scripts__port">{portOf(r.summary.url)}</span>}
               </button>
               {r?.summary.status === "running" ? (
@@ -209,8 +226,10 @@ export function ScriptsConsole() {
           const empty = view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : "";
           return (
             <>
-              {view && <OutputToolbar log={log} view={outView} onView={setView} raw={raw} onRaw={setRaw} />}
-              {raw || !view ? (
+              {view && <OutputToolbar log={log} view={outView} onView={setView} raw={raw} onRaw={setRaw} screen={view.summary.terminal && { on: screenOn, asks: !!view.summary.asks, set: (on) => showScreen(view.summary.id, on) }} />}
+              {screenOn && view ? (
+                <ScriptScreen id={view.summary.id} name={scriptLabel(current!)} ended={!running} onEvents={() => showScreen(view.summary.id, false)} onClear={() => clear?.()} />
+              ) : raw || !view ? (
                 <RunLog log={log} label="Script output" resetKey={current} onClear={clear} onLink={onLink} empty={empty} />
               ) : (
                 <StructuredLog log={log} view={outView} onView={setView} root={useExplorer.getState().snapshot?.rootDir} resetKey={current} label="Script output" empty={empty} onLink={onLink} onClear={clear} onShowRaw={() => setRaw(true)} />

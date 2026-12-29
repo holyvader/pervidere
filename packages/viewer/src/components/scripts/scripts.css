@@ -73,3 +73,4 @@
 }
 .pv-runlog__link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; cursor: pointer; }
 .pv-runlog__link:hover { text-decoration-color: currentColor; }
+.pv-scripts__asks { font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-diff-changed-fg); }

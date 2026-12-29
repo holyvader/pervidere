@@ -1,4 +1,4 @@
-import { INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
+import { addOutput, INSTALL_SCRIPT, type RunEvent, type RunSummary, type ScriptsInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { branchFollowing } from "./branchRun.ts";
 import { LOCAL_URL } from "./localUrl.ts";
@@ -51,6 +51,9 @@ interface ScriptsState {
   dismiss: (script: string) => Promise<void>;
   /** Empties a run's output on screen (it keeps running): only what comes after shows, also after a reload. */
   clearLog: (script: string) => void;
+  /** Runs whose screen was asked for (or put away) by hand: else it shows once the script asked something. */
+  screens: Record<string, boolean>;
+  showScreen: (id: string, on: boolean) => void;
   show: (script?: string) => void;
   close: () => void;
 }
@@ -117,11 +120,11 @@ export const useScripts = create<ScriptsState>((set, get) => {
       if (!view || view.summary.id !== summary.id) return;
       if (e.type === "out") {
         if (e.seq < view.next) return;
-        const log = (view.log + e.text).slice(-LOG_KEEP);
+        const log = addOutput(view.log, e).slice(-LOG_KEEP);
         // the address a dev server prints: the server finds it too, but the page sees it first
         const url = view.summary.url ?? LOCAL_URL.exec(e.text)?.[0] ?? null;
         set((s) => ({ runs: { ...s.runs, [summary.script]: { summary: { ...view.summary, url }, log, next: e.seq + 1 } } }));
-      } else if (e.type === "exit") set((s) => ({ runs: { ...s.runs, [summary.script]: { ...s.runs[summary.script]!, summary: e.run } } }));
+      } else if (e.type === "exit" || e.type === "asks") set((s) => ({ runs: { ...s.runs, [summary.script]: { ...s.runs[summary.script]!, summary: e.run } } }));
     };
     try {
       const view = get().runs[summary.script];
@@ -173,7 +176,7 @@ export const useScripts = create<ScriptsState>((set, get) => {
       if (get().dir !== dir || !data?.runs) return schedulePoll();
       for (const r of data.runs) {
         const v = get().runs[r.script];
-        if (v?.summary.id === r.id && !following.has(r.id) && (v.summary.status !== r.status || v.summary.url !== r.url)) set((s) => ({ runs: { ...s.runs, [r.script]: { ...v, summary: r } } }));
+        if (v?.summary.id === r.id && !following.has(r.id) && (v.summary.status !== r.status || v.summary.url !== r.url || v.summary.asks !== r.asks)) set((s) => ({ runs: { ...s.runs, [r.script]: { ...v, summary: r } } }));
       }
       schedulePoll();
     }, 3000);
@@ -182,6 +185,7 @@ export const useScripts = create<ScriptsState>((set, get) => {
   return {
     runs: {},
     open: false,
+    screens: {},
 
     load: async (dir) => {
       if (dir === get().dir && (get().info || get().error)) return;
@@ -279,6 +283,8 @@ export const useScripts = create<ScriptsState>((set, get) => {
       set((s) => ({ runs: { ...s.runs, [script]: { ...s.runs[script]!, log: "" } } }));
     },
 
+    showScreen: (id, on) => set((s) => ({ screens: { ...s.screens, [id]: on } })),
+
     show: (script) => {
       set((s) => ({ open: true, selected: script ?? s.selected ?? firstScript(s.info?.scripts) }));
       followSelected();
@@ -296,9 +302,13 @@ export const firstScript = (scripts: Record<string, string> | undefined) => {
   return names.find((n) => n !== INSTALL_SCRIPT) ?? names[0];
 };
 
+/** A run's own screen is shown instead of its log: it asked something, or it was picked. */
+export const onScreen = (run: RunView | undefined, screens: Record<string, boolean>): boolean => !!run?.summary.terminal && (screens[run.summary.id] ?? !!run.summary.asked);
+
 /** How a run is going, in a few words. */
 export function runWords(s: RunSummary): string {
   const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.round(ms / 60_000)}m`);
+  if (s.asks) return "waiting for your answer";
   if (s.status === "running") return `running ${took(Date.now() - s.startedAt)}`;
   const end = s.endedAt ?? Date.now();
   if (s.status === "stopped") return `stopped · ${took(end - s.startedAt)}`;

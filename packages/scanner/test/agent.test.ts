@@ -6,7 +6,7 @@ import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { findClaude } from "../src/assistantRun.ts";
 import { alwaysOf, SKIPPED } from "../src/questions.ts";
 import { type AgentEvent, agentRunning, answerPermission, appendPrompt, createFollower, MODE_RULES, modeOptions, parseAgentRequest, PLAN_DENY, PLAN_FALLBACK, plansDirectoryFor, resolvePlanText, runAgent, stopAgent, summarize, toEvents } from "../src/agent.ts";
-import { userPath } from "../src/scripts.ts";
+import { userPath } from "../src/userPath.ts";
 import { AGENT_MODES } from "@pervidere/schema";
 
 // A stand-in for the SDK's query(): plays a scripted session against the options runAgent passes.

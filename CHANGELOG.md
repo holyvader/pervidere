@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.110
+- New: Answer scripts that ask you something (#244)
+  A script that uses inquirer or another prompt opens its own screen in the Scripts tab: type, pick with the arrows, press Enter.
+  A script that waits for you says so in the list and the status bar. Terminal, beside Raw, shows any script's screen.
+- Better: Spinners and progress bars take one line in a script's output (#244)
+
 ## 0.8.109
 - Better: A thread you discard is grayed out at once (#243)
   Its tab and its copy in Projects say Discarding… and can't be opened while the folder is deleted; the project shows Main meanwhile.

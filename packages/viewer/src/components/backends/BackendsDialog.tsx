@@ -5,7 +5,9 @@ import { IconAgent, IconBack, IconEdit, IconFolderOpen, IconPlus, IconServer, Ic
 import type { Backend, BackendElsewhere, BackendFolderInfo } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REST, startOf, startsOf } from "../../graph/backendMatch.ts";
-import { requestsWord } from "../../graph/connectorWork.ts";
+import { connectorIssues, requestsWord } from "../../graph/connectorWork.ts";
+import { connectorKey, ISSUE_WORDS } from "../../graph/connectors.ts";
+import { connectorsIn, movedIn, useConnectors } from "../../lib/connectors.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { connectRequests } from "../../lib/connectorsDraft.ts";
@@ -18,7 +20,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { askOnce } from "../../lib/workspaceTrust.ts";
 import { useExplorer } from "../../store.ts";
 import { FolderChooser } from "../clone/CloneDialog.tsx";
-import { answersWord, backendCodeEntries, backendEntries, crumbEntries, dialogEntries, elsewhereEntries, openAsProject, openWork } from "./backendMenus.tsx";
+import { answersWord, backendCodeEntries, backendEntries, crumbEntries, dialogEntries, elsewhereEntries, issueEntries, openAsProject, openWork, removeConnector, stillRight } from "./backendMenus.tsx";
 import { useConnectorsOf } from "./useAnswer.ts";
 import "../views/codeView.css";
 
@@ -75,6 +77,10 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
   const untold = useMemo(() => (snapshot && index ? openWork({ snapshot, index }) : []), [snapshot, index, connectors]);
   const engine = useEngine();
   const ai = engine && nameOf(engine);
+  // the connectors to look at: gone with their function, out of date, or no longer needed
+  const connectorsKept = useConnectors((c) => connectorsIn(c, root));
+  const moved = useConnectors((c) => movedIn(c, root));
+  const issues = useMemo(() => (snapshot && index ? connectorIssues(snapshot, index, connectorsKept, moved) : []), [snapshot, index, connectorsKept, moved]);
   const connect = () => (closeBackends(), connectRequests(untold));
   const area = (e: MouseEvent) => openMenu(e, dialogEntries(() => setView({ add: true }), () => void loadBackends(root), { n: untold.length, run: connect }), "Backends");
   const save = async (change: (l: Backend[]) => Backend[]) => {
@@ -153,6 +159,33 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
               <IconPlus size={12} /> {asked !== undefined && some ? "Add another backend" : "Add a backend"}
             </Button>
           </Flex>
+          {!!issues.length && asked === undefined && snapshot && (
+            <Box mt="4" pt="3" borderTopWidth="1px" borderColor="border.muted">
+              <Text {...small} fontWeight="medium" mb="1.5">
+                Connectors to look at, {issues.length} of {connectorsKept.length}
+              </Text>
+              <Box role="list" aria-label="Connectors to look at" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" maxH="200px" overflowY="auto">
+                {issues.map(({ c, issue }, i) => (
+                  <Flex key={connectorKey(c)} role="listitem" aria-label={`${c.request.method} ${c.request.path}`} tabIndex={0} data-menu="" data-connector-issue={issue} align="center" gap="2" px="3.5" py="1.5" borderTopWidth={i ? "1px" : 0} borderColor="border.muted" onContextMenu={(e) => openMenu(e, issueEntries({ root, snapshot }, c, issue), c.from.name)}>
+                    <Text fontFamily="mono" fontSize={textPx(12)} flexShrink={0}>
+                      {c.request.method} {c.request.path}
+                    </Text>
+                    <Text flex="1" minW="0" truncate {...small} title={`${c.from.file} ${c.from.name}`}>
+                      from {c.from.name}: {ISSUE_WORDS[issue]}
+                    </Text>
+                    {issue === "outdated" && (
+                      <Button size="2xs" variant="outline" onClick={() => void stillRight({ root, snapshot }, c)}>
+                        Still right
+                      </Button>
+                    )}
+                    <Button size="2xs" variant="outline" onClick={() => void removeConnector({ root, snapshot }, c)}>
+                      Remove
+                    </Button>
+                  </Flex>
+                ))}
+              </Box>
+            </Box>
+          )}
           {!!untold.length && asked === undefined && (
             <Flex mt="4" pt="3" borderTopWidth="1px" borderColor="border.muted" align="center" gap="3" data-connect-offer={untold.length}>
               <Text flex="1" {...small}>

@@ -9,7 +9,8 @@ import { declaredLine } from "../../lib/callCode.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, signatureText, Tok, Url } from "../views/callParts.tsx";
-import { connectorWord } from "../../graph/connectors.ts";
+import { connectorHealth, connectorWord } from "../../graph/connectors.ts";
+import { movedIn, useConnectors } from "../../lib/connectors.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { askConnector, backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries, setConnector, type Told } from "./backendMenus.tsx";
@@ -65,6 +66,10 @@ export function RequestRow({ at, call, path, owner, level, indent, number, told 
   const engine = useEngine();
   const ai = engine && nameOf(engine);
   const connector = told.connector;
+  // out of date: the function it hangs on changed since it was said, or a line it quoted isn't there any more
+  const moved = useConnectors((c) => movedIn(c, at.root));
+  const stale = !!connector && !at.chain.length && connectorHealth(at.snapshot, connector, moved) === "outdated";
+  const toldNow = stale ? { ...told, stale } : told;
   const a = useAnswer(at, call, path, open, connector);
   const toggle = () => setOpen(!open);
   const shown = path ?? call.path;
@@ -82,12 +87,12 @@ export function RequestRow({ at, call, path, owner, level, indent, number, told 
         tabIndex={0}
         data-menu=""
         data-request={`${call.method} ${shown}`}
-        data-connector={connector ? connector.state : undefined}
+        data-connector={connector ? (stale ? "outdated" : connector.state) : told.spare && !at.chain.length ? "spare" : undefined}
         className="pv-rtree__row pv-calls__row"
-        title={`${connector ? `${word![0]!.toUpperCase()}${word!.slice(1)}: the code doesn't tell this request${connector.why ? `\n${connector.why}` : ""}\n` : ""}${a ? `${a.address}\nAnswered by ${a.backend.name}: ${open ? "hide" : "show"} what happens there` : `${call.base ? `${call.base} + ${shown}\n` : ""}${untold ? "The code doesn't tell which request this is. Right-click to set it" : "A request to a server. Right-click to say which repository answers it"}`}`}
+        title={`${connector ? `${word![0]!.toUpperCase()}${word!.slice(1)}: the code doesn't tell this request${connector.why ? `\n${connector.why}` : ""}${stale ? "\nThe code changed since it was said: right-click to say it's still right, or to have it checked again" : ""}\n` : ""}${a ? `${a.address}\nAnswered by ${a.backend.name}: ${open ? "hide" : "show"} what happens there` : `${call.base ? `${call.base} + ${shown}\n` : ""}${untold ? "The code doesn't tell which request this is. Right-click to set it" : "A request to a server. Right-click to say which repository answers it"}`}`}
         onClick={a ? toggle : undefined}
         onKeyDown={(e) => foldKeys(e, open, a && toggle)}
-        onContextMenu={(e) => openMenu(e, requestEntries(at, call, a, a?.address ?? shown, owner, told), `${call.method} ${shown}`)}
+        onContextMenu={(e) => openMenu(e, requestEntries(at, call, a, a?.address ?? shown, owner, toldNow), `${call.method} ${shown}`)}
       >
         {number ?? <LineNo at={at} from={owner} line={call.line} />}
         <Fold open={a ? open : undefined} toggle={a && toggle} />
@@ -104,8 +109,9 @@ export function RequestRow({ at, call, path, owner, level, indent, number, told 
             </span>
           )}
           {word && (
-            <span className="pv-backend__told" data-state={connector!.state} data-told="">
+            <span className="pv-backend__told" data-state={stale ? "outdated" : connector!.state} data-told="">
               {word}
+              {stale ? " · check it" : ""}
             </span>
           )}
           <Tok k="cmt">{`  // ${by}${a ? "" : untold ? " · the code doesn't tell which request" : " · API, ends here"}`}</Tok>

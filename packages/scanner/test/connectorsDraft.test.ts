@@ -167,6 +167,21 @@ describe("connectors proposed by an assistant", () => {
     expect(asked).toHaveLength(3);
   });
 
+  test("CFILE-9 the list says which connectors quote a line that isn't in the code as quoted any more", async () => {
+    const list = async () => (await backendsRequest("/connectors", "GET", new URLSearchParams({ path: web }), "", undefined, ctx)).body as { connectors: unknown[]; moved?: string[] };
+    const c = { from: place("getBooking"), sends: send, request: { method: "GET", path: "/bookings/{id}" }, because: good.because, by: "claude", state: "confirmed" };
+    const hand = { ...c, from: place("cancelBooking"), because: undefined, by: "hand" };
+    mkdirSync(join(web, ".pervidere"), { recursive: true });
+    writeFileSync(join(web, CONNECTORS_FILE), JSON.stringify({ connectors: [c, hand] }));
+    expect((await list()).moved).toBeUndefined();
+    // the registry's line changes: the one that quoted it says so, the one set by hand quotes nothing
+    const was = FILES["src/api/client.ts"]!;
+    writeFileSync(join(web, "src/api/client.ts"), was.replace('"/bookings/{id}" },\n  cancel', '"/v2/bookings/{id}" },\n  cancel'));
+    expect((await list()).moved).toEqual(["src/api/bookings.ts#getBooking > src/api/send.ts#send"]);
+    writeFileSync(join(web, "src/api/client.ts"), was);
+    expect((await list()).moved).toBeUndefined();
+  });
+
   test("only what the app's own window may ask: an open project, its files, one job at a time", async () => {
     expect((await post("", { work, backends }, join(tmp, "elsewhere"))).status).toBe(400);
     expect(workProblem([], backends)).toBeString();

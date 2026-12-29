@@ -28,6 +28,10 @@ const NONE: readonly Connector[] = [];
 /** A project's connectors; the same list until it changes. */
 export const connectorsIn = (s: ConnectorsState, root: string | undefined): readonly Connector[] => (root ? s.lists[root]?.connectors : undefined) ?? NONE;
 
+const NO_KEYS: readonly string[] = [];
+/** The connectors whose quoted lines aren't in the code as quoted any more, by their key. */
+export const movedIn = (s: ConnectorsState, root: string | undefined): readonly string[] => (root ? s.lists[root]?.moved : undefined) ?? NO_KEYS;
+
 async function ask<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/backends/connectors${path}`, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };

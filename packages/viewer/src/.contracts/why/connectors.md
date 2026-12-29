@@ -14,3 +14,9 @@ Bart (2026-12-29): "have an option to ask AI to generate backend connectors". It
 
 ## CONN-8 what an assistant proposes is reviewed before any of it is kept, and what is kept says which assistant told it
 Bart's pick (2026-12-29): an assistant's connector counts only after it's accepted in a review. The mark stays afterwards, so a wrong one can be traced to who said it
+
+## CONN-9 a connector says it may be out of date when the function it hangs on changed since it was said, or a line it quotes isn't in the code as quoted; it stays in use until someone says it's still right, changes it or removes it
+A connector is somebody's word from another day (CONN-2). Most changes to a function don't change its request, so the connector keeps working and only says so; dropping it would lose the endpoint on every edit
+
+## CONN-11 after the project is read again, the new requests the code doesn't tell are counted and offered to an assistant; none is asked by itself
+Bart (2026-12-29): "Also offered after a rescan finds new open requests (never started by itself)". An assistant costs time and tokens, so it starts only on a click

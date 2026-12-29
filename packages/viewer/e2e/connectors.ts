@@ -176,6 +176,47 @@ try {
   check(has(why, ["Change what this request is…", "Show why", "Remove the connector"]), "a told request shows why from its menu", why);
   await page.keyboard.press("Escape");
   await shot("connect-done");
+
+  // ── the code changes under them ───────────────────────────────────────────────────────────────────────
+  const src = (f: string) => join(web, f);
+  writeFileSync(src("src/api/bookings.ts"), `${readFileSync(src("src/api/bookings.ts"), "utf8").replace("getBooking(id: string) {", "getBooking(id: string) { console.log('asked');")}\nexport async function listBookings() { return call('listBookings'); }\n`);
+  writeFileSync(src("src/pages/booking.tsx"), `${readFileSync(src("src/pages/booking.tsx"), "utf8")}\nexport async function List() { await listBookings(); return <div />; }\n`.replace("import { getBooking, cancelBooking }", "import { getBooking, cancelBooking, listBookings }"));
+  const outdated = page.locator('[data-request="GET /bookings/{id}"][data-connector="outdated"]').first();
+  await outdated.waitFor({ timeout: 30000 });
+  check(/set by hand · check it/.test(await text(outdated.locator("[data-told]"))), "CONN-9 its function changed: the connector says to check it, and still tells the request", await text(outdated));
+  const notice = page.getByText(/new request ends in a shared client/);
+  await notice.waitFor({ timeout: 10000 });
+  ok("CONN-11 read again: the new untold request is counted and offered");
+  check((await page.locator('[data-connect]').count()) === 0, "CONN-11 nothing is asked by itself");
+  await shot("connectors-outdated");
+  await page.getByRole("button", { name: "Connect it…" }).click();
+  await ask.locator('[data-connect="ask"]').waitFor();
+  check(/New since the project was read last/.test(await text(ask)) && (await ask.locator("[data-connect-work]").count()) === 1, "the offer opens the dialog for the new one only", await text(ask));
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await ask.waitFor({ state: "hidden" });
+  const stale = await menuOf(outdated);
+  check(has(stale, ["Change what this request is…", "It's still right", "Ask Claude to check it again…", "Remove the connector"]), "CONN-9 its menu: still right, or asked again", stale);
+  await menu.getByRole("menuitem", { name: "It's still right" }).click();
+  await page.locator('[data-request="GET /bookings/{id}"][data-connector="confirmed"]').first().waitFor({ timeout: 5000 });
+  ok("said to be still right, it isn't marked any more");
+  // cancelBooking goes: its connector is listed in Backends, to remove
+  writeFileSync(src("src/api/bookings.ts"), readFileSync(src("src/api/bookings.ts"), "utf8").split("\n").filter((l) => !l.includes("cancelBooking")).join("\n"));
+  writeFileSync(src("src/pages/booking.tsx"), readFileSync(src("src/pages/booking.tsx"), "utf8").split("\n").filter((l) => !l.includes("function Cancel")).join("\n").replace("getBooking, cancelBooking, listBookings", "getBooking, listBookings"));
+  await page.locator('[data-request="GET /cancelBooking/{id}"]').first().waitFor({ state: "detached", timeout: 30000 });
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.keyboard.type("Backends in Other");
+  await page.keyboard.press("Enter");
+  const backendsDialog = page.getByRole("dialog");
+  const issue = backendsDialog.locator("[data-connector-issue]");
+  await issue.first().waitFor({ timeout: 8000 });
+  check((await issue.count()) === 1 && (await issue.first().getAttribute("data-connector-issue")) === "gone" && /cancelBooking: its function isn't in the code any more/.test(await text(issue.first())), "CONN-10 a connector whose function is gone is listed in Backends", await text(issue.first()));
+  check(/1 request/.test(await text(backendsDialog.locator("[data-connect-offer]"))), "CONN-6 Backends offers to connect the request that's left", await text(backendsDialog.locator("[data-connect-offer]")));
+  await shot("connectors-backends");
+  const issueMenu = await menuOf(issue.first(), "keyboard");
+  check(has(issueMenu, ["Copy", "Remove the connector"]) && issueMenu.at(-1) === "Remove the connector", "its menu, Remove last (⇧F10)", issueMenu);
+  await menu.getByRole("menuitem", { name: "Remove the connector" }).click();
+  await issue.first().waitFor({ state: "detached", timeout: 5000 });
+  check(kept()?.length === 1 && kept()![0]!.from.name === "getBooking", "removed from the file", kept());
   check(errors.length === 0, "no page errors", errors);
 } catch (e) {
   fail(`stopped: ${(e as Error).message}`);

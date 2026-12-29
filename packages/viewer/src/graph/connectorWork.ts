@@ -1,7 +1,7 @@
-import type { ConnectorPlace, ConnectorWork, Snapshot } from "@pervidere/schema";
-import { addressOf } from "./address.ts";
+import type { Connector, ConnectorPlace, ConnectorWork, Snapshot } from "@pervidere/schema";
+import { addressOf, addressOpen } from "./address.ts";
 import { type CallRow, callersOf, callTree } from "./callTree.ts";
-import { type ConnectorIndex, placeKey, placeOf, type WayStep } from "./connectors.ts";
+import { type ConnectorIndex, type ConnectorIssue, connectorHealth, connectorKey, indexConnectors, placeKey, placeOf, type WayStep } from "./connectors.ts";
 import type { GraphIndex } from "./relations.ts";
 
 /*
@@ -56,21 +56,63 @@ export function workOf(s: Snapshot, row: Open): ConnectorWork[] {
   return done(out);
 }
 
-const kept = new WeakMap<Snapshot, { n: unknown; work: ConnectorWork[] }>();
-/** Every open request of the project: the call trees of what nothing calls, read to their ends. `n`: what the connectors are now (connectorsOf). */
-export function openRequests(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): ConnectorWork[] {
+const spares = (rows: readonly CallRow[]): Connector[] => rows.flatMap((r) => (r.kind === "api" ? (r.spare ? [r.spare] : []) : r.kind === "el" ? spares(r.kids) : []));
+
+interface Read {
+  work: ConnectorWork[];
+  /** Connectors on a way where the code tells the request itself: not used there. */
+  spare: Connector[];
+}
+const kept = new WeakMap<Snapshot, { n: unknown; read: Read }>();
+/** The project's call trees read to their ends, from what nothing calls. `n`: what the connectors are now (connectorsOf). */
+export function projectRequests(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): Read {
   const was = kept.get(s);
-  if (was && was.n === n) return was.work;
+  if (was && was.n === n) return was.read;
   const out = new Map<string, ConnectorWork & { seen: Set<string> }>();
+  const spare = new Set<Connector>();
+  const take = (rows: CallRow[]) => {
+    add(s, out, apis(rows).flatMap(openOf));
+    if (connectors) for (const c of spares(rows)) spare.add(c);
+  };
   for (const node of Object.values(s.nodes)) {
     if (!STARTS.has(node.kind) || callersOf(s, index, node.id).length) continue;
-    add(s, out, apis(callTree(s, index, node.id, undefined, connectors).rows).flatMap(openOf));
+    take(callTree(s, index, node.id, undefined, connectors).rows);
     // (a class nothing calls by name: each of its methods is a start)
-    for (const f of node.functions ?? []) add(s, out, apis(callTree(s, index, node.id, f.name, connectors).rows).flatMap(openOf));
+    for (const f of node.functions ?? []) take(callTree(s, index, node.id, f.name, connectors).rows);
   }
-  const work = done(out);
-  kept.set(s, { n, work });
-  return work;
+  const read = { work: done(out), spare: [...spare] };
+  kept.set(s, { n, read });
+  return read;
+}
+/** Every open request of the project. */
+export const openRequests = (s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): ConnectorWork[] => projectRequests(s, index, connectors, n).work;
+
+/** The connectors to look at, the gone ones first: gone, out of date, or no longer needed. One that is used somewhere isn't spare. */
+export function connectorIssues(s: Snapshot, index: GraphIndex, list: readonly Connector[], moved?: readonly string[]): { c: Connector; issue: ConnectorIssue }[] {
+  if (!list.length) return [];
+  const spare = new Set(projectRequests(s, index, indexConnectors(list), list).spare.map(connectorKey));
+  const order: ConnectorIssue[] = ["gone", "outdated", "spare"];
+  return list
+    .flatMap((c) => {
+      const issue: ConnectorIssue | undefined = connectorHealth(s, c, moved) ?? (spare.has(connectorKey(c)) ? "spare" : undefined);
+      return issue ? [{ c, issue }] : [];
+    })
+    .sort((a, b) => order.indexOf(a.issue) - order.indexOf(b.issue));
+}
+
+/** Whether any request of the project may be untold: one whose address, as written, is all names. Cheap: nothing is walked. */
+export const mayBeOpen = (s: Snapshot): boolean => Object.values(s.nodes).some((n) => (n.apiCalls ?? []).some((c) => c.via !== "trpc" && addressOpen(addressOf(c))));
+
+/** A way to a sender, as it's told apart from another. */
+const wayKeys = (work: readonly ConnectorWork[]) => work.flatMap((w) => (w.ways.length ? w.ways : [[]]).map((way) => `${placeKey(w.sends)} < ${way.map(placeKey).join(">")}`));
+/** Of the open requests now, the ones that weren't there before: each sender with only its new ways. */
+export function newRequests(before: readonly ConnectorWork[], now: readonly ConnectorWork[]): ConnectorWork[] {
+  const had = new Set(wayKeys(before));
+  return now.flatMap((w) => {
+    if (!w.ways.length) return had.has(`${placeKey(w.sends)} < `) ? [] : [w];
+    const ways = w.ways.filter((way) => !had.has(`${placeKey(w.sends)} < ${way.map(placeKey).join(">")}`));
+    return ways.length ? [{ ...w, ways }] : [];
+  });
 }
 
 /** "3 requests" as a sentence counts them. */

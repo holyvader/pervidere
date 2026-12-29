@@ -29,3 +29,4 @@
 .pv-backend__proof { display: block; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: calc(11.5px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); }
 .pv-backend__proof > span { color: var(--chakra-colors-fg); }
 .pv-backend__proof:hover > span, .pv-backend__proof:focus-visible > span { text-decoration: underline; }
+.pv-backend__told[data-state="outdated"] { border-radius: 3px; box-shadow: inset 0 0 0 1px var(--chakra-colors-fg-warning, var(--chakra-colors-border-emphasized)); color: var(--chakra-colors-fg); }

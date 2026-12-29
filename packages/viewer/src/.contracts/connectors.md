@@ -12,3 +12,6 @@ CONN-5 a request the code doesn't tell can be set by hand, without an assistant
 CONN-6 a request the code doesn't tell can be put to any assistant that is on: from its row, its menu, and for all of them at once from the Backends dialog
 CONN-7 an assistant is asked about each sender once, with the ways to it, and never about a request the code or a connector already tells
 CONN-8 what an assistant proposes is reviewed before any of it is kept, and what is kept says which assistant told it
+CONN-9 a connector says it may be out of date when the function it hangs on changed since it was said, or a line it quotes isn't in the code as quoted; it stays in use until someone says it's still right, changes it or removes it
+CONN-10 a connector whose function is gone is never used, and one the code has made needless isn't either; both are listed in Backends to remove
+CONN-11 after the project is read again, the new requests the code doesn't tell are counted and offered to an assistant; none is asked by itself

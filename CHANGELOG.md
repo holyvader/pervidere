@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.122
+- New: Connectors tell you when the code changed under them
+  A connector whose function changed, or whose quoted line moved, says "check it" beside its request. Say it's still right, or have an assistant check it again.
+  Backends lists the connectors whose function is gone or that the code has made needless, to remove.
+  After the project is read again, new requests that end in a shared client are counted and offered to an assistant. Nothing is asked until you click.
+
 ## 0.8.121
 - New: Ask Claude, Codex or Gemini what a request is
   A request that ends in a shared client has Ask… on its row and in its menu, and Backends offers to connect all such requests at once. The assistant reads the project and changes nothing.

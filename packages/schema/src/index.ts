@@ -2479,6 +2479,8 @@ export interface ConnectorProof {
 /** GET /api/backends/connectors?path= */
 export interface ConnectorList {
   connectors: Connector[];
+  /** The ones (`from > sends`, as the file keys them) whose quoted lines aren't in the code as quoted any more. */
+  moved?: string[];
   /** Why the file couldn't be read. */
   error?: string;
 }

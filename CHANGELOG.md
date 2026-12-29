@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.125
+- Better: A C# backend's requests go on through MediatR and generic repositories
+  A message sent with `mediator.Send(…)` leads to the class that handles it.
+  A call on `IRepository<Order>` shows as a call to the Order table.
+
 ## 0.8.124
 - New: A backend written in Java, Kotlin or C# shows its endpoints, and a request goes on through its code to the database
   Spring, JAX-RS, Micronaut, Ktor, ASP.NET controllers and minimal APIs; Spring Data, JPA, Exposed and EF Core tables.

@@ -11,8 +11,9 @@ import { type Call, type Cls, type Field, type FileModel, type Fn, type Note, RE
 /*
  * A backend written in Java, Kotlin or C#, read by its syntax (tree-sitter): its endpoints (Spring,
  * JAX-RS, Micronaut, Ktor, ASP.NET controllers and minimal APIs), the method that answers each, what
- * that method calls in the project (by the declared type of what it calls on) and the tables it
- * reaches (Spring Data repositories, JPA entities, Exposed tables, EF Core sets). Added to the
+ * that method calls in the project (by the declared type of what it calls on, a MediatR message by the
+ * class that handles its type) and the tables it reaches (Spring Data repositories, JPA entities,
+ * Exposed tables, EF Core sets, one repository class for every table by the type it's written with). Added to the
  * folder's snapshot in the shapes the TypeScript scan gives, so the Call tree needs nothing new.
  * Only what's reachable from an endpoint becomes a node. Nothing is guessed: a call on something
  * whose type isn't written, or on a name several classes share with no import to tell them apart,
@@ -73,6 +74,8 @@ const ASPNET = /^Http(Get|Post|Put|Delete|Patch|Head|Options)$/;
 const REPOSITORY = /^(Repository|(Jpa|Crud|ListCrud|PagingAndSorting|ListPagingAndSorting|Mongo|Reactive\w*|Coroutine\w*|R2dbc|Panache|Elasticsearch|Cassandra)Repository(Base)?)$/;
 const EXPOSED = /^(Table|IdTable|IntIdTable|LongIdTable|UUIDTable|CompositeIdTable)$/;
 const RAW = /^(JdbcTemplate|NamedParameterJdbcTemplate|JdbcClient|EntityManager|DSLContext|DatabaseClient|IDbConnection|DbConnection|SqlConnection|NpgsqlConnection|MySqlConnection)$/;
+const MEDIATOR = /^(IMediator|ISender|IPublisher|Mediator)$/;
+const HANDLER = /^I(Request|Notification|StreamRequest)Handler$/;
 const RELATES = new Set(["ManyToOne", "OneToMany", "OneToOne", "ManyToMany"]);
 const WRITES = /^(save|insert|update|upsert|persist|merge|add|create|put|store|replace|batchInsert|attach)/i;
 const DELETES = /^(delete|remove|truncate|drop)/i;
@@ -113,6 +116,16 @@ export function build(read: FileModel[], dir: string): { nodes: Record<string, G
     const imported = all.filter((k) => from.imports.some((i) => i === `${k.file.pkg}.${name}` || i === `${k.file.pkg}.*` || i === k.file.pkg));
     return imported.length === 1 ? imported[0] : undefined;
   };
+  /** `Create.Command`: the class of that name written in the other. */
+  const resolveIn = (full: string | undefined, from: FileModel): Known | undefined => {
+    const [outer, name] = full?.includes(".") ? full.split(".").slice(-2) : [undefined, full];
+    const inside = outer ? (byName.get(name!) ?? []).filter((k) => k.cls.outer === outer) : [];
+    if (inside.length <= 1) return inside[0] ?? resolve(name, from);
+    // (`Delete.Command` in several features: the one of the caller's own namespace, else the one it imports)
+    const near = inside.filter((k) => k.file.pkg === from.pkg);
+    const imported = inside.filter((k) => from.imports.includes(k.file.pkg));
+    return near.length === 1 ? near[0] : near.length === 0 && imported.length === 1 ? imported[0] : undefined;
+  };
   const supersOf = (k: Known, seen = new Set<Known>()): Known[] => {
     if (seen.has(k)) return [];
     seen.add(k);
@@ -127,6 +140,12 @@ export function build(read: FileModel[], dir: string): { nodes: Record<string, G
   for (const list of byName.values()) for (const k of list) for (const t of k.cls.supers) {
     const up = resolve(t.name, k.file);
     if (up) implementers.set(up, [...(implementers.get(up) ?? []), k]);
+  }
+  /** MediatR: a message's class → the classes that handle it (`IRequestHandler<Command, Result>`). */
+  const handlers = new Map<Known, Known[]>();
+  for (const list of byName.values()) for (const k of list) for (const t of k.cls.supers) {
+    const message = HANDLER.test(t.name) ? ((k.cls.outer ? (byName.get(t.args[0] ?? "") ?? []).find((x) => x.file === k.file && x.cls.outer === k.cls.outer) : undefined) ?? resolve(t.args[0], k.file)) : undefined;
+    if (message) handlers.set(message, [...(handlers.get(message) ?? []), k]);
   }
   /** The class that runs when a method is called on a type: the type's only implementation when it's an interface. */
   const runs = (k: Known): Known => {
@@ -283,7 +302,7 @@ export function build(read: FileModel[], dir: string): { nodes: Record<string, G
   const todo: Place[] = [];
   const classNode = (k: Known): string => {
     if (!nodes[k.id]) {
-      declare(k.id, k.file, { name: k.cls.name, loc: { line: k.cls.line, col: k.cls.col }, endLine: k.cls.endLine, exported: true, functions: k.cls.fns.map(fnDef) });
+      declare(k.id, k.file, { name: k.cls.outer ? `${k.cls.outer}.${k.cls.name}` : k.cls.name, loc: { line: k.cls.line, col: k.cls.col }, endLine: k.cls.endLine, exported: true, functions: k.cls.fns.map(fnDef) });
       for (const fn of k.cls.fns) todo.push({ k, file: k.file, fn, id: k.id, member: fn.name });
     }
     return k.id;
@@ -396,6 +415,20 @@ export function build(read: FileModel[], dir: string): { nodes: Record<string, G
       if (on && exposedName(on)) {
         const t = tableOf(on, "exposed", exposedName(on));
         db(from, { via: "exposed", op: c.name, table: t.id, name: on.cls.name, ...fieldsOf(t, c.name) }, c);
+        continue;
+      }
+      // a message sent through MediatR: the class that handles its type runs
+      if (type && MEDIATOR.test(type.name) && /^(Send|Publish|CreateStream)(Async)?$/.test(c.name) && c.made) {
+        const message = c.made.startsWith("=") ? resolveIn(typeOf(c.made.slice(1))?.full ?? typeOf(c.made.slice(1))?.name, file) : resolveIn(c.made, file);
+        for (const h of (message && handlers.get(message)) ?? []) link(from, classNode(h), c, h.cls.fns.find((f) => /^Handle(Async)?$/.test(f.name))?.name ?? "Handle");
+        continue;
+      }
+      // one repository class for every table (`IRepository<Order>`): the table is the type it's written with
+      const row = type && /Repository/.test(type.name) && type.args.length === 1 ? resolve(type.args[0], file) : undefined;
+      const rowVia = row ? (efEntities.has(row) ? "ef" : entityVia(row)) : undefined;
+      if (row && rowVia) {
+        const t = tableOf(row, rowVia);
+        db(from, { via: rowVia, op: c.name.replace(/Async$/, ""), table: t.id, name: efEntities.get(row) ?? row.cls.name, ...fieldsOf(t, c.name) }, c);
         continue;
       }
       if (!on && type && RAW.test(type.name)) {

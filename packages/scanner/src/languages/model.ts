@@ -20,6 +20,8 @@ export interface Note {
 export interface TypeRef {
   name: string;
   args: string[];
+  /** As written, when it names the class it's in too (`Create.Command`). */
+  full?: string;
 }
 
 export interface Call {
@@ -32,6 +34,8 @@ export interface Call {
   args: string[];
   /** The types it names: `<User>`, `User.class`. */
   types: string[];
+  /** What its first argument is: a type it makes (`new Create.Command(…)`), or a name (`=command`). */
+  made?: string;
 }
 
 export interface Fn {
@@ -69,6 +73,8 @@ export interface Cls {
   supers: TypeRef[];
   fields: Field[];
   fns: Fn[];
+  /** The class it's written in. */
+  outer?: string;
 }
 
 /** An endpoint written as a call. */
@@ -124,7 +130,8 @@ export const last = (dotted: string): string => dotted.split(".").at(-1)!.trim()
 export function typeRef(text: string | undefined): TypeRef {
   const t = (text ?? "").replace(/\s+/g, "").replace(/\?+$/, "").replace(/(\[\])+$/, "");
   const at = t.indexOf("<");
-  if (at < 0) return { name: last(t), args: [] };
+  const full = (x: string) => (/^[A-Z]\w*\.[A-Z]\w*$/.test(x.split(".").slice(-2).join(".")) ? { full: x.split(".").slice(-2).join(".") } : {});
+  if (at < 0) return { name: last(t), args: [], ...full(t) };
   const args: string[] = [];
   let depth = 0;
   let from = at + 1;

@@ -7,3 +7,5 @@ LANG-2 a call reaches the class it is made on by the type written for it, the on
 LANG-3 a Spring Data repository, an Exposed table and an EF Core set are tables, and a call on one is a database call of the method that makes it
 LANG-4 another service's client and test code add no endpoint
 LANG-5 the desktop app ships the grammars, and a backend is still read without them: its Java, Kotlin and C# code is left out
+LANG-6 a message sent through MediatR reaches the class that handles its type
+LANG-7 a repository written with an entity's type (IRepository<Order>) makes that entity's database calls

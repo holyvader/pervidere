@@ -435,3 +435,114 @@ public class FakeController : ControllerBase
 }
 `,
 };
+
+/** C# as many teams write it: a controller that sends MediatR messages, and one repository class for every table. */
+export const MEDIATR_FILES: Record<string, string> = {
+  "Shop/Features/Orders/OrdersController.cs": `using MediatR;
+
+namespace Shop.Features.Orders;
+
+[ApiController]
+[Route("orders")]
+public class OrdersController(IMediator mediator) : ControllerBase
+{
+    [HttpGet("{id}")]
+    public Task<Order> Get(int id) => mediator.Send(new Details.Query(id));
+
+    [HttpPost]
+    public Task Create(Create.Command command) => mediator.Send(command);
+
+    [HttpDelete("{id}")]
+    public Task Delete(int id) => mediator.Send(new Delete.Command(id));
+}
+`,
+  "Shop/Features/Orders/Details.cs": `namespace Shop.Features.Orders;
+
+public class Details
+{
+    public record Query(int Id) : IRequest<Order>;
+
+    public class QueryHandler(IReadRepository<Order> orders) : IRequestHandler<Query, Order>
+    {
+        public async Task<Order> Handle(Query message, CancellationToken token)
+        {
+            return await orders.GetByIdAsync(message.Id, token);
+        }
+    }
+}
+`,
+  "Shop/Features/Orders/Create.cs": `namespace Shop.Features.Orders;
+
+public class Create
+{
+    public record Command(string Customer) : IRequest;
+
+    public class Handler : IRequestHandler<Command>
+    {
+        private readonly IRepository<Order> _orders;
+        private readonly IRepository<Basket> _baskets;
+        private readonly IRepository<Draft> _drafts;
+
+        public async Task Handle(Command message, CancellationToken token)
+        {
+            await _baskets.FirstOrDefaultAsync(token);
+            await _orders.AddAsync(new Order(), token);
+            _drafts.Clear();
+        }
+    }
+}
+`,
+  "Shop/Features/Orders/Delete.cs": `namespace Shop.Features.Orders;
+
+public class Delete
+{
+    public record Command(int Id) : IRequest;
+
+    public class Handler(ShopDb db) : IRequestHandler<Command>
+    {
+        public async Task Handle(Command message, CancellationToken token)
+        {
+            db.Orders.Remove(await db.Orders.FindAsync(message.Id));
+        }
+    }
+}
+`,
+  // the same names in another feature: a message goes to its own feature's handler
+  "Shop/Features/Baskets/Delete.cs": `namespace Shop.Features.Baskets;
+
+public class Delete
+{
+    public record Command(int Id) : IRequest;
+
+    public class Handler(IRepository<Basket> baskets) : IRequestHandler<Command>
+    {
+        public Task Handle(Command message, CancellationToken token) => baskets.DeleteAsync(message.Id);
+    }
+}
+`,
+  "Shop/Data/ShopDb.cs": `namespace Shop.Data;
+
+public class ShopDb : DbContext
+{
+    public DbSet<Order> Orders { get; set; }
+    public DbSet<Basket> Baskets { get; set; }
+}
+
+public class Order
+{
+    public int Id { get; set; }
+    public string Customer { get; set; }
+}
+
+public class Basket
+{
+    public int Id { get; set; }
+}
+
+// (in no set of the context: not a table the code tells)
+public class Draft
+{
+    public int Id { get; set; }
+}
+`,
+};

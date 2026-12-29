@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { fixtureLogin, waitFor } from "../../scanner/test/localSession.ts";
+import { fixtureLogin, ready, waitFor } from "../../scanner/test/localSession.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5251);
@@ -306,12 +306,7 @@ try {
   await until(async () => ((await root()) ?? "").startsWith(worktrees), 30000);
   const chatTree = (await root()) ?? "";
   check(chatTree.startsWith(worktrees) && gitIn(chatTree)("branch", "--show-current").trim() === "fix/header", `IDE-65 asked in the chat, the app made the worktree and opened it (${chatTree})`);
-  check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 its task waits: the worktree opens in Restricted mode");
-  await shot("restricted-worktree");
-  const um = await menuText(waits.getByRole("listitem"));
-  check(um.includes("Review trust") && !um.includes("Send now"), `the waiting task's menu (${um})`);
-  await trust();
-  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-options") && (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the header") && !(await agent<boolean>("a.running")), 15000), "IDE-65 IDE-66 trusted, the chat goes on there with the task");
+  check(await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-options") && (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the header") && !(await agent<boolean>("a.running")), 15000), "IDE-65 IDE-66 trusted like its project, the chat goes on there with the task at once");
   check((await agent<string>("JSON.stringify(a.items)")).includes("From the chat “Header work” in web-app"), "IDE-65 …and says where it came from");
   await until(async () => (await row(chatTree).locator(".pv-proj__chat").count()) === 1, 10000);
   check((await row(chatTree).locator(".pv-proj__chat").count()) === 1 && (await row(chatTree).getAttribute("data-origin")) === "claude" && (await panel.locator(".pv-proj__chat").count()) === 1, "IDE-65 only its row is marked");
@@ -325,7 +320,9 @@ try {
   check(cm.includes("Open worktree") && cm.includes("Copy branch name") && cm.includes("Copy task"), `the card's menu (${cm})`);
   await shot("worktree-card");
 
-  // a waiting message done in a worktree of its own
+  // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
+  writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
+  await ready(new URL(url).origin, web);
   await say("[[sleep 4000]]");
   await until(() => agent<boolean>("a.running"), 5000);
   await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();
@@ -333,6 +330,10 @@ try {
   await waits.getByRole("button", { name: "Do it in a new worktree" }).click({ timeout: 5000 });
   await until(async () => ((await root()) ?? "").includes("tidy-the-footer"), 30000);
   const own = (await root()) ?? "";
+  check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 with other assistant files than its project, it is restricted and the message waits");
+  await shot("restricted-worktree");
+  const um = await menuText(waits.getByRole("listitem"));
+  check(um.includes("Review trust") && !um.includes("Send now"), `the waiting task's menu (${um})`);
   await trust();
   check(own.includes("tidy-the-footer") && (await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the footer"), 10000)), `IDE-64 a waiting message goes to a worktree of its own (${own})`);
   await until(async () => !(await agent<boolean>("a.running")), 10000);

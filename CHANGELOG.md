@@ -16,7 +16,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.
 - New: Ask for a worktree in the chat (#234)
   Say "do this in a new worktree" and the app makes it, opens it and goes on there. Claude, Codex and Gemini can all do it.
-  The worktree opens in Restricted mode. The task waits in the chat and starts when you trust the folder.
+  It is trusted like its project when their assistant files are the same. Otherwise the task waits in the chat until you trust the folder.
   The Projects list marks these worktrees, and the tooltip names the chat.
 - Fixed: A project closed right after you came back to it stays closed (#234)
 

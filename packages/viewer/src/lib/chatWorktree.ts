@@ -127,11 +127,11 @@ async function moveOn(from: Key, ask: WorktreeAsk, as: TurnAs, first?: Pick<Queu
     sendAs(to, first, as);
     return undefined;
   }
-  // a new folder opens in Restricted mode: the task waits, first in line, until the user trusts it
+  // not trusted like its project (scanner/src/security.ts), or not open yet: the task waits, first in line
   const id = `trust-${Date.now().toString(36)}`;
   threadHooks.update(to.root, to.thread, (s) => ({ queue: [{ id, text: first.text, ...(first.files?.length ? { files: first.files } : {}), ...(first.refs?.length ? { refs: first.refs } : {}) }, ...(s.queue ?? [])] }));
   useTrustWaits.setState({ [dir]: { id, as } });
-  note(to, "This worktree is in Restricted mode. Review and trust it, and the message below is sent.");
+  note(to, shown ? "This worktree is in Restricted mode. Review and trust it, and the message below is sent." : "The message below is sent when you open this worktree and it is trusted.");
   return undefined;
 }
 

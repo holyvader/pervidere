@@ -50,10 +50,34 @@ export interface GraphIndex {
   in: Map<string, Edge[]>;
 }
 
+const indexes = new WeakMap<Snapshot, GraphIndex>();
+/** A shown snapshot's index: the one `indexWork` made for it, else made now. */
+export function graphIndexOf(s: Snapshot): GraphIndex {
+  const made = indexes.get(s) ?? buildIndex(s);
+  indexes.set(s, made);
+  return made;
+}
+/** That index made a bit at a time (lib/inSlices.ts). */
+export function* indexWork(s: Snapshot): Generator<void, GraphIndex> {
+  const made = indexes.get(s) ?? (yield* indexSteps(s));
+  indexes.set(s, made);
+  return made;
+}
+
 export function buildIndex(s: Snapshot): GraphIndex {
+  const work = indexSteps(s);
+  for (;;) {
+    const r = work.next();
+    if (r.done) return r.value;
+  }
+}
+
+function* indexSteps(s: Snapshot): Generator<void, GraphIndex> {
   const out = new Map<string, Edge[]>();
   const inc = new Map<string, Edge[]>();
+  let done = 0;
   for (const e of s.edges) {
+    if (++done % 1000 === 0) yield;
     (out.get(e.from) ?? out.set(e.from, []).get(e.from)!).push(e);
     (inc.get(e.to) ?? inc.set(e.to, []).get(e.to)!).push(e);
   }

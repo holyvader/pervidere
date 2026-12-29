@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.126
+- Better: The window stays live while a project loads or is read again
+  Typing, scrolling and clicking go on: the project's data is read in the background and arrives in small pieces.
+  The file tree, the routes and the other panels are made ready before the project is shown, and share that work.
+
 ## 0.8.125
 - Better: A C# backend's requests go on through MediatR and generic repositories
   A message sent with `mediator.Send(…)` leads to the class that handles it.

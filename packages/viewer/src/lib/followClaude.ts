@@ -1,5 +1,6 @@
 import type { AgentEvent, Snapshot } from "@pervidere/schema";
 import { changeOf } from "./diff.ts";
+import { nodesOf } from "../graph/perProject.ts";
 
 /*
  * Follow Claude: what every view shows of Claude's edits as they land (pure parts, unit-tested in
@@ -59,7 +60,7 @@ export const isBurst = (files: number, ids: number) => files > 5 || ids > 12;
 export function freshIds(snapshot: Snapshot, files: Iterable<string>): string[] {
   const set = new Set(files);
   if (!set.size) return [];
-  return Object.values(snapshot.nodes)
+  return nodesOf(snapshot.nodes)
     .filter((n) => n.kind !== "external" && set.has(n.filePath))
     .map((n) => n.id);
 }

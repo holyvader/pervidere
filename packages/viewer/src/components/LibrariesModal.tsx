@@ -1,6 +1,7 @@
 import { Box, Button, Checkbox, Flex, HStack, Modal, SearchInput, Stack, Switch, Text } from "@pervidere/design-system";
 import { useMemo, useState } from "react";
 import { DEFAULT_EXCLUDED, packageOf } from "../graph/packages.ts";
+import { nodesOfKind } from "../graph/perProject.ts";
 import { useExplorer } from "../store.ts";
 
 /** Choose which 3rd-party libraries are shown on the canvas, in search and in relation lists. */
@@ -15,8 +16,9 @@ export function LibrariesModal({ open, onOpenChange }: { open: boolean; onOpenCh
   // Packages in the snapshot, with how many specifiers and usages each has.
   const packages = useMemo(() => {
     const byPkg = new Map<string, { specifiers: number; usages: number }>();
-    for (const n of Object.values(snapshot?.nodes ?? {})) {
-      if (n.kind !== "external" || n.id.startsWith("asset:")) continue;
+    // (closed, as it is almost always: nothing to count)
+    for (const n of open && snapshot ? nodesOfKind(snapshot, "external") : []) {
+      if (n.id.startsWith("asset:")) continue;
       const pkg = packageOf(n.filePath);
       const entry = byPkg.get(pkg) ?? { specifiers: 0, usages: 0 };
       entry.specifiers++;
@@ -24,7 +26,7 @@ export function LibrariesModal({ open, onOpenChange }: { open: boolean; onOpenCh
       byPkg.set(pkg, entry);
     }
     return [...byPkg].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.usages - a.usages || a.name.localeCompare(b.name));
-  }, [snapshot, index]);
+  }, [open, snapshot, index]);
 
   const set = new Set(excluded);
   const shownList = packages.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));

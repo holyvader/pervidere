@@ -1,6 +1,6 @@
 import type { Snapshot } from "@pervidere/schema";
 import { type MouseEvent, useMemo, useState } from "react";
-import { allRouteEndpoints, type RequestSort, routeRequestRows, summaryLine } from "../../graph/routeEndpoints.ts";
+import { type RequestSort, routeRequestRows, summaryLine } from "../../graph/routeEndpoints.ts";
 import { showEndpoints } from "../../lib/showEndpoints.ts";
 import { useExplorer } from "../../store.ts";
 import { REQUEST_COLUMNS, requestsAreaEntries } from "./routesRequestsMenu.tsx";
@@ -8,6 +8,7 @@ import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { viewMenuEntries } from "../views/viewMenu.tsx";
 import "./routesRequests.css";
+import { useRouteRequests } from "../../lib/routeRequests.ts";
 
 /**
  * The Routes section's "Requests per route" (CT1): every page and API route with how many backend
@@ -18,7 +19,7 @@ export function RoutesRequests({ snapshot }: { snapshot: Snapshot }) {
   const index = useExplorer((s) => s.index);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ by: RequestSort; desc: boolean }>({ by: "requests", desc: true });
-  const all = useMemo(() => (index ? allRouteEndpoints(snapshot, index) : undefined), [snapshot, index]);
+  const all = useRouteRequests(snapshot, index);
   const rows = useMemo(() => (all ? routeRequestRows(snapshot, all, query, sort.by, sort.desc) : []), [all, snapshot, query, sort]);
   const sortBy = (by: RequestSort) => setSort((cur) => (cur.by === by ? { by, desc: !cur.desc } : { by, desc: by !== "url" }));
   const areaMenu = (e: MouseEvent) => openMenu(e, requestsAreaEntries(rows, sortBy, sort.by), "Requests per route");

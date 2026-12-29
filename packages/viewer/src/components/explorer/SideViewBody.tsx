@@ -32,6 +32,7 @@ import { SearchView } from "./SearchView.tsx";
 import { focusEditor } from "../../lib/sideViews.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { ViewBar } from "../containers/ViewBar.tsx";
+import { nodesOfKind } from "../../graph/perProject.ts";
 
 /**
  * The left side views' bodies (Explorer, Search, Changes), wherever their container is (R5): the left
@@ -65,8 +66,8 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const routesInput = useRef<HTMLInputElement>(null);
   const librariesInput = useRef<HTMLInputElement>(null);
   const projectName = snapshot?.rootDir.split("/").pop() ?? "Project";
-  const hasRoutes = useMemo(() => !!snapshot && Object.values(snapshot.nodes).some((n) => n.kind === "route"), [snapshot]);
-  const hasLibraries = useMemo(() => !!snapshot && Object.values(snapshot.nodes).some((n) => n.kind === "external"), [snapshot]);
+  const hasRoutes = !!snapshot && nodesOfKind(snapshot, "route").length > 0;
+  const hasLibraries = !!snapshot && nodesOfKind(snapshot, "external").length > 0;
   const [filtering, setFiltering] = useState(false);
   const comparing = !!snapshot && isComparison(snapshot);
   const showChanges = view === "diff" && comparing;

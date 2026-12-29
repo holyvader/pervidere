@@ -95,7 +95,7 @@ import { showComparison, useCompareDialog } from "./lib/compareDialog.ts";
 import { ProjectsModal } from "./components/ProjectsModal.tsx";
 import { BranchBar } from "./components/BranchBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
-import { fetchSnapshot, fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
+import { fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
 import { detailsShown, useExplorer } from "./store.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
@@ -121,6 +121,7 @@ import { labelOf } from "./lib/projectLabels.ts";
 import { isUnreachable, checkServer, onServerBack, rememberProject, rememberServerLog, startServerLink, useServerLink } from "./lib/serverLink.ts";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { RECOVERY } from "./components/errors/recovery.ts";
+import { fetchSnapshot } from "./lib/snapshotLoad.ts";
 
 /** Keeps the store's `room`: from the editor's left edge to the window's right (the right sidebar included, however folded). */
 function measureRoom(el: HTMLDivElement | null) {

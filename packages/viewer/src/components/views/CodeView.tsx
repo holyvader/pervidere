@@ -86,6 +86,7 @@ import { isAway } from "../../lib/workspace.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { WelcomeView } from "../welcome/WelcomeView.tsx";
 import { welcomeTabEntries } from "../welcome/welcomeMenus.tsx";
+import { nodesOfKind } from "../../graph/perProject.ts";
 
 const LETTER = { added: "A", changed: "M", removed: "D" } as const;
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -261,7 +262,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   }, [tabs]);
   const fileIds = useMemo(() => {
     const m = new Map<string, string>();
-    for (const n of Object.values(snapshot.nodes)) if (n.kind === "module") m.set(n.filePath, n.id);
+    for (const n of nodesOfKind(snapshot, "module")) m.set(n.filePath, n.id);
     return m;
   }, [snapshot]);
 

@@ -10,7 +10,7 @@ import type { LayoutEffort, LayoutMode } from "./graph/squareLayout.ts";
 import { folderExpansion, folderPath, foldersAbove } from "./graph/folder.ts";
 import { DEFAULT_EXCLUDED } from "./graph/packages.ts";
 import { absoluteRect, arrangeWithin, autoPlaceSoleChildren, type CanvasPoint, movedTo, type PlaceOptions, placeLocally } from "./graph/placement.ts";
-import { ALL_GROUPS, buildIndex, type EdgeGroup, type EdgeKinds, type EnabledGroups, type GraphIndex, reachable, type RelationFilter } from "./graph/relations.ts";
+import { ALL_GROUPS, type EdgeGroup, type EdgeKinds, type EnabledGroups, type GraphIndex, graphIndexOf, reachable, type RelationFilter } from "./graph/relations.ts";
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { clampPanelWidth, columnsOf, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
@@ -571,7 +571,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       set({
         snapshot,
         snapshotName: name,
-        index: buildIndex(snapshot),
+        index: graphIndexOf(snapshot),
         visible: [],
         selectedId: undefined,
         selection: [],
@@ -622,7 +622,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
 
     updateSnapshot: (snapshot, name) => {
       if (get().snapshotName !== name) return; // the user moved on to another snapshot
-      set({ snapshot, index: buildIndex(snapshot) });
+      set({ snapshot, index: graphIndexOf(snapshot) });
     },
 
     followSnapshot: (snapshot, name, files, follow = true) => {
@@ -633,7 +633,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       if (s.snapshotName !== name && (s.snapshot.rootDir !== snapshot.rootDir || isComparison(s.snapshot) || !!s.snapshot.commit || isComparison(snapshot) || !!snapshot.commit)) return;
       const before = s.snapshot;
       const changed = new Set(files);
-      const index = buildIndex(snapshot);
+      const index = graphIndexOf(snapshot);
       const kept = s.visible.filter((id) => isKnown(snapshot, id));
       // what the edits brought: new elements in the files Claude touched, and with Claude's changes
       // on it (a session diff), the ones it changed there too

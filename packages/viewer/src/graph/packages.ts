@@ -1,5 +1,6 @@
 import type { GraphNode } from "@pervidere/schema";
 import { isChangedAsset } from "../lib/diff.ts";
+import { nodesOf, nodesOfKind, perProject } from "./perProject.ts";
 
 /** Libraries hidden until the user opts in. */
 export const DEFAULT_EXCLUDED = ["react", "react-dom", "vue", "svelte", "solid-js"];
@@ -11,17 +12,8 @@ export function packageOf(specifier: string): string {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
 }
 
-const librariesOf = new WeakMap<Record<string, GraphNode>, Set<string>>();
 /** The libraries a snapshot has, looked up once: store selectors ask on every change of the store. */
-function librariesHere(nodes: Record<string, GraphNode>): Set<string> {
-  let here = librariesOf.get(nodes);
-  if (!here) {
-    here = new Set();
-    for (const id in nodes) if (nodes[id]!.kind === "external") here.add(packageOf(nodes[id]!.filePath));
-    librariesOf.set(nodes, here);
-  }
-  return here;
-}
+export const librariesHere = perProject((nodes: Record<string, GraphNode>) => new Set(nodesOfKind({ nodes }, "external").map((n) => packageOf(n.filePath))));
 
 /** How many of the hidden libraries the project has: the others (another framework's) say nothing about it. */
 export function hiddenHere(nodes: Record<string, GraphNode> | undefined, excluded: readonly string[]): number {
@@ -30,13 +22,9 @@ export function hiddenHere(nodes: Record<string, GraphNode> | undefined, exclude
   return excluded.filter((p) => here.has(p)).length;
 }
 
-const counts = new WeakMap<Record<string, GraphNode>, number>();
 /** How many elements a snapshot has, counted once (for store selectors). */
 export function countNodes(nodes: Record<string, GraphNode> | undefined): number {
-  if (!nodes) return 0;
-  let n = counts.get(nodes);
-  if (n === undefined) counts.set(nodes, (n = Object.keys(nodes).length));
-  return n;
+  return nodes ? nodesOf(nodes).length : 0;
 }
 
 export interface LibraryFilter {

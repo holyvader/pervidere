@@ -1,7 +1,7 @@
 import type { Backend, BackendCaller, BackendFolder, BackendFolderInfo, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { buildIndex, type GraphIndex } from "../graph/relations.ts";
-import { normalizeSnapshot } from "./api.ts";
+import { normalizeSnapshot } from "./snapshotLoad.ts";
 import { folderNameOf, openCloneDialog } from "./cloneRepo.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 

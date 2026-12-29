@@ -141,3 +141,7 @@ Bart (2026-12-29) asked for a select with the available fonts; before, the name 
 
 ## IDE-87 looking for requests the code doesn't tell, after a project is read, never holds the window: it goes on a bit at a time and stops when the project is read again
 Bart (2026-12-29): loading a TypeScript project feels like it blocks the main thread. This walk of every call tree held the window for 1.4 to 1.8 s on 2,752 files, after each read and so after each saved file. It stays in the window, in slices of 8 ms, because handing the project to a worker copies all of it, which holds the window too
+
+## IDE-88 loading a project, or reading it again, never holds the window: its data is read apart and arrives in pieces, and what the panels ask of all of it is worked out a bit at a time, before it's shown
+Bart (2026-12-29) asked for the rest of the pause of IDE-87 to go too. On 2,752 files (53 MB) reading the JSON took 0.2 s, and drawing 0.4 to 0.6 s, nearly all of it a dozen panels each walking the whole project in their first render: three file trees, the libraries, the routes. A worker that hands the project over whole gains nothing (the copy is as long as the reading), so it comes as text in pieces. Drawing can't be cut up, so what it needs is made first and kept with the snapshot (graph/perProject.ts): a panel that walks `snapshot.nodes` as it renders brings the pause back
+tickets: #260

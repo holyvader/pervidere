@@ -35,6 +35,7 @@ import { attachEntries } from "../tickets/ticketMenus.tsx";
 import { NewsSection, NewsRange } from "./NewsSection.tsx";
 import { fileRowEntries, opensEntries, rowEntries, stepEntries, ticketEntries, welcomeTabEntries } from "./welcomeMenus.tsx";
 import "./welcome.css";
+import { nodesOfKind } from "../../graph/perProject.ts";
 
 /**
  * The Welcome tab's page (lib/welcome.ts): what this checkout is, what it needs before it runs, and
@@ -55,7 +56,7 @@ export function WelcomeView({ snapshot, files }: { snapshot: Snapshot; files: nu
   const issue = branchIssue(git, git?.repo?.branch);
   const ai = useAssistants((s) => s.on.length > 0);
   const worktree = setup?.kind === "worktree";
-  const pages = useMemo(() => Object.values(snapshot.nodes).filter((n) => n.route?.kind === "page").length, [snapshot]);
+  const pages = useMemo(() => nodesOfKind(snapshot, "route").filter((n) => n.route?.kind === "page").length, [snapshot]);
 
   const title = issue?.title ?? (worktree ? root.split("/").pop()! : label);
   return (
@@ -322,10 +323,10 @@ const readmeOpen = (file: string) => {
   setMarkdownMode(file, "preview");
   openPlainFile(file);
 };
-const moduleOf = (s: Snapshot, file: string) => Object.values(s.nodes).find((n) => n.kind === "module" && n.filePath === file)?.id;
+const moduleOf = (s: Snapshot, file: string) => nodesOfKind(s, "module").find((n) => n.filePath === file)?.id;
 const rootLayout = (s: Snapshot): GraphNode | undefined =>
-  Object.values(s.nodes)
-    .filter((n) => n.kind === "component" && n.role === "layout" && n.filePath)
+  nodesOfKind(s, "component")
+    .filter((n) => n.role === "layout" && n.filePath)
     .sort((a, b) => a.filePath.split("/").length - b.filePath.split("/").length || a.filePath.localeCompare(b.filePath))[0];
 
 function Readme({ file, ai }: { file: string; ai: boolean }) {

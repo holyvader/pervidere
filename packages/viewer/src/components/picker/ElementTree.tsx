@@ -2,12 +2,13 @@ import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, 
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { type CSSProperties, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, type TreeRow, visibleRows } from "../../graph/tree.ts";
+import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, type TreeRow, treeSection, visibleRows, type FilterKind, kindsIn } from "../../graph/tree.ts";
 import { groupByName, groupMembers, rowName } from "../../graph/nameGroups.ts";
 import { useNameGroups } from "../../lib/nameGroups.ts";
 import { groupKeys } from "../menus/nameGroupMenu.tsx";
 import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
-import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
+import { loadDir, useLoadedDirs } from "../../lib/projectFiles.ts";
+import { useProjectFiles } from "../../lib/useProjectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import type { NodeKind } from "@pervidere/schema";
@@ -18,8 +19,9 @@ import { useExplorerCoverage } from "../coverage/explorerCoverage.ts";
 import { needsReveal, typeAhead } from "../../lib/treeReveal.ts";
 import { coverageLine } from "../../lib/coverageLens.ts";
 import { isServed } from "../../graph/served.ts";
-import { allRouteEndpoints, countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
+import { countLabel, summaryLine } from "../../graph/routeEndpoints.ts";
 import "./picker.css";
+import { useRouteRequests } from "../../lib/routeRequests.ts";
 
 export type TickState = "off" | "on" | "partial";
 
@@ -75,9 +77,6 @@ export interface ElementTreeProps {
 
 const TICK: Record<TickState, string> = { off: "", on: "✓", partial: "–" };
 
-/** What the filter's chips pick: an element kind, or `style` (CSS-like files, apart from the script files). */
-type FilterKind = NodeKind | "style";
-
 /** The filter's kind chips, in this order (only kinds the project has are offered). Routes have their own section in the Explorer, so only Add elements offers them. */
 const KIND_FILTERS: { kind: FilterKind; label: string; toggleOnly?: boolean }[] = [
   { kind: "component", label: "Components" },
@@ -100,6 +99,8 @@ function kindOfRow(n: TreeNode, nodes: Record<string, { kind: NodeKind }> | unde
   return undefined;
 }
 
+const NO_KINDS: ReadonlySet<FilterKind> = new Set();
+
 const OPEN_MAX = 600;
 /** The folders left open in a project's tree (`pervidere.treeOpen:<root>|<section>`). */
 function savedOpen(key: string | undefined): Set<string> {
@@ -116,7 +117,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const filter = useRelationFilter({ allGroups: true });
   const index = useExplorer((s) => s.index);
   // the Routes section: each page / API route's backend requests (CT1)
-  const requests = useMemo(() => (section === "routes" && snapshot && index ? allRouteEndpoints(snapshot, index) : undefined), [section, snapshot, index]);
+  const requests = useRouteRequests(section === "routes" ? snapshot : undefined, index);
   const bigLimits = useExplorer((s) => s.bigFile);
   // diff snapshots: folders holding changed files get a dot
   const diffShown = !!snapshot?.diff;
@@ -132,11 +133,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   // the filter box hidden: its text and kinds no longer filter
   if (hideFilter && query) setQuery("");
   if (hideFilter && kinds.size) setKinds(new Set());
-  const presentKinds = useMemo(() => {
-    const out = new Set<FilterKind>();
-    for (const n of Object.values(snapshot?.nodes ?? {})) out.add(n.kind === "module" && isStyleFile(n.filePath) ? "style" : n.kind);
-    return out;
-  }, [snapshot]);
+  const presentKinds: ReadonlySet<FilterKind> = snapshot ? kindsIn(snapshot.nodes) : NO_KINDS;
   const accept = useMemo(() => (kinds.size ? (n: TreeNode) => kinds.has(kindOfRow(n, snapshot?.nodes) as FilterKind) : undefined), [kinds, snapshot]);
   // only files (or styles) asked for: nothing inside a file can match, so files don't open
   const filesOnly = kinds.size > 0 && [...kinds].every((k) => k === "module" || k === "style");
@@ -157,8 +154,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const grouping = named.on && !query.trim() && !kinds.size ? named : undefined;
   const allRoots = useMemo(() => {
     if (!snapshot || languages < 0) return [];
-    const built = buildTree(snapshot, filter.libraries, projectFiles && { ...projectFiles, loaded: loadedDirs });
-    const all = !section ? built : section === "files" ? built.filter((n) => n.kind !== "routes" && n.kind !== "libraries") : (built.find((n) => n.kind === section)?.children ?? []);
+    const files = projectFiles && { ...projectFiles, loaded: loadedDirs };
+    const all = section ? treeSection(snapshot, section, filter.libraries, files) : buildTree(snapshot, filter.libraries, files);
     if (!changesOnly || !snapshot.diff) return all;
     const d = snapshot.diff;
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));

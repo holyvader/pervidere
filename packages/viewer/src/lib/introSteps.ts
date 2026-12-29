@@ -1,4 +1,5 @@
 import type { Snapshot } from "@pervidere/schema";
+import { nodesOf, nodesOfKind } from "../graph/perProject.ts";
 import type { useExplorer } from "../store.ts";
 import type { useAgent } from "./agent.ts";
 import type { useCodeEditor } from "./codeEditor.ts";
@@ -91,15 +92,7 @@ export interface IntroStep {
   unavailable?: { short: string; text: string };
 }
 
-const found = new WeakMap<Snapshot, { any: boolean; components: boolean }>();
-function has(snapshot: Snapshot) {
-  let f = found.get(snapshot);
-  if (!f) {
-    const nodes = Object.values(snapshot.nodes);
-    found.set(snapshot, (f = { any: nodes.length > 0, components: nodes.some((n) => n.kind === "component") }));
-  }
-  return f;
-}
+const has = (s: Snapshot) => ({ any: nodesOf(s.nodes).length > 0, components: nodesOfKind(s, "component").length > 0 });
 
 export function stepsFor(c: IntroContext): IntroStep[] {
   const here = c.snapshot && has(c.snapshot);

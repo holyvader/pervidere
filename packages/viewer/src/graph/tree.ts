@@ -1,7 +1,9 @@
-import type { Snapshot } from "@pervidere/schema";
+import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { isFiltered, type LibraryFilter, packageOf } from "./packages.ts";
-import { insideProject, opensInCode } from "../lib/codeFiles.ts";
+import { insideProject, isStyleFile, opensInCode } from "../lib/codeFiles.ts";
+import { languagesVersion } from "../lib/pluginLanguages.ts";
 import { routeLabel } from "../lib/preview.ts";
+import { nodesOf, nodesOfKind, perProject } from "./perProject.ts";
 
 /*
  * The scanned model as a tree, for the picker: folders → files → their declarations, then the
@@ -44,14 +46,77 @@ export interface TreeFiles {
   loaded?: Readonly<Record<string, { files: string[]; dirs: string[]; truncated?: boolean; error?: string }>>;
 }
 
+/** Names in the reader's order: `localeCompare`, many times faster over thousands of rows. */
+const byName = new Intl.Collator();
+
 /** The key of a file row the scan didn't model (`plain`): its path. */
 export const plainFileKey = (path: string) => `file:${path}`;
 
 /**
+ * The whole tree: the routes, the project's folders and files, its libraries.
  * `files`: every file of the project; those the scan didn't model are listed too, as `plain` rows,
  * and what .gitignore ignores dimmed (`ignored`; a folder `lazy`: its contents once read).
  */
 export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles): TreeNode[] {
+  const routes = routeRows(s);
+  const libraries = libraryRows(s, filter);
+  return [
+    ...(routes.length ? [{ key: "routes", kind: "routes" as const, name: "Routes", path: "", children: routes }] : []),
+    ...allAtOnce(filesWork(s, filter, files)),
+    ...(libraries.length ? [{ key: "libraries", kind: "libraries" as const, name: "Libraries", path: "", children: libraries }] : []),
+  ];
+}
+
+/** One section of it, without working out the others. */
+export function treeSection(s: Snapshot, section: "files" | "routes" | "libraries", filter: LibraryFilter, files?: TreeFiles): TreeNode[] {
+  return section === "routes" ? routeRows(s) : section === "libraries" ? libraryRows(s, filter) : allAtOnce(filesTreeWork(s, filter, files));
+}
+
+/** Work that can stop between its steps, done in one go. */
+function allAtOnce<T>(work: Iterator<unknown, T>): T {
+  for (;;) {
+    const r = work.next();
+    if (r.done) return r.value;
+  }
+}
+
+interface MadeFiles {
+  filter: LibraryFilter;
+  files?: TreeFiles;
+  languages: number;
+  rows: TreeNode[];
+}
+/** Each project's files as last worked out: a tree drawn after `filesTreeWork` ran for it finds them here. */
+const madeFiles = new WeakMap<Snapshot, MadeFiles>();
+const sameFilter = (a: LibraryFilter, b: LibraryFilter) =>
+  a === b || (a.hideAll === b.hideAll && !!a.showAssets === !!b.showAssets && a.excluded.size === b.excluded.size && [...a.excluded].every((x) => b.excluded.has(x)));
+const sameFiles = (a: TreeFiles | undefined, b: TreeFiles | undefined) =>
+  a === b || (!!a && !!b && a.files === b.files && a.ignoredFiles === b.ignoredFiles && a.ignoredDirs === b.ignoredDirs && a.loaded === b.loaded);
+
+/** The Files section, a bit at a time (lib/inSlices.ts); at once when it was worked out already. The rows are shared: never change them. */
+export function* filesTreeWork(s: Snapshot, filter: LibraryFilter, files?: TreeFiles): Generator<void, TreeNode[]> {
+  // which files open in Code depends on the plugin languages that are on
+  const languages = languagesVersion();
+  const made = madeFiles.get(s);
+  if (made && made.languages === languages && sameFilter(made.filter, filter) && sameFiles(made.files, files)) return made.rows;
+  const rows = yield* filesWork(s, filter, files);
+  madeFiles.set(s, { filter, files, languages, rows });
+  return rows;
+}
+
+/** What the filter's chips pick: an element kind, or `style` (CSS-like files, apart from the script files). */
+export type FilterKind = GraphNode["kind"] | "style";
+/** The kinds the filter can offer: what the project has. */
+export const kindsIn = perProject((nodes: Record<string, GraphNode>): ReadonlySet<FilterKind> => {
+  const out = new Set<FilterKind>();
+  for (const n of nodesOf(nodes)) out.add(n.kind === "module" && isStyleFile(n.filePath) ? "style" : n.kind);
+  return out;
+});
+
+/** Elements looked at between two chances to stop. */
+const STEP = 200;
+
+function* filesWork(s: Snapshot, filter: LibraryFilter, files?: TreeFiles): Generator<void, TreeNode[]> {
   const root: TreeNode = { key: "dir:", kind: "folder", name: "", path: "", children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
   const folderFor = (dir: string): TreeNode => {
@@ -66,11 +131,11 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles)
   };
 
   const declsOf = new Map<string, TreeNode[]>();
-  const libraries: TreeNode[] = [];
-  for (const n of Object.values(s.nodes)) {
-    if (n.kind === "external") {
-      if (!n.id.startsWith("asset:") && !isFiltered(n, filter)) libraries.push({ key: n.id, kind: "library", name: n.name, path: n.filePath, id: n.id, children: [] });
-    } else if (n.kind !== "module" && n.moduleId) {
+  const nodes = nodesOf(s.nodes);
+  let done = 0;
+  for (const n of nodes) {
+    if (++done % STEP === 0) yield;
+    if (n.kind !== "external" && n.kind !== "module" && n.moduleId) {
       const list = declsOf.get(n.moduleId) ?? [];
       list.push({ key: n.id, kind: "decl", name: n.name, path: n.filePath, id: n.id, children: [] });
       declsOf.set(n.moduleId, list);
@@ -78,14 +143,15 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles)
   }
   // the files listed (a file with its declarations, or merged into one), so a plain row isn't added twice
   const listed = new Set<string>();
-  for (const n of Object.values(s.nodes)) {
+  for (const n of nodes) {
+    if (++done % STEP === 0) yield;
     // (a stylesheet or JSON file the Code view opens is listed whatever the diagram's asset setting)
     if ((n.kind !== "module" && !n.file) || (isFiltered(n, filter) && !(n.asset && opensInCode(n)))) continue;
     // a file outside the scanned folder (a monorepo sibling the scan followed) isn't the project's
     if (!insideProject(n.filePath)) continue;
     const slash = n.filePath.lastIndexOf("/");
     const parent = slash < 0 ? root : folderFor(n.filePath.slice(0, slash));
-    const decls = (declsOf.get(n.id) ?? []).sort((a, b) => (s.nodes[a.id!]?.loc?.line ?? 0) - (s.nodes[b.id!]?.loc?.line ?? 0));
+    const decls = (declsOf.get(n.id) ?? []).sort((a, b) => byName.compare(a.name, b.name) || (s.nodes[a.id!]?.loc?.line ?? 0) - (s.nodes[b.id!]?.loc?.line ?? 0));
     listed.add(n.filePath);
     if (n.file) parent.children.push({ key: n.id, kind: "decl", name: n.name, path: n.filePath, id: n.id, file: true, children: [] });
     else parent.children.push({ key: n.id, kind: "file", name: n.name, path: n.filePath, id: n.id, children: decls });
@@ -97,8 +163,11 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles)
     const parent = slash < 0 ? root : folderFor(f.slice(0, slash));
     parent.children.push({ key: plainFileKey(f), kind: "file", name: f.slice(slash + 1), path: f, plain: true, ...(ignored ? { ignored: true } : {}), children: [] });
   };
-  for (const f of files?.files ?? []) plainFile(f, false);
-  for (const f of files?.ignoredFiles ?? []) plainFile(f, true);
+  for (const [list, ignored] of [[files?.files, false], [files?.ignoredFiles, true]] as const)
+    for (const f of list ?? []) {
+      if (++done % STEP === 0) yield;
+      plainFile(f, ignored);
+    }
   // an ignored folder: one row, its contents (files, and folders lazy in turn) once read
   const lazyFolder = (dir: string) => {
     if (!insideProject(dir)) return;
@@ -115,37 +184,49 @@ export function buildTree(s: Snapshot, filter: LibraryFilter, files?: TreeFiles)
   };
   for (const d of files?.ignoredDirs ?? []) lazyFolder(d);
 
-  const compress = (node: TreeNode): TreeNode => {
+  // (a file's declarations are sorted with their file: only folders are merged and sorted here)
+  function* compress(node: TreeNode): Generator<void, TreeNode> {
     let cur = node;
     while (cur.kind === "folder" && cur !== root && !cur.lazy && cur.children.length === 1 && cur.children[0]!.kind === "folder") {
       const only = cur.children[0]!;
       cur = { ...only, name: `${cur.name}/${only.name}` };
     }
-    cur.children = cur.children.map(compress).sort((a, b) => (a.kind === "folder") === (b.kind === "folder") ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1);
+    yield;
+    const children: TreeNode[] = [];
+    for (const c of cur.children) children.push(c.kind === "folder" ? yield* compress(c) : c);
+    cur.children = children.sort((a, b) => (a.kind === "folder") === (b.kind === "folder") ? byName.compare(a.name, b.name) : a.kind === "folder" ? -1 : 1);
     return cur;
+  }
+  return (yield* compress(root)).children;
+}
+
+/**
+ * The routes, nested like the route tree (a route is an element of its own); under its parent a route is
+ * named by its own part (`reservations`, `[id]`, `(list)`), never the whole URL again: that's in its `path`.
+ */
+const routeRows = perProject((s: Snapshot): TreeNode[] => {
+  const routeNodes = nodesOfKind(s, "route");
+  const rows = new Map(routeNodes.map((n) => [n.id, { key: n.id, kind: "route" as const, name: n.route?.parent && s.nodes[n.route.parent] ? routeLabel(s, n) : n.name, path: n.route?.url ?? n.name, id: n.id, children: [] as TreeNode[] }]));
+  const roots: TreeNode[] = [];
+  for (const n of routeNodes) {
+    const parent = n.route?.parent ? rows.get(n.route.parent) : undefined;
+    (parent ? parent.children : roots).push(rows.get(n.id)!);
+  }
+  const sortRoutes = (list: TreeNode[]) => {
+    list.sort((a, b) => byName.compare(a.name, b.name));
+    for (const r of list) sortRoutes(r.children);
   };
-  const top = compress(root).children;
-  // routes first, nested like the route tree (a route is an element of its own); under its parent a route is
-  // named by its own part (`reservations`, `[id]`, `(list)`), never the whole URL again: that's in its `path`
-  const routeNodes = Object.values(s.nodes).filter((n) => n.kind === "route");
-  if (routeNodes.length) {
-    const rows = new Map(routeNodes.map((n) => [n.id, { key: n.id, kind: "route" as const, name: n.route?.parent && s.nodes[n.route.parent] ? routeLabel(s, n) : n.name, path: n.route?.url ?? n.name, id: n.id, children: [] as TreeNode[] }]));
-    const roots: TreeNode[] = [];
-    for (const n of routeNodes) {
-      const parent = n.route?.parent ? rows.get(n.route.parent) : undefined;
-      (parent ? parent.children : roots).push(rows.get(n.id)!);
-    }
-    const sortRoutes = (list: TreeNode[]) => {
-      list.sort((a, b) => a.name.localeCompare(b.name));
-      for (const r of list) sortRoutes(r.children);
-    };
-    sortRoutes(roots);
-    top.unshift({ key: "routes", kind: "routes", name: "Routes", path: "", children: roots });
-  }
-  if (libraries.length) {
-    top.push({ key: "libraries", kind: "libraries", name: "Libraries", path: "", children: nestLibraries(libraries) });
-  }
-  return top;
+  sortRoutes(roots);
+  return roots;
+});
+
+/** The libraries the filter leaves, by package. */
+function libraryRows(s: Snapshot, filter: LibraryFilter): TreeNode[] {
+  return nestLibraries(
+    nodesOfKind(s, "external")
+      .filter((n) => !n.id.startsWith("asset:") && !isFiltered(n, filter))
+      .map((n) => ({ key: n.id, kind: "library", name: n.name, path: n.filePath, id: n.id, children: [] })),
+  );
 }
 
 /**

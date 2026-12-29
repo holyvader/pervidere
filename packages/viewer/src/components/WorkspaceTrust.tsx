@@ -112,11 +112,12 @@ export function TrustDialog() {
       onContextMenu={(e) => openMenu(e, () => trustEntries(root, review), "Project trust")}
       footer={
         <Flex gap="2">
-          <Button ref={stay} size="sm" variant="ghost" onClick={closeTrust}>
+          {/* the focus ring is drawn inside: outside, the focused button looks taller than the other */}
+          <Button ref={stay} size="sm" variant="ghost" _focusVisible={{ outlineOffset: "-2px" }} onClick={closeTrust}>
             {trusted || !review ? "Close" : "Stay in Restricted mode"}
           </Button>
           {review && (
-            <Button size="sm" disabled={busy} onClick={() => void answerTrust(!trusted)}>
+            <Button size="sm" _focusVisible={{ outlineOffset: "-2px" }} disabled={busy} onClick={() => void answerTrust(!trusted)}>
               {trusted ? "Restrict project" : "Trust for this session"}
             </Button>
           )}

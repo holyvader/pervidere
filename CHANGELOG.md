@@ -12,9 +12,9 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.113
-- Fixed: The Call tree starts again where you ask it to
+- Fixed: The Call tree starts again where you ask it to (#247)
   A double-click, Focus call tree here and a press on a caller did nothing. The file's name in front leads back.
-- Fixed: Open App Root in the Render Tree works for apps that start in a file such as main.tsx
+- Fixed: Open App Root in the Render Tree works for apps that start in a file such as main.tsx (#247)
   It opened the file's code and said there was no render tree.
 
 ## 0.8.112

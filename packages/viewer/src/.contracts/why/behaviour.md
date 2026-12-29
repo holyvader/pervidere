@@ -120,6 +120,8 @@ tickets: #246
 
 ## IDE-81 the call tree starts again at what you double-click in it, at Focus call tree here and at a caller you press, whatever file it is in; the open file's name in front of it leads back
 Since the views belong to the open file, the tree always started at the file, so these did nothing. Found on 2026-12-29, when Bart asked to fix the failing coverage checks: the callers of a function in a file that calls nothing couldn't be seen
+tickets: #247
 
 ## IDE-82 a file that declares no component but renders one, as an app's entry file does, has a Render tree that starts at the file, and Open App Root shows it
 Found the same day by the same checks: Open App Root opened main.tsx and said it had no render tree
+tickets: #247

@@ -21,8 +21,15 @@ export interface OutputView {
   hidden: ReadonlySet<string>;
 }
 
-/** The Scripts output's toolbar: filter box, kind chips with counts, Group repeats, Raw. */
-export function OutputToolbar({ log, view, onView, raw, onRaw }: { log: string; view: OutputView; onView: (v: Partial<OutputView>) => void; raw: boolean; onRaw: (raw: boolean) => void }) {
+/** The run's own screen, when it has one: shown or not, and whether the script waits there for an answer. */
+export interface OutputScreen {
+  on: boolean;
+  asks: boolean;
+  set: (on: boolean) => void;
+}
+
+/** The Scripts output's toolbar: filter box, kind chips with counts, Group repeats, Raw, Terminal (the run's own screen, where none of the others apply). */
+export function OutputToolbar({ log, view, onView, raw, onRaw, screen }: { log: string; view: OutputView; onView: (v: Partial<OutputView>) => void; raw: boolean; onRaw: (raw: boolean) => void; screen?: OutputScreen }) {
   const deferred = useDeferredValue(log);
   const counts = useMemo(() => logCounts(parseLog(deferred, { group: false })), [deferred]);
   const chip = (kind: LogKindFilter, label: string, n: number, cls = "") => (
@@ -30,8 +37,28 @@ export function OutputToolbar({ log, view, onView, raw, onRaw }: { log: string; 
       {label} {n}
     </button>
   );
+  const terminal = screen && (
+    <label className="pv-logbar__toggle" title="The script's own screen: what you type there goes to the script">
+      <input type="checkbox" checked={screen.on} onChange={(e) => screen.set(e.target.checked)} /> Terminal
+    </label>
+  );
+  if (screen?.on)
+    return (
+      <div className="pv-logbar" role="toolbar" aria-label="Output">
+        <span className={screen.asks ? "pv-logbar__asks" : "pv-logbar__hidden"} role="status">
+          {screen.asks ? "Waiting for your answer: type it here" : "What you type here goes to the script"}
+        </span>
+        <span className="pv-logbar__spacer" />
+        {terminal}
+      </div>
+    );
   return (
     <div className="pv-logbar" role="toolbar" aria-label="Output filters">
+      {screen?.asks && (
+        <button type="button" className="pv-logbar__chip pv-logbar__answer" onClick={() => screen.set(true)}>
+          Waiting for your answer
+        </button>
+      )}
       <label className="pv-logbar__search">
         <IconSearch size={12} />
         <input aria-label="Filter output" placeholder="Filter · tenant:shop-pl · status:5xx · -word" value={view.query} disabled={raw} onChange={(e) => onView({ query: e.target.value })} />
@@ -58,6 +85,7 @@ export function OutputToolbar({ log, view, onView, raw, onRaw }: { log: string; 
       <label className="pv-logbar__toggle" title="The output exactly as printed">
         <input type="checkbox" checked={raw} onChange={(e) => onRaw(e.target.checked)} /> Raw
       </label>
+      {terminal}
     </div>
   );
 }

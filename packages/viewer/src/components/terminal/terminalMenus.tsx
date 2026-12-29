@@ -22,22 +22,33 @@ const newItem = (a: TerminalActions) => item("new", "New terminal", a.open, { ic
 const closeItem = (t: TerminalInfo, a: TerminalActions) => item("close", "Close terminal", () => a.close([t.id]), { icon: <IconClose size={I} /> });
 const folderItem = (t: TerminalInfo) => item("copy-folder", "Copy folder path", () => copyText(t.cwd, "folder path"));
 
+const linkItems = (link: TerminalLink | undefined, open: TerminalActions["openLink"]): MenuEntry[] =>
+  !link
+    ? []
+    : "url" in link
+      ? [item("open-link", "Open link", () => open(link), { icon: <IconExternal size={I} /> }), item("copy-link", "Copy link", () => copyText(link.url, "link"))]
+      : [item("open-link", "Open at line", () => open(link), { icon: <IconOpen size={I} /> }), item("copy-link", "Copy path:line", () => copyText(`${link.file}:${link.line}`, "path and line"))];
+const textItems = (selection: string, ended: boolean, a: Pick<TerminalActions, "copy" | "paste" | "selectAll">): MenuEntry[] => [
+  item("copy", "Copy", a.copy, { icon: <IconCopy size={I} />, hint: keyHint("terminalCopy"), disabled: !selection }),
+  item("paste", "Paste", a.paste, { icon: <IconPaste size={I} />, hint: keyHint("terminalPaste"), disabled: ended }),
+  item("select-all", "Select all", a.selectAll),
+];
+const askItems = (selection: string): MenuEntry[] => (selection.trim() ? [item("ask", "Ask Claude about the selection", () => askClaudeAbout(selection.trim()), { icon: <IconAgent size={I} /> })] : []);
+const clearItem = (clear: () => void) => item("clear", "Clear", clear, { icon: <IconClear size={I} />, hint: keyHint("terminalClear") || undefined });
+
+/** A script's screen in the Scripts tab: the link under the pointer · its log · copy, paste · Ask Claude · clear. */
+export const scriptScreenMenu = (ended: boolean, o: { link?: TerminalLink; selection: string }, a: Omit<TerminalActions, "open" | "close"> & { events: () => void }): MenuEntry[] =>
+  groups(linkItems(o.link, a.openLink), [item("events", "Show as a log", a.events)], textItems(o.selection, ended, a), askItems(o.selection), [clearItem(a.clear)]);
+
 /** The terminal's own menu: the link under the pointer · copy, paste · clear, new · Ask Claude · close. */
 export function terminalMenu(t: TerminalInfo, o: { link?: TerminalLink; selection: string }, a: TerminalActions): MenuEntry[] {
   const { link, selection } = o;
   return groups(
-    link && ("url" in link
-      ? [item("open-link", "Open link", () => a.openLink(link), { icon: <IconExternal size={I} /> }), item("copy-link", "Copy link", () => copyText(link.url, "link"))]
-      : [item("open-link", "Open at line", () => a.openLink(link), { icon: <IconOpen size={I} /> }), item("copy-link", "Copy path:line", () => copyText(`${link.file}:${link.line}`, "path and line"))]),
-    [
-      item("copy", "Copy", a.copy, { icon: <IconCopy size={I} />, hint: keyHint("terminalCopy"), disabled: !selection }),
-      item("paste", "Paste", a.paste, { icon: <IconPaste size={I} />, hint: keyHint("terminalPaste"), disabled: t.exitCode !== undefined }),
-      item("select-all", "Select all", a.selectAll),
-      folderItem(t),
-    ],
+    linkItems(link, a.openLink),
+    [...textItems(selection, t.exitCode !== undefined, a), folderItem(t)],
     [newItem(a)],
-    !!selection.trim() && [item("ask", "Ask Claude about the selection", () => askClaudeAbout(selection.trim()), { icon: <IconAgent size={I} /> })],
-    [item("clear", "Clear", a.clear, { icon: <IconClear size={I} />, hint: keyHint("terminalClear") || undefined }), closeItem(t, a)],
+    askItems(selection),
+    [clearItem(a.clear), closeItem(t, a)],
   );
 }
 

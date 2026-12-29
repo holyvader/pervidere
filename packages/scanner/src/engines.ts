@@ -6,7 +6,7 @@ import type { HookCallback, Options, SDKMessage } from "@anthropic-ai/claude-age
 import type { AgentEngine, AgentMode, AgentQuestion, EngineStatus, SkillDef } from "@pervidere/schema";
 import type { TurnRole } from "./agentLibrary.ts";
 import { fakeAgentOn } from "./fakeAgent.ts";
-import { userPath } from "./scripts.ts";
+import { userPath } from "./userPath.ts";
 import type { FormAnswer, FormRequest } from "./questions.ts";
 
 /*

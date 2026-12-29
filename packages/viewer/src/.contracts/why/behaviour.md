@@ -97,3 +97,7 @@ tickets: #241
 ## IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
 Bart (2026-12-29): discarding a thread takes minutes, so it should be disabled and gray at once, in Projects too. The time is git deleting the folder with the packages installed in it; the thread looked usable until that ended
 tickets: #243
+
+## IDE-76 a script that asks something is answered where it runs: its screen opens in the Scripts tab, what you type goes to it, and one that waits says so in the list and the status bar
+Bart (2026-12-29): a script that uses inquirer couldn't be answered, in the Scripts tab. Scripts ran with an input nobody could write to and TERM=dumb, in which arrow keys do nothing. Each now has a terminal like the Terminal tab's; the log stays what a script shows first, as most only print
+tickets: #244

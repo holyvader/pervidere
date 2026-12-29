@@ -3,8 +3,8 @@ import { statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
-import type { Pty, PtyOptions } from "./pty.ts";
-import { userPath, which } from "./scripts.ts";
+import type { Pty, PtyEvents, PtyOptions } from "./pty.ts";
+import { userPath, which } from "./userPath.ts";
 import type { HostCommand, HostEvent } from "./terminalHost.ts";
 
 /*
@@ -14,6 +14,8 @@ import type { HostCommand, HostEvent } from "./terminalHost.ts";
  * A shell runs whatever is typed, so who may type matters: the servers answer only the app's own page
  * (loopback Host, same-origin Origin and Sec-Fetch-Site), and every change here is a POST with a JSON
  * body, which another site's page can't send without asking first (and is refused).
+ *
+ * A package.json script runs in one too (scripts.ts, `openSession`): its screen is the Scripts tab's.
  *
  * The shells live in this process: they outlive a page reload, and every window follows them on one
  * stream (a browser allows six connections to a server). They end with the app.
@@ -80,10 +82,20 @@ export async function openTerminal(o: { project: string; cwd?: string; cols?: un
   } catch {
     return { error: `There's no folder ${cwd}` };
   }
-  if ([...sessions.values()].filter((s) => s.info.exitCode === undefined).length >= MAX_TERMINALS) return { error: `${MAX_TERMINALS} terminals are open already: close one first` };
+  if ([...sessions.values()].filter((s) => !s.info.script && s.info.exitCode === undefined).length >= MAX_TERMINALS) return { error: `${MAX_TERMINALS} terminals are open already: close one first` };
   const command = shellOf();
   const info: TerminalInfo = { id: `term-${++shared.nextId}`, project: resolve(o.project), cwd, shell: basename(command[0]!).replace(/\.exe$/i, ""), startedAt: Date.now() };
   const options: PtyOptions = { command, cwd, env: shellEnv(process.env, await userPath()), cols: size(o.cols, 100), rows: size(o.rows, 24) };
+  try {
+    await openSession(info, options);
+  } catch (e) {
+    return { error: `The shell didn't start: ${(e as Error).message}` };
+  }
+  return info;
+}
+
+/** A program in a terminal, followed on the terminals' stream and, for a script, by `on`. Fails when there's no terminal to give. */
+export async function openSession(info: TerminalInfo, options: PtyOptions, on?: PtyEvents): Promise<Pty> {
   // (a shell can speak, or end, before it's known here)
   let session: Session | undefined;
   let early = "";
@@ -103,25 +115,29 @@ export async function openTerminal(o: { project: string; cwd?: string; cols?: un
     if (session.pending.length > 2 * BURST) session.pending = tail(session.pending, BURST);
     const s = session;
     s.timer ??= setTimeout(() => flush(s), FLUSH_MS);
+    on?.data(text);
   };
   const onExit = (code: number | null) => {
     if (!session) return void (ended = { code });
     flush(session);
     info.exitCode = code;
     if (sessions.has(info.id)) emit({ type: "exit", terminal: info });
+    on?.exit(code);
   };
-  try {
-    stopOnExit();
-    const pty = typeof Bun === "undefined" ? await host().open(info.id, options, onData, onExit) : (await import("./pty.ts")).openPty(options, onData, onExit);
-    session = { info, pty, output: "", pending: "" };
-  } catch (e) {
-    return { error: `The shell didn't start: ${(e as Error).message}` };
-  }
+  stopOnExit();
+  const events: PtyEvents = { data: onData, exit: onExit, ...(on?.quiet ? { quiet: on.quiet } : {}) };
+  const pty = typeof Bun === "undefined" ? await host().open(info.id, options, events) : (await import("./pty.ts")).openPty(options, events);
+  session = { info, pty, output: "", pending: "" };
   sessions.set(info.id, session);
   emit({ type: "open", terminal: info });
   if (early) onData(early);
   if (ended) onExit(ended.code);
-  return info;
+  return pty;
+}
+
+/** A session gone from the list (a script's run dismissed or started again). */
+export function forgetSession(id: string) {
+  if (sessions.delete(id)) emit({ type: "gone", id });
 }
 
 /** What's typed (or pasted) goes to the shell. */
@@ -164,7 +180,8 @@ function runningIn(pid: number): Promise<string | undefined> {
 /** Ends a terminal and forgets it. A program running in it: said instead (`busy`), unless `force`. */
 export async function closeTerminal(id: string, force = false): Promise<{ ok: true } | { busy: string }> {
   const s = sessions.get(id);
-  if (!s) return { ok: true };
+  // (a script's run is stopped and dismissed as a run: scripts.ts)
+  if (!s || s.info.script) return { ok: true };
   if (s.info.exitCode === undefined) {
     const busy = force ? undefined : await runningIn(s.pty.pid);
     if (busy) return { busy };
@@ -191,7 +208,7 @@ function hangUp(pid: number, graceMs = 1500) {
 
 /** Every shell ended (the app quits). */
 export function stopAllTerminals() {
-  for (const s of sessions.values()) if (s.info.exitCode === undefined) hangUp(s.pty.pid, 100);
+  for (const s of sessions.values()) if (!s.info.script && s.info.exitCode === undefined) hangUp(s.pty.pid, 100);
   sessions.clear();
 }
 function stopOnExit() {
@@ -231,7 +248,7 @@ export async function terminalRequest(op: string, method: string | undefined, co
 // ---- on Node: the shells live in a Bun process of their own (terminalHost.ts) ------------------------
 
 interface Host {
-  open: (id: string, options: PtyOptions, onData: (text: string) => void, onExit: (code: number | null) => void) => Promise<Pty>;
+  open: (id: string, options: PtyOptions, on: PtyEvents) => Promise<Pty>;
 }
 
 function host(): Host {
@@ -239,7 +256,7 @@ function host(): Host {
 }
 
 function startHost(): Host {
-  const open = new Map<string, { onData: (text: string) => void; onExit: (code: number | null) => void; started?: (pid: number) => void; failed: (e: Error) => void }>();
+  const open = new Map<string, { on: PtyEvents; started?: (pid: number) => void; failed: (e: Error) => void }>();
   let child: Promise<ChildProcess> | undefined;
   const start = async () => {
     const bun = which("bun", await userPath());
@@ -249,11 +266,12 @@ function startHost(): Host {
       const e = JSON.parse(line) as HostEvent;
       const t = open.get(e.id);
       if (!t) return;
-      if (e.type === "data") t.onData(e.text);
+      if (e.type === "data") t.on.data(e.text);
+      else if (e.type === "quiet") t.on.quiet?.(e.keys);
       else if (e.type === "started") t.started?.(e.pid);
       else {
         open.delete(e.id);
-        if (e.type === "exit") t.onExit(e.code);
+        if (e.type === "exit") t.on.exit(e.code);
         else t.failed(new Error(e.error));
       }
     });
@@ -261,7 +279,7 @@ function startHost(): Host {
       shared.host = undefined;
       for (const t of open.values()) {
         t.failed(new Error("its process ended"));
-        t.onExit(null);
+        t.on.exit(null);
       }
       open.clear();
     };
@@ -272,11 +290,10 @@ function startHost(): Host {
   };
   const send = async (c: HostCommand) => void (await (child ??= start())).stdin!.write(`${JSON.stringify(c)}\n`);
   return {
-    open: (id, options, onData, onExit) =>
+    open: (id, options, on) =>
       new Promise((done, failed) => {
         open.set(id, {
-          onData,
-          onExit,
+          on,
           failed,
           started: (pid) => done({ pid, write: (data) => void send({ op: "write", id, data }), resize: (cols, rows) => void send({ op: "resize", id, cols, rows }) }),
         });

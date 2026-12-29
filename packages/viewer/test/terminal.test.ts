@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { TerminalInfo } from "@pervidere/schema";
-import { terminalAreaMenu, type TerminalActions, terminalMenu, terminalTabMenu } from "../src/components/terminal/terminalMenus.tsx";
+import { scriptScreenMenu, terminalAreaMenu, type TerminalActions, terminalMenu, terminalTabMenu } from "../src/components/terminal/terminalMenus.tsx";
 import { activeOf, onOutput, onTerminalEvent, terminalNames, useTerminals } from "../src/lib/terminal.ts";
 import { linksIn, terminalKey, terminalTheme } from "../src/lib/terminalView.ts";
 
@@ -20,6 +20,11 @@ describe("the terminal's menus", () => {
   test("a link under the pointer comes first: a file opens at its line, an address in the browser", () => {
     expect(labels(terminalMenu(term("a"), { selection: "", link: { start: 0, text: "src/a.ts:3", file: "src/a.ts", line: 3 } }, actions)).slice(0, 3)).toEqual(["Open at line", "Copy path:line", "|"]);
     expect(labels(terminalMenu(term("a"), { selection: "", link: { start: 0, text: "http://x.y", url: "http://x.y" } }, actions)).slice(0, 3)).toEqual(["Open link", "Copy link", "|"]);
+  });
+  test("a script's screen: its log, no shell of its own to open or close, no paste once it ended", () => {
+    const es = scriptScreenMenu(false, { selection: "" }, { ...actions, events: () => did.push("events") });
+    expect(labels(es)).toEqual(["Show as a log", "|", "Copy", "Paste", "Select all", "|", "Clear"]);
+    expect(scriptScreenMenu(true, { selection: "" }, { ...actions, events: () => {} }).find((e) => "value" in e && e.value === "paste")).toMatchObject({ disabled: true });
   });
   test("an ended shell takes no paste", () => {
     expect(terminalMenu(term("a", { exitCode: 1 }), { selection: "" }, actions).find((e) => "value" in e && e.value === "paste")).toMatchObject({ disabled: true });
@@ -114,5 +119,18 @@ describe("the terminals of a project", () => {
     onTerminalEvent({ type: "exit", terminal: term("z", { exitCode: 2 }) });
     expect(useTerminals.getState().terminals[0]?.exitCode).toBe(2);
     expect(got.join("")).toContain("The shell ended with 2. Press Enter for a new shell.");
+  });
+});
+
+describe("a script's terminal", () => {
+  test("it isn't a tab of the Terminal, and stays when the script ends", () => {
+    useTerminals.setState({ terminals: [], active: {}, known: true });
+    const run = term("run-1", { script: "init" });
+    onTerminalEvent({ type: "open", terminal: run });
+    expect(activeOf(useTerminals.getState(), "/w/web")).toBeUndefined();
+    onTerminalEvent({ type: "exit", terminal: { ...run, exitCode: 0 } });
+    expect(useTerminals.getState().terminals).toEqual([{ ...run, exitCode: 0 }]);
+    onTerminalEvent({ type: "gone", id: "run-1" });
+    expect(useTerminals.getState().terminals).toEqual([]);
   });
 });

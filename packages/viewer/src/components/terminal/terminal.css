@@ -15,3 +15,5 @@
 .pv-term .xterm-scrollable-element > .scrollbar.vertical > .slider { box-sizing: border-box; border: 3px solid transparent; border-left-width: 7px; border-radius: 9px 5px 5px 9px / 5px; background-clip: content-box !important; }
 .pv-term .xterm-scrollable-element > .scrollbar.vertical > .slider:is(:hover, .active) { border-width: 2px 2px 2px 6px; }
 .pv-term .xterm-scrollable-element > .shadow { display: none; }
+/* A script's screen in the Scripts tab: its toolbar draws the line above it */
+.pv-term--script { border-top: 0; min-width: 0; }

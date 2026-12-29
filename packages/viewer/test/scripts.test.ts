@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { RunSummary } from "@pervidere/schema";
 import type { MenuEntry } from "@pervidere/design-system";
-import { runWords, scriptLinkFile, scriptPort, useScripts, type RunView } from "../src/lib/scripts.ts";
+import { onScreen, runWords, scriptLinkFile, scriptPort, useScripts, type RunView } from "../src/lib/scripts.ts";
 import { linkPieces } from "../src/lib/testsView.ts";
 import { scriptRowMenu } from "../src/components/scripts/scriptsMenu.tsx";
 import { isClearKey, runLogMenu } from "../src/components/scripts/runLogMenu.tsx";
@@ -17,6 +17,14 @@ describe("scripts", () => {
   test("a run ended by a signal says so", () => {
     expect(runWords(summary({ status: "failed", exitCode: 0, signal: "SIGTERM" }))).toBe("failed · SIGTERM · 1s");
     expect(runWords(summary({ status: "failed", exitCode: 3 }))).toBe("failed · exit 3 · 1s");
+  });
+  test("a script's own screen shows once it asked something, unless it was put away", () => {
+    expect(onScreen(view({ terminal: true }), {})).toBe(false);
+    expect(onScreen(view({ terminal: true, asked: true }), {})).toBe(true);
+    expect(onScreen(view({ terminal: true, asked: true }), { r: false })).toBe(false);
+    expect(onScreen(view({ terminal: true }), { r: true })).toBe(true);
+    expect(onScreen(view({ asked: true }), { r: true })).toBe(false);
+    expect(runWords(summary({ asks: true }))).toBe("waiting for your answer");
   });
   test("the port a script serves on: its address, a port-in-use error, its command", () => {
     expect(scriptPort("vite", view({ url: "http://localhost:5173/" }))).toBe(5173);

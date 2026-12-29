@@ -6,7 +6,8 @@ import type { CoverageSnapshotInfo } from "@pervidere/schema/coverage";
 import type { TestCounts, TestFileResult, TestResult, TestRunEvent, TestRunMode, TestRunSummary, TestRunnerId } from "@pervidere/schema/tests";
 import { type PathTitle, pathMatches, testId } from "@pervidere/schema/tests";
 import { FAKE_RUNNER_SOURCE, type FakePlan } from "./fakeTests.ts";
-import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit, userPath, which } from "./scripts.ts";
+import { ANSI, inspectorHooks, inspectorScan, kill, onStopAll, stopAllOnExit } from "./scripts.ts";
+import { userPath, which } from "./userPath.ts";
 import { bunFileErrors, nodeFileErrors, parseJest, parseJunit, parseNodeJunit, parseReporterLine, placeNodeCases, PLAYWRIGHT_REPORTER_SOURCE, type RawCase, type RawFile, VITEST_REPORTER_SOURCE } from "./testsReporters.ts";
 import { templateRe } from "./testsDiscover.ts";
 

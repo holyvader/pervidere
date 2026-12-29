@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { openPty, type Pty, type PtyOptions } from "./pty.ts";
 
 export type HostCommand = { op: "open"; id: string; options: PtyOptions } | { op: "write"; id: string; data: string } | { op: "resize"; id: string; cols: number; rows: number };
-export type HostEvent = { type: "started"; id: string; pid: number } | { type: "failed"; id: string; error: string } | { type: "data"; id: string; text: string } | { type: "exit"; id: string; code: number | null };
+export type HostEvent = { type: "started"; id: string; pid: number } | { type: "failed"; id: string; error: string } | { type: "data"; id: string; text: string } | { type: "quiet"; id: string; keys: boolean } | { type: "exit"; id: string; code: number | null };
 
 const ptys = new Map<string, Pty>();
 const say = (e: HostEvent) => process.stdout.write(`${JSON.stringify(e)}\n`);
@@ -20,14 +20,14 @@ input.on("line", (line) => {
   if (c.op === "resize") return ptys.get(c.id)?.resize(c.cols, c.rows);
   const { id } = c;
   try {
-    const pty = openPty(
-      c.options,
-      (text) => say({ type: "data", id, text }),
-      (code) => {
+    const pty = openPty(c.options, {
+      data: (text) => say({ type: "data", id, text }),
+      quiet: (keys) => say({ type: "quiet", id, keys }),
+      exit: (code) => {
         ptys.delete(id);
         say({ type: "exit", id, code });
       },
-    );
+    });
     ptys.set(id, pty);
     say({ type: "started", id, pid: pty.pid });
   } catch (e) {

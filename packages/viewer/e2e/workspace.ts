@@ -371,14 +371,17 @@ try {
   };
   type Rec = { id: string; title: string; dir?: string; branch?: string; archived?: string; isolated: boolean };
   const threadsOf = async (dir: string) => (await api<{ threads: Rec[] }>(`api/threads?path=${encodeURIComponent(dir)}`)).threads ?? [];
+  // a thread with its own copy, as the New thread dialog made them before 0.8.101 (IDE-64): those keep working
   const newThread = async (title: string) => {
     await threadTabs().waitFor();
-    await panel().getByRole("button", { name: "New thread" }).click();
-    const dlg = page.getByRole("dialog", { name: /^New thread/ });
-    await dlg.getByRole("textbox", { name: /^Title/ }).fill(title);
-    await page.waitForTimeout(400); // the git line (isolated needs git)
-    await dlg.getByRole("button", { name: "Create thread" }).click();
-    await dlg.waitFor({ state: "hidden" });
+    await page.evaluate(async (title) => {
+      const path = (window as any).__pv.getState().snapshot.rootDir;
+      const rec = await (await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, title, isolated: true }) })).json();
+      const at = "/src/lib/threads.ts";
+      const threads = await import(/* @vite-ignore */ at);
+      await threads.loadThreads(path);
+      threads.selectThread(rec.id);
+    }, title);
     await until(async () => (await threadTab(title).getAttribute("aria-selected")) === "true", 5000);
   };
 
@@ -547,27 +550,6 @@ try {
   check(existsSync(join(next, "src/t.txt")), "F2.4.a Apply put src/t.txt in the working tree");
   await until(async () => (await threadTab("Add note").count()) === 0, 5000);
   check((await threadTab("Add note").count()) === 0, "F2.4.a the applied thread leaves the strip");
-  {
-    // S8: while the git check hasn't answered, the dialog creates nothing (it can't know isolated yet)
-    let release!: () => void;
-    const held = new Promise<void>((ok) => (release = ok));
-    await page.route(/\/api\/git\?/, async (r) => (await held, r.continue().catch(() => {})));
-    const before = (await threadsOf(next)).length;
-    await panel().getByRole("button", { name: "New thread" }).click();
-    const dlg = page.getByRole("dialog", { name: /^New thread/ });
-    await dlg.getByRole("textbox", { name: /^Title/ }).fill("Too quick");
-    const create = dlg.getByRole("button", { name: "Create thread" });
-    const disabled = await create.isDisabled();
-    await page.keyboard.press("Control+Enter");
-    await page.waitForTimeout(500);
-    const after = (await threadsOf(next)).length;
-    release();
-    await page.unroute(/\/api\/git\?/);
-    await until(async () => !(await create.isDisabled()), 5000);
-    check(disabled && after === before && !(await create.isDisabled()), `S8 New thread: Create waits for the git check (disabled ${disabled}, threads ${before} → ${after})`);
-    await page.keyboard.press("Escape");
-    await dlg.waitFor({ state: "hidden" });
-  }
   // F2.3.e after a reload the threads are back, none working, and their conversations kept (B1: Create and send)
   await panel().getByRole("button", { name: "New thread" }).click();
   {

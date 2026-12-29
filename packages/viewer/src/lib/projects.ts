@@ -84,10 +84,13 @@ export async function read(dir: string, settings: Pick<ScanSettings, "latest" | 
   const outdated = quiet && cachedOutdated(dir, settings);
   if (outdated) markUpdated(dir);
   lastRead = { dir, settings };
+  const had = !!useExplorer.getState().snapshot;
   const outcome = await startScan(
     dir,
     { types: true, merge: readMergeSetting(), ...settings },
     (file) => {
+      // the last project was closed while it was read again: it stays closed
+      if (quiet && had && !useExplorer.getState().snapshot) return void host?.relist();
       // quiet: replaces what's on screen only if it's still this view (nothing loaded yet — the start's
       // cached copy still on its way — counts as this view: the copy it reads again is pruned next)
       if (quiet && useExplorer.getState().snapshot && !stillShowing(dir, settings)) {

@@ -1193,7 +1193,12 @@ export interface WorktreeInfo {
   thread?: { rootDir: string; id: string; title: string };
   /** Made by the app (Start work / New worktree), in its worktrees folder. */
   app?: boolean;
+  /** Asked for in a chat: that chat's title (`branch.<name>.perviderechat`). */
+  chat?: string;
 }
+
+/** The language of the block an assistant's answer asks for a worktree in (scanner/src/worktreeRule.ts, viewer lib/chatWorktree.ts). */
+export const WORKTREE_FENCE = "pervidere-worktree";
 
 /** The environment files a checkout lacks (or has), and where they come from: the main checkout, or the project's example file. */
 export interface SetupEnv {

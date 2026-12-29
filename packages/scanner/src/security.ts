@@ -74,6 +74,12 @@ export function projectIdentity(root: string) {
   return { digest: hash.digest("hex"), files };
 }
 
+/** Whether two folders hold the same assistant files (`a` and `b`: their identities). */
+function sameDefinitions(dir: string, a: { files: string[] }, root: string, b: { files: string[] }) {
+  return a.files.length === b.files.length && a.files.every(f => b.files.includes(f) && (f.startsWith(sep) || readFileSync(join(dir, f)).equals(readFileSync(join(root, f)))));
+}
+const inode = (dir: string) => { const s = lstatSync(dir); return `${s.dev}:${s.ino}`; };
+
 type Reply = { status: number; body: object };
 const denied = (error: string): Reply => ({ status: 403, body: { error } });
 const restricted = "Restricted mode: review and trust this project before running tools.";
@@ -87,10 +93,31 @@ const run = new Set([
 export class WorkspacePolicy {
   private trusted = new Map<string, string>();
   private branches = new Map<string, string>();
+  /** Worktrees the app made from a project's chat: the project, and the folder as it was made. */
+  private made = new Map<string, { from: string; id: string }>();
   constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined) {}
 
   branch(path: string, owner: string) {
     this.branches.set(realpathSync(path), realpathSync(owner));
+  }
+
+  /** A worktree just made from a chat of `owner`: trusted while its project is and their assistant files are the same. */
+  inherit(path: string, owner: string) {
+    const dir = realpathSync(path);
+    this.made.set(dir, { from: realpathSync(owner), id: inode(dir) });
+  }
+
+  private approved(root: string, current: { digest: string; files: string[] }, seen: string[] = []): boolean {
+    if (this.trusted.get(root) === current.digest) return true;
+    const link = this.made.get(root);
+    // another folder at the same path isn't the one that was made
+    if (!link || seen.includes(root) || link.id !== inode(root)) return false;
+    try {
+      const from = projectIdentity(link.from);
+      return this.approved(link.from, from, [...seen, root]) && sameDefinitions(root, current, link.from, from);
+    } catch {
+      return false; // the project is gone, or can't be reviewed
+    }
   }
 
   check(url: URL, method: string, input: unknown): Reply | undefined {
@@ -118,7 +145,7 @@ export class WorkspacePolicy {
       const dir = realpathSync(directory);
       let root = dir;
       if (!this.known(dir) && (path === "/api/scripts/run" || path === "/api/preview")) {
-        root = this.branches.get(dir) ?? [...this.trusted.keys()].filter(p => p === dir || under(p, dir)).sort((a,b) => b.length-a.length)[0] ?? dir;
+        root = this.branches.get(dir) ?? [...this.trusted.keys(), ...this.made.keys()].filter(p => p === dir || under(p, dir)).sort((a,b) => b.length-a.length)[0] ?? dir;
       }
       if (!this.known(root)) return denied("Open this folder as a project first.");
       const owner = this.owner(root);
@@ -126,6 +153,7 @@ export class WorkspacePolicy {
       if (!approval && !execute) return;
       if (approval && method === "POST" && b.trust === false) {
         this.trusted.delete(root);
+        this.made.delete(root);
         return { status: 200, body: { trusted: false } };
       }
       const current = projectIdentity(root);
@@ -137,18 +165,16 @@ export class WorkspacePolicy {
         } else if (method !== "GET") return { status: 405, body: {} };
         const info = formatterFor(root, join(root, "index.ts"));
         const tools = [info.config, info.bin, info.eslint?.config, info.eslint?.bin].filter(Boolean);
-        return { status: 200, body: { ...current, root, tools, trusted: this.trusted.has(root) } };
+        return { status: 200, body: { ...current, root, tools, trusted: this.approved(root, current) } };
       }
-      if (!this.trusted.has(root)) return denied(restricted);
+      if (!this.approved(root, current)) return denied(restricted);
       if (path === "/api/terminal/open" && typeof b.cwd === "string") {
         const cwd = realpathSync(b.cwd);
         if (cwd !== dir && !under(dir, cwd)) return denied("Choose a terminal folder in this project.");
       }
       if (root !== dir && (owner || this.branches.has(dir))) {
         // A worktree may have diverged. Do not silently inherit different instructions.
-        const tree = projectIdentity(dir);
-        if (tree.files.length !== current.files.length || tree.files.some(f => f.startsWith(sep) ? !current.files.includes(f) :
-          !current.files.includes(f) || !readFileSync(join(dir, f)).equals(readFileSync(join(root, f)))))
+        if (!sameDefinitions(dir, projectIdentity(dir), root, current))
           return denied("Assistant configuration differs in this worktree. Review it as a separate project.");
       }
     } catch (e) {

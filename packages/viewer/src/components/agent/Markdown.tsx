@@ -8,7 +8,9 @@ import { type Block, parseBlocks } from "../../lib/markdown.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { FitPath } from "./FitPath.tsx";
+import { WORKTREE_FENCE } from "@pervidere/schema";
 import { FlowCard } from "./FlowCard.tsx";
+import { WorktreeCard } from "./WorktreeCard.tsx";
 import { Mention } from "./Mention.tsx";
 import { TicketCode, TicketLink, TicketText } from "./TicketLink.tsx";
 import { ticketOfUrl, useTicketSites } from "../../lib/ticketLinks.ts";
@@ -152,6 +154,7 @@ export function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; link
     <Box display="flex" flexDirection="column" gap={airy ? "2.5" : "2"} css={{ overflowWrap: "anywhere" }}>
       {blocks.map((b, i) => {
         if (b.kind === "code" && b.lang === FLOW_FENCE) return <FlowCard key={i} text={`${b.text}\n`} />;
+        if (b.kind === "code" && b.lang === WORKTREE_FENCE) return <WorktreeCard key={i} text={`${b.text}\n`} />;
         if (b.kind === "code")
           return (
             <chakra.pre key={i} fontFamily="mono" fontSize={textPx(11.5)} lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">

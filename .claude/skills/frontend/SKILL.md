@@ -53,6 +53,11 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         **Answered, but the turn is open** (Bart, 2026-12-23): Claude Code ends with its background work, not with the
                         answer. `background` events name that work; `onlyBackground` (answered + some left) shows `BackgroundLine`
                         (what runs, Stop it), counts as not working (`isWorking`: dots, thread states), and a message sent then ends it.
+                        **Threads share the folder** (Bart, 2026-12-28; IDE-64, IDE-65): a new thread is another chat in the project's folder, so
+                        they take turns there: `folderHolder` says who works, `send` puts the message in the queue (`drainHeld` sends it), a
+                        flow's step waits (`folderFree`). A worktree is made only when asked for: the assistant ends its answer with a
+                        ```pervidere-worktree block (scanner/src/worktreeRule.ts), lib/chatWorktree.ts makes it with `createWorktree`, opens it
+                        and sends the task there; WorktreeCard draws the block. Threads with their own copy: a flow's, and those from before.
                         **MR / PR links**: only full URLs; a bare `!12` / `#12` is text (it may be another repository's), and APPEND_PROMPT asks for full URLs.
                         **Usage** (UsageButton.tsx, lib/planLimits.ts): a ring without a number; the plan's meters with
                         when each resets and the conversation's cost are in its dropdown (only the cost, behind a coin, without

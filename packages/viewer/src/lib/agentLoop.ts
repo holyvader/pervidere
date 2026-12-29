@@ -3,7 +3,7 @@ import { type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, typ
 import { readSetting, writeSetting } from "./settings.ts";
 import { shownName } from "./shownName.ts";
 import { nameOf, sayAs } from "./assistants.ts";
-import { type AgentItem, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { type AgentItem, drainHeld, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { readLibrary, useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
@@ -298,7 +298,7 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
     useLoop.setState({ running: false, stopRequested: false });
     bound = undefined;
     // messages queued while the flow ran: the first goes now (not after Stop flow)
-    if (at) setTimeout(() => drainQueue(at, stopped), 0);
+    if (at) setTimeout(() => (drainQueue(at, stopped), drainHeld()), 0);
   }
 }
 
@@ -834,7 +834,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
     const stopped = useLoop.getState().stopRequested;
     useAgent.setState({ loopRun: undefined, loopAt: undefined });
     useLoop.setState({ running: false, stopRequested: false, checkpoint: undefined, idle: false });
-    setTimeout(() => drainQueue(key, stopped), 0);
+    setTimeout(() => (drainQueue(key, stopped), drainHeld()), 0);
     waiting = undefined;
     bound = undefined;
   }

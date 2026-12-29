@@ -119,3 +119,9 @@ IDE-60 folded code says how many lines it hides and keeps its arrow in sight; th
   tags: editor
 IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
   tags: assistants
+IDE-64 a new thread is another chat in the folder you have open, never a copy of the project; when two chats of a folder want to work at once, the later one's message waits for its turn
+  tags: assistants, projects
+IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
+  tags: assistants, projects
+IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
+  tags: assistants, projects, security

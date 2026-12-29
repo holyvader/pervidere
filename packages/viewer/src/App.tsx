@@ -66,6 +66,7 @@ import { PluginWorkspace } from "./components/plugins/PluginWorkspace.tsx";
 import { TestsWorkspace } from "./components/tests/TestsWorkspace.tsx";
 import { startContracts } from "./lib/contracts.ts";
 import { startContractsDraft } from "./lib/contractsDraft.ts";
+import "./lib/chatWorktree.ts";
 import "./lib/contractsGuard.ts";
 import { ContractsWorkspace } from "./components/contracts/ContractsWorkspace.tsx";
 import { FlowsWorkspace } from "./components/flows/FlowsWorkspace.tsx";
@@ -188,11 +189,14 @@ export function App() {
   const load = useCallback(
     async (file: string, quiet = false) => {
       const seq = ++loadSeq.current;
+      const had = !!useExplorer.getState().snapshot;
       if (!quiet) setLoading(true);
       setError(undefined);
       try {
         const snap = await fetchSnapshot(file);
         if (seq !== loadSeq.current) return;
+        // the last project was closed while it was read again: it stays closed
+        if (quiet && had && !useExplorer.getState().snapshot) return;
         // a comparison never replaces the project: it opens in the All changes window (lib/compareDialog.ts)
         if (isComparison(snap)) return void showComparison(snap, file);
         // a quiet read of a project kept in the background: kept in its slot, not shown (lib/openProjects.ts)

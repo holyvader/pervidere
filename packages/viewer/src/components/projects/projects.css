@@ -31,6 +31,7 @@
 .pv-proj__icon[data-origin="jira"] { color: var(--chakra-colors-project-jira-solid); }
 .pv-proj__icon[data-origin="linear"], .pv-proj__icon[data-origin="ticket"] { color: var(--chakra-colors-project-linear-solid); }
 .pv-proj__icon[data-origin="claude"] { color: var(--chakra-colors-project-claude-solid); }
+.pv-proj__chat { display: inline-flex; flex: none; color: var(--chakra-colors-project-claude-solid); }
 .pv-proj__icon[data-origin="parallel"] { color: var(--chakra-colors-project-parallel-solid); }
 
 .pv-proj__body { flex: 1; min-width: 0; }

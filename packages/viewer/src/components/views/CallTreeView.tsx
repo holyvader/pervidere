@@ -185,8 +185,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     }
     return STARTS.has(n.kind) ? callTree(snapshot, index, n.id, undefined, connectors) : { rows: [], truncated: false };
   }, [snapshot, index, root, endpoint, connectors]);
-  // (what the open rows belong to: the same tree when only a connector changed what a request is)
-  const treeOf = useMemo(() => ({}), [snapshot, index, root, endpoint]);
+  // (what the open rows belong to: the same tree when a connector changed what a request is, or the project was read again)
+  const treeOf = useMemo(() => ({}), [snapshot?.rootDir, root, endpoint]);
   // every row (folded or not), in order
   const all = useMemo(() => {
     const out: Flat[] = [];

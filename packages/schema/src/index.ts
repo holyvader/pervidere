@@ -2483,6 +2483,40 @@ export interface ConnectorList {
   error?: string;
 }
 
+/** A request the code doesn't tell, as an assistant is asked about it: who sends it, and the ways there. */
+export interface ConnectorWork {
+  sends: ConnectorPlace;
+  /** As the code leaves it: `GET {input}`. */
+  method: string;
+  address: string;
+  /** Where in `sends` it's sent. */
+  line: number;
+  /** The functions on the ways to the sender, the nearest last; a connector hangs on one of them. */
+  ways: ConnectorPlace[][];
+}
+/** A backend's endpoints, as an assistant may name them. */
+export interface ConnectorBackendWork {
+  name: string;
+  endpoints: { key: string; file?: string; line?: number }[];
+}
+/** Connectors an assistant proposes: checked against the code, and nothing of it kept until some are accepted. */
+export interface ConnectorsDraft {
+  id: string;
+  state: "working" | "ready" | "failed";
+  engine: AgentEngine;
+  /** When it was asked (ms). */
+  at: number;
+  /** How many requests it was asked about. */
+  asked: number;
+  /** What it does now. */
+  doing?: string;
+  /** What it proposes, each with its proof found in the code as quoted. */
+  proposals: Connector[];
+  /** What was left out, and why. */
+  left: string[];
+  error?: string;
+}
+
 /** GET /api/backends?path= */
 export interface BackendList {
   backends: Backend[];

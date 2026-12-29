@@ -2,7 +2,8 @@
  * A backend connector set by hand, end to end, in Chromium against the Vite dev server (PORT, default 5636): a
  * small app whose requests go through a client of its own, so the code ends in `GET {input}`. Setting what the
  * request is from its row and its menu (mouse and ⇧F10), the mark beside it, the file in the project, the other
- * way to the same sender left alone, and removing it again.
+ * way to the same sender left alone, and removing it again. Then an assistant (the fake one) asked about the
+ * requests left: the list, its proposals with their quoted lines, ticking, accepting, and the mark on the row.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/connectors.ts [outDir]   (KEEP=1 leaves server and folder)
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
@@ -28,7 +29,7 @@ for (const a of [["init", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-
 const snapshots = join(tmp, "snapshots");
 mkdirSync(snapshots, { recursive: true });
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), web, "--no-types", "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_FAKE_AGENT: "1" }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 process.on("exit", () => {
   if (keep) return console.log(`(KEEP=1: server pid ${server.pid} on ${url}, folder ${tmp})`);
   try {
@@ -137,6 +138,44 @@ try {
   await menu.getByRole("menuitem", { name: "Remove the connector" }).click();
   await untold.first().waitFor({ timeout: 5000 });
   check(kept()?.length === 1 && (await cancel.count()) === 0, "removed: the request is as the code leaves it again", kept());
+
+  // ── an assistant says what the rest are ───────────────────────────────────────────────────────────────
+  const askMenu = await menuOf(untold.first());
+  check(has(askMenu, ["Ask Claude what this request is…", "Ask Claude about this request"]), "CONN-6 an untold request can be put to the assistant from its menu", askMenu);
+  await page.keyboard.press("Escape");
+  await untold.first().locator("[data-connector-ask]").click();
+  const ask = page.getByRole("dialog");
+  await ask.locator('[data-connect="ask"]').waitFor();
+  check((await ask.locator("[data-connect-work]").count()) === 1 && /sent by send/.test(await text(ask.locator("[data-connect-work]").first())), "the dialog lists the request it will ask about", await text(ask));
+  const workMenu = await menuOf(ask.locator("[data-connect-work]").first());
+  check(has(workMenu, ["Open where it's sent", "Copy"]), "a listed request has its menu", workMenu);
+  await page.keyboard.press("Escape");
+  await shot("connect-ask");
+  await ask.locator("[data-connect-start]").click();
+  await ask.locator('[data-connect="ready"]').waitFor({ timeout: 15000 });
+  const proposal = ask.locator("[data-proposal]");
+  check((await proposal.count()) === 1 && /GET \/cancelBooking\/\{id\}/.test(await text(proposal.first())) && /bookings\.ts:\d+/.test(await text(proposal.first())), "CONN-7 its proposal is shown with the line it quotes, before anything is kept", await text(proposal.first()));
+  check(kept()?.length === 1, "CONN-7 nothing is written while it's only proposed", kept());
+  const propMenu = await menuOf(proposal.first(), "keyboard");
+  check(has(propMenu, ["Open the quoted line", "Leave this one out", "Copy"]), "a proposal's menu (⇧F10)", propMenu);
+  await menu.getByRole("menuitem", { name: "Leave this one out" }).click();
+  check(await ask.locator("[data-connect-accept]").isDisabled(), "with none ticked there's nothing to accept");
+  await menu.waitFor({ state: "hidden" });
+  const dlgMenu = await menuOf(ask.locator("[data-connect-accept]").locator("xpath=.."));
+  check(has(dlgMenu, ["Accept", "Close", "Discard all"]) && dlgMenu.at(-1) === "Discard all", "the dialog's own menu, Discard last", dlgMenu);
+  await page.keyboard.press("Escape");
+  await proposal.first().getByRole("checkbox").check({ force: true });
+  await shot("connect-review");
+  await ask.locator("[data-connect-accept]").click();
+  await ask.waitFor({ state: "hidden", timeout: 5000 });
+  const byAi = page.locator('[data-request="GET /cancelBooking/{id}"]').first();
+  await byAi.waitFor({ timeout: 5000 });
+  check(/told by Claude/.test(await text(byAi.locator("[data-told]"))), "CONN-3 accepted, the request says Claude told it", await text(byAi));
+  check(JSON.stringify(kept()?.map((c) => [c.from.name, c.by, c.state])) === JSON.stringify([["getBooking", "hand", "confirmed"], ["cancelBooking", "claude", "confirmed"]]), "it's in the file beside the one set by hand", kept());
+  const why = await menuOf(byAi);
+  check(has(why, ["Change what this request is…", "Show why", "Remove the connector"]), "a told request shows why from its menu", why);
+  await page.keyboard.press("Escape");
+  await shot("connect-done");
   check(errors.length === 0, "no page errors", errors);
 } catch (e) {
   fail(`stopped: ${(e as Error).message}`);

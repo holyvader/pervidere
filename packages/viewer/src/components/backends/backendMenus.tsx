@@ -1,11 +1,13 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
-import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, Connector, DbCall, GraphNode } from "@pervidere/schema";
+import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, Connector, ConnectorProof, ConnectorWork, DbCall, GraphNode } from "@pervidere/schema";
 import { type EndpointRef, endpointKey, requestKey, REST } from "../../graph/backendMatch.ts";
 import { callersOf, type CallRow } from "../../graph/callTree.ts";
-import { placeOf } from "../../graph/connectors.ts";
+import { openRequests, workOf } from "../../graph/connectorWork.ts";
+import { connectorKey, connectorsOf, placeOf } from "../../graph/connectors.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { openConnector, saveConnectors, withConnector, withoutConnector } from "../../lib/connectors.ts";
+import { acceptConnect, closeConnect, connectRequests, dropConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
 import { showNodeCode } from "../../lib/codeEditor.ts";
@@ -62,12 +64,51 @@ const changeConnectors = async (where: At, change: (list: Connector[]) => Connec
   const error = await saveConnectors(where.root, change, where.snapshot);
   if (error) useExplorer.getState().notify(error);
 };
-/** Opens the first line a connector rests on. */
-function showWhy(where: At, c: Connector) {
-  const proof = c.because?.[0];
-  const n = proof && Object.values(where.snapshot.nodes).find((x) => x.filePath === proof.file && x.kind === "module");
-  if (n) showNodeCode(n.id, proof!.line);
+/** Opens a line a connector rests on, in Code. */
+export function showProof(proof: Pick<ConnectorProof, "file" | "line">, s = useExplorer.getState().snapshot) {
+  const n = s && Object.values(s.nodes).find((x) => x.filePath === proof.file && x.kind === "module");
+  if (!n) return useExplorer.getState().notify(`${proof.file} isn't in the project as it was read`);
+  closeConnect();
+  showNodeCode(n.id, proof.line);
 }
+const showWhy = (where: At, c: Connector) => c.because?.[0] && showProof(c.because[0], where.snapshot);
+
+/** Asks an assistant what this request is: the dialog, for this request on this way. */
+export const askConnector = (where: At, told: Told, call: ApiCall, address: string) => told.way?.length && connectRequests(workOf(where.snapshot, { way: told.way, method: call.method, address, line: call.line }));
+/** Every request of the project the code doesn't tell and no connector does. */
+export const openWork = (where: Pick<At, "snapshot" | "index">): ConnectorWork[] => openRequests(where.snapshot, where.index, connectorsOf(where.snapshot).index, connectorsOf(where.snapshot).n);
+
+/** A request in the list to connect: Copy ▸. */
+export const workEntries = (w: ConnectorWork): MenuEntry[] =>
+  groups(
+    [item("open", "Open where it's sent", () => showProof({ file: w.sends.file, line: w.line }), { icon: <IconFile size={I} />, hint: at(w.sends.file, w.line) })],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy-request", "The request", () => copyText(`${w.method} ${w.address}`, "the request")), item("copy-sender", "The sender", () => copyText(`${w.sends.file}:${w.line} ${w.sends.name}`, "the sender"))] }],
+  );
+/** A proposed connector in the review: its lines · keep or leave · Copy ▸. */
+export const proposalEntries = (c: Connector, on: boolean): MenuEntry[] =>
+  groups(
+    (c.because ?? []).map((p, i) => item(`proof-${i}`, i ? "Open the next quoted line" : "Open the quoted line", () => showProof(p), { icon: <IconFile size={I} />, hint: at(p.file, p.line) })),
+    [item("tick", on ? "Leave this one out" : "Keep this one", () => tickProposal(connectorKey(c), !on))],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [item("copy-request", "The request", () => copyText(`${c.request.method} ${c.request.path}`, "the request")), ...(c.endpoint ? [item("copy-endpoint", "The endpoint", () => copyText(c.endpoint!, "the endpoint"))] : []), ...(c.why ? [item("copy-why", "The reason", () => copyText(c.why!, "the reason"))] : [])],
+      },
+    ],
+  );
+/** The Connect requests dialog, by what it shows: stop · accept · discard last. */
+export const connectDialogEntries = (s: Pick<ReturnType<typeof useConnect.getState>, "draft" | "off">): MenuEntry[] => {
+  const n = tickedOf(s).length;
+  return groups(
+    s.draft?.state === "working" ? [item("stop", "Stop", () => void stopConnect())] : [],
+    s.draft?.state === "ready" ? [item("accept", n ? `Accept ${n}` : "Accept", () => void acceptConnect(), { disabled: !n })] : [],
+    [item("close", "Close", closeConnect)],
+    s.draft && s.draft.state !== "working" ? [item("drop", s.draft.state === "ready" ? "Discard all" : "Forget it", () => void dropConnect(), { icon: <IconTrash size={I} /> })] : [],
+  );
+};
 
 /** A connector's own entries, on its request: change · why · confirm; and Remove, which goes last. */
 export function connectorEntries(where: At, told: Told): { own: MenuEntry[]; last: MenuEntry[] } {
@@ -114,7 +155,7 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
         entries: [item("copy-address", "Address", () => copyText(address, "the address")), item("copy-request", "Method and address", () => copyText(text, "the request"))],
       },
     ],
-    [item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
+    [...(!where.chain.length && !told.connector && told.way?.length ? [item("ask-connect", "Ask Claude what this request is…", () => askConnector(where, told, call, address), { icon: <IconAgent size={I} /> })] : []), item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
     connector.last,
   );
 }
@@ -196,7 +237,8 @@ export function backendEntries(b: Backend, dir: string | undefined, branch: stri
 }
 
 /** The dialog's own area, and its code's. */
-export const dialogEntries = (add: () => void, again: () => void): MenuEntry[] => groups([item("add", "Add a backend…", add, { icon: <IconPlus size={I} /> }), item("again", "Read the list again", again, { icon: <IconRescan size={I} /> })]);
+export const dialogEntries = (add: () => void, again: () => void, connect?: { n: number; run: () => void }): MenuEntry[] =>
+  groups([item("add", "Add a backend…", add, { icon: <IconPlus size={I} /> }), item("again", "Read the list again", again, { icon: <IconRescan size={I} /> })], connect?.n ? [item("ask-connect", (connect.n === 1 ? "Connect 1 request" : `Connect ${connect.n} requests`) + " with Claude", connect.run, { icon: <IconAgent size={I} /> })] : []);
 export const backendCodeEntries = (selected: string, place: string, dir: string, name: string): MenuEntry[] =>
   groups(
     [item("as-project", `Open ${name} as a project`, () => openAsProject(dir), { icon: <IconOpen size={I} /> })],

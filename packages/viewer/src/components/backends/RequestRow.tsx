@@ -10,7 +10,9 @@ import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, signatureText, Tok, Url } from "../views/callParts.tsx";
 import { connectorWord } from "../../graph/connectors.ts";
-import { backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries, setConnector, type Told } from "./backendMenus.tsx";
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
+import { askConnector, backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries, setConnector, type Told } from "./backendMenus.tsx";
 import { type Answer, type At, type Hop, trailText, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
 
@@ -60,6 +62,8 @@ function foldKeys(e: KeyboardEvent, open: boolean, toggle: (() => void) | undefi
 
 export function RequestRow({ at, call, path, owner, level, indent, number, told = NOT_TOLD }: { at: At; call: ApiCall; path?: string; owner: string; level: number; indent: number; number?: ReactNode; told?: Told }) {
   const [open, setOpen] = useState(false);
+  const engine = useEngine();
+  const ai = engine && nameOf(engine);
   const connector = told.connector;
   const a = useAnswer(at, call, path, open, connector);
   const toggle = () => setOpen(!open);
@@ -108,6 +112,11 @@ export function RequestRow({ at, call, path, owner, level, indent, number, told 
           {untold && (
             <button type="button" className="pv-backend__act pv-backend__set" data-connector-set="" title="Say which request this is, and which endpoint answers it" onClick={(e) => (e.stopPropagation(), setConnector(at, told))}>
               Set it…
+            </button>
+          )}
+          {untold && ai && (
+            <button type="button" className="pv-backend__act pv-backend__set" data-connector-ask="" title={`${ai} reads the code and says which request this is, for you to review`} onClick={(e) => (e.stopPropagation(), askConnector(at, told, call, shown))}>
+              Ask {ai}…
             </button>
           )}
         </span>

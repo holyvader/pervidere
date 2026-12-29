@@ -62,7 +62,7 @@ export function RequestRow({ at, call, path, owner, level, indent, number }: { a
   const a = useAnswer(at, call, path, open);
   const toggle = () => setOpen(!open);
   const shown = path ?? call.path;
-  const by = call.via === "fetch" ? "fetch" : `${call.client ?? call.via}${call.via === "trpc" ? " · tRPC" : ""}`;
+  const by = call.through ? `through ${call.through}` : call.via === "fetch" ? "fetch" : `${call.client ?? call.via}${call.via === "trpc" ? " · tRPC" : ""}`;
   return (
     <>
       <div

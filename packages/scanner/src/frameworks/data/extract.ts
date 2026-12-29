@@ -67,6 +67,7 @@ export const dataExtract: ExtractHooks = {
   declBody(body, fn, decl, { src }) {
     const data = dataCallsIn(body, src, decl, fn?.params);
     if (data.apiCalls.length) decl.apiCalls = data.apiCalls;
+    if (Object.keys(data.bases).length) decl.bases = data.bases;
     if (data.queries.length) decl.queries = data.queries;
     if (data.invalidates.length) decl.invalidatesQueries = data.invalidates;
   },
@@ -181,9 +182,18 @@ function baseOf(init: N, read: (e: N) => string): string | undefined {
   const callee = unwrap(x.callee);
   if (x.type === "CallExpression" && !(callee?.type === "MemberExpression" && /^(create|extend)$/.test(memberName(callee.property) ?? ""))) return undefined;
   const o = unwrap(x.arguments?.[0]);
-  const p = o?.type === "ObjectExpression" ? o.properties.find((q: N) => q.type === "Property" && /^(baseURL|baseUrl|prefixUrl|prefix)$/.test(memberName(q.key) ?? "")) : undefined;
+  const p = o?.type === "ObjectExpression" ? o.properties.find((q: N) => q.type === "Property" && /^(baseURL|baseUrl|basePath|prefixUrl|prefix)$/.test(memberName(q.key) ?? "")) : undefined;
   const base = p && read(p.value);
   return base && base !== "[…]" ? base : undefined;
+}
+/** `new BookingApi(new Configuration({ basePath }))`, `new BookingApi(config)`: the address the configuration it's made with holds. */
+function baseThrough(made: N, read: (e: N) => string, lookup: Lookup): string | undefined {
+  let cfg = unwrap(made.arguments?.[0]);
+  for (let i = 0; cfg?.type === "Identifier" && i < 3; i++) {
+    const v = lookup(cfg.name);
+    cfg = v && v !== "param" ? unwrap(v) : undefined;
+  }
+  return cfg?.type === "NewExpression" || cfg?.type === "CallExpression" ? baseOf(cfg, read) : undefined;
 }
 /** `fetch`, `window.fetch`, `(...args) => fetch(...args)`. */
 function isFetch(v: N | "param" | undefined): boolean {
@@ -204,6 +214,7 @@ const URL_PARAM = /url|uri|path|endpoint|route|href/i;
 
 function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N[] = []) {
   const apiCalls: ApiCall[] = [];
+  const bases: Record<string, string> = {};
   const queries: QueryUse[] = [];
   const invalidates: string[][] = [];
   const lineOf = (n: N) => src.loc(n.start).line;
@@ -331,6 +342,12 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
     if (fn) (senders.get(fn) ?? senders.set(fn, []).get(fn)!).push(call);
   };
   walk(root, (n, anc) => {
+    if (n.type === "NewExpression" && unwrap(n.callee)?.type === "Identifier") {
+      at = anc;
+      const base = baseOf(n, urlOf) ?? baseThrough(n, urlOf, lookup);
+      if (base) bases[unwrap(n.callee).name] ??= base;
+      return;
+    }
     if (n.type !== "CallExpression" || n.served) return;
     at = anc;
     const callee = unwrap(n.callee);
@@ -417,6 +434,19 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
         }
       }
     }
+    // a request handed over whole, to a function whose own sending may not be readable: a generated client's
+    // `this.request({ path: "/bookings/{id}", method: "GET" })`, `send({ url: "/x", method: "POST" })`, `client.get({ url: "/x" })`
+    const whole = unwrap(arg)?.type === "ObjectExpression" ? arg : undefined;
+    const address = whole && (prop(whole, "path") ?? prop(whole, "url"));
+    if (address) {
+      const m = unwrap(prop(whole, "method"));
+      const verb = m?.type === "Literal" && typeof m.value === "string" && HTTP.test(m.value) ? m.value.toUpperCase() : !m && callee?.type === "MemberExpression" && HTTP.test(name) ? (name.toLowerCase() === "del" ? "DELETE" : name.toUpperCase()) : undefined;
+      const path = verb ? urlOf(address) : "";
+      if (verb && path.startsWith("/")) {
+        addCall({ via: "http", method: verb, path, through: name, line: lineOf(n) });
+        return;
+      }
+    }
     // React Query
     if (QUERY.test(name)) {
       const key = keyOf(prop(arg, "queryKey"));
@@ -462,7 +492,7 @@ function dataCallsIn(root: N, src: SourceText, decl?: DeclExtract, rootParams: N
     }
   }
   apiCalls.sort((a, b) => a.line - b.line);
-  return { apiCalls, queries, invalidates };
+  return { apiCalls, bases, queries, invalidates };
 }
 
 /** `const send = async (…) => …`: the name a function is kept under. */

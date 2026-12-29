@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.116
+- Better: Requests of a generated API client show their real address in the Call tree and Endpoints
+  A client made by openapi-generator (and ones shaped like it) no longer ends in GET '{input}': each method shows its method and path, with the base address its client is made with.
+  Calls through what a function of the same file gave back, such as `const { bookingApi } = await Api.initialize()`, are followed into the class.
+
 ## 0.8.115
 - Better: Installing packages is suggested only when a script failed because of them
   A script starts at once, without the question about packages. If its output blames a package that is missing or outdated, the Scripts tab says which one, with Install and run again.

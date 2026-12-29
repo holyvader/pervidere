@@ -576,6 +576,7 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
   }
 
   fillRequests();
+  handedWhole();
   // what was kept only for that: calls that say no more than their edge, and the same call twice
   const settled = (calls: EdgeCall[]) => {
     const seen = new Set<string>();
@@ -592,6 +593,33 @@ export function buildGraph(files: Map<string, FileExtract>, info: ProjectInfo) {
     else delete e.calls;
   }
   for (const n of Object.values(nodes)) if (n.selfCalls) n.selfCalls = settled(n.selfCalls);
+  /**
+   * A request told where it's handed over (ApiCall.through): gone when the function it's handed to is read
+   * to send it (the request is then told there, with what the call names); else it stays, with the base
+   * address its class is made with, when every place that makes one gives the same.
+   */
+  function handedWhole() {
+    const named = new Map<NodeId, Set<number>>();
+    const note = (from: NodeId, calls: EdgeCall[] | undefined) => {
+      for (const c of calls ?? []) if (c.named && c.line) (named.get(from) ?? named.set(from, new Set()).get(from)!).add(c.line);
+    };
+    for (const e of edges.values()) note(e.from, e.calls);
+    for (const n of Object.values(nodes)) note(n.id, n.selfCalls);
+    const madeWith = new Map<NodeId, Set<string>>();
+    for (const f of files.values())
+      for (const d of f.decls)
+        for (const [cls, base] of Object.entries(d.bases ?? {})) {
+          const t = resolveRef(f, cls);
+          if (t) (madeWith.get(t.id) ?? madeWith.set(t.id, new Set()).get(t.id)!).add(resolveText(f, base));
+        }
+    for (const n of Object.values(nodes)) {
+      if (!n.apiCalls?.some((a) => a.through)) continue;
+      const bases = madeWith.get(n.id);
+      const base = bases?.size === 1 ? [...bases][0] : undefined;
+      n.apiCalls = n.apiCalls.filter((a) => !a.through || !named.get(n.id)?.has(a.line)).map((a) => (a.through && base && a.base === undefined ? { ...a, base } : a));
+      if (!n.apiCalls.length) delete n.apiCalls;
+    }
+  }
   /**
    * Keeps of what calls hand over only what ends in a request (EdgeCall.named): `get("articles")`
    * whose `get` puts its `path` in a `fetch`, or hands it on to a function that does.

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, keepTrusted, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5402);
@@ -57,6 +57,8 @@ await signIn(server, proj);
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: outDir ? 2 : 1, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
+await keepTrusted(page, url, proj);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */

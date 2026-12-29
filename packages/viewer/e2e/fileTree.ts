@@ -66,8 +66,9 @@ const row = (path: string) => `[role=treeitem][data-id="file:${path}"]`;
   await close();
 }
 
-// 2. routes only on a route's file (app/page.tsx), not on another file (components/…)
+// 2. routes only on a route's file (app/page.tsx), not on another file (components/…), with the Diagram open
 {
+  await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
   const pageRow = '[role=treeitem][data-id="app/page.tsx"]';
   if (!(await page.locator(pageRow).count())) await page.locator('[role=treeitem][data-id^="dir:app"]').first().click();
   const text = await menuOf(pageRow);

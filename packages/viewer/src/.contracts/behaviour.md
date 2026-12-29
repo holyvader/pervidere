@@ -129,3 +129,5 @@ IDE-65 a worktree is made for a chat only when you ask for one: the app makes it
   tags: assistants, projects
 IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
   tags: assistants, projects, security
+IDE-67 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
+  tags: security

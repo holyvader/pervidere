@@ -114,6 +114,61 @@ test("SEC-6 an attachment shared by two histories is kept until its last referen
   expect(existsSync(join(store, id))).toBe(false);
 });
 
+const reviewed = () => policy.check(new URL("http://localhost/api/workspace/trust?path=" + encodeURIComponent(root)), "GET", undefined)!.body as { files: string[]; notes: { file: string; why: string; to?: string }[]; trusted: boolean };
+
+test("SEC-8 linked assistant files are named, followed, and a change behind a link takes the trust back", () => {
+  put(join(root, "AGENTS.md"));
+  symlinkSync("AGENTS.md", join(root, "CLAUDE.md"));
+  symlinkSync("nowhere.md", join(root, "GEMINI.md"));
+  put(join(home, "shared/review/SKILL.md"));
+  mkdirSync(join(root, ".claude"));
+  symlinkSync(join(home, "shared"), join(root, ".claude/skills"));
+  // a link back up: counted once, never followed around
+  symlinkSync(home, join(home, "shared/loop"));
+  const r = reviewed();
+  expect(r.notes).toContainEqual({ file: "CLAUDE.md", why: "link", to: "AGENTS.md" });
+  expect(r.notes).toContainEqual({ file: "GEMINI.md", why: "broken", to: "nowhere.md" });
+  expect(r.notes).toContainEqual({ file: ".claude/skills", why: "outside", to: join(home, "shared") });
+  expect(r.files).toContain(".claude/skills/review/SKILL.md");
+  expect(JSON.stringify(r)).not.toContain("parts");
+  expect(trust()?.status).toBe(200);
+  expect(post("agent")).toBeUndefined();
+  put(join(home, "shared/review/SKILL.md"), "two");
+  expect(post("agent")?.status).toBe(403);
+  trust();
+  // the link leads elsewhere, to the same text
+  put(join(home, "other/review/SKILL.md"), "two");
+  rmSync(join(root, ".claude/skills"));
+  symlinkSync(join(home, "other"), join(root, ".claude/skills"));
+  expect(post("agent")?.status).toBe(403);
+});
+
+test("SEC-8 a project with very many or very big assistant files can be trusted, and their changes count", () => {
+  for (let i = 0; i < 2100; i++) put(join(root, `.claude/commands/${String(i).padStart(4, "0")}.md`));
+  put(join(root, ".claude/skills/big/data.bin"), "x".repeat(17 * 1024 * 1024));
+  expect(reviewed().notes).toEqual([{ file: ".claude/skills", why: "large" }, { file: ".claude/commands", why: "large" }]);
+  trust();
+  expect(post("agent")).toBeUndefined();
+  put(join(root, ".claude/commands/2099.md"), "longer");
+  expect(post("agent")?.status).toBe(403);
+});
+
+test("SEC-4 a refusal says which folder to trust", () => {
+  expect(post("agent")?.body).toMatchObject({ code: "restricted", root });
+});
+
+test("SEC-9 a folder read as a backend: its code and its review, nothing else", () => {
+  policy = new WorkspacePolicy(p => p === root, undefined, p => p === home);
+  const get = (route: string, path = home) => policy.check(new URL(`http://localhost/api/${route}?path=${encodeURIComponent(path)}`), "GET", undefined);
+  expect(get("git/source")).toBeUndefined();
+  expect(get("workspace/trust")?.status).toBe(200);
+  expect(get("git/source", tmp)?.status).toBe(403);
+  expect(get("git/log")?.status).toBe(403);
+  const { digest } = projectIdentity(home);
+  policy.check(new URL("http://localhost/api/workspace/trust"), "POST", { path: home, trust: true, digest });
+  for (const route of ["code/save", "agent", "scripts/run", "git/commit", "git/source"]) expect(policy.check(new URL("http://localhost/api/" + route), "POST", { path: home })?.status).toBe(403);
+});
+
 test("SEC-7 a chat's worktree is trusted while its project is, with the same assistant files", () => {
   const tree = join(tmp, "tree");
   put(join(root, "CLAUDE.md"));

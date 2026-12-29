@@ -13,7 +13,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
-import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5631);
@@ -90,6 +90,7 @@ await signIn(server, app);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 page.setDefaultTimeout(6000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

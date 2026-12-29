@@ -72,7 +72,7 @@ const fail = async (why: string): Promise<never> => {
   if (outDir) await page.screenshot({ path: join(outDir, "server-debug-fail.png") }).catch(() => {});
   console.error(`FAIL: ${why}`);
   // nothing left paused (the app's process goes with the viewer's)
-  await sessionFetch(`${url}api/debug`, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"resume"}' }).catch(() => {});
+  await sessionFetch(`${url}api/debug`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "resume", root: app }) }).catch(() => {});
   process.exit(1);
 };
 const step = (s: string) => console.log(`✓ ${s}`);

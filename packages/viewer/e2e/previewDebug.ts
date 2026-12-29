@@ -201,7 +201,7 @@ step("breakpoint and logpoint set in the gutter");
 await page.evaluate(() => (window as unknown as Dev).__pv.getState().setViewMode("preview"));
 const frame2 = (await (await page.waitForSelector("iframe.pv-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame2.waitForSelector("input", { timeout: 20_000 });
-await page.waitForFunction(() => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"status"}' }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), null, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
+await page.waitForFunction((root) => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "status", root }) }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), app, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
 await frame2.locator("input").focus();
 // a key the page pauses on: its press isn't answered until it goes on, so it isn't awaited
 void page.keyboard.press("x").catch(() => {});

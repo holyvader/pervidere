@@ -5,7 +5,7 @@ import { IconAgent, IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, I
 import type { AgentLimit, McpCommand, SkillDef } from "@pervidere/schema";
 import { type AgentItem, aiName, type QueuedMessage, useAgent } from "../../lib/agent.ts";
 import { queuedToWorktree, useTrustWaits } from "../../lib/chatWorktree.ts";
-import { reviewTrust } from "../../lib/formatter.ts";
+import { reviewTrust } from "../../lib/workspaceTrust.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
 import { checkAsText } from "../../lib/contractsTurn.ts";
 import { limitsText } from "../../lib/planLimits.ts";
@@ -191,7 +191,7 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
   return groups(
     [
       ...(untrusted
-        ? [{ type: "item" as const, value: "trust", label: "Review trust", icon: <IconArrowUp size={I} />, onSelect: reviewTrust }]
+        ? [{ type: "item" as const, value: "trust", label: "Review trust", icon: <IconArrowUp size={I} />, onSelect: later(reviewTrust) }]
         : [
       { type: "item", value: "send-now", label: "Send now", icon: <IconArrowUp size={I} />, onSelect: () => void a.sendQueuedNow(q.id) },
       { type: "item", value: "worktree", label: "Do it in a new worktree", icon: <IconWorktree size={I} />, onSelect: () => void queuedToWorktree(q.id) },

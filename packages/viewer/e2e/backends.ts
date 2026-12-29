@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { API, BILLING, SEARCH, WEB } from "./backendsFixture.ts";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, signIn, trustAgain } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5634);
@@ -49,6 +49,8 @@ await signIn(server, web);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+// the Details in front: the assistant is on the right by default
+await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;
@@ -160,8 +162,18 @@ try {
   check(has(dbMenu, ["Open the call, read-only", "Copy what it does"]), "its database call's menu", dbMenu);
   await page.keyboard.press("Escape");
   await query.click();
+  const asks = page.getByRole("dialog").filter({ has: page.locator("[data-trust]") });
+  await asks.getByRole("button", { name: "Stay in Restricted mode" }).click();
+  await asks.waitFor({ state: "hidden" });
+  ok("IDE-67 a backend's code opening asks for trust once, and opens without it");
+  // (each repository's code asks once)
+  const answered = async () => {
+    if (await asks.waitFor({ timeout: 2000 }).then(() => true, () => false)) await asks.getByRole("button", { name: "Stay in Restricted mode" }).click();
+    await asks.waitFor({ state: "hidden" });
+  };
   const code = page.locator("[data-backend-code]");
   await code.locator(".cm-activeLine", { hasText: "findUnique" }).waitFor({ timeout: 8000 });
+  await answered();
   check((await dialog.innerText()).includes("shop-web › shop-api · on main") && (await typesNothing(code.locator(".cm-content"))), "BACK-4 the code opens in the window at the call, read-only, with the repository's name");
   const codeMenu = await menuOf(code.locator(".cm-activeLine").first());
   check(has(codeMenu, ["Open shop-api as a project", "Copy the path", "Ask Claude"]), "the code's menu", codeMenu);
@@ -198,6 +210,7 @@ try {
   await shot("backends-chain");
   await page.locator(".pv-calls__row", { hasText: "price.findUnique" }).first().click();
   await code.locator(".cm-activeLine", { hasText: "findUnique" }).waitFor({ timeout: 8000 });
+  await answered();
   const crumb = dialog.getByRole("button", { name: "shop-api", exact: true });
   const crumbMenu = await menuOf(crumb, "keyboard");
   check(has(crumbMenu, ["Go to its endpoint", "Open shop-api as a project", "Copy its name"]), "a repository in the trail: its menu", crumbMenu);
@@ -205,6 +218,7 @@ try {
   await shot("backends-trail");
   await crumb.click();
   await page.locator('[data-backend-code="src/server.js"] .cm-activeLine', { hasText: "/articles/:slug" }).waitFor({ timeout: 8000 });
+  await answered();
   ok("the trail goes back to shop-api's endpoint");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
@@ -245,13 +259,14 @@ try {
   await shot("backends-openapi");
   await page.locator('[data-endpoint="GET /similar/:slug"]').first().click();
   await page.locator('[data-backend-code="docs/openapi.yaml"] .cm-activeLine', { hasText: "get:" }).waitFor({ timeout: 8000 });
+  await answered();
   ok("the OpenAPI file opens at the endpoint");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   // the page's Endpoints section
   const section = page.getByRole("region", { name: "Endpoints" });
   const route = page.locator('[data-xsection="routes"] [role=treeitem]', { hasText: ":slug" }).last();
-  if (!(await route.isVisible())) for (const c of await page.locator('[data-xsection="routes"] .pv-tree__chev').all()) await c.click().catch(() => {});
+  if (!(await route.isVisible())) for (const c of await page.locator('[data-xsection="routes"] .pv-tree__chev').all()) await c.click({ timeout: 1000 }).catch(() => {});
   if (await route.isVisible().catch(() => false)) {
     await route.click();
     await page.locator(".pv-route-reqs", { hasText: "backend request" }).first().click();
@@ -271,9 +286,10 @@ try {
   // the other side: shop-api opened as a project says who asks its endpoints
   await page.evaluate((dir) => import("/src/lib/projects.ts" as string).then((m) => m.read(dir, {})), api);
   await page.waitForFunction((dir) => (window as any).__pv.getState().snapshot?.rootDir === dir, api, { timeout: 30000 });
+  await answered(); // as a project it asks again
   await page.waitForTimeout(1500);
   const served = page.locator('[data-xsection="routes"] [role=treeitem]', { hasText: "/articles/:slug" }).first();
-  for (const c of await page.locator('[data-xsection="routes"] .pv-tree__chev').all()) await c.click().catch(() => {});
+  for (const c of await page.locator('[data-xsection="routes"] .pv-tree__chev').all()) await c.click({ timeout: 1000 }).catch(() => {});
   const inTree = page.locator('[data-xsection="routes"] [role=treeitem][data-id*="articles"]').last();
   await ((await served.isVisible()) ? served : inTree).click();
   await page.evaluate(() => (window as any).__pv.getState().setFileView("calls"));
@@ -293,8 +309,10 @@ try {
   await page.keyboard.press("Escape");
   await asker.click();
   await page.locator('[data-backend-code="src/Article.tsx"] .cm-activeLine', { hasText: "/articles/" }).waitFor({ timeout: 8000 });
+  await answered();
   ok("the page's code opens at the request, read-only");
   await page.keyboard.press("Escape");
+  await trustAgain(url, api);
   // comparing: the endpoints the changes reach
   writeFileSync(join(api, "src/articles.js"), readFileSync(join(api, "src/articles.js"), "utf8").replace("body: true", "body: true, id: true"));
   await page.evaluate((dir) => import("/src/lib/projects.ts" as string).then((m) => m.read(dir, { diff: { worktree: true, base: "main" } })), api);
@@ -312,6 +330,7 @@ try {
   await shot("backends-compare");
   await reached.locator('[data-asks="/article/:slug"]').click();
   await page.locator('[data-backend-code="src/Article.tsx"] .cm-activeLine').waitFor({ timeout: 8000 });
+  await answered();
   await page.keyboard.press("Escape");
   await page.locator("[data-backend-code]").waitFor({ state: "hidden" });
   check(await reached.isVisible(), "Compare: closing the code goes back to the comparison");

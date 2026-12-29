@@ -9,7 +9,8 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fixtureLogin, ready, useLogin, waitFor } from "../../scanner/test/localSession.ts";
+import type { Page } from "playwright-core";
+import { fixtureLogin, ready, keepLogin, waitFor } from "../../scanner/test/localSession.ts";
 
 export { fixtureLogin, sessionFetch } from "../../scanner/test/localSession.ts";
 
@@ -21,14 +22,31 @@ export async function signIn(server: ChildProcess, ...roots: string[]) {
 }
 
 /** Trusts a project again: writing its agents, skills or flows takes the trust back, as in the app. */
-export const trust = (url: string, root: string) => ready(url, root);
+export const trustAgain = (url: string, root: string) => ready(url, root);
+
+/**
+ * Trusts the project again before each thing the page runs in it: for a script that keeps saving flows, agents and
+ * skills, each of which takes the trust back.
+ */
+export async function keepTrusted(page: Page, url: string, root: string) {
+  await page.route(/\/api\/(agent|threads|scripts|tests|git|terminal)(\/|\?|$)/, async (route) => {
+    if (route.request().method() === "POST") await trustAgain(url, root).catch(() => undefined);
+    await route.fallback();
+  });
+}
+
+/** Answers the trust dialog (IDE-67) each time another project of the script opens: trusted, as its first one is. */
+export async function trustWhenAsked(page: Page, answer: "Trust for this session" | "Stay in Restricted mode" = "Trust for this session") {
+  const yes = page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: answer });
+  await page.addLocatorHandler(yes, () => yes.click());
+}
 
 /** A server that already runs (VIEWER_URL + VIEWER_PASSWORD). */
 export function givenViewer() {
   const url = process.env.VIEWER_URL;
   if (!url) return undefined;
   if (!process.env.VIEWER_PASSWORD) throw new Error("VIEWER_URL needs VIEWER_PASSWORD: the password that server printed when it started");
-  useLogin(url, process.env.VIEWER_PASSWORD);
+  keepLogin(url, process.env.VIEWER_PASSWORD);
   return url.endsWith("/") ? url : `${url}/`;
 }
 

@@ -47,7 +47,7 @@ import { prepareBranchRun, removeBranchRun } from "@pervidere/scanner/branch-run
 import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "@pervidere/scanner/agent-attachments";
 import { parseHistory, readHistory, writeHistory } from "@pervidere/scanner/agent-history";
 import { libraryRequest } from "@pervidere/scanner/agent-library";
-import { BACKENDS_BODY_MAX, backendsRequest } from "@pervidere/scanner/backends";
+import { BACKENDS_BODY_MAX, backendsRequest, readAsBackend } from "@pervidere/scanner/backends";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "@pervidere/scanner/flow-files";
@@ -140,7 +140,7 @@ const previewLogins = new PreviewLogins(pluginsCtx.secrets.store, dirname(snapsh
 // Claude threads: worktrees in the app's data, records next to the snapshots (scanner/src/threads.ts)
 const threadsCtx: ThreadsCtx = { threadsRoot: threadsRootFor(dirname(snapshotsDir), true), worktreesRoot: worktreesRootFor(dirname(snapshotsDir), true), dataDir: dirname(snapshotsDir), running: threadRunning, workingIn: (d) => !!agentRunning(d), knownRoot: (d) => isIndexedRoot(listIndex(), d) };
 sweepAttachments(agentAttachmentsDir);
-const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir);
+const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir, readAsBackend);
 void sweepForks(threadsCtx).catch((e) => log(`forks: sweep failed: ${(e as Error).message}`));
 void sweepThreads(threadsCtx).then((r) => (r.removed.length || r.lost.length) && log(`threads: swept ${r.removed.length}, lost ${r.lost.length}`)).catch((e) => log(`threads: sweep failed: ${(e as Error).message}`));
 

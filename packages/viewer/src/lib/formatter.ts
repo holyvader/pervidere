@@ -20,11 +20,8 @@ export function setWorkspaceTrust(root: string, value: boolean) {
   trusted.add(root);
   for (const f of trustListeners) f(root);
 }
-/** Called with a folder each time the server says it's trusted (WorkspaceTrust asks). */
+/** Called with a folder each time the server says it's trusted (lib/workspaceTrust.ts asks). */
 export const trustListeners = new Set<(root: string) => void>();
-/** Opens the open project's trust review (WorkspaceTrust). */
-export const REVIEW_TRUST = "pv-review-trust";
-export const reviewTrust = () => void window.dispatchEvent(new Event(REVIEW_TRUST));
 export const isWorkspaceTrusted = (root?: string) => !!root && trusted.has(root);
 export const canFormatOnSave = (root: string) => trusted.has(root) && formatOnSave();
 

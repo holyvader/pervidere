@@ -149,7 +149,12 @@ src/components/debug/   Debug in the live preview (the preview bar's bug toggle,
                         Values on hover while paused (D1): lib/debugHover.ts (`hoverExpression`: a name or a plain
                         member chain; `frameFor`; `HoverValueCache` per pause), `hoverValue` in lib/debugger.ts
                         (evaluate silent + `pure` → CDP throwOnSideEffect), the DOM card in debug/valueTreeDom.ts.
-e2e/smoke.ts            headless smoke test (playwright-core)
+e2e/session.ts          every script signs in to its dev server and trusts its projects through this (`signIn`, `openViewer`,
+                        `fixtureLogin` for the page's httpCredentials, `sessionFetch` for its own calls, `trustAgain` / `keepTrusted`
+                        after it writes agents, skills or flows, `trustWhenAsked` when it opens more projects). A server of your own:
+                        VIEWER_URL + VIEWER_PASSWORD (the password it printed)
+e2e/trust.ts            Restricted mode and the trust dialog (IDE-67, lib/workspaceTrust.ts, own server on 5641; `bun run e2e:trust`)
+e2e/smoke.ts            headless smoke test (playwright-core; starts its own server on the next-app fixture)
 e2e/previewDebug.ts     Debug in the live preview end to end (its own React app + vite + dev server; `bun run e2e:debug`)
 e2e/previewLogins.ts    saved logins in the live preview (own React app and server on 5431, keychain in memory; `bun run e2e:logins`)
 e2e/previewScroll.ts    the live preview's page keeps its scroll and its keys (re-reads, picks, a file still loading; own servers on
@@ -171,8 +176,8 @@ e2e/parallel.ts         parallel groups (own server on 5241)
 e2e/writers.ts          parallel writers: a worktree per branch, merged back, the finish card
                         (own server on 5243; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/writers.ts [outDir]`;
                         the fake's [[put]] / [[setline]] / [[rm]] edit a writer's copy)
-e2e/uxReview.ts         the UX review's fixes: Terminal, preview tabs, find bar, maximize, lost server (dev server on the
-                        next-app snapshots, VIEWER_URL)
+e2e/uxReview.ts         the UX review's fixes: Terminal, preview tabs, find bar, maximize, lost server (own server on the
+                        next-app fixture)
 e2e/gitLog.ts           the Git panel (own server on 5245 with PERVIDERE_FAKE_HOST=1 + PERVIDERE_FAKE_HOST_FILE, on the git
                         fixture of scanner/test/gitFixture.ts built in a temp folder; `PW_CHROMIUM_PATH=… bun run
                         e2e:git [outDir]` in packages/viewer; KEEP=1 leaves server and folder). F11 writes run on

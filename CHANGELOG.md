@@ -12,6 +12,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.102
+- Better: Restricted mode explains itself (#235)
+  A dialog asks when a project or a backend's code opens, and when something you do needs trust. It says why, what works without it, and lets you trust the project or stay restricted.
+- Fixed: Projects with linked or many assistant files can be trusted (#235)
+  Review project trust did nothing for them. The review now names the links and where they lead.
+- Fixed: The code of a backend in another repository opens again (#235)
 - Fixed: Lite works again wherever the assistant's panel is (#235)
   It did nothing when the panel was the only view in its sidebar, was moved, or shared a split. The panel and the floating box never show together now.
 - Better: The assistant is on the right by default, with no icon in the title bar (#235)

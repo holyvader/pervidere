@@ -61,3 +61,7 @@ Bart (2026-12-28): "unless user asks about it in the chat - then it should creat
 ## IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
 The server runs no assistant in a folder the user has not trusted (docs/security.md). Sent at once, the message was refused and lost, although the chat said it went on there. Bart (2026-12-29) chose to carry the project's trust over rather than ask for each worktree (SEC-7)
 tickets: #234, #236
+
+## IDE-67 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
+Bart (2026-12-29): in Restricted mode he only saw "Review linked or unusually large assistant configuration first", and Review project trust did nothing. He wants to see why a project is restricted and how to trust it from any place, best when a project or a backend's code opens, with a dialog to trust it or stay. The server's refusals carry a code, so no place has to handle them itself; what runs by itself (format on save, the debugger) never opens the dialog
+tickets: #235, #236

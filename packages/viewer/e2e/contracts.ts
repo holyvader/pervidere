@@ -193,7 +193,7 @@ try {
   check(await page.locator(".pv-ct__main h3", { hasText: "refunds" }).first().isVisible(), "a folder's lines go by tag too");
   await shot("09-lines-by-tag");
   await page.locator(".pv-ct__by").getByText("By kind").click();
-  await page.locator(".pv-ct__title").first().click({ button: "right" });
+  await page.locator(".pv-ct__title").first().click({ button: "right", position: { x: 20, y: 10 } });
   check(has(await labels(), "Open", "Tags…"), "right-click on a contract's title");
 
   // ── mistake 1: the check for a running payment is removed ──

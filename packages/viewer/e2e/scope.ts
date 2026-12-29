@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5263);
@@ -55,6 +55,7 @@ await signIn(server, proj);
 // ── The browser and helpers ──────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 // a refused request logs "Failed to load resource"; those are judged by the 4xx list below instead

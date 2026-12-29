@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, signIn, trustAgain, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5251);
@@ -76,6 +76,7 @@ await signIn(server, notes, web);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1500, height: 900 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -321,7 +322,7 @@ try {
 
   // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
   writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
-  await ready(new URL(url).origin, web);
+  await trustAgain(new URL(url).origin, web);
   await say("[[sleep 4000]]");
   await until(() => agent<boolean>("a.running"), 5000);
   await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();

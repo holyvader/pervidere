@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator } from "playwright-core";
 import { consentHosts } from "../src/lib/pluginRules.ts";
-import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5431);
@@ -77,6 +77,7 @@ check((await post("secrets/set", { id: "jira", integrity: integrity("jira"), nam
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 const page = await context.newPage();
+await trustWhenAsked(page);
 page.setDefaultTimeout(8000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

@@ -14,7 +14,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5619);
@@ -54,6 +54,7 @@ await signIn(server, app);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1440, height: 900 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 page.setDefaultTimeout(8000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

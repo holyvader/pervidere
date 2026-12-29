@@ -29,15 +29,18 @@ export interface ModalProps {
    * stops at the dialog's edge.
    */
   onContextMenu?: (e: MouseEvent) => void;
+  /** A question that waits for its answer: a click or the focus going elsewhere doesn't close it (Esc and the buttons do). */
+  stays?: boolean;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions, onContextMenu }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions, onContextMenu, stays }: ModalProps) {
   return (
     <Dialog.Root
       open={open}
       onOpenChange={(e) => onOpenChange(e.open)}
       size={size}
       placement="top"
+      closeOnInteractOutside={!stays}
       initialFocusEl={initialFocusEl ? () => initialFocusEl.current : undefined}
       finalFocusEl={finalFocusEl}
       // Closed dialogs leave nothing mounted (no stray focused inputs swallowing shortcuts).

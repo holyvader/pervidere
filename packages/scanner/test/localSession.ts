@@ -22,7 +22,7 @@ export function waitFor(p: ChildProcess, re: RegExp, ms: number, root?: string):
       clearTimeout(timeout);
       p.stdout!.off("data", on).resume();
       p.stderr!.off("data", on).resume();
-      useLogin(url, password);
+      keepLogin(url, password);
       ready(url, root).then(ok, fail);
     };
     p.stdout!.on("data", on);
@@ -31,7 +31,7 @@ export function waitFor(p: ChildProcess, re: RegExp, ms: number, root?: string):
 }
 
 /** The login of a server that already runs, from the password it printed. */
-export function useLogin(base: string, password: string) {
+export function keepLogin(base: string, password: string) {
   logins.set(new URL(base).origin, "Basic " + Buffer.from("pervidere:" + password).toString("base64"));
 }
 

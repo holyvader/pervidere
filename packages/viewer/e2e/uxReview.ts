@@ -158,6 +158,8 @@ await expectMenu("a folder in the tree", right(row("app")), ["Open in Terminal"]
 
 // ── The Diagram maximized and back ───────────────────────────────────────────────────────────────────
 const dockWidth = () => page.evaluate(() => document.querySelector(".react-flow")?.getBoundingClientRect().width ?? 0);
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
+await page.locator(".react-flow").waitFor();
 const before = await dockWidth();
 await page.getByRole("button", { name: /^Maximize/ }).first().click();
 await page.waitForTimeout(500);

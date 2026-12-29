@@ -495,7 +495,7 @@ export function CompareSideView() {
   return (
     <>
       <KeptComparison dir={dir} />
-      <CompareChoices git={git} repo={git.repo} active stacked onCompare={(diff) => void openCompare(dir, diff)} />
+      <CompareChoices dir={dir} git={git} repo={git.repo} active stacked onCompare={(diff) => void openCompare(dir, diff)} />
     </>
   );
 }
@@ -551,7 +551,7 @@ export function CompareButton() {
           <Box onClick={(e) => (e.target as HTMLElement).closest("button") && close()}>
             <KeptComparison dir={dir} />
           </Box>
-          <CompareChoices git={git} repo={git.repo} active={show} onCompare={(diff) => (close(), void openCompare(dir, diff))} />
+          <CompareChoices dir={dir} git={git} repo={git.repo} active={show} onCompare={(diff) => (close(), void openCompare(dir, diff))} />
         </>
       )}
     </Popover>
@@ -576,7 +576,7 @@ function KeptComparison({ dir }: { dir: string }) {
   );
 }
 
-function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOverview; repo: GitRepo; active: boolean; stacked?: boolean; onCompare: (d: Diff) => void }) {
+function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: string; git: GitOverview; repo: GitRepo; active: boolean; stacked?: boolean; onCompare: (d: Diff) => void }) {
   const [base, setBase] = useState(() => defaultBase(git));
   const [mergeBase, setMergeBase] = useState(true);
   const [query, setQuery] = useState("");
@@ -597,13 +597,13 @@ function CompareChoices({ git, repo, active, stacked, onCompare }: { git: GitOve
   useEffect(() => {
     if (!loading) return;
     let live = true;
-    fetchGitRequests(repo.root, source)
+    fetchGitRequests(dir, source)
       .then((list) => live && setRequests({ key, list, error: list.error }))
       .catch((e: Error) => live && setRequests({ key, error: e.message }));
     return () => {
       live = false;
     };
-  }, [loading, key, repo.root, source]);
+  }, [loading, key, dir, source]);
 
   const q = query.trim().toLowerCase();
   const prs = useMemo(

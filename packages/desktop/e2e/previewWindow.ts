@@ -80,7 +80,6 @@ async function start(): Promise<Page> {
   page.on("pageerror", (e) => errors.push(`${e.message}\n${e.stack}`));
   await until("the window reaches the sidecar", async () => page.url().startsWith("http://127.0.0.1:"), 20000);
   await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 });
-  await page.getByRole("button", { name: "Restricted mode", exact: true }).click();
   await page.getByRole("button", { name: "Trust for this session", exact: true }).click();
   await page.getByRole("button", { name: "Trusted", exact: true }).waitFor();
   return page;

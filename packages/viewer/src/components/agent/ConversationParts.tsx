@@ -3,7 +3,7 @@ import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, Icon
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { aiName, type AgentItem, folderHolder, type QueuedMessage, threadHooks, useAgent } from "../../lib/agent.ts";
 import { queuedToWorktree, useTrustWaits } from "../../lib/chatWorktree.ts";
-import { reviewTrust } from "../../lib/formatter.ts";
+import { reviewTrust } from "../../lib/workspaceTrust.ts";
 import { useThreads } from "../../lib/threads.ts";
 import { type ChatRequest, requestMark } from "../../lib/chatLinks.ts";
 import { ensureRequestInfo, openChatRequest, useRequestInfo } from "../../lib/chatRemote.ts";

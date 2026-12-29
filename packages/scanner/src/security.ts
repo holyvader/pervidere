@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, type Stats } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { formatterFor } from "./formatter.ts";
 import { under } from "./projectAccess.ts";
 
@@ -37,52 +37,95 @@ const definitions = [
   ".claude/commands", ".gemini/commands", ".claude/loops", ".codex/loops", ".gemini/loops",
 ];
 
-/** Only the fingerprint and names leave the policy. Never return file contents or variable values. */
+/** What a review can't show as a plain file of the project: a link, or something too big to read. */
+export interface AssistantNote {
+  file: string;
+  why: "link" | "outside" | "broken" | "large" | "unread";
+  /** Where the link leads. */
+  to?: string;
+}
+
+const LIMIT = { bytes: 16 * 1024 * 1024, entries: 2048, depth: 8 };
+
+/**
+ * The project's assistant files: a fingerprint of them, their names, and what to look at twice. Links are
+ * followed (many projects link CLAUDE.md to AGENTS.md, or share skills), and past the limits a file counts by
+ * its size and dates: the review says so instead of refusing one. Only names leave the policy, never contents.
+ */
 export function projectIdentity(root: string) {
-  const hash = createHash("sha256");
-  const files: string[] = [];
-  let left = 16 * 1024 * 1024;
+  const parts = new Map<string, string>();
+  const notes = new Map<string, AssistantNote>();
+  let left = LIMIT.bytes;
   let count = 0;
-  const visit = (path: string, depth: number) => {
-    const st = lstatSync(path, { throwIfNoEntry: false });
+  const note = (file: string, why: AssistantNote["why"], to?: string) => void (notes.has(file) || notes.set(file, { file, why, ...(to ? { to } : {}) }));
+  const stamp = (st: Stats) => JSON.stringify([st.dev, st.ino, st.size, st.mtimeMs, st.ctimeMs]);
+  const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+  const add = (rel: string, value: string) => parts.set(rel, (parts.get(rel) ?? "") + value);
+
+  /** `top`: the assistant file or folder this belongs to, which a note about size names. `inside`: the real folders above. */
+  const visit = (path: string, rel: string, top: string, inside: string[]) => {
+    let st = lstatSync(path, { throwIfNoEntry: false });
     if (!st) return;
-    if (depth > 8 || ++count > 2048 || st.isSymbolicLink() || !under(root, realpathSync(path)))
-      throw new Error("Review linked or unusually large assistant configuration first.");
+    let real = path;
+    if (st.isSymbolicLink()) {
+      const to = readlinkSync(path);
+      add(rel, `link ${to} `);
+      try {
+        real = realpathSync(path);
+        st = statSync(real);
+      } catch {
+        return note(rel, "broken", to);
+      }
+      const within = real === root || under(root, real);
+      if (!within) add(rel, `at ${real} `);
+      note(rel, within ? "link" : "outside", within ? relative(root, real) || "." : real);
+    }
+    const over = ++count > LIMIT.entries || inside.length > LIMIT.depth;
     if (st.isDirectory()) {
-      for (const n of readdirSync(path).sort()) visit(join(path, n), depth + 1);
+      // (a link back to a folder above: its files are counted there)
+      if (inside.includes(real)) return;
+      if (over) return add(rel, `folder ${stamp(st)}`), note(top, "large");
+      let names: string[];
+      try {
+        names = readdirSync(real).sort();
+      } catch {
+        return add(rel, `folder ${stamp(st)}`), note(rel, "unread");
+      }
+      for (const n of names) visit(join(real, n), join(rel, n), top, [...inside, real]);
       return;
     }
-    if (!st.isFile() || (left -= st.size) < 0) throw new Error("Assistant configuration exceeds the review limit.");
-    const rel = relative(root, path);
-    files.push(rel);
-    hash.update(JSON.stringify([rel, st.size])).update(readFileSync(path));
+    if (!st.isFile()) return add(rel, `other ${stamp(st)}`), note(rel, "unread");
+    if (over || left < st.size) return add(rel, `file ${stamp(st)}`), note(top, "large");
+    left -= st.size;
+    try {
+      add(rel, `text ${sha(readFileSync(real))}`);
+    } catch {
+      add(rel, `file ${stamp(st)}`);
+      note(rel, "unread");
+    }
   };
-  const id = lstatSync(root);
-  hash.update(JSON.stringify([root, id.dev, id.ino]));
-  for (const name of definitions) visit(join(root, name), 0);
+  for (const name of definitions) visit(join(root, name), name, name, []);
   // Claude may read configuration inherited from the project’s parents.
   for (let at = dirname(root); at !== root; at = dirname(at)) {
     const config = join(at, ".mcp.json");
-    const st = lstatSync(config, { throwIfNoEntry: false });
-    if (st) {
-      if (!st.isFile() || (left -= st.size) < 0) throw new Error("Review the parent MCP configuration first.");
-      files.push(config);
-      hash.update(JSON.stringify([config, st.size])).update(readFileSync(config));
-    }
+    visit(config, config, config, []);
     if (at === dirname(at)) break;
   }
-  return { digest: hash.digest("hex"), files };
+  const id = lstatSync(root);
+  const hash = createHash("sha256").update(JSON.stringify([root, id.dev, id.ino]));
+  for (const entry of parts) hash.update(JSON.stringify(entry));
+  return { digest: hash.digest("hex"), files: [...parts.keys()], notes: [...notes.values()], parts };
 }
+type Identity = ReturnType<typeof projectIdentity>;
 
-/** Whether two folders hold the same assistant files (`a` and `b`: their identities). */
-function sameDefinitions(dir: string, a: { files: string[] }, root: string, b: { files: string[] }) {
-  return a.files.length === b.files.length && a.files.every(f => b.files.includes(f) && (f.startsWith(sep) || readFileSync(join(dir, f)).equals(readFileSync(join(root, f)))));
-}
+/** Whether two folders hold the same assistant files. */
+const sameDefinitions = (a: Identity, b: Identity) => a.parts.size === b.parts.size && [...a.parts].every(([file, value]) => b.parts.get(file) === value);
 const inode = (dir: string) => { const s = lstatSync(dir); return `${s.dev}:${s.ino}`; };
 
 type Reply = { status: number; body: object };
 const denied = (error: string): Reply => ({ status: 403, body: { error } });
-const restricted = "Restricted mode: review and trust this project before running tools.";
+/** `code` and `root` let the window ask about that folder (viewer/src/lib/workspaceTrust.ts). */
+const restricted = (root: string): Reply => ({ status: 403, body: { code: "restricted", root, error: "This project is in Restricted mode, so the app runs nothing in it. Trust the project to go on: Restricted mode, in the status bar." } });
 const run = new Set([
   "/api/threads", "/api/code/format", "/api/scripts/run", "/api/terminal/open", "/api/agent", "/api/agent/flow-draft",
   "/api/mcp/check", "/api/mcp/commands", "/api/tests/run", "/api/tests/run-changed",
@@ -95,7 +138,7 @@ export class WorkspacePolicy {
   private branches = new Map<string, string>();
   /** Worktrees the app made from a project's chat: the project, and the folder as it was made. */
   private made = new Map<string, { from: string; id: string }>();
-  constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined) {}
+  constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined, private backend: (dir: string) => boolean = () => false) {}
 
   branch(path: string, owner: string) {
     this.branches.set(realpathSync(path), realpathSync(owner));
@@ -107,14 +150,14 @@ export class WorkspacePolicy {
     this.made.set(dir, { from: realpathSync(owner), id: inode(dir) });
   }
 
-  private approved(root: string, current: { digest: string; files: string[] }, seen: string[] = []): boolean {
+  private approved(root: string, current: Identity, seen: string[] = []): boolean {
     if (this.trusted.get(root) === current.digest) return true;
     const link = this.made.get(root);
     // another folder at the same path isn't the one that was made
     if (!link || seen.includes(root) || link.id !== inode(root)) return false;
     try {
       const from = projectIdentity(link.from);
-      return this.approved(link.from, from, [...seen, root]) && sameDefinitions(root, current, link.from, from);
+      return this.approved(link.from, from, [...seen, root]) && sameDefinitions(current, from);
     } catch {
       return false; // the project is gone, or can't be reviewed
     }
@@ -147,7 +190,9 @@ export class WorkspacePolicy {
       if (!this.known(dir) && (path === "/api/scripts/run" || path === "/api/preview")) {
         root = this.branches.get(dir) ?? [...this.trusted.keys(), ...this.made.keys()].filter(p => p === dir || under(p, dir)).sort((a,b) => b.length-a.length)[0] ?? dir;
       }
-      if (!this.known(root)) return denied("Open this folder as a project first.");
+      // a backend's code opens read-only without its folder being a project (BACK-4), and can be trusted from there
+      const read = (approval || (path === "/api/git/source" && method === "GET")) && this.backend(dir);
+      if (!read && !this.known(root)) return denied("Open this folder as a project first.");
       const owner = this.owner(root);
       if (owner) root = realpathSync(owner);
       if (!approval && !execute) return;
@@ -165,16 +210,16 @@ export class WorkspacePolicy {
         } else if (method !== "GET") return { status: 405, body: {} };
         const info = formatterFor(root, join(root, "index.ts"));
         const tools = [info.config, info.bin, info.eslint?.config, info.eslint?.bin].filter(Boolean);
-        return { status: 200, body: { ...current, root, tools, trusted: this.approved(root, current) } };
+        return { status: 200, body: { digest: current.digest, files: current.files, notes: current.notes, root, tools, trusted: this.approved(root, current) } };
       }
-      if (!this.approved(root, current)) return denied(restricted);
+      if (!this.approved(root, current)) return restricted(root);
       if (path === "/api/terminal/open" && typeof b.cwd === "string") {
         const cwd = realpathSync(b.cwd);
         if (cwd !== dir && !under(dir, cwd)) return denied("Choose a terminal folder in this project.");
       }
       if (root !== dir && (owner || this.branches.has(dir))) {
         // A worktree may have diverged. Do not silently inherit different instructions.
-        if (!sameDefinitions(dir, projectIdentity(dir), root, current))
+        if (!sameDefinitions(projectIdentity(dir), current))
           return denied("Assistant configuration differs in this worktree. Review it as a separate project.");
       }
     } catch (e) {

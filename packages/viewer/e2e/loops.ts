@@ -10,9 +10,9 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { keepTrust, placeOf } from "./place.ts";
+import { placeOf } from "./place.ts";
 import { chromium, type Locator } from "playwright-core";
-import { fixtureLogin, sessionFetch, waitFor } from "../../scanner/test/localSession.ts";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5197);
@@ -48,19 +48,18 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
-await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, proj);
+await signIn(server, proj);
 
 // ── The browser and helpers ──────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ httpCredentials: fixtureLogin(url), viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 // a refused request logs "Failed to load resource"; those are judged by the 4xx list below instead
 page.on("console", (m) => m.type() === "error" && !/^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text()) && errors.push(m.text()));
 const bad: string[] = [];
 page.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.request().method()} ${r.url()}`));
-await keepTrust(page, url, proj);
 let failures = 0;
 const check = (cond: boolean, msg: string) => (cond ? console.log(`✓ ${msg}`) : (failures++, console.error(`✖ ${msg}`), (process.exitCode = 1)));
 const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
@@ -105,7 +104,7 @@ const panel = () => page.getByRole("complementary", { name: "Claude" });
 const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
 async function openPanel() {
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await box().waitFor({ timeout: 10000 });
 }
 const place = placeOf(page);

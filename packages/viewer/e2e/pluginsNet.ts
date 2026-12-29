@@ -14,6 +14,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5199);
@@ -66,14 +67,7 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/plugins`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -85,24 +79,24 @@ const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
 
 type LogEntry = { host: string; method: string; path: string; headers: string[]; userAgent?: string; key?: string; query?: string; variables?: Record<string, any>; emailOk?: boolean; jql?: string };
-const netLog = async () => ((await (await fetch(`${url}api/plugins/fake-net/log`)).json()) as { log: LogEntry[] }).log;
+const netLog = async () => ((await (await sessionFetch(`${url}api/plugins/fake-net/log`)).json()) as { log: LogEntry[] }).log;
 const linearLog = async () => (await netLog()).filter((e) => e.host === "api.linear.app");
 
 // ── The API, from Bun ────────────────────────────────────────────────────────────────────────────
 type Info = { id: string; errors: string[]; integrity: string; manifest?: { network?: { hosts: string[] }; links?: string[]; secrets?: { id: string; hosts: string[]; header: string; format?: string }[]; permissions?: string[] } };
-const list = (await (await fetch(`${url}api/plugins`)).json()) as { plugins: Info[]; test?: { net?: boolean; keychain?: boolean } };
+const list = (await (await sessionFetch(`${url}api/plugins`)).json()) as { plugins: Info[]; test?: { net?: boolean; keychain?: boolean } };
 check(list.test?.net === true && list.test?.keychain === true, "F0 both flags set exactly to 1: the list says test mode for net and keychain");
 const byId = new Map(list.plugins.map((p) => [p.id, p]));
 check(["linear", "net-hostile", "no-net", "jira"].every((id) => byId.get(id)?.errors.length === 0), "F1 linear, net-hostile, no-net and jira are valid");
 const linear = byId.get("linear")!;
-const forged = await fetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "null" }, body: JSON.stringify({ id: "linear", integrity: linear.integrity, url: "https://api.linear.app/graphql" }) });
+const forged = await sessionFetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "null" }, body: JSON.stringify({ id: "linear", integrity: linear.integrity, url: "https://api.linear.app/graphql" }) });
 check(forged.status === 403, "F2.11 /api/plugins/fetch with Origin: null → 403");
-const changed = await fetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear", integrity: "sha256-nope", url: "https://api.linear.app/graphql", method: "POST", body: "{}" }) });
+const changed = await sessionFetch(`${url}api/plugins/fetch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear", integrity: "sha256-nope", url: "https://api.linear.app/graphql", method: "POST", body: "{}" }) });
 check(changed.status === 409, "F2.11 a wrong integrity → 409 changed");
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const context = await browser.newContext({ viewport: { width: 1500, height: 920 } });
+const context = await browser.newContext({ viewport: { width: 1500, height: 920 }, httpCredentials: fixtureLogin(url) });
 const page = await context.newPage();
 const errors: string[] = [];
 const requests: string[] = [];

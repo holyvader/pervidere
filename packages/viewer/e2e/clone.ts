@@ -14,6 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5606);
@@ -87,17 +88,11 @@ const stop = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stop);
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/snapshots`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, opened);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2 });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;
@@ -228,7 +223,7 @@ try {
   check(existsSync(join(dest, "package.json")) && existsSync(join(dest, ".git")), "the repository is on disk (with .git)", "the clone should be on disk");
   let listed = false;
   for (let i = 0; i < 100 && !listed; i++) {
-    listed = JSON.stringify(await (await fetch(`${url}api/snapshots`)).json()).includes(dest);
+    listed = JSON.stringify(await (await sessionFetch(`${url}api/snapshots`)).json()).includes(dest);
     if (!listed) await Bun.sleep(200);
   }
   check(listed, "the clone was opened (read as a project)", "the clone should be read as a project");

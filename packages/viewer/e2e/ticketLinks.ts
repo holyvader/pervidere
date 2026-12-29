@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { consentHosts } from "../src/lib/pluginRules.ts";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5411);
@@ -39,14 +40,7 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/plugins`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 let failures = 0;
 const check = (cond: unknown, msg: string) => {
@@ -54,10 +48,10 @@ const check = (cond: unknown, msg: string) => {
   failures++;
   console.error(`✖ ${msg}`);
 };
-const post = (path: string, body: unknown) => fetch(`${url}api/plugins/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const post = (path: string, body: unknown) => sessionFetch(`${url}api/plugins/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // both plugins allowed and connected up front (their dialogs are pluginsNet.ts's)
-const list = (await (await fetch(`${url}api/plugins`)).json()) as { plugins: { id: string; integrity: string }[] };
+const list = (await (await sessionFetch(`${url}api/plugins`)).json()) as { plugins: { id: string; integrity: string }[] };
 const consents: Record<string, unknown> = {};
 for (const id of ["jira", "linear"]) {
   const m = JSON.parse(readFileSync(join(repo, "plugins", id, "plugin.json"), "utf8"));
@@ -67,7 +61,7 @@ const integrity = (id: string) => (consents[id] as { integrity: string }).integr
 check((await post("secrets/set", { id: "jira", integrity: integrity("jira"), name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: "bart@acme.test" })).ok && (await post("secrets/set", { id: "linear", integrity: integrity("linear"), name: "api-key", value: "lin_api_test" })).ok, "setup: Jira and Linear are connected");
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2 });
+const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 const page = await context.newPage();
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -153,7 +147,7 @@ try {
 
   // ── The chat, both plugins on ────────────────────────────────────────────────────────────────────
   await page.evaluate(() => (window as any).__pv.getState().leavePluginSpace());
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await send("[[say Fixed ACME-101 and `ENG-107`, encoded as UTF-8. See https://acme.atlassian.net/browse/ACME-120.]]");
   const link = (text: string) => log().locator('a[data-chat-link="ticket"]', { hasText: text }).last();
   check(await until(() => link("ACME-101").isVisible()), "a ticket number in Claude's reply is a link");
@@ -182,7 +176,7 @@ try {
     localStorage.setItem("pervidere.plugins", JSON.stringify(c));
   });
   await start();
-  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("button", { name: /^Claude \(/ }).click();
+  if (!(await panel().isVisible().catch(() => false))) await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   check(!(await tab("Jira").isVisible().catch(() => false)), "both plugins are off");
   check(await until(() => link("ACME-101").isVisible()), "the number is still a link");
   await link("ACME-101").click();

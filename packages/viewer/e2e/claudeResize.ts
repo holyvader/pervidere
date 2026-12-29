@@ -3,22 +3,22 @@
  * one pointer move per frame, with the frame times and where the time went (scripts, styles, layout).
  * Also checks what a drag must keep: the width follows the pointer, is remembered at the end, and the
  * conversation re-renders nothing.
- * Prereq: a dev server with the fake agent on any snapshot:
- *   PERVIDERE_FAKE_AGENT=1 PERVIDERE_SNAPSHOTS=<dir> bun run dev -- --port 5199
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/claudeResize.ts [turns]
  */
 import { chromium } from "playwright-core";
+import { fixtureLogin, openViewer } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const turns = Number(process.argv[2] ?? 60);
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url);
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot && (window as any).__pvAgent, null, { timeout: 60000 });
 await page.waitForTimeout(3000);
-await page.getByRole("button", { name: /^Claude \(/ }).click();
+await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
 await page.getByRole("textbox", { name: "Message to Claude" }).waitFor();
 await page.evaluate((n) => {
   const reply = [

@@ -1,13 +1,14 @@
-import { ActionIconButton, Box, Flex, KindTile, PanelBar, Text, textPx } from "@pervidere/design-system";
-import { IconDetailsClose, IconSelect } from "@pervidere/design-system/icons";
+import { Box, Flex, KindTile, Text, textPx } from "@pervidere/design-system";
+import { IconSelect } from "@pervidere/design-system/icons";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { displayName } from "../../lib/displayName.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
-import { useFold } from "../containers/viewHostContext.ts";
-import { SidebarTabs } from "../SidebarTabs.tsx";
+import { useViewHost } from "../containers/viewHostContext.ts";
+import { ViewBar } from "../containers/ViewBar.tsx";
+import { foldEntry } from "../containers/viewMenus.tsx";
 import { usePreviewDebug } from "../../lib/previewDebug.ts";
-import { isMac, keyHint } from "../../lib/keymap.ts";
+import { isMac } from "../../lib/keymap.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { groups } from "../menus/menuParts.ts";
@@ -20,7 +21,7 @@ import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.ts
  * diagram's selection stays).
  */
 export function EmptyDetails({ ids }: { ids: string[] }) {
-  const fold = useFold();
+  const { container } = useViewHost();
   const snapshot = useExplorer((s) => s.snapshot);
   const { inspect } = useExplorer.getState();
   const nodes = ids.map((id) => snapshot?.nodes[id]).filter((n) => !!n);
@@ -30,12 +31,10 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
     <ViewBody
       onContextMenu={(e) =>
         !isEditable(e.target) &&
-        openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), [{ type: "item", value: "min", label: "Minimize details", onSelect: fold }]))
+        openMenu(e, () => groups(selectionGroup(selectedTextAt(e.target)), [foldEntry(container)]))
       }
     >
-      <PanelBar label={<SidebarTabs />} sticky>
-        <ActionIconButton label={`Minimize the details (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
-      </PanelBar>
+      <ViewBar sticky />
       {nodes.length ? (
         <Box px="3.5" py="3">
           <Text textStyle="sectionLabel" color="fg.muted" mb="2">

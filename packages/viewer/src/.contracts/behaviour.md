@@ -119,6 +119,10 @@ IDE-60 folded code says how many lines it hides and keeps its arrow in sight; th
   tags: editor
 IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
   tags: assistants
+IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
+  tags: assistants
+IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
+  tags: menus
 IDE-64 a new thread is another chat in the folder you have open, never a copy of the project; when two chats of a folder want to work at once, the later one's message waits for its turn
   tags: assistants, projects
 IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
@@ -133,3 +137,5 @@ IDE-69 the file, lines or elements you point at are only offered over the messag
   tags: assistants
 IDE-70 in Agents & flows a flow's runs are listed beside it and one of them beside those: a press on a flow lists its runs, and its editor opens with a double-click, Open flow or the menu
   tags: flows
+IDE-71 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
+  tags: security

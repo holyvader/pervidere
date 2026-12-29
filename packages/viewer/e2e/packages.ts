@@ -13,6 +13,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5631);
@@ -85,17 +86,11 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/snapshots`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, app);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2 });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 page.setDefaultTimeout(6000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -213,7 +208,7 @@ try {
   await list.getByRole("button", { name: "Restart dev" }).click();
   await chip.waitFor({ state: "hidden", timeout: 5000 });
   check((await step.getAttribute("data-state")) === "done", "Welcome's step is done, the chip is gone");
-  const devRuns = async () => ((await fetch(`${url}api/scripts?path=${encodeURIComponent(app)}`).then((r) => r.json())) as { runs: { script: string; status: string }[] }).runs.filter((r) => r.script === "dev");
+  const devRuns = async () => ((await sessionFetch(`${url}api/scripts?path=${encodeURIComponent(app)}`).then((r) => r.json())) as { runs: { script: string; status: string }[] }).runs.filter((r) => r.script === "dev");
   let again = false;
   for (let i = 0; i < 40 && !again; i++) {
     await page.waitForTimeout(250);

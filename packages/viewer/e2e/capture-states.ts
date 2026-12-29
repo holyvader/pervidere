@@ -1,16 +1,18 @@
 /**
  * Screenshots of every screen and state of the viewer, for a redesign brief (docs/redesign).
- * Runs against a dev server (window.__pv) with the next-shop-demo snapshot:
+ * Starts its own dev server on PERVIDERE_SNAPSHOTS; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts):
  *
- *   PERVIDERE_SNAPSHOTS=<next-shop-demo>/.explorer/snapshots node_modules/.bin/vite --port 5199 --strictPort
- *   PW_CHROMIUM_PATH=… bun e2e/capture-states.ts [outDir]
+ *   PERVIDERE_SNAPSHOTS=<next-shop-demo>/.explorer/snapshots PW_CHROMIUM_PATH=… bun e2e/capture-states.ts [outDir]
  */
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, openViewer } from "./session.ts";
 
 const out = process.argv[2] ?? "../../docs/redesign/screens";
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const p: Page = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+const p: Page = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+// the Details in front: the assistant is on the right by default
+await p.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));
 

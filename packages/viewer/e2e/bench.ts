@@ -1,17 +1,18 @@
 /**
  * Canvas performance with a big diagram: every node of a snapshot drawn, then pan and wheel-zoom
  * at the zoomed-out fit, at 0.5× and at 1×, timing frames (requestAnimationFrame intervals) in the page.
- * Prereq: a big snapshot (e2e/benchSnapshot.ts) and a dev server on it:
- *   PERVIDERE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
+ * Prereq: a big snapshot (e2e/benchSnapshot.ts), its folder in PERVIDERE_SNAPSHOTS.
+ * Starts its own dev server on PERVIDERE_SNAPSHOTS; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: bun packages/viewer/e2e/bench.ts [chromium|webkit] [snapshot file] [screenshot dir]
  * Browser: PW_CHROMIUM_PATH=<chromium binary> for chromium; webkit from Playwright's install.
  */
 import { chromium, webkit } from "playwright-core";
+import { fixtureLogin, openViewer } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const [engine = "chromium", file, shots] = process.argv.slice(2);
 const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, httpCredentials: fixtureLogin(url) });
 const errors = new Map<string, number>();
 page.on("pageerror", (e) => {
   if (!errors.has(e.message)) console.error("page error:", e.stack?.split("\n").slice(0, 6).join("\n"));

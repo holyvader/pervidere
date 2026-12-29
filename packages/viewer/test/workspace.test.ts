@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
+import { useTests } from "../src/lib/tests.ts";
 import { beforeLoad, canExit, canFlip, dropParked, exitWorkspace, flipWorkspace, isAway, useWorkspace } from "../src/lib/workspace.ts";
 import { useExplorer } from "../src/store.ts";
 
@@ -26,6 +27,8 @@ const load = (s: Snapshot, name: string) => {
 };
 
 beforeEach(() => {
+  // an answer from another file's fake fetch isn't a list of tests
+  useTests.setState({ info: undefined });
   if (canExit()) exitWorkspace();
   dropParked();
   load(snap(["src/App.tsx", "src/Old.tsx"]), "home.json");

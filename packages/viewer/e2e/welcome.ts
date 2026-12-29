@@ -15,6 +15,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5617);
@@ -65,17 +66,10 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/snapshots`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, app);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2 });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 page.setDefaultTimeout(6000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -133,6 +127,9 @@ try {
   await welcome.getByRole("button", { name: /^New worktree/ }).click();
   await page.locator("[data-worktree-branch]").fill("fix-login");
   await page.locator("[data-worktree-ok]").click();
+  // a new worktree is a folder of its own: nothing runs in it before it is trusted
+  await page.getByRole("dialog").getByRole("button", { name: "Trust project" }).click();
+  await page.getByRole("button", { name: "Trusted", exact: true }).waitFor({ timeout: 10000 });
   await page.locator(".pv-welcome h1", { hasText: "fix-login" }).waitFor({ timeout: 30000 });
   await step("install").waitFor({ timeout: 10000 });
   const text = await welcome.innerText();

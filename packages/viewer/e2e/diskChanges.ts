@@ -9,6 +9,7 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, realpathSync, rename
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5429);
@@ -33,7 +34,7 @@ const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(
   cwd: repo,
   env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots },
   detached: true,
-  stdio: "ignore",
+  stdio: ["ignore", "pipe", "pipe"],
 });
 process.on("exit", () => {
   try {
@@ -43,13 +44,10 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 100; i++) {
-  if (await fetch(`${url}api/agent`).then((r) => r.ok, () => false)) break;
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const check = (ok: boolean, msg: string) => {
@@ -152,7 +150,7 @@ await settled();
 
 const nodes = (file: string) => page.evaluate((f) => Object.values((window as any).__pv.getState().snapshot.nodes).filter((n: any) => n.filePath === f).map((n: any) => n.name), file);
 await open("components/Stats.tsx", "Stats");
-const created = (await (await fetch(`${url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json", Origin: url.slice(0, -1) }, body: JSON.stringify({ path: proj, title: "Side work" }) })).json()) as { id?: string };
+const created = (await (await sessionFetch(`${url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json", Origin: url.slice(0, -1) }, body: JSON.stringify({ path: proj, title: "Side work" }) })).json()) as { id?: string };
 check(!!created.id, "a thread is made");
 if (created.id) {
   await send("[[sleep 6000]] working", created.id);

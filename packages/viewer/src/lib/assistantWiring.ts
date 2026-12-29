@@ -1,6 +1,6 @@
 import { setMenuEntriesFilter } from "@pervidere/design-system";
 import { libraryHooks, useLibrary } from "./agentLibrary.ts";
-import { askAs, currentEngine, useAgent } from "./agent.ts";
+import { agentHooks, askAs, currentEngine, useAgent } from "./agent.ts";
 import { menuFor } from "./assistantMenus.ts";
 import { useAssistants } from "./assistants.ts";
 import { touchViews } from "./viewContainers.ts";
@@ -30,6 +30,8 @@ useAssistants.subscribe((s, prev) => {
   follow();
   if (s.on === prev.on) return;
   if (!s.on.length && useAgent.getState().open) useAgent.getState().setOpen(false);
+  // the first one turned on: there on the right (in lite mode its box is)
+  if (s.on.length && !prev.on.length && !agentHooks.instead()) useAgent.getState().setOpen(true);
   // a tool turned on just now: is it installed?
   if (s.on.length && useAgent.getState().status) void useAgent.getState().checkStatus();
 });

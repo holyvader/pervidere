@@ -11,9 +11,9 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { keepTrust, placeOf } from "./place.ts";
+import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
-import { fixtureLogin, ready, sessionFetch, waitFor } from "../../scanner/test/localSession.ts";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5199);
@@ -54,12 +54,12 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
-await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, proj);
+await signIn(server, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ httpCredentials: fixtureLogin(url), viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */
@@ -76,7 +76,6 @@ page.on("response", async (r) => {
   const body = await r.text().catch(() => "");
   bad.push(`${r.status()} ${r.request().method()} ${r.url()} ${r.request().postData() ?? ""} → ${body.slice(0, 200)}`);
 });
-await keepTrust(page, url, proj);
 const until = async (fn: () => Promise<boolean>, ms: number) => {
   for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
   return false;
@@ -114,7 +113,7 @@ const box = () => panel().getByRole("textbox", { name: "Message to Claude" });
 
 async function openPanel() {
   if (await panel().isVisible().catch(() => false)) return;
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await box().waitFor({ timeout: 10000 });
 }
 /** Types a message with real keystrokes and sends it with Enter. */
@@ -260,7 +259,6 @@ try {
     await page.waitForTimeout(600);
     check((await picker.locator("option").allTextContents()).includes("my-agent"), "F3.3 a new .claude/agents file is listed on reopening the picker");
     await picker.selectOption("");
-    await ready(url, proj); // the file above is one the project is trusted with
     const bad = (await sessionFetch(`${url}api/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, prompt: "x", agent: "--x" }) })).status;
     check(bad === 400, "F3.4 agent \"--x\" → 400");
   }
@@ -775,7 +773,7 @@ try {
     await idle();
 
     // the whole sidebar folds to its icon rail with Claude's tab picked (R6)
-    await panel().getByRole("button", { name: /^Minimize the panel/ }).click();
+    await panel().getByRole("button", { name: /^Minimize the sidebar/ }).click();
     const strip = page.locator("[data-rail]").getByRole("tab", { name: "Show Claude" });
     await strip.waitFor({ timeout: 3000 }).catch(() => {});
     check(await strip.isVisible().catch(() => false), "C1.10 Minimize folds the Claude panel to the icon rail");

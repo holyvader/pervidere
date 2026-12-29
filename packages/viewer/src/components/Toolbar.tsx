@@ -1,15 +1,12 @@
-import { keyHint } from "../lib/keymap.ts";
-import { ActionIconButton, Box, BrandMark, Flex, Text, textPx, ToolGroup } from "@pervidere/design-system";
+import { Box, BrandMark, Flex, Text, textPx } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { FlowPill } from "./flows/FlowPill.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
-import { IconAgent, IconSearch } from "@pervidere/design-system/icons";
+import { IconSearch } from "@pervidere/design-system/icons";
 import { openPalette } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
-import { isWorking, toggleClaude, useAgent, useEngine } from "../lib/agent.ts";
-import { nameOf } from "../lib/assistants.ts";
 import { useExplorer } from "../store.ts";
 
 
@@ -23,7 +20,7 @@ export interface ToolbarProps {
 
 /**
  * The title bar, as an IDE's: on the left the mark, the project switcher, git and the flow that runs
- * (FlowPill); on the right the command center (quick open, ⌘P: QuickOpen.tsx), Compare and Claude. The views
+ * (FlowPill); on the right the command center (quick open, ⌘P: QuickOpen.tsx), Compare. The assistant is in the right sidebar. The views
  * are the first tabs of every view's editor tab strip (views/ViewStrip.tsx).
  * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
@@ -54,9 +51,6 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
 
       <Flex flexShrink={0} align="center" gap="2">
         <CompareButton />
-        <ToolGroup>
-          <AgentButton />
-        </ToolGroup>
       </Flex>
     </Flex>
   );
@@ -94,31 +88,3 @@ function CommandCenter() {
 }
 
 const Divider = () => <Box w="1px" h="18px" bg="card.border" flexShrink={0} />;
-
-/** Opens and closes the Claude panel (components/agent/AgentPanel.tsx); a dot while Claude works. */
-function AgentButton() {
-  const open = useAgent((s) => s.open);
-  const running = useAgent(isWorking);
-  const engine = useEngine();
-  if (!engine) return null;
-  return (
-    <Box position="relative">
-      <ActionIconButton
-        label={running ? `${nameOf(engine)} (${keyHint("claude")}) · working` : `${nameOf(engine)} (${keyHint("claude")})`}
-        icon={<IconAgent />}
-        size="xs"
-        w="26px"
-        h="26px"
-        minW="26px"
-        color="kind.module.fg"
-        bg={open ? "bg.muted" : undefined}
-        aria-pressed={open}
-        css={{ "& svg": { width: "15px", height: "15px" } }}
-        onClick={toggleClaude}
-      />
-      {running && <Box position="absolute" top="5px" right="5px" w="6px" h="6px" rounded="full" bg="diff.added.solid" pointerEvents="none" />}
-    </Box>
-  );
-}
-
-

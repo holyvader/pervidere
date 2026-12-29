@@ -16,6 +16,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const viewer = join(repo, "packages/viewer");
@@ -58,8 +59,10 @@ for (const [f, text] of Object.entries(files)) {
 const snapshots = join(app, ".explorer/snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: "ignore" });
+const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 const appServer = spawnGroup(join(viewer, "node_modules/.bin/vite"), ["--port", String(appPort), "--strictPort"], app);
+appServer.stdout!.resume();
+appServer.stderr!.resume();
 const server = spawnGroup("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], repo, { PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_CDP: String(cdpPort) });
 const stop = () => {
   for (const p of [appServer, server])
@@ -83,16 +86,18 @@ const waitFor = async (u: string) => {
   throw new Error(`${u} didn't start`);
 };
 await waitFor(`http://localhost:${appPort}/`);
-await waitFor(`${url}api/snapshots`);
+await signIn(server, app);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 // the preview's page in a process of its own (as in Chrome and Electron; Playwright turns it off), and
 // a debugging port for the server's debugger; a Retina screen of its own, not Playwright's emulated one, which
 // loses the clicks on a page in another process
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--force-device-scale-factor=2", "--window-size=1500,900", "--site-per-process", `--remote-debugging-port=${cdpPort}`] });
-const ctx = await browser.newContext({ viewport: null });
+const ctx = await browser.newContext({ viewport: null, httpCredentials: fixtureLogin(url) });
 await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`pervidere.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
+// the Details in front: the assistant is on the right by default
+await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -196,7 +201,7 @@ step("breakpoint and logpoint set in the gutter");
 await page.evaluate(() => (window as unknown as Dev).__pv.getState().setViewMode("preview"));
 const frame2 = (await (await page.waitForSelector("iframe.pv-preview__frame", { timeout: 20_000 })).contentFrame())!;
 await frame2.waitForSelector("input", { timeout: 20_000 });
-await page.waitForFunction(() => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"status"}' }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), null, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
+await page.waitForFunction((root) => fetch("/api/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "status", root }) }).then((r) => r.json()).then((s: { attached: boolean; bindings: { bound: boolean }[] }) => s.attached && s.bindings.some((b) => b.bound)), app, { timeout: 15_000, polling: 500 }).catch(() => fail("the debugger didn't attach to the preview"));
 await frame2.locator("input").focus();
 // a key the page pauses on: its press isn't answered until it goes on, so it isn't awaited
 void page.keyboard.press("x").catch(() => {});

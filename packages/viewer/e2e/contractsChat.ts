@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5255);
@@ -31,7 +32,7 @@ git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), proj, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: "ignore" });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_FAKE_AGENT: "1", PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_THREADS_DIR: join(tmp, "threads") }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 process.on("exit", () => {
   try {
     process.kill(-server.pid!, "SIGTERM");
@@ -40,13 +41,10 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 150; i++) {
-  if (await fetch(`${url}api/snapshots`).then((r) => r.ok, () => false)) break;
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, httpCredentials: fixtureLogin(url) });
 page.setDefaultTimeout(10_000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -190,7 +188,7 @@ try {
     let runs: string[] = [];
     const over = () => !runs.includes("running") && runs.filter((r) => r === "stopped").length === (wait ? 2 : 1);
     for (let i = 0; !over() && i < 40; i++) {
-      runs = (await (await fetch(`${url}api/tests/state?path=${encodeURIComponent(proj)}`)).json()).runs.map((r: { status: string }) => r.status);
+      runs = (await (await sessionFetch(`${url}api/tests/state?path=${encodeURIComponent(proj)}`)).json()).runs.map((r: { status: string }) => r.status);
       if (!over()) await Bun.sleep(200);
     }
     check(over(), `and its test run (${runs.join(", ")})`);
@@ -306,7 +304,7 @@ try {
 
     // the user's own flow around it: broken goes to one step, held to the end
     const step = (id: string, instructions: string) => ({ id, kind: "agent", label: id, agent: "", instructions, x: 0, y: 0 });
-    const saved = await fetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 4, name: "keep", max: 3, layout: "LR", start: "build", nodes: [step("build", breakIt), { id: "contracts", kind: "contracts", label: "Contracts", x: 240, y: 0 }, step("repair", breakIt.replace("if (false) return running!", "if (running) return running")), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "build", to: "contracts", when: "always" }, { id: "b", from: "contracts", to: "repair", when: "fail" }, { id: "c", from: "contracts", to: "end", when: "pass" }, { id: "d", from: "repair", to: "contracts", when: "always" }] } }) });
+    const saved = await sessionFetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 4, name: "keep", max: 3, layout: "LR", start: "build", nodes: [step("build", breakIt), { id: "contracts", kind: "contracts", label: "Contracts", x: 240, y: 0 }, step("repair", breakIt.replace("if (false) return running!", "if (running) return running")), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "build", to: "contracts", when: "always" }, { id: "b", from: "contracts", to: "repair", when: "fail" }, { id: "c", from: "contracts", to: "end", when: "pass" }, { id: "d", from: "repair", to: "contracts", when: "always" }] } }) });
     check(saved.status === 200, `the flow is saved (${saved.status})`);
     await flows();
     prompts.length = 0;
@@ -328,7 +326,7 @@ try {
     await shot("12-flow-run");
 
     // a flow that starts when a contract line breaks: by a file changed outside the app
-    const w = await fetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 6, name: "watchdog", max: 3, layout: "LR", start: "broke", nodes: [{ id: "broke", kind: "event", label: "Contract broken", on: "contractBroken", x: 0, y: 0 }, step("look", "Say what broke"), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "broke", to: "look", when: "always" }, { id: "b", from: "look", to: "end", when: "always" }] } }) });
+    const w = await sessionFetch(`${url}api/agent/loops/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, create: true, graph: { version: 6, name: "watchdog", max: 3, layout: "LR", start: "broke", nodes: [{ id: "broke", kind: "event", label: "Contract broken", on: "contractBroken", x: 0, y: 0 }, step("look", "Say what broke"), { id: "end", kind: "end", label: "end", x: 700, y: 0 }], edges: [{ id: "a", from: "broke", to: "look", when: "always" }, { id: "b", from: "look", to: "end", when: "always" }] } }) });
     check(w.status === 200, `the watching flow is saved (${w.status})`);
     await flows();
     const guard = place.side.getByRole("listitem", { name: "watchdog" });

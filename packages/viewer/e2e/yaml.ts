@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, givenViewer, signIn } from "./session.ts";
 
 const service = (name: string, port: number) => `  ${name}:
     image: "ghcr.io/acme/${name}:1.4"
@@ -58,7 +59,7 @@ const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5624);
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
-let url = process.env.VIEWER_URL ?? `http://localhost:${port}/`;
+let url = givenViewer() ?? `http://localhost:${port}/`;
 let server: ChildProcess | undefined;
 let tmp: string | undefined;
 
@@ -83,18 +84,11 @@ if (!process.env.VIEWER_URL) {
     }
     rmSync(tmp!, { recursive: true, force: true });
   });
-  for (let i = 0; i < 150; i++) {
-    try {
-      if ((await fetch(`${url}api/snapshots`)).ok) break;
-    } catch {
-      /* not yet */
-    }
-    await Bun.sleep(200);
-  }
+  await signIn(server!, project);
 }
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;

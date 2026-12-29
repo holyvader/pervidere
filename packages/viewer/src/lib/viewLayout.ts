@@ -144,5 +144,11 @@ export function rightShown(layout: ViewLayout, rightViews: readonly ViewInfo[], 
   return ids.find((id) => id !== "claude") ?? ids[0];
 }
 
+/**
+ * Whether the bar over a view is its container's too, so it has the container's collapse button: in the
+ * bottom panel the tabs' own bar has it, in a split sidebar the top half's (contract IDE-63).
+ */
+export const barFolds = (container: ContainerId, half?: 0 | 1) => container !== "bottom" && half !== 1;
+
 /** The ratio for a drag of the sash to `y` inside a box from `top` of `height` px. */
 export const ratioAt = (y: number, top: number, height: number) => clampRatio(height > 0 ? (y - top) / height : DEFAULT_RATIO);

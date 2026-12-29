@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5621);
@@ -70,13 +71,9 @@ const until = async (f: () => boolean) => {
   return false;
 };
 
-for (let i = 0; i < 300; i++) {
-  if (await fetch(url).then((r) => r.ok, () => false)) break;
-  if (server.exitCode !== null) throw new Error(serverLog);
-  await new Promise((r) => setTimeout(r, 200));
-}
+await signIn(server, app);
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page: Page = await browser.newPage({ viewport: { width: 1440, height: 900 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const shot = async (n: string) => outDir && (await page.screenshot({ path: join(outDir, `${n}.png`) }));
@@ -85,11 +82,10 @@ const closeMenu = async () => (await page.keyboard.press("Escape"), await gone(p
 
 try {
   await page.goto(url);
-  await page.locator(".pv-titlebar, [data-titlebar], header").first().waitFor({ timeout: 60000 }).catch(() => {});
+  await page.getByRole("tab", { name: /^Explorer/ }).waitFor({ timeout: 60000 });
   await page.waitForTimeout(2500);
 
   // Q: the question over the message box
-  await page.keyboard.press("Control+Alt+i");
   const ask = page.locator('[data-mcp-ask="database"]');
   check(await seen(ask, 15000), "Q1 a server from the repository is asked about over the message box");
   check((await ask.innerText()).includes("node ./tools/db.js"), "Q1 …with the command it would run");
@@ -143,12 +139,16 @@ try {
   check(await until(() => read(files.codex).startsWith(CODEX.replace("/mcp/acme", "/mcp"))), "E2 MCP-2 only that address changed in Codex's file");
   check((await seen(row("sentry"))) && !(await state("sentry", "codex").innerText()).includes("Different"), "E2 …and the row says so");
   await row("context7").getByRole("button", { name: "Add to Gemini" }).click();
-  check(await until(() => read(files.gemini).includes("s3cret")), "E3 added to one more, its secret goes from file to file");
+  const hint = (who: string) => dialog.getByText(`${who}: Use an environment variable such as $TOKEN instead of a credential in the file.`);
+  check((await seen(hint("Gemini"))) && !read(files.gemini).includes("s3cret"), "E3 a secret written in one file isn't copied to another, and it says what to do");
   await row("context7").getByRole("button", { name: "Edit context7" }).click();
   await dialog.getByRole("textbox", { name: "Command" }).fill('npx -y context7 "two words"');
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  check(await until(() => JSON.parse(read(files.claude)).mcpServers.context7.args[2] === "two words"), "E4 a command's arguments");
-  check(JSON.parse(read(files.claude)).mcpServers.context7.env.KEY === "s3cret", "E4 MCP-3 …the held value stays as it was");
+  check((await seen(hint("Claude"))) && JSON.parse(read(files.claude)).mcpServers.context7.env.KEY === "s3cret", "E4 MCP-3 …nor given to another command: the file stays as it was");
+  await dialog.getByLabel("Value of variable 1").fill("$CONTEXT7_KEY");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  check(await until(() => JSON.parse(read(files.claude)).mcpServers.context7.args[2] === "two words"), "E4 a command's arguments, its secret now a variable of the computer");
+  check(!read(files.claude).includes("s3cret") && read(files.claude).includes("CONTEXT7_KEY"), "E4 …and the secret is out of the file");
 
   // C: check, menus
   await dialog.getByRole("button", { name: "Check connections" }).click();

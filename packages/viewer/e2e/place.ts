@@ -1,5 +1,4 @@
 import type { Page } from "playwright-core";
-import { ready } from "../../scanner/test/localSession.ts";
 
 /** Agents & flows (the left bar) for the browser tests: its side panel, the page open in the middle, and reading the lists again. */
 export function placeOf(page: Page) {
@@ -32,10 +31,3 @@ export function placeOf(page: Page) {
     },
   };
 }
-
-/** A script that writes agents and flows changes the files the project is trusted with: its trust is given again before whatever runs. */
-export const keepTrust = (page: Page, base: string, project: string) =>
-  page.route(/\/api\/(threads|agent|scripts\/run|git\/[\w-]+|agent\/flow-[\w/-]+)$/, async (r) => {
-    if (r.request().method() === "POST") await ready(base, project).catch(() => ready(base, project)); // a file written in between
-    await r.continue();
-  });

@@ -4,7 +4,7 @@
  * (Settings → Editor). Known per folder (a monorepo's packages may differ), asked once.
  *
  * It always follows the project: its own formatter and its linter's safe fixes (Biome's `check`, else
- * ESLint), only in projects trusted for this session.
+ * ESLint), only in trusted projects.
  */
 import { type FormatterInfo, fetchFormatter, formatCode } from "./api.ts";
 import { readSetting } from "./settings.ts";
@@ -20,11 +20,8 @@ export function setWorkspaceTrust(root: string, value: boolean) {
   trusted.add(root);
   for (const f of trustListeners) f(root);
 }
-/** Called with a folder each time the server says it's trusted (WorkspaceTrust asks). */
+/** Called with a folder each time the server says it's trusted (lib/workspaceTrust.ts asks). */
 export const trustListeners = new Set<(root: string) => void>();
-/** Opens the open project's trust review (WorkspaceTrust). */
-export const REVIEW_TRUST = "pv-review-trust";
-export const reviewTrust = () => void window.dispatchEvent(new Event(REVIEW_TRUST));
 export const isWorkspaceTrusted = (root?: string) => !!root && trusted.has(root);
 export const canFormatOnSave = (root: string) => trusted.has(root) && formatOnSave();
 

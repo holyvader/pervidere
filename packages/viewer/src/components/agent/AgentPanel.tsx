@@ -1,6 +1,6 @@
 
-import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, PanelBar, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconDetailsClose, IconFile, IconHistory, IconNewChat, IconPermission, IconPlus, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconHistory, IconNewChat, IconPermission, IconPlus, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
@@ -19,11 +19,10 @@ import { alwaysLabel, replyable, replyMessage } from "../../lib/questions.ts";
 import { reveal } from "../../lib/reveal.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
-import { useFold } from "../containers/viewHostContext.ts";
-import { SidebarTabs } from "../SidebarTabs.tsx";
+import { ViewBar } from "../containers/ViewBar.tsx";
 import { AgentPicker, Announcer, AssistantPicker, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
-import { openLite, useLite } from "../../lib/claudeLite.ts";
+import { openLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
 import { TicketText } from "./TicketLink.tsx";
 import { Mention } from "./Mention.tsx";
@@ -82,11 +81,6 @@ function PathText({ path, linkOf }: { path: string; linkOf?: LinkOf }) {
 /** Rendered in the secondary sidebar's place while Claude's tab is picked (App.tsx), at its width. */
 export function AgentPanel() {
   const ai = useAiName();
-  // lite mode's floating box steps aside while the panel is on screen
-  useEffect(() => {
-    useLite.setState({ panel: true });
-    return () => useLite.setState({ panel: false });
-  }, []);
   return (
     <ViewBody
       as="aside"
@@ -121,7 +115,6 @@ function AgentBody() {
   const historyOpen = useAgent((s) => s.historyOpen);
   const pastCount = useAgent((s) => s.past.length);
   const { reset, checkStatus, showHistory } = useAgent.getState();
-  const fold = useFold();
   const tool = toolStatus(status, engine);
   const ai = nameOf(engine);
   // on screen without having been opened (a half of the split sidebar, another container): `setOpen` never asked
@@ -163,7 +156,7 @@ function AgentBody() {
 
   return (
     <>
-      <PanelBar label={<SidebarTabs />}>
+      <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
         <UsageButton />
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
@@ -189,9 +182,7 @@ function AgentBody() {
             showHistory(false);
           }}
         />
-        <ActionIconButton label={`Minimize the panel (${keyHint("detailsToggle")})`} icon={<IconDetailsClose />} size="2xs" color="fg.subtle" onClick={fold} />
-        <ActionIconButton label="Close (Esc)" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => agentHooks.hide()} />
-      </PanelBar>
+      </ViewBar>
       {tool?.path && snapshot && <ThreadStrip />}
       {body}
     </>

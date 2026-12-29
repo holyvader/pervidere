@@ -14,6 +14,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5198);
@@ -67,14 +68,7 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/plugins`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -88,13 +82,13 @@ const check = (cond: unknown, msg: string) => (cond ? ok(msg) : fail(msg));
 // ── F1: the API, from Bun ────────────────────────────────────────────────────────────────────────
 type Info = { id: string; errors: string[]; incompatible?: boolean; integrity: string; hasCode: boolean; builtin?: true; overridesBuiltin?: true };
 // built in (the repo's plugins/): a fresh plugins folder lists Linear and Jira, valid, and they can't be removed
-const fresh = (await fetch(`${url}api/plugins`).then((r) => r.json())) as { plugins: Info[]; builtinDir?: string };
+const fresh = (await sessionFetch(`${url}api/plugins`).then((r) => r.json())) as { plugins: Info[]; builtinDir?: string };
 check(fresh.plugins.map((p) => `${p.id}:${p.builtin}:${p.errors.length}`).join() === "claude:true:0,codex:true:0,gemini:true:0,jira:true:0,linear:true:0", `BI1 a fresh plugins folder lists the built-in ones, valid (${fresh.plugins.map((p) => p.id).join()})`);
 check(fresh.builtinDir === join(repo, "plugins"), "BI1 from source, the built-in folder is the repo's plugins/");
-const rmBuiltin = await fetch(`${url}api/plugins/remove`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear" }) });
+const rmBuiltin = await sessionFetch(`${url}api/plugins/remove`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "linear" }) });
 check(rmBuiltin.status === 400 && readdirSync(join(repo, "plugins")).includes("linear"), "BI2 /remove refuses a built-in id (400), its folder stays");
 copyPlugins(join(repo, "packages/fixtures/plugins"), pluginsDir);
-const listRes = await fetch(`${url}api/plugins`);
+const listRes = await sessionFetch(`${url}api/plugins`);
 const list = (await listRes.json()) as { plugins: Info[] };
 const byId = new Map(list.plugins.map((p) => [p.id, p]));
 check(list.plugins.filter((p) => !p.builtin).map((p) => p.id).sort().join() === readdirSync(join(repo, "packages/fixtures/plugins")).sort().join(), "F1.1 the user plugins are exactly the fixture folders");
@@ -106,22 +100,22 @@ check(byId.get("too-new")?.incompatible === true, "F1.1 too-new: incompatible");
 check(byId.get("mismatch")?.errors.some((e) => e.includes("something-else")) && byId.get("Bad_Name")?.errors.some((e) => e.includes("Bad_Name")), "F1.1 mismatch and Bad_Name: invalid, naming the id");
 const escape = byId.get("escape")!;
 check(escape.errors.some((e) => e.includes("outside the plugin's folder")) && !JSON.stringify(escape).includes("101a2c"), "F1.2 escape: outside the plugin's folder, no byte of its target");
-const code = await fetch(`${url}api/plugins/code?id=word-count`);
+const code = await sessionFetch(`${url}api/plugins/code?id=word-count`);
 const codeBody = (await code.json()) as { code: string; integrity: string };
 check(code.ok && codeBody.code.includes("count-words") && codeBody.integrity === byId.get("word-count")!.integrity, "F1.5 /code returns word-count's text and the list's integrity");
-check((await fetch(`${url}api/plugins/code?id=aurora-themes`)).status === 404, "F1.5 /code on a declarative plugin: 404");
-check((await fetch(`${url}api/plugins/code?id=..%2Fx`)).status === 400, "F1.5 /code with ../x: 400");
+check((await sessionFetch(`${url}api/plugins/code?id=aurora-themes`)).status === 404, "F1.5 /code on a declarative plugin: 404");
+check((await sessionFetch(`${url}api/plugins/code?id=..%2Fx`)).status === 400, "F1.5 /code with ../x: 400");
 for (const [h, v] of [["Origin", "null"], ["Sec-Fetch-Site", "cross-site"]] as const) {
   for (const route of ["api/plugins", "api/plugins/code?id=word-count", `api/fs?path=/&probe=${PROBE}-forged`]) {
-    const r = await fetch(`${url}${route}`, { headers: { [h]: v } });
+    const r = await sessionFetch(`${url}${route}`, { headers: { [h]: v } });
     check(r.status === 403, `F1.6 ${h}: ${v} on /${route.split("?")[0]} → 403`);
   }
 }
-check((await fetch(`${url}api/code/files?path=${encodeURIComponent(proj)}&ext=.gql`).then((r) => r.json()) as { files: string[] }).files.includes("app/notes.gql"), "A16 /api/code/files lists app/notes.gql");
+check((await sessionFetch(`${url}api/code/files?path=${encodeURIComponent(proj)}&ext=.gql`).then((r) => r.json()) as { files: string[] }).files.includes("app/notes.gql"), "A16 /api/code/files lists app/notes.gql");
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const context = await browser.newContext({ viewport: { width: 1500, height: 920 } });
+const context = await browser.newContext({ viewport: { width: 1500, height: 920 }, httpCredentials: fixtureLogin(url) });
 const page = await context.newPage();
 const errors: string[] = [];
 const requests: string[] = [];

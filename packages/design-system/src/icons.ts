@@ -5,6 +5,7 @@ export {
   ArrowLeft as IconBack,
   ArrowRight as IconForward,
   PanelBottom as IconPanelBottom,
+  PanelBottomClose as IconPanelBottomClose,
   PanelLeft as IconPanelLeft,
   PanelLeftClose as IconPanelClose,
   PanelLeftOpen as IconPanelOpen,

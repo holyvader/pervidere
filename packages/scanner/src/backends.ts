@@ -162,6 +162,8 @@ async function callersOf(root: string, roots: string[]): Promise<BackendCaller[]
 const reading = new Map<string, Promise<BackendRead>>();
 /** Folders read as a backend since the app started: their own list may be changed from the project that leads there. */
 const gone = new Set<string>();
+/** Whether the app read this folder as a backend: its code then opens, read-only. */
+export const readAsBackend = (dir: string) => gone.has(dir);
 
 /** /api/backends: list (GET), /check (GET), /save and /read (POST, JSON). */
 export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {

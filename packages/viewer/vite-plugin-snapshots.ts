@@ -25,7 +25,7 @@ import type { RefreshResult } from "../scanner/src/refresh.ts";
 import { discardAndRefresh, getBaseline, parseDiscardFiles, parseDiscardSnapshot, refreshWithDiff } from "../scanner/src/sessionDiff.ts";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "../scanner/src/heldTurns.ts";
 import { libraryRequest } from "../scanner/src/agentLibrary.ts";
-import { BACKENDS_BODY_MAX, backendsRequest } from "../scanner/src/backends.ts";
+import { BACKENDS_BODY_MAX, backendsRequest, readAsBackend } from "../scanner/src/backends.ts";
 import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
@@ -250,7 +250,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
     configureServer(server) {
       server.config.logger.info(`  ➜  Snapshots: ${dir}`);
 
-      const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir);
+      const policy = new WorkspacePolicy((d) => isProjectOrThread(listIndex(), threadsCtx, d), (d) => resolveThread(threadsCtx, d)?.rootDir, readAsBackend, join(threadsCtx.dataDir, "trusted-projects.json"));
       sweepAttachments(join(dir, "..", "agent-attachments"));
       const login = localLogin();
       server.middlewares.use((req, res, next) => {

@@ -5,7 +5,7 @@
  * (headline, rows, a row unfolded into call paths, a step opening the code); right-clicks on the
  * headline, a row (mouse and ⇧F10) and a step; Find usages across routes; Requests per route (sort,
  * filter, right-click); the Render tree's section; the details' Backend requests line.
- * VIEWER_URL=<url> uses a running server instead (its snapshot must be endpoints-app's).
+ * VIEWER_URL=<url> with VIEWER_PASSWORD uses a running server instead (its snapshot must be endpoints-app's).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/endpoints.ts [outDir]   (KEEP=1 leaves server and folder)
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
@@ -13,12 +13,13 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, givenViewer, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5606);
 const outDir = process.argv[2];
 const keep = process.env.KEEP === "1";
-let url = process.env.VIEWER_URL ?? `http://localhost:${port}/`;
+let url = givenViewer() ?? `http://localhost:${port}/`;
 let server: ChildProcess | undefined;
 let tmp: string | undefined;
 
@@ -40,18 +41,13 @@ if (!process.env.VIEWER_URL) {
     }
     rmSync(tmp!, { recursive: true, force: true });
   });
-  for (let i = 0; i < 150; i++) {
-    try {
-      if ((await fetch(`${url}api/snapshots`)).ok) break;
-    } catch {
-      /* not yet */
-    }
-    await Bun.sleep(200);
-  }
+  await signIn(server!, project);
 }
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
+// the Details in front: the assistant is on the right by default
+await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;

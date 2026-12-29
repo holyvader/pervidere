@@ -13,6 +13,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5198);
@@ -76,18 +77,12 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, react, next);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const allowed: RegExp[] = [];
@@ -120,7 +115,7 @@ await page.addInitScript(() => {
   if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
-const api = async <T,>(path: string) => (await (await fetch(`${url}${path}`)).json()) as T;
+const api = async <T,>(path: string) => (await (await sessionFetch(`${url}${path}`)).json()) as T;
 async function settle() {
   for (let t = 0, seen = false; t < 60; t++) {
     const phase = await store<string | undefined>("s.scan?.phase");
@@ -160,6 +155,9 @@ try {
   };
   const openCount = async () => {
     await showProjects();
+    // off the rows: an open tooltip marks its row data-state="open" too
+    await page.mouse.move(800, 600);
+    await page.locator('[data-scope="tooltip"][data-part="content"][data-state="open"]').first().waitFor({ state: "hidden" });
     return projPanel().locator('[data-proj-item][data-state="open"], [data-proj-item][data-state="screen"]').count();
   };
   const groupLabel = async (name: string) => (await projPanel().locator(`[data-group="${dirOf(name)}"]`).getAttribute("data-label").catch(() => null)) ?? "";
@@ -361,7 +359,7 @@ try {
   const logText = () => panel().getByRole("log", { name: "Conversation with Claude" }).innerText();
   const openPanel = async () => {
     if (await box().isVisible().catch(() => false)) return;
-    await page.getByRole("button", { name: /^Claude \(/ }).click();
+    await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
     await box().waitFor({ timeout: 10000 });
   };
   const say = async (text: string) => {

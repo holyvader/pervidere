@@ -8,6 +8,7 @@ import { applyStoredEditorThemes } from "./lib/editorThemes.ts";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary.tsx";
 import { watchUncaughtErrors } from "./lib/uncaughtErrors.ts";
 import { pinShell } from "./lib/pinShell.ts";
+import { watchRefusals } from "./lib/workspaceTrust.ts";
 
 // Safari's engine (the desktop app's web view): flagged so the canvas can skip hover animations,
 // which make it rasterise a card as a layer at 1× — blurry under the diagram's zoom until it ends.
@@ -59,6 +60,7 @@ if (import.meta.env.DEV)
   );
 
 // errors outside rendering (event handlers, promises): a notice, not silence
+watchRefusals();
 watchUncaughtErrors((message) => useExplorer.getState().notify(message));
 
 createRoot(document.getElementById("root")!).render(

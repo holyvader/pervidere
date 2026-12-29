@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator } from "playwright-core";
 import { consentHosts } from "../src/lib/pluginRules.ts";
-import { fixtureLogin, sessionFetch, waitFor } from "../../scanner/test/localSession.ts";
+import { fixtureLogin, sessionFetch, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5431);
@@ -54,8 +54,7 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
-await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, web);
+await signIn(server, web);
 
 let failures = 0;
 const check = (cond: unknown, msg: string) => {
@@ -76,8 +75,9 @@ const integrity = (id: string) => (consents[id] as { integrity: string }).integr
 check((await post("secrets/set", { id: "jira", integrity: integrity("jira"), name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: "bart@acme.test" })).ok && (await post("secrets/set", { id: "linear", integrity: integrity("linear"), name: "api-key", value: "lin_api_test" })).ok, "setup: Jira and Linear are connected");
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const context = await browser.newContext({ httpCredentials: fixtureLogin(url), viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2 });
+const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 const page = await context.newPage();
+await trustWhenAsked(page);
 page.setDefaultTimeout(8000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

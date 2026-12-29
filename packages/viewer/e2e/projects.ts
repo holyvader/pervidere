@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { fixtureLogin, ready, waitFor } from "../../scanner/test/localSession.ts";
+import { fixtureLogin, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5251);
@@ -72,11 +72,11 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-// the run's own login, and the project trusted as in Restricted mode ▸ Trust for this session
-await waitFor(server, /(http:\/\/localhost:\d+)/, 60000, web);
+await signIn(server, notes, web);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
 const page: Page = await browser.newPage({ viewport: { width: 1500, height: 900 }, httpCredentials: fixtureLogin(url) });
+const letMeAnswer = await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -278,7 +278,7 @@ try {
   };
   const trust = async () => {
     await waits.getByRole("button", { name: "Review trust" }).click();
-    await page.getByRole("dialog", { name: /^Project trust/ }).getByRole("button", { name: "Trust for this session" }).click();
+    await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Trust project" }).click();
   };
   const agent = <T,>(read: string) => page.evaluate((r) => new Function("a", `return ${r}`)((window as any).__pvAgent.getState()), read) as Promise<T>;
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
@@ -322,13 +322,14 @@ try {
 
   // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
   writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
-  await ready(new URL(url).origin, web);
   await say("[[sleep 4000]]");
   await until(() => agent<boolean>("a.running"), 5000);
   await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();
   await say("Tidy the footer");
+  await letMeAnswer();
   await waits.getByRole("button", { name: "Do it in a new worktree" }).click({ timeout: 5000 });
   await until(async () => ((await root()) ?? "").includes("tidy-the-footer"), 30000);
+  await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Stay in Restricted mode" }).click();
   const own = (await root()) ?? "";
   check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 with other assistant files than its project, it is restricted and the message waits");
   await shot("restricted-worktree");

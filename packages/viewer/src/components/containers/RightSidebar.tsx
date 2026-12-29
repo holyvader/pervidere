@@ -20,14 +20,13 @@ import "./containers.css";
 export function RightSidebar() {
   const width = useExplorer((s) => s.sidebarWidth);
   const unfolded = useExplorer(detailsShown);
-  const space = useExplorer((s) => !!s.pluginSpace);
+  useExplorer((s) => !!s.pluginSpace);
   const layout = useViewLayout((s) => s.layout);
-  const claudeOpen = useAgent((s) => s.open);
+  useAgent((s) => s.open);
   usePlugins((s) => s.list);
   usePlugins((s) => s.consents);
   const content = rightContent();
-  // a plugin workspace has its own details: only Claude, when open, stays beside it (as before)
-  if (!content || (space && "view" in content && content.view === "claude" && !claudeOpen)) return null;
+  if (!content) return null;
   return (
     <Panel
       resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}

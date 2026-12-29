@@ -2,19 +2,20 @@
  * Where zooming is slow: every node of a snapshot drawn, then a slow wheel zoom from the fit to 1.2×
  * and back, logging each frame with the zoom it was drawn at, plus a CPU profile of the run (Chromium)
  * summarised by self time, and the long frames with the level-of-detail change they fall on.
- * Prereq: a snapshot (e2e/benchSnapshot.ts) and a dev server on it:
- *   PERVIDERE_SNAPSHOTS=<out dir> node_modules/.bin/vite --port 5199 --strictPort
+ * Prereq: a snapshot (e2e/benchSnapshot.ts), its folder in PERVIDERE_SNAPSHOTS.
+ * Starts its own dev server on PERVIDERE_SNAPSHOTS; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/zoomProfile.ts [snapshot file] [steps]
  * ENGINE=webkit: frame times in WebKit (the desktop app's engine), no CPU profile.
  */
 import { chromium, webkit } from "playwright-core";
+import { fixtureLogin, openViewer } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const [file, stepsArg] = process.argv.slice(2);
 const steps = Number(stepsArg ?? 70);
 const engine = process.env.ENGINE ?? "chromium";
 const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, httpCredentials: fixtureLogin(url) });
 page.on("pageerror", (e) => console.error("page error:", e.message));
 if (file) await page.addInitScript((f) => localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(f)), file);
 // each frame: when, and the zoom and level of detail it was drawn at

@@ -62,8 +62,11 @@ export function rightContent(): { split: [ViewId, ViewId] } | { view: ViewId } |
   const l = layout();
   const pair = l.split ? splitPair(l, views) : undefined;
   if (pair) return { split: pair };
-  const view = rightShown(l, views, useAgent.getState().open);
-  return view ? { view } : undefined;
+  const open = useAgent.getState().open;
+  const view = rightShown(l, views, open);
+  // a plugin workspace has its own details: only Claude, when open, stays beside it
+  if (!view || (view === "claude" && !open && useExplorer.getState().pluginSpace)) return undefined;
+  return { view };
 }
 
 /** Whether `id` is on screen now (its container unfolded and showing it). */
@@ -82,6 +85,7 @@ export function isViewShown(id: ViewId): boolean {
 /** Shows `id` in its container, unfolding it. */
 export function revealView(id: ViewId) {
   if (id === "claude" && !useAssistants.getState().on.length) return;
+  if (id === "claude") agentHooks.classic();
   const c = whereIs(id);
   const ex = useExplorer.getState();
   if (c === "left") ex.setTreeView(id as TreeView);
@@ -216,6 +220,8 @@ agentHooks.hide = () => {
   // a half of the split shows Claude without `open`: closing it changes nothing there, so the split ends here
   else if (!useAgent.getState().open) endClaudeSplit();
   useAgent.getState().setOpen(false);
+  // the right sidebar's only view: there is no other to show in its place
+  if (where === "right" && isViewShown("claude")) foldContainer("right");
 };
 agentHooks.unfold = () => {
   const where = whereIs("claude");

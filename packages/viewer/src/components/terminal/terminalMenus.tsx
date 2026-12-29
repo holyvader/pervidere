@@ -48,4 +48,4 @@ export function terminalTabMenu(t: TerminalInfo, own: readonly TerminalInfo[], a
 }
 
 /** The strip beside the tabs, and the tab with no terminal in it. */
-export const terminalAreaMenu = (a: TerminalActions, hide: () => void): MenuEntry[] => groups([newItem(a)], [item("hide", "Close the panel", hide, { hint: keyHint("panel") })]);
+export const terminalAreaMenu = (a: TerminalActions, hide: () => void): MenuEntry[] => groups([newItem(a)], [item("hide", "Minimize the panel", hide, { hint: keyHint("panel") })]);

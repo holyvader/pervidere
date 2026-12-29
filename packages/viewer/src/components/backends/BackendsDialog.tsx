@@ -11,6 +11,7 @@ import { folderNameOf } from "../../lib/cloneRepo.ts";
 import { type CodeHooks, codeExtensions, offsetOf } from "../../lib/codeMirror.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { openMenu } from "../../lib/menuHost.ts";
+import { askOnce } from "../../lib/workspaceTrust.ts";
 import { useExplorer } from "../../store.ts";
 import { FolderChooser } from "../clone/CloneDialog.tsx";
 import { backendCodeEntries, crumbEntries, backendEntries, dialogEntries, openAsProject } from "./backendMenus.tsx";
@@ -377,6 +378,8 @@ function CodeDialog({ code }: { code: BackendCode }) {
     v.setState(EditorState.create({ doc, selection: EditorSelection.cursor(offsetOf(doc, line, 0)), extensions: codeExtensions(code.file, true, READ_ONLY) }));
     v.dispatch({ effects: EditorView.scrollIntoView(doc.line(line).from, { y: "start", yMargin: 120 }) });
     v.focus();
+    // (once the code is there and has the focus: the question comes over it)
+    void askOnce(code.root, "backend");
     return () => {
       view.current = undefined;
       v.destroy();

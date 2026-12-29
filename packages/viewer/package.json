@@ -36,6 +36,7 @@
     "e2e:packages": "bun e2e/packages.ts",
     "e2e:tickets": "bun e2e/attachTicket.ts",
     "e2e:logins": "bun e2e/previewLogins.ts",
+    "e2e:trust": "bun e2e/trust.ts",
     "e2e:lite": "bun e2e/claudeLite.ts",
     "e2e:disk": "bun e2e/diskChanges.ts",
     "e2e:questions": "bun e2e/questions.ts",

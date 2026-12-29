@@ -46,6 +46,12 @@ Bart (2026-12-28): the arrows typed as text looked poor, so they are the app's c
 ## IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
 Bart (2026-12-28): long paths ran out of the bubble or broke over two lines. He asked for "/.../" in the middle to make them fit, with the full path in the tooltip. The path you are asked to allow is never shortened: there you must see all of it
 
+## IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
+Bart (2026-12-28): Lite stopped doing anything. With the panel the only view of its sidebar, moved, or in a split, lite mode stayed on behind it, so the button had nothing left to turn on. The toolbar's assistant icon is gone: while an assistant is on, its tab is on the right
+
+## IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
+Bart (2026-12-28): with the Details moved next to Scripts there were two bars with a collapse and an x, and the chat's x did nothing. Only panels collapse, not what is inside them
+
 ## IDE-64 a new thread is another chat in the folder you have open, never a copy of the project; when two chats of a folder want to work at once, the later one's message waits for its turn
 Bart (2026-12-28): he doesn't want duplicated functionality. A new thread used to make a worktree of its own by default, beside the ones of the Projects list, even from inside a ticket's worktree. Two assistants writing in one folder would overwrite each other, so they take turns; a message that waits offers a new worktree. Flows still choose between their own copy and the project's folder (IDE-18)
 
@@ -71,3 +77,7 @@ tickets: #239
 ## IDE-70 in Agents & flows a flow's runs are listed beside it and one of them beside those: a press on a flow lists its runs, and its editor opens with a double-click, Open flow or the menu
 Bart (2026-12-29): the runs, then a list under the flows, belong in a column between the list and the details
 tickets: #239
+
+## IDE-71 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
+Bart (2026-12-29): in Restricted mode he only saw "Review linked or unusually large assistant configuration first", and Review project trust did nothing. He wants to see why a project is restricted and how to trust it from any place, best when a project or a backend's code opens, with a dialog to trust it or stay. The server's refusals carry a code, so no place has to handle them itself; what runs by itself (format on save, the debugger) never opens the dialog
+tickets: #235, #236

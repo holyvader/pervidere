@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, moveView, normalizeLayout, putInHalf, ratioAt, resetLocations, rightShown, splitPair, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
+import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, moveView, barFolds, normalizeLayout, putInHalf, ratioAt, resetLocations, rightShown, splitPair, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
 import { isSplit, isViewShown, moveViewTo, panelTabOf, resetAllLocations, revealView, rightContent, setSplit, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
 import { moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";
 import { codeBack, codeForward, openCode, useCodeEditor } from "../src/lib/codeEditor.ts";
@@ -86,7 +88,6 @@ const A: ViewMenuActions = {
   swap: () => calls.push("swap"),
   half: (at, id) => calls.push(`half ${at} ${id}`),
   fold: (c) => calls.push(`fold ${c}`),
-  closeClaude: () => calls.push("closeClaude"),
   hideRail: (h) => calls.push(`rail ${h}`),
   resetRatio: () => calls.push("ratio"),
 };
@@ -109,13 +110,12 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     select(es, "fold");
     expect(calls).toEqual(["show claude", "split true", "move details bottom", "fold right"]);
   });
-  test("Claude's tab while shown: Close Claude last; split: Unsplit and Swap; a half's pick goes to that half", () => {
+  test("Claude's tab in a split: Unsplit and Swap; a half's pick goes to that half", () => {
     const es = viewTabMenu({ container: "right", views: right, view: view("claude"), shown: ["claude", "details"], split: true, canSplit: true, moved: true, half: 0 }, A);
-    expect(labels(es)).toEqual(["Details ✓", "Claude ✓", "|", "Unsplit", "Swap top and bottom", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar", "Close Claude"]);
+    expect(labels(es)).toEqual(["Details ✓", "Claude ✓", "|", "Unsplit", "Swap top and bottom", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
     select(es, "show-details");
     select(es, "swap");
-    select(es, "close");
-    expect(calls).toEqual(["half 0 details", "swap", "closeClaude"]);
+    expect(calls).toEqual(["half 0 details", "swap"]);
   });
   test("a view with only itself can't split (disabled, says why)", () => {
     const es = viewTabMenu({ container: "right", views: [view("claude")], view: view("claude"), shown: ["claude"], split: false, canSplit: false, moved: true }, A);
@@ -137,7 +137,7 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     expect(fixed).toMatchObject({ type: "item", disabled: true, note: "Tests is a workspace" });
   });
   test("a left / bottom tab: its container's fold", () => {
-    expect(labels(viewTabMenu({ container: "bottom", views: [view("details")], view: view("details"), shown: ["details"], split: false, canSplit: false, moved: true }, A)).at(-1)).toBe("Close the panel");
+    expect(labels(viewTabMenu({ container: "bottom", views: [view("details")], view: view("details"), shown: ["details"], split: false, canSplit: false, moved: true }, A)).at(-1)).toBe("Minimize the panel");
     expect(labels(viewTabMenu({ container: "left", views: [view("project")], view: view("project"), shown: ["project"], split: false, canSplit: false, moved: false }, A)).at(-1)).toBe("Hide the side panel");
   });
   test("a rail icon: show each view · Move to ▸ · Hide the icon rail", () => {
@@ -221,6 +221,29 @@ describe("the actions (lib/viewContainers.ts)", () => {
     toggleClaude();
     expect(isSplit()).toBe(false);
     expect(rightContent()).toEqual({ view: "details" });
+  });
+});
+
+describe("IDE-63 collapsing belongs to the panel, never to the view in it", () => {
+  test("IDE-63 one collapse button for each panel, wherever a view is moved", () => {
+    expect([barFolds("left"), barFolds("right"), barFolds("right", 0), barFolds("right", 1), barFolds("bottom")]).toEqual([true, true, true, false, false]);
+  });
+  test("IDE-63 no movable view draws a collapse or a close of its own", () => {
+    const src = join(import.meta.dir, "../src/components");
+    for (const f of ["DetailsPanel.tsx", "FolderDetails.tsx", "details/EmptyDetails.tsx", "explorer/SideViewBody.tsx", "plugins/PluginView.tsx", "agent/AgentPanel.tsx"]) {
+      const code = readFileSync(join(src, f), "utf8");
+      expect([f, code.includes("<ViewBar"), /<PanelBar|foldContainer|IconDetailsClose|IconPanelClose|setDetailsOpen|setTreeOpen|hidePanel|label="(Close|Minimize|Hide the side)/.exec(code)?.[0]]).toEqual([f, true, undefined]);
+    }
+  });
+  test("IDE-63 a view's menu collapses the panel it's in, and closes nothing", () => {
+    const right = [view("details"), view("claude")];
+    for (const container of ["left", "right", "bottom"] as const) {
+      const es = viewTabMenu({ container, views: right, view: view("claude"), shown: ["claude"], split: false, canSplit: true, moved: true }, A);
+      calls.length = 0;
+      select(es, "fold");
+      expect(calls).toEqual([`fold ${container}`]);
+      expect(labels(es).filter((l) => l.startsWith("Close"))).toEqual([]);
+    }
   });
 });
 

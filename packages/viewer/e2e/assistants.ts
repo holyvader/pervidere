@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
+import { fixtureLogin, signIn, trustWhenAsked } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5402);
@@ -51,18 +52,12 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: outDir ? 2 : 1 });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: outDir ? 2 : 1, httpCredentials: fixtureLogin(url) });
+await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */
@@ -151,7 +146,7 @@ try {
   await settings(false);
 
   // the picker, and a conversation handed over
-  await page.getByRole("button", { name: /^Claude \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Claude/ }).first().click();
   await send("Claude", "first, to Claude");
   await idle();
   check(sent.at(-1)!.engine === undefined && (await page.getByRole("combobox", { name: "Agent" }).isVisible()), "A3 Claude answers as before, with its agents");
@@ -257,7 +252,10 @@ try {
   await shot("codex-role-skills");
   await main.getByRole("button", { name: "Save" }).click();
   await planner.waitFor();
-  check(readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes."), "B3 ENG-4 a role gets a skill, in its own file");
+  // (its row is there before the save too)
+  const hasSkill = () => readFileSync(join(proj, ".codex/agents/planner.toml"), "utf8").includes("Skills of this role: notes.");
+  for (let i = 0; i < 50 && !hasSkill(); i++) await page.waitForTimeout(100);
+  check(hasSkill(), "B3 ENG-4 a role gets a skill, in its own file");
   await place.leave();
   await page.getByRole("combobox", { name: "Agent" }).selectOption({ label: "planner" });
   await box("Codex").fill("/");
@@ -329,7 +327,7 @@ try {
   await settings(true);
   await flip("Codex");
   await settings(false);
-  await page.getByRole("button", { name: /^Codex \(/ }).click();
+  await page.getByRole("tab", { name: /^(Show )?Codex/ }).first().click();
   await box("Codex").waitFor();
   await page.getByText("first, to Claude").first().waitFor();
   check((await box("Codex").isVisible()) && (await page.getByText("first, to Claude").first().isVisible()) && !(await page.getByRole("combobox", { name: "Assistant" }).isVisible()), "A9 only Codex on: its panel, the conversation kept, nothing to pick");

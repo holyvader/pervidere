@@ -44,9 +44,9 @@ export function useCardPlace(card: RefObject<HTMLElement | null>, { shows, page,
     const watched = new Set<Element>();
     const measure = () => {
       const s = useExplorer.getState();
-      const { on, panel } = useLite.getState();
+      const { on } = useLite.getState();
       const project = !!s.snapshot && !loading;
-      const lite = on && !panel && project && useAssistants.getState().on.length > 0;
+      const lite = on && project && useAssistants.getState().on.length > 0;
       const bottomPanel = usePanel.getState();
       const boxes = document.querySelectorAll(MESSAGE_BOX);
       const pages = page ? document.querySelectorAll(PREVIEW) : [];

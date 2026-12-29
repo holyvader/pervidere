@@ -1,4 +1,5 @@
 import { TicketPicker } from "./components/tickets/TicketPicker.tsx";
+import { TrustDialog } from "./components/WorkspaceTrust.tsx";
 import { ProjectDialogs } from "./components/projects/ProjectDialogs.tsx";
 import { seedKnown, startWelcome } from "./lib/welcome.ts";
 import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
@@ -672,6 +673,7 @@ export function App() {
       {/* the Git panel's write dialogs and the top bar's branch checkout (lib/gitWrite.ts), mounted with or without the panel */}
       <GitWriteDialogs />
       <PluginDialogs />
+      <TrustDialog />
     </ReactFlowProvider>
   );
 }

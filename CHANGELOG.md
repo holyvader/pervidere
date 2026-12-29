@@ -11,6 +11,21 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.105
+- Better: Restricted mode explains itself (#235)
+  A dialog asks when a project or a backend's code opens, and when something you do needs trust. It says why, what works without it, and lets you trust the project or stay restricted.
+- Better: A project you trusted stays trusted (#235)
+  Also after a restart, and when its flows, agents or other assistant files change. Restrict it again from Trusted in the bottom bar.
+- Fixed: Projects with linked or many assistant files can be trusted (#235)
+  Review project trust did nothing for them. The review now names the links and where they lead.
+- Fixed: The code of a backend in another repository opens again (#235)
+- Fixed: Lite works again wherever the assistant's panel is (#235)
+  It did nothing when the panel was the only view in its sidebar, was moved, or shared a split. The panel and the floating box never show together now.
+- Better: The assistant is on the right by default, with no icon in the title bar (#235)
+  Its tab, the folded sidebar's icon and the shortcut open it.
+- Better: Only panels collapse, not the views inside them (#235)
+  Left, right and bottom each have one collapse button. The Details and the chat have no collapse or x of their own, also when you move them beside Scripts.
+
 ## 0.8.104
 - New: A running flow shows in the top bar, wherever you are (#239)
   It says the step it is at, when it needs you, and how it ended. Click it for the steps, Stop and Take the changes; you can answer its questions there.

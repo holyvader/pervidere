@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5395);
@@ -51,7 +52,7 @@ for (const [f, text] of Object.entries(files)) {
 }
 const snapshots = join(app, ".explorer/snapshots");
 execFileSync("bun", ["run", "scan", app, "--out", snapshots, "--no-merge"], { cwd: repo, stdio: "ignore" });
-const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: "ignore" });
+const server: ChildProcess = spawn("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], { cwd: repo, env: { ...process.env, PERVIDERE_SNAPSHOTS: snapshots }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 const stop = () => {
   try {
     process.kill(-server.pid!, "SIGTERM");
@@ -61,20 +62,17 @@ const stop = () => {
   rmSync(app, { recursive: true, force: true });
 };
 process.on("exit", stop);
-for (let i = 0; i < 150; i++) {
-  if (await fetch(`${url}api/snapshots`).then((r) => r.ok, () => false)) break;
-  await Bun.sleep(200);
-}
+await signIn(server, app);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await (await browser.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 1500, height: 900 }, httpCredentials: fixtureLogin(url) })).newPage();
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const fail = async (why: string): Promise<never> => {
   if (outDir) await page.screenshot({ path: join(outDir, "server-debug-fail.png") }).catch(() => {});
   console.error(`FAIL: ${why}`);
   // nothing left paused (the app's process goes with the viewer's)
-  await fetch(`${url}api/debug`, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"op":"resume"}' }).catch(() => {});
+  await sessionFetch(`${url}api/debug`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "resume", root: app }) }).catch(() => {});
   process.exit(1);
 };
 const step = (s: string) => console.log(`✓ ${s}`);
@@ -82,7 +80,7 @@ const statusText = () => page.locator(".pv-dbg__status").textContent();
 /** The dev script runs (with the debugger, or not) and printed its address (no request: it would pause). */
 const listening = async (debug: boolean) => {
   for (let i = 0; i < 100; i++) {
-    const r = (await fetch(`${url}api/scripts?path=${encodeURIComponent(app)}`).then((x) => x.json())) as { runs: { script: string; status: string; url: string | null; debug?: boolean }[] };
+    const r = (await sessionFetch(`${url}api/scripts?path=${encodeURIComponent(app)}`).then((x) => x.json())) as { runs: { script: string; status: string; url: string | null; debug?: boolean }[] };
     if (r.runs.some((x) => x.script === "dev" && x.status === "running" && x.url && !!x.debug === debug)) return;
     await Bun.sleep(200);
   }

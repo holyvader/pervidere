@@ -13,6 +13,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5247);
@@ -59,18 +60,11 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/snapshots`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, root);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1500, height: 920 }, deviceScaleFactor: outDir ? 2 : 1 });
+const page: Page = await browser.newPage({ viewport: { width: 1500, height: 920 }, deviceScaleFactor: outDir ? 2 : 1, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

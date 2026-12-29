@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const viewer = join(repo, "packages/viewer");
@@ -53,8 +54,10 @@ for (const [f, text] of Object.entries(files)) {
 const snapshots = join(app, "snapshots-e2e");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: "ignore" });
+const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 const appServer = spawnGroup(join(viewer, "node_modules/.bin/vite"), ["--port", String(appPort), "--strictPort"], app);
+appServer.stdout!.resume();
+appServer.stderr!.resume();
 const server = spawnGroup("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], repo, { PERVIDERE_SNAPSHOTS: snapshots });
 process.on("exit", () => {
   for (const p of [appServer, server])
@@ -76,11 +79,11 @@ const waitFor = async (u: string) => {
   }
   throw new Error(`${u} didn't start`);
 };
-await Promise.all([waitFor(`http://localhost:${appPort}/`), waitFor(`${url}api/snapshots`)]);
+await Promise.all([waitFor(`http://localhost:${appPort}/`), signIn(server, app)]);
 
 // ── The browser: the preview's page in a process of its own, as in Chrome and Electron ───────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--site-per-process"] });
-const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
+const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, httpCredentials: fixtureLogin(url) });
 await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`pervidere.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
 let failed = 0;

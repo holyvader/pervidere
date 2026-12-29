@@ -11,6 +11,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5247);
@@ -44,18 +45,11 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 // ── Browser and helpers ───────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(`${e.message} ${e.stack ?? ""}`.trim()));
 page.on("console", async (m) => {

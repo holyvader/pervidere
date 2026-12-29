@@ -2,16 +2,17 @@
  * The Files tree's menu for every file and folder: a file the scan didn't model (package.json) has
  * the file actions; New file… / Rename… / Delete… work end to end (a scratch file in the fixture,
  * removed again); "Show all routes" only on a route's file, on the diagram.
- * Prereq: as contextMenus.ts — a next-app snapshot and a dev server on 5199.
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: bun packages/viewer/e2e/fileTree.ts
  */
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;
@@ -22,7 +23,7 @@ const fail = (msg: string) => {
 };
 const ok = (msg: string) => console.log(`✔ ${msg}`);
 
-const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
+const list = (await (await sessionFetch(`${url}api/snapshots`)).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp?.rootDir) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 const root = nextApp.rootDir;

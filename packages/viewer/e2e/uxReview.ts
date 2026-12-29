@@ -2,16 +2,16 @@
  * The app-wide UX review's fixes end to end (Bart 2026-12-21): the Terminal tab, preview tabs, the find
  * bar, ⌘P over every file, a maximized Diagram, the server gone, and each new place's right-click menu.
  * Starts shells: run it on a server of its own.
- * Prereq: a dev server on the next-app snapshots:
- *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5604
- * Run: VIEWER_URL=http://localhost:5604/ PW_CHROMIUM_PATH=… bun packages/viewer/e2e/uxReview.ts [outDir]
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
+ * Run: PW_CHROMIUM_PATH=… bun packages/viewer/e2e/uxReview.ts [outDir]
  */
 import { chromium, type Locator } from "playwright-core";
+import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5604/";
+const url = await openViewer();
 const outDir = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 page.setDefaultTimeout(6000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -19,7 +19,7 @@ let failed = 0;
 const check = (cond: boolean, m: string) => (cond ? console.log(`✔ ${m}`) : (console.error(`✖ ${m}`), failed++));
 const shot = async (name: string) => outDir && (await page.screenshot({ path: `${outDir}/${name}.png` }));
 
-const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
+const list = (await (await sessionFetch(`${url}api/snapshots`)).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp) throw new Error("no next-app snapshot");
 await page.addInitScript((file) => {

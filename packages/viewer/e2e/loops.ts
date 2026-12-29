@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium, type Locator } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5197);
@@ -47,18 +48,11 @@ process.on("exit", () => {
   }
   rmSync(tmp, { recursive: true, force: true });
 });
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 // ── The browser and helpers ──────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 // a refused request logs "Failed to load resource"; those are judged by the 4xx list below instead
@@ -76,7 +70,7 @@ await page.addInitScript(() => localStorage.setItem("pervidere.whatChanged", "fa
 const L = <T,>(read: string) => page.evaluate((r) => new Function("L", `return ${r}`)((window as any).__pvLoops), read) as Promise<T>;
 const graph = () => L<any>("L.editor.getState().drafts[L.editor.getState().current]?.graph");
 const api = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
-  const res = await fetch(`${url}api/${path}`, body === undefined ? { headers } : { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const res = await sessionFetch(`${url}api/${path}`, body === undefined ? { headers } : { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
   return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
 };
 const saveAgent = (name: string, prompt = "p", model?: string) => api("agent/library/save", { path: proj, kind: "agent", create: true, name, description: name, prompt, ...(model ? { model } : {}) });

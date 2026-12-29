@@ -22,12 +22,17 @@ export function waitFor(p: ChildProcess, re: RegExp, ms: number, root?: string):
       clearTimeout(timeout);
       p.stdout!.off("data", on).resume();
       p.stderr!.off("data", on).resume();
-      logins.set(new URL(url).origin, "Basic " + Buffer.from("pervidere:" + password).toString("base64"));
+      useLogin(url, password);
       ready(url, root).then(ok, fail);
     };
     p.stdout!.on("data", on);
     p.stderr!.on("data", on);
   });
+}
+
+/** The login of a server that already runs, from the password it printed. */
+export function useLogin(base: string, password: string) {
+  logins.set(new URL(base).origin, "Basic " + Buffer.from("pervidere:" + password).toString("base64"));
 }
 
 export async function ready(base: string, path?: string) {

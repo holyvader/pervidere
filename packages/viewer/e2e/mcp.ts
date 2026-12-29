@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5621);
@@ -70,13 +71,9 @@ const until = async (f: () => boolean) => {
   return false;
 };
 
-for (let i = 0; i < 300; i++) {
-  if (await fetch(url).then((r) => r.ok, () => false)) break;
-  if (server.exitCode !== null) throw new Error(serverLog);
-  await new Promise((r) => setTimeout(r, 200));
-}
+await signIn(server, app);
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page: Page = await browser.newPage({ viewport: { width: 1440, height: 900 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const shot = async (n: string) => outDir && (await page.screenshot({ path: join(outDir, `${n}.png`) }));

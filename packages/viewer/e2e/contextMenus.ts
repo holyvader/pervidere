@@ -1,16 +1,16 @@
 /**
  * Right-click menus everywhere (CLAUDE.md's standing rule): each place opens its own menu, never
  * nothing or the browser's, and inside a dialog the menu renders in the dialog.
- * Prereq: as smoke.ts — `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` and a dev server:
- *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: bun packages/viewer/e2e/contextMenus.ts
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
  */
 import { chromium, type Locator, type Page } from "playwright-core";
+import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 // the Details in front: the assistant is on the right by default
 await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
@@ -24,7 +24,7 @@ const fail = (msg: string) => {
 const ok = (msg: string) => console.log(`✔ ${msg}`);
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
 
-const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
+const list = (await (await sessionFetch(`${url}api/snapshots`)).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp) throw new Error("no next-app snapshot: run `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` first");
 await page.addInitScript((file) => {

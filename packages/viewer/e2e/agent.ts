@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { placeOf } from "./place.ts";
 import { chromium } from "playwright-core";
+import { fixtureLogin, sessionFetch, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5199);
@@ -53,18 +54,11 @@ const stopServer = () => {
   rmSync(tmp, { recursive: true, force: true });
 };
 process.on("exit", stopServer);
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/agent`)).ok) break;
-  } catch {
-    /* not yet */
-  }
-  await Bun.sleep(200);
-}
+await signIn(server, proj);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 /** Errors a step expects (a 409 the UI answers): each allowed once. */
@@ -139,7 +133,7 @@ async function allOptions(): Promise<Record<string, unknown>[]> {
   return [...text.matchAll(/fake-options (\{.*\})/g)].map((m) => JSON.parse(m[1]!));
 }
 const lastOptions = async () => (await allOptions()).at(-1) ?? {};
-const history = async () => (await (await fetch(`${url}api/agent/history?path=${encodeURIComponent(proj)}`)).json()) as { current?: { sessionId?: string } };
+const history = async () => (await (await sessionFetch(`${url}api/agent/history?path=${encodeURIComponent(proj)}`)).json()) as { current?: { sessionId?: string } };
 async function newConversation() {
   const b = panel().getByRole("button", { name: /^New conversation/ });
   if (await b.isEnabled()) await b.click();
@@ -172,7 +166,7 @@ const setView = (v: string) => page.evaluate((m) => (window as any).__pv.getStat
 try {
   await open();
   // ── F0: the fake agent ──────────────────────────────────────────────────────────────────────────
-  const status = (await (await fetch(`${url}api/agent`)).json()) as { claude: string; fake?: boolean };
+  const status = (await (await sessionFetch(`${url}api/agent`)).json()) as { claude: string; fake?: boolean };
   check(status.claude === "fake" && status.fake === true, "F0.1 GET /api/agent says the fake agent");
   await openPanel();
   await panel().getByText("Fake agent").waitFor({ timeout: 5000 }).catch(() => {});
@@ -260,7 +254,7 @@ try {
     await page.waitForTimeout(600);
     check((await picker.locator("option").allTextContents()).includes("my-agent"), "F3.3 a new .claude/agents file is listed on reopening the picker");
     await picker.selectOption("");
-    const bad = (await fetch(`${url}api/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, prompt: "x", agent: "--x" }) })).status;
+    const bad = (await sessionFetch(`${url}api/agent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, prompt: "x", agent: "--x" }) })).status;
     check(bad === 400, "F3.4 agent \"--x\" → 400");
   }
 
@@ -284,7 +278,7 @@ try {
     await fill("ID", "../x");
     await lib().getByRole("button", { name: "Save" }).click();
     check(await lib().getByText("Lowercase letters, digits and dashes, starting with a letter or digit.").first().isVisible(), "F4.5 ID ../x rejected in the form");
-    const api = await fetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
+    const api = await sessionFetch(`${url}api/agent/library/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj, kind: "agent", create: true, name: "../x", description: "", prompt: "" }) });
     check(api.status === 400, "F4.5 …and by the API (400)");
     await fill("ID", "doc-writer");
     await fill("Name", "doc-writer");
@@ -959,7 +953,7 @@ try {
     await page.waitForTimeout(300);
     // the server's copy is served sandboxed
     const id = await page.evaluate(() => ((window as any).__pvAgent.getState().items.find((i: any) => i.kind === "user")?.files ?? [])[0]?.id);
-    const res = await fetch(`${url}api/agent/attachment?id=${id}`);
+    const res = await sessionFetch(`${url}api/agent/attachment?id=${id}`);
     check(res.ok && (res.headers.get("content-security-policy") ?? "").includes("sandbox") && res.headers.get("content-type") === "image/png", "A1.15 the saved copy is served as an image, sandboxed");
   }
 

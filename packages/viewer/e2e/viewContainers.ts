@@ -2,16 +2,16 @@
  * View containers end to end (Bart 2026-12-21, R1 / R2 / R5 / R6): the right sidebar split with its
  * sash (remembered over a reload), moving views (menu and drag), the folded sidebar's icon rail, every
  * new place's right-click menu, and Back in the Code view showing the previous file's details again.
- * Prereq: a dev server on the next-app snapshots:
- *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5603
- * Run: VIEWER_URL=http://localhost:5603/ PW_CHROMIUM_PATH=… bun packages/viewer/e2e/viewContainers.ts [outDir]
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
+ * Run: PW_CHROMIUM_PATH=… bun packages/viewer/e2e/viewContainers.ts [outDir]
  */
 import { chromium, type Locator } from "playwright-core";
+import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5603/";
+const url = await openViewer();
 const outDir = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: 2, httpCredentials: fixtureLogin(url) });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let failed = 0;
@@ -20,7 +20,7 @@ const fail = (m: string) => (console.error(`✖ ${m}`), failed++);
 const check = (cond: boolean, m: string) => (cond ? ok(m) : fail(m));
 const shot = async (name: string) => outDir && (await page.screenshot({ path: `${outDir}/${name}.png` }));
 
-const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
+const list = (await (await sessionFetch(`${url}api/snapshots`)).json()) as { snapshots: { file: string; rootDir?: string; createdAt: string }[] };
 const nextApp = list.snapshots.filter((x) => x.rootDir?.endsWith("next-app")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 if (!nextApp) throw new Error("no next-app snapshot");
 await page.addInitScript((file) => {

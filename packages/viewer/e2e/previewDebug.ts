@@ -16,6 +16,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { fixtureLogin, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const viewer = join(repo, "packages/viewer");
@@ -58,8 +59,10 @@ for (const [f, text] of Object.entries(files)) {
 const snapshots = join(app, ".explorer/snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), app, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
-const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: "ignore" });
+const spawnGroup = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess => spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
 const appServer = spawnGroup(join(viewer, "node_modules/.bin/vite"), ["--port", String(appPort), "--strictPort"], app);
+appServer.stdout!.resume();
+appServer.stderr!.resume();
 const server = spawnGroup("bun", ["run", "dev", "--", "--port", String(port), "--strictPort"], repo, { PERVIDERE_SNAPSHOTS: snapshots, PERVIDERE_CDP: String(cdpPort) });
 const stop = () => {
   for (const p of [appServer, server])
@@ -83,14 +86,14 @@ const waitFor = async (u: string) => {
   throw new Error(`${u} didn't start`);
 };
 await waitFor(`http://localhost:${appPort}/`);
-await waitFor(`${url}api/snapshots`);
+await signIn(server, app);
 
 // ── The browser ──────────────────────────────────────────────────────────────────────────────────
 // the preview's page in a process of its own (as in Chrome and Electron; Playwright turns it off), and
 // a debugging port for the server's debugger; a Retina screen of its own, not Playwright's emulated one, which
 // loses the clicks on a page in another process
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH, args: ["--force-device-scale-factor=2", "--window-size=1500,900", "--site-per-process", `--remote-debugging-port=${cdpPort}`] });
-const ctx = await browser.newContext({ viewport: null });
+const ctx = await browser.newContext({ viewport: null, httpCredentials: fixtureLogin(url) });
 await ctx.addInitScript(([key, target]) => localStorage.setItem(key!, JSON.stringify(target)), [`pervidere.previewTarget:${app}`, `http://localhost:${appPort}`]);
 const page = await ctx.newPage();
 // the Details in front: the assistant is on the right by default

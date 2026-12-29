@@ -1,16 +1,16 @@
 /**
  * Headless smoke test of the viewer.
- * Prereq: `bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots` (it checks files holding declarations) and a running dev server:
- *   PERVIDERE_SNAPSHOTS=packages/fixtures/next-app/.explorer/snapshots bun run dev -- --port 5199
+ * Starts its own dev server on the next-app fixture; VIEWER_URL + VIEWER_PASSWORD use a running one (e2e/session.ts).
  * Run: bun packages/viewer/e2e/smoke.ts [outDir]
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
  */
 import { chromium } from "playwright-core";
+import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
 
-const url = process.env.VIEWER_URL ?? "http://localhost:5199/";
+const url = await openViewer();
 const outDir = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
-const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, httpCredentials: fixtureLogin(url) });
 // the Details in front: the assistant is on the right by default
 await page.addInitScript(() => localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false"));
 const errors: string[] = [];
@@ -23,7 +23,7 @@ const fail = (msg: string) => {
 };
 
 // A server without snapshots shows the welcome screen, never the diagram: say why up front.
-const list = (await (await fetch(new URL("api/snapshots", url))).json()) as { dir: string; snapshots: unknown[] };
+const list = (await (await sessionFetch(`${url}api/snapshots`)).json()) as { dir: string; snapshots: unknown[] };
 if (!list.snapshots.length)
   throw new Error(`the server has no snapshots in ${list.dir}: PERVIDERE_SNAPSHOTS is relative to the repo root (packages/fixtures/next-app/.explorer/snapshots), and run \`bun run scan packages/fixtures/next-app --no-merge --out packages/fixtures/next-app/.explorer/snapshots\` first`);
 

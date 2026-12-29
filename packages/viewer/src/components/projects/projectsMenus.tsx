@@ -61,6 +61,8 @@ function rowCopy(r: PanelRow): MenuEntry {
 
 /** A worktree / checkout / thread copy row. */
 export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string, request?: HostRequestRow): MenuEntry[] {
+  // its folder is going: nothing to open or close there
+  if (r.discarding) return groups([item("discarding", "Discarding…", () => {}, { disabled: true }), item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> })], [rowCopy(r)]);
   const missing = r.state === "missing";
   const open = r.state === "open" || r.state === "screen";
   const removable = r.kind === "worktree" && !missing;

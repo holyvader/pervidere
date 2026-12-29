@@ -50,6 +50,8 @@ export interface PanelRow {
   thread?: WorktreeInfo["thread"];
   state: RowState;
   activity: Activity;
+  /** Its thread is being discarded: it goes from the list once its folder is deleted. */
+  discarding?: true;
   locked?: boolean;
   app?: boolean;
   /** The text the filter matches: title, badge, branch, path, ticket. */
@@ -88,6 +90,7 @@ export interface PanelContext {
   unsaved: (dir: string) => number;
   activity: (row: { dir: string; kind: PanelRow["kind"]; thread?: WorktreeInfo["thread"] }) => Activity;
   label: (dir: string) => { name?: string; version?: string } | null | undefined;
+  discarding?: (thread: { rootDir: string; id: string }) => boolean;
 }
 
 /** A package's version as the labels show it: 0.0.0 left out (lib/projectLabels.ts). */
@@ -204,7 +207,9 @@ export function panelModel(list: WorktreeList | undefined, ctx: PanelContext): P
 
 function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: Origin; badge?: string; mainToo?: boolean; title: string; titleIsBranch?: boolean; version?: string; w?: WorktreeInfo }, ctx: PanelContext): PanelRow {
   const w = r.w;
-  const state: RowState = w?.missing ? "missing" : ctx.onScreen === r.dir ? "screen" : ctx.open.has(r.dir) ? "open" : "closed";
+  const discarding = !!w?.thread && !!ctx.discarding?.(w.thread);
+  // half deleted, git may call it missing: it isn't one to prune
+  const state: RowState = w?.missing && !discarding ? "missing" : ctx.onScreen === r.dir ? "screen" : ctx.open.has(r.dir) ? "open" : "closed";
   const row: PanelRow = {
     dir: r.dir,
     tree: r.tree,
@@ -217,7 +222,8 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
     ...(r.titleIsBranch ? { titleIsBranch: true } : {}),
     unsaved: ctx.unsaved(r.dir),
     state,
-    activity: state === "missing" ? undefined : ctx.activity({ dir: r.dir, kind: r.kind, thread: w?.thread }),
+    ...(discarding ? { discarding: true as const } : {}),
+    activity: state === "missing" || discarding ? undefined : ctx.activity({ dir: r.dir, kind: r.kind, thread: w?.thread }),
     haystack: "",
   };
   if (w) {
@@ -262,7 +268,8 @@ export function chipCounts(m: PanelModel): Record<Exclude<Chip, "all">, number> 
 export const activityOfThread = (s: ThreadState | undefined, seen = false): Activity => (s === "needs-input" ? "needs-input" : s === "working" ? "working" : s === "done" && !seen ? "done" : undefined);
 
 /** The row's activity word (the right edge), or its open state. */
-export function activityWord(r: Pick<PanelRow, "activity" | "state">): string {
+export function activityWord(r: Pick<PanelRow, "activity" | "state" | "discarding">): string {
+  if (r.discarding) return "Discarding…";
   if (r.state === "missing") return "Missing";
   if (r.activity === "needs-input") return "Needs you";
   if (r.activity === "working") return "Working";

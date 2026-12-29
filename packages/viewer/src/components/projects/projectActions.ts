@@ -5,7 +5,7 @@ import { closeProject, switchTo, useOpenProjects } from "../../lib/openProjects.
 import { issueUrl, openTicket, sideViewItem } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { type PanelGroup, type PanelRow, pruneWorktrees, refreshProjects, removeWorktree } from "../../lib/projectsPanel.ts";
-import { loadThreads, openWorkspace, useThreads } from "../../lib/threads.ts";
+import { isDiscardingDir, loadThreads, openWorkspace, useThreads } from "../../lib/threads.ts";
 import { rereadBranchRequests } from "../../lib/branchRequests.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { fetchSnapshotList } from "../../lib/api.ts";
@@ -48,6 +48,7 @@ export const refreshNow = () => void refreshProjects(useOpenProjects.getState().
 
 /** Opens a row: its kept slot at once, else read (a thread's copy as that thread's workspace). */
 export async function openRow(row: Pick<PanelRow, "dir" | "state" | "thread">) {
+  if (isDiscardingDir(row.dir)) return useExplorer.getState().notify("This thread is being discarded");
   if (row.state === "missing") return useExplorer.getState().notify("This folder is gone: prune it from the list");
   if (row.thread) {
     const { rootDir, id } = row.thread;
@@ -78,6 +79,7 @@ export function askCloseProject(root: string) {
 /** The Claude panel on that thread: its workspace first. */
 export async function showThread(row: Pick<PanelRow, "dir" | "state" | "thread">) {
   await openRow(row);
+  if (isDiscardingDir(row.dir)) return;
   const a = useAgent.getState();
   if (!a.open) a.setOpen(true);
 }

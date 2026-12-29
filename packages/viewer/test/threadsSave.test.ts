@@ -4,7 +4,9 @@ import { followRefresh, useAgent } from "../src/lib/agent.ts";
 import { runGraph } from "../src/lib/agentLoop.ts";
 import { repeatLoop } from "../src/lib/loopGraph.ts";
 import { claudeWorking } from "../src/lib/watch.ts";
-import { discardThreadsOf, selectThread, threadsOfProjects, useThreads } from "../src/lib/threads.ts";
+import { threadMenu } from "../src/components/agent/Threads.tsx";
+import { switchTo } from "../src/lib/openProjects.ts";
+import { discardThreadsOf, finishThread, isDiscarding, selectThread, threadsOfProjects, threadsWithState, useThreads } from "../src/lib/threads.ts";
 import { useExplorer } from "../src/store.ts";
 
 /*
@@ -21,6 +23,7 @@ const puts: { path: string; thread?: string; history: { current?: { items: unkno
 let historyDelay = 50;
 let runningNow: { root: string; thread: string }[] = [];
 const finishes: { path: string; id: string; action: string }[] = [];
+let finishAnswer: () => Promise<Response> = async () => new Response(JSON.stringify({ ok: true }));
 const agentBodies: { thread?: string; path: string; prompt: string }[] = [];
 let turnDelay = 300;
 const threads: ThreadRecord[] = [
@@ -45,7 +48,7 @@ globalThis.fetch = (async (url: string, init?: RequestInit) => {
   if (u === "/api/agent" && !init?.method) return new Response(JSON.stringify({ running: runningNow }));
   if (u === "/api/threads/finish") {
     finishes.push(JSON.parse(String(init?.body)));
-    return new Response(JSON.stringify({ ok: true }));
+    return finishAnswer();
   }
   if (u === "/api/agent") {
     agentBodies.push(JSON.parse(String(init?.body)));
@@ -192,5 +195,42 @@ describe("conversations are saved in every path (B1)", () => {
     expect(await discardThreadsOf(calm.threads)).toBe(true);
     // only the isolated live one goes through Discard (the server's safe path), nothing else
     expect(finishes).toEqual([{ path: "/p", id: "dddd4444", action: "discard" }]);
+  });
+
+  test("IDE-75 a discarded thread is disabled at once and the project shows Main; refused, it is a thread again and a notice says why", async () => {
+    const iso = { ...threads.find((t) => t.id === "dddd4444")!, id: "ffff6666", dir: "/t/ffff6666/tree" };
+    threads.push(iso); // the server lists it too
+    useThreads.setState((s) => ({ byProject: { ...s.byProject, "/p": { ...s.byProject["/p"]!, list: [...threads] } } }));
+    selectThread(iso.id);
+    expect(useThreads.getState().byProject["/p"]!.active).toBe(iso.id);
+    let answer!: (r: Response) => void;
+    finishAnswer = () => new Promise((ok) => (answer = ok));
+    finishes.length = 0;
+    const done = finishThread("/p", iso.id, "discard");
+    // before the server answered
+    const state = () => threadsWithState("/p").find((t) => t.rec.id === iso.id)!;
+    expect(state()).toMatchObject({ state: "idle", discarding: true });
+    expect(useThreads.getState().byProject["/p"]!.active).toBe("main");
+    expect(threadMenu("/p", iso, "idle", () => {}, true)).toMatchObject([{ label: "Discarding…", disabled: true }]);
+    selectThread(iso.id);
+    expect(useThreads.getState().byProject["/p"]!.active).toBe("main");
+    await switchTo(iso.dir);
+    expect(useExplorer.getState().snapshot?.rootDir).toBe("/p");
+    // asked twice, it is sent once
+    expect(await finishThread("/p", iso.id, "discard")).toBe(false);
+    await wait(20);
+    expect(finishes).toHaveLength(1);
+    const notices: string[] = [];
+    const notify = useExplorer.getState().notify;
+    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as typeof notify });
+    answer(new Response(JSON.stringify({ error: "An assistant is working in this thread: stop it first" }), { status: 409 }));
+    expect(await done).toBe(false);
+    useExplorer.setState({ notify });
+    expect(notices).toEqual(["The thread wasn't discarded: An assistant is working in this thread: stop it first"]);
+    expect(isDiscarding("/p", iso.id)).toBe(false);
+    expect(state().discarding).toBeUndefined();
+    selectThread(iso.id);
+    expect(useThreads.getState().byProject["/p"]!.active).toBe(iso.id);
+    selectThread("main");
   });
 });

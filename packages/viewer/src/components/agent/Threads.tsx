@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, StateDot, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, Spinner, StateDot, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
@@ -49,7 +49,8 @@ function useStripOrder(threads: ReturnType<typeof threadsWithState>, strip: Reac
 }
 
 /** The thread's menu (right-click, ⇧F10): Open workspace · Stop · Apply · Keep as branch · Discard… */
-function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, onDiscard: () => void): MenuEntry[] {
+export function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, onDiscard: () => void, discarding = false): MenuEntry[] {
+  if (discarding) return [{ type: "item", value: "discarding", label: "Discarding…", disabled: true, onSelect: () => {} }];
   const out: MenuEntry[] = [];
   if (rec.isolated && !rec.archived) out.push({ type: "item", value: "open", label: "Open workspace", icon: <IconOpen size={14} />, onSelect: () => void openWorkspace(root, rec.id) });
   if (state === "working") out.push({ type: "item", value: "stop", label: "Stop", onSelect: () => void stopAgent(root, rec.id) });
@@ -101,10 +102,10 @@ export function ThreadStrip() {
   return (
     <Flex h={textPx(28)} flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
       <div ref={strip} className="pv-tabstrip pv-threadtabs" role="tablist" aria-label={`${ai} threads`} data-ai-threads="" style={{ flex: 1 }} onKeyDown={onKey}>
-        {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen }) => {
+        {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen, discarding: going }) => {
           const lost = rec.archived === "lost";
           const selected = rec.id === key.thread;
-          const word = lost ? STATE_WORD.lost : STATE_WORD[state];
+          const word = going ? "Discarding…" : lost ? STATE_WORD.lost : STATE_WORD[state];
           const tip = [rec.title, word, rec.branch ?? "Working tree"].join(" · ");
           return (
             <Tooltip key={rec.id} content={tip}>
@@ -112,11 +113,13 @@ export function ThreadStrip() {
                 role="tab"
                 className="pv-line"
                 aria-selected={selected}
+                aria-disabled={going}
+                aria-busy={going}
                 aria-label={`${rec.title}, ${word.toLowerCase()}`}
                 tabIndex={selected ? 0 : -1}
                 data-claude={state}
                 data-thread={rec.id}
-                style={lost ? { color: "var(--chakra-colors-fg-subtle)" } : undefined}
+                style={lost && !going ? { color: "var(--chakra-colors-fg-subtle)" } : undefined}
                 onClick={() => selectThread(rec.id)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -134,7 +137,7 @@ export function ThreadStrip() {
                   setMenu({ at: { x: e.clientX, y: e.clientY }, id: rec.id });
                 }}
               >
-                <StateDot state={lost ? "lost" : state} seen={seen} />
+                {going ? <Spinner size="xs" /> : <StateDot state={lost ? "lost" : state} seen={seen} />}
                 <span>
                   {rec.title.length > 18 ? `${rec.title.slice(0, 17)}…` : rec.title}
                 </span>
@@ -146,7 +149,7 @@ export function ThreadStrip() {
       <Flex align="center" px="1" flexShrink={0}>
         <ActionIconButton label="New thread" icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => useThreads.setState({ creating: true })} />
       </Flex>
-      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menuThread ? threadMenu(key.root, menuThread.rec, menuThread.state, () => setDiscarding(menuThread.rec)) : []} title={menuThread?.rec.title} />
+      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menuThread ? threadMenu(key.root, menuThread.rec, menuThread.state, () => setDiscarding(menuThread.rec), menuThread.discarding) : []} title={menuThread?.rec.title} />
       {creating && (
         <NewThread
           draft={typeof creating === "object" ? creating : undefined}
@@ -248,8 +251,8 @@ export function FinishBar() {
   const running = useAgent((s) => s.running);
   const [busy, setBusy] = useState<string>();
   const [discarding, setDiscarding] = useState<ThreadRecord>();
-  const rec = threads.find((t) => t.rec.id === key?.thread)?.rec;
-  if (!key || !rec?.isolated || rec.archived || !changed) return null;
+  const { rec, discarding: going } = threads.find((t) => t.rec.id === key?.thread) ?? {};
+  if (!key || !rec?.isolated || rec.archived || going || !changed) return null;
   const act = async (action: "apply" | "keep") => {
     setBusy(action);
     await finishThread(key.root, rec.id, action).finally(() => setBusy(undefined));

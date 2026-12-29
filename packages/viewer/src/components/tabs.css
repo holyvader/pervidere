@@ -16,6 +16,8 @@
    tabs, and keep their own look (views/fileViewSwitch.css); an assistant's chats under Details / Claude
    wear the same (the design system's .pv-line, lineTabs.css). */
 .pv-threadtabs { gap: 4px; padding-left: 5px; }
+/* a thread being discarded: there until its folder is deleted, and no longer pressed */
+.pv-threadtabs [role="tab"][aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .pv-ttab:hover, .pv-bpanel__tab:hover, .pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
 .pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); }
 /* the cut and its band; the editor's file tabs (views.css) and the Tests workspace's (tests.css) too */

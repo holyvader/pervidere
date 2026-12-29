@@ -55,7 +55,9 @@ export async function finishOnce(ctx: ThreadsCtx, root: string, id: string, acti
   // capture: the tree as a commit (no ref moved, no hook), its parent the tree's HEAD (A26)
   let head = rec.tip ?? rec.base!;
   let result = head;
-  if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
+  // a discard only needs where the branch is: nothing of the tree is read, however much is in it
+  if (!lost && action === "discard") head = (await git(rec.tree, ["rev-parse", "HEAD"])).trim();
+  else if (!lost) ({ head, result } = await captureTree(rec.tree, rec.title));
   if (action === "apply") {
     if (lost) throw new HttpError(409, "The thread's folder is missing: nothing to apply");
     // one write at a time in the checkout: never in the middle of the Git panel's switch (code review S7)

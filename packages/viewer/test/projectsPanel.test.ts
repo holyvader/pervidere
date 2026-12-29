@@ -169,6 +169,17 @@ describe("projects panel menus", () => {
     expect(labels(es)).not.toContain("Remove worktree…");
   });
 
+  test("IDE-75 a thread being discarded is grayed out in the list: nothing opens it, half deleted it isn't missing", () => {
+    const gone = structuredClone(LIST);
+    gone.repos[0]!.worktrees.find((w) => w.thread)!.missing = true;
+    const r = panelModel(gone, ctx({ discarding: (t) => t.rootDir === "/w/web" && t.id === "t1" })).groups[0]!.rows.find((x) => x.thread)!;
+    expect({ discarding: r.discarding, activity: r.activity, word: activityWord(r) }).toEqual({ discarding: true, activity: undefined, word: "Discarding…" });
+    expect(r.state).not.toBe("missing");
+    const es = rowMenuEntries(r, actions(), "web");
+    expect(labels(es)).toEqual(["Discarding…", "Read again", "|", "Copy"]);
+    expect(es[0]).toMatchObject({ disabled: true });
+  });
+
   test("a missing worktree offers prune, no open", () => {
     const es = rowMenuEntries(g.rows.find((r) => r.state === "missing")!, actions(), "web");
     expect(labels(es)).not.toContain("Open");

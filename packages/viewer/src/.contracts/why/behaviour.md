@@ -93,3 +93,7 @@ tickets: #241
 ## IDE-74 what a flow asks is over the message box until it's answered, the chat's own flow or a run outside the chats: Approve is there, and what you write is what should change; put aside, it waits where the flow is and the box is the chat's again
 Bart (2026-12-29): when a flow asks for his input he wants to see it at the message box. Another chat's flow asks in its own chat, so a message there isn't taken for the answer. Permissions keep their own buttons, and the chat's own stay in the conversation
 tickets: #241
+
+## IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
+Bart (2026-12-29): discarding a thread takes minutes, so it should be disabled and gray at once, in Projects too. The time is git deleting the folder with the packages installed in it; the thread looked usable until that ended
+tickets: #243

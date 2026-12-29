@@ -145,3 +145,5 @@ IDE-73 the flows menu under the message box has the flows you start yourself: on
   tags: flows
 IDE-74 what a flow asks is over the message box until it's answered, the chat's own flow or a run outside the chats: Approve is there, and what you write is what should change; put aside, it waits where the flow is and the box is the chat's again
   tags: flows, assistants
+IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
+  tags: assistants, projects

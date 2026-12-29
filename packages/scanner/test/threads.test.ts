@@ -190,6 +190,12 @@ describe("threads: worktrees (F2.1)", () => {
     expect(existsSync(t3.tree!)).toBe(false);
     expect(existsSync(refHook)).toBe(false);
     rmSync(join(r, ".git/hooks/reference-transaction")); // the test's own update-refs below would run it
+    // Discard reads nothing of the tree: what was in it never goes into the repository first
+    const big = await createThread(ctx, r, "Big", true);
+    writeFileSync(join(big.tree!, "big.txt"), "only in the discarded thread\n");
+    const blob = git(big.tree!, "hash-object", "big.txt");
+    expect(await finishThread(ctx, r, big.id, "discard")).toEqual({ ok: true });
+    expect(() => execFileSync("git", ["cat-file", "-e", blob], { cwd: r, stdio: "ignore" })).toThrow();
     // Discard keeps a branch with a commit the thread didn't make, and says so
     const t4 = await createThread(ctx, r, "User commit", true);
     git(r, "update-ref", `refs/heads/${t4.branch}`, kept, t4.base!);

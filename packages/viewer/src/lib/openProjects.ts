@@ -179,6 +179,7 @@ export function acceptBackground(snap: Snapshot, name: string): boolean {
 export async function switchTo(rootDir: string) {
   const cur = useExplorer.getState().snapshot?.rootDir;
   if (rootDir === cur) return;
+  if (goingFolders.has(rootDir)) return useExplorer.getState().notify("This thread is being discarded");
   if (cur && slots.has(rootDir)) {
     leave(cur);
     enter(rootDir);
@@ -187,6 +188,9 @@ export async function switchTo(rootDir: string) {
   const { openView } = await import("./projects.ts");
   await openView(rootDir, { kind: "worktree" });
 }
+
+/** Folders being deleted with their thread (threads.ts): no longer opened from anywhere. */
+export const goingFolders: { has: (dir: string) => boolean } = { has: () => false };
 
 /** Closes a project's tab (its scripts and threads keep running on the server). */
 export async function closeProject(rootDir: string) {
@@ -199,7 +203,8 @@ export async function closeProject(rootDir: string) {
     return { order, mru: s.mru.filter((r) => r !== rootDir), unsaved };
   });
   if (useExplorer.getState().snapshot?.rootDir !== rootDir) return;
-  const to = st.mru.find((r) => r !== rootDir && order.includes(r)) ?? order[0];
+  const left = order.filter((r) => !goingFolders.has(r));
+  const to = st.mru.find((r) => left.includes(r)) ?? left[0];
   if (to) {
     // nothing of the closed one is kept: its slot isn't made
     const keepHook = leaving;

@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, isWorking, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
-import { hasUnsavedDocuments, busyRoots, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
+import { busyRoots, goingFolders, hasUnsavedDocuments, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
 
 /*
@@ -29,6 +29,8 @@ interface ThreadsState {
   byProject: Record<string, ProjectThreads>;
   /** A thread's worktree folder → its project and thread (its workspace tab: A9). */
   self: Record<string, { rootDir: string; id: string }>;
+  /** Threads being discarded (`discardKey`): the server deletes their folder, for minutes when packages are installed there. */
+  discarding: Record<string, true>;
   /** Which project's thread is on screen in `useAgent`. */
   shown?: { root: string; thread: string };
   /** The New thread dialog is open; a plugin's draft fills it (spec F6: `pervidere.threads.start`). */
@@ -43,7 +45,16 @@ export interface ThreadDraft {
 }
 /** Told how a plugin's draft ended (created or not), once. */
 export const draftDone: { fn?: (created: boolean) => void } = {};
-export const useThreads = create<ThreadsState>(() => ({ byProject: {}, self: {}, creating: false }));
+export const useThreads = create<ThreadsState>(() => ({ byProject: {}, self: {}, discarding: {}, creating: false }));
+const discardKey = (root: string, id: string) => `${root}\n${id}`;
+/** Whether the thread is being discarded: nothing opens it or starts in it any more. */
+export const isDiscarding = (root: string, id: string) => !!useThreads.getState().discarding[discardKey(root, id)];
+/** Whether the folder is a thread's own copy that is being discarded. */
+export const isDiscardingDir = (dir: string) => {
+  const st = useThreads.getState();
+  const at = st.self[dir] ?? findSelf(st, dir);
+  return !!at && isDiscarding(at.rootDir, at.id);
+};
 /**
  * Ends the New thread dialog: closed, the plugin's draft (if any) told `created`. Also when the dialog
  * can't be drawn any more (the Claude panel closed or its thread strip went), so a plugin never waits forever.
@@ -150,9 +161,14 @@ export function selectThread(thread: string) {
   if (!key) return;
   // a workspace tab shows its own thread: another one is shown in the origin project's tab
   if (useThreads.getState().self[useExplorer.getState().snapshot!.rootDir] && thread !== key.thread) return;
-  patchProject(key.root, () => ({ active: thread }));
+  if (isDiscarding(key.root, thread)) return;
+  setActive(key.root, thread);
+}
+/** The thread a project shows, on screen or not. */
+function setActive(root: string, thread: string) {
+  patchProject(root, () => ({ active: thread }));
   try {
-    localStorage.setItem(`${ACTIVE_KEY}:${key.root}`, JSON.stringify(thread));
+    localStorage.setItem(`${ACTIVE_KEY}:${root}`, JSON.stringify(thread));
   } catch {
     /* none */
   }
@@ -233,16 +249,50 @@ export async function createFlowThread(root: string, title: string, isolated: bo
   return data;
 }
 
+/**
+ * Discards a thread. Its folder can take minutes to delete, so it is marked at once (gray in the strip and
+ * in Projects, IDE-75) and left: the project shows Main, and its workspace's place is the project's. Refused,
+ * it is a thread like before, and a notice says why, as its conversation isn't on screen any more.
+ */
+async function discardThread(root: string, id: string): Promise<boolean> {
+  const k = discardKey(root, id);
+  if (useThreads.getState().discarding[k]) return false;
+  useThreads.setState((s) => ({ discarding: { ...s.discarding, [k]: true } }));
+  const unmark = () => useThreads.setState(({ discarding: { [k]: _, ...rest } }) => ({ discarding: rest }));
+  const dir = useThreads.getState().byProject[root]?.list.find((t) => t.id === id)?.dir;
+  try {
+    if (useThreads.getState().byProject[root]?.active === id) setActive(root, "main");
+    // its workspace stays open behind, with its unsaved files, until the thread is really gone
+    if (dir && useExplorer.getState().snapshot?.rootDir === dir) await (await import("./openProjects.ts")).switchTo(root);
+    const r = await finish(root, id, "discard");
+    if (!r.ok) useExplorer.getState().notify(`The thread wasn't discarded: ${r.error}`);
+    // gone: the mark stays, so no list read before that shows it as a thread once more
+    if (!r.ok || r.note) unmark();
+    if (r.ok && r.note) useExplorer.getState().notify(r.note);
+    return r.ok;
+  } catch (e) {
+    unmark();
+    useExplorer.getState().notify(`The thread wasn't discarded: ${(e as Error).message}`);
+    return false;
+  } finally {
+    const { refreshProjects, useProjectsPanel } = await import("./projectsPanel.ts");
+    if (useProjectsPanel.getState().list) void refreshProjects((await import("./openProjects.ts")).useOpenProjects.getState().order);
+  }
+}
+
 /** Apply / Keep as branch / Discard (POST /api/threads/finish): said in the thread's conversation. */
-export async function finishThread(root: string, id: string, action: "apply" | "keep" | "discard"): Promise<boolean> {
+export const finishThread = async (root: string, id: string, action: "apply" | "keep" | "discard"): Promise<boolean> => (action === "discard" ? discardThread(root, id) : (await finish(root, id, action)).ok);
+
+async function finish(root: string, id: string, action: "apply" | "keep" | "discard"): Promise<{ ok: true; note?: string } | { ok: false; error: string }> {
   const rec = useThreads.getState().byProject[root]?.list.find((t) => t.id === id);
   const res = await fetch("/api/threads/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, id, action }) });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; note?: string; error?: string; conflicts?: string[] };
   const n = convOf(root, id)?.changed.length ?? 0;
   const say = (text: string) => updateConv(root, id, (c) => ({ items: [...c.items, { kind: "note", text } as AgentItem] }));
   if (!res.ok) {
-    say(data.conflicts?.length ? `These files didn't apply: ${data.conflicts.join(", ")}. Keep as branch instead?` : (data.error ?? `Couldn't finish the thread (${res.status})`));
-    return false;
+    const error = data.conflicts?.length ? `These files didn't apply: ${data.conflicts.join(", ")}. Keep as branch instead?` : (data.error ?? `Couldn't finish the thread (${res.status})`);
+    say(error);
+    return { ok: false, error };
   }
   say(action === "apply" ? `Applied ${n} ${n === 1 ? "file" : "files"} to your working tree` : action === "keep" ? `Kept as ${rec?.branch}` : "Discarded");
   if (data.note) say(data.note);
@@ -259,7 +309,7 @@ export async function finishThread(root: string, id: string, action: "apply" | "
   if (screenKey()?.root === root && useThreads.getState().byProject[root]?.active === id) selectThread("main");
   await loadThreads(root);
   if (action === "apply" && useExplorer.getState().snapshot?.rootDir === root) void import("./projects.ts").then(({ read }) => read(root, {}, true));
-  return true;
+  return { ok: true, ...(data.note ? { note: data.note } : {}) };
 }
 
 /** What removing projects means for their threads (Manage projects → Remove: S9): the live ones, and whether any works. */
@@ -292,7 +342,7 @@ export async function discardThreadsOf(threads: ThreadRecord[]): Promise<boolean
 /** Opens a thread's worktree as a project tab of its own (F2.5): its scripts and preview run there. */
 export async function openWorkspace(root: string, id: string) {
   const rec = useThreads.getState().byProject[root]?.list.find((t) => t.id === id);
-  if (!rec?.dir) return;
+  if (!rec?.dir || isDiscarding(root, id)) return;
   useThreads.setState((s) => ({ self: { ...s.self, [rec.dir!]: { rootDir: root, id } } }));
   const [{ read }, { isScanning }] = await Promise.all([import("./projects.ts"), import("./scanJob.ts")]);
   // a background read under way first (a second one at once is refused while the first winds down)
@@ -334,10 +384,12 @@ if (typeof window !== "undefined") for (const ev of ["pagehide", "beforeunload"]
 // ── Derived: every thread's state, the tabs' dots, busy roots, leaving with turns running ─────────
 
 /** Each thread of a project with its state (the strip and the summary). A flow's run is among them only while the panel shows it, or with `flows`. */
-export function threadsWithState(root: string, flows = false): { rec: ThreadRecord; state: ThreadState; seen: boolean }[] {
+export function threadsWithState(root: string, flows = false): { rec: ThreadRecord; state: ThreadState; seen: boolean; discarding?: true }[] {
   const p = useThreads.getState().byProject[root];
   const list = (p?.list.length ? p.list : [{ id: "main", rootDir: root, title: "Main", createdAt: "", isolated: false } as ThreadRecord]).filter((t) => (!t.archived || t.archived === "lost" || t.id === p?.active) && (flows || !t.flow || t.id === p?.active));
   return list.map((rec) => {
+    // it asks for nothing and does nothing any more
+    if (isDiscarding(root, rec.id)) return { rec, state: "idle", seen: true, discarding: true };
     const c = convOf(root, rec.id);
     const state = c ? threadState(c, isWorking(c)) : "idle";
     return { rec, state, seen: state === "done" && !p?.unseen[rec.id] };
@@ -350,6 +402,8 @@ export function anyRunning(): boolean {
   return Object.values(useThreads.getState().byProject).some((p) => Object.values(p.conv).some((c) => c.running));
 }
 busyRoots.get = () => new Set(Object.entries(useThreads.getState().byProject).filter(([root]) => threadsWithState(root, true).some((t) => t.state === "working" || convOf(root, t.rec.id)?.running)).map(([r]) => r));
+
+goingFolders.has = isDiscardingDir;
 
 /** Since when each thread (`root|id`) has needed the user: the summary's click picks the longest waiting (D11). */
 const needsSince = new Map<string, number>();

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.109
+- Better: A thread you discard is grayed out at once (#243)
+  Its tab and its copy in Projects say Discarding… and can't be opened while the folder is deleted; the project shows Main meanwhile.
+- Fixed: Discarding a big thread no longer stops after two minutes with its folder half deleted (#243)
+  It also starts deleting right away, without reading the thread's changes first.
+
 ## 0.8.108
 - Fixed: Checking for updates no longer runs into GitHub's hourly limit
   The app reads a small file published with each release instead of asking GitHub's API, which counts everyone on your network together.

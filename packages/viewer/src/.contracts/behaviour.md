@@ -149,3 +149,9 @@ IDE-75 a thread you discard is grayed out at once, its tab and its copy in Proje
   tags: assistants, projects
 IDE-76 a script that asks something is answered where it runs: its screen opens in the Scripts tab, what you type goes to it, and one that waits says so in the list and the status bar
   tags: scripts
+IDE-77 a Markdown or SVG file has one switch, Read (Picture), Split and Code, in the place other files have Code, Render tree and Call tree; it opens the way the last one was left, to read at first, and its diff is always shown in the code
+  tags: files
+IDE-78 what a Markdown file says between --- lines at its top is a table on its page, never a heading; between lines that aren't keys and values it stays Markdown
+  tags: files
+IDE-79 in Split a Markdown file's page and source scroll together, led by the one you use; a jump to a line goes to its place on the page too
+  tags: files

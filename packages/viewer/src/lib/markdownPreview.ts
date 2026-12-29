@@ -3,21 +3,21 @@ import { create } from "zustand";
 import { markdownComments, withoutComments } from "./markdownComments.ts";
 
 /**
- * Markdown and SVG files in the Code view: the source, the rendered preview, or both side by side
- * (IntelliJ's and VS Code's Markdown editor), picked per file. The preview is the text as typed.
+ * Markdown and SVG files: Read (an SVG's Picture), Split, Code, the one switch on their path row
+ * (DocViewSwitch.tsx; Bart, 2026-12-29), picked per file. The page is the text as typed.
  */
 export type MarkdownMode = "code" | "split" | "preview";
 
 export const useMarkdownMode = create<{ byFile: Record<string, MarkdownMode> }>(() => ({ byFile: {} }));
 
-/** The last pick, for the next Markdown file opened. */
+/** The last pick, for the next Markdown file opened; before any pick, the page to read. */
 const LAST_KEY = "pervidere.markdownMode";
 const lastMode = (): MarkdownMode => {
   try {
     const v = localStorage.getItem(LAST_KEY);
-    return v === "code" || v === "preview" || v === "split" ? v : "split";
+    return v === "code" || v === "preview" || v === "split" ? v : "preview";
   } catch {
-    return "split";
+    return "preview";
   }
 };
 
@@ -48,9 +48,40 @@ export const slug = (text: string) =>
  */
 const md = new MarkdownIt({ html: false, linkify: true }).use(markdownComments);
 md.renderer.rules.heading_open = (tokens, i, opts, _env, self) => {
-  const inline = tokens[i + 1];
-  if (inline?.type === "inline") tokens[i]!.attrSet("id", slug(withoutComments(inline.content)));
+  const id = tokens[i]!.meta?.id as string | undefined;
+  if (id !== undefined) tokens[i]!.attrSet("id", id);
   return self.renderToken(tokens, i, opts);
+};
+// the anchors, a title met again numbered as GitHub does (`setup`, `setup-1`)
+md.core.ruler.push("heading_ids", (state) => {
+  const seen = new Map<string, number>();
+  state.tokens.forEach((t, i) => {
+    const inline = state.tokens[i + 1];
+    if (t.type !== "heading_open" || inline?.type !== "inline") return;
+    const id = slug(withoutComments(inline.content));
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    t.meta = { id: n ? `${id}-${n}` : id };
+  });
+});
+
+/** A code block's text as HTML in the editor's colours (lib/fenceColours.ts, loaded on demand); undefined: plain. */
+export type PaintCode = (code: string, lang: string) => string | undefined;
+interface Env extends Record<PropertyKey, unknown> {
+  from?: MarkdownSource;
+  paint?: PaintCode;
+}
+
+const escapeHtml = md.utils.escapeHtml;
+// a code block of a page: its language and Copy over it, the code in the editor's colours
+const plainFence = md.renderer.rules.fence!;
+md.renderer.rules.fence = (tokens, i, opts, env, self) => {
+  const { from, paint } = (env ?? {}) as Env;
+  if (!from) return plainFence(tokens, i, opts, env, self);
+  const t = tokens[i]!;
+  const lang = md.utils.unescapeAll(t.info).trim().split(/\s+/)[0] ?? "";
+  const line = t.attrGet("data-line");
+  return `<div class="pv-mdprev__code"${line ? ` data-line="${line}"` : ""}><div class="pv-mdprev__code-bar"><span>${escapeHtml(lang || "text")}</span><button type="button" data-copy-code="">Copy</button></div><pre><code>${paint?.(t.content, lang) ?? escapeHtml(t.content)}</code></pre></div>\n`;
 };
 
 /** Where the file is, for its relative images: the project root, the file, the version (a commit sha, or "worktree"). */
@@ -82,8 +113,39 @@ md.renderer.rules.image = (tokens, i, opts, env, self) => {
   return self.renderToken(tokens, i, opts);
 };
 
-/** The file's text as HTML; `from`: where it is, so its relative images load. */
-export const renderMarkdown = (text: string, from?: MarkdownSource) => md.render(text, { from });
+export interface Heading {
+  id: string;
+  text: string;
+  level: number;
+}
+
+/**
+ * The file's text as HTML; `from`: where it is, so its relative images load, its blocks say the line they
+ * start on (`data-line`, from 1) and its code blocks have their bar.
+ */
+export const renderMarkdown = (text: string, from?: MarkdownSource) => renderPage(text, from).html;
+
+/** The same, with the page's headings; `paint` colours its code. */
+export function renderPage(text: string, from?: MarkdownSource, paint?: PaintCode): { html: string; headings: Heading[] } {
+  const env: Env = { from, paint };
+  const tokens = md.parse(text, env);
+  const headings: Heading[] = [];
+  tokens.forEach((t, i) => {
+    if (from && t.map && t.nesting >= 0 && t.type !== "inline") t.attrSet("data-line", String(t.map[0] + 1));
+    if (t.type === "heading_open") headings.push({ id: String(t.meta?.id ?? ""), text: md.renderer.renderInlineAsText(tokens[i + 1]?.children ?? [], md.options, env).trim(), level: Number(t.tag.slice(1)) });
+  });
+  return { html: md.renderer.render(tokens, md.options, env), headings };
+}
+
+/** The headings "On this page" lists: two levels, the title (a first heading alone on its level) left out; none when there are fewer than two. */
+export function outlineOf(headings: Heading[]): Heading[] {
+  const top = Math.min(...headings.map((h) => h.level));
+  const title = headings[0]?.level === top && headings.filter((h) => h.level === top).length === 1;
+  const rest = (title ? headings.slice(1) : headings).filter((h) => h.id && h.text);
+  const first = Math.min(...rest.map((h) => h.level));
+  const out = rest.filter((h) => h.level <= first + 1).map((h) => ({ ...h, level: h.level - first }));
+  return out.length > 1 ? out : [];
+}
 
 /**
  * Where a link in a Markdown file goes: a heading in it (`#x`), a page outside (http, mailto), or

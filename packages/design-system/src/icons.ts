@@ -53,6 +53,7 @@ export {
   X as IconClose,
   EyeOff as IconHide,
   Eye as IconPreview,
+  BookOpen as IconRead, // a Markdown file's page
   Eye as IconWatch,
   X as IconRemove,
   PackageOpen as IconUnwrap,

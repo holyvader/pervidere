@@ -24,3 +24,39 @@
 .pv-mdprev__body th { font-weight: 600; background: var(--chakra-colors-bg-muted); }
 .pv-mdprev__body hr { height: 1px; margin: 1.5em 0; border: 0; background: var(--chakra-colors-border); }
 .pv-mdprev__body img { max-width: 100%; }
+
+/* A Markdown file's page (MarkdownPreview.tsx): one column in the middle, its headings at the right where there's room */
+.pv-mdprev { container-type: inline-size; }
+.pv-mdprev:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-mdprev__page { display: flex; justify-content: center; gap: 48px; padding: 28px 32px 64px; }
+.pv-mdprev__text { flex: 0 1 680px; min-width: 0; }
+.pv-mdprev__text > .pv-mdprev__body { max-width: none; padding: 0; font-size: calc(15px * var(--pv-text-scale, 1)); line-height: 1.65; }
+.pv-mdprev__text > .pv-mdprev__body :is(h1, h2) { padding-bottom: 0; border-bottom: 0; }
+.pv-mdprev__text > .pv-mdprev__body h2 { font-size: 1.35em; }
+.pv-mdprev__text > .pv-mdprev__body h3 { font-size: 1.12em; }
+.pv-mdprev__text > .pv-mdprev__body li + li { margin-top: 0.4em; }
+.pv-mdprev__text > .pv-mdprev__body :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 20px; }
+/* what the file's `---` block says */
+.pv-mdprev__front { display: grid; grid-template-columns: fit-content(140px) minmax(0, 1fr); gap: 6px 20px; margin: 0 0 24px; padding: 12px 14px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; font-size: calc(13px * var(--pv-text-scale, 1)); line-height: 1.5; }
+.pv-mdprev__front > div { display: contents; }
+.pv-mdprev__front dt { color: var(--chakra-colors-fg-subtle); overflow-wrap: anywhere; }
+.pv-mdprev__front dd { margin: 0; color: var(--chakra-colors-fg-muted); white-space: pre-line; overflow-wrap: anywhere; }
+/* a code block: its language and Copy, the code in the editor's colours on its ground */
+.pv-mdprev__code { margin: 0 0 1em; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-syntax-bg); overflow: hidden; }
+.pv-mdprev__code-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.5; color: var(--chakra-colors-fg-subtle); }
+.pv-mdprev__code-bar button { all: unset; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; }
+.pv-mdprev__code-bar button:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-mdprev__code-bar button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-mdprev__body .pv-mdprev__code pre { margin: 0; padding: 10px 12px; border-radius: 0; background: none; line-height: 1.6; }
+.pv-mdprev__outline { display: none; position: sticky; top: 28px; align-self: flex-start; flex: 0 0 170px; max-height: calc(100vh - 200px); overflow: auto; font-size: calc(13px * var(--pv-text-scale, 1)); line-height: 1.4; }
+.pv-mdprev__outline > div { padding-bottom: 8px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.pv-mdprev__outline > a { display: block; padding: 5px 12px; border-left: 2px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+.pv-mdprev__outline > a[data-level="1"] { padding-left: 24px; }
+.pv-mdprev__outline > a:hover { color: var(--chakra-colors-fg); }
+.pv-mdprev__outline > a[aria-current] { border-left-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-fg); font-weight: 600; }
+.pv-mdprev__outline > a:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+@container (min-width: 820px) { .pv-mdprev__outline { display: block; } }
+@container (max-width: 620px) {
+  .pv-mdprev__page { padding: 20px 24px 48px; }
+  .pv-mdprev__text > .pv-mdprev__body { font-size: calc(14px * var(--pv-text-scale, 1)); }
+}

@@ -184,8 +184,7 @@
 .pv-codev__diff-toggle:focus-visible { outline: 1.5px solid var(--sel); }
 .pv-codev__diff-count { font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); padding: 0 4px; font-variant-numeric: tabular-nums; }
 .pv-codev__tab-diff { color: var(--chakra-colors-diff-added-fg); font-weight: 400; font-size: calc(10.5px * var(--pv-text-scale, 1)); }
-/* a Markdown file: the view switch at the path bar's end; the source, the preview, or both */
-.pv-codev__mdmode { margin-left: auto; align-self: center; }
+/* a Markdown or SVG file: the source, its page or picture, or both */
 .pv-codev__scroll[data-md="preview"] > .pv-codev__code { display: none; }
 .pv-codev__scroll > .pv-mdprev { flex: 1; min-width: 0; }
 .pv-codev__scroll[data-md="split"] > .pv-mdprev { border-left: 1px solid var(--chakra-colors-border); }

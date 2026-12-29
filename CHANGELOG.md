@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.111
+- New: Markdown files open as a page to read (#245)
+  One switch, Read, Split and Code, replaces the two that stood side by side. SVG files have Picture, Split and Code.
+  The page has its headings at the right, code in the editor's colours with Copy, and what a file says between --- lines at its top as a table.
+- Better: In Split, a Markdown file's page and source scroll together (#245)
+
 ## 0.8.110
 - New: Answer scripts that ask you something (#244)
   A script that uses inquirer or another prompt opens its own screen in the Scripts tab: type, pick with the arrows, press Enter.

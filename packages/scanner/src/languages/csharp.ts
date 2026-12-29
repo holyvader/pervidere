@@ -118,7 +118,9 @@ export function readCSharp(root: Node, path: string): FileModel {
     }
     // (`app.MapGroup("/api").MapUsers()`: a function of the project that declares endpoints, under that address)
     if (name && on && /^Map[A-Z]/.test(name.text) && name.text !== "MapGroup" && !text.some(Boolean)) file.mounts.push({ name: name.text, prefix: prefixOf(on), ...(inFn ? { in: inFn } : {}) });
-    if (name) into.calls.push({ ...(recv ? { recv } : {}), name: name.text, line: lineOf(name), col: colOf(name), args: text, types: kids(kid(named, "type_argument_list")).map((t) => typeRef(t.text).name) });
+    // (what is handed over first: MediatR finds the class that handles a message by the message's type)
+    const first = args[0]?.type === "object_creation_expression" ? field(args[0], "type")?.text.replace(/\s+|<.*$/g, "") : args[0]?.type === "identifier" ? `=${args[0].text}` : undefined;
+    if (name) into.calls.push({ ...(recv ? { recv } : {}), name: name.text, line: lineOf(name), col: colOf(name), args: text, types: kids(kid(named, "type_argument_list")).map((t) => typeRef(t.text).name), ...(first ? { made: first } : {}) });
     for (const c of kids(n)) scan(c, into, inFn);
   };
 
@@ -131,13 +133,13 @@ export function readCSharp(root: Node, path: string): FileModel {
   };
 
   const DECLS = new Set(["class_declaration", "interface_declaration", "record_declaration", "struct_declaration"]);
-  const cls = (n: Node) => {
+  const cls = (n: Node, outer?: string) => {
     const name = field(n, "name")!;
-    const c: Cls = { name: name.text, kind: n.type === "interface_declaration" ? "interface" : "class", line: lineOf(name), col: colOf(name), endLine: endOf(n), notes: notesOf(n), supers: kids(kid(n, "base_list")).map((b) => typeRef((b.type === "primary_constructor_base_type" ? kids(b)[0] : b)?.text)), fields: [], fns: [] };
+    const c: Cls = { ...(outer ? { outer } : {}), name: name.text, kind: n.type === "interface_declaration" ? "interface" : "class", line: lineOf(name), col: colOf(name), endLine: endOf(n), notes: notesOf(n), supers: kids(kid(n, "base_list")).map((b) => typeRef((b.type === "primary_constructor_base_type" ? kids(b)[0] : b)?.text)), fields: [], fns: [] };
     // (`class UsersController(IUserService users)`: what it's given is its to call)
     for (const p of paramsOf(kid(n, "parameter_list"))) c.fields.push({ ...p, notes: [], line: c.line });
     for (const m of kids(field(n, "body") ?? kid(n, "declaration_list"))) {
-      if (DECLS.has(m.type)) cls(m);
+      if (DECLS.has(m.type)) cls(m, c.name);
       else if (m.type === "method_declaration") c.fns.push(fnOf(m, field(m, "name")!.text, c.name));
       else if (m.type === "constructor_declaration") c.fns.push(fnOf(m, "constructor", c.name));
       else if (m.type === "property_declaration") c.fields.push({ name: field(m, "name")!.text, type: typeRef(field(m, "type")?.text), notes: notesOf(m), line: lineOf(m) });

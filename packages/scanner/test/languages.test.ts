@@ -8,7 +8,7 @@ import { backendsRequest } from "../src/backends.ts";
 import { LANG_OF, grammarsDir } from "../src/languages/grammars.ts";
 import { withLanguages } from "../src/languages/index.ts";
 import { scan } from "../src/scan.ts";
-import { CSHARP_FILES, KOTLIN_FILES, SPRING_FILES } from "./languageFixtures.ts";
+import { CSHARP_FILES, KOTLIN_FILES, MEDIATR_FILES, SPRING_FILES } from "./languageFixtures.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "pv-languages-"));
 const snaps: Record<string, Snapshot> = {};
@@ -21,7 +21,7 @@ const put = (name: string, files: Record<string, string>) => {
   return dir;
 };
 beforeAll(async () => {
-  for (const [name, files] of Object.entries({ spring: SPRING_FILES, kotlin: KOTLIN_FILES, csharp: CSHARP_FILES })) {
+  for (const [name, files] of Object.entries({ spring: SPRING_FILES, kotlin: KOTLIN_FILES, csharp: CSHARP_FILES, mediatr: MEDIATR_FILES })) {
     const dir = put(name, files);
     snaps[name] = await withLanguages(await scan(dir, { cache: false, types: false, mergeSingleExport: false }), dir);
   }
@@ -161,6 +161,23 @@ describe("C#", () => {
   });
   test("LANG-4 a test project's controller isn't the backend's", () => {
     expect(endpoints("csharp").join()).not.toContain("fake");
+  });
+});
+
+describe("C# with MediatR and one repository for every table", () => {
+  test("LANG-6 a message sent through MediatR reaches the class that handles its type, its own feature's where names repeat", () => {
+    expect(endpoints("mediatr")).toEqual(["DELETE /orders/:id → OrdersController.Delete (aspnet, OrdersController.cs:15)", "GET /orders/:id → OrdersController.Get (aspnet, OrdersController.cs:9)", "POST /orders → OrdersController.Create (aspnet, OrdersController.cs:12)"]);
+    const sent = snaps.mediatr!.edges.filter((e) => e.kind === "invokes").flatMap((e) => e.calls!.map((c) => `${c.in} → ${e.to.replace("Shop/Features/", "")}.${c.member}`));
+    // (a message made in place, and one the method was handed)
+    expect(sent.sort()).toEqual(["Create → Orders/Create.cs#Handler.Handle", "Delete → Orders/Delete.cs#Handler.Handle", "Get → Orders/Details.cs#QueryHandler.Handle"]);
+    // a class written in another says so by its name
+    expect(snaps.mediatr!.nodes["Shop/Features/Orders/Details.cs#QueryHandler"]!.name).toBe("Details.QueryHandler");
+    expect(Object.keys(snaps.mediatr!.nodes).some((id) => id.includes("Baskets/"))).toBe(false);
+  });
+  test("LANG-7 a repository written with an entity's type is that entity's table; with another type nothing is told", () => {
+    expect(db("mediatr")).toEqual(["Handler:11 ef Orders.Remove model:Order", "Handler:11 ef Orders.Find model:Order", "Handler:15 ef Baskets.FirstOrDefault model:Basket", "Handler:16 ef Orders.Add model:Order", "QueryHandler:11 ef Orders.GetById model:Order"].sort());
+    expect(db("mediatr").join()).not.toContain("Clear");
+    expect(tables("mediatr")).toEqual(["Basket (ef): Id", "Order (ef): Id, Customer"]);
   });
 });
 

@@ -8,3 +8,9 @@ Tree-sitter gives the syntax, not the types. A field's, a parameter's or a varia
 
 ## LANG-5 the desktop app ships the grammars, and a backend is still read without them: its Java, Kotlin and C# code is left out
 A compiled server has no folder of its own, so the grammars are a folder of the app's resources, named to the server in PERVIDERE_GRAMMARS_DIR (as tsgo is). A build without them must still open a TypeScript backend
+
+## LANG-6 a message sent through MediatR reaches the class that handles its type
+Bart (2026-12-29) asked for it once he heard the call tree stopped at `mediator.Send(…)`: in many C# backends every endpoint is that one line. The handler is told by the message's written type (`IRequestHandler<Command, …>`), the same in the code as at run time, so nothing is guessed; where the same names repeat in several features, the caller's namespace tells which
+
+## LANG-7 a repository written with an entity's type (IRepository<Order>) makes that entity's database calls
+One repository class for every table is common in C#, and its methods are often a library's. The type it's written with says the table, but only when that type is an entity the code declares (a set of a context, an @Entity): any other type tells nothing

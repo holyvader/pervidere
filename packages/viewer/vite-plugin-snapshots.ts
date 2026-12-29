@@ -117,6 +117,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   GET /api/ports?port=… → {listeners: [{pid, command}]}; POST /api/ports/free {port, pids} → {killed} (scanner/src/ports.ts)
  *   POST /api/preview {target, path} → {url}: a proxy for the dev server at target (scanner/src/preview)
  *   GET /api/scripts?path=…   → the folder's package.json scripts, its package manager, its runs
+ *   GET /api/scripts/running   → what runs now, in every folder
  *   POST /api/scripts/run {path, script} / stop {id} / dismiss {id} (a finished run forgotten); GET /api/scripts/log?id=…&from=… → output (NDJSON)
  *   GET /api/contracts?path= → ContractsInfo; POST /api/contracts/known {path, file, id} → ContractsInfo; POST /api/contracts/tags {path, file, tags, id?, line?} → ContractsInfo; POST /api/contracts/create {path, dir} → {file}; POST /api/contracts/check {path, texts?} → ContractsCheck; POST /api/contracts/restore {path, file, text, now} → {}
  *   GET /api/tests?path=[&refresh=1] → TestsInfo; GET /api/tests/state?path= → TestsState; POST /api/tests/run {path, scope, mode}
@@ -617,6 +618,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           const info = listScripts(resolve(q));
           return json(res, "error" in info ? 404 : 200, { ...info, runs: "error" in info ? [] : listRuns(info.dir) });
         }
+        if (url.pathname === "/running") return json(res, 200, { runs: listRuns().filter((r) => r.status === "running") });
         if (url.pathname === "/run" || url.pathname === "/stop" || url.pathname === "/dismiss") {
           if (req.method !== "POST") return json(res, 405, { error: "POST only" });
           if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });

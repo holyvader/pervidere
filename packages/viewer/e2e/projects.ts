@@ -33,6 +33,10 @@ const world = join(tmp, "host.json");
 const gitIn = (cwd: string) => (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 cpSync(join(repo, "packages/fixtures/next-app"), web, { recursive: true, filter: (src) => !src.includes(".explorer") });
 cpSync(join(repo, "packages/fixtures/react-app"), notes, { recursive: true, filter: (src) => !src.includes(".explorer") });
+{
+  const pkg = JSON.parse(readFileSync(join(notes, "package.json"), "utf8"));
+  writeFileSync(join(notes, "package.json"), JSON.stringify({ ...pkg, scripts: { ...pkg.scripts, "serve-it": `node -e "console.log('listening on http://localhost:4599'); setInterval(() => {}, 1000)"` } }, null, 2) + "\n");
+}
 writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n");
 {
   const pkg = JSON.parse(readFileSync(join(web, "package.json"), "utf8"));
@@ -255,6 +259,30 @@ try {
   await until(async () => (await row(made).getAttribute("data-state")) === "screen", 15000);
   check((await row(made).getAttribute("data-state")) === "screen" && (await panel.isVisible()), "…the panel stays on screen with the new row selected");
   check((await row(web).getAttribute("data-state")) === "open", "…and the main checkout is still open");
+
+  // ── what runs (IDE-84) ───────────────────────────────────────────────────────────────────────
+  check(!/^Open$/m.test(await panel.locator(".pv-proj__list").innerText()), "IDE-84 an open row has no word");
+  check((await panel.locator("[data-running-now]").count()) === 0, "nothing runs: no Running now");
+  const started = await page.evaluate((path) => fetch("/api/scripts/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, script: "serve-it" }) }).then((r) => r.status), notes);
+  const now = panel.locator(`[data-run-dir="${notes}"]`);
+  check(await until(async () => (await now.innerText()).includes("serve-it :4599"), 9000), `IDE-84 a closed project's script is in Running now with its port (${started}, ${await now.innerText().catch(() => "none")})`);
+  check((await row(notes).locator(".pv-proj__run").innerText()) === "serve-it :4599" && (await row(notes).getAttribute("data-state")) === "closed", "IDE-84 …and its row has the same label");
+  await shot("running");
+  const nw = await menuText(now);
+  check(nw.includes("Show the output of serve-it") && nw.includes("Open serve-it :4599 in the browser") && nw.includes("Stop serve-it") && nw.includes("Ask Claude about this project"), `its menu (${nw})`);
+  await panel.getByRole("radio", { name: /^Running/ }).click();
+  check((await row(notes).count()) === 1 && (await row(web).count()) === 0, "the Running filter keeps only its row");
+  await panel.getByRole("radio", { name: "All" }).click();
+  await now.getByRole("button", { name: /Show the output/ }).click();
+  check(await until(async () => (await root()) === notes && (await page.getByText(/^listening on http/).last().isVisible()), 20000), `a click opens the project on its output (${await root()})`);
+  await shot("running-output");
+  await now.getByRole("button", { name: /^Stop serve-it/ }).click();
+  check(await until(async () => (await panel.locator("[data-running-now]").count()) === 0, 9000), "IDE-84 Stop ends it where it runs");
+  await row(made).click();
+  await until(async () => (await root()) === made, 10000);
+  await row(notes).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Close", exact: true }).click();
+  check(await until(async () => (await row(notes).getAttribute("data-state")) === "closed", 5000), "…and its project closes again");
 
   // ── Remove worktree ──────────────────────────────────────────────────────────────────────────
   await row(web).click();

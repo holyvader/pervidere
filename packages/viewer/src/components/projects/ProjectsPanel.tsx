@@ -1,16 +1,17 @@
 import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconWorktree } from "@pervidere/design-system/icons";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlay, IconPlus, IconRescan, IconStop, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
-import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { forget, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { runName, type RunningScript, runsLabel, stopRuns, useRunning } from "../../lib/runningScripts.ts";
 import { ProjectTip } from "./ProjectTip.tsx";
 import { RequestNumber } from "./RequestNumber.tsx";
 import "./projects.css";
@@ -18,7 +19,8 @@ import "./projects.css";
 /*
  * The Projects panel (activity bar: Projects; design canvas boards 1, 2, 4, 6): every folder the app
  * knows, by repository, each worktree a two-line row — ticket key + title, then branch ·
- * ahead/behind · changed · unsaved; the activity word on the right. The list keeps to what tells rows
+ * ahead/behind · changed · unsaved; what runs there (a solid label) and the assistant's word on the right.
+ * What runs is over the list too (RunningNow), always in sight. The list keeps to what tells rows
  * apart: the kind (its icon says it too), the repository and the folder are in the tooltips. Click /
  * Enter opens, every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
  */
@@ -113,19 +115,22 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           {(
             [
               ["all", "All", undefined],
+              ["running", "Running", counts.running],
               ["open", "Open", counts.open],
               ["needs", "Needs you", counts.needs],
               ["tickets", "From tickets", counts.tickets],
             ] as const
           ).map(([c, label, n]) => (
-            <button key={c} type="button" role="radio" aria-checked={chip === c} className="pv-proj__chip" onClick={() => useProjectsPanel.setState({ chip: c })}>
+            <button key={c} type="button" role="radio" aria-checked={chip === c} className="pv-proj__chip" data-chip={c} data-on={c === "running" && n ? "" : undefined} onClick={() => useProjectsPanel.setState({ chip: c })}>
               {label}
               {n ? <span className="pv-proj__count">{n}</span> : null}
             </button>
           ))}
         </div>
       </Box>
-      <div className="pv-proj__list" ref={listRef} role="tree" aria-label="Projects and worktrees" onKeyDown={onKeyDown}>
+      <div className="pv-proj__main" ref={listRef} onKeyDown={onKeyDown}>
+      {chip === "all" && <RunningNow rows={runningRows(shown)} />}
+      <div className="pv-proj__list" role="tree" aria-label="Projects and worktrees">
         {error && !list && <div className="pv-proj__note">Couldn't read the projects: {error}</div>}
         {empty && (
           <div className="pv-proj__note">
@@ -193,17 +198,20 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           </div>
         )}
       </div>
+      </div>
     </Box>
   );
 }
 
 function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
+  // folded, its rows can't say it
+  const running = collapsed ? g.rows.filter((r) => r.runs).length : 0;
   return (
     <ProjectTip tip={groupTip(g)}>
       <div
         className="pv-proj__repo"
         role="treeitem"
-        aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.hint ? `, ${g.hint}` : ""}${g.remote ? `, ${g.remote}` : ""}`}
+        aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.hint ? `, ${g.hint}` : ""}${g.remote ? `, ${g.remote}` : ""}${running ? `, ${running} running` : ""}`}
         data-group={g.path}
         data-label={`${g.title}${g.version ? ` ${g.version}` : ""}`}
         aria-expanded={!collapsed}
@@ -224,7 +232,7 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
           <div className="pv-proj__l1">
             <span className="pv-proj__name pv-proj__trunc">{g.title}</span>
             {g.version && <span className="pv-proj__muted">{g.version}</span>}
-            <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>
+            {running > 0 ? <span className="pv-proj__right"><RunLabel text={`${running} running`} /></span> : <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>}
           </div>
           {g.hint && (
             <div className="pv-proj__l2">
@@ -237,6 +245,60 @@ function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boole
   );
 }
 
+
+/** A's solid label (Bart's pick, 2026-12-29): what runs, on the rows, on a folded repository and in Running now. */
+function RunLabel({ text }: { text: string }) {
+  return (
+    <span className="pv-proj__run">
+      <IconPlay size={9} fill="currentColor" aria-hidden />
+      <span className="pv-proj__trunc">{text}</span>
+    </span>
+  );
+}
+
+/** Everything that runs, over the list and always in sight: a click shows its output, Stop ends it where it runs. */
+function RunningNow({ rows }: { rows: { group?: PanelGroup; row: PanelRow }[] }) {
+  const stopping = useRunning((s) => s.stopping);
+  if (!rows.length) return null;
+  return (
+    <section className="pv-proj__now" aria-label="Running now" data-running-now="">
+      <div className="pv-proj__now-head">
+        <IconPlay size={11} fill="currentColor" aria-hidden />
+        Running now
+        <span className="pv-proj__right">{rows.length}</span>
+      </div>
+      <div className="pv-proj__now-list">
+        {rows.map(({ group, row }) => {
+          const runs = row.runs!;
+          const actions = rowActions(group, row);
+          const where = group ? (row.issue ? row.issue.kicker : row.title) : "";
+          const name = group?.title ?? row.title;
+          const ending = runs.every((r) => stopping[r.id]);
+          const what = runs.length === 1 ? runName(runs[0]!) : `${runs.length} scripts`;
+          const label = `${ending ? "Stopping" : "Stop"} ${what} in ${[name, where].filter(Boolean).join(", ")}`;
+          return (
+            <div key={row.dir} className="pv-proj__now-row" data-run-dir={row.dir} onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, group?.title), row.title)}>
+              <ProjectTip tip={rowTip(row, group?.title)}>
+                <button type="button" className="pv-proj__now-open" data-proj-item="" data-menu="" aria-label={`${[name, where].filter(Boolean).join(", ")}: ${runs.map(runName).join(", ")}. Show the output`} onClick={() => actions.output!(newest(runs))}>
+                  <span className="pv-proj__name pv-proj__trunc">{name}</span>
+                  {(group?.hint ?? row.hint) && <span className="pv-proj__muted pv-proj__mono pv-proj__trunc">{group?.hint ?? row.hint}</span>}
+                  {where && <span className="pv-proj__now-where pv-proj__mono pv-proj__trunc">{where}</span>}
+                  <span className="pv-proj__right">
+                    <RunLabel text={runsLabel(runs)} />
+                  </span>
+                </button>
+              </ProjectTip>
+              <button type="button" className="pv-proj__stop" aria-label={label} title={label} disabled={ending} onClick={() => void stopRuns(runs)}>
+                {ending ? <Spinner size="xs" /> : <IconStop size={10} fill="currentColor" />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+const newest = (runs: readonly RunningScript[]) => runs[runs.length - 1]!;
 
 export function Row({ row, nested, actions, project, remote }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
   const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
@@ -258,7 +320,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
       <div
         className="pv-proj__row"
         role="treeitem"
-        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
+        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : row.state === "open" ? ", open" : ""}${row.runs ? `, running ${row.runs.map(runName).join(", ")}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
         aria-disabled={row.discarding}
         aria-busy={row.discarding}
@@ -301,16 +363,16 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
           </div>
           {line2.length > 0 && <div className="pv-proj__l2">{line2}</div>}
         </div>
-        {(word || request) && (
+        {(word || request || row.runs) && (
           <div className="pv-proj__end">
             {word && (
               <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
                 {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
-                {row.activity === "script" && <span className="pv-proj__dot" />}
                 {row.discarding && <Spinner size="xs" />}
                 {word}
               </span>
             )}
+            {row.runs && <RunLabel text={runsLabel(row.runs)} />}
             {request && <RequestNumber r={request} dir={row.dir} />}
           </div>
         )}

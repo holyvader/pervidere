@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { WorktreeList } from "@pervidere/schema";
-import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel, tellApart } from "../src/lib/projectsPanel.ts";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel, runningRows, tellApart } from "../src/lib/projectsPanel.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "../src/components/projects/projectsMenus.tsx";
 import { groupTip, missingTip, rowTip, type Tip } from "../src/components/projects/panelRows.ts";
+import { byFolder, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
 import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
 import { branchMenuEntries } from "../src/components/plugins/branchMenu.tsx";
@@ -82,7 +83,7 @@ describe("projects panel model", () => {
 
   test("filter text and chips", () => {
     const m = panelModel(LIST, ctx());
-    expect(chipCounts(m)).toEqual({ open: 2, needs: 1, tickets: 1 });
+    expect(chipCounts(m)).toEqual({ running: 0, open: 2, needs: 1, tickets: 1 });
     expect(filterModel(m, "acme-142", "all").groups[0]!.rows.map((r) => r.badge)).toEqual(["ACME-142"]);
     // the group's own name keeps all its rows
     expect(filterModel(m, "acme/web", "all").groups[0]!.rows).toHaveLength(6);
@@ -112,7 +113,7 @@ describe("projects panel model", () => {
 
   test("activity words and remote labels", () => {
     expect(activityWord({ activity: "needs-input", state: "open" })).toBe("Needs you");
-    expect(activityWord({ activity: undefined, state: "open" })).toBe("Open");
+    expect(activityWord({ activity: undefined, state: "open" })).toBe("");
     expect(activityWord({ activity: undefined, state: "closed" })).toBe("");
     expect(activityWord({ activity: undefined, state: "missing" })).toBe("Missing");
     expect(remoteLabel("https://gitlab.com/acme/web.git")).toBe("acme/web");
@@ -196,7 +197,7 @@ describe("projects panel menus", () => {
     expect(badgeMenuEntries(row("Worktree"), actions())).toEqual([]);
     const ae = areaMenuEntries({ openFolder: noop, newWorktree: noop, refresh: noop, collapseAll: noop, expandAll: noop, askProgress: noop }, "needs");
     expect(labels(ae)[0]).toBe("Open folder…");
-    expect(labels(sub(ae, "show"))).toEqual(["All", "Open", "Needs you", "From tickets"]);
+    expect(labels(sub(ae, "show"))).toEqual(["All", "Running", "Open", "Needs you", "From tickets"]);
     expect(labels(ae).at(-1)).toBe("Ask Claude what's in progress");
   });
 
@@ -217,4 +218,68 @@ test("IDE-65 a worktree asked for in a chat has the assistant's colour, and its 
   expect(row).toMatchObject({ kind: "worktree", origin: "claude", chat: "Header work" });
   expect(rowTip(row).facts).toContainEqual({ label: "From the chat", value: "Header work" });
   expect(filterModel(panelModel(list, ctx()), "header work", "all").groups[0]!.rows).toHaveLength(1);
+});
+
+describe("what runs", () => {
+  const run = (id: string, dir: string, script: string, url: string | null = null): RunningScript => ({ id, dir, script, url });
+  const byDir: Record<string, RunningScript[]> = {
+    "/w/web-hotfix": [run("a", "/w/web-hotfix", "dev", "http://localhost:3000/")],
+    "/data/threads/h/t1/tree": [run("b", "/data/threads/h/t1/tree", "dev", "http://localhost:3001"), run("c", "/data/threads/h/t1/tree", "watch")],
+    "/w/web-gone": [run("d", "/w/web-gone", "dev")],
+  };
+  const m = panelModel(LIST, ctx({ runs: (d) => byDir[d] }));
+  const rowAt = (dir: string) => m.groups[0]!.rows.find((r) => r.dir === dir)!;
+
+  test("IDE-84 a closed project's script counts, an assistant's word doesn't hide one, and a row that is only open has no word", () => {
+    expect(runningRows(m).map((x) => [x.group?.title, x.row.dir, runsLabel(x.row.runs!)])).toEqual([
+      ["web", "/data/threads/h/t1/tree", "2 scripts"],
+      ["web", "/w/web-hotfix", "dev :3000"],
+    ]);
+    expect(rowAt("/w/web-hotfix").state).toBe("closed");
+    expect(activityWord(rowAt("/data/threads/h/t1/tree"))).toBe("Needs you");
+    expect(activityWord({ activity: undefined, state: "open" })).toBe("");
+    expect(chipCounts(m).running).toBe(2);
+    expect(filterModel(m, "", "running").groups[0]!.rows.map((r) => r.dir)).toEqual(["/data/threads/h/t1/tree", "/w/web-hotfix"]);
+    expect(rowTip(rowAt("/data/threads/h/t1/tree")).facts).toContainEqual({ label: "Running", value: "dev :3001, watch", tone: "running" });
+  });
+
+  test("the menu: each script's output and address, stopped one by one", () => {
+    const stopped: string[] = [];
+    const es = rowMenuEntries(rowAt("/data/threads/h/t1/tree"), { ...actions(), output: noop, stop: (rs) => void stopped.push(...rs.map((r) => r.id)) }, "web");
+    expect(labels(es).filter((l) => /output|browser|Stop/.test(l))).toEqual(["Show the output of dev", "Show the output of watch", "Open dev :3001 in the browser", "Stop dev", "Stop watch"]);
+    expect(labels(sub(es, "copy"))).toContain("Address of dev");
+    const stop = es.find((e) => e.type === "item" && e.label === "Stop watch");
+    if (stop?.type === "item") stop.onSelect?.();
+    expect(stopped).toEqual(["c"]);
+  });
+
+  test("only the running ones, by folder, in the order they were started", () => {
+    const s = (id: string, status: string) => ({ ...run(id, "/a", id), status });
+    expect(byFolder([s("new", "running"), s("ended", "exited"), s("old", "running")])["/a"]!.map((r) => r.id)).toEqual(["old", "new"]);
+  });
+
+  test("IDE-84 a script is stopped where it runs, whatever project is open", async () => {
+    const realFetch = globalThis.fetch;
+    let left = [{ ...run("a", "/w/other", "dev"), status: "running" }];
+    const posts: string[] = [];
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(`${url} ${String(init.body)}`);
+        left = [];
+        return Response.json({});
+      }
+      return Response.json({ runs: left });
+    }) as typeof fetch;
+    try {
+      await readRunning();
+      expect(Object.keys(useRunning.getState().byDir)).toEqual(["/w/other"]);
+      const going = stopRuns(useRunning.getState().byDir["/w/other"]!);
+      expect(useRunning.getState().stopping).toEqual({ a: true });
+      await going;
+      expect(posts).toEqual(['/api/scripts/stop {"id":"a"}']);
+      expect(useRunning.getState()).toMatchObject({ byDir: {}, stopping: {} });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
 });

@@ -756,6 +756,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // package.json scripts: list, run by name, stop, follow the output (NDJSON). Same as the Vite plugin.
+  if (path === "/api/scripts/running") return json({ runs: listRuns().filter((r) => r.status === "running") });
   if (path === "/api/scripts") {
     const q = url.searchParams.get("path");
     if (!q) return json({ error: "path is required" }, 400);

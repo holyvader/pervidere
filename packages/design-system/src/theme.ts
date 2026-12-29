@@ -206,7 +206,7 @@ const config = defineConfig({
         // Live preview's address bar: the connection dot and the named addresses' tags (a theme's Live
         // preview seeds override them, appThemes.ts previewTokens).
         // the Projects panel's origin badges (a theme's Projects seeds override them, appThemes.ts projectTokens)
-        project: { jira: pj("jira"), linear: pj("linear"), claude: pj("claude"), parallel: pj("parallel") },
+        project: { jira: pj("jira"), linear: pj("linear"), claude: pj("claude"), parallel: pj("parallel"), running: { ...pj("running"), contrast: ref("bg") } },
         // API calls' method chips (endpoints per route; a theme's API calls seeds override them, appThemes.ts httpTokens)
         http: { read: hp("read"), write: hp("write"), delete: hp("delete") },
         // the Contracts view's states (a theme's Contracts seeds override them, appThemes.ts contractTokens)

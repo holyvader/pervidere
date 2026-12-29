@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.116
+- Better: Projects shows what is running at a glance
+  Everything that runs is on top of the list with its script and port, also in closed projects. Click it for its output, or stop it right there.
+  Its row has the same green label, a folded repository says how many run, and Running is a new filter. The word "Open" is gone.
+  The green is a theme colour: Running now, under Projects.
+
 ## 0.8.115
 - Better: Installing packages is suggested only when a script failed because of them
   A script starts at once, without the question about packages. If its output blames a package that is missing or outdated, the Scripts tab says which one, with Install and run again.

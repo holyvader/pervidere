@@ -107,6 +107,11 @@ const openFromTree = async (path: string) => {
   await page.locator(`[role=treeitem][data-id="file:${path}"], [role=treeitem][data-id="${path}"]`).first().click();
   await page.waitForTimeout(800);
 };
+/** The trees show the open file (per-file views): it's opened, then its view is picked. */
+const openView = async (file: string, view: "tree" | "calls") => {
+  await page.evaluate((f) => (window as any).__pvCode.openCode({ file: f, line: 1 }), file);
+  await page.evaluate((v) => (window as any).__pv.getState().setFileView(v), view);
+};
 const has = (labels: string[], ...want: string[]) => want.every((w) => labels.some((l) => l.startsWith(w)));
 const P = "packages/shop/src";
 
@@ -317,7 +322,8 @@ try {
   await shot("03-coverage-tab");
 
   // ── F13: the Render tree ─────────────────────────────────────────────────────────────────────────
-  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.leavePluginSpace?.(); s.inspect(undefined); s.select(id); s.setViewMode("tree"); }, `${P}/Badge.tsx#Badge`);
+  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.leavePluginSpace?.(); s.inspect(undefined); s.select(id); }, `${P}/Badge.tsx#Badge`);
+  await openView(`${P}/Badge.tsx`, "tree");
   const rtRow = page.locator('.pv-rtree__list [role=treeitem][data-cov="missed"]', { hasText: "Row" }).first();
   await rtRow.waitFor({ timeout: 8000 }).catch(() => {});
   check((await rtRow.count()) > 0 && (await rtRow.innerText()).includes("Row"), "Render tree: Row (never rendered) is marked not covered");
@@ -335,9 +341,9 @@ try {
   }
   await shot("03-render-tree");
   // m5 (fix round 1): from main.tsx (in no run): Badge not measured but reads its own 60%; the entry row reads "1 never"
-  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); s.setViewMode("diagram"); }, `${P}/main.tsx`);
-  await page.waitForTimeout(200);
-  await page.evaluate(() => (window as any).__pv.getState().setViewMode("tree"));
+  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); }, `${P}/main.tsx`);
+  await openView(`${P}/main.tsx`, "tree");
+  check((await page.getByRole("radiogroup", { name: "View of this file" }).getByRole("radio", { checked: true }).innerText()).includes("Render tree"), "IDE-82 main.tsx, which only renders, has a Render tree");
   const badgeRow = page.locator('.pv-rtree__list [role=treeitem][data-cov="none"]', { hasText: "Badge" }).first();
   await badgeRow.waitFor({ timeout: 8000 }).catch(() => {});
   const badgePct = (await badgeRow.count()) ? await badgeRow.locator(".pv-cov-pct").innerText() : "";
@@ -348,7 +354,8 @@ try {
   await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); }, `${P}/Badge.tsx#Badge`);
 
   // ── F14: the Call tree ───────────────────────────────────────────────────────────────────────────
-  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); s.setViewMode("calls"); }, `${P}/checkout.ts#checkout`);
+  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); }, `${P}/checkout.ts#checkout`);
+  await openView(`${P}/checkout.ts`, "calls");
   await page.locator(".pv-calls [role=treeitem][data-cov]").first().waitFor({ timeout: 8000 }).catch(() => {});
   const auditRow = page.locator(".pv-calls [role=treeitem][data-cov]", { hasText: "audit(msg)" }).first();
   // (the rows' data comes per file: wait for audit's own mark, not just the first row's)
@@ -356,7 +363,9 @@ try {
   check((await auditRow.getAttribute("data-cov")) === "missed", "Call tree: audit's first call never ran");
   const feeRow = page.locator(".pv-calls [role=treeitem][data-cov]", { hasText: "fee(n)" }).first();
   check(["covered", "partial"].includes((await feeRow.getAttribute("data-cov")) ?? ""), "Call tree: fee ran");
-  await auditRow.click({ button: "right" });
+  // (on its name: its coverage pills have a menu of their own)
+  const auditName = auditRow.locator(".pv-calls__tok--fn").first();
+  await auditName.click({ button: "right" });
   check(has(await menuLabels(), "Show what's missing in the callee", "Copy coverage line"), "Call tree row menu: the lens's entries");
   await shot("04-call-tree");
   {
@@ -366,9 +375,9 @@ try {
     check(!!pillBox && pillBox.h >= 18 && pillBox.rim !== "none", `T1 the Call tree's coverage pill: tall, tinted, with a rim (${JSON.stringify(pillBox)})`);
   }
   // the Callers list: a caller's row stands for the call of the root, and its menu has the lens's entries (code review N3)
-  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.setViewMode("diagram"); s.inspect(undefined); s.select(id); }, `${P}/fees.ts#audit`);
-  await page.waitForTimeout(200);
-  await page.evaluate(() => (window as any).__pv.getState().setViewMode("calls"));
+  await auditName.dblclick();
+  await page.locator(".pv-calls__title", { hasText: "audit" }).waitFor({ timeout: 4000 }).catch(() => {});
+  check((await page.locator(".pv-calls__title").innerText()).includes("audit"), "IDE-81 a double-click starts the call tree at audit, in another file");
   await page.locator(".pv-calls").getByText("Callers", { exact: true }).first().click();
   const callerRow = page.locator(".pv-calls__caller[data-cov]").first();
   await callerRow.waitFor({ timeout: 8000 }).catch(() => {});
@@ -377,6 +386,8 @@ try {
   const callerL = await menuLabels();
   check(has(callerL, "Show what's missing in the callee", "Copy coverage line"), `Call tree › Callers row menu: the lens's entries (${callerL.join(" · ")})`);
   await page.locator(".pv-calls").getByText("Callees", { exact: true }).first().click();
+  await page.locator(".pv-calls .pv-crumbs button", { hasText: "checkout.ts" }).click();
+  check((await page.locator(".pv-calls__title").innerText()).includes("checkout"), "IDE-81 the file's name leads back to its own tree");
 
   // ── F15: the Diagram, Explorer, Details, tooltip ─────────────────────────────────────────────────
   await page.evaluate((ids) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.setViewMode("diagram"); s.addNodes(ids, { fit: true }); }, [`${P}/Badge.tsx#Badge`, `${P}/Badge.tsx#Row`, `${P}/fees.ts#audit`, `${P}/main.tsx`]);
@@ -535,7 +546,8 @@ try {
   const det2 = page.locator(".pv-covdetails").first();
   const det2Text = (await det2.count()) ? await det2.innerText() : "";
   check(det2Text.includes("3 / 5 · 60%") && det2Text.includes("partly from before your edits"), `after the save: Details 3 / 5 · 60%, partly from before your edits (${det2Text.slice(0, 160).replace(/\n/g, " | ")})`);
-  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); s.setViewMode("tree"); }, `${P}/Badge.tsx#Badge`);
+  await page.evaluate((id) => { const s = (window as any).__pv.getState(); s.inspect(undefined); s.select(id); }, `${P}/Badge.tsx#Badge`);
+  await openView(`${P}/Badge.tsx`, "tree");
   const rtRow2 = page.locator('.pv-rtree__list [role=treeitem][data-cov="missed"]', { hasText: "Row" }).first();
   await rtRow2.waitFor({ timeout: 8000 }).catch(() => {});
   check((await rtRow2.count()) > 0, "after the save: the Render tree's Row is still marked not covered at its new site");

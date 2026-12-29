@@ -7,7 +7,7 @@ import type { FileCan } from "./viewModel.ts";
 
 /*
  * What each file can show besides Code (lib/viewModel.ts): its render tree starts at the components
- * and routes it declares, its call tree at the file itself (each declaration that calls something;
+ * and routes it declares (at the file itself when it only renders some: `main.tsx`), its call tree at the file itself (each declaration that calls something;
  * a file calling nothing has none). Indexed once per snapshot.
  */
 
@@ -17,7 +17,7 @@ const CALLERS = new Set(["component", "hook", "function", "serverAction"]);
 export interface FileStarts {
   /** The file's module node. */
   module?: string;
-  /** Where its render tree starts: its routes, then its components; the default export (it shares the file's role) first, then source order. */
+  /** Where its render tree starts (the module for a file that declares none and renders some, `main.tsx`): its routes, then its components; the default export (it shares the file's role) first, then source order. */
   roots: string[];
   /** Declarations a call tree can start from. */
   callers: string[];
@@ -48,6 +48,13 @@ function indexOf(s: Snapshot): Map<string, FileStarts> {
     const routes = list.filter((n) => n.kind === "route" && !isServed(n)).sort(order);
     const comps = list.filter((n) => n.kind === "component").sort(order);
     m.set(file, { ...at, roots: [...routes, ...comps].map((n) => n.id), callers: list.filter((n) => CALLERS.has(n.kind)).sort(order).map((n) => n.id) });
+  }
+  // an entry file: no component of its own, but it renders the project's
+  for (const e of s.edges) {
+    const from = e.kind === "renders" ? s.nodes[e.from] : undefined;
+    if (from?.kind !== "module" || s.nodes[e.to]?.kind !== "component") continue;
+    const at = m.get(from.filePath);
+    if (at && !at.roots.length) m.set(from.filePath, { ...at, roots: [from.id] });
   }
   cache.set(s, m);
   return m;
@@ -85,7 +92,7 @@ export function fileCan(s: Snapshot | undefined, index: GraphIndex | undefined, 
 /** Why a file has no such view, for the switch's tooltip and the notice. */
 export function noViewWhy(view: "tree" | "calls", file: string): string {
   const name = file.slice(file.lastIndexOf("/") + 1);
-  return view === "tree" ? `${name} declares no component or page: it has no render tree` : `${name} calls nothing of the project's or a library's: it has no call tree`;
+  return view === "tree" ? `${name} declares and renders no component or page: it has no render tree` : `${name} calls nothing of the project's or a library's: it has no call tree`;
 }
 
 /**

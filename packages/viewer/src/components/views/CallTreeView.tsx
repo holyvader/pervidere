@@ -109,10 +109,15 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     return callTree(snapshot, index, f.module).rows.length ? f.module : f.callers[0];
   }, [file, snapshot, index]);
   // a server's file: the endpoints it answers; one picked shows alone
-  const served = useMemo(() => servedIn(snapshot ?? undefined, file), [snapshot, file]);
-  const chosen = useServedPick((s) => (file ? s[file] : undefined));
+  // (the tree started at something in it, or at a caller: only that; the file's name leads back)
+  const [started, setStarted] = useState<{ file: string; id: string }>();
+  const at = file && started?.file === file && snapshot?.nodes[started.id] ? started.id : undefined;
+  const whole = at ? undefined : file;
+  const startAt = (id: string) => (file ? setStarted(id === fileRoot ? undefined : { file, id }) : setRoot(id));
+  const served = useMemo(() => servedIn(snapshot ?? undefined, whole), [snapshot, whole]);
+  const chosen = useServedPick((s) => (whole ? s[whole] : undefined));
   const endpoint = served.length === 1 ? served[0] : chosen && served.includes(chosen) ? chosen : undefined;
-  const root = file ? (served.length ? (fileStarts(snapshot ?? undefined, file).module ?? fileRoot) : fileRoot) : picked;
+  const root = at ?? (file ? (served.length ? (fileStarts(snapshot ?? undefined, file).module ?? fileRoot) : fileRoot) : picked);
   // compare with master (lib/baseCompare.ts): its strip over the lines, the base's calls struck through
   const baseOpen = useBaseCompare((s) => (s.open?.where === "calls" ? s.open.id : undefined));
   useBaseCompare((s) => s.changes);
@@ -217,6 +222,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const openKeys = useMemo(() => (open.of === tree ? open.keys : new Set(tree?.decls !== undefined ? [] : all.filter((f) => f.branch && f.depth < OPEN_DEPTH).map((f) => f.key))), [open, tree, all]);
   const setKeys = (keys: ReadonlySet<string>) => setOpen({ of: tree, keys });
   if (selectedId !== seen.sel || activeTab !== seen.tab) {
+    // started elsewhere, and something of the open file is picked: the file's tree again
+    const picks = at && selectedId ? snapshot?.nodes[selectedId] : undefined;
+    if (picks && picks.filePath === file && picks.id !== root && !inTree.has(picks.id)) setStarted(undefined);
     const tabChanged = activeTab !== seen.tab;
     setSeen({ sel: selectedId, tab: activeTab, n: seen.n + 1 });
     const n = selectedId ? snapshot?.nodes[selectedId] : undefined;
@@ -310,7 +318,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
-  const endpointsRoute = file ? routeOfFile(snapshot, file) : activeTab && snapshot.nodes[activeTab]?.kind === "route" ? activeTab : undefined;
+  const endpointsRoute = file ? (whole ? routeOfFile(snapshot, whole) : undefined) : activeTab && snapshot.nodes[activeTab]?.kind === "route" ? activeTab : undefined;
   const tabs = <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" />;
   const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
@@ -406,7 +414,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     const lens: MenuEntry[] = c
       ? [...treeRowCoverageOwn(site && file ? { file, line: site.line } : undefined, "Go to this call in Code", () => openDetails(callee)).map((x) => (x.type === "item" && x.value === "cov-missing-in" ? { ...x, label: "Show what's missing in the callee" } : x)), copyCoverageLineItem(callLine(snapshot.nodes[id]?.name ?? id, site, c, file))]
       : [];
-    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(id, [{ type: "item", value: "start", label: "Focus call tree here", icon: <IconFocus size={14} />, onSelect: () => setRoot(id) }, ...(pin ? [pin] : []), ...lens]), title: <ElementMenuTitle id={id} /> });
+    setMenu({ at: { x: e.clientX, y: e.clientY }, entries: viewMenuEntries(id, [{ type: "item", value: "start", label: "Focus call tree here", icon: <IconFocus size={14} />, onSelect: () => startAt(id) }, ...(pin ? [pin] : []), ...lens]), title: <ElementMenuTitle id={id} /> });
   };
   // where a call is: `:111`, a click opens that code at that line (in the caller's file)
   const siteLink = (from: string | undefined, line: number | undefined) => {
@@ -475,7 +483,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
   const expandAll = () => setKeys(new Set(all.filter(branchable).map((f) => f.key)));
   const collapseAll = () => setKeys(new Set());
-  const toolsMenu = (e: MouseEvent) => openMenu(e, () => callToolsMenuEntries({ dir, byRender, onDirection: isFile ? undefined : setDirection, onExpand: expandAll, onCollapse: collapseAll }), "Call tree");
+  const toolsMenu = (e: MouseEvent) => openMenu(e, () => callToolsMenuEntries({ back: at && file ? { file, go: () => setStarted(undefined) } : undefined, dir, byRender, onDirection: isFile ? undefined : setDirection, onExpand: expandAll, onCollapse: collapseAll }), "Call tree");
   // the switch last, under the file's own (FileViewSwitch) and in its look: it stays put when the other two go
   const callTools = (
     <>
@@ -499,6 +507,14 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       {!file && <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" tools={callTools} />}
       {/* the breadcrumb row: what the tree starts from */}
       <div className="pv-crumbs">
+        {at && file && (
+          <>
+            <button type="button" className="pv-crumbs__seg" data-menu="" title={`Back to what ${file} calls`} onClick={() => setStarted(undefined)} onContextMenu={toolsMenu}>
+              {file.split("/").pop()}
+            </button>
+            <span className="pv-crumbs__sep">›</span>
+          </>
+        )}
         <span className="pv-calls__title">
           <KindIcon n={rootNode} />
           {nameEl(rootNode.id)}
@@ -515,7 +531,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
       <div className="pv-view__scroll">
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
-        {file && served.length > 1 && <ServedSection file={file} routes={served} picked={endpoint} />}
+        {whole && served.length > 1 && <ServedSection file={whole} routes={served} picked={endpoint} />}
         {endpoint && routeEndpoints(snapshot, index, endpoint, filter).endpoints.length > 0 && <EndpointsSection routeId={endpoint} />}
         {dir === "callees" && endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         {/* a server's endpoint: who asks it from another repository */}
@@ -726,12 +742,12 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 data-risk={cc?.risk || undefined}
                 title={`${n ? signatureText(n, row.member) : ""}${n?.filePath ?? row.id} · double-click or ⌥↵: start here${cc ? `\n${callLine(n?.name ?? row.id, row.site, cc, callerFile)}` : ""}`}
                 onClick={pick}
-                onDoubleClick={() => setRoot(row.id)}
+                onDoubleClick={() => startAt(row.id)}
                 onKeyDown={(e) => {
                   // ⌥↵: start the tree here (the double-click, from the keyboard)
                   if (e.key === "Enter" && e.altKey) {
                     e.preventDefault();
-                    setRoot(row.id);
+                    startAt(row.id);
                   } else if (e.key === "Enter") pick();
                 }}
                 onContextMenu={(e) => rowMenu(e, row.id, row.site)}
@@ -796,7 +812,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             const cc = byRender ? undefined : ccov?.get(callKey({ id: rootNode.id, ...(site ? { site } : {}) }));
             return (
             <div key={c} className="pv-calls__caller" data-cov={cc?.state} data-cov-row={cc && cc.state !== "none" ? cc.state : undefined} title={cc ? callLine(snapshot.nodes[c]?.name ?? c, site, cc, snapshot.nodes[c]?.filePath) : undefined} onContextMenu={(e) => rowMenu(e, c, site, rootNode.id)}>
-              <button type="button" className="pv-calls__caller-open" onClick={() => setRoot(c)} title="Start the call tree here">
+              <button type="button" className="pv-calls__caller-open" onClick={() => startAt(c)} title="Start the call tree here">
                 <Mark n={snapshot.nodes[c]} badge={badgeOf(snapshot.nodes[c])} />
                 {nameEl(c)}
                 <span className="pv-calls__dim">{snapshot.nodes[c]?.filePath.split("/").pop()}</span>

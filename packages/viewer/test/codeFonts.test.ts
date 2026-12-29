@@ -6,12 +6,12 @@ const fonts: CodeFonts = { mono: ["Fira Code", "Menlo"], other: ["Arial"], acces
 const listed = (value: string, f: CodeFonts | null) => codeFontOptions(value, f).map((o) => (o.group ? `${o.group}: ${o.label}` : o.label));
 
 describe("Settings › Editor › Code font", () => {
-  test("IDE-85 the app's font, then the fixed-width ones, then the others", () => {
+  test("IDE-86 the app's font, then the fixed-width ones, then the others", () => {
     expect(listed("", fonts)).toEqual(["The app's (JetBrains Mono)", "Code fonts: Fira Code", "Code fonts: Menlo", "Other fonts: Arial"]);
     expect(listed("Menlo", fonts)).toEqual(listed("", fonts));
   });
 
-  test("IDE-85 a font set earlier that isn't installed stays, and says so once that is known", () => {
+  test("IDE-86 a font set earlier that isn't installed stays, and says so once that is known", () => {
     expect(listed("Hack", fonts)[1]).toBe("Hack (not installed)");
     expect(listed("Hack", null)).toEqual(["The app's (JetBrains Mono)", "Hack"]);
     expect(listed("Hack", { ...fonts, access: "none" })[1]).toBe("Hack");
@@ -27,7 +27,7 @@ describe("Settings › Editor › Code font", () => {
     expect(fontFamilies(["Menlo", "arial", "Menlo", ".SF NS", "A, B", "Odd (x)", "", "Fira Code"])).toEqual(["arial", "Fira Code", "Menlo"]);
   });
 
-  test("IDE-85 fixed-width by measuring", () => {
+  test("IDE-86 fixed-width by measuring", () => {
     expect(isFixedWidth("a", (_f, t) => t.length * 60)).toBe(true);
     expect(isFixedWidth("a", (_f, t) => (t[0] === "i" ? 100 : 300))).toBe(false);
     expect(isFixedWidth("a", () => 0)).toBe(false);

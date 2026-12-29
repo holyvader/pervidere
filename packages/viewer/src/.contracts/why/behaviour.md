@@ -132,5 +132,9 @@ Bart (2026-12-29): the app asked "Install 17 packages before dev starts?" althou
 ## IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
 Bart (2026-12-29): "Open" was on nearly every row and looked like "Running". He picked the part on top of the list with solid labels. Scripts keep running when their project is closed, and those were in no list; an assistant's word used to take the place of the script's
 
-## IDE-85 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
+## IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
+Bart (2026-12-29): a project with dozens of HoldingX components is hard to read, so group them and hide "Holding", as an option of this view only. He picked groups inside groups, sticky, closed by default. A filter, the tooltip and everything outside the list keep the whole name
+tickets: #252
+
+## IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
 Bart (2026-12-29) asked for a select with the available fonts; before, the name had to be typed, and a wrong one changed nothing without a word. Fonts of other widths are listed too, after the code ones, since the typed name allowed them

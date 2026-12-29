@@ -380,10 +380,10 @@ await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, 
   const font = page.getByRole("combobox", { name: "Code font", exact: true });
   const codeFont = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--pv-code-font"));
   const mono = font.locator('optgroup[label="Code fonts"] option');
-  await mono.first().waitFor({ state: "attached", timeout: 10000 }).catch(() => fail("IDE-85 the code font's list has this computer's fixed-width fonts"));
+  await mono.first().waitFor({ state: "attached", timeout: 10000 }).catch(() => fail("IDE-86 the code font's list has this computer's fixed-width fonts"));
   const name = (await mono.first().textContent())!;
   await font.selectOption(name);
-  check((await codeFont()).startsWith(`"${name}"`), `IDE-85 the font picked is the code's (${name}, ${await mono.count()} code fonts, ${await font.locator('optgroup[label="Other fonts"] option').count()} others)`);
+  check((await codeFont()).startsWith(`"${name}"`), `IDE-86 the font picked is the code's (${name}, ${await mono.count()} code fonts, ${await font.locator('optgroup[label="Other fonts"] option').count()} others)`);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await expectMenu("settings: Code font row", page.locator('[data-setting="code-font"]'), ["Reset to default", "Copy setting name"], { inDialog: true });
   await font.focus();

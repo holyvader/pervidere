@@ -1,8 +1,11 @@
 import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@pervidere/design-system/icons";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, visibleRows } from "../../graph/tree.ts";
+import { type CSSProperties, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, type TreeRow, visibleRows } from "../../graph/tree.ts";
+import { groupByName, groupMembers, rowName } from "../../graph/nameGroups.ts";
+import { useNameGroups } from "../../lib/nameGroups.ts";
+import { groupKeys } from "../menus/nameGroupMenu.tsx";
 import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs, useProjectFiles } from "../../lib/projectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
@@ -149,7 +152,10 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   // (and what .gitignore ignores, dimmed: an ignored folder's contents once it's opened)
   const projectFiles = useProjectFiles(mode === "browse" && section === "files" ? snapshot : undefined);
   const loadedDirs = useLoadedDirs((s) => (snapshot ? s.byRoot[snapshot.rootDir] : undefined));
-  const roots = useMemo(() => {
+  const named = useNameGroups(mode === "browse" && section === "files" && !changesOnly ? snapshot?.rootDir : undefined);
+  // (a filter finds by the whole name, so it shows them whole, each in its folder)
+  const grouping = named.on && !query.trim() && !kinds.size ? named : undefined;
+  const allRoots = useMemo(() => {
     if (!snapshot || languages < 0) return [];
     const built = buildTree(snapshot, filter.libraries, projectFiles && { ...projectFiles, loaded: loadedDirs });
     const all = !section ? built : section === "files" ? built.filter((n) => n.kind !== "routes" && n.kind !== "libraries") : (built.find((n) => n.kind === section)?.children ?? []);
@@ -157,6 +163,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     const d = snapshot.diff;
     return changesTree(all, (n) => !!n.id && (!!d.nodes[n.id] || ((n.kind === "file" || !!n.file) && fileChanges.has(n.path))));
   }, [snapshot, filter, changesOnly, fileChanges, section, languages, projectFiles, loadedDirs]);
+  const roots = useMemo(() => (grouping ? groupByName(allRoots, new Set(grouping.except)) : allRoots), [allRoots, grouping]);
   // the changes view starts with everything open (it's short); the full tree closed
   // (the Explorer's: kept per project, so a restart or another side view brings the tree back as it was)
   const openKey = mode === "browse" && !changesOnly && snapshot ? `pervidere.treeOpen:${snapshot.rootDir}|${section ?? "all"}` : undefined;
@@ -208,11 +215,20 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     row.scrollIntoView({ block: asked ? "center" : "nearest" });
   }, [mode, selectedId, rows, revealNonce, revealKey]);
 
+  // a group closed by its heading while that was stuck to the top: the heading stays in sight
+  const closedGroup = useRef<string>(undefined);
+  useEffect(() => {
+    if (!closedGroup.current) return;
+    list.current?.querySelector(`[data-id="${CSS.escape(closedGroup.current)}"]`)?.scrollIntoView({ block: "nearest" });
+    closedGroup.current = undefined;
+  }, [rows]);
+
   // opens / closes a row as it's shown now (a filter may hold it open without it being in `open`)
   const toggleOpen = (key: string, to?: boolean) => {
     const row = rows.find((r) => r.node.key === key);
     const shown = row?.open ?? open.has(key);
     const opening = to ?? !shown;
+    if (!opening && row?.node.kind === "group") closedGroup.current = key;
     // an ignored folder (node_modules…): its contents read as it opens, again each time
     if (opening && row?.node.lazy && snapshot) void loadDir(snapshot.rootDir, row.node.path);
     setOpen((prev) => {
@@ -279,7 +295,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
       const now = e.timeStamp;
       const text = (now - typedAt.current.at < 800 ? typedAt.current.text : "") + e.key.toLowerCase();
       typedAt.current = { text, at: now };
-      const to = typeAhead(rows.map((r) => r.node.name), text, i);
+      const to = typeAhead(rows.map((r) => rowName(r.node)), text, i);
       e.preventDefault();
       if (to >= 0) focusRow(to);
       return;
@@ -358,18 +374,20 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
       </div>
       <div className="pv-tree" role="tree" aria-label={mode === "browse" ? (section && section !== "files" ? (section === "routes" ? "Routes" : "Libraries") : "Files") : "Project elements"} ref={list}>
         {rows.length === 0 && <div className="pv-tree__empty">{!query && !kinds.size && emptyText ? emptyText : "Nothing matches."}</div>}
-        {rows.map((r, i) => {
+        {nested(rows, (r, i) => {
           const n = r.node;
           const node = n.id ? snapshot?.nodes[n.id] : undefined;
-          const Icon = n.kind === "folder" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : n.plain ? plainFileIcon(n.path) : nodeIcon(node);
+          const Icon = n.kind === "folder" || n.kind === "group" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : n.plain ? plainFileIcon(n.path) : nodeIcon(node);
           const tick = mode === "toggle" ? tickOf?.(n, standsFor(n)) : null;
           const note = inactive?.(n);
           const change = diffShown && n.id ? changeOf(snapshot, n.id) : undefined;
           // a folder holding changes, or (changes view) a file git didn't change whose elements did
-          const dirChanged = diffShown && ((n.kind === "folder" && changedDirs.has(n.path)) || (!!changesOnly && n.kind === "file" && !change && !fileChanges.has(n.path)));
+          const dirChanged = diffShown && ((n.kind === "folder" && changedDirs.has(n.path)) || (n.kind === "group" && groupMembers(n).some((m) => (m.kind === "folder" ? changedDirs.has(m.path) : !!m.id && !!changeOf(snapshot, m.id)))) || (!!changesOnly && n.kind === "file" && !change && !fileChanges.has(n.path)));
           const big = node && index && (n.kind === "file" || n.file) ? bigFileOf(fileSize(snapshot!, index, node), bigLimits) : undefined;
           // what adding this row adds: its element, or the folder
           const addKey = n.id ?? (n.kind === "folder" ? n.key : undefined);
+          // (a name group: all it holds)
+          const addKeys = n.kind === "group" ? groupKeys(n) : addKey ? [addKey] : [];
           const gitFile = changesOnly && (n.kind === "file" || n.file) ? fileChanges.get(n.path) : undefined;
           const cov = covs?.get(n.key);
           return (
@@ -387,16 +405,21 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               data-selected={mode === "browse" && !!selectedId && (n.id ?? n.key) === selectedId ? "" : undefined}
               tabIndex={i === tabStop ? 0 : -1}
               style={{ paddingLeft: mode === "browse" ? 10 + r.depth * 12 : 8 + r.depth * 16 }}
-              data-picked={addKey && picked?.has(addKey) ? "" : undefined}
-              draggable={mode === "browse" && canAdd && !!addKey}
+              data-picked={addKeys.length && addKeys.every((k) => picked?.has(k)) ? "" : undefined}
+              draggable={mode === "browse" && canAdd && addKeys.length > 0}
               onDragStart={(e) => {
-                if (!addKey) return;
-                const ids = picked?.has(addKey) ? [...picked] : [addKey];
+                if (!addKeys.length) return;
+                const ids = picked && addKeys.every((k) => picked.has(k)) ? [...picked] : addKeys;
                 e.dataTransfer.setData(TREE_DRAG_TYPE, JSON.stringify(ids));
                 e.dataTransfer.effectAllowed = "copy";
-                setDragGhost(e.nativeEvent, ids.length > 1 ? `+${ids.length}` : `+ ${n.name}`);
+                setDragGhost(e.nativeEvent, ids.length > 1 ? `+${ids.length}` : `+ ${rowName(n)}`);
               }}
               onClick={(e) => {
+                if (n.kind === "group" && onPick && addKeys.length && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+                  // all it holds in, or out when it all was
+                  onPick(addKeys, addKeys.every((k) => picked?.has(k)) ? "toggle" : "range");
+                  return;
+                }
                 if (mode === "browse" && onPick && addKey && (e.metaKey || e.ctrlKey || e.shiftKey)) {
                   // ⌘-click: this row in or out; ⇧-click: the run from the last one picked
                   const from = e.shiftKey && pickAnchor.current ? rows.findIndex((r) => (r.node.id ?? r.node.key) === pickAnchor.current) : -1;
@@ -412,7 +435,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 pickAnchor.current = addKey ?? null;
                 activate(n, "peek");
               }}
-              onDoubleClick={() => mode === "browse" && n.kind !== "folder" && !n.placeholder && onActivate(n, "open")}
+              onDoubleClick={() => mode === "browse" && n.kind !== "folder" && n.kind !== "group" && !n.placeholder && onActivate(n, "open")}
               onContextMenu={
                 onRowMenu &&
                 ((e) => {
@@ -426,7 +449,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               data-plain={n.plain ? "" : undefined}
               data-ignored={n.ignored ? "" : undefined}
               data-placeholder={n.placeholder ? "" : undefined}
-              title={note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.placeholder ? n.name : n.ignored && n.kind === "folder" ? `${n.path} — ignored by .gitignore` : n.plain ? `${n.path} — ${n.ignored ? "ignored by .gitignore" : "not part of the scan"}: opens in Code${hasCodeLanguage(n.path) ? "" : " as plain text"}` : n.path || n.name}
+              data-group={n.kind === "group" ? "" : undefined}
+              title={n.kind === "group" ? `${groupMembers(n).length} names starting with ${n.name}: grouped in this list only, not a folder` : note && mode === "browse" ? `${n.path || n.name} — ${note}` : n.placeholder ? n.name : n.ignored && n.kind === "folder" ? `${n.path} — ignored by .gitignore` : n.plain ? `${n.path} — ${n.ignored ? "ignored by .gitignore" : "not part of the scan"}: opens in Code${hasCodeLanguage(n.path) ? "" : " as plain text"}` : n.path || n.name}
             >
               <span
                 aria-hidden
@@ -444,11 +468,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                   {TICK[tick]}
                 </span>
               )}
-              <span className="pv-tree__icon" data-kind={n.kind === "folder" || n.kind === "libraries" ? n.kind : n.kind === "package" ? "external" : n.kind === "routes" ? "route" : node?.kind}>
+              <span className="pv-tree__icon" data-kind={n.kind === "folder" || n.kind === "group" ? "folder" : n.kind === "libraries" ? n.kind : n.kind === "package" ? "external" : n.kind === "routes" ? "route" : node?.kind}>
                 <Icon size={14} />
               </span>
               <span className="pv-tree__name" data-change={change}>
-                {mode === "toggle" ? <Marked text={n.name} term={query.trim()} /> : n.name}
+                {mode === "toggle" ? <Marked text={n.name} term={query.trim()} /> : rowName(n)}
               </span>
               {change && (
                 <span className="pv-tree__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
@@ -473,6 +497,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                   +{gitFile.additions} −{gitFile.deletions}
                 </span>
               )}
+              {n.kind === "group" && <span className="pv-tree__note">{groupMembers(n).length}</span>}
               {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="pv-tree__note" title={n.children.length === 1 ? "1 declaration in this file" : `${n.children.length} declarations in this file`}>{n.children.length}</span>}
               {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="pv-tree__note">{node.fileName}</span>}
               {node && requests?.has(node.id) && (
@@ -492,6 +517,34 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
       </div>
     </>
   );
+}
+
+/**
+ * The rows, each name group's in a box of its own: its heading sticks to the top of the list only as far
+ * as the group goes, and a group in it sticks right under it (`--pv-group`: how many are above).
+ */
+function nested(rows: readonly TreeRow[], draw: (r: TreeRow, i: number) => ReactNode): ReactNode[] {
+  const from = (start: number, end: number, level: number): ReactNode[] => {
+    const out: ReactNode[] = [];
+    for (let i = start; i < end; i++) {
+      const r = rows[i]!;
+      if (r.node.kind !== "group") {
+        out.push(<Fragment key={r.node.key}>{draw(r, i)}</Fragment>);
+        continue;
+      }
+      let last = i + 1;
+      while (last < end && rows[last]!.depth > r.depth) last++;
+      out.push(
+        <div key={r.node.key} role="none" className="pv-tree__group" style={{ "--pv-group": level } as CSSProperties}>
+          {draw(r, i)}
+          {from(i + 1, last, level + 1)}
+        </div>,
+      );
+      i = last - 1;
+    }
+    return out;
+  };
+  return from(0, rows.length, 0);
 }
 
 /** A name with the filter's text marked in it. */

@@ -90,6 +90,7 @@ export {
   Redo2 as IconRedo,
   Ungroup as IconUngroup,
   FolderTree as IconFolderTree,
+  ListTree as IconNameGroups, // Files: neighbours whose names start alike, grouped
   Files as IconFiles,
   CircleCheck as IconDone,
   CircleX as IconError,

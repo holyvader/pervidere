@@ -11,9 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.118
+## 0.8.119
 - New: Pick the code font from a list
   Settings › Editor › Code font lists the fonts installed on this computer, the fixed-width ones first. Right-click the row to go back to the app's font.
+
+## 0.8.118
+- New: Group files by shared name in the Explorer (#252)
+  Components like HoldingGallery and HoldingSearch fold into one Holding… group and read as Gallery and Search. Names in it that start alike get a group of their own.
+  A group's name stays at the top while you scroll through it. Turn it on with the button in the Explorer's bar, or by right-clicking the Files section.
 
 ## 0.8.117
 - Better: Projects shows what is running at a glance

@@ -28,6 +28,18 @@ export function restAfter(address: string, start: string): string | undefined {
   return !rest || /^[/{[?]/.test(rest) || s.endsWith("}") ? rest : undefined;
 }
 
+/** What an address starts with: another server's name, a base only known when the code runs, `/api`, or `/`. */
+const leadOf = (address: string) => /^[a-z][a-z\d+.-]*:\/\/[^/{]+/i.exec(address)?.[0] ?? /^\{[^}]*\}/.exec(address)?.[0] ?? (/^\/api(?=\/|$)/.test(address) ? "/api" : address.startsWith("/") ? "/" : undefined);
+/** The same, when it says where the request goes; not `{url}`: a function's own parameter, whatever its callers give. */
+export function startOf(address: string): string | undefined {
+  const lead = leadOf(address);
+  return lead && /^\{(url|path|endpoint|uri|route|href|input|request|resource)\}$/i.test(lead) ? undefined : lead;
+}
+/** In `answers`: every address no other backend takes, but one with another server's name written in it. */
+export const REST = "*";
+/** A request made with an address given to its function: nothing of it is known here. */
+export const addressUnknown = (address: string) => /^\{[^}]*\}$/.test(address) && !startOf(address);
+
 export interface Answering {
   backend: Backend;
   /** The part of `answers` that matched. */
@@ -35,16 +47,25 @@ export interface Answering {
   rest: string;
 }
 
-/** The backend a request goes to: the one with the longest start that fits. */
+/** The backend a request goes to: the one with the longest start that fits, else the one that takes the rest. */
 export function backendFor(backends: readonly Backend[], call: Pick<ApiCall, "via">, address: string): Answering | undefined {
   let best: Answering | undefined;
+  let other: Backend | undefined;
   for (const backend of backends)
     for (const start of backend.answers) {
+      if (start === REST) {
+        other ??= backend;
+        continue;
+      }
       const rest = restAfter(address, start);
       if (rest !== undefined && (!best || start.length > best.start.length)) best = { backend, start, rest };
     }
   // (a tRPC procedure has no address: the only backend, if there's one)
   if (!best && call.via === "trpc" && backends.length === 1) return { backend: backends[0]!, start: "", rest: address };
+  if (!best && other && !/^[a-z][a-z\d+.-]*:\/\//i.test(address)) {
+    const start = leadOf(address) ?? "";
+    return { backend: other, start, rest: (start && restAfter(address, start)) || (start ? "" : address) };
+  }
   return best;
 }
 
@@ -135,10 +156,8 @@ export function startsOf(s: Snapshot): { start: string; requests: number }[] {
   for (const n of Object.values(s.nodes))
     for (const c of n.apiCalls ?? []) {
       if (c.via === "trpc") continue;
-      const address = addressOf(c);
-      const start = /^[a-z][a-z\d+.-]*:\/\/[^/{]+/i.exec(address)?.[0] ?? /^\{[^}]*\}/.exec(address)?.[0] ?? (/^\/api(?=\/|$)/.test(address) ? "/api" : address.startsWith("/") ? "/" : undefined);
-      // (`{url}`: a function's own parameter, whatever its callers give)
-      if (!start || /^\{(url|path|endpoint|uri|route|href|input|request|resource)\}$/i.test(start)) continue;
+      const start = startOf(addressOf(c));
+      if (!start) continue;
       out.set(start, (out.get(start) ?? 0) + 1);
     }
   return [...out].map(([start, requests]) => ({ start, requests })).sort((a, b) => b.requests - a.requests || a.start.localeCompare(b.start));

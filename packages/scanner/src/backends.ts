@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { Backend, BackendCaller, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
+import type { Backend, BackendCaller, BackendElsewhere, BackendFolder, BackendFolderInfo, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { git, readOnlyGit } from "./git.ts";
 import { withOpenApi } from "./openapi.ts";
 
@@ -34,8 +34,8 @@ export function repoIdOf(url: string): string {
 function problemOf(b: unknown): string | undefined {
   if (!isObj(b)) return "it isn't an object";
   if (!text(b.name, 100)) return "it has no name";
-  if (!text(b.git) || /^-/.test(b.git) || /^ext::/i.test(b.git)) return `${b.name}: "git" must be the repository's address`;
-  if (/^[a-z][a-z\d+.-]*:\/\/[^@/]*:[^@/]*@/i.test(b.git) || /^https?:\/\/[^@/]+@/i.test(b.git)) return `${b.name}: the address has a sign-in in it. This file goes into git: leave the password or token out`;
+  if (b.git !== undefined && (!text(b.git) || /^-/.test(b.git) || /^ext::/i.test(b.git))) return `${b.name}: "git" must be the repository's address`;
+  if (b.git && (/^[a-z][a-z\d+.-]*:\/\/[^@/]*:[^@/]*@/i.test(b.git) || /^https?:\/\/[^@/]+@/i.test(b.git))) return `${b.name}: the address has a sign-in in it. This file goes into git: leave the password or token out`;
   if (b.branch !== undefined && !text(b.branch)) return `${b.name}: "branch" must be a name`;
   const within = (v: unknown) => text(v) && !isAbsolute(v) && !/^[a-z][a-z\d+.-]*:/i.test(v) && !v.split(/[\\/]/).includes("..");
   if (b.folder !== undefined && !within(b.folder)) return `${b.name}: "folder" must be a folder in the repository`;
@@ -100,11 +100,34 @@ const branchOf = (dir: string) =>
   );
 const topOf = (dir: string) => readOnlyGit("a backend", () => git(dir, ["rev-parse", "--show-toplevel"])).then((s) => realpathSync(s.trim()), () => undefined);
 
-/** Whether a folder on this computer is the backend's repository, and the branch it's on. */
-export async function checkFolder(dir: string, url: string, folder?: string): Promise<BackendFolder> {
+/** A repository's address as others could use it, without a sign-in; undefined: only this computer knows it. */
+export function sharedAddress(url: string): string | undefined {
+  const u = url.trim().replace(/^(https?:\/\/)[^/]*@/i, "$1").replace(/^([a-z][a-z\d+.-]*:\/\/[^:@/]*):[^/]*@/i, "$1@").replace(/[?#].*$/, "");
+  return /^file:/i.test(u) || repoIdOf(u) === u.replace(/[/\\]+$/, "").replace(/\.git$/i, "") || problemOf({ name: "x", answers: ["/"], git: u }) ? undefined : u;
+}
+
+/** What a picked folder says about itself: nothing of it has to be typed. */
+export async function folderInfo(picked: string): Promise<BackendFolderInfo | { error: string }> {
+  if (!isAbsolute(picked) || !statSync(picked, { throwIfNoEntry: false })?.isDirectory()) return { error: "The folder isn't there" };
+  const at = realpathSync(picked);
+  const top = await topOf(at);
+  if (!top) return { dir: at };
+  const url = sharedAddress(await remoteOf(top));
+  const folder = relative(top, at).split(sep).join("/");
+  const branch = await branchOf(top);
+  return { dir: top, ...(folder ? { folder } : {}), ...(url ? { git: url } : {}), ...(branch ? { branch } : {}) };
+}
+
+/** Whether a folder on this computer is the backend's repository (without `url`: that it's there), and the branch it's on. */
+export async function checkFolder(dir: string, url?: string, folder?: string): Promise<BackendFolder> {
   if (!isAbsolute(dir) || !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return { ok: false, error: "The folder isn't there" };
   const top = await topOf(dir);
-  if (!top) return { ok: false, error: "This folder isn't a git repository" };
+  if (url && !top) return { ok: false, error: "This folder isn't a git repository" };
+  if (!url || !top) {
+    if (folder && !statSync(join(dir, folder), { throwIfNoEntry: false })?.isDirectory()) return { ok: false, error: `It has no folder ${folder}` };
+    const branch = top && (await branchOf(top));
+    return { ok: true, dir: realpathSync(dir), ...(branch ? { branch } : {}) };
+  }
   const remote = await remoteOf(top);
   if (!remote || repoIdOf(remote) !== repoIdOf(url)) return { ok: false, error: remote ? `This folder is another repository: ${repoIdOf(remote)}` : "This folder's repository has no origin, so it can't be told which it is" };
   if (folder && !statSync(join(top, folder), { throwIfNoEntry: false })?.isDirectory()) return { ok: false, error: `The repository has no folder ${folder}` };
@@ -121,11 +144,11 @@ export interface BackendsContext {
   read: (dir: string) => Promise<Snapshot>;
 }
 
-/** Backends among the projects the app has opened, by name. */
+/** The projects the app has opened that are one of these repositories, by repository. */
 async function knownCopies(backends: Backend[], roots: string[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  if (!backends.length) return out;
-  const wanted = new Map(backends.map((b) => [repoIdOf(b.git), b.name]));
+  const wanted = new Set(backends.flatMap((b) => (b.git ? [repoIdOf(b.git)] : [])));
+  if (!wanted.size) return out;
   const seen = new Set<string>();
   await Promise.all(
     roots.map(async (r) => {
@@ -134,11 +157,31 @@ async function knownCopies(backends: Backend[], roots: string[]): Promise<Record
       if (!top || seen.has(top)) return;
       seen.add(top);
       const url = await remoteOf(top);
-      const name = url ? wanted.get(repoIdOf(url)) : undefined;
-      if (name) out[name] ??= top;
+      if (url && wanted.has(repoIdOf(url))) out[repoIdOf(url)] ??= top;
     }),
   );
   return out;
+}
+
+/** What the other opened projects have and this one doesn't: a backend added once is picked, not typed again. */
+async function elsewhereOf(root: string, mine: Backend[], roots: string[]): Promise<BackendElsewhere[]> {
+  const real = (d: string) => (existsSync(d) ? realpathSync(d) : d);
+  const key = (b: Backend, at: string) => `${b.git ? repoIdOf(b.git) : `${at}#${b.name}`}\0${b.folder?.replace(/^[./]+|\/+$/g, "") ?? ""}`;
+  const seen = new Set(mine.map((b) => key(b, root)));
+  // (nor this repository itself: other projects name it as theirs)
+  const top = existsSync(root) ? await topOf(root) : undefined;
+  const own = top && (await remoteOf(top));
+  if (own) seen.add(key({ name: "", git: own, folder: relative(top, real(root)).split(sep).join("/"), answers: [] }, root));
+  const out: BackendElsewhere[] = [];
+  for (const dir of new Set(roots.filter((r) => existsSync(r)).map(real))) {
+    if (dir === real(root)) continue;
+    for (const backend of readBackends(dir).backends) {
+      if (seen.has(key(backend, dir))) continue;
+      seen.add(key(backend, dir));
+      out.push({ project: basename(dir), root: dir, backend });
+    }
+  }
+  return out.sort((a, b) => a.backend.name.localeCompare(b.backend.name)).slice(0, MOST);
 }
 
 /** The projects the app has opened whose own file says this repository answers them. */
@@ -153,7 +196,7 @@ async function callersOf(root: string, roots: string[]): Promise<BackendCaller[]
     if (dir === realpathSync(root)) continue;
     const { backends } = readBackends(dir);
     // (one repository may hold several servers, each in its folder)
-    const as = backends.find((b) => repoIdOf(b.git) === id && (!here || !b.folder || b.folder.replace(/^[./]+|\/+$/g, "") === here));
+    const as = backends.find((b) => !!b.git && repoIdOf(b.git) === id && (!here || !b.folder || b.folder.replace(/^[./]+|\/+$/g, "") === here));
     if (as) out.push({ name: basename(dir), dir, backends, as: as.name });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -165,17 +208,26 @@ const gone = new Set<string>();
 /** Whether the app read this folder as a backend: its code then opens, read-only. */
 export const readAsBackend = (dir: string) => gone.has(dir);
 
-/** /api/backends: list (GET), /check (GET), /save and /read (POST, JSON). */
+/** /api/backends: list (GET), /folder and /check (GET), /save and /read (POST, JSON). */
 export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {
   const op = sub.replace(/^\/+|\/+$/g, "");
-  if (op === "" || op === "check" || op === "callers") {
+  if (op === "" || op === "check" || op === "folder" || op === "callers") {
     if (method !== "GET") return fail(405, "GET only");
-    if (op === "check") return { status: 200, body: await checkFolder(q.get("dir") ?? "", q.get("git") ?? "", q.get("folder") || undefined) };
+    if (op === "check") return { status: 200, body: await checkFolder(q.get("dir") ?? "", q.get("git") || undefined, q.get("folder") || undefined) };
+    if (op === "folder") {
+      const info = await folderInfo(q.get("dir") ?? "");
+      return "error" in info ? fail(404, info.error) : { status: 200, body: info };
+    }
     const root = q.get("path");
     if (!root) return fail(400, "path is required");
     if (op === "callers") return { status: 200, body: { callers: await callersOf(resolve(root), ctx.roots()) } };
     const { backends, error } = readBackends(resolve(root));
-    const list: BackendList = { backends, ...(error ? { error } : {}), known: await knownCopies(backends, ctx.roots()) };
+    const others = error ? [] : await elsewhereOf(resolve(root), backends, ctx.roots());
+    const copies = await knownCopies([...backends, ...others.map((o) => o.backend)], ctx.roots());
+    const copyOf = (b: Backend) => (b.git ? copies[repoIdOf(b.git)] : undefined);
+    const known = Object.fromEntries(backends.flatMap((b) => (copyOf(b) ? [[b.name, copyOf(b)!]] : [])));
+    const elsewhere = others.map((o) => ({ ...o, ...(copyOf(o.backend) ? { dir: copyOf(o.backend)! } : {}) }));
+    const list: BackendList = { backends, ...(error ? { error } : {}), known, ...(elsewhere.length ? { elsewhere } : {}) };
     return { status: 200, body: list };
   }
   if (op !== "save" && op !== "read") return fail(404, "not found");

@@ -1,7 +1,7 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconDownload, IconEdit, IconFile, IconFolderOpen, IconOpen, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
-import type { ApiCall, ApiField, Backend, BackendCaller, DbCall, GraphNode } from "@pervidere/schema";
-import { type EndpointRef, endpointKey, requestKey } from "../../graph/backendMatch.ts";
+import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, DbCall, GraphNode } from "@pervidere/schema";
+import { type EndpointRef, endpointKey, requestKey, REST } from "../../graph/backendMatch.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
@@ -53,7 +53,7 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
     [item("open", "Open the call", () => openPlace(where, owner, call.line), { icon: <IconFile size={I} />, ...(n ? { hint: at(n.filePath, call.line) } : {}) })],
     a
       ? [
-          ...(a.dir ? [item("as-project", `Open ${a.backend.name} as a project`, () => openAsProject(readDirOf(a.dir!, a.backend)), { icon: <IconFolderOpen size={I} /> }), item("again", `Read ${a.backend.name} again`, () => void readBackend(a.dir!, a.backend, true), { icon: <IconRescan size={I} /> })] : [item("clone", `Clone ${a.backend.name}…`, () => cloneBackend(a.backend), { icon: <IconDownload size={I} /> })]),
+          ...(a.dir ? [item("as-project", `Open ${a.backend.name} as a project`, () => openAsProject(readDirOf(a.dir!, a.backend)), { icon: <IconFolderOpen size={I} /> }), item("again", `Read ${a.backend.name} again`, () => void readBackend(a.dir!, a.backend, true), { icon: <IconRescan size={I} /> })] : a.backend.git ? [item("clone", `Clone ${a.backend.name}…`, () => cloneBackend(where.root, a.backend), { icon: <IconDownload size={I} /> })] : []),
           ...(a.match?.kind === "one" && a.match.picked ? [item("unpick", "Forget the endpoint picked for it", () => void pickEndpoint(where.root, a, call.method, undefined))] : []),
           item("edit", "Change this backend…", () => openBackends(where.root, { edit: a.backend.name }), { icon: <IconEdit size={I} /> }),
         ]
@@ -103,13 +103,28 @@ export function backendDbEntries(where: At, call: DbCall, owner: string): MenuEn
 export const candidateEntries = (e: EndpointRef, use: () => void): MenuEntry[] =>
   groups([item("use", "This one answers it", use)], [item("copy", "Copy the endpoint", () => copyText(endpointKey(e), "the endpoint"), { icon: <IconCopy size={I} /> })]);
 
+/** A part of `answers`, in words. */
+export const answersWord = (a: string) => (a === REST ? "every other address" : a);
+
+/** A backend of another project, in the dialog. */
+export function elsewhereEntries(o: BackendElsewhere, dir: string | undefined, add: () => void): MenuEntry[] {
+  const { name, git } = o.backend;
+  return groups(
+    dir ? [item("as-project", "Open as a project", () => (closeBackends(), openAsProject(readDirOf(dir, o.backend))), { icon: <IconFolderOpen size={I} /> })] : [],
+    [item("add", "Add it to this project", add, { icon: <IconPlus size={I} /> })],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy-name", "Name", () => copyText(name, "the name")), ...(git ? [item("copy-git", "Repository address", () => copyText(git, "the address"))] : []), ...(dir ? [item("copy-dir", "Folder", () => copyText(dir, "the folder"))] : [])] }],
+    [item("ask", "Ask Claude about this backend", () => askClaudeAbout(`The backend ${name}${git ? ` (${repoIdOf(git)})` : ""} of ${o.project}${dir ? `; its copy is in ${dir}` : ""}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
 /** A backend's row in the dialog. */
-export function backendEntries(b: Backend, dir: string | undefined, branch: string | undefined, act: { edit: () => void; remove: () => void; choose: () => void; clone: () => void; forget?: () => void }): MenuEntry[] {
+export function backendEntries(b: Backend, dir: string | undefined, branch: string | undefined, act: { edit: () => void; remove: () => void; choose: () => void; clone: () => void; forget?: () => void; use?: () => void }): MenuEntry[] {
   return groups(
     dir ? [item("as-project", "Open as a project", () => (closeBackends(), openAsProject(readDirOf(dir, b))), { icon: <IconFolderOpen size={I} /> })] : [],
     [
+      ...(act.use ? [item("use", "This one answers the request", act.use, { icon: <IconServer size={I} /> })] : []),
       item("edit", "Change…", act.edit, { icon: <IconEdit size={I} /> }),
-      ...(dir ? [] : [item("clone", "Clone…", act.clone, { icon: <IconDownload size={I} /> })]),
+      ...(dir || !b.git ? [] : [item("clone", "Clone…", act.clone, { icon: <IconDownload size={I} /> })]),
       item("choose", dir ? "Use another folder…" : "Choose its folder…", act.choose, { icon: <IconFolderOpen size={I} /> }),
       ...(act.forget ? [item("forget", "Forget its folder", act.forget)] : []),
     ],
@@ -120,13 +135,14 @@ export function backendEntries(b: Backend, dir: string | undefined, branch: stri
         label: "Copy",
         icon: <IconCopy size={I} />,
         entries: [
-          item("copy-git", "Repository address", () => copyText(b.git, "the address")),
+          item("copy-name", "Name", () => copyText(b.name, "the name")),
+          ...(b.git ? [item("copy-git", "Repository address", () => copyText(b.git!, "the address"))] : []),
           ...(dir ? [item("copy-dir", "Folder", () => copyText(dir, "the folder"))] : []),
           ...(branch ? [item("copy-branch", "Branch", () => copyText(branch, "the branch"), { icon: <IconBranch size={I} /> })] : []),
         ],
       },
     ],
-    [item("ask", "Ask Claude about this backend", () => askClaudeAbout(`The backend ${b.name} (${repoIdOf(b.git)}) answers ${b.answers.join(", ")}${dir ? `; its copy is in ${dir}` : ""}`), { icon: <IconAgent size={I} /> })],
+    [item("ask", "Ask Claude about this backend", () => askClaudeAbout(`The backend ${b.name}${b.git ? ` (${repoIdOf(b.git)})` : ""} answers ${b.answers.map(answersWord).join(", ")}${dir ? `; its copy is in ${dir}` : ""}`), { icon: <IconAgent size={I} /> })],
     [item("remove", "Remove from this project…", act.remove, { icon: <IconTrash size={I} /> })],
   );
 }

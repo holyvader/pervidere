@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BackendList, Snapshot } from "@pervidere/schema";
-import { BACKENDS_FILE, type BackendsContext, backendsRequest, checkFolder, repoIdOf } from "../src/backends.ts";
+import { BACKENDS_FILE, type BackendsContext, backendsRequest, checkFolder, folderInfo, repoIdOf, sharedAddress } from "../src/backends.ts";
 
 let tmp: string;
 let web: string;
@@ -91,6 +91,36 @@ describe("the backends file", () => {
     expect((await checkFolder(web, shop.git)).ok).toBe(false);
     expect((await checkFolder(join(tmp, "out"), shop.git)).ok).toBe(false);
     expect((await checkFolder(api, shop.git, "nope")).error).toContain("nope");
+  });
+  test("BFILE-7 a picked folder says its repository and its place in it; one without a repository works", async () => {
+    expect(await folderInfo(join(api, "apps/api"))).toEqual({ dir: api, folder: "apps/api", git: "https://github.com/Acme/shop-api", branch: "main" });
+    expect(await folderInfo(web)).toEqual({ dir: web, branch: "main" });
+    mkdirSync(join(tmp, "plain/server"), { recursive: true });
+    expect(await folderInfo(join(tmp, "plain"))).toEqual({ dir: join(tmp, "plain") });
+    expect(await folderInfo(join(tmp, "nope"))).toHaveProperty("error");
+    expect(await checkFolder(join(tmp, "plain"))).toEqual({ ok: true, dir: join(tmp, "plain") });
+    expect((await checkFolder(join(tmp, "plain"), undefined, "nope")).ok).toBe(false);
+    const { git: _git, ...local } = shop;
+    expect((await save([local])).status).toBe(200);
+    expect(await list()).toEqual({ backends: [local], known: {} });
+    expect(["https://me:secret@github.com/a/b.git", "https://ghp_x@github.com/a/b.git", "ssh://git:pw@h.pl/a/b.git", "git@github.com:a/b.git"].map(sharedAddress)).toEqual(["https://github.com/a/b.git", "https://github.com/a/b.git", "ssh://git@h.pl/a/b.git", "git@github.com:a/b.git"]);
+    expect(["/srv/git/shop.git", "../shop", "file:///srv/shop.git", ""].map(sharedAddress)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  test("BFILE-8 the other opened projects' backends are told beside the list, those it has left out", async () => {
+    const other = repo("other");
+    const billing = { name: "billing-api", git: "git@github.com:acme/billing.git", answers: ["{B}"] };
+    mkdirSync(join(other, ".pervidere"));
+    writeFileSync(join(other, BACKENDS_FILE), JSON.stringify({ backends: [shop, billing] }));
+    const more = { ...ctx, roots: () => [web, api, other] };
+    const ask = async () => (await backendsRequest("", "GET", new URLSearchParams({ path: web }), "", undefined, more)).body as BackendList;
+    await save([]);
+    expect((await ask()).elsewhere).toEqual([{ project: "other", root: other, backend: billing }, { project: "other", root: other, backend: shop, dir: api }]);
+    await save([shop]);
+    expect((await ask()).elsewhere?.map((o) => o.backend.name)).toEqual(["billing-api"]);
+    // (shop-api isn't offered to itself)
+    const own = (await backendsRequest("", "GET", new URLSearchParams({ path: api }), "", undefined, more)).body as BackendList;
+    expect(own.elsewhere?.map((o) => o.backend.name)).toEqual(["billing-api"]);
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ backends: [shop] });
   });
   test("a repository is read from its server's folder, never from outside it", async () => {
     const at = (folder?: string) => backendsRequest("/read", "POST", new URLSearchParams(), "application/json", { dir: api, folder }, ctx);

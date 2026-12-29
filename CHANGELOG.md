@@ -11,6 +11,13 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.114
+- Better: Choosing a backend's folder is enough to add it
+  Its repository, name and place in the repository are filled in from git. The repository is optional: a folder that isn't in git works too.
+  What its addresses start with is under More options, needed only when the project has more than one backend.
+- Better: Say which backend answers a request by picking one you already added
+  This project's backends come first, then the ones of your other projects. Adding a new one is the extra choice.
+
 ## 0.8.112
 - Better: Callees and Callers in the Call tree look like Code, Render tree and Call tree above them (#246)
   They keep their place at the right end of the row, and a right-click has both, Expand all and Collapse all.

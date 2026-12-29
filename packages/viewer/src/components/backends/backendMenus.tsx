@@ -4,9 +4,9 @@ import type { ApiCall, ApiField, Backend, BackendCaller, BackendElsewhere, Conne
 import { type EndpointRef, endpointKey, requestKey, REST } from "../../graph/backendMatch.ts";
 import { callersOf, type CallRow } from "../../graph/callTree.ts";
 import { openRequests, workOf } from "../../graph/connectorWork.ts";
-import { connectorKey, connectorsOf, placeOf } from "../../graph/connectors.ts";
+import { type ConnectorIssue, connectorKey, connectorsOf, nodeAt, placeOf, seenOf } from "../../graph/connectors.ts";
 import { callWords } from "../../graph/dbUse.ts";
-import { openConnector, saveConnectors, withConnector, withoutConnector } from "../../lib/connectors.ts";
+import { movedIn, openConnector, saveConnectors, useConnectors, withConnector, withoutConnector } from "../../lib/connectors.ts";
 import { acceptConnect, closeConnect, connectRequests, dropConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
@@ -50,7 +50,10 @@ export async function pickEndpoint(root: string, a: Answer, method: string, e: E
 }
 
 /** What the call tree knows of a request the code doesn't tell, or a connector tells (CallRow's api row). */
-export type Told = Pick<Extract<CallRow, { kind: "api" }>, "connector" | "spare" | "way">;
+export type Told = Pick<Extract<CallRow, { kind: "api" }>, "connector" | "spare" | "way"> & {
+  /** Its connector may be out of date: the code changed since it was said. */
+  stale?: boolean;
+};
 
 /** Opens the dialog that sets by hand what a request is: the functions on the way to it are where it can hang. */
 export function setConnector(where: At, told: Told) {
@@ -60,7 +63,7 @@ export function setConnector(where: At, told: Told) {
   });
   if (way.length) openConnector({ root: where.root, way, ...(told.connector ? { was: told.connector } : {}) });
 }
-const changeConnectors = async (where: At, change: (list: Connector[]) => Connector[]) => {
+const changeConnectors = async (where: Pick<At, "root" | "snapshot">, change: (list: Connector[]) => Connector[]) => {
   const error = await saveConnectors(where.root, change, where.snapshot);
   if (error) useExplorer.getState().notify(error);
 };
@@ -110,21 +113,44 @@ export const connectDialogEntries = (s: Pick<ReturnType<typeof useConnect.getSta
   );
 };
 
-/** A connector's own entries, on its request: change · why · confirm; and Remove, which goes last. */
+/** Says a connector is still right as the code is now: it isn't out of date any more. A line it quoted that is gone goes with it. */
+export const stillRight = (where: Pick<At, "root" | "snapshot">, c: Connector) => {
+  const moved = movedIn(useConnectors.getState(), where.root).includes(connectorKey(c));
+  const { because: _, seen: _was, ...rest } = c;
+  const seen = seenOf(where.snapshot, c.from);
+  return changeConnectors(where, (all) => withConnector(all, { ...rest, ...(c.because && !moved ? { because: c.because } : {}), ...(seen ? { seen } : {}) }));
+};
+export const removeConnector = (where: Pick<At, "root" | "snapshot">, c: Connector) => changeConnectors(where, (all) => withoutConnector(all, c));
+
+/** A connector's own entries, on its request: change · why · still right; and Remove, which goes last. */
 export function connectorEntries(where: At, told: Told): { own: MenuEntry[]; last: MenuEntry[] } {
   const c = told.connector;
   // (only the project's own requests: a backend's are its own project's to say)
   if (where.chain.length) return { own: [], last: [] };
-  if (!c) return { own: told.way?.length ? [item("connect", "Set what this request is…", () => setConnector(where, told), { icon: <IconEdit size={I} />, note: "The code doesn't tell" })] : [], last: [] };
+  // the code tells the request now: the connector that was for it can go
+  if (!c) return { own: told.way?.length ? [item("connect", "Set what this request is…", () => setConnector(where, told), { icon: <IconEdit size={I} />, note: "The code doesn't tell" })] : [], last: told.spare ? [item("disconnect", "Remove the connector it had", () => void removeConnector(where, told.spare!), { icon: <IconTrash size={I} />, note: "No longer needed" })] : [] };
   return {
     own: [
       item("connect", "Change what this request is…", () => setConnector(where, told), { icon: <IconEdit size={I} /> }),
       ...(c.because?.length ? [item("why", "Show why", () => showWhy(where, c), { icon: <IconFile size={I} />, hint: at(c.because[0]!.file, c.because[0]!.line) })] : []),
       ...(c.state === "suggested" ? [item("confirm", "Confirm it", () => void changeConnectors(where, (all) => withConnector(all, { ...c, state: "confirmed" })))] : []),
+      ...(told.stale ? [item("still", "It's still right", () => void stillRight(where, c), { note: "The code changed since" })] : []),
     ],
-    last: [item("disconnect", "Remove the connector", () => void changeConnectors(where, (all) => withoutConnector(all, c)), { icon: <IconTrash size={I} /> })],
+    last: [item("disconnect", "Remove the connector", () => void removeConnector(where, c), { icon: <IconTrash size={I} /> })],
   };
 }
+
+/** A connector to look at, in the Backends dialog: open its function · still right · Copy ▸ · Remove last. */
+export const issueEntries = (where: Pick<At, "root" | "snapshot">, c: Connector, issue: ConnectorIssue): MenuEntry[] => {
+  const n = nodeAt(where.snapshot, c.from);
+  const request = `${c.request.method} ${c.request.path}`;
+  return groups(
+    [...(n ? [item("open", "Open its function", () => (closeBackends(), showNodeCode(n.id)), { icon: <IconFile size={I} />, hint: at(c.from.file) })] : []), ...(c.because?.length && issue !== "gone" ? [item("why", "Show why", () => (closeBackends(), showProof(c.because![0]!, where.snapshot)), { icon: <IconFile size={I} /> })] : [])],
+    issue === "outdated" ? [item("still", "It's still right", () => void stillRight(where, c))] : [],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy-request", "The request", () => copyText(request, "the request")), item("copy-from", "Its function", () => copyText(`${c.from.file} ${c.from.name}`, "the function"))] }],
+    [item("disconnect", "Remove the connector", () => void removeConnector(where, c), { icon: <IconTrash size={I} /> })],
+  );
+};
 
 /** The dialog that sets a connector: Copy ▸. */
 export const connectorDialogEntries = (request: string, endpoint: string): MenuEntry[] =>
@@ -155,7 +181,7 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
         entries: [item("copy-address", "Address", () => copyText(address, "the address")), item("copy-request", "Method and address", () => copyText(text, "the request"))],
       },
     ],
-    [...(!where.chain.length && !told.connector && told.way?.length ? [item("ask-connect", "Ask Claude what this request is…", () => askConnector(where, told, call, address), { icon: <IconAgent size={I} /> })] : []), item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
+    [...(!where.chain.length && told.way?.length && (!told.connector || told.stale) ? [item("ask-connect", told.connector ? "Ask Claude to check it again…" : "Ask Claude what this request is…", () => askConnector(where, told, call, told.connector ? "{…}" : address), { icon: <IconAgent size={I} /> })] : []), item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
     connector.last,
   );
 }

@@ -69,6 +69,24 @@ export function suggestFrom(way: readonly WayStep[], callers: (step: WayStep) =>
   return way.at(-2) ?? way.at(-1);
 }
 
+/**
+ * What's wrong with a connector against the project as read: `gone`, a function it names isn't there (it's
+ * never applied); `outdated`, the function it hangs on changed since it was said, or a line it quotes isn't
+ * in the code as quoted (`moved`: scanner listConnectors). Shown, never decided: it stays until someone looks.
+ */
+export type ConnectorIssue = "gone" | "outdated" | "spare";
+export function connectorHealth(s: Snapshot, c: Connector, moved?: ReadonlySet<string> | readonly string[]): "gone" | "outdated" | undefined {
+  if (!nodeAt(s, c.from) || !nodeAt(s, c.sends)) return "gone";
+  const has = (k: string) => (moved instanceof Set ? moved.has(k) : !!(moved as readonly string[] | undefined)?.includes(k));
+  return (c.seen && seenOf(s, c.from) !== c.seen) || has(connectorKey(c)) ? "outdated" : undefined;
+}
+/** A sentence for each. */
+export const ISSUE_WORDS: Record<ConnectorIssue, string> = {
+  gone: "its function isn't in the code any more",
+  outdated: "the code changed since it was said",
+  spare: "no longer needed: the code tells this request now",
+};
+
 /** What a connector is, in the words beside its request. */
 export const connectorWord = (c: Pick<Connector, "by" | "state">, name: (engine: string) => string) => (c.by === "hand" ? "set by hand" : `${c.state === "suggested" ? "suggested" : "told"} by ${name(c.by)}`);
 

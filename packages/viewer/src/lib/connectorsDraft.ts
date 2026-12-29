@@ -1,10 +1,10 @@
 import type { AgentEngine, ConnectorBackendWork, ConnectorsDraft, ConnectorWork } from "@pervidere/schema";
 import { create } from "zustand";
 import { endpointKey, endpointsOf } from "../graph/backendMatch.ts";
-import { connectorKey } from "../graph/connectors.ts";
+import { connectorKey, seenOf } from "../graph/connectors.ts";
 import { useExplorer } from "../store.ts";
 import { folderOf, loadBackends, readBackend, readDirOf, useBackends } from "./backends.ts";
-import { loadConnectors } from "./connectors.ts";
+import { loadConnectors, saveConnectors } from "./connectors.ts";
 import { modelFor } from "./contractsDraft.ts";
 import { getJson } from "./tests.ts";
 
@@ -132,7 +132,10 @@ export const acceptConnect = () =>
     const root = rootNow();
     if (!s.draft || !keys.length || !root) return;
     await post("/save", { id: s.draft.id, keys });
-    await loadConnectors(root, useExplorer.getState().snapshot ?? undefined);
+    const snapshot = useExplorer.getState().snapshot ?? undefined;
+    await loadConnectors(root, snapshot);
+    // as the code is now: when their function changes, they say they may be out of date
+    if (snapshot?.rootDir === root) await saveConnectors(root, (all) => all.map((c) => (keys.includes(connectorKey(c)) && !c.seen && seenOf(snapshot, c.from) ? { ...c, seen: seenOf(snapshot, c.from) } : c)), snapshot);
     useConnect.setState({ draft: undefined, off: [] });
     await followConnect();
     if (!useConnect.getState().draft) useConnect.setState({ open: false });

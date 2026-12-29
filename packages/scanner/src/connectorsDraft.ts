@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { AGENT_ENGINES, type AgentEngine, type Connector, type ConnectorBackendWork, type ConnectorPlace, type ConnectorProof, type ConnectorsDraft, type ConnectorWork, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
 import { readLibrary } from "./agentLibrary.ts";
 import type { Answer } from "./answer.ts";
 import { MODEL_NAME, type Question } from "./askOnce.ts";
 import { CONNECT_FORMAT, CONNECT_SKILL_NAME } from "./connectSkill.ts";
-import { connectorKey, connectorProblem, readConnectors, saveConnectors } from "./connectors.ts";
+import { connectorKey, connectorProblem, foundProof, readConnectors, saveConnectors } from "./connectors.ts";
+
+export { foundProof } from "./connectors.ts";
 
 /*
  * Connectors proposed by an assistant, outside any conversation ("Connect requests"): the app lists the
@@ -27,7 +29,6 @@ export const WORK_MAX = 400;
 const WAYS_MAX = 60;
 const WAY_MAX = 12;
 const ENDPOINTS_MAX = 3000;
-const FILE_MAX = 2 * 1024 * 1024;
 const TIMEOUT = 20 * 60_000;
 
 interface Job {
@@ -100,28 +101,6 @@ export function answeredConnectors(text: string): unknown[] | string {
 }
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
-/** The quoted line as it is in the file: at its number, or within a few lines of it (the number corrected). undefined: not there. */
-export function foundProof(root: string, p: ConnectorProof, lines?: string[]): ConnectorProof | undefined {
-  let all = lines;
-  if (!all) {
-    try {
-      const top = realpathSync(root);
-      const file = realpathSync(join(top, p.file));
-      // (a link in the project could lead out of it)
-      if (!file.startsWith(top + sep) || statSync(file).size > FILE_MAX) return undefined;
-      all = readFileSync(file, "utf8").split(/\r?\n/);
-    } catch {
-      return undefined;
-    }
-  }
-  const want = flat(p.text);
-  if (want.length < 4) return undefined;
-  for (const d of [0, -1, 1, -2, 2, -3, 3]) {
-    const line = all[p.line - 1 + d];
-    if (line !== undefined && flat(line).includes(want)) return { file: p.file, line: p.line + d, text: flat(line).slice(0, 500) };
-  }
-  return undefined;
-}
 
 interface Judged {
   proposals: Connector[];

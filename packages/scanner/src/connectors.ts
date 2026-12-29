@@ -1,6 +1,6 @@
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
-import { AGENT_ENGINES, type Connector, type ConnectorList, type ConnectorPlace } from "@pervidere/schema";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, sep } from "node:path";
+import { AGENT_ENGINES, type Connector, type ConnectorList, type ConnectorPlace, type ConnectorProof } from "@pervidere/schema";
 
 /*
  * The project's backend connectors: `.pervidere/connectors.json`, kept in git with the project beside
@@ -111,7 +111,37 @@ export function saveConnectors(root: string, connectors: unknown, was?: unknown)
   return { connectors: out.connectors };
 }
 
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+const PROOF_FILE_MAX = 2 * 1024 * 1024;
+/** The quoted line as it is in the file: at its number, or within a few lines of it (the number corrected). undefined: not there. */
+export function foundProof(root: string, p: ConnectorProof, files?: Map<string, string[] | undefined>): ConnectorProof | undefined {
+  let all = files?.get(p.file);
+  if (!files?.has(p.file)) {
+    try {
+      const top = realpathSync(root);
+      const file = realpathSync(join(top, p.file));
+      // (a link in the project could lead out of it)
+      if (file.startsWith(top + sep) && statSync(file).size <= PROOF_FILE_MAX) all = readFileSync(file, "utf8").split(/\r?\n/);
+    } catch {
+      // not there: nothing is quoted from it
+    }
+    files?.set(p.file, all);
+  }
+  if (!all) return undefined;
+  const want = flat(p.text);
+  if (want.length < 4) return undefined;
+  for (const d of [0, -1, 1, -2, 2, -3, 3]) {
+    const line = all[p.line - 1 + d];
+    if (line !== undefined && flat(line).includes(want)) return { file: p.file, line: p.line + d, text: flat(line).slice(0, 500) };
+  }
+  return undefined;
+}
+
+
+/** The project's connectors; `moved`: the ones whose quoted lines aren't in the code as quoted any more. */
 export const listConnectors = (root: string): ConnectorList => {
   const { connectors, error } = readConnectors(root);
-  return { connectors, ...(error ? { error } : {}) };
+  const files = new Map<string, string[] | undefined>();
+  const moved = connectors.filter((c) => c.because?.some((p) => !foundProof(root, p, files))).map(connectorKey);
+  return { connectors, ...(moved.length ? { moved } : {}), ...(error ? { error } : {}) };
 };

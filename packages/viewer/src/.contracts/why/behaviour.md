@@ -96,4 +96,4 @@ tickets: #241
 
 ## IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
 Bart (2026-12-29): discarding a thread takes minutes, so it should be disabled and gray at once, in Projects too. The time is git deleting the folder with the packages installed in it; the thread looked usable until that ended
-tickets: #242
+tickets: #243

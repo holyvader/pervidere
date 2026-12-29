@@ -59,11 +59,12 @@ export const PREVIEW_TONES: Record<"light" | "dark", Record<PreviewTone, { solid
 /**
  * The Projects panel (2026-12-18): where a worktree came from. Jira ticket (cyan 215), Linear ticket
  * (violet 300), Claude thread (orange 45), parallel step (teal 170): no blue, hue 240–280 is selection's.
+ * And what runs there now (green 150): its solid holds text, so it is darker in light themes.
  */
-export type ProjectTone = "jira" | "linear" | "claude" | "parallel";
-const projectHue: Record<ProjectTone, number> = { jira: 215, linear: 300, claude: 45, parallel: 170 };
+export type ProjectTone = "jira" | "linear" | "claude" | "parallel" | "running";
+const projectHue: Record<ProjectTone, number> = { jira: 215, linear: 300, claude: 45, parallel: 170, running: 150 };
 export const PROJECT_TONES: Record<"light" | "dark", Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>> = {
-  light: Object.fromEntries(Object.entries(projectHue).map(([k, h]) => [k, previewTone(h, false)])) as Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
+  light: Object.fromEntries(Object.entries(projectHue).map(([k, h]) => [k, k === "running" ? { ...previewTone(h, false), solid: [0.48, 0.13, h] } : previewTone(h, false)])) as Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
   dark: Object.fromEntries(Object.entries(projectHue).map(([k, h]) => [k, previewTone(h, true)])) as Record<ProjectTone, { solid: Oklch; subtle: Oklch; fg: Oklch }>,
 };
 

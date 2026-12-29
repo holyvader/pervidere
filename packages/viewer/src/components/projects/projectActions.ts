@@ -5,6 +5,8 @@ import { closeProject, switchTo, useOpenProjects } from "../../lib/openProjects.
 import { issueUrl, openTicket, sideViewItem } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { type PanelGroup, type PanelRow, pruneWorktrees, refreshProjects, removeWorktree } from "../../lib/projectsPanel.ts";
+import type { RunningScript } from "../../lib/runningScripts.ts";
+import { useScripts } from "../../lib/scripts.ts";
 import { isDiscardingDir, loadThreads, openWorkspace, useThreads } from "../../lib/threads.ts";
 import { rereadBranchRequests } from "../../lib/branchRequests.ts";
 import { useAgent } from "../../lib/agent.ts";
@@ -74,6 +76,14 @@ export function unsavedOf(root: string): string[] {
 export function askCloseProject(root: string) {
   if (unsavedOf(root).length) useProjectDialogs.setState({ close: root });
   else void closeProject(root);
+}
+
+/** A running script's output, in the Scripts tab of its project (opened first). */
+export async function showRun(row: Pick<PanelRow, "dir" | "state" | "thread">, run: RunningScript) {
+  await openRow(row);
+  if (useExplorer.getState().snapshot?.rootDir !== row.dir) return;
+  await useScripts.getState().load(row.dir);
+  if (useScripts.getState().dir === row.dir) useScripts.getState().show(run.script);
 }
 
 /** The Claude panel on that thread: its workspace first. */

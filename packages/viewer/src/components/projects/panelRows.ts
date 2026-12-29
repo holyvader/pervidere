@@ -5,11 +5,11 @@ import { useClaudeTabStates, useOpenProjects } from "../../lib/openProjects.ts";
 import { useProjectLabels } from "../../lib/projectLabels.ts";
 import { removeProjects } from "../../lib/projects.ts";
 import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
-import { useRunningScripts } from "../../lib/runningScripts.ts";
+import { runName, stopRuns, useRunningScripts } from "../../lib/runningScripts.ts";
 import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts";
 import { isDiscarding, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
-import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
+import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showRun, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
 import type { RowMenuActions } from "./projectsMenus.tsx";
 
 /* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
@@ -36,6 +36,8 @@ export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActio
   prune: () => void doPrune(g ? viaOf(g) : r.dir),
   forget: () => void forget([r.dir]),
   refresh: readAgain,
+  output: (run) => void showRun(r, run),
+  stop: (runs) => void stopRuns(runs),
   terminal: () =>
     void openRow(r).then(() => {
       if (useExplorer.getState().snapshot?.rootDir === r.dir) void newTerminal();
@@ -69,10 +71,9 @@ export function usePanelContext(): PanelContext {
           const main = threads[dir] ? threadState(dir, "main") : undefined;
           if (main === "needs-input" || main === "working") return main;
         }
-        const t = tabStates[dir];
-        if (t) return t;
-        return scripts.has(dir) ? "script" : undefined;
+        return tabStates[dir];
       },
+      runs: (dir) => scripts[dir],
       label: (dir) => pkgs[dir],
       discarding: (t) => isDiscarding(t.rootDir, t.id),
     };
@@ -92,7 +93,7 @@ export interface TipFact {
   tail?: string;
   /** A path or a branch: monospace. */
   code?: boolean;
-  tone?: "changed";
+  tone?: "changed" | "running";
 }
 export interface Tip {
   title: string;
@@ -121,6 +122,7 @@ const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: 
 /** The row's tooltip: everything that identifies it, one fact a line. */
 export function rowTip(r: PanelRow, project?: string): Tip {
   const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];
+  if (r.runs) facts.push({ label: "Running", value: r.runs.map(runName).join(", "), tone: "running" });
   if (r.chat) facts.push({ label: "From the chat", value: r.chat });
   if (project) facts.push({ label: "Project", value: project });
   if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });

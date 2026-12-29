@@ -99,8 +99,8 @@ export function ThreadStrip() {
   };
   const menuThread = threads.find((t) => t.rec.id === menu?.id);
   return (
-    <Flex h="30px" flexShrink={0} bg="shell.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
-      <div ref={strip} className="pv-tabstrip" role="tablist" aria-label={`${ai} threads`} data-ai-threads="" style={{ flex: 1 }} onKeyDown={onKey}>
+    <Flex h={textPx(28)} flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
+      <div ref={strip} className="pv-tabstrip pv-threadtabs" role="tablist" aria-label={`${ai} threads`} data-ai-threads="" style={{ flex: 1 }} onKeyDown={onKey}>
         {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen }) => {
           const lost = rec.archived === "lost";
           const selected = rec.id === key.thread;
@@ -110,7 +110,7 @@ export function ThreadStrip() {
             <Tooltip key={rec.id} content={tip}>
               <div
                 role="tab"
-                className="pv-ttab"
+                className="pv-line"
                 aria-selected={selected}
                 aria-label={`${rec.title}, ${word.toLowerCase()}`}
                 tabIndex={selected ? 0 : -1}
@@ -135,7 +135,7 @@ export function ThreadStrip() {
                 }}
               >
                 <StateDot state={lost ? "lost" : state} seen={seen} />
-                <span className="pv-ttab__name" style={{ maxWidth: 160 }}>
+                <span>
                   {rec.title.length > 18 ? `${rec.title.slice(0, 17)}…` : rec.title}
                 </span>
               </div>

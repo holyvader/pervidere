@@ -8,7 +8,7 @@
  * The app shows a sent attachment again through `GET /api/agent/attachment?id=` (`attachmentFile`).
  */
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, lstatSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
 /** At most this many attachments with one message. */
@@ -82,6 +82,8 @@ export function parseAttachments(raw: unknown): AgentAttachment[] | { error: str
     if (size > ATTACH_FILE_MAX) return { error: `${r.name} is larger than ${ATTACH_FILE_MAX / 1024 / 1024} MB`, status: 413 };
     total += size;
     if (total > ATTACH_TOTAL_MAX) return { error: `The attachments are larger than ${ATTACH_TOTAL_MAX / 1024 / 1024} MB together`, status: 413 };
+    if (r.type && !matchesType(r.type as string, Buffer.from(r.data.slice(0, 16), "base64")))
+      return { error: "Attachment content does not match the selected type." };
     ids.add(r.id);
     out.push({ id: r.id, name: r.name, type: (r.type as string | undefined) ?? "", data: r.data });
   }
@@ -97,7 +99,7 @@ export function inlineKind(type: string, size: number): SavedAttachment["inline"
 
 /** Removes saved attachments older than ATTACH_KEEP_MS (best effort). */
 export function sweepAttachments(root: string, now = Date.now()): void {
-  if (!existsSync(root)) return;
+  if (!existsSync(root) || !lstatSync(root).isDirectory()) return;
   for (const d of readdirSync(root)) {
     if (!ID.test(d)) continue;
     try {
@@ -108,18 +110,52 @@ export function sweepAttachments(root: string, now = Date.now()): void {
   }
 }
 
+/** A declared content type alone cannot authorize an inline image or document. */
+export function matchesType(type: string, data: Buffer) {
+  const head = data.subarray(0, 12).toString("latin1");
+  switch (type) {
+    case "image/png": return head.startsWith("\x89PNG\r\n\x1a\n");
+    case "image/jpeg": return head.startsWith("\xff\xd8\xff");
+    case "image/gif": return head.startsWith("GIF87a") || head.startsWith("GIF89a");
+    case "image/webp": return head.startsWith("RIFF") && head.slice(8,12) === "WEBP";
+    case "application/pdf": return head.startsWith("%PDF-");
+    default: return true;
+  }
+}
+
+const STORE_MAX = 512 * 1024 * 1024;
+function storedSize(root: string) {
+  let total = 0;
+  for (const id of readdirSync(root)) {
+    if (!ID.test(id)) continue;
+    const dir = join(root,id);
+    if (!lstatSync(dir).isDirectory()) continue;
+    for (const f of readdirSync(dir)) total += lstatSync(join(dir,f)).size;
+  }
+  return total;
+}
+
 /** Saves a message's attachments under `root` (each in its own folder). */
 export function saveAttachments(root: string, list: readonly AgentAttachment[]): SavedAttachment[] {
-  mkdirSync(root, { recursive: true });
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (!lstatSync(root).isDirectory()) throw new Error("Invalid attachment store");
   sweepAttachments(root);
   const real = realpathSync(root);
+  if (storedSize(real) + list.reduce((n,a) => n + decodedSize(a.data),0) > STORE_MAX)
+    throw new Error("Saved attachments exceed 512 MiB. Clear old attachments first.");
   return list.map((a) => {
+    if (!ID.test(a.id)) throw new Error("Invalid attachment identifier");
     const dir = join(real, a.id);
-    mkdirSync(dir, { recursive: true });
+    const old = lstatSync(dir, { throwIfNoEntry: false });
+    if (!old) mkdirSync(dir, { mode: 0o700 });
+    else if (!old.isDirectory()) throw new Error("Invalid attachment folder");
     const name = safeName(a.name);
     const bytes = Buffer.from(a.data, "base64");
     const path = join(dir, name);
-    writeFileSync(path, bytes);
+    if (old) {
+      const existing = attachmentFile(real, a.id);
+      if (!existing || existing.name !== name || !readFileSync(path).equals(bytes)) throw new Error("Attachment is already in use");
+    } else writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
     const inline = inlineKind(a.type, bytes.length);
     return { id: a.id, name, type: a.type, size: bytes.length, path, ...(inline ? { inline } : {}) };
   });
@@ -201,7 +237,8 @@ export function attachmentFile(root: string, id: string): { path: string; name: 
   if (!ID.test(id)) return undefined;
   const dir = join(root, id);
   try {
-    const names = readdirSync(dir).filter((n) => statSync(join(dir, n)).isFile());
+    if (!lstatSync(dir).isDirectory()) return undefined;
+    const names = readdirSync(dir).filter((n) => lstatSync(join(dir, n)).isFile());
     if (names.length !== 1) return undefined;
     const name = names[0]!;
     const path = join(dir, name);
@@ -212,4 +249,4 @@ export function attachmentFile(root: string, id: string): { path: string; name: 
 }
 
 /** Headers for serving one: never run as a page on the app's origin (an SVG's script, an HTML file). */
-export const ATTACHMENT_HEADERS = { "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } as const;
+export const ATTACHMENT_HEADERS = { "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" } as const;

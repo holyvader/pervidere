@@ -152,12 +152,20 @@ export function PluginsSettings() {
   const picked = async (list: FileList | null) => {
     if (!list?.length) return;
     setInstallError(undefined);
+    if (list.length > 2048) return setInstallError("Choose a smaller plugin folder.");
+    let remaining = 2 * 1024 * 1024;
+    const pending: { path: string; file: File }[] = [];
     const files: { path: string; text: string }[] = [];
     for (const f of Array.from(list)) {
       const path = (f.webkitRelativePath || f.name).split("/").slice(1).join("/");
       if (!path || path.split("/").some((part) => part.startsWith(".")) || !/\.(json|js|md|txt)$/.test(path)) continue;
-      files.push({ path, text: await f.text() });
+      if (pending.length >= 64 || f.size > 256 * 1024 || (remaining -= f.size) < 0)
+        return setInstallError("Plugin limit: 64 files, 256 KiB each and 2 MiB in total.");
+      pending.push({ path, file: f });
     }
+    try {
+      for (const { path, file } of pending) files.push({ path, text: await file.text() });
+    } catch { return setInstallError("Could not read the selected folder."); }
     let manifest: { id?: unknown; name?: unknown } = {};
     try {
       manifest = JSON.parse(files.find((f) => f.path === "plugin.json")?.text ?? "");

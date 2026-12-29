@@ -203,6 +203,18 @@ function start(win) {
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
   });
   bridgeDebugger(win, sidecar.stdio[3], sidecar.stdio[4]);
+  let token = "";
+  win.webContents.session.webRequest.onBeforeSendHeaders((details, done) => {
+    const headers = details.requestHeaders;
+    for (const key of Object.keys(headers)) if (key.toLowerCase() === "x-pervidere-session") delete headers[key];
+    const sender = details.webContentsId;
+    const ours = (!win.isDestroyed() && sender === win.webContents.id) || (previewWin && !previewWin.isDestroyed() && sender === previewWin.webContents.id);
+    if (ours && token && details.frame && !details.frame.parent && isOwnPage(details.frame.url) &&
+        sidecarOrigin && details.url.startsWith(sidecarOrigin + "/api/") && !["mainFrame", "subFrame"].includes(details.resourceType)) {
+      headers["X-Pervidere-Session"] = token;
+    }
+    done({ requestHeaders: headers });
+  });
   let navigated = false;
   const stderr = [];
   let out = "";
@@ -211,6 +223,10 @@ function start(win) {
     const lines = out.split("\n");
     out = lines.pop() ?? "";
     for (const line of lines) {
+      if (/^PERVIDERE_SESSION=[0-9a-f]{64}$/.test(line.trim())) {
+        if (!navigated) token = line.trim().split("=")[1];
+        continue;
+      }
       const install = bundle && update.parseInstall(line.trim(), updateDir);
       if (install && !win.isDestroyed()) {
         // closing the window first: it asks about unsaved files while the sidecar still runs
@@ -666,18 +682,20 @@ app.on("before-quit", (e) => {
   if (!pendingUpdate) return stop();
   // an update: the sidecar first gives the saved sign-ins to the new build (scanner/src/keychainHandover.ts)
   let handed = false;
-  const done = () => {
+  const done = (passed = false) => {
     if (handed) return;
     handed = true;
+    if (passed !== true) pendingUpdate = null;
     stop();
   };
   let said = "";
   sidecar.stdout.on("data", (d) => {
     said += d;
-    if (said.includes("PERVIDERE_HANDED_OVER")) done();
+    if (said.includes("PERVIDERE_UPDATE_REFUSED")) done();
+    else if (said.includes("PERVIDERE_HANDED_OVER")) done(true);
   });
-  sidecar.once("exit", done);
-  setTimeout(done, 10_000);
+  sidecar.once("exit", () => done());
+  setTimeout(done, 45_000);
   try {
     sidecar.stdin.write("hand-over\n");
   } catch {

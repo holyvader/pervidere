@@ -500,6 +500,7 @@ export async function fetchFormatter(dir: string, file: string): Promise<Formatt
 /** A text with the project's linter's safe fixes, formatted with its formatter (the file's path picks its configs and parser). */
 export async function formatCode(dir: string, file: string, text: string): Promise<{ text?: string; formatter?: string; error?: string; lintError?: string }> {
   const res = await fetch("/api/code/format", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: dir, file, text }) });
+  if (res.status === 403 && typeof window !== "undefined") window.dispatchEvent(new Event("pv-restricted"));
   return (await res.json()) as { text?: string; formatter?: string; error?: string; lintError?: string };
 }
 

@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
+import { under } from "./projectAccess.ts";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { extractFile } from "./extract/index.ts";
 import type { FileExtract } from "./extract/types.ts";
@@ -6,6 +7,7 @@ import { createResolver } from "./resolve.ts";
 import type { WorkerRequest, WorkerResponse } from "./workers/extract.worker.ts";
 
 export interface CollectOptions {
+  root?: string;
   tsconfig?: string;
   cache?: Map<string, FileExtract>;
   maxWorkers?: number;
@@ -57,7 +59,23 @@ export async function collectFiles(initial: string[], opts: CollectOptions = {})
     opts.onCount?.(files.size, seen.size);
   };
 
+  let bytes = 0;
+  let admitted = 0;
   const enqueue = (path: string) => {
+    if (opts.root) {
+      try {
+        const real = realpathSync(path);
+        if (!under(opts.root, real)) return;
+        const st = statSync(real);
+        if (!st.isFile() || st.size > 16 * 1024 * 1024 || bytes + st.size > 512 * 1024 * 1024 || admitted >= 100_000) {
+          opts.onWarn?.("Scan budget reached. Some sources were skipped.");
+          return;
+        }
+        admitted++;
+        bytes += st.size;
+        path = real;
+      } catch { return; }
+    }
     const stamp = stampOf(path);
     if (!stamp) return;
     const cached = opts.cache?.get(path);

@@ -23,7 +23,7 @@ async function ask<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export const saveLogin = (origin: string, root: string, l: { id?: string; username: string; password: string }) => ask<Logins>({ op: "save", origin, root, ...l });
-export const deleteLogin = (id: string) => ask<object>({ op: "delete", id });
+export const deleteLogin = (id: string, root: string, origin: string) => ask<object>({ op: "delete", id, root, origin });
 /** `proxy`: the origin the page is shown from. The keychain is read here, so macOS may ask first. */
 export const loginTicket = (id: string, proxy: string) => ask<{ ticket: string }>({ op: "ticket", id, proxy }).then((r) => r.ticket);
 

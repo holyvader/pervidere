@@ -264,6 +264,8 @@ export function cloneUrlProblem(url: unknown): string | undefined {
     return "Not a repository URL: paste an https:// or git@host:path address";
   }
   if (!["https:", "http:", "ssh:", "git:", "file:"].includes(parsed.protocol)) return "Only https, ssh, git and file URLs can be cloned";
+  if (parsed.password || (parsed.protocol !== "ssh:" && parsed.username) || parsed.search || parsed.hash)
+    return "Use a clean repository URL without credentials, query or fragment. Use SSH or your Git credential manager.";
   if (parsed.protocol !== "file:" && (!parsed.hostname || parsed.hostname.startsWith("-"))) return "That URL has no host";
   if (parsed.pathname.replace(/\/+/g, "") === "") return "That URL names no repository";
   return undefined;

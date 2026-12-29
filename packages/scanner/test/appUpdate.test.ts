@@ -85,6 +85,7 @@ function updater(opts: { digest?: string; size?: number; bundle?: string; versio
       cmds.push(name);
       if (name === opts.fail) throw new Error(`${name} said no`);
       if (name === "ditto") mkdirSync(join(args[3]!, "Pervidere.app"));
+      if (args.includes("PervidereTeam")) return "TESTTEAM01";
       return args.includes("CFBundleIdentifier") ? (opts.bundle ?? "dev.pervidere.app") : (opts.version ?? "0.9.0");
     },
   });
@@ -101,7 +102,7 @@ test("check, download, verify, install", async () => {
   expect(await u.check()).toMatchObject({ phase: "available", release: { version: "0.9.0", size: body.length, changelog: "## 0.9.0\n- New: X\n" } });
   expect(u.download().phase).toBe("downloading");
   expect((await settle()).phase).toBe("ready");
-  expect(cmds).toEqual(["ditto", "plutil", "plutil", "codesign"]);
+  expect(cmds).toEqual(["ditto", "plutil", "plutil", "plutil", "codesign", "codesign", "codesign", "spctl"]);
   expect(existsSync(join(dir, "update.zip"))).toBe(false);
   // a check now keeps what's ready
   expect((await u.check()).phase).toBe("ready");
@@ -115,6 +116,7 @@ test.each([
   ["a file too long", { size: 1000 }, "larger"],
   ["another app", { bundle: "com.example" }, "another app"],
   ["another version", { version: "0.8.5" }, "another version"],
+  ["an unapproved application", { fail: "spctl" }, "spctl said no"],
   ["a broken signature", { fail: "codesign" }, "codesign said no"],
 ] as const)("%s is never offered for install", async (_name, opts, message) => {
   const { u, dir, installs, settle } = updater(opts);

@@ -4,6 +4,7 @@
  * them into the app's resources):
  *   pervidere-server-<target triple>  one executable: the local server + scanner + the built viewer
  *   tsgo/                     TypeScript 7's native binary + lib.*.d.ts (it can't run from inside a Bun executable)
+ *   grammars/                 tree-sitter's WebAssembly files for Java, Kotlin and C# (packages/scanner/grammars) and its own
  *   builtin-plugins/          the repo's plugins/ (Linear, Jira): the app's built-in plugins, passed to the
  *                             sidecar as --builtin-plugins (plain folders: the plugin reader lstat's and hashes them)
  *
@@ -159,4 +160,14 @@ mkdirSync(builtinDir, { recursive: true });
 const builtinIds = readdirSync(builtinSrc, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("."));
 for (const e of builtinIds) cpSync(join(builtinSrc, e.name), join(builtinDir, e.name), { recursive: true, filter: (src) => !basename(src).startsWith(".") });
 
-console.log(`✔ ${relative(repo, serverOut)}\n✔ ${relative(repo, tsgoDir)}/ (tsc + ${libFiles.length} lib files)\n✔ ${relative(repo, builtinDir)}/ (${builtinIds.map((e) => e.name).join(", ")})`);
+// 7. The grammars the scanner reads Java, Kotlin and C# with (scanner/src/languages/grammars.ts), and
+//    tree-sitter's own WebAssembly file: read from a folder, named to the server in PERVIDERE_GRAMMARS_DIR.
+const grammarsSrc = join(scanner, "grammars");
+const grammarsDir = join(outDir, "grammars");
+rmSync(grammarsDir, { recursive: true, force: true });
+mkdirSync(grammarsDir, { recursive: true });
+const grammars = readdirSync(grammarsSrc).filter((f) => f.endsWith(".wasm") || f.startsWith("LICENSE"));
+for (const f of grammars) copyFileSync(join(grammarsSrc, f), join(grammarsDir, f));
+copyFileSync(join(pkgDir(scanner, "web-tree-sitter"), "web-tree-sitter.wasm"), join(grammarsDir, "web-tree-sitter.wasm"));
+
+console.log(`✔ ${relative(repo, serverOut)}\n✔ ${relative(repo, tsgoDir)}/ (tsc + ${libFiles.length} lib files)\n✔ ${relative(repo, builtinDir)}/ (${builtinIds.map((e) => e.name).join(", ")})\n✔ ${relative(repo, grammarsDir)}/ (${grammars.filter((f) => f.endsWith(".wasm")).length} grammars)`);

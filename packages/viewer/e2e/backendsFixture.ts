@@ -26,3 +26,11 @@ export const SEARCH: Record<string, string> = {
   "app/main.py": `from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get("/similar/{slug}")\ndef similar(slug: str): ...\n`,
   "docs/openapi.yaml": `openapi: 3.1.0\ninfo: { title: Search, version: "1" }\npaths:\n  /similar/{slug}:\n    get:\n      summary: Articles like this one\n      responses:\n        "200":\n          content:\n            application/json:\n              schema: { type: array, items: { $ref: "#/components/schemas/Hit" } }\ncomponents:\n  schemas:\n    Hit:\n      type: object\n      required: [slug, score]\n      properties:\n        slug: { type: string }\n        score: { type: number }\n        author: { type: object, properties: { name: { type: string } } }\n`,
 };
+/** The same server written in Java (Spring, a Spring Data repository): read by its syntax. */
+export const JAVA: Record<string, string> = {
+  "pom.xml": `<project><artifactId>shop-java</artifactId></project>\n`,
+  "src/main/java/shop/ArticleController.java": `package shop;\n\nimport org.springframework.web.bind.annotation.*;\n\n@RestController\n@RequestMapping("/articles")\npublic class ArticleController {\n  private final ArticleService articles;\n\n  public ArticleController(ArticleService articles) {\n    this.articles = articles;\n  }\n\n  @GetMapping("/{slug}")\n  public Article getArticle(@PathVariable String slug) {\n    return articles.find(slug);\n  }\n}\n`,
+  "src/main/java/shop/ArticleService.java": `package shop;\n\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class ArticleService {\n  private final ArticleRepository repository;\n\n  public ArticleService(ArticleRepository repository) {\n    this.repository = repository;\n  }\n\n  public Article find(String slug) {\n    return repository.findBySlug(slug);\n  }\n}\n`,
+  "src/main/java/shop/ArticleRepository.java": `package shop;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\n\npublic interface ArticleRepository extends JpaRepository<Article, Long> {\n  Article findBySlug(String slug);\n}\n`,
+  "src/main/java/shop/Article.java": `package shop;\n\nimport jakarta.persistence.*;\n\n@Entity\npublic class Article {\n  @Id\n  private Long id;\n  private String slug;\n  private String title;\n}\n`,
+};

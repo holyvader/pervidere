@@ -261,7 +261,8 @@ export async function backendsRequest(sub: string, method: string | undefined, q
     const key = `${dir}\0${openapi ?? ""}`;
     let job = reading.get(key);
     if (!job) {
-      job = Promise.all([ctx.read(dir), branchOf(dir)]).then(([snapshot, branch]) => ({ snapshot: withOpenApi(snapshot, dir, openapi), ...(branch ? { branch } : {}) }));
+      // (its Java, Kotlin and C# code first: the OpenAPI file then adds only the endpoints no code shows)
+      job = Promise.all([ctx.read(dir).then(async (snapshot) => (await import("./languages/index.ts")).withLanguages(snapshot, dir)), branchOf(dir)]).then(([snapshot, branch]) => ({ snapshot: withOpenApi(snapshot, dir, openapi), ...(branch ? { branch } : {}) }));
       reading.set(key, job);
       const over = () => reading.delete(key);
       job.then(over, over);

@@ -161,3 +161,5 @@ IDE-81 the call tree starts again at what you double-click in it, at Focus call 
   tags: files
 IDE-82 a file that declares no component but renders one, as an app's entry file does, has a Render tree that starts at the file, and Open App Root shows it
   tags: files
+IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
+  tags: scripts

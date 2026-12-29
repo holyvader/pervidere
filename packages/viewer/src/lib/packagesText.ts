@@ -1,4 +1,5 @@
 import type { PackageChange, PackageFolder } from "@pervidere/schema";
+import type { Culprit } from "./packagesFailure.ts";
 
 /* What the outdated packages notice says, in words (test/packages.test.ts). */
 
@@ -31,8 +32,16 @@ export const inText = (c: PackageChange) => {
 };
 export const changeText = (c: PackageChange) => `${c.name}${inText(c) ? ` (${inText(c)})` : ""}: ${c.have ?? "not installed"} → ${c.want}`;
 export const folderText = (f: PackageFolder, name: string) => [`${name}: ${f.command}`, ...f.changes.map((c) => `- ${changeText(c)}`), ...(f.others ? [`- ${othersText(f)}`] : [])].join("\n");
-/** The question before a script starts. */
-export const askText = (f: PackageFolder, script: string) => `Install ${plural(countOf(f), "package")} before ${script} starts?`;
+/** Why a script failed: "dev failed because zod isn't installed". */
+export function failedText(script: string, culprits: readonly Culprit[]): string {
+  const [first] = culprits;
+  const why = (c: Culprit) => (c.missing ? "isn't installed" : c.have && c.want ? `is ${c.have} and should be ${c.want}` : "is outdated");
+  if (culprits.length === 1) return `${script} failed because ${first!.name} ${why(first!)}`;
+  const names = culprits.length === 2 ? `${first!.name} and ${culprits[1]!.name}` : `${first!.name} and ${culprits.length - 1} more packages`;
+  return `${script} failed because ${names} ${culprits.every((c) => c.missing) ? "aren't installed" : culprits.some((c) => c.missing) ? "are missing or outdated" : "are outdated"}`;
+}
+/** What the install does about it. */
+export const remedyText = (f: PackageFolder, never?: boolean) => (never ? "Nothing is installed in this folder yet." : `${causeText([f])}: ${plural(countOf(f), "package")} to install.`);
 
 /** What a dismissal remembers: the same list again stays away, any other comes back. */
 export const signature = (folders: readonly PackageFolder[]) => folders.map((f) => `${f.path}:${f.changes.map((c) => `${c.name}@${c.have ?? ""}>${c.want}`).join(",")}+${f.others}`).join("|");

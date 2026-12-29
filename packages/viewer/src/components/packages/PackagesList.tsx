@@ -1,10 +1,10 @@
-import { Button, Checkbox, Spinner } from "@pervidere/design-system";
+import { Button, Spinner } from "@pervidere/design-system";
 import type { PackageFolder } from "@pervidere/schema";
 import { useState } from "react";
-import { installPackages, type PackagesQuestion, setPackagesSetting, usePackages } from "../../lib/packages.ts";
-import { askText, causeText, inText, othersText } from "../../lib/packagesText.ts";
+import { installAndRunAgain, installPackages, notNow, type PackagesFailure, usePackages } from "../../lib/packages.ts";
+import { failedText, inText, othersText, remedyText } from "../../lib/packagesText.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { folderEntries, folderName, openAsking, packageEntries, packagesActions, questionEntries } from "./packagesMenus.tsx";
+import { failureEntries, folderEntries, folderName, openAsking, packageEntries, packagesActions } from "./packagesMenus.tsx";
 import "./packages.css";
 
 /** The outdated packages by folder (the status bar's list, the Welcome step), each folder with its own Install. */
@@ -87,27 +87,18 @@ function Changes({ f, root, folders, onOpen }: { f: PackageFolder; root: string;
   );
 }
 
-/** The Scripts tab, before a script starts with its packages outdated. */
-export function PackagesQuestionCard({ q }: { q: PackagesQuestion }) {
-  const always = usePackages((s) => s.start === "install");
+/** The Scripts tab, over the output of a script that failed because of its packages. */
+export function PackagesFailureCard({ f }: { f: PackagesFailure }) {
+  const busy = usePackages((s) => !!s.busy[f.root]);
+  const title = failedText(f.script, f.culprits);
   return (
-    <div
-      className="pv-packages__ask"
-      role="group"
-      aria-label={askText(q.folder, q.script)}
-      data-menu=""
-      tabIndex={-1}
-      onContextMenu={(e) => openMenu(e, () => questionEntries(q), q.script)}
-    >
-      <h3>{askText(q.folder, q.script)}</h3>
-      <p>{causeText([q.folder])}.</p>
-      <Changes f={q.folder} root={q.root} folders={[q.folder]} />
-      <div className="pv-packages__buttons">
-        <Button size="xs" colorPalette="accent" autoFocus onClick={() => q.answer("install")}>Install and start</Button>
-        <Button size="xs" variant="outline" onClick={() => q.answer("start")}>Start anyway</Button>
-        <Button size="xs" variant="ghost" onClick={() => q.answer("cancel")}>Cancel</Button>
-        <Checkbox size="xs" checked={always} onCheckedChange={(on) => setPackagesSetting("start", on ? "install" : "ask")}>Always install first</Checkbox>
+    <div className="pv-packages__failure" role="group" aria-label={title} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => failureEntries(f, busy), f.script)}>
+      <div>
+        <b>{title}</b>
+        <span title={remedyText(f.folder, f.never)}>{remedyText(f.folder, f.never)}</span>
       </div>
+      <Button size="xs" colorPalette="accent" disabled={busy} title={f.folder.command} onClick={() => void installAndRunAgain(f)}>{busy ? "Installing…" : "Install and run again"}</Button>
+      <Button size="xs" variant="ghost" onClick={() => notNow(f.run)}>Not now</Button>
     </div>
   );
 }

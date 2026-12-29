@@ -3,7 +3,7 @@
  * copy of the next-app fixture whose pnpm-lock.yaml moved on since its install, with a subfolder that
  * installs by itself. The `pnpm` on the server's PATH is a stand-in that writes the lockfile's versions
  * to node_modules (no network). Steps: the status bar's chip and list, their right-click menus (mouse
- * and ⇧F10), the Welcome step, the question before a script starts, installing (a failure, one folder,
+ * and ⇧F10), the Welcome step, the suggestion under a script that failed because of them, installing (a failure, one folder,
  * all), a package.json edited on disk, Settings › Project.
  * Stops the server it started (its process group). KEEP=1 leaves server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun run e2e:packages [outDir]   (in packages/viewer)
@@ -32,13 +32,15 @@ const put = (dir: string, versions: Record<string, string>) => Object.entries(ve
 const lock = (versions: Record<string, string>, specs: Record<string, string>) =>
   `lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n${Object.entries(versions).map(([n, v]) => `      ${n}:\n        specifier: ${specs[n]}\n        version: ${v}\n`).join("")}\npackages:\n`;
 const deps = { next: "^15.1.0", react: "^19.0.0", zod: "^3.0.0" };
-write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs" }, dependencies: deps }, null, 2));
+write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs", report: "node report.cjs", broken: "node broken.cjs" }, dependencies: deps }, null, 2));
 write("pnpm-lock.yaml", lock({ next: "15.3.0", react: "19.1.0", zod: "3.24.0" }, deps));
 put("", { next: "15.1.0", react: "19.0.0", zod: "3.24.0" });
 write("tools/package.json", JSON.stringify({ name: "tools", dependencies: { tsx: "^4.0.0" } }, null, 2));
 write("tools/pnpm-lock.yaml", lock({ tsx: "4.20.0" }, { tsx: "^4.0.0" }));
 put("tools", { tsx: "4.1.0" });
 write("dev-server.cjs", `require("http").createServer((q, r) => (r.setHeader("content-type", "text/html"), r.end("<h1>web-app</h1>"))).listen(${devPort}, () => console.log("ready on http://localhost:${devPort}/ with react", require("./node_modules/react/package.json").version));\n`);
+write("report.cjs", `const { version } = require("./node_modules/react/package.json");\nif (version !== "19.1.0") throw new Error("Cannot find module 'react/compiler-runtime'");\nconsole.log("report with react", version);\n`);
+write("broken.cjs", `console.error("the database is down");\nprocess.exit(1);\n`);
 write(".gitignore", "node_modules\n");
 // the stand-in: `pnpm install` puts the lockfile's versions in place (fails once when told to), `pnpm run x` runs the script
 mkdirSync(join(tmp, "bin"));
@@ -163,22 +165,30 @@ try {
   });
   check(line.includes('"react"'), "a package opens its line in package.json", line);
 
-  // ── before a script starts ───────────────────────────────────────────────────────────────────
+  // ── a script and its packages ────────────────────────────────────────────────────────────────
+  const card = page.locator(".pv-packages__failure");
+  const scripts = page.locator(".pv-scripts");
   await palette("Run Script: dev");
-  const ask = page.locator(".pv-packages__ask");
-  await ask.waitFor({ timeout: 5000 });
-  check((await ask.innerText()).includes("Install 2 packages before dev starts?"), "dev asks first, about its own folder", await ask.innerText());
-  await shot("2-question");
-  m = await menuOf(ask, "mouse", { x: 300, y: 20 });
-  check(has(m, "Install and start", "Start anyway", "Copy the list", "Don't start it"), "the question's menu", m);
-  await closeMenu();
-  await ask.getByRole("button", { name: "Cancel" }).click();
-  await ask.waitFor({ state: "hidden" });
-  check((await page.locator(".pv-scripts").innerText()).includes("Not run yet"), "Cancel: nothing started");
-  await palette("Run Script: dev");
-  await ask.getByRole("button", { name: "Start anyway" }).click();
   await page.locator(".pv-scripts", { hasText: "with react 19.0.0" }).waitFor({ timeout: 10000 });
-  check(installed("node_modules/react") === "19.0.0", "Start anyway: it runs with the old ones");
+  check(!(await card.isVisible()) && installed("node_modules/react") === "19.0.0", "dev starts at once with outdated packages: no question, nothing installed");
+  await palette("Run Script: broken");
+  await page.locator(".pv-scripts", { hasText: "the database is down" }).waitFor({ timeout: 10000 });
+  await scripts.getByText(/failed · exit 1/).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(1200);
+  check(!(await card.isVisible()), "a script that failed for something else: no suggestion");
+  await palette("Run Script: report");
+  await card.waitFor({ timeout: 10000 });
+  check((await card.innerText()).includes("report failed because react is 19.0.0 and should be 19.1.0") && (await scripts.innerText()).includes("react/compiler-runtime"), "one that failed because of an outdated package: why, over its output", await card.innerText());
+  await shot("2-failure");
+  m = await menuOf(card, "mouse", { x: 8, y: 6 });
+  check(has(m, "Install and run again", "Package settings…", "Copy the reason", "Copy the list", "Not now"), "the suggestion's menu", m);
+  await closeMenu();
+  m = await menuOf(card, "keyboard");
+  check(has(m, "Install and run again"), "and from the keyboard (⇧F10)", m);
+  await closeMenu();
+  await card.getByRole("button", { name: "Not now" }).click();
+  await card.waitFor({ state: "hidden" });
+  check((await scripts.innerText()).includes("react/compiler-runtime"), "Not now: the suggestion goes, the output stays");
 
   // ── Welcome ──────────────────────────────────────────────────────────────────────────────────
   await page.keyboard.press("Escape");
@@ -217,16 +227,21 @@ try {
   check(again, "Restart dev started it again, with the new ones", await devRuns());
 
   // ── an edit on disk ──────────────────────────────────────────────────────────────────────────
-  write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs" }, dependencies: { ...deps, zod: "^4.0.0" } }, null, 2));
+  write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs", report: "node report.cjs" }, dependencies: { ...deps, zod: "^4.0.0" } }, null, 2));
   check(await chipSays("1 package to install"), "package.json edited on disk: the chip comes back by itself");
   await menuOf(chip);
   await menu.getByRole("menuitem", { name: "Dismiss until they change" }).click();
   await chip.waitFor({ state: "hidden", timeout: 3000 });
-  await palette("Run Script: dev");
-  await page.waitForTimeout(800);
-  check(!(await ask.isVisible()), "dismissed: a script starts without the question too");
-  write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs" }, dependencies: { ...deps, zod: "^4.1.0" } }, null, 2));
+  write("package.json", JSON.stringify({ name: "web-app", version: "3.0.0", scripts: { dev: "node dev-server.cjs", report: "node report.cjs" }, dependencies: { ...deps, zod: "^4.1.0" } }, null, 2));
   check(await chipSays("1 package to install"), "another change brings it back");
+
+  // ── install and run again ────────────────────────────────────────────────────────────────────
+  put("", { react: "19.0.0" });
+  await palette("Run Script: report");
+  await card.waitFor({ timeout: 10000 });
+  await card.getByRole("button", { name: "Install and run again" }).click();
+  await page.locator(".pv-scripts", { hasText: "report with react 19.1.0" }).waitFor({ timeout: 15000 });
+  check(!(await card.isVisible()) && installed("node_modules/react") === "19.1.0", "Install and run again: installed, the script ran, the suggestion is gone");
 
   // ── the setting ──────────────────────────────────────────────────────────────────────────────
   await menuOf(chip);

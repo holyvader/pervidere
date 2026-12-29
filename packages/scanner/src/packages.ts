@@ -6,7 +6,7 @@ import semver from "semver";
 import { type Answer, isAnswer } from "./answer.ts";
 import { git } from "./git.ts";
 import { managerOf } from "./scripts.ts";
-import { placeOf } from "./setup.ts";
+import { installed, placeOf } from "./setup.ts";
 import type { ThreadsCtx } from "./threads.ts";
 
 /*
@@ -17,8 +17,8 @@ import type { ThreadsCtx } from "./threads.ts";
  * An install is a folder with a lockfile, with the workspaces that lockfile covers. Each dependency
  * its package.json files name is compared: the lockfile's version against node_modules', or
  * package.json's range where the lockfile doesn't follow package.json yet. What the packages use
- * themselves is only counted. A folder never installed isn't behind: the Welcome tab's "Install
- * packages" says that. A lockfile that can't be read leaves the ranges to go by.
+ * themselves is counted and named. A folder never installed isn't behind: the Welcome tab's "Install
+ * packages" says that, and `never` tells what it asks for, for a script that failed there. A lockfile that can't be read leaves the ranges to go by.
  */
 
 const LOCKS: [file: string, manager: PackageManager][] = [
@@ -314,7 +314,7 @@ const lineOf = (text: string, name: string, spec: string) => {
 const rangeOf = (spec: string) => semver.validRange(spec.replace(/^npm:(?:(?:@[^/]+\/)?[^@]+@)?/, "")) ?? undefined;
 
 /** One install: what its package.json files ask for against its node_modules. `members`: folders with a package.json, relative to `root`. */
-export async function compareInstall(root: string, members: string[], lockfile: string | undefined, countOthers = true): Promise<{ changes: PackageChange[]; others: number } | undefined> {
+export async function compareInstall(root: string, members: string[], lockfile: string | undefined, countOthers = true): Promise<{ changes: PackageChange[]; others: string[] } | undefined> {
   const pnp = readText(join(root, ".pnp.cjs"));
   if (pnp === undefined && !existsSync(join(root, "node_modules"))) return undefined;
   const lock = readLock(root, lockfile);
@@ -357,7 +357,7 @@ export async function compareInstall(root: string, members: string[], lockfile: 
       }
     }
   }
-  const others = lock && countOthers ? new Set((await lock.behind(root)).filter((n) => !named.has(n))).size : 0;
+  const others = lock && countOthers ? [...new Set((await lock.behind(root)).filter((n) => !named.has(n)))].sort() : [];
   return { changes: [...found.values()].sort((a, b) => a.name.localeCompare(b.name)), others };
 }
 
@@ -401,13 +401,13 @@ export async function outdatedPackages(dir: string, top: string | undefined, sub
   const out: PackageFolder[] = [];
   const add = async (root: string, at: string, members: string[], lockfile: string | undefined, whole: boolean) => {
     const got = await compareInstall(root, members, lockfile, whole);
-    if (!got || !(got.changes.length + got.others)) return;
+    if (!got || !(got.changes.length + got.others.length)) return;
     const manager = managerOf(root, (parseMap(readText(join(root, "package.json"))) ?? {}) as Pkg);
     const runs = join(dir, at);
     const from = relative(root, runs).split(sep).join("/");
     // a project that is one workspace of a bigger repository: paths from the project
     const changes = from ? got.changes.map((c) => ({ ...c, in: c.in.map((m) => (m === from ? "" : posix.relative(from, m))) })) : got.changes;
-    out.push({ dir: runs, path: at, manager, command: `${manager} install`, ...(lockfile && !from ? { lockfile } : {}), changes, others: got.others });
+    out.push({ dir: runs, path: at, manager, command: `${manager} install`, ...(lockfile && !from ? { lockfile } : {}), changes, others: got.others.length, ...(got.others.length ? { otherNames: got.others } : {}) });
   };
   const roots = folders.filter((f) => f && lockIn(join(dir, f)));
   const nearest = (f: string) => roots.filter((r) => f === r || f.startsWith(`${r}/`)).sort((a, b) => b.length - a.length)[0];
@@ -434,9 +434,26 @@ export async function outdatedPackages(dir: string, top: string | undefined, sub
   return out;
 }
 
+/** A folder nothing was ever installed for: everything its package.json asks for. */
+export function neverInstalled(dir: string, top: string | undefined): PackageFolder | undefined {
+  if (installed(dir, top)) return undefined;
+  const text = readText(join(dir, "package.json"));
+  const pkg = parseMap(text);
+  if (!text || !pkg) return undefined;
+  const asked = new Map(DEP_KINDS.filter((k) => k !== "optionalDependencies").flatMap((k) => Object.entries(mapAt(pkg, k) ?? {})).filter((e): e is [string, string] => typeof e[1] === "string"));
+  if (!asked.size) return undefined;
+  const manager = managerOf(dir, pkg as Pkg);
+  const changes = [...asked].map(([name, want]): PackageChange => {
+    const line = lineOf(text, name, want);
+    return { name, want, in: [""], ...(line ? { line } : {}) };
+  });
+  return { dir, path: "", manager, command: `${manager} install`, changes: changes.sort((a, b) => a.name.localeCompare(b.name)), others: 0 };
+}
+
 export async function packagesInfo(ctx: ThreadsCtx, path: unknown, subfolders: boolean): Promise<Answer> {
   const p = await placeOf(ctx, path);
   if (isAnswer(p)) return p;
-  const body: PackagesInfo = { dir: p.dir, folders: await outdatedPackages(p.dir, p.top, subfolders) };
+  const never = neverInstalled(p.dir, p.top);
+  const body: PackagesInfo = { dir: p.dir, folders: await outdatedPackages(p.dir, p.top, subfolders), ...(never ? { never } : {}) };
   return { status: 200, body };
 }

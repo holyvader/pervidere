@@ -125,3 +125,6 @@ tickets: #247
 ## IDE-82 a file that declares no component but renders one, as an app's entry file does, has a Render tree that starts at the file, and Open App Root shows it
 Found the same day by the same checks: Open App Root opened main.tsx and said it had no render tree
 tickets: #247
+
+## IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
+Bart (2026-12-29): the app asked "Install 17 packages before dev starts?" although dev would have run. Show the suggestion when we know the script failed because of that, otherwise none. The status bar and the Welcome tab still say what is outdated

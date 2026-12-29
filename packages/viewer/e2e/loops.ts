@@ -477,10 +477,16 @@ async function flowsPart() {
   const threads = await strip();
   await putLoop("look", [A("read", "[[say All good here.]]"), E()], C([["read", "end"]]));
   await putLoop("fix", [A("work", "[[write new-note.txt]]\n[[say Wrote it.]]"), { id: "keep", kind: "action", label: "Commit changes", do: "commit", x: 0, y: 0 }, H("check", "Is the note right?"), E()], C([["work", "keep"], ["keep", "check", "pass"], ["check", "end", "pass"]]), { version: 5 });
+  // a copy of the project holds what's committed: with other assistant files than the project it couldn't commit
+  execFileSync("git", ["add", ".claude"], { cwd: proj });
+  execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "commit", "-qm", "flows"], { cwd: proj });
   const view = page.getByRole("tab", { name: /^Agents & flows/ });
   await view.click();
   const side = page.locator(".pv-fl-side");
   const main = page.locator(".pv-fl").last();
+  const column = page.getByRole("region", { name: "Runs", exact: true });
+  const pill = page.locator("[data-flow-pill]");
+  const pillCard = page.locator(".pv-pill__card");
   await side.getByRole("list", { name: "Flows" }).waitFor();
   const row = (n: string) => side.getByRole("listitem", { name: n, exact: true });
   await row("look").waitFor();
@@ -511,7 +517,8 @@ async function flowsPart() {
   const card = main.getByRole("article", { name: "Checkpoint check" });
   await card.getByRole("button", { name: "Approve" }).waitFor({ timeout: 30000 });
   await page.waitForTimeout(400);
-  check((await row("fix").innerText()).includes("Needs you") && (await page.getByRole("tab", { name: "Agents & flows, a flow needs you" }).count()) === 1 && (await page.getByRole("button", { name: "Flows · 1 needs you" }).count()) === 1, "RUN a question shows on the flow, the activity bar and the status bar");
+  check((await row("fix").innerText()).includes("Needs you") && (await page.getByRole("tab", { name: "Agents & flows, a flow needs you" }).count()) === 1 && (await pill.innerText()).includes("needs you"), "RUN a question shows on the flow, the activity bar and the top bar");
+  check((await pillCard.count()) === 0, "PILL its card stays closed over the run itself");
   await shot("flows-asks");
   const right = async (at: Locator, position?: { x: number; y: number }) => {
     await at.click({ button: "right", ...(position ? { position } : {}) });
@@ -522,11 +529,52 @@ async function flowsPart() {
   };
   const m1 = await right(row("look"), { x: 40, y: 14 });
   check(m1 === "Open in the flow editor, Run now, Run with a message…, Pin to the top, Copy name, Copy file path, Delete…", `RUN right-click on a flow (${m1})`);
-  const m2 = await right(side.getByRole("option").first());
+  const m2 = await right(column.getByRole("option").first());
   check(m2.startsWith("Show the run, Open its flow, Stop"), `RUN right-click on a run (${m2})`);
+  // ── the runs' column: every flow's, then one's ──
+  check(/^Runs\s+of all flows/.test(await column.getByRole("heading").innerText()) && /fix[\s\S]*look/.test(await column.innerText()), "COL the column lists every flow's runs");
+  await row("look").locator(".pv-fl-row__main").click();
+  check((await column.getByRole("heading").innerText()).includes("of look") && !(await column.innerText()).includes("fix") && (await main.getByRole("heading", { name: "Run of look" }).count()) === 1 && !(await dialog().isVisible()), "COL a press on a flow lists its runs, the newest open");
+  const m4 = await right(column.getByRole("heading"));
+  check(m4 === "Run now, Open in the flow editor, Show the runs of all flows, Copy how they went", `COL right-click on the column (${m4})`);
+  await shot("flows-column-one");
+  const wide = async () => (await column.boundingBox())!.width;
+  const was = await wide();
+  const edge = (await column.boundingBox())!;
+  await page.mouse.move(edge.x + edge.width, 800);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width + 60, 800, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  check(Math.abs((await wide()) - was - 60) <= 2 && (await page.evaluate(() => localStorage.getItem("pervidere.flowRunsWidth"))) === String(Math.round(await wide())), `COL its edge is dragged and kept (${was} → ${await wide()})`);
+  await place.side.getByRole("radio", { name: /^Skills/ }).click();
+  check((await column.count()) === 0, "COL agents and skills have no such column");
+  await place.side.getByRole("radio", { name: /^Flows/ }).click();
+  await side.getByRole("button", { name: /^All flows/ }).click();
+  check(/of all flows/.test(await column.getByRole("heading").innerText()), "COL All flows lists every run again");
+  // ── the pill and its card, wherever you are ──
+  await page.getByRole("tab", { name: /^Explorer/ }).first().click();
+  await box().click();
+  await page.waitForTimeout(300);
+  check((await pillCard.isVisible()) && (await pillCard.getByRole("article", { name: "Checkpoint check" }).isVisible()) && (await pillCard.innerText()).includes("fix needs you"), "PILL away from the run its question opens under the pill");
+  check((await page.locator("[data-needs-you]").count()) === 0, "PILL …said once: no other badge counts it");
+  check(await box().evaluate((el) => el === document.activeElement), "PILL …and the message box keeps the focus");
+  await shot("pill-asks");
+  const m5 = await right(pill);
+  check(m5.startsWith("Show the run, Open its flow, Stop"), `PILL right-click on it (${m5})`);
+  await pillCard.getByRole("button", { name: "Close" }).click();
+  check((await pillCard.count()) === 0 && (await pill.innerText()).includes("needs you"), "PILL closed, the pill still says so");
+  await pill.click();
+  check((await pillCard.getByRole("list", { name: "Steps" }).innerText()).replace(/\s+/g, " ").includes("work Done"), "PILL a press opens the card with its steps");
+  await page.keyboard.press("Escape");
+  check((await pillCard.count()) === 0, "PILL Escape closes it");
+  await pill.click();
+  await pillCard.getByRole("button", { name: "Show the run" }).click();
+  await main.getByRole("heading", { name: "Run of fix" }).waitFor({ timeout: 5000 }).catch(() => {});
+  check((await main.getByRole("heading", { name: "Run of fix" }).count()) === 1 && (await pillCard.count()) === 0, "PILL Show the run goes to it");
   const m3 = await right(main.getByRole("heading", { name: "Run of fix" }));
   check(m3.startsWith("Show the run"), `RUN right-click on the run's page (${m3})`);
-  await side.locator('[role=option]').first().focus();
+  await column.locator('[role=option]').first().focus();
   await page.keyboard.press("Shift+F10");
   check((await page.locator("[role=menu]").last().locator("[role=menuitem]").count()) > 3, "RUN Shift+F10 opens a run's menu");
   await page.keyboard.press("Escape");
@@ -539,9 +587,11 @@ async function flowsPart() {
   check(/^.+\|pervidere\/fix-/.test(log), `RUN its Commit step committed on the copy's own branch (${log.trim()})`);
   check(!existsSync(join(proj, "new-note.txt")), "RUN what it wrote is not in the project yet");
   await shot("flows-take");
+  check((await pill.innerText()).includes("finished · changes to take"), "PILL its changes to take stay in the top bar");
   await take.getByRole("button", { name: "Take the changes" }).click();
   await take.waitFor({ state: "hidden", timeout: 20000 });
   check(existsSync(join(proj, "new-note.txt")) && (await main.innerText()).includes("You took its changes."), "RUN taken, it is");
+  check(!(await pill.innerText().catch(() => "")).includes("changes to take"), "PILL taken, the pill lets it go");
   // ── a schedule: drawn, turned on, run when its time comes ──
   await openPanel();
   await newLoop("nightly");
@@ -576,13 +626,20 @@ async function flowsPart() {
   await on.waitFor({ state: "hidden" });
   check(/Every day at 06:30[\s\S]*Next: /.test(await row("nightly").innerText()), `SCH on, it says when it runs next (${(await row("nightly").innerText()).replace(/\n/g, " · ")})`);
   const count = await L<number>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir].length");
+  // away from the view: the pill's card opens by itself
+  await page.getByRole("tab", { name: /^Explorer/ }).first().click();
   // as if it was last looked at two days ago
   await page.evaluate(() => { const t = (window as any).__pvLoops.triggers; const s = t.getState().times; t.setState({ times: Object.fromEntries(Object.entries(s).map(([k, v]: any) => [k, k.endsWith(":nightly") ? { ...v, seen: Date.now() - 2 * 86_400_000 } : v])) }); });
+  await pillCard.waitFor({ timeout: 20000 }).catch(() => {});
+  check(/nightly (started|is running)/.test(await pillCard.innerText().catch(() => "")), "PILL a flow that starts by itself opens its card in any view");
+  await shot("pill-started");
   await page.waitForFunction((n) => { const w = window as any; const r = w.__pvLoops.runs.getState().runs[w.__pv.getState().snapshot.rootDir]; return r.length === n + 1 && r[0].state !== "running"; }, count, { timeout: 30000 }).catch(() => {});
   const runs = await L<any[]>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir]");
   check(runs.length === count + 1 && runs[0].flow === "nightly" && runs[0].state === "passed" && !runs[0].byHand, `SCH its time came: it ran once by itself (${runs[0].why})`);
   await page.waitForTimeout(6000);
   check((await L<number>("L.runs.getState().runs[window.__pv.getState().snapshot.rootDir].length")) === count + 1, "SCH and only once for the two times that went by");
+  check((await pillCard.count()) === 0, "PILL the card went by itself");
+  await page.getByRole("tab", { name: /^Agents & flows/ }).click();
   await shot("schedule-ran");
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.waitForTimeout(400);
@@ -591,7 +648,7 @@ async function flowsPart() {
   // ── a reload keeps the runs, and what they said ──
   await open();
   await page.getByRole("tab", { name: /^Agents & flows/ }).click();
-  await side.locator("[role=option]", { hasText: "look" }).last().click();
+  await column.locator("[role=option]", { hasText: "look" }).last().click();
   await main.getByText("All good here.").waitFor({ timeout: 10000 }).catch(() => {});
   check((await main.innerText()).includes("All good here."), "RUN after a reload an older run is still readable");
   await row("nightly").locator("label, [data-part=control]").last().click();

@@ -165,7 +165,7 @@ try {
   const asks = page.getByRole("dialog").filter({ has: page.locator("[data-trust]") });
   await asks.getByRole("button", { name: "Stay in Restricted mode" }).click();
   await asks.waitFor({ state: "hidden" });
-  ok("IDE-67 a backend's code opening asks for trust once, and opens without it");
+  ok("IDE-71 a backend's code opening asks for trust once, and opens without it");
   // (each repository's code asks once)
   const answered = async () => {
     if (await asks.waitFor({ timeout: 2000 }).then(() => true, () => false)) await asks.getByRole("button", { name: "Stay in Restricted mode" }).click();

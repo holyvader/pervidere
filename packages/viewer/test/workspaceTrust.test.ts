@@ -24,7 +24,7 @@ afterEach(() => {
 const refusal = (body: object = { code: "restricted", root: "/p", error: "x" }) => new Response(JSON.stringify(body), { status: 403 });
 const labels = (l: MenuEntry[]) => l.flatMap((e) => (e.type === "item" ? [e.label] : []));
 
-test("IDE-67 a refused action opens the dialog, named; what runs by itself doesn't", async () => {
+test("IDE-71 a refused action opens the dialog, named; what runs by itself doesn't", async () => {
   await onRefused("/api/scripts/run", refusal(), false);
   await onRefused("/api/code/format", refusal(), true);
   await onRefused("/api/agent", refusal({ error: "Forbidden" }), true);
@@ -33,7 +33,7 @@ test("IDE-67 a refused action opens the dialog, named; what runs by itself doesn
   expect(useTrust.getState().ask).toEqual({ root: "/p", reason: "refused", what: "Running a script" });
 });
 
-test("IDE-67 the dialog says why it asks, for each reason", () => {
+test("IDE-71 the dialog says why it asks, for each reason", () => {
   expect(askText({ root: "/p", reason: "opened" }, "shop", review(false), false)).toContain("the app runs nothing in it until you trust it");
   expect(askText({ root: "/p", reason: "backend" }, "shop-api", review(false), false)).toContain("read-only either way");
   expect(askText({ root: "/p", reason: "refused", what: "Running tests" }, "shop", review(false), true)).toMatch(/Running tests needs your trust first\. .*changed since you trusted it/);
@@ -41,7 +41,7 @@ test("IDE-67 the dialog says why it asks, for each reason", () => {
   expect(noteText({ file: "CLAUDE.md", why: "outside", to: "/home/x/CLAUDE.md" })).toBe("leads out of the project, to /home/x/CLAUDE.md");
 });
 
-test("IDE-67 trusting closes it; files changed meanwhile are shown again, to look at", async () => {
+test("IDE-71 trusting closes it; files changed meanwhile are shown again, to look at", async () => {
   await askTrust("/p", "review");
   answers = [{ status: 403, body: { error: "Configuration changed. Review it again." } }, { status: 200, body: review(false, "d2") }];
   await answerTrust(true);

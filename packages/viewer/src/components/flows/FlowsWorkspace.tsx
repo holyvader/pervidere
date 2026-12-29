@@ -6,7 +6,7 @@ import { engineOf, ensureHistory, useAgent } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
-import { finishRun, type FlowRun, LIMIT_DEFAULT, runName, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
+import { columnRuns, finishRun, flowId, type FlowRun, LIMIT_DEFAULT, runName, runNow, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
 import { type RunStep, runSteps, STATE_WORDS } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import { useFlowTriggers } from "../../lib/flowTriggers.ts";
@@ -28,31 +28,65 @@ import { ParallelBlock } from "../agent/ParallelBlock.tsx";
 import { copyText } from "../menus/menuParts.ts";
 import { editFlow, runEntries } from "./flowsMenu.tsx";
 import { EntryPage } from "./EntryPage.tsx";
+import { RunsColumn } from "./RunsColumn.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
 
 /**
- * The middle of Agents & flows: the agent or skill opened from the list (EntryPage), else one run, its steps as they go on, and what it asks you, answered here with a press.
+ * The middle of Agents & flows: the agent or skill opened from the list (EntryPage); for the flows, their
+ * runs (RunsColumn) and beside them one run, its steps as they go on, and what it asks you, answered here with a press.
  * Nothing in it needs the chat; "Ask Claude about it" goes there when you want to talk.
  */
 export function FlowsWorkspace() {
-  const { root, runs } = useRuns();
+  const { root, runs: every, waiting } = useRuns();
   const picked = useFlowRuns((s) => s.shown);
+  const of = useFlowRuns((s) => s.of);
   const aiOn = useAssistants((s) => s.on.length > 0);
   // with every assistant off only the flows are left
   const page = usePlace((s) => (aiOn || s.page?.kind === "flow" ? s.page : undefined));
+  const flows = usePlace((s) => !aiOn || s.tab === "flow");
+  const loops = useLoopFiles((s) => (s.root === root ? s.loops : undefined));
+  const runs = root ? columnRuns(every, of, root) : every;
   const r = runs.find((x) => x.id === picked) ?? runs[0];
   useEffect(() => {
     if (root && r) void ensureHistory(root, r.id);
   }, [root, r?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (root && page) return <EntryPage key={pageKey(page)} root={root} page={page} />;
-  if (!root || !r)
+  if (!root || !flows)
     return (
       <div className="pv-fl pv-fl--empty">
-        <EmptyState title="Nothing open" description={`${aiOn ? "Open an agent or a skill from the list to read or change it. " : ""}Run a flow, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here.`} />
+        <EmptyState title="Nothing open" description="Open an agent or a skill from the list to read or change it." />
       </div>
     );
-  return <Run key={r.id} root={root} r={r} />;
+  const entry = of?.startsWith(`${root}\n`) ? loops?.find((l) => flowId(root, l.scope, l.name) === of) : undefined;
+  const graph = entry && "graph" in entry ? entry.graph : undefined;
+  // a flow deleted meanwhile keeps its runs, and its name there
+  const name = graph ? shownName(graph) : of?.startsWith(`${root}\n`) ? (runs[0] ? runName(runs[0]) : of.slice(of.lastIndexOf(":") + 1)) : undefined;
+  return (
+    <div className="pv-flw">
+      <RunsColumn root={root} runs={runs} waiting={waiting} shown={r?.id} name={name} graph={graph} scope={entry?.scope ?? "project"} loops={loops} />
+      <div className="pv-flw__run">
+        {r ? (
+          <Run key={r.id} root={root} r={r} />
+        ) : (
+          <div className="pv-fl pv-fl--empty">
+            <EmptyState title={name ? `${name} hasn't run yet` : "Nothing has run yet"} description={name ? "What it does, and what it asks you, shows here once it runs." : "Run a flow, or turn one on to have it run on its schedule or when something happens. What it does, and what it asks you, shows here."}>
+              {graph && (
+                <div className="pv-fl__acts">
+                  <Button size="xs" colorPalette="accent" onClick={() => void runNow(root, graph, entry?.scope ?? "project", graph)}>
+                    Run now
+                  </Button>
+                  <Button size="xs" variant="outline" onClick={() => editFlow(root, graph, entry?.scope ?? "project")}>
+                    Open flow
+                  </Button>
+                </div>
+              )}
+            </EmptyState>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function Run({ root, r }: { root: string; r: FlowRun }) {

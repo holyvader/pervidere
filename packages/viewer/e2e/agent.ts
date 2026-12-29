@@ -77,6 +77,10 @@ page.on("response", async (r) => {
   const body = await r.text().catch(() => "");
   bad.push(`${r.status()} ${r.request().method()} ${r.url()} ${r.request().postData() ?? ""} → ${body.slice(0, 200)}`);
 });
+const until = async (fn: () => Promise<boolean>, ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
+  return false;
+};
 let failures = 0;
 const fail = (msg: string) => {
   failures++;
@@ -359,6 +363,7 @@ try {
     await skills.getByRole("listitem", { name: "greet" }).getByLabel("Use skill greet").click({ force: true });
     await place.menu("greet", "Use in chat");
     await box().waitFor();
+    await until(async () => (await box().inputValue()) === "/greet ", 3000);
     check((await box().inputValue()) === "/greet ", `F5.4 Use puts "/greet " in the textbox (${JSON.stringify(await box().inputValue())})`);
     await page.keyboard.type("hi");
     check((await box().inputValue()) === "/greet hi", `F5.4 …the caret after it: typing goes on from there (${JSON.stringify(await box().inputValue())})`);
@@ -419,10 +424,6 @@ try {
 
   // ── F1: follow Claude (Diagram, Code, Render tree) ─────────────────────────────────────────────
   const activeTab = () => page.locator('[role="tab"][aria-selected="true"] .pv-codev__tab-name').first().textContent().catch(() => null);
-  const until = async (fn: () => Promise<boolean>, ms: number) => {
-    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await fn()) return true;
-    return false;
-  };
   {
     await newConversation();
     await pickMode("Edit");
@@ -640,43 +641,51 @@ try {
   {
     await newConversation();
     await setView("code");
-    const row = panel().getByRole("group", { name: "Goes with the message" });
-    const said = async () => (await row.count()) ? (await row.innerText()).replace(/\s+/g, " ").trim() : "";
+    const chip = panel().locator("[data-include]");
+    const said = async () => ((await chip.count()) ? (await chip.innerText()).replace(/\s+/g, " ").trim() : "");
     const sentRefs = () => page.evaluate(() => (window as any).__pvAgent.getState().items.findLast((i: any) => i.kind === "user")?.refs?.map((r: any) => r.label).join() ?? "");
     await page.evaluate(() => { const s = (window as any).__pv; s.setState({ selection: [], selectedId: undefined, inspectedId: undefined }); });
-    const file = await activeTab();
-    check((await said()) === `Open file: ${file}`, `S1.1 nothing picked: the open file (${await said()})`);
+    const file = (await activeTab()) ?? "";
+    check((await said()) === `Include ${file}` && (await chip.getAttribute("aria-pressed")) === "false", `S1.1 the open file is offered, not included (${await said()})`);
+    await shot("chip-off");
+    await send("[[say ok]]");
+    check((await sentRefs()) === "", "S1.1 …and isn't sent");
+    await chip.click();
+    check((await said()) === `Included ${file}` && (await chip.getAttribute("aria-pressed")) === "true", `S1.1 a press includes it (${await said()})`);
+    await shot("chip-on");
+    await send("[[say ok]]");
+    check((await sentRefs()) === file, `S1.1 …and it's sent (${await sentRefs()})`);
     // not on the diagram: only the details have it (it used to be left out without a word)
     await page.evaluate(() => {
       const s = (window as any).__pv.getState();
       s.inspect((Object.values(s.snapshot.nodes) as any[]).find((n) => n.kind === "hook" && !n.missing && !s.graph.elements.some((e: any) => e.id === n.id)).id);
     });
     const picked = await said();
-    check(/^Selected: \S+/.test(picked), `S1.2 picked, not on the diagram: it goes along (${picked})`);
+    check(/^Included \S+/.test(picked) && !picked.includes(file), `S1.2 something else pointed at: still included (${picked})`);
     await send("[[say ok]]");
-    check(`Selected: ${await sentRefs()}` === picked, `S1.2 …and is what was sent (${await sentRefs()})`);
+    check(`Included ${await sentRefs()}` === picked, `S1.2 …and is what was sent (${await sentRefs()})`);
     // lines selected in the code win
     await page.locator(".cm-content .cm-line").first().click();
     await page.keyboard.press("Control+Home");
     await page.waitForTimeout(300);
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+ArrowDown");
-    check((await said()) === `Selected lines: ${file}:1-2`, `S1.3 two lines selected (${await said()})`);
+    check((await said()) === `Included ${file}:1-2`, `S1.3 two lines selected (${await said()})`);
     // a message queued keeps what it was written with
     await type("[[sleep 2000]] first");
     await panel().getByRole("button", { name: /^Stop/ }).waitFor({ timeout: 5000 }).catch(() => {});
     await type("[[say later]]");
     await page.locator(".cm-content .cm-line").first().click();
-    check((await said()).startsWith("Selected lines") === false, `S1.4 only a caret: no lines (${await said()})`);
+    check(!/:1-2$/.test(await said()), `S1.4 only a caret: no lines (${await said()})`);
     await until(async () => /later/.test(await log().innerText()) && !(await page.evaluate(() => (window as any).__pvAgent.getState().queue?.length)), 10000);
     await idle();
     check((await sentRefs()) === `${file}:1-2`, `S1.4 the queued message was sent with the lines it was written with (${await sentRefs()})`);
-    // left out: stays out after sending, until something else is pointed at
-    await row.getByText(picked.replace("Selected: ", "")).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Leave this out of the message" }).click();
-    check((await row.count()) === 0, "S1.5 right-click › Leave this out puts the row away");
+    // its menu says it too; off stays off
+    await chip.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Don't include it" }).click();
+    check((await chip.getAttribute("aria-pressed")) === "false" && /^Include /.test(await said()), "S1.5 right-click › Don't include it leaves it out");
     await send("[[say ok]]");
-    check((await row.count()) === 0 && (await sentRefs()) === "", "S1.5 …and it stays out for the messages after it");
+    check((await sentRefs()) === "", "S1.5 …for the messages after it");
     await page.evaluate(() => (window as any).__pv.getState().inspect(undefined));
     await setView("diagram");
   }

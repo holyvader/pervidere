@@ -35,7 +35,7 @@ export async function keepTrusted(page: Page, url: string, root: string) {
   });
 }
 
-/** Answers the trust dialog (IDE-67) each time another project of the script opens: trusted, as its first one is. Returns what stops it. */
+/** Answers the trust dialog (IDE-71) each time another project of the script opens: trusted, as its first one is. Returns what stops it. */
 export async function trustWhenAsked(page: Page, answer: "Trust for this session" | "Stay in Restricted mode" = "Trust for this session") {
   const yes = page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: answer });
   // (the button is off while the answer is on its way, and gone after it)

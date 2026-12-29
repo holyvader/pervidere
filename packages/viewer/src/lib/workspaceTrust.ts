@@ -1,7 +1,7 @@
 /**
  * Whether a project may run anything (docs/security.md): the server decides, this asks. The dialog
  * (components/WorkspaceTrust.tsx) opens the first time a project or a backend's code opens in this window,
- * when the server refuses something the user just did, and from the status bar (contract IDE-67).
+ * when the server refuses something the user just did, and from the status bar (contract IDE-71).
  */
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";

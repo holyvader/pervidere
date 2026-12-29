@@ -73,6 +73,25 @@ export function runOutcome(items: readonly AgentItem[]): { state: "passed" | "fa
   return { state: last.phase === "stopped" && last.detail === "Flow stopped" ? "stopped" : "failed", ...(last.detail ? { detail: last.detail } : {}) };
 }
 
+/** A flow's steps by name, in the order they lead to each other: what starts it, its ends and a group's branches aren't steps of their own. */
+export function planOf(g: LoopGraph): string[] {
+  const starts = new Set(flowStarts(g).map((n) => n.id));
+  const queue = [g.start, ...starts];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  while (queue.length) {
+    const id = queue.shift()!;
+    const n = g.nodes.find((x) => x.id === id);
+    if (!n || seen.has(id)) continue;
+    seen.add(id);
+    if (!starts.has(id) && n.kind !== "end" && !(n.kind === "agent" && n.group) && !out.includes(n.label)) out.push(n.label);
+    // the way on before the way back
+    const next = g.edges.filter((e) => e.from === id);
+    queue.push(...next.filter((e) => e.when !== "fail").map((e) => e.to), ...next.filter((e) => e.when === "fail").map((e) => e.to));
+  }
+  return out;
+}
+
 /** What starts a flow, in a sentence: "Weekdays at 09:45, or when main gets new commits". */
 export function startsWords(g: LoopGraph): string {
   return flowStarts(g)

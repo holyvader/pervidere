@@ -33,6 +33,8 @@ void Promise.all([import("./lib/agent.ts"), import("./lib/attention.ts")]).then(
   w.startAttention();
   void a.resumeTurns();
 });
+// the flow in the top bar
+void import("./lib/flowPill.ts").then((m) => m.startFlowPill());
 // a window that stands still says so in the app's log (lib/freezeLog.ts)
 void import("./lib/freezeLog.ts").then((m) => m.startFreezeLog());
 // plugins: after the store (A3); the app never waits for them

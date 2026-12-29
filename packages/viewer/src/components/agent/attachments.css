@@ -12,3 +12,11 @@
 .pv-afile pre { align-self: stretch; flex: 1; margin: 0; overflow: auto; font: calc(12px * var(--pv-text-scale, 1))/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg); }
 .pv-achip__thumb { width: 20px; height: 20px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
 .pv-asent__thumb { display: block; max-height: 96px; max-width: 160px; object-fit: cover; }
+/* What's pointed at, offered over the message box (AgentPanel's PointedChip): dashed while it's left out, filled while it goes along */
+.pv-include { appearance: none; box-sizing: border-box; height: 26px; max-width: 100%; margin: 0 0 8px; padding: 0 10px 0 7px; display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--chakra-colors-border-emphasized); background: none; color: var(--chakra-colors-fg-muted); font: inherit; font-size: calc(13px * var(--pv-text-scale, 1)); white-space: nowrap; cursor: pointer; }
+.pv-include > * { flex: none; }
+.pv-include:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-include[aria-pressed="true"] { border: 1px solid var(--chakra-colors-accent-fg); background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); }
+.pv-include[aria-pressed="true"] > svg { color: var(--chakra-colors-accent-fg); }
+.pv-include:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-include > .pv-include__what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); }

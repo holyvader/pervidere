@@ -1,5 +1,5 @@
 /**
- * Restricted mode end to end (IDE-67): a project with linked and large assistant files asks for trust when it
+ * Restricted mode end to end (IDE-71): a project with linked and large assistant files asks for trust when it
  * opens, says why, can stay restricted, asks again when an action is refused, and is trusted from the dialog
  * and restricted again. Own fixture copy and dev server on PORT (default 5641), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/trust.ts [screenshots dir]

@@ -158,23 +158,25 @@ try {
   check(await box().evaluate((el) => el === document.activeElement), "L2 a click on the icon focuses the box");
   await away();
   await measure();
-  // what's selected goes with the message; left out, its row goes away until something is selected again
+  // what's selected is offered over the box; on or off stays, whatever is selected then
   const pickOne = (on: boolean) => page.evaluate((on) => { const s = (window as any).__pv; const n = Object.values(s.getState().snapshot.nodes).find((x: any) => x.kind === "component") as any; s.setState({ selection: on ? [n.id] : [] }); }, on);
-  const chosen = lite().getByLabel("Goes with the message");
+  const chosen = lite().locator("[data-include=selection]");
   await pickOne(true);
   await box().click();
-  check((await seen(chosen)) && /^Selected:/.test(await chosen.innerText()), "L2 the selection shows over the box");
-  await chosen.getByRole("button", { name: "Leave this out of the message" }).click();
-  check((await gone(chosen)) && !(await lite().getByText("Not sending").count()), "L2 …left out, its row goes away");
+  check((await seen(chosen)) && /^Include\b/.test(await chosen.innerText()) && (await chosen.getAttribute("aria-pressed")) === "false", "IDE-69 L2 the selection is offered over the box, not included");
+  await shot("offered");
+  await chosen.click();
+  check((await chosen.getAttribute("aria-pressed")) === "true" && /^Included/.test(await chosen.innerText()), "L2 …a press includes it");
   await pickOne(false);
   await pickOne(true);
   await box().click();
-  check(await seen(chosen), "L2 …and it's back when it's selected again");
+  check((await seen(chosen)) && (await chosen.getAttribute("aria-pressed")) === "true", "L2 …and it stays so for what's selected next");
+  await chosen.click();
   await pickOne(false);
   await away();
   await measure();
   await box().click({ button: "right" });
-  check((await seen(item("Open the full conversation"))) && (await measure()).w === 324, "L3 right-click on the pill at rest: its menu, without growing");
+  check((await seen(item("Open the full conversation"))) && (await measure()).w === 324, `L3 right-click on the pill at rest: its menu, without growing (${JSON.stringify(await measure())})`);
   await page.keyboard.press("Escape");
 
   // working: bubbles, a chip for the step, the box at full size without focus; every bubble drawn once

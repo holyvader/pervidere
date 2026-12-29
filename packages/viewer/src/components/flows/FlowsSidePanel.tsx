@@ -5,9 +5,9 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { useAgent, useEngine } from "../../lib/agent.ts";
 import { scopeFolder, usePlaceLibrary } from "../../lib/agentLibrary.ts";
 import { useAssistants } from "../../lib/assistants.ts";
-import { flowId, type FlowRun, runName, runNow, showFlows, useFlowRuns } from "../../lib/flowRuns.ts";
-import { STATE_WORDS, startsWords } from "../../lib/flowRunView.ts";
-import { capital, timeWords } from "../../lib/flowSchedule.ts";
+import { flowId, type FlowRun, runNow, showRunsOf, useFlowRuns } from "../../lib/flowRuns.ts";
+import { startsWords } from "../../lib/flowRunView.ts";
+import { timeWords } from "../../lib/flowSchedule.ts";
 import { nextOf, startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { draftKey, isPinned, type Kind, KIND_NAME, KINDS, pageKey, type PlaceItem, placeItems, placeList, readPlace, SOURCES, unsavedNew, usePlace } from "../../lib/libraryPlace.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
@@ -19,13 +19,13 @@ import { useExplorer } from "../../store.ts";
 import { SourceBadge } from "../agent/SourceBadge.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { entryEntries, pinEntry } from "./entryMenu.tsx";
-import { flipFlow, flowEntries, runEntries } from "./flowsMenu.tsx";
+import { editFlow, flipFlow, flowEntries } from "./flowsMenu.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
 
 /**
  * The Agents & flows side panel (Bart, 2026-12-28: dozens of skills, agents and flows, easy to find, each saying
- * whose it is): one search over all three, one kind at a time, what's pinned first. The flows' runs stay in sight under them.
+ * whose it is): one search over all three, one kind at a time, what's pinned first. A press on a flow lists its runs beside it (RunsColumn).
  */
 export function FlowsSidePanel() {
   const { root, runs, waiting } = useRuns();
@@ -39,7 +39,7 @@ export function FlowsSidePanel() {
   const inUse = useEngine();
   const chosen = usePlace((s) => s.engine);
   const engine = usePlaceLibrary((s) => s.engine);
-  const shown = useFlowRuns((s) => s.shown) ?? runs[0]?.id;
+  const of = useFlowRuns((s) => s.of);
   const list = useRef<HTMLDivElement>(null);
   const tab = aiOn ? picked : "flow";
   useEffect(() => {
@@ -64,10 +64,6 @@ export function FlowsSidePanel() {
   const make = (kind: Kind) => usePlace.setState({ page: { kind, at: "new" }, tab: kind });
   const again = () => (void useLoopFiles.getState().load(root, true), aiOn && void readPlace(root));
   const area = () => [...(aiOn ? KINDS : (["flow"] as const)).map((k) => ({ type: "item" as const, value: `new-${k}`, label: `New ${k}…`, onSelect: () => make(k) })), { type: "separator" as const }, { type: "item" as const, value: "reload", label: "Read them again", onSelect: again }];
-  const graphOf = (r: FlowRun): LoopGraph | undefined => {
-    const f = loops?.find((x) => x.name === r.flow && (x.scope ?? "project") === r.scope);
-    return f && "graph" in f ? f.graph : undefined;
-  };
   const kinds = aiOn ? KINDS : (["flow"] as const);
   const mine = aiOn ? unsavedNew(drafts, root, engine).filter((d) => looking || d.page.kind === tab) : [];
   const error = looking ? (errors.flow ?? errors.entry) : tab === "flow" ? errors.flow : errors.entry;
@@ -95,7 +91,7 @@ export function FlowsSidePanel() {
           </span>
         </div>
       );
-    return <FlowRow key={it.key} root={root} it={it} steps={f.steps} graph={f.graph} scope={f.scope ?? "project"} run={runs.find((r) => r.state === "running" && r.flow === f.name && r.scope === (f.scope ?? "project"))} asks={waiting} />;
+    return <FlowRow key={it.key} root={root} it={it} steps={f.steps} graph={f.graph} scope={f.scope ?? "project"} run={runs.find((r) => r.state === "running" && r.flow === f.name && r.scope === (f.scope ?? "project"))} asks={waiting} picked={!page && of === flowId(root, f.scope ?? "project", f.name)} />;
   };
   return (
     <>
@@ -166,6 +162,14 @@ export function FlowsSidePanel() {
               </div>
             </>
           )}
+          {tab === "flow" && !looking && !!loops?.length && (
+            <div className="pv-fl-row" data-picked={(!page && !of?.startsWith(`${root}\n`)) || undefined} data-all="">
+              <button type="button" data-row="" data-menu="" className="pv-fl-row__main" aria-pressed={!page && !of?.startsWith(`${root}\n`)} onClick={() => showRunsOf(undefined)}>
+                <span className="pv-fl__title-name">All flows</span>
+                <span className="pv-fl__quiet">Every run, the newest first</span>
+              </button>
+            </div>
+          )}
           {l.groups.map((g) => (
             <section key={`${g.kind}${g.pinned}`}>
               {(looking || l.groups.length > 1 || g.pinned || mine.length > 0) && (
@@ -200,18 +204,6 @@ export function FlowsSidePanel() {
             </Text>
           )}
         </div>
-        {runs.length > 0 && tab === "flow" && !looking && (
-          <div className="pv-lib__runs">
-            <h2 className="pv-lib__head">
-              Runs <span>{runs.length}</span>
-            </h2>
-            <div role="listbox" aria-label="Runs">
-              {runs.map((r) => (
-                <RunRow key={r.id} root={root} r={r} asks={waiting.has(r.id)} picked={!page && r.id === shown} graph={graphOf(r)} />
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </>
   );
@@ -253,7 +245,7 @@ function EntryRow({ root, it, picked, says }: { root: string; it: PlaceItem; pic
   );
 }
 
-function FlowRow({ root, it, steps, graph, scope, run, asks }: { root: string; it: PlaceItem; steps: number; graph: LoopGraph; scope: LibraryScope; run?: FlowRun; asks: ReadonlySet<string> }) {
+function FlowRow({ root, it, steps, graph, scope, run, asks, picked }: { root: string; picked: boolean; it: PlaceItem; steps: number; graph: LoopGraph; scope: LibraryScope; run?: FlowRun; asks: ReadonlySet<string> }) {
   const id = flowId(root, scope, graph.name);
   const on = useFlowTriggers((s) => !!s.on[id]);
   const queued = useFlowTriggers((s) => s.waiting.includes(id));
@@ -296,8 +288,8 @@ function FlowRow({ root, it, steps, graph, scope, run, asks }: { root: string; i
       </Box>
     );
   return (
-    <div role="listitem" aria-label={shownName(graph)} className="pv-fl-row" data-running={run ? "" : undefined} onContextMenu={(e) => openMenu(e, () => flowEntries(root, graph, scope, () => (setErr(undefined), setDeleting(true)), pinEntry(root, it)), shownName(graph))}>
-      <button type="button" data-row="" className="pv-fl-row__main" data-menu="" title={["Open in the flow editor", graph.name, ...loopRowChips(graph, steps)].join(" · ")} onClick={() => useLoopEditor.getState().openLoop(root, graph, graph, scope)}>
+    <div role="listitem" aria-label={shownName(graph)} className="pv-fl-row" data-running={run ? "" : undefined} data-picked={picked || undefined} onContextMenu={(e) => openMenu(e, () => flowEntries(root, graph, scope, () => (setErr(undefined), setDeleting(true)), pinEntry(root, it)), shownName(graph))}>
+      <button type="button" data-row="" className="pv-fl-row__main" data-menu="" aria-pressed={picked} title={[graph.name, ...loopRowChips(graph, steps), "double-click opens the flow editor"].join(" · ")} onClick={() => showRunsOf(id)} onDoubleClick={() => editFlow(root, graph, scope)}>
         <span className="pv-fl-row__top">
           <span className="pv-fl__title-name" title={graph.name}>{shownName(graph)}</span>
           <SourceBadge source={scope} />
@@ -309,20 +301,5 @@ function FlowRow({ root, it, steps, graph, scope, run, asks }: { root: string; i
       <ActionIconButton label={`Run ${shownName(graph)} now`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void runNow(root, graph, scope, graph)} />
       {starts && <Switch size="sm" label={`Run ${shownName(graph)} by itself`} checked={on} onCheckedChange={() => flipFlow(root, graph, scope)} />}
     </div>
-  );
-}
-
-function RunRow({ root, r, asks, picked, graph }: { root: string; r: FlowRun; asks: boolean; picked: boolean; graph?: LoopGraph }) {
-  const now = useNow();
-  return (
-    <button type="button" role="option" aria-selected={picked} data-menu="" data-run={r.id} data-state={asks ? "asks" : r.state} className="pv-fl-run" title={r.detail} onClick={() => showFlows(r.id)} onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph), runName(r))}>
-      <span className="pv-fl-run__state">{asks ? "Needs you" : STATE_WORDS[r.state]}</span>
-      <span className="pv-fl-run__what">
-        <span className="pv-fl__title-name">{runName(r)}</span>
-        <span className="pv-fl__quiet">{r.why}</span>
-        {r.changes === "waiting" && r.state !== "running" && <span className="pv-fl-run__changes">Its changes wait for you</span>}
-      </span>
-      <span className="pv-fl__quiet">{capital(timeWords(new Date(r.at), now)).replace("Today ", "")}</span>
-    </button>
   );
 }

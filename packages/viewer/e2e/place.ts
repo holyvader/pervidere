@@ -22,8 +22,8 @@ export function placeOf(page: Page) {
     list: (name: "Flows" | "Agents" | "Skills") => side.getByRole("list", { name, exact: true }),
     /** The panel's + on the kind shown: a new one's page. */
     make: (kind: "flow" | "agent" | "skill") => page.getByRole("button", { name: `New ${kind}`, exact: true }).first().click(),
-    /** Opens a flow in its editor, from its row. */
-    openFlow: (name: string) => side.getByRole("listitem", { name, exact: true }).first().locator(".pv-fl-row__main").click(),
+    /** Opens a flow in its editor, from its row (one press lists its runs). */
+    openFlow: (name: string) => side.getByRole("listitem", { name, exact: true }).first().locator(".pv-fl-row__main").dblclick(),
     /** An entry of a row's right-click menu. */
     menu: async (row: string, item: string) => {
       await side.getByRole("listitem", { name: row, exact: true }).first().click({ button: "right" });

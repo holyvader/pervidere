@@ -23,6 +23,7 @@ export function FlowsMenu({ disabled }: { disabled: boolean }) {
   const loops = useLoopFiles((s) => (s.root === root ? s.loops : undefined));
   const error = useLoopFiles((s) => (s.root === root ? s.error : undefined));
   const list = useRef<HTMLDivElement>(null);
+  const next = useRef<() => void>(undefined);
   useEffect(() => {
     if (open && root) void useLoopFiles.getState().load(root, true);
   }, [open, root]);
@@ -44,11 +45,12 @@ export function FlowsMenu({ disabled }: { disabled: boolean }) {
     e.preventDefault();
     rows[(rows.indexOf(document.activeElement as HTMLElement) + to + rows.length) % rows.length]?.focus();
   };
-  // what an entry opens isn't covered by this menu
-  const closing = (entries: MenuEntry[]) => entries.map((x) => (x.type === "item" ? { ...x, onSelect: () => (setOpen(false), x.onSelect()) } : x));
+  // an entry runs once this menu is gone: closing after it, the menu would close the dialog the entry opens
+  const later = (act: () => void) => ((next.current = act), setOpen(false));
+  const closing = (entries: MenuEntry[]) => entries.map((x) => (x.type === "item" ? { ...x, onSelect: () => later(x.onSelect) } : x));
   const edit = () => (setOpen(false), showPlace("flow"));
   const buttonMenu = (e: MouseEvent) => openMenu(e, () => flowsButtonMenu(armed, edit), "Flows");
-  const repeatEntries = (r: SavedRepeat) => repeatMenu(root, r, () => setOpen(false), () => removed((n) => n + 1));
+  const repeatEntries = (r: SavedRepeat) => repeatMenu(root, r, later, () => removed((n) => n + 1));
   const row = (g: LoopGraph, note: string, onMenu: (e: MouseEvent) => void, scope?: LibraryScope) => (
     <button key={`${scope}/${g.name}`} type="button" role="option" className="pv-pick__row" data-menu="" aria-selected={isArmed(g)} title={g.description} onClick={() => pick(g, scope)} onContextMenu={onMenu}>
       <IconFlows size={14} aria-hidden />
@@ -62,6 +64,11 @@ export function FlowsMenu({ disabled }: { disabled: boolean }) {
     <Popover
       open={open && !disabled}
       onOpenChange={setOpen}
+      onClosed={() => {
+        const act = next.current;
+        next.current = undefined;
+        act?.();
+      }}
       label="Flows"
       placement="top-end"
       width="330px"

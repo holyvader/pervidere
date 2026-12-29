@@ -30,12 +30,12 @@ export const flowsButtonMenu = (armed: LoopGraph | undefined, edit: () => void):
     ],
   );
 
-/** A repeat saved before flows replaced it: run it, keep it as a flow, or let it go. */
-export const repeatMenu = (root: string, r: SavedRepeat, close: () => void, removed: () => void): MenuEntry[] =>
+/** A repeat saved before flows replaced it: run it, keep it as a flow, or let it go. `later`: once the flows menu is gone. */
+export const repeatMenu = (root: string, r: SavedRepeat, later: (act: () => void) => void, removed: () => void): MenuEntry[] =>
   groups(
     [
-      { type: "item", value: "save", label: "Save as a flow…", icon: <IconOpen size={I} />, onSelect: () => (close(), useLoopEditor.getState().openLoop(root, r.graph)) },
-      { type: "item", value: "run-with", label: "Run with a message…", icon: <IconPlay size={I} />, onSelect: () => (close(), void armLoop(root, r.graph)) },
+      { type: "item", value: "save", label: "Save as a flow…", icon: <IconOpen size={I} />, onSelect: () => later(() => useLoopEditor.getState().openLoop(root, r.graph)) },
+      { type: "item", value: "run-with", label: "Run with a message…", icon: <IconPlay size={I} />, onSelect: () => later(() => void armLoop(root, r.graph)) },
     ],
     [{ type: "item", value: "copy", label: "Copy name", icon: <IconCopy size={I} />, onSelect: () => copyText(r.name, "the name") }],
     [{ type: "item", value: "remove", label: "Remove", icon: <IconTrash size={I} />, onSelect: () => (removeRepeat(root, r.name), removed()) }],

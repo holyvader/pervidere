@@ -133,6 +133,25 @@ try {
   await review.click();
   check(await gone(panel.getByRole("group", { name: "Flow armed" })), "IDE-73 picked again: it doesn't");
 
+  // what an entry opens stays open when the menu closes
+  await flows.click();
+  await review.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open in the flow editor", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: /^Flow: / });
+  await page.waitForTimeout(1000);
+  check(await editor.isVisible(), "right-click › Open in the flow editor opens it, and it stays");
+  await page.keyboard.press("Escape");
+  await gone(editor);
+  await page.evaluate((root) => localStorage.setItem("pervidere.agentLoops", JSON.stringify({ [root]: [{ name: "Types pass", max: 3, until: { kind: "script", script: "pv-check" } }] })), proj);
+  await flows.click();
+  await list.getByRole("option", { name: /Types pass/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Save as a flow…" }).click();
+  await page.waitForTimeout(1000);
+  check(await editor.isVisible(), "a saved repeat › Save as a flow… opens it in the editor, and it stays");
+  await page.keyboard.press("Escape");
+  await gone(editor);
+  await page.evaluate(() => localStorage.removeItem("pervidere.agentLoops"));
+
   // ── its question (IDE-74) ──
   await flows.click();
   await review.click();

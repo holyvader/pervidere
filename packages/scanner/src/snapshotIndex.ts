@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Snapshot, SnapshotIndexEntry } from "@pervidere/schema";
-import { indexViewOf } from "./scan.ts";
+import { indexViewOf } from "./indexFile.ts";
 
 /**
  * The snapshot index with every entry saying which view of its project it is (`kind`, a branch's

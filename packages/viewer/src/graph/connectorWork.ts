@@ -1,6 +1,6 @@
 import type { Connector, ConnectorPlace, ConnectorWork, Snapshot } from "@pervidere/schema";
 import { addressOf, addressOpen } from "./address.ts";
-import { type CallRow, callersOf, callTree } from "./callTree.ts";
+import { type CallRow, callersOf, CALLS, callTree } from "./callTree.ts";
 import { type ConnectorIndex, type ConnectorIssue, connectorHealth, connectorKey, indexConnectors, placeKey, placeOf, type WayStep } from "./connectors.ts";
 import type { GraphIndex } from "./relations.ts";
 
@@ -64,10 +64,23 @@ interface Read {
   spare: Connector[];
 }
 const kept = new WeakMap<Snapshot, { n: unknown; read: Read }>();
-/** The project's call trees read to their ends, from what nothing calls. `n`: what the connectors are now (connectorsOf). */
-export function projectRequests(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): Read {
+/** The elements a call tree goes through to a request that may be untold, or to any request when there are connectors (one may be spare). */
+function onTheWay(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined): Set<string> {
+  const on = new Set<string>();
+  for (const n of Object.values(s.nodes)) if (n.apiCalls?.some((c) => c.via !== "trpc" && (connectors || addressOpen(addressOf(c))))) on.add(n.id);
+  // (a Set goes on over what is added while it's read)
+  for (const id of on) for (const e of index.in.get(id) ?? []) if (CALLS[e.kind]) on.add(e.from);
+  return on;
+}
+
+/**
+ * The project's call trees read to their ends, from what nothing calls; the ones that lead to no such request are
+ * left out. It takes seconds on a big project: it stops after each tree, so the window can be let go on (inSlices).
+ */
+export function* readRequests(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): Generator<undefined, Read> {
   const was = kept.get(s);
   if (was && was.n === n) return was.read;
+  const on = onTheWay(s, index, connectors);
   const out = new Map<string, ConnectorWork & { seen: Set<string> }>();
   const spare = new Set<Connector>();
   const take = (rows: CallRow[]) => {
@@ -75,14 +88,26 @@ export function projectRequests(s: Snapshot, index: GraphIndex, connectors: Conn
     if (connectors) for (const c of spares(rows)) spare.add(c);
   };
   for (const node of Object.values(s.nodes)) {
-    if (!STARTS.has(node.kind) || callersOf(s, index, node.id).length) continue;
+    if (!on.has(node.id) || !STARTS.has(node.kind) || callersOf(s, index, node.id).length) continue;
     take(callTree(s, index, node.id, undefined, connectors).rows);
+    yield;
     // (a class nothing calls by name: each of its methods is a start)
-    for (const f of node.functions ?? []) take(callTree(s, index, node.id, f.name, connectors).rows);
+    for (const f of node.functions ?? []) {
+      take(callTree(s, index, node.id, f.name, connectors).rows);
+      yield;
+    }
   }
   const read = { work: done(out), spare: [...spare] };
   kept.set(s, { n, read });
   return read;
+}
+/** The same at once. `n`: what the connectors are now (connectorsOf). */
+export function projectRequests(s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): Read {
+  const steps = readRequests(s, index, connectors, n);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }
 /** Every open request of the project. */
 export const openRequests = (s: Snapshot, index: GraphIndex, connectors: ConnectorIndex | undefined, n: unknown = connectors): ConnectorWork[] => projectRequests(s, index, connectors, n).work;

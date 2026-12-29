@@ -169,3 +169,5 @@ IDE-85 with Group by shared name on, three or more neighbours in Files whose nam
   tags: files
 IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so
   tags: editor
+IDE-87 looking for requests the code doesn't tell, after a project is read, never holds the window: it goes on a bit at a time and stops when the project is read again
+  tags: projects

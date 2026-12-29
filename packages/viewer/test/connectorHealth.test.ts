@@ -9,7 +9,7 @@ import { connectorEntries, issueEntries, requestEntries } from "../src/component
 import type { At } from "../src/components/backends/useAnswer.ts";
 import { type CallRow, callTree } from "../src/graph/callTree.ts";
 import { connectorHealth, indexConnectors, ISSUE_WORDS, seenOf } from "../src/graph/connectors.ts";
-import { connectorIssues, mayBeOpen, newRequests, openRequests } from "../src/graph/connectorWork.ts";
+import { connectorIssues, mayBeOpen, newRequests, openRequests, readRequests } from "../src/graph/connectorWork.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 import { CONNECTOR_FILES } from "./connectorFixture.ts";
 
@@ -107,6 +107,13 @@ describe("connectors as the code changes", () => {
     // with a connector for the new one there's nothing to offer
     const told = openRequests(changed, buildIndex(changed), indexConnectors([{ ...base, from: at("listBookings") }]));
     expect(newRequests(before, told)).toEqual([]);
+    // IDE-87 it's read a tree at a time, and only the trees that lead to such a request (Known's way is one: the sender is the same)
+    let trees = 0;
+    const steps = readRequests(changed, buildIndex(changed), undefined, {});
+    let r = steps.next();
+    for (; !r.done; r = steps.next()) trees++;
+    expect(r.value.work).toEqual(now);
+    expect(trees).toBeGreaterThan(1);
     // a project all of whose requests are written out isn't walked at all
     expect(mayBeOpen(changed)).toBe(true);
     expect(mayBeOpen({ ...changed, nodes: Object.fromEntries(Object.entries(changed.nodes).filter(([, n]) => n.filePath !== "src/api/send.ts")) } as Snapshot)).toBe(false);

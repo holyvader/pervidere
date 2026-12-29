@@ -22,8 +22,7 @@ import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUT
 import { closeCodeNav, codeRequest } from "@pervidere/scanner/code-nav";
 import { followTerminals, stopAllTerminals, terminalRequest } from "@pervidere/scanner/terminal";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopAllRuns, stopRun, type RunEvent } from "@pervidere/scanner/scripts";
-import { runScanJob, type ScanEvent } from "@pervidere/scanner/job";
-import { scan } from "@pervidere/scanner/scan";
+import { refreshApart, scanApart, snapshotApart } from "@pervidere/scanner/apart";
 import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
@@ -32,7 +31,6 @@ import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgen
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "@pervidere/scanner/held-turns";
 import { sweepForks } from "@pervidere/scanner/forks";
 import { resolveThread, historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "@pervidere/scanner/threads";
-import { refreshSnapshot } from "@pervidere/scanner/refresh";
 import { checkTarget, startPreview } from "@pervidere/scanner/preview";
 import { debugRequest, followDebug, setTransport } from "@pervidere/scanner/debugger";
 import { pipeTransport } from "@pervidere/scanner/debugger/cdp";
@@ -57,7 +55,7 @@ import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, plugi
 import { LEGACY_HOME_DIR, renameSettings, SETTING_PREFIX } from "@pervidere/schema/legacy";
 import { webUrl } from "@pervidere/schema/plugins";
 import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@pervidere/scanner/clone";
-import type { CloneEvent } from "@pervidere/schema";
+import type { CloneEvent, ScanEvent } from "@pervidere/schema";
 
 const { values } = parseArgs({
   options: {
@@ -1021,11 +1019,11 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!existsSync(resolve(parsed.path))) return json({ error: `Path not found: ${parsed.path}` }, 400);
     const turn = resolveTurn({ ...parsed, path: resolve(parsed.path) }, threadsCtx);
     if ("error" in turn) return json({ error: turn.error }, turn.status);
-    // the open snapshot follows the edits: read again in-process (never while a project is opening)
+    // the open snapshot follows the edits: read again (never while a project is opening)
     const correlation = randomBytes(8).toString("hex");
     const refresh = async (snapshot: string, types: boolean, rootDir: string) => {
       if (scanning) throw new Error("A project is opening: the diagram catches up after it");
-      return refreshSnapshot(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
+      return refreshApart(snapshotsDir, snapshot, { types, rootDir, onWarn: (m) => log(`warn: ${m}`) });
     };
     return turnResponse(req, (sink) =>
       streamTurn({
@@ -1169,7 +1167,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const r = await backendsRequest(path.slice("/api/backends".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, {
       roots: () => [...new Set(listIndex().flatMap((e) => ("rootDir" in e && typeof e.rootDir === "string" ? [e.rootDir] : [])))],
       knownRoot: (d) => isIndexedRoot(listIndex(), d),
-      read: (d) => scan(d, { types: false, mergeSingleExport: false, onWarn: (m) => log(`warn: ${m}`) }),
+      read: (d) => snapshotApart(d, { types: false, mergeSingleExport: false, onWarn: (m) => log(`warn: ${m}`) }),
     });
     return json(r.body, r.status);
   }
@@ -1232,7 +1230,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const job: ScanJob = { abort: new AbortController() };
     scanning = job;
     try {
-      const r = await discardAndRefresh(baseline, files, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshSnapshot(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }), onWarn: () => log("agent discard warning") });
+      const r = await discardAndRefresh(baseline, files, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshApart(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }), onWarn: () => log("agent discard warning") });
       log("agent discarded files " + r.restored.length);
       return json(r);
     } catch (e) {
@@ -1257,7 +1255,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const job: ScanJob = { abort: new AbortController() };
     scanning = job;
     try {
-      return json(await refreshWithDiff(baseline, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshSnapshot(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }) }));
+      return json(await refreshWithDiff(baseline, { snapshotsDir, snapshot, refresh: (f, rootDir) => refreshApart(snapshotsDir, f, { types: true, rootDir, onWarn: (m) => log(`warn: ${m}`) }) }));
     } catch (e) {
       return json({ error: (e as Error).message }, 400);
     } finally {
@@ -1370,7 +1368,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     const stream = new ReadableStream<Uint8Array>({
       start(c) {
         controller = c;
-        void runScanJob(
+        void scanApart(
           target,
           {
             outDir: snapshotsDir,

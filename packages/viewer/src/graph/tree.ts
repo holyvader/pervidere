@@ -9,13 +9,15 @@ import { routeLabel } from "../lib/preview.ts";
  * are one row (`src/components`), as on the canvas.
  */
 
-/** `package`: a package's group of imported paths (`next` → `next/link`…) when the bare package isn't imported itself. */
-export type TreeKind = "folder" | "file" | "decl" | "libraries" | "package" | "library" | "routes" | "route";
+/** `group`: rows whose names start alike (graph/nameGroups.ts), nothing on disk. `package`: a package's group of imported paths (`next` → `next/link`…) when the bare package isn't imported itself. */
+export type TreeKind = "folder" | "group" | "file" | "decl" | "libraries" | "package" | "library" | "routes" | "route";
 
 export interface TreeNode {
   key: string;
   kind: TreeKind;
   name: string;
+  /** What the row reads as in its name group: the name without the words the group has. */
+  short?: string;
   /** Path for folders/files, specifier for libraries. */
   path: string;
   /** Snapshot node id (files, declarations, libraries). */

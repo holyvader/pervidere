@@ -8,6 +8,7 @@ import { fileTargetOf } from "../lib/fileOps.ts";
 import { deletePathEntry, fileActionEntries, plainRowMenu } from "./menus/fileTreeMenu.tsx";
 import { useExplorer, diagramOpen } from "../store.ts";
 import { diagramOwn, folderOwn, relationsGroup } from "./nodeMenu.tsx";
+import { nameGroupMenu } from "./menus/nameGroupMenu.tsx";
 import { apartFromCopy, elementMenu } from "./menus/elementMenu.tsx";
 import { routesEntry } from "./routesMenu.tsx";
 import { pinEntry } from "./views/viewMenu.tsx";
@@ -23,6 +24,7 @@ const I = 14;
  * folder holding routes) and only while the diagram is the main view.
  */
 export function treeMenuEntries(n: TreeNode, changesView: boolean): MenuEntry[] {
+  if (n.kind === "group") return nameGroupMenu(n);
   const id = n.id ?? (n.kind === "folder" ? n.key : undefined);
   const routes = routesFor(n, changesView);
   const target = fileTargetOf(n);

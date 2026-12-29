@@ -1,5 +1,5 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text, textPx } from "@pervidere/design-system";
-import { IconFilter, IconFolderTree, IconList, IconLocate } from "@pervidere/design-system/icons";
+import { IconFilter, IconFolderTree, IconList, IconLocate, IconNameGroups } from "@pervidere/design-system/icons";
 import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -20,6 +20,8 @@ import { type Activation, ElementTree } from "../picker/ElementTree.tsx";
 import { treeMenuEntries } from "../treeMenu.tsx";
 import { fileRowKey, plainRowMenu } from "../menus/fileTreeMenu.tsx";
 import { askDelete, canDelete } from "../../lib/deleteFile.ts";
+import { nameGroupEntries } from "../menus/nameGroupMenu.tsx";
+import { setNameGroups, useNameGroups } from "../../lib/nameGroups.ts";
 import type { FileTarget } from "../../lib/fileOps.ts";
 import { ChangesView } from "../git/ChangesView.tsx";
 import { ExplorerSection } from "./ExplorerSection.tsx";
@@ -41,6 +43,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const snapshot = useExplorer((s) => s.snapshot);
   // the Routes section: the route tree, or each route's backend requests side by side (CT1)
   const [routesView, setRoutesView] = usePersistentState<"tree" | "requests">("pervidere.routesView", "tree");
+  const grouped = useNameGroups(snapshot?.rootDir).on;
   const graph = useExplorer((s) => s.graph);
   const selection = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const viewMode = useExplorer((s) => s.viewMode);
@@ -94,7 +97,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const menuEntries = useMemo(() => {
     if (!menu) return [];
     if (menu.node) return treeMenuEntries(menu.node, showChanges);
-    if (menu.place === "files") return plainRowMenu(ROOT);
+    if (menu.place === "files") return plainRowMenu(ROOT, nameGroupEntries());
     const routes = diagramView ? routesEntry(showChanges) : null;
     return routes ? [routes] : [];
   }, [menu, showChanges, diagramView]);
@@ -114,7 +117,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
     const has = (n: TreeNode): boolean => {
       const known = memo.get(n);
       if (known !== undefined) return known;
-      const v = n.id ? hasCallTree(snapshot, index, n.id) || n.children.some(has) : n.kind === "folder" ? n.children.some(has) : false;
+      const v = n.id ? hasCallTree(snapshot, index, n.id) || n.children.some(has) : n.kind === "folder" || n.kind === "group" ? n.children.some(has) : false;
       memo.set(n, v);
       return v;
     };
@@ -163,6 +166,17 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
             size="2xs"
             color="fg.subtle"
             onClick={() => setLocated({ id: openedId, n: (located?.n ?? 0) + 1, for: selection, view: viewMode })}
+          />
+        )}
+        {view === "project" && snapshot && (
+          <ActionIconButton
+            label={grouped ? "Stop grouping by shared name" : "Group by shared name"}
+            icon={<IconNameGroups />}
+            size="2xs"
+            color={grouped ? "fg" : "fg.subtle"}
+            bg={grouped ? "bg.muted" : undefined}
+            aria-pressed={grouped}
+            onClick={() => setNameGroups(snapshot.rootDir, !grouped)}
           />
         )}
         {view === "project" && (
@@ -221,7 +235,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
         ) : (
           // the Explorer: its sections (VS Code's), the project's files first
           <div className="pv-xsections">
-            <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT)}>
+            <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT, nameGroupEntries())}>
               <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
             </ExplorerSection>
             {hasRoutes && (

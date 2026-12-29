@@ -165,3 +165,5 @@ IDE-83 a script starts without a question about packages; an install is suggeste
   tags: scripts
 IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
   tags: projects, scripts
+IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
+  tags: files

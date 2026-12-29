@@ -160,6 +160,8 @@ export interface DeclExtract {
   navigations?: { via: Navigation["via"]; href: string }[];
   /** API calls, React Query queries / mutations, invalidated keys (see schema ApiCall, QueryUse). */
   apiCalls?: ApiCall[];
+  /** Classes it makes with a base address (`new BookingApi(new Configuration({ basePath }))`): the class's name here → the address. */
+  bases?: Record<string, string>;
   queries?: QueryUse[];
   invalidatesQueries?: string[][];
 }

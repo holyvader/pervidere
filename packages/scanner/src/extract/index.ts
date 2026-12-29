@@ -115,6 +115,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
     instancesOf: (body) => instancesIn(body),
   };
 
+  let returnedBy: Map<string, string | Record<string, string>> | undefined;
   const types = new Map<string, TypeMember[]>();
   const candidates: Candidate[] = [];
   /** The nodes declarations are made of (their code is theirs, not the module's). */
@@ -718,7 +719,7 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
 
     // what instances are (syntactically: `x = new Foo()`, `x: Foo`, a class's `foo: Foo` / `foo = new
     // Foo()` field or `constructor(private foo: Foo)`): a call through one (`x.m()`, `this.foo.m()`) is Foo's m
-    const instances = instancesIn(body, params);
+    const instances = instancesIn(body, params, decl.local);
     // in a class: the method (or field) each call is made from
     // (an object's member too)
     const inClass = body.type === "ClassBody" || body.type === "ObjectExpression";
@@ -780,7 +781,10 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
           } else if (obj?.type === "MemberExpression" && !obj.computed && obj.property?.type === "Identifier" && unwrap(obj.object)?.type === "Identifier") {
             // `api.users.list()`: the graph knows whether there's such a function
             const root = unwrap(obj.object).name;
-            [local, member, nested] = [instances.get(root) ?? root, `${obj.property.name}.${member}`, true];
+            // (`apis.bookingApi.cancel()`, with `apis` what a function of this file gave back)
+            const held = instances.get(`${root}.${obj.property.name}`);
+            if (held) [local, via] = [held, `${root}.${obj.property.name}`];
+            else [local, member, nested] = [instances.get(root) ?? root, `${obj.property.name}.${member}`, true];
           }
         }
         if (!local) return;
@@ -811,8 +815,24 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
    * `x: Foo`), a class's fields as `this.<name>` (`foo: Foo`, `foo = new Foo()`, `constructor(private
    * foo: Foo)`). Only a plain type name counts (`Foo`, not `Foo[]` or `Foo | null`).
    */
-  function instancesIn(body: N, params: N[] = []): Map<string, string> {
+  function instancesIn(body: N, params: N[] = [], self?: string): Map<string, string> {
     const out = new Map<string, string>();
+    /** What a call gives back, when its function is written in this file: `await Api.connect()`, `this.connect()`, `connect()`. */
+    const given = (init: N | undefined): string | Record<string, string> | undefined => {
+      let e = unwrap(init);
+      if (e?.type === "AwaitExpression") e = unwrap(e.argument);
+      if (e?.type === "MemberExpression" && !e.computed && e.property?.type === "Identifier") {
+        const all = given(e.object);
+        return all && typeof all !== "string" && Object.hasOwn(all, e.property.name) ? all[e.property.name] : undefined;
+      }
+      if (e?.type !== "CallExpression") return undefined;
+      const c = unwrap(e.callee);
+      if (c?.type === "Identifier") return returned().get(c.name);
+      if (c?.type !== "MemberExpression" || c.computed || c.property?.type !== "Identifier") return undefined;
+      const o = unwrap(c.object);
+      const owner = o?.type === "ThisExpression" ? self : o?.type === "Identifier" ? o.name : undefined;
+      return owner ? returned().get(`${owner}.${c.property.name}`) : undefined;
+    };
     const typeName = (ann: N | undefined): string | undefined => {
       const t = ann?.typeAnnotation;
       return t?.type === "TSTypeReference" && t.typeName?.type === "Identifier" && !t.typeArguments ? t.typeName.name : undefined;
@@ -836,6 +856,21 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
       if (n.type === "VariableDeclarator" && n.id?.type === "Identifier") {
         const cls = typeName(n.id.typeAnnotation) ?? made(n.init);
         if (cls) out.set(n.id.name, cls);
+        else {
+          // `const apis = await this.connect()`: what that function gives back, one or several by name
+          const got = given(n.init);
+          if (typeof got === "string") out.set(n.id.name, got);
+          else if (got) for (const [k, v] of Object.entries(got)) out.set(`${n.id.name}.${k}`, v);
+        }
+      } else if (n.type === "VariableDeclarator" && n.id?.type === "ObjectPattern") {
+        // `const { bookingApi } = await this.connect()`
+        const got = given(n.init);
+        if (got && typeof got !== "string")
+          for (const p of n.id.properties) {
+            const k = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
+            const v = p.type === "Property" ? (p.value?.type === "AssignmentPattern" ? p.value.left : p.value) : undefined;
+            if (k && v?.type === "Identifier" && Object.hasOwn(got, k)) out.set(v.name, got[k]!);
+          }
       } else if (n.type === "PropertyDefinition" && !n.computed && n.key?.type === "Identifier") {
         const cls = typeName(n.typeAnnotation) ?? made(n.value);
         if (cls) out.set(`this.${n.key.name}`, cls);
@@ -851,6 +886,62 @@ export function extractFile(absPath: string, text: string, stamp: string, resolv
         }
       }
     });
+    return out;
+  }
+
+  /**
+   * What this file's functions give back, when it's an instance or an object of instances (`return new Foo(cfg)`,
+   * `return { a: new A(cfg), b }`): by the function's name, a class's method as `Class.method`. Syntactic,
+   * as instancesIn is; a function of another file isn't looked at.
+   */
+  function returned(): Map<string, string | Record<string, string>> {
+    if (returnedBy) return returnedBy;
+    const out = (returnedBy = new Map<string, string | Record<string, string>>());
+    const read = (name: string, fn: N, self?: string) => {
+      if (!isFunction(fn) || !fn.body) return;
+      let local: Map<string, string> | undefined;
+      const cls = (e: N): string | undefined => {
+        const x = unwrap(e);
+        if (x?.type === "NewExpression" && unwrap(x.callee)?.type === "Identifier") return unwrap(x.callee).name;
+        return x?.type === "Identifier" ? (local ??= instancesIn(fn.body, fn.params, self)).get(x.name) : undefined;
+      };
+      const of = (e: N): string | Record<string, string> | undefined => {
+        let x = unwrap(e);
+        if (x?.type === "AwaitExpression") x = unwrap(x.argument);
+        if (x?.type !== "ObjectExpression") return cls(x);
+        const o: Record<string, string> = {};
+        for (const p of x.properties) {
+          const k = p.type === "Property" && !p.computed ? memberName(p.key) : undefined;
+          const c = k && cls(p.value);
+          if (c) o[k!] = c;
+        }
+        return Object.keys(o).length ? o : undefined;
+      };
+      if (fn.body.type !== "BlockStatement") {
+        const got = of(fn.body);
+        if (got) out.set(name, got);
+        return;
+      }
+      walk(fn.body, (n) => {
+        if (isFunction(n)) return false;
+        if (n.type !== "ReturnStatement" || out.has(name)) return;
+        const got = of(n.argument);
+        if (got) out.set(name, got);
+      });
+    };
+    for (const st of program.body) {
+      const d = st.type === "ExportNamedDeclaration" || st.type === "ExportDefaultDeclaration" ? st.declaration : st;
+      if (d?.type === "FunctionDeclaration" && d.id) read(d.id.name, d);
+      else if (d?.type === "VariableDeclaration") {
+        for (const v of d.declarations) if (v.id?.type === "Identifier" && isFunction(unwrap(v.init))) read(v.id.name, unwrap(v.init));
+      } else if (d?.type === "ClassDeclaration" && d.id) {
+        for (const m of d.body.body) {
+          const key = !m.computed ? memberName(m.key) : undefined;
+          const fn = unwrap(m.value);
+          if (key && key !== "constructor" && (m.type === "MethodDefinition" || m.type === "PropertyDefinition") && isFunction(fn)) read(`${d.id.name}.${key}`, fn, d.id.name);
+        }
+      }
+    }
     return out;
   }
 

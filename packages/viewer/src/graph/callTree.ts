@@ -203,6 +203,8 @@ export function callTree(s: Snapshot, index: GraphIndex, rootId: string, member?
     // what it does with data itself: its API calls (leaves), what it invalidates
     for (const call of n.apiCalls ?? []) {
       if (!here(call.line)) continue;
+      // a class only made here (`new BookingApi(config)`): what its methods send is told where they're called
+      if (call.through && !member && depth > 0 && n.functions?.some((f) => f.endLine && f.loc.line <= call.line && call.line <= f.endLine)) continue;
       const filled = fillUrl(call.path, env);
       // (`request(method, url)`: the method the call site gives)
       const method = call.methodFrom ? env?.get(call.methodFrom) : undefined;

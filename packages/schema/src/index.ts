@@ -149,6 +149,12 @@ export interface ApiCall {
   base?: string;
   /** The client it goes through (`api`, `axios`, `trpc`); none for fetch. */
   client?: string;
+  /**
+   * Told where it's handed over whole, not where it's sent: `this.request({ path, method })` in a generated
+   * client, whose own sending (a runtime, a fetch function from a configuration) can't be read. The
+   * function it's handed to (`request`).
+   */
+  through?: string;
   line: number;
   /** Made in a component's or hook's event handler (`onClick`, a local `handleSubmit`, `useMutation`'s function), not on load. */
   event?: true;

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.108
+- Fixed: Checking for updates no longer runs into GitHub's hourly limit
+  The app reads a small file published with each release instead of asking GitHub's API, which counts everyone on your network together.
+  If the check is refused, install this version from its DMG once.
+
 ## 0.8.107
 - Fixed: Review project trust opens for every project, and the Mac app updates again (#241)
   0.8.105 and 0.8.106 were never released for the Mac, so a project with linked or many assistant files stayed blocked. This version has everything from both.

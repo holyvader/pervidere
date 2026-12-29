@@ -112,6 +112,7 @@ jobs:
           path: |
             packages/desktop/out/*.zip
             packages/desktop/out/*.dmg
+            packages/desktop/out/latest.json
           compression-level: 0
           retention-days: 3
 
@@ -136,4 +137,4 @@ jobs:
           if [[ "$SIGNED" == false ]]; then
             printf '\nThis macOS build uses an ad hoc signature. Apple Developer ID and notarization are pending. See the README for details.\n' >> notes.md
           fi
-          gh release create "desktop-v$VERSION" out/*.zip out/*.dmg --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest
+          gh release create "desktop-v$VERSION" out/*.zip out/*.dmg out/latest.json --target "$GITHUB_SHA" --title "Pervidere $VERSION" --notes-file notes.md --latest

@@ -41,6 +41,7 @@ import "./components/menus/codeUi.ts";
 const MOD = isMac ? "⌘" : "Ctrl+";
 import { StatusBar } from "./components/StatusBar.tsx";
 import { viewByKey } from "./lib/views.tsx";
+import { pickFileView } from "./lib/docView.ts";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startPackages } from "./lib/packages.ts";
@@ -391,10 +392,8 @@ export function App() {
       if (view) {
         e.preventDefault();
         // (a file's view brings the work back to the editor)
-        if (isFileView(view)) {
-          useExplorer.getState().setArea("editor");
-          useExplorer.getState().setFileView(view);
-        } else useExplorer.getState().setPanel(view);
+        if (isFileView(view)) pickFileView(view);
+        else useExplorer.getState().setPanel(view);
         return;
       }
       // the side panels and views (VS Code's keys): ⌘B the side panel, ⌥⌘B the details, ⇧⌘E / ⇧⌘F / ⌃⇧G Explorer, Search, Changes

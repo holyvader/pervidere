@@ -3,9 +3,9 @@ import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
 import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 import { FileContracts } from "../contracts/FileContracts.tsx";
 import { TestBar } from "../tests/TestBar.tsx";
-import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, type SegmentOption, Spinner } from "@pervidere/design-system";
+import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
-import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconPreview, IconRevealFile, IconSplit, IconCode } from "@pervidere/design-system/icons";
+import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconRevealFile, IconSplit } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { useDiffChanges } from "../../lib/diffChanges.ts";
@@ -52,9 +52,9 @@ import { changeOf, isComparison, sourceOf } from "../../lib/diff.ts";
 import { currentFileGroup } from "../menus/diffTabMenu.tsx";
 import { KIND_META } from "../../lib/kinds.tsx";
 import { hasCode } from "../../lib/nodeDiff.ts";
-import { isMarkdownFile, isRasterImage, isSvgFile, isYamlFile, opensInCode } from "../../lib/codeFiles.ts";
-import { markdownModeOf, type MarkdownMode, setMarkdownMode, useMarkdownMode } from "../../lib/markdownPreview.ts";
+import { isRasterImage, isSvgFile, isYamlFile, opensInCode } from "../../lib/codeFiles.ts";
 import { MarkdownPreview } from "./MarkdownPreview.tsx";
+import { DocViewSwitch, useDocMode } from "./DocViewSwitch.tsx";
 import { ImagePreview, SvgPreview } from "./ImagePreview.tsx";
 import { showCode, useExplorer } from "../../store.ts";
 import { effectiveView, isFileView } from "../../lib/viewModel.ts";
@@ -267,16 +267,14 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
 
   const source = sourceOf(snapshot);
   const exact = checkerAnswers(snapshot);
-  // a Markdown file: its source, the preview, or both
-  const mdByFile = useMarkdownMode((s) => s.byFile);
-  // (an SVG too: its picture beside its text; another image is shown as its picture alone)
-  const mdMode = active && (isMarkdownFile(active) || isSvgFile(active)) ? markdownModeOf(mdByFile, active) : undefined;
+  // a Markdown file: its page, its source, or both (an SVG too: its picture; another image is shown as its picture alone)
+  const mdMode = useDocMode(active);
   const picture = !!active && isRasterImage(active);
   // the group's view of its file (design: per-file views): the one remembered, else Code for a file without it
   const index = useExplorer((s) => s.index);
   const remembered = useExplorer((s) => s.groupViews[side]);
   const view = active ? effectiveView(remembered, fileCan(snapshot, index, active)) : "code";
-  const fallback = !!active && view !== remembered && remembered !== "code" ? remembered : undefined;
+  const fallback = !!active && !mdMode && view !== remembered && remembered !== "code" ? remembered : undefined;
   const [compact, setCompact] = useState<{ x: number; y: number }>();
   const compactMenu = (): MenuEntry[] => menuGroups(
     fileViewMenuEntries({ file: active, shown: view, can: fileCan(snapshot, index, active), panels: useExplorer.getState().panels,
@@ -384,12 +382,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             {exact && <FileContracts key={`contracts:${active}`} file={active} />}
             {!picture && <DiffTools snapshot={snapshot} file={active} />}
             {dirty[active] && <span className="pv-codev__unsaved">unsaved · {MOD}S</span>}
-            {mdMode && (
-              <span className="pv-codev__mdmode">
-                <SegmentedControl label={isSvgFile(active) ? "SVG view" : "Markdown view"} compact value={mdMode} options={MARKDOWN_MODES} onValueChange={(v) => setMarkdownMode(active, v as MarkdownMode)} />
-              </span>
-            )}
-            <FileViewSwitch side={side} file={active} />
+            {mdMode ? <DocViewSwitch side={side} file={active} mode={mdMode} /> : <FileViewSwitch side={side} file={active} />}
           </div>
           {fallback && (
             <div className="pv-fileview__notice" role="status" data-menu="" tabIndex={-1} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setNoticeMenu({ x: e.clientX, y: e.clientY }))}>
@@ -421,7 +414,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             ) : (
               <Editor snapshot={snapshot} file={active} rev={rev} side={side} focused={focused} />
             )}
-            {mdMode && mdMode !== "code" && (isSvgFile(active) ? <SvgPreview file={active} /> : <MarkdownPreview file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />)}
+            {mdMode && mdMode !== "code" && (isSvgFile(active) ? <SvgPreview file={active} /> : <MarkdownPreview key={active} side={side} mode={mdMode} file={active} root={snapshot.rootDir} sha={sourceOf(snapshot).sha} />)}
           </div>
           </>
           )}
@@ -454,13 +447,6 @@ function WelcomeTab({ root, shown, files, here }: { root: string; shown: boolean
     </div>
   );
 }
-
-/** A Markdown or SVG file's views: its source, both side by side, or the rendered page / picture alone. */
-const MARKDOWN_MODES: SegmentOption[] = [
-  { value: "code", label: "Code", icon: <IconCode size={13} />, title: "The Markdown source" },
-  { value: "split", label: "Split", icon: <IconSplit size={13} />, title: "Source and preview side by side" },
-  { value: "preview", label: "Preview", icon: <IconPreview size={13} />, title: "The rendered page alone" },
-];
 
 /** Why a snapshot's files can't be edited, and how to get to ones that can. */
 function readOnlyWhy(s: Snapshot, label: string): ReadOnlyWhy {

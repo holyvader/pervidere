@@ -21,6 +21,7 @@ import { canChangeFiles } from "./fileOps.ts";
 import { useAssistants } from "./assistants.ts";
 import { openClassic, openLite, useLite } from "./claudeLite.ts";
 import { checkerAnswers, closeAllTabs, closeOtherTabs, closeSavedTabs, closeTab, codeBack, codeForward, keepTab, openCodeToSide, openPalette, reopenClosedTab, splitEditor, stepTab, togglePinTab, useCodeEditor } from "./codeEditor.ts";
+import { pickFileView } from "./docView.ts";
 import { findInCurrent, reformatCurrent, runAtCaret, runInEditor, saveAll, saveCurrent } from "./codeEditorSession.ts";
 import { optimizeImports } from "./contextActions.ts";
 import { editorPrefs, setEditorPrefs } from "./editorPrefs.ts";
@@ -329,8 +330,7 @@ export function listCommands(): Command[] {
     keys: `${MOD}${i + 1}`,
     run: () => {
       if (isFileView(v.value)) {
-        useExplorer.getState().setArea("editor");
-        useExplorer.getState().setFileView(v.value);
+        pickFileView(v.value);
       } else useExplorer.getState().setPanel(v.value as PanelId);
     },
   }));

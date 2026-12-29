@@ -101,3 +101,15 @@ tickets: #243
 ## IDE-76 a script that asks something is answered where it runs: its screen opens in the Scripts tab, what you type goes to it, and one that waits says so in the list and the status bar
 Bart (2026-12-29): a script that uses inquirer couldn't be answered, in the Scripts tab. Scripts ran with an input nobody could write to and TERM=dumb, in which arrow keys do nothing. Each now has a terminal like the Terminal tab's; the log stays what a script shows first, as most only print
 tickets: #244
+
+## IDE-77 a Markdown or SVG file has one switch, Read (Picture), Split and Code, in the place other files have Code, Render tree and Call tree; it opens the way the last one was left, to read at first, and its diff is always shown in the code
+Bart (2026-12-29) asked to redesign reading Markdown and picked option A from a canvas: two switches stood side by side, Code was in both, and Render tree and Call tree were always gray there. The diff is drawn by the editor, so Read would hide it
+tickets: #245
+
+## IDE-78 what a Markdown file says between --- lines at its top is a table on its page, never a heading; between lines that aren't keys and values it stays Markdown
+Bart (2026-12-29), same redesign: a skill's name and description were read as an underlined title, so SKILL.md opened with six lines of giant bold text
+tickets: #245
+
+## IDE-79 in Split a Markdown file's page and source scroll together, led by the one you use; a jump to a line goes to its place on the page too
+Bart (2026-12-29), same redesign: the two halves of Split scrolled apart, so the page was soon somewhere else than the code beside it. Only the one in use leads, or they would push each other
+tickets: #245

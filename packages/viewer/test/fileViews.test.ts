@@ -58,6 +58,14 @@ describe("a file's starts", () => {
   test("a file whose calls are outside any declaration has one", () => {
     expect(fileCan(snap, index, "main.ts")).toEqual({ tree: false, calls: true });
   });
+  test("IDE-82 a file that declares no component but renders one has a render tree, from the file: the app's entry", () => {
+    const s = structuredClone(snap) as any;
+    s.edges.push({ id: "e6", kind: "renders", from: "main", to: "Header", line: 3 }, { id: "e7", kind: "renders", from: "hdr", to: "Nav", line: 30 });
+    expect(fileStarts(s, "main.ts").roots).toEqual(["main"]);
+    expect(fileCan(s, buildIndex(s), "main.ts").tree).toBe(true);
+    // (one with components of its own starts at them, as before)
+    expect(fileStarts(s, "components/Header.tsx").roots).toEqual(["Header", "Nav"]);
+  });
   test("a page calling nothing itself keeps it only for its Endpoints section", () => {
     expect(fileCan(snap, index, "app/page.tsx")).toEqual({ tree: true, calls: false });
     const s = structuredClone(snap) as any;
@@ -67,7 +75,7 @@ describe("a file's starts", () => {
     expect(fileCan(s, buildIndex(s), "app/page.tsx")).toEqual({ tree: true, calls: true });
   });
   test("why a view is missing", () => {
-    expect(noViewWhy("tree", "lib/format.ts")).toBe("format.ts declares no component or page: it has no render tree");
+    expect(noViewWhy("tree", "lib/format.ts")).toBe("format.ts declares and renders no component or page: it has no render tree");
     expect(noViewWhy("calls", "lib/types.ts")).toBe("types.ts calls nothing of the project's or a library's: it has no call tree");
   });
 });

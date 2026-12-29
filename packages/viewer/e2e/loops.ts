@@ -548,9 +548,13 @@ async function flowsPart() {
   await page.getByRole("tab", { name: /^Explorer/ }).first().click();
   await box().click();
   await page.waitForTimeout(300);
-  check((await pillCard.isVisible()) && (await pillCard.getByRole("article", { name: "Checkpoint check" }).isVisible()) && (await pillCard.innerText()).includes("fix needs you"), "PILL away from the run its question opens under the pill");
+  const docked = page.locator(".pv-ask").filter({ hasText: "fix" });
+  check((await docked.isVisible()) && (await pillCard.count()) === 0, "PILL away from the run, with the chat open, its question is over the message box and the card stays closed");
   check((await page.locator("[data-needs-you]").count()) === 0, "PILL …said once: no other badge counts it");
   check(await box().evaluate((el) => el === document.activeElement), "PILL …and the message box keeps the focus");
+  await docked.getByRole("button", { name: /^Answer later/ }).click();
+  await pillCard.waitFor({ timeout: 5000 }).catch(() => {});
+  check((await pillCard.isVisible()) && (await pillCard.getByRole("article", { name: "Checkpoint check" }).isVisible()) && (await pillCard.innerText()).includes("fix needs you"), "PILL put aside with Answer later, its question opens under the pill");
   await shot("pill-asks");
   const m5 = await right(pill);
   check(m5.startsWith("Show the run, Open its flow, Stop"), `PILL right-click on it (${m5})`);

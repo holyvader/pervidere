@@ -1,11 +1,12 @@
 /**
  * Whether a project may run anything (docs/security.md): the server decides, this asks. The dialog
- * (components/WorkspaceTrust.tsx) opens the first time a project or a backend's code opens in this window,
+ * (components/WorkspaceTrust.tsx) opens the first time a project or a backend's code opens, never again by itself (also after a restart),
  * when the server refuses something the user just did, and from the status bar (contract IDE-71).
  */
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { setWorkspaceTrust } from "./formatter.ts";
+import { readSetting, writeSetting } from "./settings.ts";
 
 export interface TrustNote {
   file: string;
@@ -99,18 +100,14 @@ export async function answerTrust(trust: boolean) {
 
 // ── asking once by itself ────────────────────────────────────────────────────────────────────────
 const ASKED = "pervidere.trustAsked";
-const asked = (): string[] => {
-  try {
-    return JSON.parse(sessionStorage.getItem(ASKED) ?? "[]") as string[];
-  } catch {
-    return [];
-  }
-};
-/** The first time a folder opens in this window, as a project or as a backend, and it isn't trusted: the dialog. */
+/** The newest folders kept, more than anyone opens. */
+const ASKED_KEPT = 500;
+const asked = () => readSetting<string[]>(ASKED, []);
+/** The first time a folder opens, as a project or as a backend, and it isn't trusted: the dialog. One asked about before stays as it is. */
 export async function askOnce(root: string, reason: "opened" | "backend") {
   const review = await checkTrust(root);
   if (!review || review.trusted || asked().includes(`${reason} ${root}`)) return;
-  sessionStorage.setItem(ASKED, JSON.stringify([...asked(), `${reason} ${root}`]));
+  writeSetting(ASKED, [...asked(), `${reason} ${root}`].slice(-ASKED_KEPT));
   void askTrust(root, reason);
 }
 

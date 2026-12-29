@@ -142,6 +142,8 @@ interface Turn {
   options: Record<string, any>;
   prompt?: string;
 }
+/** What a flow of the chat asks, over the message box (IDE-74). */
+const asked = () => panel().locator(".pv-ask");
 /** A34: runs a saved loop from its Library row; answers checkpoint cards from a queue; returns the step dividers, the end text and the turns. */
 async function runLoop(name: string, task: string, answers: string[] = [], opts: { stopAt?: RegExp } = {}) {
   await loopsTab();
@@ -155,14 +157,11 @@ async function runLoop(name: string, task: string, answers: string[] = [], opts:
   while (Date.now() < deadline) {
     if (!(await L<boolean>("L.loop.getState().running"))) break;
     if (opts.stopAt && (await L<boolean>(`L.agent.getState().items.slice(${from}).some((i) => i.kind === "loop" && ${opts.stopAt}.test(i.step + " · round " + i.iteration))`))) return { dividers: [] as string[], end: "", turns: [] as Turn[], starts: [] as string[], from };
-    const card = panel().getByRole("article", { name: /^Checkpoint / }).filter({ has: page.getByRole("button", { name: "Approve" }) });
+    const card = asked();
     if (answers.length && (await card.count())) {
       const a = answers.shift()!;
       if (a === "approve") await card.getByRole("button", { name: "Approve" }).click();
-      else {
-        await card.getByRole("textbox").fill(a.slice("changes:".length));
-        await card.getByRole("button", { name: "Request changes" }).click();
-      }
+      else await type(a.slice("changes:".length));
       await page.waitForTimeout(150);
       continue;
     }
@@ -207,7 +206,7 @@ async function eventsPart() {
   const when = dialog().getByRole("button", { name: "When…" });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
-  check(JSON.stringify(items) === JSON.stringify(["On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When imports go in a circle", "When a package is added", "When a public API changes", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
+  check(JSON.stringify(items) === JSON.stringify(["When you start it", "On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When imports go in a circle", "When a package is added", "When a public API changes", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
   await shot("events-menu");
   await page.getByRole("menuitem", { name: "When you commit" }).click();
   check((await inspector().locator('[data-loop-event="commit"]').isVisible()) && (await inspector().locator("[data-loop-step-name], textarea").count()) === 0, "EV the event explains itself and has nothing to edit");
@@ -303,22 +302,22 @@ async function eventsPart() {
   await arm("ship");
   await panel().locator("textarea").first().fill("Ship it");
   await page.keyboard.press("Enter");
-  const card = (name: string) => panel().getByRole("article", { name: `Checkpoint ${name}` });
-  await card("Commit changes").getByRole("button", { name: "Commit", exact: true }).waitFor({ timeout: 30000 });
+  const card = (yes: string) => asked().filter({ has: page.getByRole("button", { name: yes, exact: true }) });
+  await card("Commit").getByRole("button", { name: "Commit", exact: true }).waitFor({ timeout: 30000 });
   const before = git2("rev-parse", "HEAD");
-  check((await card("Commit changes").innerText()).includes("mine.txt (not changed by this flow's steps)"), "DO a file of yours is named, and the commit waits for a yes");
+  check((await card("Commit").innerText()).includes("mine.txt (not changed by this flow's steps)"), "DO a file of yours is named, and the commit waits for a yes");
   await shot("actions-commit");
-  await card("Commit changes").click({ button: "right", position: { x: 30, y: 12 } });
+  await card("Commit").click({ button: "right", position: { x: 30, y: 12 } });
   const cardMenu = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!);
   check(cardMenu.slice(0, 2).join() === "Commit,Don't", `DO right-click on the question (${cardMenu.join(", ")})`);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
-  await card("Commit changes").getByRole("button", { name: "Commit", exact: true }).click();
-  await card("Push branch").getByRole("button", { name: "Push", exact: true }).waitFor({ timeout: 30000 });
+  await card("Commit").getByRole("button", { name: "Commit", exact: true }).click();
+  await card("Push").getByRole("button", { name: "Push", exact: true }).waitFor({ timeout: 30000 });
   const mid = git2("rev-parse", "HEAD");
   check(mid !== before && git2("status", "--porcelain", "mine.txt") === "" && git2("rev-parse", "@{u}") !== mid, "DO it's committed, and not pushed before the yes");
   await shot("actions-push");
-  await card("Push branch").getByRole("button", { name: "Push", exact: true }).click();
+  await card("Push").getByRole("button", { name: "Push", exact: true }).click();
   await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 });
   run = await readRun(mark);
   const whyText = await L<string>(`L.agent.getState().items.slice(${mark}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
@@ -1142,9 +1141,9 @@ try {
   r = await editRun;
   check(r.dividers.includes("two · round 1/5") && !r.dividers.some((d) => d.startsWith("renamed")), "F6.10 saving a change during a run doesn't change it");
 
-  // F6.8 the popover's Edit flows…
-  await panel().getByRole("button", { name: /^Repeat until…/ }).click();
-  await page.getByRole("dialog", { name: "Repeat until" }).getByRole("button", { name: "Edit flows…" }).click();
+  // F6.8 the flows menu's Edit flows…
+  await panel().getByRole("button", { name: /^Run a flow/ }).click();
+  await page.getByRole("dialog", { name: "Flows" }).getByRole("button", { name: "Edit flows…" }).click();
   check(await place.list("Flows").isVisible(), "F6.8 Edit flows… shows the flows in Agents & flows");
 
   // ── F4: roles in the inspector ──────────────────────────────────────────────────────────────────
@@ -1256,27 +1255,23 @@ try {
   check((await panel().getByRole("group", { name: "Flow armed" }).innerText()).includes("· pauses for you ×1"), "F9.8 the armed chip has \"· pauses for you ×1\"");
   let from = await L<number>("L.agent.getState().items.length");
   await type("Gate task");
-  const card = panel().getByRole("article", { name: "Checkpoint ok" });
+  const card = asked();
   await card.getByRole("button", { name: "Approve" }).waitFor({ timeout: 15000 });
   await page.waitForTimeout(2000);
   let run = await readRun(from);
   check((await card.innerText()).includes("Approve the draft?") && run.dividers.at(-1) === "ok · round 1/5 · waiting for you" && run.turns.length === 1, "F9.3 the card shows, the divider waits, no further turn for 2 s");
   check((await announced()) === "The flow needs your decision.", "F9.8 the live region says \"The flow needs your decision.\"");
-  check(await card.getByRole("button", { name: "Request changes" }).isDisabled(), "F9.4 Request changes is disabled without a comment");
-  // F9.9 keyboard: Tab from the comment to Request changes, then Approve
-  await card.getByRole("textbox").focus();
-  await page.keyboard.type("Shorter please");
-  await page.keyboard.press("Tab");
-  const onRequest = await page.evaluate(() => document.activeElement?.textContent);
-  await page.keyboard.press("Tab");
-  const onApprove = await page.evaluate(() => document.activeElement?.textContent);
-  check(onRequest === "Request changes" && onApprove === "Approve", `F9.9 Tab: comment → Request changes → Approve (${onRequest}, ${onApprove})`);
+  // F9.9 keyboard: from the box, Shift+Tab reaches Approve over it
+  await box().click();
   await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Enter");
-  await card.getByText("ok: changes requested").first().waitFor({ timeout: 10000 });
+  await page.keyboard.press("Shift+Tab");
+  const onApprove = await page.evaluate(() => document.activeElement?.textContent);
+  check(onApprove === "Approve", `F9.9 Shift+Tab from the message box: Approve (${onApprove})`);
+  await type("Shorter please");
+  await panel().getByText("ok: changes requested").first().waitFor({ timeout: 10000 });
   run = await readRun(from);
   check(run.dividers.includes("ok · round 1/5 · asked for changes") && run.dividers.includes("draft · round 2/5"), "F9.4 changes requested → draft round 2");
-  const card2 = panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) });
+  const card2 = asked();
   await card2.getByRole("button", { name: "Approve" }).waitFor({ timeout: 10000 });
   await card2.getByRole("button", { name: "Approve" }).focus();
   await page.keyboard.press("Enter");
@@ -1289,7 +1284,7 @@ try {
   await arm("gate");
   from = await L<number>("L.agent.getState().items.length");
   await type("again");
-  await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
+  await asked().waitFor({ timeout: 15000 });
   check(await panel().getByRole("button", { name: "New conversation (this one goes to History)" }).isDisabled(), "S3 New conversation is disabled while a checkpoint waits");
   await panel().getByRole("button", { name: "Stop flow" }).click();
   await idle(10000);
@@ -1298,7 +1293,7 @@ try {
   await loopsTab();
   await arm("gate");
   await type("and again");
-  await panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) }).waitFor({ timeout: 15000 });
+  await asked().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await open();
   await openPanel();
@@ -1317,7 +1312,7 @@ try {
     await arm("hold");
     const fromA = await L<number>("L.agent.getState().items.length");
     await type("Hold task");
-    const holdCard = () => panel().getByRole("article", { name: "Checkpoint ok" }).filter({ has: page.getByRole("button", { name: "Approve" }) });
+    const holdCard = () => asked();
     await holdCard().getByRole("button", { name: "Approve" }).waitFor({ timeout: 15000 });
     // thread B, in the same project
     await threadTabs().waitFor({ timeout: 10000 });

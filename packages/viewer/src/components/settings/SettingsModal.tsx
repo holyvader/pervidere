@@ -24,6 +24,7 @@ import {
   useDiagramPalette,
   useTextSize,
 } from "@pervidere/design-system";
+import { EFFORT_NAME, effortsOf } from "../../lib/effort.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { setGuardOn, setRunTests, useGuardSettings } from "../../lib/contractsGuard.ts";
 import { IconFolderOpen, IconImport, IconLibrary, IconOpen } from "@pervidere/design-system/icons";
@@ -41,7 +42,7 @@ import { hiddenHere } from "../../graph/packages.ts";
 import { useExplorer } from "../../store.ts";
 import { setNotifyWaiting, useAttention } from "../../lib/attention.ts";
 import { type CloseChoice, setCloseChoice, useBackground } from "../../lib/background.ts";
-import { MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
+import { type Effort, EFFORTS, MODE_LABEL, MODEL_CHOICES, MODES, useAgent } from "../../lib/agent.ts";
 import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersion, writeAi } from "../../lib/aiSettings.ts";
 import { screenKey } from "../../lib/threads.ts";
 import { EDITOR_LANGUAGES, resetEditorThemes, setEditorDefaultTheme, setEditorLanguageTheme, useEditorThemes } from "../../lib/editorThemes.ts";
@@ -330,6 +331,18 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         />
       ),
     },
+    ...(aiOn.some((e) => effortsOf(e).length)
+      ? [
+          {
+            id: "ai-effort",
+            section: "Assistants" as const,
+            label: "Effort",
+            hint: "How long an assistant thinks in a new conversation (the picker under the message box changes it for the conversation). Codex goes up to Extra high; Gemini has no such setting",
+            keywords: "claude codex ai effort thinking reasoning low medium high max",
+            control: <Select value={ai.effort ?? ""} onValueChange={(v) => setAi({ effort: (v || undefined) as Effort | undefined })} options={[{ value: "", label: scope === "user" ? "The assistant's own" : `Use my default (${mine.effort ? EFFORT_NAME[mine.effort] : "the assistant's own"})` }, ...EFFORTS.map((e) => ({ value: e, label: EFFORT_NAME[e] }))]} width="210px" size="xs" label="Effort" />,
+          },
+        ]
+      : []),
     {
       id: "contracts-after-turn",
       section: "Assistants",

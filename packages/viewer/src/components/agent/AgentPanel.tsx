@@ -1,13 +1,13 @@
 
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconHistory, IconNewChat, IconPermission, IconPlus, IconRepeat, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconPlus, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
 import { type Pointed, usePointed } from "../../lib/pointed.ts";
 import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
-import { runGraph, runLoop, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
+import { answerCheckpoint, runGraph, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
 import { ContractsCard, SentContractsLine } from "./ContractsCard.tsx";
 import { CheckpointCard } from "./CheckpointCard.tsx";
@@ -20,7 +20,12 @@ import { reveal } from "../../lib/reveal.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { ViewBar } from "../containers/ViewBar.tsx";
-import { AgentPicker, Announcer, AssistantPicker, LoopDivider, LoopOptions, MoreOptions } from "./ComposerControls.tsx";
+import { AgentPicker, Announcer, AssistantPicker, LoopDivider, MoreOptions } from "./ComposerControls.tsx";
+import { EffortPicker } from "./EffortPicker.tsx";
+import { FlowAskCard } from "./FlowAsk.tsx";
+import { FlowsMenu } from "./FlowsMenu.tsx";
+import { useAskLater, useFlowAsk } from "../../lib/flowAsk.ts";
+import "./messageRow.css";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
 import { openLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
@@ -158,7 +163,6 @@ function AgentBody() {
     <>
       <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        <UsageButton />
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
           Lite
         </Button>
@@ -589,7 +593,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
     case "loop":
       return <LoopDivider item={item} />;
     case "checkpoint":
-      return <CheckpointCard item={item} readOnly={readOnly} />;
+      return <ChatCheckpoint item={item} readOnly={readOnly} />;
     case "parallel":
       return null;
     case "error":
@@ -810,6 +814,12 @@ function PointedChip() {
   );
 }
 
+/** A checkpoint in the conversation: while it waits it is asked over the message box, unless it was put aside. */
+function ChatCheckpoint({ item, readOnly }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean }) {
+  const aside = useAskLater((s) => s.id === item.id);
+  return <CheckpointCard item={item} readOnly={readOnly} below={!aside} />;
+}
+
 /** What's written and not sent, while the box moves between the panel and lite mode. */
 let unsent = "";
 
@@ -835,12 +845,15 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const mode = modeFor(useAgent((s) => s.mode), engine);
   const revising = useAgent((s) => s.revising);
   const insert = useAgent((s) => s.insert);
-  const armed = useLoop((s) => s.armed);
   const armedGraph = useLoop((s) => s.armedGraph);
   const files = useAgent((s) => s.files);
   const reading = useAgent((s) => s.filesReading);
   // Claude asks something and waits: a message typed now answers it
   const question = useAgent((s) => (s.running ? replyable(s.items) : undefined));
+  // a flow waits for a decision: what's written answers it (lite mode has the question in a bubble)
+  const flowAsk = useFlowAsk();
+  const ask = lite ? undefined : flowAsk;
+  const decides = ask?.item.kind === "checkpoint" ? ask.item.id : undefined;
   const background = useAgent(onlyBackground) && !looping;
   const { send, stop, detach, setMode, enqueue } = useAgent.getState();
   // text put in from elsewhere (a skill's Use): taken once — when the box mounts with it (it was
@@ -914,6 +927,12 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       setSlashClosed(undefined);
       return;
     }
+    // what's attached stays for the next message
+    if (decides && message.trim() && !built) {
+      answerCheckpoint(decides, false, message.trim());
+      setText("");
+      return;
+    }
     const report = isClaude && goesAlone(message);
     // sent: the floating box gives the focus back, so it can shrink once Claude is done
     if (lite) box.current?.blur();
@@ -935,7 +954,6 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       return;
     }
     if (armedGraph && !report) void runGraph(armedGraph, withRefs(message, useAgent.getState().takeRefs()));
-    else if (armed && !report) void runLoop(armed, withRefs(message, useAgent.getState().takeRefs()), useAgent.getState().agentName || undefined);
     else void send(message, report ? {} : { refs: useAgent.getState().takeRefs() });
     setText("");
   };
@@ -943,6 +961,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
   const placeholder = lite?.small ? `Ask ${ai}` : question
     ? "Answer in your own words…"
+    : decides
+    ? "What should change?"
     : busy && !background
     ? "Write the next message…"
     : revising && mode === "plan"
@@ -953,7 +973,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const context = (
     <>
       {/* (an answer to Claude's question goes alone) */}
-      {!question && <PointedChip />}
+      {!question && !decides && <PointedChip />}
       {isClaude && <McpAsk />}
       {!lite && (followError || !follows) && (
         <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
@@ -976,33 +996,13 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       {armedGraph && (
         <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Flow armed">
           <Box pt="1">
-            <IconRepeat size={12} />
+            <IconFlows size={12} />
           </Box>
           {/* the disclosure (A19): wraps, never truncated */}
           <Text as="span" flex="1" py="0.5" data-testid="armed-loop">
             {armedChip(armedGraph, mode)}
           </Text>
           <ActionIconButton label="Don't run the flow" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().armGraph(undefined)} />
-        </Flex>
-      )}
-      {armed && (
-        <Flex align="center" gap="1.5" h="22px" mb="2" pl="2" pr="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Repeat armed">
-          <IconRepeat size={12} />
-          <Text as="span" flex="1" truncate>
-            Repeat until{" "}
-            {armed.until.kind === "script" ? (
-              <>
-                <Text as="span" fontFamily="mono">
-                  {armed.until.script}
-                </Text>{" "}
-                passes
-              </>
-            ) : (
-              <>{armed.until.agent} approves</>
-            )}{" "}
-            · max {armed.max}
-          </Text>
-          <ActionIconButton label="Don't repeat" icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" disabled={looping} onClick={() => useLoop.getState().arm(undefined)} />
         </Flex>
       )}
     </>
@@ -1115,27 +1115,24 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
     <Box data-message-box="" flexShrink={0} w="full" maxW="792px" mx="auto" px="4" pt="2.5" pb="3" position="relative">
       <Announcer />
       <TasksStrip />
+      {ask && <FlowAskCard key={ask.item.id} ask={ask} text={text} taken={() => setText("")} permission={ask.item.kind === "permission" && <PermissionCard item={ask.item} {...(ask.who ? { who: ask.who } : {})} />} />}
       {context}
       {message}
-      {/* the assistant's picker takes room: a narrow panel puts the rest on a second line */}
-      <Flex align="center" gap="2" mt="2" flexWrap={several ? "wrap" : undefined}>
-        <Box title={`${MODE_LABEL[mode]}: ${modeHint(mode, engine)} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
-          <Select
-            size="xs"
-            variant="plain"
-            label="Mode"
-            width="136px"
-            value={mode}
-            disabled={busy}
-            onValueChange={(v) => setMode(v as AgentMode)}
-            options={offered.map((m) => ({ value: m, label: MODE_LABEL[m], group: m === "ask" || m === "plan" ? "Look" : "Change" }))}
-          />
-        </Box>
-        <AssistantPicker disabled={busy} />
-        <AgentPicker disabled={busy} />
-        <LoopOptions disabled={busy} />
-        <MoreOptions disabled={busy} />
-      </Flex>
+      {/* each as wide as its words; the agent's name gives way first (messageRow.css) */}
+      <div className="pv-mrow-at">
+        <div className="pv-mrow" data-several={several || undefined}>
+          <Box className="pv-mrow__mode" title={`${MODE_LABEL[mode]}: ${modeHint(mode, engine)} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
+            <Select size="xs" variant="plain" label="Mode" fit value={mode} disabled={busy} onValueChange={(v) => setMode(v as AgentMode)} options={offered.map((m) => ({ value: m, label: MODE_LABEL[m], group: m === "ask" || m === "plan" ? "Look" : "Change" }))} />
+          </Box>
+          <AssistantPicker disabled={busy} />
+          <AgentPicker disabled={busy} />
+          <EffortPicker disabled={busy} />
+          <span className="pv-mrow__space" />
+          <FlowsMenu disabled={busy} />
+          <UsageButton />
+          <MoreOptions disabled={busy} />
+        </div>
+      </div>
     </Box>
   );
 }

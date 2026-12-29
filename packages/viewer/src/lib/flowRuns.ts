@@ -273,5 +273,5 @@ export function strikesOf(runs: readonly FlowRun[], flow: string, scope: Library
   }
   return n;
 }
-/** The events a flow starts on, in order. */
-export const startKinds = (g: LoopGraph): FlowEventKind[] => [...new Set(flowStarts(g).map((n) => n.on))];
+/** The events a flow starts by itself on, in order: a manual start is yours, nothing to turn on or watch for. */
+export const startKinds = (g: LoopGraph): FlowEventKind[] => [...new Set(flowStarts(g).map((n) => n.on))].filter((k) => k !== "manual");

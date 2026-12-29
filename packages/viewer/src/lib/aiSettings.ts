@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { AgentMode } from "@pervidere/schema";
-import { MODEL_CHOICES, MODES, threadHooks, useAgent } from "./agent.ts";
+import { type Effort, EFFORTS, MODEL_CHOICES, MODES, threadHooks, useAgent } from "./agent.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 
 /*
@@ -9,14 +9,13 @@ import { readSetting, writeSetting } from "./settings.ts";
  * The composer's model picker still wins over both for the turn it sends.
  */
 
-export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const INSTRUCTIONS_MAX = 4000;
 
 export interface AiSettings {
   model?: string;
   /** The composer's mode for a new conversation (lib/agent.ts AgentMode). */
   mode?: string;
-  effort?: (typeof EFFORTS)[number];
+  effort?: Effort;
   instructions?: string;
 }
 export type AiScope = "user" | "project";

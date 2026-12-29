@@ -34,8 +34,14 @@ async function session(previous = "") {
     assert.equal((await api("snapshots", null, previous)).status, 403);
     assert.equal((await api("snapshots")).status, 200);
     const args = { path: root, file: "check.ts", text: "export const test = true;" };
+    if (previous) {
+      // trusted before the restart: it still is, until it's restricted by hand (contract SEC-4)
+      assert.equal((await api("code/format", args)).status, 200);
+      assert.equal((await api("workspace/trust", { path: root, trust: false })).status, 200);
+      assert.equal((await api("code/format", args)).status, 403);
+      return;
+    }
     assert.equal((await api("code/format", args)).status, 403);
-    if (previous) return;
     assert.equal((await api("code/save", args)).status, 200);
     assert.equal(readFileSync(join(root, args.file), "utf8"), args.text);
     assert.ok(!existsSync(marker));
@@ -63,7 +69,7 @@ async function main() {
     writeFileSync(join(root, ".prettierrc"), "{}");
     writeFileSync(join(root, "node_modules/.bin/prettier"), "#!/bin/sh\necho started >> starts\ncat\n", { mode: 0o700 });
     await session(await session());
-    console.log("Session isolation, restricted save, compiled search and formatter approval passed.");
+    console.log("Session isolation, restricted save, trust kept across a restart, compiled search and formatter approval passed.");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

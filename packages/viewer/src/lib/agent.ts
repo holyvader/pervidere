@@ -391,6 +391,8 @@ export interface Conversation {
   /** The assistant picked for the next message. */
   pick?: AgentEngine;
   model?: string;
+  /** How hard the assistant thinks, picked for this conversation (none: as the AI settings say). */
+  effort?: Effort;
   /** Files Claude changed in this conversation (project-relative), newest last. */
   changed: string[];
   /** Why the diagram couldn't follow the last edits (cleared by the next refresh). */
@@ -424,7 +426,7 @@ export interface QueuedMessage {
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn" | "answered" | "background"]: undefined } & { activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "effort" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn" | "answered" | "background"]: undefined } & { activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -432,6 +434,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   engine: undefined,
   pick: undefined,
   model: undefined,
+  effort: undefined,
   followError: undefined,
   baseline: undefined,
   todos: undefined,
@@ -751,6 +754,14 @@ export const sessionOf = (c: Pick<Conversation, "engine" | "sessionId">, engine:
 /** The model picked for an assistant other than Claude. */
 const ownModel = (e: AgentEngine) => useAssistants.getState().model[e] || undefined;
 
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+/** The effort a turn is sent with: the conversation's, else the AI settings'. Gemini has no such setting. */
+export const effortSent = (engine: AgentEngine, picked: Effort | undefined, settings: string | undefined): { effort?: string } => {
+  const effort = engine === "gemini" ? undefined : (picked ?? settings);
+  return effort ? { effort } : {};
+};
+
 export const MODEL_CHOICES = ["opus", "sonnet", "haiku", "fable"];
 
 /** Overrides for one turn (the loop's reviewer turns): `resume: null` starts a new session. */
@@ -871,6 +882,7 @@ export interface AgentState extends Conversation {
   setAllowBypass: (on: boolean) => void;
   agentName: string;
   setAgentName: (name: string) => void;
+  setEffort: (effort: Effort | undefined) => void;
   modelChoice: string;
   setModelChoice: (model: string) => void;
   /** Skills switched off for the open project. */
@@ -954,6 +966,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     set({ mode, ...(mode !== "plan" ? { revising: false } : {}) });
   },
   setAgentName: (agentName) => set({ agentName }),
+  setEffort: (effort) => set({ effort }),
   setModelChoice: (modelChoice) => {
     writeSetting(MODEL_KEY, modelChoice || undefined);
     set({ modelChoice });
@@ -1109,7 +1122,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(key.thread !== "main" ? { thread: key.thread } : {}),
           ...(agent ? { agent } : {}),
           ...(model ? { model } : {}),
-          ...(engine !== "gemini" && ai.effort ? { effort: ai.effort } : {}),
+          ...effortSent(engine, cur().effort, ai.effort),
           ...(ai.instructions ? { instructions: ai.instructions } : {}),
           ...(skillsOff.length ? { skillsOff } : {}),
           ...(rules.length ? { fileRules: rules } : {}),
@@ -1414,7 +1427,7 @@ export async function sendLane(key: { root: string; thread: string }, prompt: st
         ...(o.resume ? { resume: o.resume } : {}),
         ...(agent ? { agent } : {}),
         ...(model ? { model } : {}),
-        ...(engine !== "gemini" && ai.effort ? { effort: ai.effort } : {}),
+        ...effortSent(engine, threadHooks.get(key.root, key.thread).effort, ai.effort),
         ...(ai.instructions ? { instructions: ai.instructions } : {}),
         ...(skillsOff.length ? { skillsOff } : {}),
         ...(o.scope ? { scope: o.scope } : {}),
@@ -1529,6 +1542,7 @@ export function toRecord(s: Conversation & { conversationId: string; startedAt?:
     items: s.draft ? [...s.items, { kind: "text", text: s.draft }] : s.items,
     ...(s.sessionId ? { sessionId: s.sessionId } : {}),
     ...(s.engine && s.engine !== "claude" ? { engine: s.engine } : {}),
+    ...(s.effort ? { effort: s.effort } : {}),
     ...(s.baseline ? { baseline: s.baseline } : {}),
     ...(s.changed.length ? { changed: s.changed } : {}),
     ...(s.todos?.length ? { todos: s.todos } : {}),
@@ -1586,7 +1600,7 @@ export function fromRecord(r: AgentConversationRecord) {
   const items = (r.items as AgentItem[]).map(settledItem);
   // a lane that was working or waiting for a slot when the page went away: stopped (F3.10)
   const lanes = r.lanes && typeof r.lanes === "object" ? Object.fromEntries(laneEntries(r.lanes as Record<string, Lane>).map(([k, l]) => [k, { ...l, draft: "", items: laneItems(l).map(settledItem), state: l.state === "working" || l.state === "queued" ? ("stopped" as const) : l.state }])) : undefined;
-  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, engine: r.engine, baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
+  return { conversationId: r.id, startedAt: r.startedAt, items, sessionId: r.sessionId, engine: r.engine, effort: EFFORTS.find((e) => e === r.effort), baseline: r.baseline, changed: r.changed ?? [], todos: r.todos, lanes };
 }
 
 /** A conversation kept while its turn ran, back as it was then: the question still waits, the text is still being written. */
@@ -1739,7 +1753,7 @@ function scheduleSave() {
 useAgent.subscribe((s, prev) => {
   // a swap of threads (lib/threads.ts) changes historyFor / historyThread with the items: not a change to save
   if (s.historyFor !== prev.historyFor || s.historyThread !== prev.historyThread) return;
-  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.background !== prev.background || s.answered !== prev.answered || s.lanes !== prev.lanes)) scheduleSave();
+  if (s.historyFor && (s.items !== prev.items || s.past !== prev.past || s.sessionId !== prev.sessionId || s.effort !== prev.effort || s.baseline !== prev.baseline || s.changed !== prev.changed || s.todos !== prev.todos || s.background !== prev.background || s.answered !== prev.answered || s.lanes !== prev.lanes)) scheduleSave();
 });
 // (a project opened: lib/threads.ts swaps its thread's conversation in, loading its history the first time)
 // the panel was left open last time: whether Claude Code is there is asked now (opening it asks otherwise)

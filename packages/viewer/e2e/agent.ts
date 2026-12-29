@@ -156,14 +156,6 @@ async function moreOptions() {
 async function closeMore() {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Model" }).waitFor({ state: "hidden" }).catch(() => {});
-  await page.getByRole("dialog", { name: "Repeat until" }).waitFor({ state: "hidden" }).catch(() => {});
-}
-/** "Repeat until…": the loop's own button before "…". */
-async function loopOptions() {
-  const pop = page.getByRole("dialog", { name: "Repeat until" });
-  if (!(await pop.isVisible().catch(() => false))) await panel().getByRole("button", { name: /^Repeat until…/ }).click();
-  await pop.waitFor();
-  return pop;
 }
 const pill = () => page.getByRole("group", { name: "Claude activity" });
 const setView = (v: string) => page.evaluate((m) => (window as any).__pv.getState().setViewMode(m), v);
@@ -797,7 +789,7 @@ try {
     check((await table.locator("tbody tr").count()) === 2 && (await table.locator("th").first().innerText()) === "Language", "C2.1 …with its head and 2 rows");
     check(/10k tokens/.test(await log().innerText()), `C2.2 the Done line says how many tokens the turn used (${(await log().innerText()).match(/Done[^\n]*/)?.[0]})`);
     const ring = panel().getByRole("button", { name: /^Usage/ });
-    check(await ring.isVisible().catch(() => false), "C2.3 the plan-limits ring shows in the panel's bar");
+    check(await ring.isVisible().catch(() => false), "C2.3 the plan-limits ring shows under the message box");
     check(/38% used/.test((await ring.getAttribute("aria-label")) ?? ""), `C2.3 …with the session's % used (AI4) (${await ring.getAttribute("aria-label")})`);
     await ring.click();
     const pop = page.getByRole("dialog", { name: "Usage" });
@@ -994,74 +986,36 @@ try {
     check((await log().getByRole("article", { name: "Plan" }).getByRole("button", { name: "Implement", exact: true }).count()) === 0, "F7.3 the older plan has no buttons");
   }
 
-  // ── F9: loops ──────────────────────────────────────────────────────────────────────────────────
+  // ── F9: what was saved from "Repeat until a check passes" is a flow in the flows menu (IDE-73) ──────
   {
     const divider = (name: RegExp) => log().getByRole("separator", { name });
+    await page.evaluate((root) => localStorage.setItem("pervidere.agentLoops", JSON.stringify({ [root]: [{ name: "Types pass", max: 3, until: { kind: "script", script: "pv-check" } }] })), proj);
     await newConversation();
     await pickMode("Edit");
-    let pop = await loopOptions();
-    await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
-    await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("3");
-    await closeMore();
-    check(await panel().getByRole("group", { name: "Repeat armed" }).isVisible(), "F9 the loop chip shows when armed");
-    check((await panel().getByRole("button", { name: /^Repeat until…/ }).getAttribute("aria-pressed")) === "true", "F9 the loop button (beside …) shows it's on");
+    const list = page.getByRole("dialog", { name: "Flows" });
+    const pick = async () => {
+      await panel().getByRole("button", { name: /^Run a flow/ }).click();
+      await list.getByRole("option", { name: /Types pass/ }).click();
+      await panel().getByRole("group", { name: "Flow armed" }).waitFor({ timeout: 10000 });
+    };
+    await pick();
     await type("fix it [[write pv-fixed.txt turn=2]]");
-    await divider(/^Passed after 2 iterations/).waitFor({ timeout: 30000 }).catch(() => {});
-    check(await divider(/pv-check failed \(exit/).first().isVisible().catch(() => false), "F9.1 the first check fails (a divider says so)");
-    check(await divider(/^Passed after 2 iterations/).isVisible().catch(() => false), "F9.1 …and the loop passes after 2 iterations");
+    await divider(/^Passed after/).waitFor({ timeout: 30000 }).catch(() => {});
+    check(await divider(/Check · round 1\/3 · failed \(exit/).isVisible().catch(() => false), "F9.1 the first check fails (a divider says so)");
+    check(await divider(/^Passed after/).isVisible().catch(() => false), "F9.1 …and it works again, until the check passes");
     await idle();
-
-    rmSync(join(proj, "pv-fixed.txt"), { force: true });
-    pop = await loopOptions();
-    if (!(await pop.getByRole("combobox", { name: "Until" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
-    await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("2");
-    await pop.getByRole("button", { name: "Save as scenario…" }).click();
-    await pop.getByRole("textbox", { name: "Scenario name" }).fill("tc");
-    await pop.getByRole("button", { name: "Save", exact: true }).click();
-    await closeMore();
-    await type("try");
-    await divider(/^Stopped at the maximum of 2 iterations/).waitFor({ timeout: 30000 }).catch(() => {});
-    check(await divider(/^Stopped at the maximum of 2 iterations/).isVisible().catch(() => false), "F9.2 max 2 → stopped at the maximum");
-    await idle();
-
-    // review loop
-    pop = await loopOptions();
-    if (!(await pop.getByRole("combobox", { name: "Until" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("agent:reviewer");
-    await pop.getByRole("combobox", { name: "Max iterations" }).selectOption("3");
-    await closeMore();
-    await type("do it [[verdict changes turn=1]] [[verdict done turn=2]]");
-    await divider(/^Passed after 2 iterations/).nth(1).waitFor({ timeout: 30000 }).catch(() => {});
-    const opts = await allOptions();
-    check(opts.some((x) => x.agent === "reviewer"), "F9.3 the review step runs the reviewer agent");
-    check((await divider(/^Passed after 2 iterations/).count()) === 2, "F9.3 the reviewer approves on round 2");
-    await idle();
-
-    // stop a loop mid-turn
-    rmSync(join(proj, "pv-fixed.txt"), { force: true });
-    pop = await loopOptions();
-    if (!(await pop.getByRole("combobox", { name: "Until" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    await pop.getByRole("combobox", { name: "Until" }).selectOption("script:pv-check");
-    await closeMore();
+    await pick();
     await type("slow [[sleep 5000]]");
     const stopBtn = panel().getByRole("button", { name: "Stop flow" });
     await stopBtn.waitFor({ timeout: 5000 });
     await stopBtn.click();
-    await divider(/^Flow stopped/).waitFor({ timeout: 10000 }).catch(() => {});
-    check(await divider(/^Flow stopped/).isVisible().catch(() => false), "F9.4 Stop flow → \"Flow stopped\"");
+    check(await divider(/^Flow stopped/).waitFor({ timeout: 10000 }).then(() => true, () => false), "F9.4 Stop flow → \"Flow stopped\"");
     await idle();
+    await panel().getByRole("button", { name: /^Run a flow/ }).click();
+    await list.getByRole("option", { name: /Types pass/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Save as a flow…" }).click();
+    check(await page.getByRole("dialog", { name: /^Flow: / }).waitFor({ timeout: 10000 }).then(() => true, () => false), "F9.5 right-click › Save as a flow… opens it in the editor");
     await shot("f9-loops");
-
-    // the saved scenario survives a reload
-    await open();
-    await openPanel();
-    pop = await loopOptions();
-    if (!(await pop.getByRole("combobox", { name: "Scenario" }).isVisible().catch(() => false))) await pop.getByText("Repeat until a check passes").click();
-    const scen = await pop.getByRole("combobox", { name: "Scenario" }).locator("option").allTextContents();
-    check(scen.includes("tc"), `F9.5 the saved scenario "tc" is listed after a reload (${scen.join(", ")})`);
-    await closeMore();
   }
 } catch (e) {
   fail(`stopped: ${(e as Error).stack ?? e}`);

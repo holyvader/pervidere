@@ -34,12 +34,13 @@ export const EVENTS: Record<FlowEventKind, { label: string; when: string; waitin
   importCycle: { label: "Import cycle", when: "When imports go in a circle", waiting: "waiting for an import cycle…", about: "A change made files, or folders, import each other in a circle. Circles that were there before don't count, nor do imports of types only." },
   packageAdded: { label: "Package added", when: "When a package is added", waiting: "waiting for a new package…", about: "A package.json got a dependency it didn't list. The project's own packages (workspace:) don't count." },
   apiChanged: { label: "Public API changed", when: "When a public API changes", waiting: "waiting for an API to change…", about: "An export of these files is gone, or its parameters, types or public members are different. New exports don't count, and a type nobody wrote down isn't seen." },
+  manual: { label: "Manual", when: "When you start it", waiting: "waiting for you to start it…", about: "You start the flow yourself: from the flows menu under the message box, where your message is its task, or with Run now. A flow can have this beside another start, a commit for example, each leading to its own first step or to the same one." },
   schedule: { label: "Schedule", when: "On a schedule", waiting: "waiting for its time…", about: "Starts the flow again and again at the times you set here, with nothing to type." },
 };
 export const EVENT_KINDS = Object.keys(EVENTS) as FlowEventKind[];
 /** The menus' groups: git here, the host, the app. */
 export const EVENT_GROUPS: FlowEventKind[][] = [
-  ["schedule"],
+  ["manual", "schedule"],
   ["folderAdded", "fileAdded", "fileChanged", "fileOver"],
   ["importForbidden", "ruleLoosened", "importCycle", "packageAdded", "apiChanged"],
   ["commit", "push", "merged", "mainMoved"],

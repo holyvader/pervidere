@@ -84,8 +84,7 @@ describe("what it says", () => {
     // its failure was seen: only the changes are left
     expect(view({ state: "failed", changes: "waiting" }, second, { fresh: false })).toMatchObject({ look: "quiet", detail: "failed · changes to take" });
   });
-  test("a repeat in the chat has rounds; a run from before steps were kept shows those it took", () => {
-    expect(view({}, [], { round: { iteration: 2, max: 5 } }).detail).toBe("round 2 of 5");
+  test("a run from before steps were kept shows those it took", () => {
     expect(view({ plan: undefined }, [div("Review", "work"), div("Tests", "work")]).steps.map((s) => s.name)).toEqual(["Review", "Tests"]);
   });
   test("the plan: the way on before the way back, without its start, its ends and a group's branches", () => {

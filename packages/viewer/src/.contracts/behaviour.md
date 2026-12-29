@@ -131,11 +131,17 @@ IDE-66 the first message in a chat's new worktree goes at once when the project 
   tags: assistants, projects, security
 IDE-67 a flow that runs, in any project, in the chat or outside it, shows in the top bar of every view; once it ended it stays there while its changes wait for you, or until you have seen that it failed
   tags: flows
-IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run or Agents & flows is on screen; it is answered there, and never takes the focus
+IDE-68 the card under the top bar's flow opens by itself when a flow starts by itself and when one asks you something, unless its run, Agents & flows or a chat that shows the question is on screen; it is answered there, and never takes the focus
   tags: flows
 IDE-69 the file, lines or elements you point at are only offered over the message box and sent while included; that is off until you turn it on, and then one on or off is kept for every chat, project and assistant
   tags: assistants
 IDE-70 in Agents & flows a flow's runs are listed beside it and one of them beside those: a press on a flow lists its runs, and its editor opens with a double-click, Open flow or the menu
   tags: flows
-IDE-71 a project that isn't trusted asks once when it opens, a backend when its code opens, and again when something you do is refused: the dialog says why, what works without trust, and offers both answers
+IDE-71 a project that isn't trusted asks the first time it opens, a backend the first time its code opens, and then only when something you do is refused or you press Review project trust, also after a restart: the dialog says why, what works without trust, and offers both answers
   tags: security
+IDE-72 how much of the plan is used and how hard the assistant thinks are under the message box; the effort is kept for the conversation, and a new one starts from the AI settings
+  tags: assistants
+IDE-73 the flows menu under the message box has the flows you start yourself: one with a Manual start, also beside another start, or with no event first; the one picked runs with your next message as its task
+  tags: flows
+IDE-74 what a flow asks is over the message box until it's answered, the chat's own flow or a run outside the chats: Approve is there, and what you write is what should change; put aside, it waits where the flow is and the box is the chat's again
+  tags: flows, assistants

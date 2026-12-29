@@ -1,7 +1,9 @@
 import { IconServer } from "@pervidere/design-system/icons";
 import type { MenuEntry } from "@pervidere/design-system";
+import { type AgentEngine, ENGINE_NAME } from "@pervidere/schema";
 import { useState } from "react";
 import { addressOf, backendFor, endpointKey } from "../../graph/backendMatch.ts";
+import { connectorWord } from "../../graph/connectors.ts";
 import { dbUse, fieldsLine } from "../../graph/dbUse.ts";
 import { type Endpoint, routeEndpoints } from "../../graph/routeEndpoints.ts";
 import { openBackends, useBackends } from "../../lib/backends.ts";
@@ -22,13 +24,20 @@ const callOf = (ep: Endpoint) => ({ via: ep.via, method: ep.method, path: ep.url
 
 /** The repository that answers, on the endpoint's row. */
 export function BackendChip({ at, ep }: { at: At; ep: Endpoint }) {
-  const a = useAnswer(at, callOf(ep), undefined, false);
-  return a ? <span className="pv-backend__repo" data-missing={a.dir ? undefined : ""}>→ {a.backend.name}</span> : null;
+  const a = useAnswer(at, callOf(ep), undefined, false, ep.connector);
+  // (a request a connector tells says who said so, beside where it goes)
+  const word = ep.connector ? connectorWord(ep.connector, (e) => ENGINE_NAME[e as AgentEngine] ?? e) : undefined;
+  return (
+    <>
+      {a && <span className="pv-backend__repo" data-missing={a.dir ? undefined : ""}>→ {a.backend.name}</span>}
+      {word && <span className="pv-backend__told" data-state={ep.connector!.state} title={`The code doesn't tell this request: it's ${word}${ep.connector!.why ? `\n${ep.connector!.why}` : ""}`}>{word}</span>}
+    </>
+  );
 }
 
 export function BackendAnswer({ at, ep }: { at: At; ep: Endpoint }) {
   const call = callOf(ep);
-  const a = useAnswer(at, call, undefined, true);
+  const a = useAnswer(at, call, undefined, true, ep.connector);
   const filter = useRelationFilter({ allGroups: true }).libraries;
   if (!a) return null;
   const says = answerSays(at, call, a);

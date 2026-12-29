@@ -1,6 +1,8 @@
-import type { ApiCall, DbCall, RouteInfo, GraphNode, Snapshot } from "@pervidere/schema";
+import { templateOf } from "./address.ts";
+import type { ApiCall, Connector, DbCall, RouteInfo, GraphNode, Snapshot } from "@pervidere/schema";
 import { displayName } from "../lib/displayName.ts";
 import { type CallRow, callTree } from "./callTree.ts";
+import { connectorsOf } from "./connectors.ts";
 import { isServed, runsFor } from "./served.ts";
 import type { LibraryFilter } from "./packages.ts";
 import type { GraphIndex } from "./relations.ts";
@@ -47,6 +49,8 @@ export interface Endpoint {
   client?: string;
   /** What the client puts before it (ApiCall.base). */
   base?: string;
+  /** The code doesn't tell it: this connector does. */
+  connector?: Connector;
   sites: EndpointSite[];
   /** Where it runs: server, client, or both (some sites each). */
   side: Side | "both";
@@ -80,14 +84,6 @@ export interface RouteEndpoints {
 export const MAX_PATHS = 12;
 export const DEFAULT_FILTER: LibraryFilter = { excluded: new Set(), hideAll: false, showAssets: false } as LibraryFilter;
 
-/** A URL as a template: a computed part `[…]` → `{…}`, a route-style `:id` → `{id}`; no query. */
-export function templateOf(path: string): string {
-  return path
-    .replace(/\[…\]/g, "{…}")
-    .replace(/(^|\/):([A-Za-z_$][\w$]*)/g, "$1{$2}")
-    .replace(/[?#].*$/, "");
-}
-
 /** What dedupes endpoints: the method and the template with the parameters' names dropped (`/trips/{id}` = `/trips/{tripId}`). */
 export function endpointKey(method: string, url: string): string {
   return `${method.toUpperCase()} ${templateOf(url).replace(/\{[^}]*\}/g, "{}")}`;
@@ -100,6 +96,7 @@ interface Leaf {
   call: ApiCall | DbCall;
   db?: true;
   path?: string;
+  connector?: Connector;
   owner: string;
   /** The steps from the start element (excluded) to the owner. */
   steps: PathStep[];
@@ -121,7 +118,7 @@ function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, 
       if (row.kind === "api") {
         // (the owner's own step points at the API call's line)
         const last = steps.length ? { ...steps[steps.length - 1]!, line: row.call.line } : undefined;
-        out.push({ call: row.call, ...(row.path ? { path: row.path } : {}), owner: row.owner, steps: last ? [...steps.slice(0, -1), last] : [], server, event: event || !!row.call.event || isMutationCall(row.call), startLine: startLine ?? row.call.line });
+        out.push({ call: row.call, ...(row.path ? { path: row.path } : {}), ...(row.connector ? { connector: row.connector } : {}), owner: row.owner, steps: last ? [...steps.slice(0, -1), last] : [], server, event: event || !!row.call.event || isMutationCall(row.call), startLine: startLine ?? row.call.line });
       } else if (row.kind === "db") {
         const last = steps.length ? { ...steps[steps.length - 1]!, line: row.call.line } : undefined;
         out.push({ call: row.call, db: true, owner: row.owner, steps: last ? [...steps.slice(0, -1), last] : [], server: true, event: event || !!row.call.event, startLine: startLine ?? row.call.line });
@@ -133,7 +130,7 @@ function leavesOf(s: Snapshot, index: GraphIndex, id: string, memo: Map<string, 
       }
     }
   };
-  walk(callTree(s, index, id, member).rows, [], false, false);
+  walk(callTree(s, index, id, member, connectorsOf(s).index).rows, [], false, false);
   memo.set(key, out);
   return out;
 }
@@ -174,7 +171,8 @@ export function routeOfFile(s: Snapshot | undefined, file: string | undefined): 
 
 /** The endpoints a route reaches. */
 export function routeEndpoints(s: Snapshot, index: GraphIndex, routeId: string, filter: LibraryFilter = DEFAULT_FILTER): RouteEndpoints {
-  return cached(s, `endpoints|${routeId}`, filter, () => computeRouteEndpoints(s, index, routeId, filter));
+  // (the project's connectors tell some of them: worked out again when they change)
+  return cached(s, `endpoints|${routeId}|${connectorsOf(s).n}`, filter, () => computeRouteEndpoints(s, index, routeId, filter));
 }
 
 function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, filter: LibraryFilter): RouteEndpoints {
@@ -198,7 +196,7 @@ function computeRouteEndpoints(s: Snapshot, index: GraphIndex, routeId: string, 
     const url = templateOf(leaf.path ?? leaf.call.path);
     const key = endpointKey(leaf.call.method, url);
     let ep = byKey.get(key);
-    if (!ep) byKey.set(key, (ep = { key, method: leaf.call.method.toUpperCase(), url, via: leaf.call.via, ...(leaf.call.client ? { client: leaf.call.client } : {}), ...(leaf.call.base ? { base: leaf.call.base } : {}), sites: [], side, when }));
+    if (!ep) byKey.set(key, (ep = { key, method: leaf.call.method.toUpperCase(), url, via: leaf.call.via, ...(leaf.call.client ? { client: leaf.call.client } : {}), ...(leaf.call.base ? { base: leaf.call.base } : {}), ...(leaf.connector ? { connector: leaf.connector } : {}), sites: [], side, when }));
     const siteSide: Side = leaf.server ? "server" : side;
     const siteWhen: When = leaf.event || when === "event" ? "event" : "load";
     // the start element's step points at its first call (or the API call it makes itself)
@@ -297,7 +295,7 @@ function startSide(s: Snapshot, index: GraphIndex, pageFile: string | undefined)
 
 /** Every route's endpoints (the routes list's "N requests", Find usages). Cached. */
 export function allRouteEndpoints(s: Snapshot, index: GraphIndex, filter: LibraryFilter = DEFAULT_FILTER): Map<string, RouteEndpoints> {
-  return cached(s, "endpoints|all", filter, () => {
+  return cached(s, `endpoints|all|${connectorsOf(s).n}`, filter, () => {
     const out = new Map<string, RouteEndpoints>();
     for (const n of Object.values(s.nodes)) if (n.kind === "route" && n.route && (n.route.kind === "page" || n.route.kind === "api")) out.set(n.id, routeEndpoints(s, index, n.id, filter));
     return out;
@@ -471,3 +469,5 @@ export function routeRequestRows(s: Snapshot, all: Map<string, RouteEndpoints>, 
 
 /** A method chip's colour (theme keys httpRead / httpWrite / httpDelete). */
 export const methodTone = (method: string): "read" | "write" | "delete" => (method === "DELETE" ? "delete" : /^(GET|HEAD|OPTIONS|QUERY|FIELD|SUBSCRIPTION|INVOKE|EVENT)$/.test(method) ? "read" : "write");
+
+export { templateOf } from "./address.ts";

@@ -1,4 +1,4 @@
-import type { ApiCall, ApiField, OpenApiInfo } from "@pervidere/schema";
+import { type AgentEngine, type ApiCall, type ApiField, ENGINE_NAME, type OpenApiInfo } from "@pervidere/schema";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { addressUnknown, type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
 import { type CallRow, callTree } from "../../graph/callTree.ts";
@@ -9,7 +9,8 @@ import { declaredLine } from "../../lib/callCode.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, signatureText, Tok, Url } from "../views/callParts.tsx";
-import { backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
+import { connectorWord } from "../../graph/connectors.ts";
+import { backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries, setConnector, type Told } from "./backendMenus.tsx";
 import { type Answer, type At, type Hop, trailText, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
 
@@ -57,27 +58,32 @@ function foldKeys(e: KeyboardEvent, open: boolean, toggle: (() => void) | undefi
   }
 }
 
-export function RequestRow({ at, call, path, owner, level, indent, number }: { at: At; call: ApiCall; path?: string; owner: string; level: number; indent: number; number?: ReactNode }) {
+export function RequestRow({ at, call, path, owner, level, indent, number, told = NOT_TOLD }: { at: At; call: ApiCall; path?: string; owner: string; level: number; indent: number; number?: ReactNode; told?: Told }) {
   const [open, setOpen] = useState(false);
-  const a = useAnswer(at, call, path, open);
+  const connector = told.connector;
+  const a = useAnswer(at, call, path, open, connector);
   const toggle = () => setOpen(!open);
   const shown = path ?? call.path;
   const by = call.through ? `through ${call.through}` : call.via === "fetch" ? "fetch" : `${call.client ?? call.via}${call.via === "trpc" ? " · tRPC" : ""}`;
+  // what the code doesn't tell: a connector's word for it, or that one can be set (the project's own requests only)
+  const word = connector ? connectorWord(connector, (e) => ENGINE_NAME[e as AgentEngine] ?? e) : undefined;
+  const untold = !connector && !!told.way?.length && !at.chain.length;
   return (
     <>
       <div
         role="treeitem"
         aria-level={level}
         aria-expanded={a ? open : undefined}
-        aria-label={`${call.method} ${shown}${a ? `, answered by ${a.backend.name}` : ""}`}
+        aria-label={`${call.method} ${shown}${word ? `, ${word}` : ""}${a ? `, answered by ${a.backend.name}` : ""}`}
         tabIndex={0}
         data-menu=""
         data-request={`${call.method} ${shown}`}
+        data-connector={connector ? connector.state : undefined}
         className="pv-rtree__row pv-calls__row"
-        title={a ? `${a.address}\nAnswered by ${a.backend.name}: ${open ? "hide" : "show"} what happens there` : `${call.base ? `${call.base} + ${shown}\n` : ""}A request to a server. Right-click to say which repository answers it`}
+        title={`${connector ? `${word![0]!.toUpperCase()}${word!.slice(1)}: the code doesn't tell this request${connector.why ? `\n${connector.why}` : ""}\n` : ""}${a ? `${a.address}\nAnswered by ${a.backend.name}: ${open ? "hide" : "show"} what happens there` : `${call.base ? `${call.base} + ${shown}\n` : ""}${untold ? "The code doesn't tell which request this is. Right-click to set it" : "A request to a server. Right-click to say which repository answers it"}`}`}
         onClick={a ? toggle : undefined}
         onKeyDown={(e) => foldKeys(e, open, a && toggle)}
-        onContextMenu={(e) => openMenu(e, requestEntries(at, call, a, a?.address ?? shown, owner), `${call.method} ${shown}`)}
+        onContextMenu={(e) => openMenu(e, requestEntries(at, call, a, a?.address ?? shown, owner, told), `${call.method} ${shown}`)}
       >
         {number ?? <LineNo at={at} from={owner} line={call.line} />}
         <Fold open={a ? open : undefined} toggle={a && toggle} />
@@ -93,7 +99,17 @@ export function RequestRow({ at, call, path, owner, level, indent, number }: { a
               → {a.backend.name}
             </span>
           )}
-          <Tok k="cmt">{`  // ${by}${a ? "" : " · API, ends here"}`}</Tok>
+          {word && (
+            <span className="pv-backend__told" data-state={connector!.state} data-told="">
+              {word}
+            </span>
+          )}
+          <Tok k="cmt">{`  // ${by}${a ? "" : untold ? " · the code doesn't tell which request" : " · API, ends here"}`}</Tok>
+          {untold && (
+            <button type="button" className="pv-backend__act pv-backend__set" data-connector-set="" title="Say which request this is, and which endpoint answers it" onClick={(e) => (e.stopPropagation(), setConnector(at, told))}>
+              Set it…
+            </button>
+          )}
         </span>
       </div>
       {a && open && (
@@ -105,6 +121,8 @@ export function RequestRow({ at, call, path, owner, level, indent, number }: { a
     </>
   );
 }
+
+const NOT_TOLD: Told = {};
 
 /** A sentence in the tree, with what can be done about it. */
 function Says({ indent, children, tone }: { indent: number; children: ReactNode; tone?: "bad" }) {

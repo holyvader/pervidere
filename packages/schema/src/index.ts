@@ -2438,6 +2438,51 @@ export interface Backend {
   picks?: Record<string, string>;
 }
 
+/**
+ * A backend connector: what a request is, where the code alone can't tell (`GET {input}` in a function every
+ * call shares). An entry of `.pervidere/connectors.json`, kept in git with the project. It hangs on the
+ * function the request is one definite request in (`from`) and stands for the request sent in `sends`
+ * whenever the way there goes through `from`. Never used where the code itself tells the address.
+ */
+export interface Connector {
+  /** The function it hangs on: its file in the project and its name, a class's method as `Class.method`. */
+  from: ConnectorPlace;
+  /** The function that sends the request the code can't tell. */
+  sends: ConnectorPlace;
+  /** The request it stands for: `GET`, `/bookings/{id}` (an address as the code would write it, a base in braces before it or none). */
+  request: { method: string; path: string };
+  /** The backend that answers it, by its name in `.pervidere/backends.json`; without one, its address says which. */
+  backend?: string;
+  /** The endpoint that answers it, as the backend has it: `GET /v1/bookings/:id`. */
+  endpoint?: string;
+  /** The lines of the project's code it rests on, quoted. */
+  because?: ConnectorProof[];
+  /** In a sentence, why. */
+  why?: string;
+  /** Who said so: you, or an assistant. */
+  by: "hand" | AgentEngine;
+  /** `suggested`: told by an assistant and not looked at yet; `confirmed`: accepted, or set by hand. */
+  state: "suggested" | "confirmed";
+  /** `from`'s code when it was written (its hash in the snapshot): changed since, the connector may be out of date. */
+  seen?: string;
+}
+export interface ConnectorPlace {
+  file: string;
+  name: string;
+}
+export interface ConnectorProof {
+  file: string;
+  line: number;
+  /** The line as it's written, or a part of it. */
+  text: string;
+}
+/** GET /api/backends/connectors?path= */
+export interface ConnectorList {
+  connectors: Connector[];
+  /** Why the file couldn't be read. */
+  error?: string;
+}
+
 /** GET /api/backends?path= */
 export interface BackendList {
   backends: Backend[];

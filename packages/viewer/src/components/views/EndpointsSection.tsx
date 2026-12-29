@@ -7,7 +7,7 @@ import { useExplorer, useRelationFilter } from "../../store.ts";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { endpointEntries, headlineEntries, stepOwnEntries, wayEntries } from "./endpointsMenu.tsx";
-import { type At, useBackendsOf } from "../backends/useAnswer.ts";
+import { type At, useBackendsOf, useConnectorsOf } from "../backends/useAnswer.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
 import { BackendAnswer, BackendChip, backendEntriesOf } from "../backends/BackendAnswer.tsx";
@@ -43,7 +43,10 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const filter = useRelationFilter({ allGroups: true }).libraries;
-  const data = useMemo(() => (snapshot && index && snapshot.nodes[routeId] ? routeEndpoints(snapshot, index, routeId, filter) : undefined), [snapshot, index, routeId, filter]);
+  // (the project's connectors tell some requests: worked out again when they change)
+  const connectors = useConnectorsOf(snapshot);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- routeEndpoints reads the connectors kept with the snapshot
+  const data = useMemo(() => (snapshot && index && snapshot.nodes[routeId] ? routeEndpoints(snapshot, index, routeId, filter) : undefined), [snapshot, index, routeId, filter, connectors]);
   const [open, setOpen] = usePersistentState<boolean>("pervidere.endpointsOpen", true);
   const [unfolded, setUnfolded] = useState<{ of?: string; keys: ReadonlySet<string> }>({ keys: new Set() });
   const keys = unfolded.of === routeId ? unfolded.keys : new Set<string>();

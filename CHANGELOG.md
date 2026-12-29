@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.118
+- New: Say what a request is where the code doesn't tell it
+  A request that ends in a shared client, such as `GET {input}`, has Set it… on its row and in its right-click menu: the method, the address and, if you like, the backend's endpoint.
+  It's kept with the project in `.pervidere/connectors.json` and shown as set by hand in the Call tree and Endpoints, only on the ways through the function you chose.
+  The Call tree stays open as it was when a request changes.
+
 ## 0.8.117
 - Better: Projects shows what is running at a glance
   Everything that runs is on top of the list with its script and port, also in closed projects. Click it for its output, or stop it right there.

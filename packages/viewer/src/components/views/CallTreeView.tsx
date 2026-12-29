@@ -43,7 +43,7 @@ import { ServedSection } from "./ServedSection.tsx";
 import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, KeyText, signatureText, Tok } from "./callParts.tsx";
 import { RequestRow } from "../backends/RequestRow.tsx";
 import { OutsideCallers } from "../backends/OutsideCallers.tsx";
-import { useBackendsOf } from "../backends/useAnswer.ts";
+import { useBackendsOf, useConnectorsOf } from "../backends/useAnswer.ts";
 
 /** Plain kinds are marked by the kind's icon, as everywhere else; the rest (method, query, HTTP…) keep a word. */
 const PLAIN = new Set(["COMP", "FN", "HOOK", "ACTION", "MODULE"]);
@@ -99,6 +99,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
   const [picked, setRoot] = useState<string>();
   useBackendsOf(snapshot?.rootDir, snapshot);
+  const connectors = useConnectorsOf(snapshot);
   // a file's view (design: per-file views): the tree starts at the file (each declaration that calls),
   // or at its one declaration when the file has nothing else that calls (so Callers works there too);
   // a pick elsewhere only shows its details
@@ -157,7 +158,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     if (route) {
       let truncated = false;
       const rows = runsFor(snapshot, route).flatMap((x): CallRow[] => {
-        const t = callTree(snapshot, index, x.id, x.member);
+        const t = callTree(snapshot, index, x.id, x.member, connectors);
         truncated ||= t.truncated;
         const at = snapshot.nodes[x.id];
         const line = (x.member && at?.functions?.find((f) => f.name === x.member)?.loc.line) || at?.loc?.line;
@@ -173,17 +174,19 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         .sort((a, b) => (a.loc?.line ?? 0) - (b.loc?.line ?? 0));
       const rows: CallRow[] = [];
       let truncated = false;
-      const own = callTree(snapshot, index, n.id);
+      const own = callTree(snapshot, index, n.id, undefined, connectors);
       if (own.rows.length) rows.push({ kind: "el", id: n.id, via: "call", kids: own.rows });
       for (const d of decls) {
-        const t = callTree(snapshot, index, d.id);
+        const t = callTree(snapshot, index, d.id, undefined, connectors);
         truncated ||= t.truncated;
         if (t.rows.length) rows.push({ kind: "el", id: d.id, via: "call", kids: t.rows, site: d.loc ? { from: d.id, line: d.loc.line } : undefined });
       }
       return { rows, truncated, decls: decls.length };
     }
-    return STARTS.has(n.kind) ? callTree(snapshot, index, n.id) : { rows: [], truncated: false };
-  }, [snapshot, index, root, endpoint]);
+    return STARTS.has(n.kind) ? callTree(snapshot, index, n.id, undefined, connectors) : { rows: [], truncated: false };
+  }, [snapshot, index, root, endpoint, connectors]);
+  // (what the open rows belong to: the same tree when only a connector changed what a request is)
+  const treeOf = useMemo(() => ({}), [snapshot, index, root, endpoint]);
   // every row (folded or not), in order
   const all = useMemo(() => {
     const out: Flat[] = [];
@@ -219,8 +222,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const [leave, setLeave] = useState(0);
   const [open, setOpen] = useState<{ of?: unknown; keys: ReadonlySet<string> }>({ keys: new Set() });
   // (a file: its declarations' groups start closed — open the ones you want)
-  const openKeys = useMemo(() => (open.of === tree ? open.keys : new Set(tree?.decls !== undefined ? [] : all.filter((f) => f.branch && f.depth < OPEN_DEPTH).map((f) => f.key))), [open, tree, all]);
-  const setKeys = (keys: ReadonlySet<string>) => setOpen({ of: tree, keys });
+  const openKeys = useMemo(() => (open.of === treeOf ? open.keys : new Set(tree?.decls !== undefined ? [] : all.filter((f) => f.branch && f.depth < OPEN_DEPTH).map((f) => f.key))), [open, treeOf, tree, all]);
+  const setKeys = (keys: ReadonlySet<string>) => setOpen({ of: treeOf, keys });
   if (selectedId !== seen.sel || activeTab !== seen.tab) {
     // started elsewhere, and something of the open file is picked: the file's tree again
     const picks = at && selectedId ? snapshot?.nodes[selectedId] : undefined;
@@ -615,7 +618,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
               </span>
             );
             if (row.kind === "api")
-              return <RequestRow key={f.key} at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} />;
+              return <RequestRow key={f.key} at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} told={row} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} />;
             if (row.kind === "db")
               return (
                 <div

@@ -2,6 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Backend, BackendCaller, BackendElsewhere, BackendFolder, BackendFolderInfo, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { git, readOnlyGit } from "./git.ts";
+import { listConnectors, saveConnectors } from "./connectors.ts";
 import { withOpenApi } from "./openapi.ts";
 
 /*
@@ -12,7 +13,9 @@ import { withOpenApi } from "./openapi.ts";
  */
 
 export const BACKENDS_FILE = ".pervidere/backends.json";
-export const BACKENDS_BODY_MAX = 256 * 1024;
+/** A request's body: the connectors' list is the largest (connectors.ts). */
+export const BACKENDS_BODY_MAX = 4 * 1024 * 1024;
+const BACKENDS_FILE_MAX = 256 * 1024;
 const MOST = 50;
 
 interface Answer {
@@ -73,7 +76,7 @@ function fileOf(root: string): { raw?: string; error?: string } {
     const st = lstatSync(p, { throwIfNoEntry: false });
     if (!st) return {};
     if (st.isSymbolicLink() || (p === dir ? !st.isDirectory() : !st.isFile())) return { error: "it's a link or not a regular file" };
-    if (p === file && st.size > BACKENDS_BODY_MAX) return { error: "it's too large" };
+    if (p === file && st.size > BACKENDS_FILE_MAX) return { error: "it's too large" };
   }
   try {
     return { raw: readFileSync(file, "utf8") };
@@ -208,7 +211,7 @@ const gone = new Set<string>();
 /** Whether the app read this folder as a backend: its code then opens, read-only. */
 export const readAsBackend = (dir: string) => gone.has(dir);
 
-/** /api/backends: list (GET), /folder and /check (GET), /save and /read (POST, JSON). */
+/** /api/backends: list (GET), /folder, /check and /connectors (GET), /save, /read and /connectors/save (POST, JSON). */
 export async function backendsRequest(sub: string, method: string | undefined, q: URLSearchParams, contentType: string, body: unknown, ctx: BackendsContext): Promise<Answer> {
   const op = sub.replace(/^\/+|\/+$/g, "");
   if (op === "" || op === "check" || op === "folder" || op === "callers") {
@@ -230,7 +233,13 @@ export async function backendsRequest(sub: string, method: string | undefined, q
     const list: BackendList = { backends, ...(error ? { error } : {}), known, ...(elsewhere.length ? { elsewhere } : {}) };
     return { status: 200, body: list };
   }
-  if (op !== "save" && op !== "read") return fail(404, "not found");
+  // the project's connectors (connectors.ts): list (GET /connectors), save (POST /connectors/save)
+  if (op === "connectors") {
+    if (method !== "GET") return fail(405, "GET only");
+    const root = q.get("path");
+    return root ? { status: 200, body: listConnectors(resolve(root)) } : fail(400, "path is required");
+  }
+  if (op !== "save" && op !== "read" && op !== "connectors/save") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
   if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
   if (!isObj(body)) return fail(400, "Invalid JSON body");
@@ -263,6 +272,10 @@ export async function backendsRequest(sub: string, method: string | undefined, q
   if (typeof body.path !== "string" || !body.path) return fail(400, "path is required");
   const root = resolve(body.path);
   if (!existsSync(root) || (ctx.knownRoot && !ctx.knownRoot(root) && !gone.has(root))) return fail(400, "Not an open project");
+  if (op === "connectors/save") {
+    const r = saveConnectors(root, body.connectors, body.was);
+    return "error" in r ? fail(r.status, r.error) : { status: 200, body: r };
+  }
   if (!Array.isArray(body.backends)) return fail(400, "backends must be a list");
   const old = readBackends(root);
   if (old.error) return fail(409, `${BACKENDS_FILE} can't be read, so it isn't written over: ${old.error}`);

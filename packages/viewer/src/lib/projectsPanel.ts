@@ -3,6 +3,7 @@ import type { BranchIssue } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 import { lastSnapshotList, type SnapshotList } from "./api.ts";
 import { scannedFolders } from "./folders.ts";
+import type { RunningScript } from "./runningScripts.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 
 /*
@@ -13,9 +14,9 @@ import { readSetting, writeSetting } from "./settings.ts";
  * module keeps it and turns it into rows (`panelModel`, pure: tested in test/projectsPanel.test.ts).
  */
 
-export type Chip = "all" | "open" | "needs" | "tickets";
+export type Chip = "all" | "running" | "open" | "needs" | "tickets";
 export type Origin = "jira" | "linear" | "ticket" | "main" | "claude" | "parallel" | "worktree" | "folder";
-export type Activity = "needs-input" | "working" | "done" | "script" | undefined;
+export type Activity = "needs-input" | "working" | "done" | undefined;
 export type RowState = "screen" | "open" | "closed" | "missing";
 
 export interface PanelRow {
@@ -50,6 +51,8 @@ export interface PanelRow {
   thread?: WorktreeInfo["thread"];
   state: RowState;
   activity: Activity;
+  /** The scripts running in it, whether it is open or not; an assistant's `activity` is beside them. */
+  runs?: RunningScript[];
   /** Its thread is being discarded: it goes from the list once its folder is deleted. */
   discarding?: true;
   locked?: boolean;
@@ -89,6 +92,8 @@ export interface PanelContext {
   open: ReadonlySet<string>;
   unsaved: (dir: string) => number;
   activity: (row: { dir: string; kind: PanelRow["kind"]; thread?: WorktreeInfo["thread"] }) => Activity;
+  /** The scripts running in the folder. */
+  runs?: (dir: string) => RunningScript[] | undefined;
   label: (dir: string) => { name?: string; version?: string } | null | undefined;
   discarding?: (thread: { rootDir: string; id: string }) => boolean;
 }
@@ -226,6 +231,8 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
     activity: state === "missing" || discarding ? undefined : ctx.activity({ dir: r.dir, kind: r.kind, thread: w?.thread }),
     haystack: "",
   };
+  const runs = state === "missing" || discarding ? undefined : ctx.runs?.(r.dir);
+  if (runs?.length) row.runs = runs;
   if (w) {
     if (w.branch) row.branch = w.branch;
     if (w.head) row.head = w.head;
@@ -248,7 +255,7 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
 /** Rows that pass the filter text and chip (a group whose rows all fail goes, unless its own name matches). */
 export function filterModel(m: PanelModel, text: string, chip: Chip): PanelModel {
   const q = text.trim().toLowerCase();
-  const pass = (r: PanelRow) => (!q || r.haystack.includes(q)) && (chip === "all" || (chip === "open" && (r.state === "open" || r.state === "screen")) || (chip === "needs" && r.activity === "needs-input") || (chip === "tickets" && !!r.issue));
+  const pass = (r: PanelRow) => (!q || r.haystack.includes(q)) && (chip === "all" || (chip === "running" && !!r.runs) || (chip === "open" && (r.state === "open" || r.state === "screen")) || (chip === "needs" && r.activity === "needs-input") || (chip === "tickets" && !!r.issue));
   const groups = m.groups
     .map((g) => {
       const named = !!q && chip === "all" && (g.title.toLowerCase().includes(q) || (g.remote ?? "").toLowerCase().includes(q) || g.path.toLowerCase().includes(q));
@@ -261,21 +268,25 @@ export function filterModel(m: PanelModel, text: string, chip: Chip): PanelModel
 /** The chips' counts. */
 export function chipCounts(m: PanelModel): Record<Exclude<Chip, "all">, number> {
   const rows = [...m.groups.flatMap((g) => g.rows), ...m.folders];
-  return { open: rows.filter((r) => r.state === "open" || r.state === "screen").length, needs: rows.filter((r) => r.activity === "needs-input").length, tickets: rows.filter((r) => !!r.issue).length };
+  return { running: rows.filter((r) => r.runs).length, open: rows.filter((r) => r.state === "open" || r.state === "screen").length, needs: rows.filter((r) => r.activity === "needs-input").length, tickets: rows.filter((r) => !!r.issue).length };
 }
 
 /** A thread's state → the row's one word. */
 export const activityOfThread = (s: ThreadState | undefined, seen = false): Activity => (s === "needs-input" ? "needs-input" : s === "working" ? "working" : s === "done" && !seen ? "done" : undefined);
 
-/** The row's activity word (the right edge), or its open state. */
+/** The rows where something runs, with their repository: the Running now part over the list, folded repositories' too. */
+export function runningRows(m: PanelModel): { group?: PanelGroup; row: PanelRow }[] {
+  return [...m.groups.flatMap((group) => group.rows.map((row) => ({ group, row }))), ...m.folders.map((row) => ({ row }))].filter((x) => x.row.runs);
+}
+
+/** The row's activity word (the right edge). An open row has none: a closed one's name is grey. */
 export function activityWord(r: Pick<PanelRow, "activity" | "state" | "discarding">): string {
   if (r.discarding) return "Discarding…";
   if (r.state === "missing") return "Missing";
   if (r.activity === "needs-input") return "Needs you";
   if (r.activity === "working") return "Working";
   if (r.activity === "done") return "Done";
-  if (r.activity === "script") return "Running";
-  return r.state === "closed" ? "" : r.state === "screen" ? "" : "Open";
+  return "";
 }
 
 /** The folders the list is asked about: every scanned folder (threads' copies left out) and every open project. */

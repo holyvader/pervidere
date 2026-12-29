@@ -129,6 +129,9 @@ tickets: #247
 ## IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
 Bart (2026-12-29): the app asked "Install 17 packages before dev starts?" although dev would have run. Show the suggestion when we know the script failed because of that, otherwise none. The status bar and the Welcome tab still say what is outdated
 
-## IDE-84 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
+## IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
+Bart (2026-12-29): "Open" was on nearly every row and looked like "Running". He picked the part on top of the list with solid labels. Scripts keep running when their project is closed, and those were in no list; an assistant's word used to take the place of the script's
+
+## IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
 Bart (2026-12-29): a project with dozens of HoldingX components is hard to read, so group them and hide "Holding", as an option of this view only. He picked groups inside groups, sticky, closed by default. A filter, the tooltip and everything outside the list keep the whole name
-tickets: #251
+tickets: #252

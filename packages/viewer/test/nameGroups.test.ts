@@ -19,7 +19,7 @@ const text = (rows: TreeNode[]): string => rows.map((n) => rowName(n) + (n.child
 const HOLDING = ["HoldingFlightsPageDescription", "HoldingFlightsSearch", "HoldingGallery", "HoldingHomepageAnalytics", "HoldingHomepageSearch", "HoldingHomepageTemplate"];
 
 describe("names that start alike", () => {
-  test("IDE-84 are one closed group without the shared word, and a group in it the same way", () => {
+  test("IDE-85 are one closed group without the shared word, and a group in it the same way", () => {
     const tree = groupByName(folders("Header", ...HOLDING, "HotelCard", "HotelGallery"));
     expect(text(tree)).toBe("c[Header Holding…[FlightsPageDescription FlightsSearch Gallery Homepage…[Analytics Search Template]] HotelCard HotelGallery]");
     // closed until it's opened
@@ -27,7 +27,7 @@ describe("names that start alike", () => {
     expect(shown).toEqual(["c", "Header", "Holding…", "HotelCard", "HotelGallery"]);
   });
 
-  test("IDE-84 keep their key, whole name and path", () => {
+  test("IDE-85 keep their key, whole name and path", () => {
     const group = groupByName(folders(...HOLDING, "HoldX"))[0]!.children.find((n) => n.kind === "group")!;
     expect(groupMembers(group).map((n) => n.name)).toEqual(HOLDING);
     expect(groupMembers(group)[2]).toMatchObject({ key: "dir:c/HoldingGallery", path: "c/HoldingGallery", short: "Gallery" });

@@ -29,16 +29,18 @@ export const trustAgain = (url: string, root: string) => ready(url, root);
  * skills, each of which takes the trust back.
  */
 export async function keepTrusted(page: Page, url: string, root: string) {
-  await page.route(/\/api\/(agent|threads|scripts|tests|git|terminal)(\/|\?|$)/, async (route) => {
+  await page.route(/\/api\/(agent|threads|scripts|tests|git|terminal|mcp)(\/|\?|$)/, async (route) => {
     if (route.request().method() === "POST") await trustAgain(url, root).catch(() => undefined);
     await route.fallback();
   });
 }
 
-/** Answers the trust dialog (IDE-67) each time another project of the script opens: trusted, as its first one is. */
+/** Answers the trust dialog (IDE-67) each time another project of the script opens: trusted, as its first one is. Returns what stops it. */
 export async function trustWhenAsked(page: Page, answer: "Trust for this session" | "Stay in Restricted mode" = "Trust for this session") {
   const yes = page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: answer });
-  await page.addLocatorHandler(yes, () => yes.click());
+  // (the button is off while the answer is on its way, and gone after it)
+  await page.addLocatorHandler(yes, () => yes.click({ timeout: 2000 }).catch(() => undefined));
+  return () => page.removeLocatorHandler(yes);
 }
 
 /** A server that already runs (VIEWER_URL + VIEWER_PASSWORD). */

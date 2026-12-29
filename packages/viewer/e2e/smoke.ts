@@ -5,7 +5,7 @@
  * Browser: PW_CHROMIUM_PATH=<chromium binary>, otherwise Playwright's default lookup.
  */
 import { chromium } from "playwright-core";
-import { fixtureLogin, openViewer, sessionFetch } from "./session.ts";
+import { fixtureLogin, openViewer, sessionFetch, trustWhenAsked } from "./session.ts";
 
 const url = await openViewer();
 const outDir = process.argv[2];
@@ -39,6 +39,7 @@ await page.addInitScript((file) => {
   localStorage.setItem("pervidere.scanMerge", "false");
   if (!localStorage.getItem("pervidere.lastSnapshot")) localStorage.setItem("pervidere.lastSnapshot", JSON.stringify(file));
 }, nextApp.file);
+await trustWhenAsked(page);
 await page.goto(url);
 // It opens the last snapshot shown (set above).
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;

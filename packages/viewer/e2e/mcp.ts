@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
-import { fixtureLogin, signIn } from "./session.ts";
+import { fixtureLogin, keepTrusted, signIn } from "./session.ts";
 
 const repo = resolve(import.meta.dir, "../../..");
 const port = Number(process.env.PORT ?? 5621);
@@ -81,6 +81,7 @@ const menu = () => page.getByRole("menu").last();
 const closeMenu = async () => (await page.keyboard.press("Escape"), await gone(page.getByRole("menu")));
 
 try {
+  await keepTrusted(page, new URL(url).origin, app); // saving servers changes the assistant files
   await page.goto(url);
   await page.getByRole("tab", { name: /^Explorer/ }).waitFor({ timeout: 60000 });
   await page.waitForTimeout(2500);

@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.102
+## 0.8.103
 - Better: Restricted mode explains itself (#235)
   A dialog asks when a project or a backend's code opens, and when something you do needs trust. It says why, what works without it, and lets you trust the project or stay restricted.
 - Fixed: Projects with linked or many assistant files can be trusted (#235)

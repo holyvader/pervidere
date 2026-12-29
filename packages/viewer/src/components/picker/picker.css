@@ -167,3 +167,15 @@
 .pv-tree__row[data-placeholder] .pv-tree__icon { visibility: hidden; }
 .pv-tree__row[data-placeholder] .pv-tree__name { color: var(--chakra-colors-fg-muted); font-style: italic; }
 .pv-tree__req + .pv-tree__note { margin-left: 0; }
+
+/* names that start alike, grouped (Files): the heading sticks while its group scrolls, a group's in it under it */
+.pv-tree__group { --pv-group-row: calc(24px * var(--pv-text-scale, 1)); }
+.pv-tree__group > .pv-tree__row[data-group] {
+  position: sticky; top: calc(var(--pv-group) * var(--pv-group-row)); z-index: calc(9 - var(--pv-group));
+  background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-accent-fg); font-weight: 600;
+}
+.pv-tree__group > .pv-tree__row[data-group]:hover { background: var(--chakra-colors-bg-muted); }
+.pv-tree__group > .pv-tree__row[data-group][data-picked] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, var(--chakra-colors-panel-bg)); }
+/* a row brought into sight stops below the headings stuck over it */
+.pv-tree__group > .pv-tree__row:not([data-group]) { scroll-margin-top: calc((var(--pv-group) + 1) * var(--pv-group-row)); }
+.pv-tree__group > .pv-tree__row[data-group] { scroll-margin-top: calc(var(--pv-group) * var(--pv-group-row)); }

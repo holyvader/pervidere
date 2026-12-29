@@ -31,12 +31,14 @@ export interface SelectProps {
   disabled?: boolean;
   /** `plain`: no box, for a quiet row of options (the Claude panel's under the message box). */
   variant?: "outline" | "plain";
+  /** Its place has a right-click menu: ⇧F10 opens it from here (`data-menu`). */
+  menu?: boolean;
 }
 
-export function Select({ value, onValueChange, options, placeholder, size = "sm", width, fit, label, disabled, variant }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder, size = "sm", width, fit, label, disabled, variant, menu }: SelectProps) {
   return (
     <NativeSelect.Root size={size} variant={variant} width={fit ? "fit-content" : width} maxW={fit ? "full" : undefined} disabled={disabled}>
-      <NativeSelect.Field {...(fit ? { css: { fieldSizing: "content" }, minW: "0", textOverflow: "ellipsis" } : {})} {...(variant === "plain" ? { color: "fg.muted", rounded: "l3", cursor: "pointer", _hover: { bg: "bg.muted" } } : {})} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
+      <NativeSelect.Field data-menu={menu ? "" : undefined} {...(fit ? { css: { fieldSizing: "content" }, minW: "0", textOverflow: "ellipsis" } : {})} {...(variant === "plain" ? { color: "fg.muted", rounded: "l3", cursor: "pointer", _hover: { bg: "bg.muted" } } : {})} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onValueChange(e.currentTarget.value)}>
         {groupsOf(options).map(([group, items]) => {
           const rows = items.map((o) => (
             <option key={o.value} value={o.value} disabled={o.disabled}>

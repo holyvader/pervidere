@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.108
+- Better: A thread you discard is grayed out at once (#242)
+  Its tab and its copy in Projects say Discarding… and can't be opened while the folder is deleted; the project shows Main meanwhile.
+- Fixed: Discarding a big thread no longer stops after two minutes with its folder half deleted (#242)
+  It also starts deleting right away, without reading the thread's changes first.
+
 ## 0.8.107
 - Fixed: Review project trust opens for every project, and the Mac app updates again (#241)
   0.8.105 and 0.8.106 were never released for the Mac, so a project with linked or many assistant files stayed blocked. This version has everything from both.

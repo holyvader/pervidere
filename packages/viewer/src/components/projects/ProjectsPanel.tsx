@@ -260,6 +260,8 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
         role="treeitem"
         aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
+        aria-disabled={row.discarding}
+        aria-busy={row.discarding}
         aria-current={row.state === "screen" ? "true" : undefined}
         tabIndex={row.state === "screen" ? 0 : -1}
         data-proj-item=""
@@ -270,11 +272,11 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
         data-state={row.state}
         data-origin={row.origin}
         data-nested={nested ? "" : undefined}
-        onClick={actions.open}
+        onClick={row.discarding ? undefined : actions.open}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            actions.open();
+            if (!row.discarding) actions.open();
           }
         }}
         onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title)}
@@ -305,6 +307,7 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
               <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
                 {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
                 {row.activity === "script" && <span className="pv-proj__dot" />}
+                {row.discarding && <Spinner size="xs" />}
                 {word}
               </span>
             )}

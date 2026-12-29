@@ -7,7 +7,7 @@ import { removeProjects } from "../../lib/projects.ts";
 import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
 import { useRunningScripts } from "../../lib/runningScripts.ts";
 import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts";
-import { threadsWithState, useThreads } from "../../lib/threads.ts";
+import { isDiscarding, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
 import type { RowMenuActions } from "./projectsMenus.tsx";
@@ -50,6 +50,7 @@ export function usePanelContext(): PanelContext {
   const dirty = useCodeEditor((s) => s.dirty);
   const tabStates = useClaudeTabStates((s) => s);
   const threads = useThreads((s) => s.byProject);
+  const discarding = useThreads((s) => s.discarding);
   const pkgs = useProjectLabels((s) => s.pkgs);
   const scripts = useRunningScripts(order);
   return useMemo(() => {
@@ -73,10 +74,11 @@ export function usePanelContext(): PanelContext {
         return scripts.has(dir) ? "script" : undefined;
       },
       label: (dir) => pkgs[dir],
+      discarding: (t) => isDiscarding(t.rootDir, t.id),
     };
     // threads: its states are read through threadsWithState
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onScreen, order, unsavedBg, dirty, tabStates, threads, pkgs, scripts]);
+  }, [onScreen, order, unsavedBg, dirty, tabStates, threads, discarding, pkgs, scripts]);
 }
 
 const HOME = /^(\/Users\/[^/]+|\/home\/[^/]+)/;

@@ -26,6 +26,7 @@
 .pv-proj__row[data-state="screen"]:focus-visible { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid), inset 0 0 0 2px var(--chakra-colors-selection-solid); }
 .pv-proj__row[data-state="closed"] .pv-proj__title { color: var(--chakra-colors-fg-muted); }
 .pv-proj__row[data-state="missing"] { opacity: 0.8; }
+.pv-proj__row[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 .pv-proj__icon { display: inline-flex; margin-top: 2px; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
 .pv-proj__icon[data-origin="jira"] { color: var(--chakra-colors-project-jira-solid); }

@@ -99,8 +99,8 @@ await page.addInitScript(() => {
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const root = () => store<string | undefined>("s.snapshot?.rootDir");
 const menu = page.locator("[role=menu]").last();
-async function menuText(target: ReturnType<Page["locator"]>, position?: { x: number; y: number }) {
-  await target.first().click({ button: "right", ...(position ? { position } : {}) });
+async function menuText(target: ReturnType<Page["locator"]>, position?: { x: number; y: number }, force = false) {
+  await target.first().click({ button: "right", force, ...(position ? { position } : {}) });
   await menu.waitFor({ timeout: 3000 }).catch(() => {});
   const t = (await menu.innerText().catch(() => "")).replace(/\s+/g, " ");
   await page.waitForTimeout(200);
@@ -345,6 +345,41 @@ try {
   }
   if ((await root()) !== web) await row(web).click();
   await until(async () => (await root()) === web, 10000);
+
+  // ── a thread with its own copy, discarded slowly ─────────────────────────────────────────────
+  const copy = await page.evaluate(async (path) => (await (await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, title: "Old copy", isolated: true }) })).json()) as { id: string; dir: string }, web);
+  await page.reload();
+  await until(async () => (await root()) === web, 20000);
+  await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
+  const strip = page.getByRole("tablist", { name: "Claude threads" });
+  const old = strip.locator(`[data-thread="${copy.id}"]`);
+  await old.click({ timeout: 15000 });
+  if (!(await panel.isVisible())) await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
+  await until(async () => (await row(copy.dir).count()) === 1, 15000);
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route("**/api/threads/finish", async (r) => (await held, await r.continue()));
+  await old.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Discard…" }).click();
+  await page.getByRole("dialog", { name: /^Discard Old copy/ }).getByRole("button", { name: "Discard", exact: true }).click();
+  const grayed = async (l: ReturnType<Page["locator"]>) => (await l.getAttribute("aria-disabled")) === "true" && (await l.evaluate((e) => getComputedStyle(e).opacity)) === "0.5";
+  check(await until(async () => (await grayed(old)) && (await grayed(row(copy.dir))), 2000), "IDE-75 the thread's tab and its row in Projects are grayed out at once");
+  check((await strip.getByRole("tab", { name: /^Main/ }).getAttribute("aria-selected")) === "true", "IDE-75 …and the project shows Main");
+  await old.click({ force: true });
+  await row(copy.dir).click({ force: true });
+  await page.waitForTimeout(300);
+  check((await old.getAttribute("aria-selected")) === "false" && (await root()) === web, "IDE-75 …neither opens any more");
+  const rowMenu = await menuText(row(copy.dir), undefined, true);
+  check(rowMenu.includes("Discarding…") && !rowMenu.includes("Open"), `its row's menu (${rowMenu})`);
+  const tabMenu = await menuText(old, undefined, true);
+  check(tabMenu.trim() === "Old copy Discarding…", `its tab's menu (${tabMenu})`);
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(300);
+  await shot("discarding");
+  release();
+  check(await until(async () => (await old.count()) === 0 && (await row(copy.dir).count()) === 0, 8000), "IDE-75 …and both go once its folder is deleted");
+  check(!existsSync(copy.dir), "its folder is gone");
+  await page.unroute("**/api/threads/finish");
 
   // ── no project open ──────────────────────────────────────────────────────────────────────────
   await row(web).click({ button: "right" });

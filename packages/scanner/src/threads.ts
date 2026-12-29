@@ -67,6 +67,8 @@ export async function captureTree(tree: string, message: string): Promise<{ head
   return { head, result: same ? head : sha };
 }
 export const MARKER_NAME = MARKER;
+/** How long git may take to delete a thread's folder: with its packages installed there it goes on for minutes, and one stopped half way leaves the rest on the disk. */
+const REMOVE_TIMEOUT_MS = 30 * 60_000;
 
 /** A dev server's own temp folder; one of the app's old name that still holds trees stays in use. */
 const devRoot = (kind: "threads" | "worktrees", dataDir: string) => {
@@ -371,7 +373,7 @@ export async function removeTree(ctx: ThreadsCtx, folder: string): Promise<boole
   if (listed?.some((w) => w.path === real(tree))) {
     await git(m.repo, [...NOHOOKS, "worktree", "unlock", tree]).catch(() => {});
     try {
-      await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree]);
+      await git(m.repo, [...NOHOOKS, "worktree", "remove", "--force", tree], undefined, REMOVE_TIMEOUT_MS);
     } catch (e) {
       // git refuses a listed tree whose `.git` file is gone ("validation failed"), at every try, the
       // start-up sweep's too: such a tree holds no git state of its own, so its folder goes and git

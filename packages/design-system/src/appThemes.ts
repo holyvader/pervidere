@@ -160,6 +160,8 @@ export interface ThemeColors {
   projectClaude?: string;
   /** Projects panel: a parallel step's copy. */
   projectParallel?: string;
+  /** Projects panel: what runs in a project now (its label, and Running now over the list). */
+  projectRunning?: string;
   /** API calls (endpoints per route): the method chip of reads (GET, HEAD, tRPC queries). */
   httpRead?: string;
   /** API calls: the method chip of writes (POST, PUT, PATCH, tRPC mutations). */
@@ -230,7 +232,7 @@ export const PREVIEW_COLOR_KEYS = ["previewConnected", "previewStarting", "previ
 export type PreviewColorKey = (typeof PREVIEW_COLOR_KEYS)[number];
 
 /** The optional seeds of the Projects panel's origin badges. */
-export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaude", "projectParallel"] as const satisfies readonly (keyof ThemeColors)[];
+export const PROJECT_COLOR_KEYS = ["projectJira", "projectLinear", "projectClaude", "projectParallel", "projectRunning"] as const satisfies readonly (keyof ThemeColors)[];
 export type ProjectColorKey = (typeof PROJECT_COLOR_KEYS)[number];
 
 /** The optional seeds of API calls' method chips (endpoints per route). */
@@ -325,6 +327,7 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "projectLinear", label: "Linear ticket", group: "Projects" },
   { key: "projectClaude", label: "Assistant thread", group: "Projects" },
   { key: "projectParallel", label: "Parallel step", group: "Projects" },
+  { key: "projectRunning", label: "Running now", group: "Projects" },
   { key: "httpRead", label: "GET (reads)", group: "API calls" },
   { key: "httpWrite", label: "POST / PUT / PATCH", group: "API calls" },
   { key: "httpDelete", label: "DELETE", group: "API calls" },
@@ -645,7 +648,7 @@ export function previewTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
   return out;
 }
 
-const PROJECT_TOKEN: Record<ProjectColorKey, ProjectTone> = { projectJira: "jira", projectLinear: "linear", projectClaude: "claude", projectParallel: "parallel" };
+const PROJECT_TOKEN: Record<ProjectColorKey, ProjectTone> = { projectJira: "jira", projectLinear: "linear", projectClaude: "claude", projectParallel: "parallel", projectRunning: "running" };
 
 /** What a Projects seed looks like when a theme doesn't set it (theme.ts `project.*`, PROJECT_TONES). */
 export function projectDefaults(theme: Pick<AppTheme, "mode">): Record<ProjectColorKey, string> {
@@ -666,6 +669,8 @@ export function projectTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<
     out[`project.${name}.solid`] = seed;
     out[`project.${name}.subtle`] = subtle;
     out[`project.${name}.fg`] = ensureContrast(ensureContrast(seed, subtle, 4.5, c.text), c.background, 4.5, c.text);
+    // its solid holds text: the ground's colour or the text's, whichever reads
+    if (name === "running") out["project.running.contrast"] = contrast(c.background, seed) >= contrast(c.text, seed) ? c.background : c.text;
   }
   return out;
 }

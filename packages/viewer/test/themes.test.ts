@@ -811,3 +811,14 @@ describe("Debugger and Find colours", () => {
     expect([find("#ffee00"), find("#5b1a8c")]).toEqual(["#0e1015", "#ffffff"]);
   });
 });
+
+test("the Projects panel's Running label reads on its green, whatever colour a theme gives it", () => {
+  for (const theme of themes.BUILT_IN_THEMES) {
+    const seeds = [themes.projectDefaults(theme).projectRunning, "#0b3d1e", "#c8f7d4"];
+    for (const [i, projectRunning] of seeds.entries()) {
+      const t = themes.projectTokens({ ...theme, colors: { ...theme.colors, projectRunning } });
+      const text = i ? t["project.running.contrast"]! : theme.colors.background;
+      expect({ theme: theme.id, projectRunning, reads: color.contrast(text, projectRunning) >= 4.5 }).toMatchObject({ reads: true });
+    }
+  }
+});

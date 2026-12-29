@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { cleanFont } from "./editorPrefs.ts";
 
 /*
- * The fonts Settings › Editor › Code font offers (contract IDE-84): every family installed on this computer, from the
+ * The fonts Settings › Editor › Code font offers (contract IDE-85): every family installed on this computer, from the
  * browser's Local Font Access. The desktop app grants it (`local-fonts` in main.cjs); a browser asks first, and
  * only when the user wants the whole list. Without it, the code fonts people usually have are looked for by measuring.
  */

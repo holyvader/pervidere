@@ -11,9 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.117
+## 0.8.118
 - New: Pick the code font from a list
   Settings › Editor › Code font lists the fonts installed on this computer, the fixed-width ones first. Right-click the row to go back to the app's font.
+
+## 0.8.117
+- Better: Projects shows what is running at a glance
+  Everything that runs is on top of the list with its script and port, also in closed projects. Click it for its output, or stop it right there.
+  Its row has the same green label, a folded repository says how many run, and Running is a new filter. The word "Open" is gone.
+  The green is a theme colour: Running now, under Projects.
 
 ## 0.8.116
 - Better: Requests of a generated API client show their real address in the Call tree and Endpoints

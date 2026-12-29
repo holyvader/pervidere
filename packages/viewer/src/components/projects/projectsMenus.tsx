@@ -1,8 +1,11 @@
 import { currentEngine } from "../../lib/agent.ts";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
+import { IconAgent, IconCheck, IconCopy, IconDownload, IconExternal, IconFolderOpen, IconHistory, IconOpen, IconPlus, IconProjects, IconRescan, IconScripts, IconStop, IconTerminal, IconTicket, IconTrash, IconWorktree } from "@pervidere/design-system/icons";
 import type { HostRequestRow } from "@pervidere/schema";
 import { issueUrl } from "../../lib/pluginBridge.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
+import { runName, type RunningScript } from "../../lib/runningScripts.ts";
+import { scriptLabel } from "../../lib/scripts.ts";
 import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
@@ -29,6 +32,9 @@ export interface RowMenuActions {
   prune: () => void;
   forget: () => void;
   refresh: () => void;
+  /** A running script's output in the Scripts tab (the row opens first), and stopping scripts where they run. */
+  output?: (run: RunningScript) => void;
+  stop?: (runs: RunningScript[]) => void;
   /** A shell in this folder (the row opens first when it isn't on screen). */
   terminal?: () => void;
 }
@@ -42,6 +48,7 @@ export function rowSummary(r: PanelRow, project?: string): string {
     r.issue ? `Ticket ${r.issue.kicker}: ${r.issue.title}` : "",
     r.branch ? `Branch ${r.branch}${r.ahead !== undefined ? ` (${r.ahead} ahead, ${r.behind} behind ${r.upstream ?? "upstream"})` : ""}` : r.head ? `Detached at ${r.head}` : "",
     r.changed !== undefined ? `${r.changed} changed files` : "",
+    r.runs ? `Running: ${r.runs.map(runName).join(", ")}` : "",
     `Folder ${r.dir}`,
   ];
   return parts.filter(Boolean).join("\n");
@@ -52,6 +59,7 @@ function rowCopy(r: PanelRow): MenuEntry {
   const url = r.issue ? issueUrl(r.issue) : undefined;
   const entries: MenuEntry[] = [
     item("copy:path", "Path", () => copyText(r.dir, "path")),
+    ...(r.runs ?? []).filter((x) => x.url).map((x) => item(`copy:url:${x.id}`, `Address of ${scriptLabel(x.script)}`, () => copyText(x.url!, "address"))),
     ...(r.branch ? [item("copy:branch", "Branch name", () => copyText(r.branch!, "branch name"))] : []),
     ...(r.issue ? [item("copy:key", "Ticket key", () => copyText(r.issue!.kicker, "ticket key"))] : []),
     ...(url ? [item("copy:link", "Ticket link", () => copyText(url, "ticket link"))] : []),
@@ -65,6 +73,7 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string,
   if (r.discarding) return groups([item("discarding", "Discarding…", () => {}, { disabled: true }), item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> })], [rowCopy(r)]);
   const missing = r.state === "missing";
   const open = r.state === "open" || r.state === "screen";
+  const runs = r.runs ?? [];
   const removable = r.kind === "worktree" && !missing;
   return groups(
     [
@@ -73,9 +82,12 @@ export function rowMenuEntries(r: PanelRow, a: RowMenuActions, project?: string,
       ...(r.issue && issueUrl(r.issue) ? [item("ticket-browser", `Open ${r.issue.kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : []),
       ...(request ? openRequestEntries(request, r.dir) : []),
       ...(r.thread && !missing && currentEngine() ? [item("thread", "Show its thread", a.thread, { icon: <IconAgent size={I} /> })] : []),
+      ...(a.output ? runs.map((x) => item(`output:${x.id}`, `Show the output of ${scriptLabel(x.script)}`, () => a.output!(x), { icon: <IconScripts size={I} /> })) : []),
+      ...runs.filter((x) => x.url).map((x) => item(`url:${x.id}`, `Open ${runName(x)} in the browser`, () => openInBrowser(x.url!), { icon: <IconExternal size={I} /> })),
       ...(a.terminal && !missing ? [item("terminal", "Open in Terminal", later(a.terminal), { icon: <IconTerminal size={I} /> })] : []),
     ],
     [
+      ...(a.stop ? runs.map((x) => item(`stop:${x.id}`, `Stop ${scriptLabel(x.script)}`, () => a.stop!([x]), { icon: <IconStop size={I} /> })) : []),
       ...(open ? [item("close", "Close", a.close)] : []),
       ...(r.kind === "main" ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
       // a Claude thread's copy has a branch of its own; a detached checkout has none to attach to
@@ -145,6 +157,7 @@ export interface AreaMenuActions {
 
 const CHIPS: { chip: Chip; label: string }[] = [
   { chip: "all", label: "All" },
+  { chip: "running", label: "Running" },
   { chip: "open", label: "Open" },
   { chip: "needs", label: "Needs you" },
   { chip: "tickets", label: "From tickets" },

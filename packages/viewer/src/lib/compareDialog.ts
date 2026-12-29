@@ -1,7 +1,8 @@
 import type { Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
-import { buildIndex, type GraphIndex } from "../graph/relations.ts";
-import { fetchSnapshot, type ScanSettings } from "./api.ts";
+import { graphIndexOf, type GraphIndex } from "../graph/relations.ts";
+import type { ScanSettings } from "./api.ts";
+import { fetchSnapshot } from "./snapshotLoad.ts";
 import { pruneOlder } from "./projects.ts";
 import { readMergeSetting, startScan } from "./scanJob.ts";
 import type { ScanState } from "../store.ts";
@@ -106,7 +107,7 @@ export function showComparison(snap: Snapshot, file: string) {
     open: true,
     source: "compare",
     ...opening(),
-    comparison: { ...(cur && cur.dir === snap.rootDir ? cur : {}), dir: snap.rootDir, request, label: cur?.label ?? requestLabel(request), snapshot: snap, index: buildIndex(snap), file, error: undefined },
+    comparison: { ...(cur && cur.dir === snap.rootDir ? cur : {}), dir: snap.rootDir, request, label: cur?.label ?? requestLabel(request), snapshot: snap, index: graphIndexOf(snap), file, error: undefined },
   });
 }
 
@@ -141,7 +142,7 @@ export async function openCompare(dir: string, request: CompareRequest, opts: { 
           // the typed copy replaces the structure one, not the other way round
           const c = useCompareDialog.getState().comparison;
           if (c?.snapshot?.stats.types && !snap.stats.types) return;
-          patch({ snapshot: snap, index: buildIndex(snap), file });
+          patch({ snapshot: snap, index: graphIndexOf(snap), file });
         })
         .catch((e: Error) => patch({ error: e.message }));
     },

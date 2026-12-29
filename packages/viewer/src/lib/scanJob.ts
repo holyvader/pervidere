@@ -1,7 +1,8 @@
 import type { Snapshot } from "@pervidere/schema";
-import { fetchSnapshot, runScan, type ScanSettings, serverLogFile } from "./api.ts";
+import { runScan, type ScanSettings, serverLogFile } from "./api.ts";
 import { type ScanState, useExplorer } from "../store.ts";
 import { readSetting } from "./settings.ts";
+import { fetchSnapshot } from "./snapshotLoad.ts";
 
 /** The last folder or file scanned from the UI, and whether single-export files are merged (remembered). */
 export const SCAN_PATH_KEY = "pervidere.scanPath";

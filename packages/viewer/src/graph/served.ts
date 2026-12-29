@@ -1,4 +1,5 @@
 import type { GraphNode, Snapshot } from "@pervidere/schema";
+import { nodesOf } from "./perProject.ts";
 
 /*
  * A server's endpoints written in code (Express, Fastify, Hono, Koa, Nest…): the ones a file has,
@@ -9,13 +10,14 @@ import type { GraphNode, Snapshot } from "@pervidere/schema";
 export const isServed = (n: GraphNode | undefined): boolean => n?.kind === "route" && n.route?.kind === "api" && !!n.loc;
 
 const cache = new WeakMap<Snapshot, { byFile: Map<string, string[]>; pages: boolean; served: boolean }>();
-function indexOf(s: Snapshot) {
+/** (Worked out as a project is made ready, lib/snapshotLoad.ts.) */
+export function servedIndex(s: Snapshot) {
   let m = cache.get(s);
   if (m) return m;
   const byFile = new Map<string, string[]>();
   let pages = false;
   let served = false;
-  for (const n of Object.values(s.nodes)) {
+  for (const n of nodesOf(s.nodes)) {
     if (n.kind === "component" || n.route?.kind === "page") pages = true;
     if (!isServed(n)) continue;
     if (n.route!.router !== "electron") served = true;
@@ -29,10 +31,10 @@ function indexOf(s: Snapshot) {
 
 const NONE: string[] = [];
 /** The endpoints a file declares, or whose handlers it holds, in the order they're written. */
-export const servedIn = (s: Snapshot | undefined, file: string | undefined): string[] => (s && file ? (indexOf(s).byFile.get(file) ?? NONE) : NONE);
+export const servedIn = (s: Snapshot | undefined, file: string | undefined): string[] => (s && file ? (servedIndex(s).byFile.get(file) ?? NONE) : NONE);
 
 /** A server and nothing else: no page and no component, so there's nothing a preview could show. */
-export const onlyServes = (s: Snapshot | undefined): boolean => !!s && indexOf(s).served && !indexOf(s).pages;
+export const onlyServes = (s: Snapshot | undefined): boolean => !!s && servedIndex(s).served && !servedIndex(s).pages;
 
 /** What runs for an endpoint, in order: its middlewares, then its handler. */
 const ENTRY = /^(canActivate|use|intercept|transform)$/;

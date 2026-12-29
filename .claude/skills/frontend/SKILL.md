@@ -137,6 +137,11 @@ src/components/picker/  adding: AddElements (the diagram's tree picker: Space, t
 src/store.ts            zustand store (single source of UI state)
 src/graph/              pure graph logic (drawn graph, relations, square layout by relations, placement engine, library filter), no React; tests in test/
 src/lib/                pure helpers (api, conditions formatting, kind metadata)
+src/lib/snapshotLoad.ts a snapshot from the server to the screen without holding the window (IDE-88): read in snapshot.worker.ts,
+                        handed over in pieces (snapshotPieces.ts), then `makeReady` works out in slices what the panels ask of
+                        the whole project. Never walk `snapshot.nodes` / `edges` in a render or a memo on `[snapshot]`: use
+                        `nodesOf` / `nodesOfKind` / `perProject` (graph/perProject.ts), `graphIndexOf`, `treeSection`, and add
+                        a new heavy answer to `makeReady`. A snapshot is never changed after it (a diff goes in as an argument)
 src/lib/agent.ts        Claude Code client (/api/agent): turns as NDJSON AgentEvents, permission answers, stop;
                         `followRefresh` loads a `refresh` event's snapshot into `followSnapshot` (keeps places,
                         drops what's gone, draws what the changed files newly declare; not an undo step)

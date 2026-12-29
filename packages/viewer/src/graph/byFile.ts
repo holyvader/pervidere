@@ -1,4 +1,5 @@
 import type { GraphNode } from "@pervidere/schema";
+import { nodesOf } from "./perProject.ts";
 
 const byFile = new WeakMap<Record<string, GraphNode>, Map<string, GraphNode[]>>();
 
@@ -7,8 +8,7 @@ export function nodesOfFile(nodes: Record<string, GraphNode>, file: string): rea
   let files = byFile.get(nodes);
   if (!files) {
     files = new Map();
-    for (const id in nodes) {
-      const n = nodes[id]!;
+    for (const n of nodesOf(nodes)) {
       const list = files.get(n.filePath);
       if (list) list.push(n);
       else files.set(n.filePath, [n]);

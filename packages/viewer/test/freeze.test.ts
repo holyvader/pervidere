@@ -16,7 +16,7 @@ test("what store selectors ask of a snapshot walks its elements once, however of
     expect(countNodes(nodes)).toBe(3);
     expect(nodesOfFile(nodes, "src/a.ts").map((n) => n.id)).toEqual(["a", "b"]);
   }
-  expect(walks).toBe(3);
+  expect(walks).toBe(1);
   expect(hiddenHere(undefined, ["react"])).toBe(0);
   expect(countNodes(undefined)).toBe(0);
 });

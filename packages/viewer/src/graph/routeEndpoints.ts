@@ -7,6 +7,7 @@ import { isServed, runsFor } from "./served.ts";
 import type { LibraryFilter } from "./packages.ts";
 import type { GraphIndex } from "./relations.ts";
 import { cached, renderStack, type StackNode } from "./renderStack.ts";
+import { nodesOfKind } from "./perProject.ts";
 
 /**
  * The endpoints a route reaches (Bart, 2026-12-21: "all called endpoints for the selected route, so I
@@ -159,8 +160,8 @@ const nameOf = (d: GraphNode) => d.exportNames?.find((x) => x !== "default") ?? 
 /** The page or API route whose file this is (the Call tree / Render tree of a route file show its endpoints). */
 export function routeOfFile(s: Snapshot | undefined, file: string | undefined): string | undefined {
   if (!s || !file) return undefined;
-  for (const n of Object.values(s.nodes)) {
-    if (n.kind !== "route" || !n.route || isServed(n)) continue;
+  for (const n of nodesOfKind(s, "route")) {
+    if (!n.route || isServed(n)) continue;
     for (const role of ["page", "route", "loader (server)", "loader"] as const) {
       const f = n.route.files[role];
       if (f && s.nodes[f]?.filePath === file) return n.id;
@@ -295,11 +296,17 @@ function startSide(s: Snapshot, index: GraphIndex, pageFile: string | undefined)
 
 /** Every route's endpoints (the routes list's "N requests", Find usages). Cached. */
 export function allRouteEndpoints(s: Snapshot, index: GraphIndex, filter: LibraryFilter = DEFAULT_FILTER): Map<string, RouteEndpoints> {
-  return cached(s, `endpoints|all|${connectorsOf(s).n}`, filter, () => {
-    const out = new Map<string, RouteEndpoints>();
-    for (const n of Object.values(s.nodes)) if (n.kind === "route" && n.route && (n.route.kind === "page" || n.route.kind === "api")) out.set(n.id, routeEndpoints(s, index, n.id, filter));
-    return out;
-  });
+  return cached(s, `endpoints|all|${connectorsOf(s).n}`, filter, () => new Map(callingRoutes(s).map((n) => [n.id, routeEndpoints(s, index, n.id, filter)])));
+}
+const callingRoutes = (s: Snapshot) => nodesOfKind(s, "route").filter((n) => n.route?.kind === "page" || n.route?.kind === "api");
+
+/** The same a route at a time, so the window can be let go on (lib/inSlices.ts): a big project's take seconds. */
+export function* routeEndpointsWork(s: Snapshot, index: GraphIndex): Generator<void, Map<string, RouteEndpoints>> {
+  for (const n of callingRoutes(s)) {
+    routeEndpoints(s, index, n.id);
+    yield;
+  }
+  return allRouteEndpoints(s, index);
 }
 
 /** The routes that call an endpoint (by key), each with how many call sites. */
@@ -459,7 +466,9 @@ export function routeRequestRows(s: Snapshot, all: Map<string, RouteEndpoints>, 
   const q = query.trim().toLowerCase();
   const rows: RouteRequestRow[] = [];
   for (const [route, r] of all) {
-    const url = s.nodes[route]?.route?.url ?? route;
+    // (gone since the requests were read)
+    if (!s.nodes[route]) continue;
+    const url = s.nodes[route].route?.url ?? route;
     if (q && !url.toLowerCase().includes(q) && !r.endpoints.some((e) => `${e.method} ${e.url}`.toLowerCase().includes(q))) continue;
     rows.push({ route, url, requests: r.endpoints.length, load: r.load, event: r.event, server: r.server, client: r.client });
   }

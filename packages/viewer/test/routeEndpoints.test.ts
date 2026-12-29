@@ -8,7 +8,7 @@ import { buildIndex } from "../src/graph/relations.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { endpointEntries, endpointPaths, headlineEntries, routeRequestsEntries, stepOwnEntries, wayEntries } from "../src/components/views/endpointsMenu.tsx";
 import { requestsAreaEntries, requestsMarkdown } from "../src/components/explorer/routesRequestsMenu.tsx";
-import { allRouteEndpoints, aroundLabel, type Endpoint, endpointGroups, fromLabel, type PathStep, stepLabel, stepPlace, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
+import { allRouteEndpoints, aroundLabel, type Endpoint, endpointGroups, fromLabel, type PathStep, stepLabel, stepPlace, methodTone, routeRequestRows, curlTemplate, endpointKey, pathText, routeEndpoints, routeEndpointsWork, routesCalling, summaryLine, summaryMarkdown, templateOf } from "../src/graph/routeEndpoints.ts";
 
 /**
  * Endpoints per route (CT1): packages/fixtures/endpoints-app's /trips/[id] reaches six endpoints through
@@ -60,7 +60,11 @@ describe("paths, other routes, helpers", () => {
   test("the home route, an API route, routes calling an endpoint", () => {
     expect(rows("route:/")).toEqual(["GET /api/session ×1 client load", "GET /trips ×1 server load"]);
     expect(rows("route:/api/session")).toEqual(["GET {API_URL}/me ×1 server load"]);
+    // IDE-88 a route at a time for the lists of all routes, stopping after each
+    const work = routeEndpointsWork(s, buildIndex(s));
+    for (let i = 0; i < 3; i++) expect(work.next().done).toBe(false);
     const all = allRouteEndpoints(s, buildIndex(s));
+    expect(work.next()).toEqual({ done: true, value: all });
     expect([...all.keys()].sort()).toEqual(["route:/", "route:/api/session", "route:/trips/[id]"]);
     expect(routesCalling(s, buildIndex(s), "GET /api/session")).toEqual([
       { route: "route:/", sites: 1 },

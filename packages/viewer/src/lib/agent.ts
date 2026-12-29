@@ -3,8 +3,8 @@ import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, Ag
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
 import { detailsShown, useExplorer } from "../store.ts";
-import { fetchSnapshot, readNdjson } from "./api.ts";
-import { applyDiff, isComparison } from "./diff.ts";
+import { readNdjson } from "./api.ts";
+import { isComparison } from "./diff.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { sendableAgent, sendableSkillsOff } from "./agentLibrary.ts";
 import { type AgentFile, attachmentsPayload, FILES_ONLY_PROMPT, fitAttachments, forgetLocal, keptFile, readAttachment } from "./agentFiles.ts";
@@ -17,6 +17,7 @@ import { isFolder } from "../graph/drawn.ts";
 import { goesAlone, isReport } from "./slashCommands.ts";
 import { flowFileHooks } from "./flowFiles.ts";
 import { FRESH_MS, freshIds, GLIDE_MS, mergeTick, nextActiveFile, type Tick, TICK_MS, userBusy } from "./followClaude.ts";
+import { fetchSnapshot } from "./snapshotLoad.ts";
 
 /**
  * Claude Code on the open project (both servers' /api/agent, scanner/src/agent.ts): a turn streams
@@ -286,8 +287,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
         queued = undefined;
         try {
           // Claude's changes since the conversation started, on the working tree (in memory only)
-          const snapshot = await fetchSnapshot(file);
-          if (diff) applyDiff(Object.assign(snapshot, { diff }));
+          const snapshot = await fetchSnapshot(file, diff);
           // the camera glides to the edit only with Follow on, at most every few seconds, never while the
           // user moves, never in a burst (it only recolours: the camera fits once at the turn's end)
           const a = useAgent.getState();

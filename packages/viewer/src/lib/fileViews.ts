@@ -1,7 +1,8 @@
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { hasCallTree } from "../graph/callTree.ts";
 import { isServed, servedIn } from "../graph/served.ts";
-import type { GraphIndex } from "../graph/relations.ts";
+import { nodesOf, nodesOfKind, perProject } from "../graph/perProject.ts";
+import { type GraphIndex, graphIndexOf } from "../graph/relations.ts";
 import { routeEndpoints, routeOfFile } from "../graph/routeEndpoints.ts";
 import type { FileCan } from "./viewModel.ts";
 
@@ -26,12 +27,22 @@ export interface FileStarts {
 const EMPTY: FileStarts = { roots: [], callers: [] };
 const cache = new WeakMap<Snapshot, Map<string, FileStarts>>();
 
-function indexOf(s: Snapshot): Map<string, FileStarts> {
-  let m = cache.get(s);
-  if (m) return m;
-  m = new Map();
+/** Every file's starts, worked out once. */
+function startsByFile(s: Snapshot): Map<string, FileStarts> {
+  const made = cache.get(s);
+  if (made) return made;
+  for (const work = startsWork(s); !work.next().done; );
+  return cache.get(s)!;
+}
+
+/** They're worked out here, a bit at a time (lib/inSlices.ts). */
+export function* startsWork(s: Snapshot): Generator<void, void> {
+  if (cache.has(s)) return;
+  const m = new Map<string, FileStarts>();
+  let done = 0;
   const decls = new Map<string, GraphNode[]>();
-  for (const n of Object.values(s.nodes)) {
+  for (const n of nodesOf(s.nodes)) {
+    if (++done % 500 === 0) yield;
     if (!n.filePath) continue;
     if (n.kind === "external") continue;
     // (a declaration standing for its whole file, `file: true`, is both: the scan merged the two)
@@ -44,6 +55,7 @@ function indexOf(s: Snapshot): Map<string, FileStarts> {
   // (a file's default export shares its framework role: a page, a layout)
   const order = (a: GraphNode, b: GraphNode) => Number(!!b.role) - Number(!!a.role) || (a.loc?.line ?? 0) - (b.loc?.line ?? 0);
   for (const [file, list] of decls) {
+    if (++done % 100 === 0) yield;
     const at = m.get(file) ?? { roots: [], callers: [] };
     const routes = list.filter((n) => n.kind === "route" && !isServed(n)).sort(order);
     const comps = list.filter((n) => n.kind === "component").sort(order);
@@ -51,19 +63,19 @@ function indexOf(s: Snapshot): Map<string, FileStarts> {
   }
   // an entry file: no component of its own, but it renders the project's
   for (const e of s.edges) {
+    if (++done % 2000 === 0) yield;
     const from = e.kind === "renders" ? s.nodes[e.from] : undefined;
     if (from?.kind !== "module" || s.nodes[e.to]?.kind !== "component") continue;
     const at = m.get(from.filePath);
     if (at && !at.roots.length) m.set(from.filePath, { ...at, roots: [from.id] });
   }
   cache.set(s, m);
-  return m;
 }
 
 /** A file's starts (none for a file the scan didn't model). */
 export function fileStarts(s: Snapshot | undefined, file: string | undefined): FileStarts {
   if (!s || !file) return EMPTY;
-  return indexOf(s).get(file) ?? EMPTY;
+  return startsByFile(s).get(file) ?? EMPTY;
 }
 
 const callsCache = new WeakMap<GraphIndex, Map<string, boolean>>();
@@ -111,22 +123,23 @@ export function pinsToTabs(s: Snapshot, pins: readonly string[], tabs: readonly 
 }
 
 /** The page that renders the most components (its layouts aside), for reading an unknown project first. */
-export function busiestRoute(s: Snapshot): { id: string; url: string; file: string } | undefined {
-  const renders = new Map<string, string[]>();
-  for (const e of s.edges) if (e.kind === "renders") renders.set(e.from, [...(renders.get(e.from) ?? []), e.to]);
+export const busiestRoute = perProject((s: Snapshot): { id: string; url: string; file: string } | undefined => {
+  const pages = nodesOfKind(s, "route").filter((n) => n.route?.kind === "page");
+  if (!pages.length) return undefined;
+  const { out } = graphIndexOf(s);
   const inFile = new Map<string, string[]>();
-  for (const n of Object.values(s.nodes)) if (n.kind === "component" && n.moduleId) inFile.set(n.moduleId, [...(inFile.get(n.moduleId) ?? []), n.id]);
+  for (const n of nodesOfKind(s, "component")) if (n.moduleId) (inFile.get(n.moduleId) ?? inFile.set(n.moduleId, []).get(n.moduleId)!).push(n.id);
   let best: { id: string; url: string; file: string; count: number } | undefined;
-  for (const n of Object.values(s.nodes)) {
-    const page = n.route?.kind === "page" ? n.route.files.page : undefined;
+  for (const n of pages) {
+    const page = n.route!.files.page;
     const file = page && s.nodes[page]?.filePath;
     if (!file) continue;
     const seen = new Set(inFile.get(page));
-    for (const id of seen) for (const to of renders.get(id) ?? []) if (s.nodes[to]?.kind === "component") seen.add(to);
+    for (const id of seen) for (const e of out.get(id) ?? []) if (e.kind === "renders" && s.nodes[e.to]?.kind === "component") seen.add(e.to);
     if (!best || seen.size > best.count) best = { id: n.id, url: n.route!.url, file, count: seen.size };
   }
   return best && { id: best.id, url: best.url, file: best.file };
-}
+});
 
 /**
  * The file the whole app's render tree starts from (the old All tab): an entry module's file, or for

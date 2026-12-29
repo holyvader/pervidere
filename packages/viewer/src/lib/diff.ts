@@ -16,8 +16,15 @@ const edgeKey = (e: Edge) => `${e.kind}|${e.from}|${e.to}|${e.importType ?? ""}`
 
 /** Puts a diff's removed nodes and edges into the snapshot (as ghosts) and marks added edges. Idempotent. */
 export function applyDiff(s: Snapshot): Snapshot {
+  for (const work = diffWork(s); !work.next().done; );
+  return s;
+}
+
+/** `applyDiff` a bit at a time (lib/inSlices.ts). */
+export function* diffWork(s: Snapshot): Generator<void, void> {
   const d = s.diff;
-  if (!d) return s;
+  if (!d) return;
+  let done = 0;
   for (const [id, n] of Object.entries(d.removed)) {
     if (s.nodes[id]) continue; // a head node took its id (a new file where a renamed one was)
     s.nodes[id] = n;
@@ -29,14 +36,18 @@ export function applyDiff(s: Snapshot): Snapshot {
     if (n && (n.asset || n.id.startsWith("asset:"))) changedAssets.add(n);
   }
   const added = new Set(d.edges.added.map(edgeKey));
-  for (const e of s.edges) if (added.has(edgeKey(e))) edgeChanges.set(e, "added");
-  const known = new Set(s.edges.map(edgeKey));
+  const known = new Set<string>();
+  for (const e of s.edges) {
+    if (++done % 1000 === 0) yield;
+    const key = edgeKey(e);
+    known.add(key);
+    if (added.has(key)) edgeChanges.set(e, "added");
+  }
   for (const e of d.edges.removed) {
     if (known.has(edgeKey(e)) || !s.nodes[e.from] || !s.nodes[e.to]) continue;
     s.edges.push(e);
     edgeChanges.set(e, "removed");
   }
-  return s;
 }
 
 /** The open snapshot is a comparison view (two commits), not the working tree with Claude's changes on it. */

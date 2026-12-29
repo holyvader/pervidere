@@ -12,7 +12,7 @@ import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
-import { useProjectFiles } from "../../lib/projectFiles.ts";
+import { useProjectFiles } from "../../lib/useProjectFiles.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
 const LIMIT = 60;

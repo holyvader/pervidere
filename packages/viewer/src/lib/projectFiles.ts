@@ -1,8 +1,9 @@
 import type { Snapshot } from "@pervidere/schema";
-import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { sourceOf } from "./diff.ts";
-import { useCodeEditor } from "./codeEditor.ts";
+import { filesTreeWork } from "../graph/tree.ts";
+import { relationFilterOf, useExplorer } from "../store.ts";
+import { inSlices } from "./inSlices.ts";
 
 /**
  * Every file of the project, scanned or not (a README, `.gitignore`, a YAML config, an image), for
@@ -22,6 +23,8 @@ export interface ProjectFiles {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : []);
 
 const cache = new Map<string, ProjectFiles>();
+/** The files of a snapshot's project as last listed. */
+export const listedFiles = (s: Snapshot): ProjectFiles | undefined => cache.get(keyOf(s));
 
 export async function fetchProjectFiles(root: string, sha: string): Promise<ProjectFiles> {
   const rev = sha === "worktree" ? "" : `&rev=${encodeURIComponent(sha)}`;
@@ -31,28 +34,22 @@ export async function fetchProjectFiles(root: string, sha: string): Promise<Proj
   return { files: strings(data.files), ignoredFiles: strings(data.ignoredFiles), ignoredDirs: strings(data.ignoredDirs), truncated: !!data.truncated };
 }
 
-/** The project's files (undefined until the first answer; the last answer while asking again). */
-export function useProjectFiles(snapshot: Snapshot | undefined): ProjectFiles | undefined {
-  const root = snapshot?.rootDir;
-  const sha = snapshot ? sourceOf(snapshot).sha : "";
-  const key = `${root}|${sha}`;
-  const written = useCodeEditor((s) => s.written);
-  const [got, setGot] = useState<{ key: string; list: ProjectFiles }>();
-  useEffect(() => {
-    if (!root) return;
-    let live = true;
-    fetchProjectFiles(root, sha)
-      .then((list) => {
-        cache.set(key, list);
-        if (live) setGot({ key, list });
-      })
-      // (an older server, or not a folder any more: the scanned files only)
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [root, sha, key, snapshot, written]);
-  return got?.key === key ? got.list : cache.get(key);
+export const keyOf = (s: Snapshot) => `${s.rootDir}|${sourceOf(s).sha}`;
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((f, i) => f === b[i]);
+
+/** The project's files asked for again and kept: the very same list while nothing came or went, so nothing drawn from it is worked out again. */
+export async function listProjectFiles(s: Snapshot): Promise<ProjectFiles> {
+  const list = await fetchProjectFiles(s.rootDir, sourceOf(s).sha);
+  const was = listedFiles(s);
+  if (was && !was.truncated === !list.truncated && same(was.files, list.files) && same(was.ignoredFiles, list.ignoredFiles) && same(was.ignoredDirs, list.ignoredDirs)) return was;
+  cache.set(keyOf(s), list);
+  return list;
+}
+
+/** The Explorer's file tree worked out a bit at a time, as its filter and the files listed so far have it: drawn, it's only looked up. */
+export async function makeTree(s: Snapshot): Promise<void> {
+  const files = listedFiles(s);
+  await inSlices(filesTreeWork(s, relationFilterOf(useExplorer.getState()).libraries, files && { ...files, loaded: useLoadedDirs.getState().byRoot[s.rootDir] }), new AbortController().signal);
 }
 
 /** One level of an ignored folder, as read when the tree opened it. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Snapshot } from "@pervidere/schema";
-import { normalizeSnapshot } from "../src/lib/api.ts";
+import { normalizeSnapshot } from "../src/lib/snapshotLoad.ts";
 
 const base = { createdAt: "2026-01-01T00:00:00.000Z", rootDir: "/p", entry: "", framework: "next-app", stats: { files: 0, durationMs: 0, phases: {}, cacheHits: 0, types: false }, edges: [] };
 

@@ -1,5 +1,4 @@
-import { type AgentEngine, ENGINE_NAME, type GitBranchFlow, type GitCommitDetails, type GitLocate, type GitLogPage, type GitRefs, type GitResolve, type GitOverview, type GitRequestList, type GitStatus, type GitSynced, type GitTools, type GraphNode, type ProviderSetting, type NextNodeInfo, type NextRouteInfo, type ProjectChange, type RequestSource, type RouteInfo, type ScanEvent, type Snapshot, type SnapshotIndexEntry, type RequestPlan } from "@pervidere/schema";
-import { applyDiff } from "./diff.ts";
+import { type AgentEngine, ENGINE_NAME, type GitBranchFlow, type GitCommitDetails, type GitLocate, type GitLogPage, type GitRefs, type GitResolve, type GitOverview, type GitRequestList, type GitStatus, type GitSynced, type GitTools, type ProviderSetting, type ProjectChange, type RequestSource, type ScanEvent, type SnapshotIndexEntry, type RequestPlan } from "@pervidere/schema";
 import { noteAppGitWrite } from "./appGitWrites.ts";
 
 export interface SnapshotList {
@@ -42,56 +41,6 @@ export async function fetchSnapshotList(): Promise<SnapshotList> {
  * is read again when opened. Never with a server that doesn't say (nothing to compare with).
  */
 export const isOutdated = (s: { scanVersion?: string } | undefined, current = serverScanVersion): boolean => !!s && !!current && s.scanVersion !== current;
-
-/** A node as schema v2 / v3 wrote it. */
-type OldNode = GraphNode & NextNodeInfo & { nextRole?: GraphNode["role"] };
-type OldRoute = RouteInfo & NextRouteInfo;
-
-/**
- * Upgrades older snapshots in place (schema v1 named invokes edges `calls` / `callsAction`; v2 named a
- * file's role `nextRole`; v3 kept Next.js details on the node and route, not under `next`); a diff's removed nodes become ghosts. An outdated snapshot is read again
- * anyway: this keeps it readable until then.
- */
-export function normalizeSnapshot(s: Snapshot): Snapshot {
-  if ((s.schemaVersion ?? 1) < 2) {
-    for (const e of s.edges as { kind: string }[]) {
-      if (e.kind === "calls") e.kind = "invokes";
-      else if (e.kind === "callsAction") e.kind = "invokesAction";
-    }
-  }
-  const v = s.schemaVersion ?? 1;
-  if (v < 4) {
-    const upgrade = (n: OldNode) => {
-      if (v < 3) {
-        if (n.nextRole && !n.role) n.role = n.nextRole;
-        delete n.nextRole;
-      }
-      // v3 kept Next.js details at the top level
-      const { dynamicApis, cache, invalidates, middleware } = n;
-      if (dynamicApis || cache || invalidates || middleware) n.next = { ...n.next, dynamicApis, cache, invalidates, middleware };
-      delete n.dynamicApis;
-      delete n.cache;
-      delete n.invalidates;
-      delete n.middleware;
-      const r = n.route as OldRoute | undefined;
-      if (r && (r.rendering || r.middleware)) r.next = { ...r.next, rendering: r.rendering, middleware: r.middleware };
-      if (r) {
-        delete r.rendering;
-        delete r.middleware;
-      }
-    };
-    for (const n of Object.values(s.nodes)) upgrade(n);
-    for (const n of Object.values(s.diff?.removed ?? {})) upgrade(n);
-    for (const n of Object.values(s.diff?.before ?? {})) upgrade(n);
-  }
-  return applyDiff(s);
-}
-
-export async function fetchSnapshot(file: string): Promise<Snapshot> {
-  const res = await fetch(`/api/snapshots/${encodeURIComponent(file)}`);
-  if (!res.ok) throw new Error(`Failed to load ${file} (${res.status})`);
-  return normalizeSnapshot(await res.json());
-}
 
 export interface FsListing {
   path: string;

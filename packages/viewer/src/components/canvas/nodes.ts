@@ -12,6 +12,7 @@ import { changeOf, fileOf } from "../../lib/diff.ts";
 import type { ElementCov } from "../../lib/coverageLens.ts";
 import { type ElementFlowNode, FRAME_HANDLE } from "../nodes/types.ts";
 import { CARD_Z } from "./edges.ts";
+import { nodesOf, perProject } from "../../graph/perProject.ts";
 
 /*
  * The canvas's nodes, in memoized steps so each change re-creates only the nodes involved: one per
@@ -95,20 +96,21 @@ export function withCoverage(nodes: ElementFlowNode[], cov: ReadonlyMap<string, 
   return nodes.map((n) => (cov.has(n.id) ? ({ ...n, data: { ...n.data, cov: cov.get(n.id) } } as ElementFlowNode) : n));
 }
 
+/** How many elements each folder holds, itself and under it: only a folder on the canvas asks. */
+const scannedUnder = perProject((s: Snapshot) => {
+  const counts = new Map<string, number>();
+  for (const n of nodesOf(s.nodes)) {
+    if (n.kind === "external") continue;
+    for (let i = n.filePath.lastIndexOf("/"); i > 0; i = n.filePath.lastIndexOf("/", i - 1)) {
+      const dir = n.filePath.slice(0, i);
+      counts.set(dir, (counts.get(dir) ?? 0) + 1);
+    }
+  }
+  return counts;
+});
+
 export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, collapse, selection, related, bigFile, review, appearing, editingFile, cov }: CanvasNodesInput): ElementFlowNode[] {
   // Scanned elements (files + declarations) under each folder, for folder headers.
-  const scannedUnder = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const n of Object.values(snapshot?.nodes ?? {})) {
-      if (n.kind === "external") continue;
-      for (let i = n.filePath.lastIndexOf("/"); i > 0; i = n.filePath.lastIndexOf("/", i - 1)) {
-        const dir = n.filePath.slice(0, i);
-        counts.set(dir, (counts.get(dir) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [snapshot]);
-
   const derived = useMemo<ElementFlowNode[]>(() => {
     if (!snapshot || !index) return [];
     const drawn = new Set(placed.map((p) => p.element.id));
@@ -168,7 +170,7 @@ export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, coll
           element: p.element,
           node,
           path: id.startsWith(FOLDER_PREFIX) ? id.slice(FOLDER_PREFIX.length) : undefined,
-          scannedCount: id.startsWith(FOLDER_PREFIX) ? scannedUnder.get(id.slice(FOLDER_PREFIX.length)) : undefined,
+          scannedCount: id.startsWith(FOLDER_PREFIX) ? scannedUnder(snapshot).get(id.slice(FOLDER_PREFIX.length)) : undefined,
           parents: distinct(parents.map((e) => e.from)),
           children: distinct(children.map((e) => e.to)),
           hiddenParents: distinct(parents.filter((e) => !drawn.has(e.from)).map((e) => e.from)),
@@ -214,7 +216,7 @@ export function useCanvasNodes({ snapshot, index, placed, filter, showDiff, coll
         },
       } as ElementFlowNode;
     });
-  }, [snapshot, index, placed, filter, scannedUnder, showDiff, bigFile, review]);
+  }, [snapshot, index, placed, filter, showDiff, bigFile, review]);
 
   // the coverage lens beside the diff: a second attribute, only on the nodes it marks (F15 AC 2: off, the same nodes)
   const covered = useMemo(() => withCoverage(derived, cov), [derived, cov]);

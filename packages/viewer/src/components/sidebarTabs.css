@@ -1,12 +1,25 @@
-/* SidebarTabs: Details · Claude, in the secondary sidebar's bar (the design system's .pv-line, like a file's Code / Render tree). */
+/* SidebarTabs: Details · Claude, in the secondary sidebar's bar (PanelBar's label style). */
 /* R3: no negative left margin. PanelBar's label box truncates (overflow: hidden), so pulling the tabs 14px
    left past it clipped the first 2px of "Details"; the first tab starts at the label's own edge instead. */
-.pv-sidetabs { display: inline-flex; align-items: stretch; gap: 4px; height: calc(34px * var(--pv-text-scale, 1) - 1px); vertical-align: middle; }
+.pv-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--pv-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
 /* the tabs start at the panel's edge, the first one's name where a plain title would be */
 :has(> p > .pv-sidetabs) { padding-left: 0; }
-.pv-sidetabs > .pv-line:first-child { margin-left: 5px; }
-/* the chats under them, the same names on their own row */
-.pv-threadtabs { gap: 4px; padding-left: 5px; }
+.pv-sidetabs > .pv-sidetabs__tab:first-child { padding-left: 14px; clip-path: inset(0 0 0 1px); }
+.pv-sidetabs__tab {
+  all: unset;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border-right: 1px solid var(--chakra-colors-border);
+  cursor: pointer;
+  color: var(--chakra-colors-fg-subtle);
+  transition: color var(--pv-dur-hover) var(--pv-ease);
+}
+.pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); }
+.pv-sidetabs__tab[aria-selected="true"] { color: var(--chakra-colors-fg); }
+.pv-sidetabs__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-sidetabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); }
 /* R1: the Split button after the tabs (stack two views), and a tab being dragged to another container */
 .pv-sidetabs__split {
@@ -20,7 +33,6 @@
 }
 .pv-sidetabs__split:hover, .pv-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
-.pv-sidetabs__title { display: inline-flex; align-items: center; gap: 5px; cursor: default; }
-.pv-sidetabs__title:not(.pv-line) { padding: 0 14px; color: var(--chakra-colors-fg-subtle); }
-.pv-sidetabs__title.pv-line { gap: 6px; font-weight: 600; color: var(--chakra-colors-fg); background: none; }
+.pv-sidetabs__title { cursor: default; color: var(--chakra-colors-fg-subtle); }
+.pv-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__title:empty { display: none; }

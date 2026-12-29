@@ -6,7 +6,6 @@ import { canSplit, endDrag, isSplit, revealView, rightContent, setSplit, startDr
 import type { ViewId } from "../lib/viewLayout.ts";
 import { useExplorer } from "../store.ts";
 import { useViewHost } from "./containers/viewHostContext.ts";
-import { ViewIcon } from "./containers/viewIcon.tsx";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { openMenu } from "../lib/menuHost.ts";
 import "./sidebarTabs.css";
@@ -51,8 +50,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
     const v = tabs[0]!;
     return (
       <span className="pv-sidetabs" data-view-title={v.id} onContextMenu={(e) => menu(e, v.id)}>
-        <span className={host.container === "right" ? "pv-line pv-sidetabs__title" : "pv-sidetabs__title"} aria-current={host.container === "right" ? "true" : undefined} title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
-          {host.container === "right" && <ViewIcon id={v.id} size={14} />}
+        <span className="pv-sidetabs__tab pv-sidetabs__title" aria-current={host.container === "right" ? "true" : undefined} title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
           {/* (the bottom panel's tab already names it) */}
           {host.container === "bottom" ? null : viewInfo(v.id) ? v.title : (title ?? v.title)}
           {v.id === "claude" && running && <span className="pv-sidetabs__dot" aria-label="working" />}
@@ -69,7 +67,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           type="button"
           role="tab"
           aria-selected={shown.includes(v.id)}
-          className="pv-line"
+          className="pv-sidetabs__tab"
           data-menu=""
           data-view={v.id}
           title={v.id === "claude" ? `${v.title} (${keyHint("claude")})` : v.movable ? `${v.title} (drag to move)` : v.title}
@@ -77,9 +75,8 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
           onContextMenu={(e) => menu(e, v.id)}
           {...dragProps(v.id, v.movable)}
         >
-          <ViewIcon id={v.id} size={14} />
-          <span>{v.title}</span>
-          {v.id === "claude" && running && <i className="pv-sidetabs__dot" aria-label="working" />}
+          {v.title}
+          {v.id === "claude" && running && <span className="pv-sidetabs__dot" aria-label="working" />}
         </button>
       ))}
       {canSplit() && <SplitButton split={false} menu={(e) => menu(e, host.view)} />}

@@ -1,5 +1,5 @@
 /*
- * One tab shape for what you open (files, terminals, tickets) and the bottom panel (D25: the editor tab's): flat, the strip's full height, others
+ * One tab shape for every tab strip (D25: the editor tab's): flat, the strip's full height, others
  * fg.subtle with a bg.subtle hover; the selected one raised on panel.bg, its top right corner cut at the
  * logo's 30° (14 × 8px) and a 3px band along the top (edge.top) that turns down the cut (edge.cut). Never
  * an underline. Strips scroll sideways when the tabs don't fit (D8, D10):
@@ -11,14 +11,16 @@
 .pv-tabstrip[data-fade="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent); }
 .pv-tabstrip[data-fade="both"] { mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
 .pv-ttab { all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 10px; border-right: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
-/* the shape's hover and selected look, shared by every strip: these tabs and the bottom panel's
-   (D25: never an underline). A file's views and the side panel's tabs (Details / Claude, the chats) are
-   not these: they are flat names with a line under the current one (design system, lineTabs.css). */
-.pv-ttab:hover, .pv-bpanel__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
-.pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); }
+/* the shape's hover and selected look, shared by every strip: these tabs, the bottom panel's and the secondary
+   sidebar's (D25: never an underline). The view modes in the editor strip are a segmented switch, not
+   tabs, and keep their own look (views/fileViewSwitch.css); an assistant's chats under Details / Claude
+   wear the same (the design system's .pv-line, lineTabs.css). */
+.pv-threadtabs { gap: 4px; padding-left: 5px; }
+.pv-ttab:hover, .pv-bpanel__tab:hover, .pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); }
 /* the cut and its band; the editor's file tabs (views.css) and the Tests workspace's (tests.css) too */
-:is(.pv-ttab, .pv-bpanel__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"] { position: relative; border-right-color: transparent; border-radius: 0 14px 0 0 / 0 8px 0 0; corner-shape: bevel; }
-:is(.pv-ttab, .pv-bpanel__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"]::before {
+:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"] { position: relative; border-right-color: transparent; border-radius: 0 14px 0 0 / 0 8px 0 0; corner-shape: bevel; }
+:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -26,8 +28,8 @@
   background: linear-gradient(var(--chakra-colors-edge-cut) 0 0) 100% 0 / 14px 100% no-repeat, linear-gradient(var(--chakra-colors-edge-top) 0 0);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 8px, 100% 11.4px, calc(100% - 14.8px) 3px, 0 3px);
 }
-/* this strip lies on panel.bg itself, so a tab raised on it doesn't show: it takes the selected row's tint */
-.pv-bpanel__tab[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
+/* these two strips lie on panel.bg themselves, so a tab raised on it doesn't show: it takes the selected row's tint */
+.pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
 .pv-ttab[aria-selected="true"] { font-weight: 500; }
 .pv-ttab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
 .pv-ttab__name { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }

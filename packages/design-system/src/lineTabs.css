@@ -1,7 +1,7 @@
 /*
  * .pv-line: a name on a bar, flat and as high as the bar; the chosen one bold with a 2px line on the
  * bar's bottom edge. One style for SegmentedControl's `line` look (a file's Code / Render tree / Call
- * tree) and the side panel's tabs (Details / Claude, the chats). The bar stretches it. Chosen:
+ * tree) and the assistant's chats in the side panel. The bar stretches it. Chosen:
  * `aria-checked` or `aria-selected`; `data-marked`: a grey line. Plain unlayered CSS, like shapes.css.
  */
 .pv-line {

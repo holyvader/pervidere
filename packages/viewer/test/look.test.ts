@@ -113,14 +113,17 @@ test("LOOK-R9 the columns left of the code keep their width while a file scrolls
   expect(folds).toMatch(/"\.cm-pvFold": \{[^}]*\bwidth: "1\.4em"/);
 });
 
-test("LOOK-R10 the side panel's tabs and chats look like a file's views", () => {
+test("LOOK-R10 the side panel is built like the editor: tabs, and the chats like a file's views", () => {
   const text = (file: string) => sources.find((s) => s.file === file)!.text;
-  // one style, the design system's: the file views' switch, Details / the assistant, the chats
-  for (const file of ["design-system/src/components/Toggles.tsx", "viewer/src/components/SidebarTabs.tsx", "viewer/src/components/agent/Threads.tsx"]) expect(text(file), file).toMatch(/\bpv-line\b/);
+  // the chats wear the file views' style, the design system's, and nothing of the cut tabs
+  const chats = text("viewer/src/components/agent/Threads.tsx");
   expect(text("viewer/src/components/views/FileViewSwitch.tsx")).toContain('look="line"');
-  // and none of the cut tabs' shape beside it
-  for (const file of ["viewer/src/components/SidebarTabs.tsx", "viewer/src/components/agent/Threads.tsx"]) expect(text(file), file).not.toContain("pv-ttab");
-  expect(viewer.filter((s) => /\.pv-line[^{}]*\{[^}]*(?:box-shadow|text-transform|font-size)/.test(s.text)).map((s) => s.file)).toEqual([]);
+  expect(text("design-system/src/components/Toggles.tsx")).toContain('"pv-line"');
+  expect(chats).toContain('className="pv-line"');
+  expect(chats).not.toContain("pv-ttab");
+  // Details and the assistant have the files' cut tab
+  expect(text("viewer/src/components/SidebarTabs.tsx")).toContain('className="pv-sidetabs__tab"');
+  expect(text("viewer/src/components/tabs.css")).toMatch(/:is\([^)]*\.pv-sidetabs__tab[^)]*\.pv-rtree__tab[^)]*\)\[aria-selected="true"\] \{[^}]*corner-shape: bevel/);
 });
 
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */

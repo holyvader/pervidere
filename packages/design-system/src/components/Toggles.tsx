@@ -96,7 +96,7 @@ export interface SegmentOption {
   marked?: boolean;
 }
 
-/** A segment in the well (the `line` look is lineTabs.css, shared with the side panel's tabs). */
+/** A segment in the well (the `line` look is lineTabs.css, shared with the chats' row). */
 const wellSegment = (on: boolean, named: boolean, tone: string | undefined, o: SegmentOption) =>
   ({
     display: "inline-flex",
@@ -134,7 +134,7 @@ const wellSegment = (on: boolean, named: boolean, tone: string | undefined, o: S
  * in the tooltip). `labelClassName` goes on every label (e.g. a class that hides it when narrow).
  * `look="line"`: flat on the bar it's in, as high as the bar, the chosen segment underlined on the
  * bar's own edge (the file views in the editor's path row; the bar stretches it). Its style is
- * `.pv-line` (lineTabs.css), which the side panel's tabs wear too.
+ * `.pv-line` (lineTabs.css), which the assistant's chats wear too.
  */
 export function SegmentedControl({
   value,

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.117
+- New: Group files by shared name in the Explorer (#251)
+  Components like HoldingGallery and HoldingSearch fold into one Holding… group and read as Gallery and Search. Names in it that start alike get a group of their own.
+  A group's name stays at the top while you scroll through it. Turn it on with the button in the Explorer's bar, or by right-clicking the Files section.
+
 ## 0.8.116
 - Better: Requests of a generated API client show their real address in the Call tree and Endpoints
   A client made by openapi-generator (and ones shaped like it) no longer ends in GET '{input}': each method shows its method and path, with the base address its client is made with.

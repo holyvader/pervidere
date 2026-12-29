@@ -163,3 +163,5 @@ IDE-82 a file that declares no component but renders one, as an app's entry file
   tags: files
 IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
   tags: scripts
+IDE-84 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
+  tags: files

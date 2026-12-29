@@ -1,0 +1,32 @@
+/*
+ * .pv-line: a name on a bar, flat and as high as the bar; the chosen one bold with a 2px line on the
+ * bar's bottom edge. One style for SegmentedControl's `line` look (a file's Code / Render tree / Call
+ * tree) and the assistant's chats in the side panel. The bar stretches it. Chosen:
+ * `aria-checked` or `aria-selected`; `data-marked`: a grey line. Plain unlayered CSS, like shapes.css.
+ */
+.pv-line {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 0 7px;
+  font-size: calc(12px * var(--pv-text-scale, 1));
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--chakra-colors-fg-muted);
+  cursor: pointer;
+  transition: background-color var(--pv-dur-hover) ease, color var(--pv-dur-hover) ease;
+}
+.pv-line:is([aria-checked="true"], [aria-selected="true"]) { padding: 0 9px; font-weight: 600; color: var(--chakra-colors-fg); box-shadow: inset 0 -2px 0 var(--chakra-colors-selection-solid); transition: none; }
+.pv-line[data-marked] { box-shadow: inset 0 -2px 0 var(--chakra-colors-border-emphasized); }
+.pv-line:not([aria-checked="true"], [aria-selected="true"], :disabled):hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
+.pv-line:disabled { cursor: default; }
+.pv-line:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+.pv-line > svg { flex-shrink: 0; }
+/* the label's box trimmed to cap height and baseline, so the text sits in the optical middle */
+.pv-line > span { text-box: trim-both cap alphabetic; }

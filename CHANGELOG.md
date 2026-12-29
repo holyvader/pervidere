@@ -24,6 +24,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Better: Only panels collapse, not the views inside them (#235)
   Left, right and bottom each have one collapse button. The Details and the chat have no collapse or x of their own, also when you move them beside Scripts.
 
+## 0.8.102
+- Better: The chats in the side panel look like Code and Render tree
+  They are flat names with a line under the current one, below the Details and assistant tabs.
+
 ## 0.8.101
 - Better: A new thread is another chat in the folder you have open (#234)
   It no longer makes a worktree of its own. When another chat is working in the folder, your message waits for it, or you can do it in a new worktree.

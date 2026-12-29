@@ -126,6 +126,14 @@ test("LOOK-R10 the side panel is built like the editor: tabs, and the chats like
   expect(text("viewer/src/components/tabs.css")).toMatch(/:is\([^)]*\.pv-sidetabs__tab[^)]*\.pv-rtree__tab[^)]*\)\[aria-selected="true"\] \{[^}]*corner-shape: bevel/);
 });
 
+test("LOOK-R11 the Call tree's switch looks like the file's views", () => {
+  const text = (file: string) => sources.find((s) => s.file === file)!.text;
+  expect(text("viewer/src/components/views/CallTreeView.tsx").match(/<SegmentedControl\s[^>]*look="line"/g)).toHaveLength(1);
+  expect(text("viewer/src/components/views/CallTreeView.tsx").match(/<SegmentedControl\s/g)).toHaveLength(1);
+  // (its height, line and place are measured in the browser by e2e/callTree.ts)
+  expect(text("viewer/src/components/views/fileViewSwitch.css")).toMatch(/\.pv-calls__dir \{[^}]*align-self: stretch/);
+});
+
 /** The hue of an `oklch(L C H)` value; undefined for a grey or another way of writing. */
 function hueOf(value: string): number | undefined {
   const m = /oklch\(\s*[\d.]+%?\s+([\d.]+)\s+([\d.]+)/.exec(value);

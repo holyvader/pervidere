@@ -5,9 +5,10 @@ import { type CallRow, callTree } from "../../graph/callTree.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { runsFor } from "../../graph/served.ts";
 import { cloneBackend, openBackends, readBackend, readDirOf } from "../../lib/backends.ts";
+import { declaredLine } from "../../lib/callCode.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { CallName, CallSignature, CloseBrace, IndentGuides, signatureText, Tok } from "../views/callParts.tsx";
+import { CallName, CallSignature, CloseBrace, Declared, IndentGuides, signatureText, Tok, Url } from "../views/callParts.tsx";
 import { backendDbEntries, backendNodeEntries, candidateEntries, fieldEntries, openPlace, pickEndpoint, requestEntries } from "./backendMenus.tsx";
 import { type Answer, type At, type Hop, trailText, useAnswer } from "./useAnswer.ts";
 import "./backends.css";
@@ -26,7 +27,7 @@ function LineNo({ at, from, line }: { at: At; from?: string; line?: number }) {
   const n = from ? at.snapshot.nodes[from] : undefined;
   if (!n || !line) return <span className="pv-calls__ln" />;
   return (
-    <button type="button" className="pv-calls__ln" title={`${n.filePath}:${line} — open the code here${at.chain.length ? ", read-only" : ""}`} aria-label={`Open ${n.filePath} at line ${line}`} onClick={(e) => (e.stopPropagation(), openPlace(at, n.id, line))}>
+    <button type="button" className="pv-calls__ln" title={`Called at ${n.filePath}:${line} — open the code here${at.chain.length ? ", read-only" : ""}`} aria-label={`Open ${n.filePath} at line ${line}`} onClick={(e) => (e.stopPropagation(), openPlace(at, n.id, line))}>
       {line}
     </button>
   );
@@ -83,7 +84,9 @@ export function RequestRow({ at, call, path, owner, level, indent, number }: { a
         <span className="pv-calls__src">
           <IndentGuides depth={indent} />
           <Tok k="kw">{`${call.method} `}</Tok>
-          <Tok k="str">{`'${shown}'`}</Tok>
+          <Tok k="str">'</Tok>
+          <Url url={shown} />
+          <Tok k="str">'</Tok>
           <Tok k="punct">{a && open ? " {" : ";"}</Tok>
           {a && (
             <span className="pv-backend__repo" data-missing={a.dir ? undefined : ""}>
@@ -216,7 +219,7 @@ function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: An
         <span className="pv-calls__src">
           <IndentGuides depth={indent} />
           <Tok k="kw">{`${endpoint.method} `}</Tok>
-          <Tok k="str">{endpoint.url}</Tok>
+          <Url url={endpoint.url} />
           <Tok k="cmt">{`  // ${inside.chain.length > 1 ? trailText(inside) : hop.name}${hop.branch ? ` · ${hop.branch}` : ""} · ${(file ?? n).filePath.split("/").pop()}`}</Tok>
         </span>
       </div>
@@ -225,7 +228,7 @@ function Answered({ at, call, a, level, indent }: { at: At; call: ApiCall; a: An
       {!again && !n.route!.openapi && !runs.length && <Says indent={indent}>Its handler isn't {hop.name}'s own code.</Says>}
       {runs.map((x, i) => {
         const to = s.nodes[x.id];
-        const at0 = (x.member && to?.functions?.find((f) => f.name === x.member)?.loc.line) || to?.loc?.line;
+        const at0 = to && declaredLine(to, x.member);
         const row: CallRow = { kind: "el", id: x.id, via: "call", kids: callTree(s, inside.index, x.id, x.member).rows, ...(x.member ? { member: x.member } : {}), ...(at0 ? { site: { from: x.id, line: at0 } } : {}) };
         return to ? <BackendRow key={i} at={inside} row={row} level={level} indent={indent} depth={0} /> : null;
       })}
@@ -298,7 +301,7 @@ function BackendRow({ at, row, level, indent, depth }: { at: At; row: CallRow; l
   const kids = row.kids.filter((k) => k.kind === "el" || k.kind === "api" || k.kind === "db");
   const toggle = kids.length ? () => setOpen(!open) : undefined;
   const name = row.member ? `${displayName(n)}.${row.member}` : displayName(n);
-  const line = (row.member && n.functions?.find((f) => f.name === row.member)?.loc.line) || n.loc?.line;
+  const line = declaredLine(n, row.member);
   const go = () => openPlace(at, n.id, line);
   return (
     <>
@@ -318,10 +321,13 @@ function BackendRow({ at, row, level, indent, depth }: { at: At; row: CallRow; l
         <Fold open={toggle ? open : undefined} toggle={toggle} />
         <span className="pv-calls__src">
           <IndentGuides depth={indent} />
-          <CallName name={name} />
+          <CallName name={name} of={n} />
           <CallSignature owner={n} member={row.member} />
           <Tok k="punct">{toggle ? (open ? " {" : " {…}") : ";"}</Tok>
-          <Tok k="cmt">{`  // ${n.filePath.split("/").pop()}`}</Tok>
+          <Tok k="cmt">
+            {"  // "}
+            <Declared n={n} member={row.member} open={() => go()} />
+          </Tok>
         </span>
       </div>
       {toggle && open && (

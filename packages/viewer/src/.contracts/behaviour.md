@@ -155,3 +155,5 @@ IDE-78 what a Markdown file says between --- lines at its top is a table on its 
   tags: files
 IDE-79 in Split a Markdown file's page and source scroll together, led by the one you use; a jump to a line goes to its place on the page too
   tags: files
+IDE-80 in the call tree the number at the left is the line of the call, in the caller's file; the number after a file's name is the line there where what's called is written, and each opens its own
+  tags: files

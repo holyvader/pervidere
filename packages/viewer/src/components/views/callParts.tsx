@@ -1,6 +1,7 @@
 import type { GraphNode } from "@pervidere/schema";
 import type { ReactNode } from "react";
 import { signatureOf } from "../../graph/callTree.ts";
+import { type Bit, declaredLine, isClass, ownerKind, paramBits, type TokenKind, urlBits } from "../../lib/callCode.ts";
 import { displayName } from "../../lib/displayName.ts";
 
 /* The pieces a call tree's rows are written with: the project's (CallTreeView) and a backend's (components/backends). */
@@ -18,10 +19,8 @@ export function CallSignature({ owner, member }: { owner: GraphNode; member?: st
       {fn.params.map((p, i) => (
         <span key={p.name + i}>
           {i > 0 && <Tok k="punct">, </Tok>}
-          <Tok k="var">
-            {p.name}
-            {p.optional ? "?" : ""}
-          </Tok>
+          <Bits of={paramBits(p.name)} />
+          {p.optional && <Tok k="op">?</Tok>}
         </span>
       ))}
       <Tok k="punct">)</Tok>
@@ -30,17 +29,29 @@ export function CallSignature({ owner, member }: { owner: GraphNode; member?: st
 }
 
 /** A piece of code in the editor's colours for the language (`--pv-ed-*`, else the app's syntax tokens). */
-export function Tok({ k, children }: { k: "kw" | "fn" | "type" | "var" | "prop" | "str" | "punct" | "cmt"; children: ReactNode }) {
+export function Tok({ k, children }: { k: TokenKind; children: ReactNode }) {
   return <span className={`pv-calls__tok pv-calls__tok--${k}`}>{children}</span>;
 }
 
-/** `Foo.bar` as code: the class (or object) as a type, the call as a function. */
-export function CallName({ name }: { name: string }) {
+const Bits = ({ of }: { of: Bit[] }) => of.map((b, i) => <Tok key={i} k={b.k}>{b.t}</Tok>);
+
+/** A request's address, `'/users/{id}'`, its parts filled in when it runs in a colour of their own. */
+export const Url = ({ url }: { url: string }) => <Bits of={urlBits(url)} />;
+
+/** `Foo.bar` as code: the class as a type (an object as a module's value), the call as a function; a class made, `new Foo`; a component as a tag's name. */
+export function CallName({ name, of }: { name: string; of?: GraphNode }) {
   const dot = name.lastIndexOf(".");
-  if (dot <= 0) return <Tok k="fn">{name}</Tok>;
+  if (dot <= 0 && of && isClass(of))
+    return (
+      <>
+        <Tok k="kw">new </Tok>
+        <Tok k="type">{name}</Tok>
+      </>
+    );
+  if (dot <= 0) return <Tok k={of?.kind === "component" ? "type" : "fn"}>{name}</Tok>;
   return (
     <>
-      <Tok k="type">{name.slice(0, dot)}</Tok>
+      <Tok k={ownerKind(name.slice(0, dot))}>{name.slice(0, dot)}</Tok>
       <Tok k="punct">.</Tok>
       <Tok k="fn">{name.slice(dot + 1)}</Tok>
     </>
@@ -60,6 +71,30 @@ export function KeyText({ k }: { k: string[] }) {
       ))}
       <Tok k="punct">]</Tok>
     </>
+  );
+}
+
+/**
+ * Where what's called is written, `index.ts:31`, in the comment after the call: the gutter's number is the
+ * call's own line, in the caller's file. `open`: a press opens the code there.
+ */
+export function Declared({ n, member, open }: { n: GraphNode; member?: string; open: (line: number) => void }) {
+  const line = declaredLine(n, member);
+  const file = n.filePath.split("/").pop();
+  if (!line) return file;
+  return (
+    <button
+      type="button"
+      className="pv-calls__place"
+      title={`Written at ${n.filePath}:${line} — open the code here`}
+      onClick={(e) => {
+        e.stopPropagation();
+        open(line);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      {file}:{line}
+    </button>
   );
 }
 

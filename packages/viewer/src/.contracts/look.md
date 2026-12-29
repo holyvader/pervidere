@@ -14,3 +14,5 @@ LOOK-R7 a plain button and a text field take their colours from the theme, never
 LOOK-R8 a view kept under another is see-through as well as hidden, so no part of it shows over the one on top
 LOOK-R9 the columns left of the code (line numbers, tests, coverage, folds) keep their width while a file scrolls
 LOOK-R10 the side panel is built like the editor: Details and the assistant are tabs like the files, its chats under them look like Code and Render tree, flat names with a line under the current one
+LOOK-R11 a switch in the rows over an editor's file looks like the file's Code, Render tree and Call tree: flat names with a line under the current one, at the row's right end; so do the Call tree's Callees and Callers
+LOOK-R12 the call tree's line numbers take one width for the whole tree, its longest number's, whatever is folded, so the arrows and the lines of the levels stay in one column

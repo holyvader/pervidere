@@ -211,28 +211,47 @@ describe("the selection as context", () => {
     expect(text).toContain("The user has README.md open in the editor");
     expect(text).not.toContain("pointed at");
   });
-  test("left out until something else is pointed at; a queued message keeps what it was written with", async () => {
+  test("IDE-69 what's pointed at is sent only while included: off at first, kept on or off, whatever it is then; a queued message keeps what it was written with", async () => {
     const { useAgent } = await import("../src/lib/agent.ts");
     const { useExplorer } = await import("../src/store.ts");
     const { useCodeEditor } = await import("../src/lib/codeEditor.ts");
+    const { readSetting } = await import("../src/lib/settings.ts");
+    const storage = globalThis.localStorage;
+    const kept = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
     const before = useExplorer.getState().snapshot;
     useExplorer.setState({ snapshot: s, selection: ["src/Card.tsx"] });
     const take = () => useAgent.getState().takeRefs().map((r) => r.label);
-    expect(take()).toEqual(["Card"]);
-    useAgent.getState().leavePointed();
+    expect(useAgent.getState().includePointed).toBe(false);
     expect(take()).toEqual([]);
-    expect(take()).toEqual([]); // sending doesn't bring it back
+    // what you attach yourself always goes
+    useAgent.setState({ refs: refsOf(s, ["src/App.tsx"]) });
+    expect(take()).toEqual(["App.tsx"]);
+    useAgent.getState().setIncludePointed(true);
+    expect(readSetting("pervidere.includePointed", false)).toBe(true);
+    expect(take()).toEqual(["Card"]);
+    expect(take()).toEqual(["Card"]); // the next messages too
+    // nothing is said about which file: another one, in another assistant's chat
+    useExplorer.setState({ selection: ["src/App.tsx"] });
+    useAgent.setState({ engine: "codex" });
+    expect(take()).toEqual(["App.tsx"]);
+    useAgent.setState({ engine: undefined });
+    useAgent.getState().setIncludePointed(false);
+    expect(readSetting("pervidere.includePointed", false)).toBe(false);
+    expect(take()).toEqual([]);
+    useAgent.getState().setIncludePointed(true);
     useAgent.setState({ refs: refsOf(s, ["src/App.tsx"]) });
     expect(take()).toEqual(["App.tsx"]);
     expect(useAgent.getState().refs).toEqual([]);
     useExplorer.setState({ selection: [] });
-    expect(useAgent.getState().pointedOff).toBeUndefined();
     useCodeEditor.setState({ active: "README.md", picked: { "README.md": [1, 2] } });
     useExplorer.setState({ area: "editor", viewMode: "code" });
     expect(take()).toEqual(["README.md:1-2"]);
     useExplorer.setState({ area: "diagram" });
     expect(take()).toEqual(["README.md"]);
     useCodeEditor.setState({ active: undefined, picked: {} });
+    useAgent.getState().setIncludePointed(false);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
     useExplorer.setState({ snapshot: before, area: "editor" });
   });
 });

@@ -9,6 +9,7 @@ import { readLibrary, useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { useThreads } from "./threads.ts";
 import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
+import { planOf } from "./flowRunView.ts";
 import { useScripts } from "./scripts.ts";
 import { loadContracts } from "./contracts.ts";
 import { ACTIONS } from "./flowActionWords.ts";
@@ -118,6 +119,17 @@ export function saveScenario(root: string, s: Scenario) {
 
 // ── The runner ───────────────────────────────────────────────────────────────────────────────────
 
+/** `own`: it runs outside the chat (lib/flowRuns.ts keeps that one's run). */
+export interface StartedFlow {
+  root: string;
+  thread: string;
+  name: string;
+  plan: string[];
+  at: number;
+  /** The conversation's length when it began. */
+  from: number;
+  own: boolean;
+}
 interface LoopStore {
   /** Armed for the next Send (the chip); one-shot. */
   armed?: LoopConfig;
@@ -129,6 +141,8 @@ interface LoopStore {
   checkpoint?: string;
   /** A loop runs. */
   running: boolean;
+  /** The last one that began: what it's called, its steps, and where its conversation was then (the top bar's pill, lib/flowPill.ts). */
+  flow?: StartedFlow;
   /** It waits for something to happen: no work goes on. */
   idle?: boolean;
   stopRequested: boolean;
@@ -237,7 +251,8 @@ export async function runLoop(config: LoopConfig, prompt: string, workerAgent?: 
   const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine, target: key });
   bound = key;
   const max = Math.min(MAX_ITERATIONS, Math.max(1, Math.round(config.max)));
-  useLoop.setState({ running: true, stopRequested: false, armed: undefined });
+  const flow: StartedFlow = { ...key, name: config.until.kind === "script" ? `Repeat until ${config.until.script} passes` : `Repeat until ${config.until.agent} approves`, plan: [], at: Date.now(), from: a().items.length, own: false };
+  useLoop.setState({ running: true, stopRequested: false, armed: undefined, flow });
   useAgent.setState({ loopAt: key });
   let state: LoopState = { iteration: 1, max };
   const show = (phase: LoopPhase, detail?: string) => {
@@ -431,7 +446,8 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   const engine = engineFor(key);
   if (!engine || refuseSecond(key) || a().running) return;
   // running from here (N4): a second Send, or a Stop, during the loads below finds the loop started
-  useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined });
+  const flow: StartedFlow = { ...key, name: shownName(graph), plan: planOf(graph), at: Date.now(), from: a().items.length, own: !!by };
+  useLoop.setState({ running: true, stopRequested: false, armed: undefined, armedGraph: undefined, checkpoint: undefined, flow });
   useAgent.setState({ loopAt: key });
   // A14: the Library and the scripts as they are now
   let lib: AgentLibrary | undefined;

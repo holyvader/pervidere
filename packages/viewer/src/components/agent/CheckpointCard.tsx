@@ -5,14 +5,14 @@ import type { AgentItem } from "../../lib/agent.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
 
 /** A loop's checkpoint in the conversation: the step's question, a comment, Request changes / Approve; folded once answered. */
-export function CheckpointCard({ item, readOnly }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean }) {
+export function CheckpointCard({ item, readOnly, still }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean; /** It never takes the focus (the top bar's card). */ still?: boolean }) {
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const waiting = item.state === "waiting" && !readOnly;
   // it takes the focus only from the composer (the calm budget: nothing else moves focus during a run)
   useEffect(() => {
-    if (waiting && document.activeElement?.hasAttribute("data-ai-box")) box.current?.focus();
-  }, [waiting]);
+    if (waiting && !still && document.activeElement?.hasAttribute("data-ai-box")) box.current?.focus();
+  }, [waiting, still]);
   if (!waiting)
     return (
       <Box role="article" aria-label={`Checkpoint ${item.step}`} fontSize={textPx(12)}>

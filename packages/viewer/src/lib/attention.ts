@@ -90,10 +90,10 @@ function tell(root: string, thread: string, engine: Conversation["engine"], what
   }
 }
 
-/** Something ended while the app isn't in front (a flow's run that failed): the same notification, with its own words. */
-export function tellApart(root: string, title: string, text: string, show: () => void): void {
+/** Something began or ended while the app isn't in front (a flow's run that started by itself, or failed): the same notification, with its own words. `calm`: news only, so the Dock icon doesn't bounce. */
+export function tellApart(root: string, title: string, text: string, show: () => void, calm = false): void {
   if (!inBackground() || !useAttention.getState().on) return;
-  useAttention.setState((s) => ({ calls: s.calls + 1 }));
+  if (!calm) useAttention.setState((s) => ({ calls: s.calls + 1 }));
   if (permissionNow() !== "granted") return;
   try {
     const note = new Notification(title, { body: `${labelOf(root)}\n${sentence(text)}` });
@@ -113,7 +113,7 @@ export function tellApart(root: string, title: string, text: string, show: () =>
 /** Shows a flow's run in the Flows view (lib/flowRuns.ts puts itself here: it tells through this file). */
 export const runView: { show?: (run: string) => void } = {};
 /** Brings a thread's conversation on screen, opening its project if another one is. */
-async function showThread(root: string, thread: string) {
+export async function showThread(root: string, thread: string) {
   const here = () => {
     const k = screenKey();
     return k?.root === root && k.thread === thread;

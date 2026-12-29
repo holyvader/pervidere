@@ -91,6 +91,8 @@
 .pv-req:hover { text-decoration: underline; }
 .pv-req:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-req__word { font-weight: 400; color: var(--chakra-colors-fg-muted); }
-.pv-req--chip { box-sizing: border-box; height: 22px; padding: 0 9px; flex-shrink: 0; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 11px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
+/* the ticket's badge beside it is a button (GitControls.tsx): the same look */
+.pv-req--chip { background: none; font-family: inherit; box-sizing: border-box; height: 22px; padding: 0 9px; flex-shrink: 0; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 11px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
 .pv-req--chip > svg { color: var(--chakra-colors-accent-fg); }
+.pv-req--chip[data-off] { color: var(--chakra-colors-fg-subtle); }
 .pv-req--chip:hover { background: var(--chakra-colors-bg-muted); text-decoration: none; }

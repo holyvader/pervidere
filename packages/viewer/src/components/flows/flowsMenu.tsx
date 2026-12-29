@@ -4,8 +4,10 @@ import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { scopeFolder } from "../../lib/agentLibrary.ts";
 import { armLoop, stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
-import { finishRun, type FlowRun, flowId, runName, runNow, askPlace, showFlows, talkAbout } from "../../lib/flowRuns.ts";
+import { finishRun, type FlowRun, flowId, runName, runNow, askPlace, columnRuns, runOf, runsOf, showRun, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
 import { startEvent, turnFlowOff, useFlowTriggers } from "../../lib/flowTriggers.ts";
+import { goToFlow, type PillFlow, putAway } from "../../lib/flowPill.ts";
+import { useExplorer } from "../../store.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
 import { shownName } from "../../lib/shownName.ts";
 import { openWorkspace } from "../../lib/threads.ts";
@@ -43,7 +45,7 @@ export const runEntries = (root: string, r: FlowRun, graph: LoopGraph | undefine
   const waiting = r.changes === "waiting" && r.state !== "running";
   return groups(
     [
-      { type: "item", value: "show", label: "Show the run", icon: <IconFlows size={I} />, onSelect: () => showFlows(r.id) },
+      { type: "item", value: "show", label: "Show the run", icon: <IconFlows size={I} />, onSelect: () => void showRun(root, r.id) },
       ...(graph ? [{ type: "item" as const, value: "open", label: "Open its flow", icon: <IconOpen size={I} />, onSelect: () => editFlow(root, graph, r.scope) }] : []),
       ...(r.state === "running" ? [{ type: "item" as const, value: "stop", label: "Stop", icon: <IconStop size={I} />, onSelect: () => void stopLoop() }] : graph ? [{ type: "item" as const, value: "again", label: "Run now", icon: <IconPlay size={I} />, onSelect: () => void runNow(root, graph, r.scope, graph) }] : []),
     ],
@@ -55,6 +57,32 @@ export const runEntries = (root: string, r: FlowRun, graph: LoopGraph | undefine
     ],
     [{ type: "item", value: "copy", label: "Copy how it went", icon: <IconCopy size={I} />, onSelect: () => copyText([runName(r), r.why, r.state, r.detail].filter(Boolean).join("\n"), "how it went") }],
     r.state !== "running" && [{ type: "item", value: "ask", label: "Ask Claude about it", icon: <IconAgent size={I} />, onSelect: () => talkAbout(root, r) }],
+  );
+};
+/** The top bar's flow: a run's menu, or the chat's flow. In another project only what doesn't need it open. */
+export function pillEntries(f: PillFlow, graph: LoopGraph | undefined): MenuEntry[] {
+  const r = runOf(f.root, f.id);
+  const away: MenuEntry[] = f.state === "running" ? [] : [{ type: "item", value: "away", label: "Put it away", onSelect: () => putAway(f) }];
+  if (f.run && r && useExplorer.getState().snapshot?.rootDir === f.root) return groups(runEntries(f.root, r, graph), r.changes === "waiting" ? undefined : away);
+  return groups(
+    [
+      { type: "item", value: "show", label: f.run ? "Show the run" : "Show the chat", icon: <IconFlows size={I} />, onSelect: () => goToFlow(f) },
+      ...(f.state === "running" ? [{ type: "item" as const, value: "stop", label: "Stop", icon: <IconStop size={I} />, onSelect: () => void stopLoop() }] : []),
+    ],
+    [{ type: "item", value: "copy", label: "Copy how it went", icon: <IconCopy size={I} />, onSelect: () => copyText([f.name, f.why, f.state, f.detail].filter(Boolean).join("\n"), "how it went") }],
+    away,
+  );
+}
+/** The Runs column, off a run: the flow whose runs it lists (none: every flow's). */
+export const columnEntries = (root: string, graph: LoopGraph | undefined, scope: LibraryScope = "project"): MenuEntry[] => {
+  const runs = columnRuns(runsOf(root), graph && flowId(root, scope, graph.name), root);
+  return groups(
+    graph && [
+      { type: "item", value: "run", label: "Run now", icon: <IconPlay size={I} />, onSelect: () => void runNow(root, graph, scope, graph) },
+      { type: "item", value: "open", label: "Open in the flow editor", icon: <IconOpen size={I} />, onSelect: () => editFlow(root, graph, scope) },
+      { type: "item", value: "all", label: "Show the runs of all flows", onSelect: () => useFlowRuns.setState({ of: undefined }) },
+    ],
+    !!runs.length && [{ type: "item", value: "copy", label: "Copy how they went", icon: <IconCopy size={I} />, onSelect: () => copyText(runs.map((r) => [runName(r), r.why, r.state, r.detail].filter(Boolean).join(" · ")).join("\n"), "how they went") }],
   );
 };
 /** Where its changes are looked at: its own copy as a project of its own, or the project's changes. */

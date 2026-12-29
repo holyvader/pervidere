@@ -1,6 +1,6 @@
 import type { ApiCall, ApiField, OpenApiInfo } from "@pervidere/schema";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
-import { type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
+import { addressUnknown, type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
 import { type CallRow, callTree } from "../../graph/callTree.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { runsFor } from "../../graph/served.ts";
@@ -143,7 +143,7 @@ export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { 
     return {
       text: (
         <>
-          {name} isn't on this computer. {act("Clone it…", () => cloneBackend(a.backend))} {act("Choose its folder…", () => openBackends(at.root, { edit: name }))}
+          {name} isn't on this computer. {a.backend.git && act("Clone it…", () => cloneBackend(at.root, a.backend))} {act("Choose its folder…", () => openBackends(at.root, { edit: name, choose: true }))}
         </>
       ),
     };
@@ -158,6 +158,8 @@ export function answerSays(at: At, call: Pick<ApiCall, "method">, a: Answer): { 
     };
   if (!a.match) return { text: `Reading ${name}…` };
   const where = `${name}${a.repo?.branch ? ` on ${a.repo.branch}` : ""}`;
+  if (a.match.kind === "none" && addressUnknown(a.address))
+    return { text: `The code only passes this address on (${a.address}), so it can't be told which endpoint of ${where} answers.` };
   if (a.match.kind === "none")
     return {
       text: (

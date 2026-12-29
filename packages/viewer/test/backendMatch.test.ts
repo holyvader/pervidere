@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ApiCall, Backend, Snapshot } from "@pervidere/schema";
-import { addressOf, backendFor, endpointKey, matchEndpoint, requestKey, restAfter, startsOf } from "../src/graph/backendMatch.ts";
+import { addressOf, addressUnknown, backendFor, endpointKey, matchEndpoint, requestKey, restAfter, startOf, startsOf } from "../src/graph/backendMatch.ts";
 
 const server = (...list: string[]) =>
   ({
@@ -33,6 +33,20 @@ describe("which backend and endpoint answer a request", () => {
     const c = call("GET", "{API_URL}/users/1");
     expect(backendFor([shop, users], c, addressOf(c))?.backend.name).toBe("users");
     expect(found(s, call("GET", "https://other.pl/articles"))).toBe("no backend");
+  });
+  test("BACK-1 one that says no start gets what no other takes, but no other server's", () => {
+    const rest: Backend = { name: "rest", answers: ["*"] };
+    const to = (address: string, list = [rest, users]) => backendFor(list, { via: "fetch" }, address);
+    expect(to("{API_URL}/users/1")?.backend.name).toBe("users");
+    expect(to("{API_URL}/articles/x")).toMatchObject({ backend: { name: "rest" }, start: "{API_URL}", rest: "/articles/x" });
+    expect(to("/")?.backend.name).toBe("rest");
+    expect(to("https://api.stripe.com/v1")).toBeUndefined();
+    expect(found(s, call("GET", "{API_URL}/articles/feed"), rest)).toBe("GET /articles/feed");
+    expect(found(s, call("GET", "/api/articles"), rest)).toBe("GET /articles");
+    expect(found(s, call("GET", "/articles"), rest)).toBe("GET /articles");
+    expect(found(s, call("GET", "{input}"), rest)).toBe("none");
+    expect([startOf("{input}"), startOf("{API_URL}/x"), startOf("https://a.pl/x")]).toEqual([undefined, "{API_URL}", "https://a.pl"]);
+    expect([addressUnknown("{input}"), addressUnknown("{API_URL}"), addressUnknown("{url}/x")]).toEqual([true, false, false]);
   });
   test("a client's base goes before the path", () => {
     expect(addressOf(call("GET", "/articles?limit=1", { base: "{API_URL}" }))).toBe("{API_URL}/articles");

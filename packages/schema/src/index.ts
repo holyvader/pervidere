@@ -2411,15 +2411,18 @@ export interface AppUpdateState {
  */
 export interface Backend {
   name: string;
-  /** The repository's address (no password or token in it). */
-  git: string;
+  /** The repository's address (no password or token in it). Without one, everyone chooses its folder. */
+  git?: string;
   /** The branch it's usually on; the copy on disk is what's read, whatever its branch. */
   branch?: string;
   /** The server's folder in its repository. */
   folder?: string;
   /** Its OpenAPI file, for a server in another language; found by its usual name when it isn't said. */
   openapi?: string;
-  /** What the addresses of the requests it answers start with: `{API_URL}`, `https://api.shop.pl`, `/api`. */
+  /**
+   * What the addresses of the requests it answers start with: `{API_URL}`, `https://api.shop.pl`, `/api`;
+   * `*`: every address no other backend takes, but one with another server's name written in it.
+   */
   answers: string[];
   /** The endpoint picked for a request that several could answer: `GET {API_URL}/x` → `GET /v1/x`. */
   picks?: Record<string, string>;
@@ -2432,9 +2435,30 @@ export interface BackendList {
   error?: string;
   /** Copies on this computer the app knows already (projects opened in it), by the backend's name. */
   known: Record<string, string>;
+  /** Backends of the other projects opened in the app that this one doesn't have. */
+  elsewhere?: BackendElsewhere[];
+}
+export interface BackendElsewhere {
+  /** The other project: its name and folder. */
+  project: string;
+  root: string;
+  backend: Backend;
+  /** Its copy on this computer, when the app knows one. */
+  dir?: string;
 }
 
-/** GET /api/backends/check?dir=&git=&folder= : whether a folder is that repository. */
+/** GET /api/backends/folder?dir= : what a picked folder says about itself, to fill in the form. */
+export interface BackendFolderInfo {
+  /** The repository's own folder, or the picked one when it's in none. */
+  dir: string;
+  /** The picked folder in the repository, when it isn't its top. */
+  folder?: string;
+  /** Its repository's address, without a sign-in; none: not in git, or no origin others could reach. */
+  git?: string;
+  branch?: string;
+}
+
+/** GET /api/backends/check?dir=&git=&folder= : whether a folder is that repository; without `git`, that it's there. */
 export interface BackendFolder {
   ok: boolean;
   error?: string;

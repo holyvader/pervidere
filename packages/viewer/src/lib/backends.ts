@@ -1,8 +1,8 @@
-import type { Backend, BackendCaller, BackendFolder, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
+import type { Backend, BackendCaller, BackendFolder, BackendFolderInfo, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
 import { create } from "zustand";
 import { buildIndex, type GraphIndex } from "../graph/relations.ts";
 import { normalizeSnapshot } from "./api.ts";
-import { openCloneDialog } from "./cloneRepo.ts";
+import { folderNameOf, openCloneDialog } from "./cloneRepo.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 
 /*
@@ -11,7 +11,7 @@ import { readSetting, writeSetting } from "./settings.ts";
  * read of them. A repository is read when a request into it is first opened, not with the project.
  */
 
-/** Where copies are, by repository: `{ "github.com/acme/shop-api": "/Users/me/shop-api" }`. */
+/** Where copies are, by repository: `{ "github.com/acme/shop-api": "/Users/me/shop-api" }`; one without a repository by its project and name. */
 export const FOLDERS_KEY = "pervidere.backendFolders";
 
 /** As scanner/src/backends.ts `repoIdOf`: one repository, however it's reached. */
@@ -51,7 +51,7 @@ interface BackendsState {
   /** Who names a repository among the projects opened in the app, by its folder. */
   callers: Record<string, BackendCaller[] | undefined>;
   /** The Backends dialog: of which repository, and what it opens on. */
-  dialog?: { root: string; edit?: string; add?: { answers?: string } };
+  dialog?: { root: string; edit?: string; choose?: boolean; add?: { answers?: string } };
   code?: BackendCode;
 }
 
@@ -84,25 +84,36 @@ export async function loadCallers(root: string): Promise<void> {
   useBackends.setState((s) => ({ callers: { ...s.callers, [root]: callers } }));
 }
 /** A project that calls, as something to read (readBackend). */
-export const asBackend = (c: BackendCaller): Backend => ({ name: c.name, git: "", answers: [] });
+export const asBackend = (c: BackendCaller): Backend => ({ name: c.name, answers: [] });
 
+const folderKey = (root: string, b: Pick<Backend, "git" | "name">) => (b.git ? repoIdOf(b.git) : `${root}#${b.name}`);
+/** The folder picked for it on this computer, if any. */
+export const pickedFolder = (root: string, b: Backend, s: Pick<BackendsState, "folders"> = useBackends.getState()): string | undefined => s.folders[folderKey(root, b)];
 /** Where a backend's copy is: the folder picked for it, else a project the app has opened. */
 export function folderOf(root: string, b: Backend, s: Pick<BackendsState, "folders" | "lists"> = useBackends.getState()): string | undefined {
-  return s.folders[repoIdOf(b.git)] ?? s.lists[root]?.known[b.name];
+  return pickedFolder(root, b, s) ?? s.lists[root]?.known[b.name];
 }
 const joined = (dir: string, folder?: string) => (folder ? `${dir.replace(/[/\\]+$/, "")}/${folder.replace(/^[/\\.]+|[/\\]+$/g, "")}` : dir);
 /** The folder read: the server's own in its repository. */
 export const readDirOf = (dir: string, b: Backend) => joined(dir, b.folder);
 
-export function setFolder(b: Backend, dir: string | undefined) {
+export function setFolder(root: string, b: Backend, dir: string | undefined) {
   const folders = { ...useBackends.getState().folders };
-  if (dir) folders[repoIdOf(b.git)] = dir;
-  else delete folders[repoIdOf(b.git)];
+  if (dir) folders[folderKey(root, b)] = dir;
+  else delete folders[folderKey(root, b)];
   writeSetting(FOLDERS_KEY, folders);
   useBackends.setState({ folders });
 }
 
-export const checkFolder = (b: Pick<Backend, "git" | "folder">, dir: string) => ask<BackendFolder>(`/check?${new URLSearchParams({ dir, git: b.git, ...(b.folder ? { folder: b.folder } : {}) })}`);
+export const checkFolder = (b: Pick<Backend, "git" | "folder">, dir: string) => ask<BackendFolder>(`/check?${new URLSearchParams({ dir, ...(b.git ? { git: b.git } : {}), ...(b.folder ? { folder: b.folder } : {}) })}`);
+
+/** What a picked folder says about itself: its repository, and its place in it. */
+export const folderInfo = (dir: string) => ask<BackendFolderInfo>(`/folder?${new URLSearchParams({ dir })}`);
+
+/** What the form takes from a picked folder: all that a backend needs. */
+export const filledFrom = (i: BackendFolderInfo) => ({ dir: i.dir, git: i.git ?? "", folder: i.folder ?? "", name: folderNameOf(i.folder || i.git || i.dir) });
+/** Whether there are backends to pick from, this project's or another's: they're shown before the form for a new one. */
+export const someToPick = (list: BackendList | undefined) => !!list && (!!list.backends.length || !!list.elsewhere?.length);
 
 /** Saves the repository's list; what went wrong, if anything. */
 export async function saveBackends(root: string, change: (list: Backend[]) => Backend[]): Promise<string | undefined> {
@@ -141,7 +152,7 @@ export async function readBackend(dir: string, b: Backend, force = false): Promi
 /** Another project is opened: what was read for the last one goes. */
 export const forgetBackends = () => useBackends.setState({ lists: {}, repos: {}, callers: {}, dialog: undefined, code: undefined });
 
-export const openBackends = (root: string, on: { edit?: string; add?: { answers?: string } } = {}) => {
+export const openBackends = (root: string, on: { edit?: string; choose?: boolean; add?: { answers?: string } } = {}) => {
   void loadBackends(root);
   useBackends.setState({ dialog: { root, ...on } });
 };
@@ -149,9 +160,9 @@ export const closeBackends = () => useBackends.setState({ dialog: undefined });
 export const openBackendCode = (code: BackendCode) => useBackends.setState({ code });
 
 /** Clones a backend with the Clone dialog; its copy is then used here, not opened as a project. */
-export function cloneBackend(b: Backend, then?: () => void) {
+export function cloneBackend(root: string, b: Backend, then?: () => void) {
   openCloneDialog(b.git, (dir) => {
-    setFolder(b, dir);
+    setFolder(root, b, dir);
     void readBackend(dir, b, true);
     then?.();
   });

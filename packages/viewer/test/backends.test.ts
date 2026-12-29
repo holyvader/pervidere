@@ -3,10 +3,10 @@ import type { MenuEntry } from "@pervidere/design-system";
 import type { ApiCall, Backend, GraphNode, Snapshot } from "@pervidere/schema";
 import { addressOf, backendFor } from "../src/graph/backendMatch.ts";
 import { buildIndex } from "../src/graph/relations.ts";
-import { backendEntries, backendNodeEntries, openPlace, requestEntries } from "../src/components/backends/backendMenus.tsx";
+import { backendEntries, backendNodeEntries, elsewhereEntries, openPlace, requestEntries } from "../src/components/backends/backendMenus.tsx";
 import { wentThrough } from "../src/components/backends/RequestRow.tsx";
 import { type Answer, type At, trailText } from "../src/components/backends/useAnswer.ts";
-import { folderOf, loadBackends, readBackend, setFolder, useBackends } from "../src/lib/backends.ts";
+import { filledFrom, folderOf, loadBackends, readBackend, setFolder, someToPick, useBackends } from "../src/lib/backends.ts";
 
 const shop: Backend = { name: "shop-api", git: "git@github.com:acme/shop-api.git", answers: ["{API_URL}"], folder: "apps/api" };
 const handler = { id: "src/a.ts#one", kind: "function", name: "one", filePath: "src/a.ts", loc: { line: 3 } } as unknown as GraphNode;
@@ -41,9 +41,9 @@ describe("backends in the app", () => {
   });
   test("the folder picked on this computer comes before one the app found", () => {
     useBackends.setState({ lists: { "/web": { backends: [shop], known: { "shop-api": "/api" } } } });
-    setFolder(shop, "/mine");
+    setFolder("/web", shop, "/mine");
     expect(folderOf("/web", { ...shop, git: "https://github.com/acme/shop-api" })).toBe("/mine");
-    setFolder(shop, undefined);
+    setFolder("/web", shop, undefined);
     expect(folderOf("/web", shop)).toBe("/api");
   });
   test("BACK-4 a backend's code opens read-only, with its name and branch", () => {
@@ -72,6 +72,28 @@ describe("backends in the app", () => {
     const next = { ...hop, name: "billing-api", dir: "/billing" };
     expect(wentThrough(at([hop, next]), hop)).toBe(true);
     expect(wentThrough(at([hop, next]), { ...hop, endpoint: "other" })).toBe(false);
+  });
+  test("a backend without a repository: its folder is kept by project and name, and nothing offers to clone it", () => {
+    const local: Backend = { name: "local-api", answers: ["*"] };
+    setFolder("/web", local, "/mine/api");
+    expect(folderOf("/web", local)).toBe("/mine/api");
+    expect(folderOf("/other", local)).toBeUndefined();
+    const act = { edit: () => {}, remove: () => {}, choose: () => {}, clone: () => {} };
+    expect(labels(backendEntries(local, undefined, undefined, { ...act, use: () => {} }))).toEqual(["This one answers the request", "Change…", "Choose its folder…", "Copy", "Ask Claude about this backend", "Remove from this project…"]);
+    expect(labels(requestEntries(at(), call, { ...answer, backend: local }, call.path, handler.id))).not.toContain("Clone local-api…");
+  });
+  test("BACK-9 the backends already added, here or in another project, come before the form for a new one", () => {
+    expect(someToPick({ backends: [], known: {} })).toBe(false);
+    expect(someToPick({ backends: [shop], known: {} })).toBe(true);
+    expect(someToPick({ backends: [], known: {}, elsewhere: [{ project: "shop-admin", root: "/admin", backend: shop }] })).toBe(true);
+  });
+  test("BACK-10 a folder gives all a backend needs, in git or not", () => {
+    expect(filledFrom({ dir: "/me/shop-api", git: "git@github.com:acme/shop-api.git", branch: "main" })).toEqual({ dir: "/me/shop-api", git: "git@github.com:acme/shop-api.git", folder: "", name: "shop-api" });
+    expect(filledFrom({ dir: "/me/mono", folder: "apps/orders", git: "git@github.com:acme/mono.git" })).toMatchObject({ folder: "apps/orders", name: "orders" });
+    expect(filledFrom({ dir: "/me/local-api" })).toEqual({ dir: "/me/local-api", git: "", folder: "", name: "local-api" });
+  });
+  test("another project's backend: its menu", () => {
+    expect(labels(elsewhereEntries({ project: "shop-admin", root: "/admin", backend: shop }, "/api", () => {}))).toEqual(["Open as a project", "Add it to this project", "Copy", "Ask Claude about this backend"]);
   });
   test("a backend's row in the dialog: removing comes last", () => {
     const act = { edit: () => {}, remove: () => {}, choose: () => {}, clone: () => {} };

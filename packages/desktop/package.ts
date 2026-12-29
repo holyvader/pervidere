@@ -7,9 +7,10 @@
  */
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { archiveName } from "../scanner/src/appUpdate.ts";
+import { archiveName, UPDATE_FILE, updateFile } from "../scanner/src/appUpdate.ts";
 
 const here = import.meta.dir;
 const binaries = join(here, "binaries");
@@ -81,6 +82,9 @@ if (identity) {
 // frameworks' links and the signatures
 const zip = join(out, archiveName(version, arch));
 execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip], { stdio: "inherit" });
+// published beside it: how an installed app learns of this version
+const archive = readFileSync(zip);
+writeFileSync(join(out, UPDATE_FILE), updateFile(version, { name: archiveName(version, arch), size: archive.length, sha256: createHash("sha256").update(archive).digest("hex") }));
 
 // the .dmg (appdmg): its window's artwork (dmg/background.html, rendered by
 // dmg/render.ts; the @2x image next to it makes it sharp on Retina), Finder's icons placed at the

@@ -8,8 +8,9 @@ import type { AppRelease, AppUpdateState } from "@pervidere/schema";
 /*
  * The desktop app updating itself (Settings › Updates). Electron's own updater needs an app signed
  * with a paid Apple certificate. The custom installer pins the running app’s publisher:
- *   check     GitHub's public release list: the newest `desktop-v<version>` with an archive for this CPU
- *   download  the .zip, its size and SHA-256 checked against what GitHub lists for it
+ *   check     latest.json, a file of the newest GitHub release (package.ts writes it): its version and archives.
+ *             A plain download, not GitHub's API, which allows 60 signed-out requests an hour per address
+ *   download  the .zip, its size and SHA-256 checked against latest.json
  *   verify    unpacked: the bundle id, the version and the signature's integrity
  *   install   handed to the shell (`onInstall`), which quits, swaps the bundles and opens the new one
  *             (packages/desktop/update.cjs); a swap that failed is read back from last.json next launch
@@ -17,7 +18,6 @@ import type { AppRelease, AppUpdateState } from "@pervidere/schema";
  */
 
 export const REPO = "holyvader/pervidere";
-const TAG = /^desktop-v(\d+\.\d+\.\d+)$/;
 const APP = "Pervidere.app";
 const BUNDLE_ID = "dev.pervidere.app";
 const MAX_SIZE = 1_500_000_000;
@@ -33,24 +33,28 @@ export function newer(a: string, b: string): boolean {
 /** The archive package.ts makes for a version and CPU. */
 export const archiveName = (version: string, arch: string) => `Pervidere_${version}_${arch}.zip`;
 
+/** The release's file that says what it holds. */
+export const UPDATE_FILE = "latest.json";
+
 export interface UpdateFeed {
-  releases: string;
+  /** The newest release's update file. */
+  latest: string;
   changelog: (tag: string) => string;
-  /** What a download's address must start with. */
+  /** Where the archives are, under `<tag>/<name>`. */
   assets: string;
 }
 
 const GITHUB: UpdateFeed = {
-  releases: `https://api.github.com/repos/${REPO}/releases?per_page=30`,
+  latest: `https://github.com/${REPO}/releases/latest/download/${UPDATE_FILE}`,
   changelog: (tag) => `https://raw.githubusercontent.com/${REPO}/${tag}/CHANGELOG.md`,
   assets: `https://github.com/${REPO}/releases/download/`,
 };
 
-/** Tests' own release list (PERVIDERE_UPDATE_FEED): loopback http only, anything else is GitHub. */
+/** Tests' own releases (PERVIDERE_UPDATE_FEED): loopback http only, anything else is GitHub. */
 export function feedFrom(value: string | undefined): UpdateFeed {
   try {
     const u = new URL(value ?? "");
-    if (u.protocol === "http:" && u.hostname === "127.0.0.1" && u.port && !u.username && !u.password) return { releases: `${u.origin}/releases`, changelog: (tag) => `${u.origin}/changelog/${tag}`, assets: `${u.origin}/download/` };
+    if (u.protocol === "http:" && u.hostname === "127.0.0.1" && u.port && !u.username && !u.password) return { latest: `${u.origin}/${UPDATE_FILE}`, changelog: (tag) => `${u.origin}/changelog/${tag}`, assets: `${u.origin}/download/` };
   } catch {
     /* not set */
   }
@@ -66,20 +70,21 @@ export interface Found {
   sha256: string;
 }
 
-/** The newest release after `current` that this Mac can install; checked field by field, since it's another machine's answer. */
-export function pickRelease(list: unknown, current: string, arch: string, assets: string): Found | undefined {
-  if (!Array.isArray(list)) return undefined;
-  let best: Found | undefined;
-  for (const r of list as Record<string, unknown>[]) {
-    const version = typeof r?.tag_name === "string" ? TAG.exec(r.tag_name)?.[1] : undefined;
-    if (!version || r.draft || !newer(version, best?.version ?? current) || !Array.isArray(r.assets)) continue;
-    const a = (r.assets as Record<string, unknown>[]).find((x) => x?.name === archiveName(version, arch));
-    const sha256 = typeof a?.digest === "string" ? /^sha256:([0-9a-f]{64})$/.exec(a.digest)?.[1] : undefined;
-    if (!a || !sha256 || typeof a.browser_download_url !== "string" || !a.browser_download_url.startsWith(assets)) continue;
-    if (typeof a.size !== "number" || a.size <= 0 || a.size > MAX_SIZE) continue;
-    best = { tag: r.tag_name as string, version, page: `https://github.com/${REPO}/releases/tag/desktop-v${version}`, url: a.browser_download_url, size: a.size, sha256 };
-  }
-  return best;
+/** The update file's text for one archive: package.ts writes it, `readUpdateFile` reads it. */
+export const updateFile = (version: string, archive: { name: string; size: number; sha256: string }) => `${JSON.stringify({ version, archives: [archive] }, null, 2)}\n`;
+
+/** The update file's release when it's newer than `current` and has an archive for this Mac; undefined when there's nothing to install.
+ *  Checked field by field, since it's another machine's answer; the addresses are made here, never read from it. */
+export function readUpdateFile(file: unknown, current: string, arch: string, assets: string): Found | undefined {
+  const { version, archives } = (file ?? {}) as Record<string, unknown>;
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version) || !Array.isArray(archives)) throw new Error("the release's update file can't be read.");
+  if (!newer(version, current)) return undefined;
+  const name = archiveName(version, arch);
+  const a = (archives as Record<string, unknown>[]).find((x) => x?.name === name);
+  if (!a) return undefined;
+  if (typeof a.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(a.sha256) || !Number.isSafeInteger(a.size) || (a.size as number) <= 0 || (a.size as number) > MAX_SIZE) throw new Error("the release's update file can't be read.");
+  const tag = `desktop-v${version}`;
+  return { tag, version, page: `https://github.com/${REPO}/releases/tag/${tag}`, url: `${assets}${tag}/${name}`, size: a.size as number, sha256: a.sha256 };
 }
 
 /** Why the app can't be replaced where it runs from; undefined when it can. */
@@ -182,10 +187,10 @@ export class AppUpdater {
     const release = this.s.release;
     this.set({ phase: "checking", error: undefined });
     try {
-      const res = await fetch(this.o.feed.releases, { headers: { Accept: "application/vnd.github+json", "User-Agent": "Pervidere" }, signal: AbortSignal.timeout(20_000) });
-      if (res.status === 403 || res.status === 429) throw new Error("GitHub is limiting requests from this network. Try again in an hour.");
+      const res = await fetch(this.o.feed.latest, { headers: { "User-Agent": "Pervidere" }, signal: AbortSignal.timeout(20_000) });
+      if (res.status === 403 || res.status === 429) throw new Error(`the download from GitHub was refused (${res.status}). Your network may block it; try again later.`);
       if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
-      const found = pickRelease(await res.json(), this.o.version, this.o.arch, this.o.feed.assets);
+      const found = readUpdateFile(await res.json().catch(() => undefined), this.o.version, this.o.arch, this.o.feed.assets);
       this.found = found;
       let next: AppRelease | undefined;
       if (found) {
@@ -240,7 +245,7 @@ export class AppUpdater {
       try {
         for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
           received += chunk.length;
-          if (received > f.size) throw new Error("the file is larger than GitHub lists.");
+          if (received > f.size) throw new Error("the file is larger than the release says.");
           hash.update(chunk);
           await file.writeFile(chunk);
           this.s.received = received;
@@ -250,7 +255,7 @@ export class AppUpdater {
       }
       if (signal.aborted) throw signal.reason;
       if (received !== f.size) throw new Error("the connection ended early.");
-      if (hash.digest("hex") !== f.sha256) throw new Error("the file's checksum doesn't match GitHub's.");
+      if (hash.digest("hex") !== f.sha256) throw new Error("the file's checksum doesn't match the release's.");
       this.set({ phase: "verifying", received: undefined });
       mkdirSync(staged, { recursive: true });
       await this.o.run("/usr/bin/ditto", ["-x", "-k", zip, staged]);

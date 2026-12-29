@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AppUpdater, archiveName, feedFrom, verifyUpdateBundle } from "../../scanner/src/appUpdate.ts";
+import { AppUpdater, archiveName, feedFrom, updateFile, verifyUpdateBundle } from "../../scanner/src/appUpdate.ts";
 
 if (process.platform !== "darwin") throw new Error("macOS only");
 const desktop = resolve(import.meta.dir, "..");
@@ -50,14 +50,14 @@ try {
   let offered = next;
   let zip = join(tmp, archiveName(next, arch));
   sh("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", newApp, zip);
-  let digest = `sha256:${createHash("sha256").update(readFileSync(zip)).digest("hex")}`;
+  let latest = updateFile(next, { name: archiveName(next, arch), size: Bun.file(zip).size, sha256: createHash("sha256").update(readFileSync(zip)).digest("hex") });
   feed = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(req) {
-      const { pathname, origin } = new URL(req.url);
-      if (pathname === "/releases") return Response.json([{ tag_name: `desktop-v${offered}`, draft: false, assets: [{ name: archiveName(offered, arch), size: Bun.file(zip).size, digest, browser_download_url: `${origin}/download/app.zip` }] }]);
-      if (pathname === "/download/app.zip") return new Response(Bun.file(zip));
+      const { pathname } = new URL(req.url);
+      if (pathname === "/latest.json") return new Response(latest);
+      if (pathname === `/download/desktop-v${offered}/${archiveName(offered, arch)}`) return new Response(Bun.file(zip));
       return new Response(`# Changelog\n\n## ${offered}\n- New: A test release\n`);
     },
   });
@@ -78,11 +78,11 @@ try {
     throw new Error(result.error);
   console.log("The original build was retained. No handover requested.");
 
-  // Check the actual release ZIP in both modes. Keep real secrets out of CI.
+  // Check the actual release ZIP, by the update file published with it, in both modes. Keep real secrets out of CI.
   {
     offered = version;
     zip = join(desktop, "out", archiveName(version, arch));
-    digest = `sha256:${createHash("sha256").update(readFileSync(zip)).digest("hex")}`;
+    latest = readFileSync(join(desktop, "out", "latest.json"), "utf8");
     const valid = new AppUpdater({
       app, version: "0.0.0", dir: join(tmp, "signed"), arch,
       feed: feedFrom(`http://127.0.0.1:${feed.port}`),

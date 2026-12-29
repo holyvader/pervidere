@@ -1,19 +1,15 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appUpdateRequest, AppUpdater, archiveName, blockedReason, feedFrom, newer, pickRelease } from "../src/appUpdate.ts";
+import { appUpdateRequest, AppUpdater, archiveName, blockedReason, feedFrom, newer, readUpdateFile, updateFile } from "../src/appUpdate.ts";
 
 /* The desktop app updating itself: which release is offered, and that only a checked download gets through. */
 
 const ASSETS = "https://github.com/holyvader/pervidere/releases/download/";
 const sha = "a".repeat(64);
-const release = (v: string, asset: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
-  tag_name: `desktop-v${v}`,
-  assets: [{ name: archiveName(v, "arm64"), size: 10, digest: `sha256:${sha}`, browser_download_url: `${ASSETS}desktop-v${v}/${archiveName(v, "arm64")}`, ...asset }],
-  ...extra,
-});
+const release = (version: string, archive: Record<string, unknown> = {}) => ({ version, archives: [{ name: archiveName(version, "arm64"), size: 10, sha256: sha, ...archive }] });
 
 const tmp = mkdtempSync(join(tmpdir(), "pv-app-update-"));
 const servers: { stop: (force?: boolean) => unknown }[] = [];
@@ -26,23 +22,39 @@ test("versions compare number by number", () => {
   expect(newer("0.7.9", "0.8.0")).toBe(false);
 });
 
-test("the newest release with an archive for this CPU is offered", () => {
-  const pick = (list: unknown, current = "0.8.0") => pickRelease(list, current, "arm64", ASSETS)?.version;
-  expect(pick([release("0.8.1"), release("0.10.0"), release("0.9.0")])).toBe("0.10.0");
-  expect(pick([release("0.8.0"), release("0.7.0")])).toBeUndefined();
-  // older releases had the .dmg only; another CPU's archive; a draft; another tag
-  expect(pick([release("0.9.0", { name: "Pervidere_0.9.0_arm64.dmg" })])).toBeUndefined();
-  expect(pick([release("0.9.0", { name: archiveName("0.9.0", "x64") })])).toBeUndefined();
-  expect(pick([release("0.9.0", {}, { draft: true })])).toBeUndefined();
-  expect(pick([{ ...release("0.9.0"), tag_name: "v0.9.0" }])).toBeUndefined();
-  // no checksum, or a file from elsewhere
-  expect(pick([release("0.9.0", { digest: null })])).toBeUndefined();
-  expect(pick([release("0.9.0", { browser_download_url: "https://example.com/x.zip" })])).toBeUndefined();
-  expect(pick({ message: "Not Found" })).toBeUndefined();
+test("a newer release with an archive for this CPU is offered", () => {
+  const pick = (f: unknown, current = "0.8.0") => readUpdateFile(f, current, "arm64", ASSETS);
+  expect(pick(release("0.10.0"), "0.9.0")).toEqual({
+    tag: "desktop-v0.10.0",
+    version: "0.10.0",
+    page: "https://github.com/holyvader/pervidere/releases/tag/desktop-v0.10.0",
+    url: `${ASSETS}desktop-v0.10.0/Pervidere_0.10.0_arm64.zip`,
+    size: 10,
+    sha256: sha,
+  });
+  expect(pick(release("0.8.0"))).toBeUndefined();
+  expect(pick(release("0.7.0"))).toBeUndefined();
+  expect(pick(release("0.9.0", { name: archiveName("0.9.0", "x64") }))).toBeUndefined();
+  // what isn't an update file is an error, not "up to date"
+  for (const bad of [undefined, null, [], { message: "Not Found" }, { version: "0.9.0" }, release("0.9.0/../x"), release("0.9.0", { sha256: null }), release("0.9.0", { size: 0 }), release("0.9.0", { size: 1e12 })])
+    expect(() => pick(bad)).toThrow("can't be read");
 });
 
-test("another release list is taken from loopback http only", () => {
-  expect(feedFrom("http://127.0.0.1:4000").releases).toBe("http://127.0.0.1:4000/releases");
+test("the updater reads the file the build writes", () => {
+  const text = updateFile("0.9.0", { name: archiveName("0.9.0", "arm64"), size: 10, sha256: sha });
+  expect(readUpdateFile(JSON.parse(text), "0.8.0", "arm64", ASSETS)).toMatchObject({ version: "0.9.0", size: 10, sha256: sha });
+});
+
+test("UPD-4 updates are read from the release's own files, not GitHub's API", () => {
+  const { latest, assets, changelog } = feedFrom(undefined);
+  expect(latest).toBe("https://github.com/holyvader/pervidere/releases/latest/download/latest.json");
+  for (const url of [latest, assets, changelog("desktop-v0.9.0")]) expect(new URL(url).hostname).not.toBe("api.github.com");
+  // the release workflow publishes that file
+  expect(readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8")).toMatch(/gh release create .* out\/latest\.json /);
+});
+
+test("another feed is taken from loopback http only", () => {
+  expect(feedFrom("http://127.0.0.1:4000").latest).toBe("http://127.0.0.1:4000/latest.json");
   for (const bad of [undefined, "", "https://127.0.0.1:1", "http://example.com:80", "http://127.0.0.1", "http://localhost:1", "http://a:b@127.0.0.1:1"]) expect(feedFrom(bad).assets).toBe(ASSETS);
 });
 
@@ -54,7 +66,7 @@ test("an app on its installer or moved aside by macOS can't be replaced", () => 
 
 const body = Buffer.alloc(3_000_000, "pervidere");
 let n = 0;
-function updater(opts: { team?: string; digest?: string; size?: number; bundle?: string; version?: string; fail?: string; slow?: boolean; releases?: () => Response } = {}) {
+function updater(opts: { team?: string; sha256?: string; size?: number; bundle?: string; version?: string; fail?: string; slow?: boolean; latest?: () => Response } = {}) {
   const dir = join(tmp, String(n++));
   const app = join(dir, "Applications", "Pervidere.app");
   mkdirSync(app, { recursive: true });
@@ -62,9 +74,9 @@ function updater(opts: { team?: string; digest?: string; size?: number; bundle?:
     hostname: "127.0.0.1",
     port: 0,
     fetch(req) {
-      const { pathname, origin } = new URL(req.url);
-      if (pathname === "/releases")
-        return opts.releases?.() ?? Response.json([release("0.9.0", { size: opts.size ?? body.length, digest: opts.digest ?? `sha256:${createHash("sha256").update(body).digest("hex")}`, browser_download_url: `${origin}/download/a.zip` })]);
+      const { pathname } = new URL(req.url);
+      if (pathname === "/latest.json")
+        return opts.latest?.() ?? Response.json(release("0.9.0", { size: opts.size ?? body.length, sha256: opts.sha256 ?? createHash("sha256").update(body).digest("hex") }));
       if (pathname === "/changelog/desktop-v0.9.0") return new Response("## 0.9.0\n- New: X\n");
       if (!opts.slow) return new Response(body);
       return new Response(new ReadableStream({ start: (c) => c.enqueue(body.subarray(0, 1000)) }));
@@ -123,7 +135,7 @@ test("ad hoc installations still verify both bundles and the sidecar before inst
 test.each([
   ["invalid local signing mode", { team: "unknown" }, "Developer ID"],
   ["a damaged ad hoc signature", { team: "adhoc", fail: "codesign" }, "codesign said no"],
-  ["a wrong checksum", { digest: `sha256:${sha}` }, "checksum"],
+  ["a wrong checksum", { sha256: sha }, "checksum"],
   ["a file cut short", { size: body.length + 1 }, "ended early"],
   ["a file too long", { size: 1000 }, "larger"],
   ["another app", { bundle: "com.example" }, "another app"],
@@ -156,10 +168,11 @@ test("a cancelled download can start again", async () => {
   await settle();
 });
 
-test("GitHub's limit and errors are said; up to date is not an error", async () => {
-  expect((await updater({ releases: () => new Response("", { status: 403 }) }).u.check()).error).toContain("limiting");
-  expect((await updater({ releases: () => new Response("", { status: 500 }) }).u.check()).error).toContain("500");
-  const ok = await updater({ releases: () => Response.json([]) }).u.check();
+test("A refusal and errors are said; up to date is not an error", async () => {
+  expect((await updater({ latest: () => new Response("", { status: 403 }) }).u.check()).error).toContain("refused (403)");
+  expect((await updater({ latest: () => new Response("", { status: 500 }) }).u.check()).error).toContain("500");
+  expect((await updater({ latest: () => new Response("<html>") }).u.check()).error).toContain("can't be read");
+  const ok = await updater({ latest: () => Response.json(release("0.8.0")) }).u.check();
   expect(ok).toMatchObject({ phase: "idle", version: "0.8.0" });
   expect(ok.error).toBeUndefined();
   expect(ok.checkedAt).toBeGreaterThan(0);

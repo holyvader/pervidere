@@ -508,9 +508,6 @@ async function flowsPart() {
   check((await chat()) === before && (await strip()) === threads, "RUN neither the conversation nor the thread strip knows of it");
   await shot("flows-passed");
   // ── a question and changes, answered in the view ──
-  // (a copy whose assistant files differ from the project's may not commit, SEC-4: uncommitted or ignored ones aren't in it)
-  execFileSync("git", ["add", "-f", ".claude"], { cwd: proj });
-  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "flows"], { cwd: proj });
   await row("fix").getByRole("button", { name: "Run fix now" }).click();
   await page.getByRole("dialog", { name: "Run fix" }).getByRole("radio", { name: /^Its own copy/ }).check();
   await page.getByRole("dialog", { name: "Run fix" }).getByRole("button", { name: "Run", exact: true }).click();

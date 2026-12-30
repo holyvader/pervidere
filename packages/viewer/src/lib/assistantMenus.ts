@@ -16,6 +16,9 @@ const ABOUT_AI = /^Start (?:Claude|Assistant) Thread$|^Follow Claude$/;
 /** Entries that start something of their own: the conversation on screen isn't part of it, busy or not. */
 const APART = new Set(["ask-review", "generate", "ask-connect", "ask-connect-all"]);
 
+/** What only Claude can do, with whichever assistant in use: it reads a claude.ai design with your claude.ai sign-in, and Codex and Gemini have no way in (AI-1's list, test/assistantParity.test.ts). */
+const CLAUDE_ALONE = new Set(["build-design"]);
+
 /** The assistants that are on besides the one in use, whether that one is at work, and how to ask one of them. */
 export interface Others {
   on: readonly AgentEngine[];
@@ -23,7 +26,7 @@ export interface Others {
   askAs: (e: AgentEngine, run: () => void, apart: boolean) => void;
 }
 type Item = Extract<MenuEntry, { type: "item" }>;
-const isAsk = (e: MenuEntry | undefined): e is Item & { label: string } => e?.type === "item" && typeof e.label === "string" && ASKS.test(e.label);
+const isAsk = (e: MenuEntry | undefined): e is Item & { label: string } => e?.type === "item" && typeof e.label === "string" && ASKS.test(e.label) && !CLAUDE_ALONE.has(e.value);
 
 /** The same asks, for each of the others: a message box at work goes on with whoever it has. */
 function othersEntry(asks: (Item & { label: string })[], engine: AgentEngine, o: Others): MenuEntry {
@@ -56,6 +59,9 @@ export function menuFor(entries: MenuEntry[], engine: AgentEngine | undefined, o
     } else if (e.type === "submenu") {
       const inner = menuFor(e.entries, engine, others);
       if (inner.length || !e.entries.length) out.push({ ...e, entries: inner });
+    } else if (e.type === "item" && CLAUDE_ALONE.has(e.value)) {
+      if (engine === "claude") out.push(e);
+      else if (engine && others?.on.includes("claude")) out.push({ ...e, disabled: e.disabled || others.busy, hint: others.busy ? `${nameOf(engine)} is working` : undefined, onSelect: () => others.askAs("claude", e.onSelect, false) });
     } else if (isAsk(e)) {
       if (!engine) continue;
       out.push({ ...e, label: sayAs(e.label, engine) });

@@ -193,3 +193,5 @@ IDE-98 a link pasted into Compare, of a pull or merge request or a branch of thi
   tags: git
 IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
   tags: git, menus
+IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
+  tags: assistants, designs

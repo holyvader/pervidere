@@ -49,7 +49,7 @@ export function RenderTree({ nodes, file }: { nodes: JsxNode[]; file?: string })
   return (
     <Box>
       {/* remounted on toggle: every branch takes the new default */}
-      <Box key={all ? "all" : "some"} fontFamily="mono" fontSize="xs" mx="-2">
+      <Box key={all ? "all" : "some"} className="pv-codefont" fontFamily="mono" fontSize="xs" mx="-2">
         {nodes.map((n, i) => (
           <RenderTreeNode key={i} node={n} depth={0} openDepth={all ? Infinity : OPEN_DEPTH} cov={cov} />
         ))}

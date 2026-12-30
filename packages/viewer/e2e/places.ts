@@ -114,6 +114,16 @@ try {
   await split.waitFor({ timeout: 5000 });
   check((await split.locator('[data-half="top"] [data-view-title="project"]').count()) === 1 && (await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-110 moved to left bottom, My day shows under the Explorer");
   check((await marks()).sort().join() === [`${PANEL}:bottom`, "project:top"].sort().join(), `IDE-112 the top view has the upper half, the bottom view the lower half (${(await marks()).join()})`);
+  // the rail's two groups: the views of the top place, a line, then the views of the bottom place
+  const groups = () => bar.evaluate((el) => {
+    const out: string[] = [];
+    for (const n of el.querySelectorAll("[role=tab], [data-rail-divider]")) out.push(n.hasAttribute("data-rail-divider") ? "|" : ((n.closest("[data-view]") as HTMLElement | null)?.dataset.view ?? ""));
+    return out.filter(Boolean).join(" ");
+  });
+  check(new RegExp(`^project search diff \\| ${PANEL}$`).test((await groups()).replace(/ +/g, " ")), `IDE-114 the bottom view's icon sits under a line, after the views of the top place (${await groups()})`);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("search", "left-low"));
+  check(new RegExp(`^project diff \\| search ${PANEL}$`).test((await groups()).replace(/ +/g, " ")), `IDE-114 a view moved to the bottom place crosses the line, the others keep their order (${await groups()})`);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("search", "left"));
   check((await split.locator('[data-half="top"]').getByRole("button", { name: /Hide the side panel/ }).count()) === 1 && !(await split.locator('[data-half="bottom"]').getByRole("button", { name: /Hide the side panel/ }).count()), "IDE-63 one collapse button, in the top view's bar");
   await shot("places-left");
 
@@ -171,6 +181,8 @@ try {
   const railMarks = async () => rail.locator(".pv-rail__item").evaluateAll((els) => els.map((e) => `${e.querySelector("button")?.getAttribute("data-view")}:${(e as HTMLElement).dataset.mark ?? "-"}${(e as HTMLElement).dataset.folded === undefined ? "" : ":folded"}`));
   const titleIn = (half: string) => rsplit.locator(`[data-half="${half}"] [data-view-title]`).first().getAttribute("data-view-title");
   check((await page.locator('[data-container="right"]').getByRole("tab").count()) === 0 && (await titleIn("top")) === "search" && (await titleIn("bottom")) === PANEL, `IDE-113 the right panel has a title over each view and no tabs (${await titleIn("top")} / ${await titleIn("bottom")})`);
+  const railGroups = () => rail.evaluate((el) => [...el.querySelectorAll("[role=tab], [data-rail-divider]")].map((n) => (n.hasAttribute("data-rail-divider") ? "|" : n.getAttribute("data-view"))).join(" "));
+  check((await railGroups()) === `details claude search | ${PANEL}`, `IDE-114 the right rail has the same two groups (${await railGroups()})`);
   check((await railMarks()).join() === ["details:-", "claude:-", "search:top", `${PANEL}:bottom`].join(), `IDE-113 its rail is in sight while it is open, with every view and the marks (${(await railMarks()).join()})`);
   await rail.locator('[data-view="details"]').click();
   await rsplit.locator('[data-half="top"] [data-view-title="details"]').waitFor({ timeout: 5000 });

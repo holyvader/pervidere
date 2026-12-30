@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, isLow, lowShownIn, lowViews, markOf, moveView, barFolds, normalizeLayout, placeOf, ratioAt, resetLocations, rightShown, topViews, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
+import { railGroups, BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, isLow, lowShownIn, lowViews, markOf, moveView, barFolds, normalizeLayout, placeOf, ratioAt, resetLocations, rightShown, topViews, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
 import { isSplit, isViewShown, lowShownOf, moveViewTo, panelTabOf, placeOfView, resetAllLocations, revealView, rightContent, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
 import { moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";
 import { codeBack, codeForward, openCode, useCodeEditor } from "../src/lib/codeEditor.ts";
@@ -116,6 +116,27 @@ const select = (es: MenuEntry[], value: string) => {
   if (e?.type !== "item") throw new Error(`no item ${value}`);
   e.onSelect();
 };
+
+test("IDE-114 a rail's icons are in two groups: the views of the top place, then the views of the bottom place, each in the rail's order", () => {
+  const rail = [{ id: "project" }, { id: "search" }, { id: "diff" }, { id: "panel:project/my-day" }];
+  expect(railGroups(rail, [])).toEqual({ top: rail, low: [] });
+  const g = railGroups(rail, ["panel:project/my-day", "search"]);
+  expect(g.top.map((v) => v.id)).toEqual(["project", "diff"]);
+  expect(g.low.map((v) => v.id)).toEqual(["search", "panel:project/my-day"]);
+  // both rails draw the groups with a line between them, and only while something lives below
+  const bar = readFileSync(new URL("../src/components/ActivityBar.tsx", import.meta.url), "utf8");
+  const right = readFileSync(new URL("../src/components/containers/RightSidebar.tsx", import.meta.url), "utf8");
+  expect(bar).toMatch(/lowIds\.size > 0 && <Box[^>]*data-rail-divider/);
+  expect(right).toMatch(/groups\.low\.length > 0 && <div[^>]*data-rail-divider/);
+});
+test("IDE-112 of two views shown, the half a view doesn't own is dimmed, not empty", () => {
+  const css = readFileSync(new URL("../src/components/containers/containers.css", import.meta.url), "utf8");
+  for (const sel of ['.pv-hexmark[data-mark="top"]', '.pv-hexmark[data-mark="bottom"]', '.pv-rail__item[data-mark="top"] .pv-rail__btn', '.pv-rail__item[data-mark="bottom"] .pv-rail__btn']) {
+    const rule = css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
+    expect(rule).toContain("var(--chakra-colors-filled-solid) 50%");
+    expect(rule).toContain("color-mix(in srgb, var(--chakra-colors-filled-solid) 32%, transparent) 50%");
+  }
+});
 
 describe("the menus (components/containers/viewMenus.tsx)", () => {
   beforeEach(() => void (calls.length = 0));

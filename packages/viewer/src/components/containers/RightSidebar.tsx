@@ -3,7 +3,7 @@ import { memo } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
 import { endDrag, revealView, rightContent, rightViews, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
-import { markOf } from "../../lib/viewLayout.ts";
+import { markOf, railGroups } from "../../lib/viewLayout.ts";
 import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
@@ -65,22 +65,13 @@ const View = memo(HostedView);
 function RightRail({ folded }: { folded: boolean }) {
   const running = useAgent(isWorking);
   useAgent((s) => s.open);
-  useViewLayout((s) => s.layout);
+  const layout = useViewLayout((s) => s.layout);
   const views = rightViews();
+  const groups = railGroups(views, layout.low);
   const content = rightContent();
   const pair = content && "split" in content ? content.split : undefined;
   const mark = (id: string) => markOf(id, pair ? pair[0] : content && "view" in content ? content.view : undefined, pair?.[1]);
-  return (
-    <div
-      className="pv-rail pv-rail--edge"
-      role="tablist"
-      aria-orientation="vertical"
-      aria-label="Right sidebar"
-      data-rail=""
-      onContextMenu={(e) => views[0] && openMenu(e, railMenu(views[0], views), "Right sidebar")}
-      {...viewDropProps("right")}
-    >
-      {views.map((v) => (
+  const icon = (v: (typeof views)[number]) => (
         <div key={v.id} className="pv-rail__item" data-mark={mark(v.id)} data-folded={folded ? "" : undefined}>
           <button
             type="button"
@@ -105,7 +96,21 @@ function RightRail({ folded }: { folded: boolean }) {
           </button>
           {v.id === "claude" && running && <span className="pv-rail__dot" aria-label="working" />}
         </div>
-      ))}
+  );
+  return (
+    <div
+      className="pv-rail pv-rail--edge"
+      role="tablist"
+      aria-orientation="vertical"
+      aria-label="Right sidebar"
+      data-rail=""
+      onContextMenu={(e) => views[0] && openMenu(e, railMenu(views[0], views), "Right sidebar")}
+      {...viewDropProps("right")}
+    >
+      {groups.top.map(icon)}
+      {/* the views that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
+      {groups.low.length > 0 && <div className="pv-rail__divider" role="separator" aria-label="Views of the bottom place" data-rail-divider="" />}
+      {groups.low.map(icon)}
       {/* the rest of the rail: a click unfolds a folded sidebar as it was */}
       <div className="pv-rail__fill" onClick={() => folded && useExplorer.getState().setDetailsOpen(true)} />
     </div>

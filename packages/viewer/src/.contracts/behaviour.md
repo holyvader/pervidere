@@ -201,3 +201,5 @@ IDE-112 the rails keep every icon whether a panel is folded or not; the one view
   tags: panels
 IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
   tags: panels
+IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
+  tags: panels

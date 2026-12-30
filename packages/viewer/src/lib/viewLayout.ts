@@ -179,3 +179,11 @@ export const ratioAt = (y: number, top: number, height: number) => clampRatio(he
 /** How a rail marks a view (contract IDE-112): the one view shown is `full`; of two, the top one `top` and the bottom one `bottom`. */
 export type RailMark = "full" | "top" | "bottom";
 export const markOf = (id: ViewId, top: ViewId | undefined, low: ViewId | undefined): RailMark | undefined => (low && top ? (id === top ? "top" : id === low ? "bottom" : undefined) : id === (top ?? low) ? "full" : undefined);
+
+/**
+ * A rail's two groups (contract IDE-114): the views that live in the top place, then the views that live
+ * in the bottom place, each in the rail's own order. Where an icon sits says where its view opens.
+ */
+export function railGroups<T extends { id: ViewId }>(views: T[], low: ViewId[]): { top: T[]; low: T[] } {
+  return { top: views.filter((v) => !low.includes(v.id)), low: views.filter((v) => low.includes(v.id)) };
+}

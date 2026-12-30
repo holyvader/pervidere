@@ -197,3 +197,7 @@ tickets: #269
 ## IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
 Bart (2026-12-30), on the first build of the places: "tabs must gone - we follow how the left panel works". With a top and a bottom place, tabs over each half were a second way to switch beside the rail; the left panel has one way, its activity bar. A click on the icon of the view already shown folds the panel, as on the left. The rail can still be hidden from its menu; a view's title menu brings it back.
 tickets: #269
+
+## IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
+Bart (2026-12-30), on the first build: "inactive icons do not bring information to which panel (bottom/top) they are attached to". Of three drawings (canvas https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ, board "Rail marks, redesigned") he picked A, two groups, over a half outline on every icon and a small mark on bottom views only. He also asked there that the half a shown view does not own is dimmed blue, not empty, and that the hexagon's border has one width (IDE-112).
+tickets: #269

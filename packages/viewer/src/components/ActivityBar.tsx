@@ -19,7 +19,7 @@ import { showPlace } from "../lib/libraryPlace.ts";
 import { useRuns } from "./flows/useFlows.ts";
 import { useAssistants } from "../lib/assistants.ts";
 import { useTests } from "../lib/tests.ts";
-import { endDrag, lowShownOf, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
+import { endDrag, lowShownOf, lowViewsOf, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
 import type { RailMark } from "../lib/viewLayout.ts";
 import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
@@ -77,15 +77,15 @@ export function ActivityBar() {
   const ws = (on: boolean): Marked => ({ active: on, mark: on ? (low && open ? "top" : "full") : undefined });
   const pick = (id: string) => (low === id ? (open ? useExplorer.getState().setTreeOpen(false) : revealView(id)) : pickSideView(id as TreeView));
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
-  return (
-    <Flex {...viewDropProps("left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
-      {/* Projects (design board 1): every folder and worktree; the only side view with no project open */}
-      <Item label="Projects" {...(snapshot ? side("projects") : ws(true))} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
-      {snapshot && (
-        <>
-          {here.has("project") && <Item view="project" label={`Explorer (${SHIFT_MOD}E)`} {...side("project")} icon={<IconFiles />} onClick={() => pick("project")} />}
-          {here.has("search") && <Item view="search" label={`Search (${SHIFT_MOD}F)`} {...side("search")} icon={<IconSearch />} onClick={() => pick("search")} />}
-          {here.has("diff") && <Item
+  // the rail's two groups (contract IDE-114): the views of the top place first, then, under a line, the views of the bottom place
+  const lowIds = new Set(snapshot ? lowViewsOf("left").map((v) => v.id) : []);
+  type Group = "top" | "low";
+  const inGroup = (id: string, g: Group) => here.has(id) && lowIds.has(id) === (g === "low");
+  const viewItems = (g: Group) => (
+    <>
+          {inGroup("project", g) && <Item view="project" label={`Explorer (${SHIFT_MOD}E)`} {...side("project")} icon={<IconFiles />} onClick={() => pick("project")} />}
+          {inGroup("search", g) && <Item view="search" label={`Search (${SHIFT_MOD}F)`} {...side("search")} icon={<IconSearch />} onClick={() => pick("search")} />}
+          {inGroup("diff", g) && <Item
             view="diff"
             label={comparing ? `Changes (${CTRL_SHIFT}G)` : `Changes: what you changed${local ? ` (${local} ${local === 1 ? "file" : "files"})` : ""}, or compare a branch (${CTRL_SHIFT}G)`}
             {...side("diff")}
@@ -95,10 +95,41 @@ export function ActivityBar() {
           />}
           {/* Details / Claude moved to the left sidebar (R5) */}
           {leftViews
-            .filter((v) => v.id === "details" || v.id === "claude")
+            .filter((v) => (v.id === "details" || v.id === "claude") && inGroup(v.id, g))
             .map((v) => (
               <Item key={v.id} view={v.id} label={v.title} {...side(v.id)} icon={<ViewIcon id={v.id} />} badge={v.id === "claude" && claudeRunning ? true : undefined} badgeTone="run" onClick={() => (open && (view === v.id || low === v.id) ? useExplorer.getState().setTreeOpen(false) : revealView(v.id))} />
             ))}
+    </>
+  );
+  const pluginViewItems = (g: Group) =>
+    pluginItems
+      .filter((it) => (it.decl.tabs ? g === "top" : inGroup(treeViewOf(it.key), g)))
+      .map((it) => {
+        const tv = treeViewOf(it.key);
+        return (
+          <Item
+            key={it.key}
+            view={it.decl.tabs ? undefined : tv}
+            label={`${it.decl.title} · ${it.plugin.manifest!.name}`}
+            {...(it.decl.tabs ? ws(space === tv) : side(tv))}
+            icon={<PluginIcon name={it.decl.icon} tone={null} size={16} />}
+            badge={badges[it.key]?.badge}
+            onClick={() => (it.decl.tabs ? pickSideView(tv, true) : pick(tv))}
+          />
+        );
+      });
+  // custom panels: each a side view, after the plugins', while it lives here
+  const panelItems = (g: Group) =>
+    leftViews
+      .filter((v) => isPanelView(v.id) && inGroup(v.id, g))
+      .map((v) => <Item key={v.id} view={v.id} label={v.title} {...side(v.id)} icon={<ViewIcon id={v.id} />} onClick={() => pick(v.id)} />);
+  return (
+    <Flex {...viewDropProps("left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
+      {/* Projects (design board 1): every folder and worktree; the only side view with no project open */}
+      <Item label="Projects" {...(snapshot ? side("projects") : ws(true))} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
+      {snapshot && (
+        <>
+          {viewItems("top")}
           {/* the Git workspace (GT1: its log, branches, merge requests): in and out again, like Tests; no badge (D11) */}
           <Item label={`Git (${keyHint("gitLog")})`} {...ws(space === "git")} icon={<IconGitGraph />} onClick={toggleGitSpace} />
           {hasTests && (
@@ -113,27 +144,14 @@ export function ActivityBar() {
           )}
           <Item label={contractsBroken ? `Contracts, ${contractsBroken} broken` : "Contracts"} {...ws(space === "contracts")} icon={<IconContracts />} badge={contractsBroken || undefined} badgeTone="contract" onClick={() => pickSideView("contracts", true)} />
           <FlowsItem {...ws(space === "flows")} />
-          {pluginItems.some((it) => it.decl.tabs || here.has(treeViewOf(it.key))) && <Box w="16px" h="1px" bg="border" my="2" />}
-          {pluginItems.filter((it) => it.decl.tabs || here.has(treeViewOf(it.key))).map((it) => {
-            const tv = treeViewOf(it.key);
-            return (
-              <Item
-                key={it.key}
-                view={it.decl.tabs ? undefined : tv}
-                label={`${it.decl.title} · ${it.plugin.manifest!.name}`}
-                {...(it.decl.tabs ? ws(space === tv) : side(tv))}
-                icon={<PluginIcon name={it.decl.icon} tone={null} size={16} />}
-                badge={badges[it.key]?.badge}
-                onClick={() => (it.decl.tabs ? pickSideView(tv, true) : pick(tv))}
-              />
-            );
-          })}
-          {/* custom panels: each a side view, after the plugins', while it lives here */}
-          {leftViews
-            .filter((v) => isPanelView(v.id))
-            .map((v) => (
-              <Item key={v.id} view={v.id} label={v.title} {...side(v.id)} icon={<ViewIcon id={v.id} />} onClick={() => pick(v.id)} />
-            ))}
+          {pluginItems.some((it) => it.decl.tabs || inGroup(treeViewOf(it.key), "top")) && <Box w="16px" h="1px" bg="border" my="2" />}
+          {pluginViewItems("top")}
+          {panelItems("top")}
+          {/* the views that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
+          {lowIds.size > 0 && <Box w="22px" h="1px" bg="fg.subtle" my="2" flexShrink={0} role="separator" aria-label="Views of the bottom place" data-rail-divider="" />}
+          {viewItems("low")}
+          {pluginViewItems("low")}
+          {panelItems("low")}
         </>
       )}
       <Box flex="1" />

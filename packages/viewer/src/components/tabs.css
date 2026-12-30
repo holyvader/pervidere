@@ -25,8 +25,8 @@
 .pv-ttab:hover, .pv-bpanel__tab:hover, .pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
 .pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); }
 /* the cut and its band; the editor's file tabs (views.css) and the Tests workspace's (tests.css) too */
-:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"] { position: relative; border-right-color: transparent; border-radius: 0 14px 0 0 / 0 8px 0 0; corner-shape: bevel; }
-:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab, .pv-testsws__tab)[aria-selected="true"]::before {
+:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab)[aria-selected="true"] { position: relative; border-right-color: transparent; border-radius: 0 14px 0 0 / 0 8px 0 0; corner-shape: bevel; }
+:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab)[aria-selected="true"]::before {
   content: "";
   position: absolute;
   inset: 0;

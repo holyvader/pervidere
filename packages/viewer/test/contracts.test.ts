@@ -7,7 +7,7 @@ import { useContractsDraft } from "../src/lib/contractsDraft.ts";
 import { areaMenu, draftFileMenu, draftLineMenu, draftMenu, folderContractEntry, fileContractsMenu, folderMenu, contractMenu, lineInCodeMenu, lineMenu, noteMenu, problemMenu, tagMenu, testMenu, ticketLinesEntry, ticketNoteMenu, violationMenu, cantRunMenu } from "../src/components/contracts/contractsMenu.tsx";
 import { contractsCommands } from "../src/lib/commands.ts";
 import { contractViews, listBy, pickFolder, pickTag, scopesFor, showBroken, useContracts, cantRunNow } from "../src/lib/contracts.ts";
-import { allTags, askTagsText, askText, askWhyText, breaksIn, countLine, evidence, explain, fileContracts, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals, cantRun } from "../src/lib/contractsView.ts";
+import { allTags, askTagsText, askText, askWhyText, breaksIn, countLine, countParts, evidence, explain, fileContracts, folderProblems, folderViews, headline, linesByTag, NO_TAG, searchContracts, tagGroups, ticketPage, totals, cantRun } from "../src/lib/contractsView.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 
@@ -66,6 +66,13 @@ describe("the view", () => {
     expect(pay!.inherited.map((l) => [l.line.id, l.from, l.state])).toEqual([["APP-R1", "", "checked"]]);
     expect(rep!.inherited.map((l) => [l.state, l.exempt])).toEqual([["exempt", "old"]]);
     expect(countLine(totals([root!, pay!, rep!]))).toBe("2 broken · 1 no proof · 1 assumed · 1 tested · 1 checked");
+    // the page says how many hold first, each count in its colour
+    expect(countParts(totals([root!, pay!, rep!]))).toEqual([
+      { tone: "held", text: "2 hold" },
+      { tone: "broken", text: "2 broken" },
+      { tone: "open", text: "1 no proof" },
+      { tone: "trusted", text: "1 assumed" },
+    ]);
   });
 
   test("a pass older than the code is out of date, a failure stays broken", () => {

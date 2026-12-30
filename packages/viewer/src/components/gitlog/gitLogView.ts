@@ -207,6 +207,13 @@ export function fitPanes(body: number, branches: { open: boolean; width: number 
 export const SUBJECT_MIN_TEXT = 140;
 export const AUTHOR_MIN_W = 72;
 
+/** The columns that can be hidden (a right-click on their names). */
+export type LogColumn = "author" | "date" | "hash";
+export const LOG_COLUMNS: readonly { key: LogColumn; label: string }[] = [
+  { key: "author", label: "Author" },
+  { key: "date", label: "Date" },
+  { key: "hash", label: "Hash" },
+];
 export interface LogColumns {
   /** A column left out has no width (it isn't drawn, header or rows). */
   author?: number;
@@ -224,11 +231,11 @@ export interface LogColumns {
  * Before this the header's subject had a 200 px floor the rows didn't (they could shrink to 0 and
  * slid left under the next header), and author / hash hid by the whole panel's width, not the log's.
  */
-export function logColumns(width: number, graphW: number, cols: { author: number; date: number }, hashW: number): LogColumns {
+export function logColumns(width: number, graphW: number, cols: { author: number; date: number }, hashW: number, hide: readonly LogColumn[] = []): LogColumns {
   const need = graphW + SUBJECT_MIN_TEXT + 8;
-  let author: number | undefined = cols.author;
-  let date: number | undefined = cols.date;
-  let hash: number | undefined = hashW;
+  let author = hide.includes("author") ? undefined : cols.author;
+  let date = hide.includes("date") ? undefined : cols.date;
+  let hash = hide.includes("hash") ? undefined : hashW;
   const used = () => (author ?? 0) + (date ?? 0) + (hash ?? 0);
   if (used() + need > width && author !== undefined) author = Math.max(AUTHOR_MIN_W, width - need - (date ?? 0) - (hash ?? 0));
   if (used() + need > width) author = undefined;

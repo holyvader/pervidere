@@ -1,3 +1,4 @@
+import { LOG_COLUMNS, type LogColumn } from "./gitLogView.ts";
 import { isAppBranch } from "@pervidere/schema/legacy";
 import type { MenuEntry } from "@pervidere/design-system";
 import {
@@ -16,7 +17,7 @@ import {
   IconUser,
 } from "@pervidere/design-system/icons";
 import type { GitCommitFile, GitRefBranch, GitRequest, GitTools } from "@pervidere/schema";
-import { IconStar } from "@pervidere/design-system/icons";
+import { IconCheck, IconStar } from "@pervidere/design-system/icons";
 import { openPlainFile } from "../../lib/codeEditor.ts";
 import { branchBase, requestOf } from "../../lib/gitCompare.ts";
 import { isAway } from "../../lib/workspace.ts";
@@ -115,8 +116,8 @@ export function sashMenu(t: { reset: () => void; collapse: () => void }): MenuEn
 export function stripMenu(t: { open: () => void; reset: () => void }): MenuEntry[] {
   return [item("open", "Open the pane", t.open), item("reset", "Reset width", t.reset)];
 }
-export function columnHeaderMenu(reset: () => void): MenuEntry[] {
-  return [item("reset-cols", "Reset column widths", reset)];
+export function columnHeaderMenu(reset: () => void, hidden: readonly LogColumn[] = [], toggle: (c: LogColumn) => void = () => {}): MenuEntry[] {
+  return [...LOG_COLUMNS.map(({ key, label }) => item(`col:${key}`, label, () => toggle(key), { icon: hidden.includes(key) ? undefined : <IconCheck size={I} /> })), { type: "separator" }, item("reset-cols", "Reset column widths", reset)];
 }
 
 /** "Uncommitted changes (N files)": Show all changes · Show the Changes view. */

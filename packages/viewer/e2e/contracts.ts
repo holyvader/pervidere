@@ -99,6 +99,12 @@ try {
   check((await stateIs("PAY-A1", "assumed")) && (await stateIs("PAY-R2", "checked")) && (await stateIs("APP-R1", "checked")), "assumed, checked, and the project's own rules shown here too");
   await row("PAY-11").click();
   check(((await page.locator(".pv-ct__steps li").count()) === 5), "the picked scenario shows its Given / When / Then");
+  check((await page.locator(".pv-ct__counts").innerText()).replace(/\s+/g, "").includes("hold"), "the summary says how many hold");
+  check((await row("PAY-1").locator(".pv-item__now").count()) === 0 && (await row("PAY-13").locator(".pv-item__now").innerText()) === "No proof", "LOOK-R31 a line that holds is a green shield alone; only the others have a word");
+  const requires = page.locator(".pv-ct__fold", { hasText: "Requires" }).first();
+  await requires.click();
+  check(!(await row("PAY-1").isVisible()), "a click on a group's name folds it");
+  await requires.click();
   await shot("01-payments");
 
   // ── how, why and tickets ──
@@ -204,7 +210,7 @@ try {
   check((await stateIs("PAY-11", "broken")) && (await stateIs("PAY-2", "broken")), "without the check for a running payment, PAY-2 and PAY-11 are Broken");
   check(await stateIs("PAY-12", "tested"), "and the other scenarios are not");
   await row("PAY-11").click();
-  check(/payment-service\.test\.ts:\d+ · failed/.test(await page.locator(".pv-ct__detail").innerText()), "the details name the failed test and its line");
+  check(/Failed\s+payment-service\.test\.ts:\d+/.test(await page.locator(".pv-ct__detail .pv-ct__place").first().innerText()), "the details name the failed test and its line");
   check(((await page.locator(".pv-status__contracts").innerText()).trim() === "2 broken"), "the status bar counts them");
   await shot("02-broken");
   undo();
@@ -325,14 +331,14 @@ try {
   // ── into the code, and a first contract from the Explorer ──
   await row("PAY-11").dblclick();
   await page.waitForFunction(() => !(window as any).__pv.getState().pluginSpace);
-  check(await page.locator(".cm-content", { hasText: "Scenario PAY-11" }).first().waitFor().then(() => true, () => false), "a double-click opens the contract in Code");
+  check(await page.getByRole("heading", { name: /Scenario PAY-11/ }).waitFor().then(() => true, () => false), "a double-click opens the contract in Code");
   const tree = (id: string) => page.locator(`[role=treeitem][data-id="dir:${id}"]`).first();
   // (its icon would fold the side panel when it's open already)
   await page.evaluate(() => (window as any).__pv.getState().setTreeView("project"));
   if ((await tree("src").getAttribute("aria-expanded")) !== "true") await tree("src").click();
   await tree("src/ui").click({ button: "right" });
   await menu.locator("[role=menuitem]", { hasText: "New contract" }).click();
-  await page.locator(".cm-content", { hasText: "# Ui" }).first().waitFor();
+  await page.getByRole("heading", { name: "Ui", exact: true }).waitFor();
   check(existsSync(join(proj, "src/ui/.contracts/contract.md")), "New contract on a folder writes the starter and opens it");
   await page.waitForFunction(() => (window as any).__pvContracts.store.getState().info.folders.some((f: any) => f.dir === "src/ui"));
   await tree("src/ui").click({ button: "right" });

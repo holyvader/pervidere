@@ -7,23 +7,24 @@ import { LANE_PITCH } from "../../lib/gitGraph.ts";
 import { clearFilter, clearFilters, goToCommit, loadMore, loadToEnd, markUserInput, moveCursor, select, useGitLog } from "../../lib/gitLog.ts";
 import { fullDate, hasFilters, inLogOrder, LOADED_MAX, PREFETCH_ROWS, shortDate, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
-import { readSetting, writeSetting } from "../../lib/settings.ts";
+import { readSetting, usePersistentState, writeSetting } from "../../lib/settings.ts";
 import { rowHeight, scrollToRow, useRowHeight, useWindow } from "../../lib/useWindow.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { copyText } from "../menus/menuParts.ts";
 import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, emptyLogMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
 import { GraphCell, UncommittedCell } from "./GraphCell.tsx";
-import { type LogColumns, logColumns, rowId, rowName } from "./gitLogView.ts";
+import { type LogColumn, type LogColumns, logColumns, rowId, rowName } from "./gitLogView.ts";
 import { RefChips } from "./RefChips.tsx";
 
 /*
- * The log (spec F4): a virtualised grid of commits, newest first, the graph and ref pills in the
- * subject column. One focus target (the grid) with a roving aria-activedescendant: rows leave the
+ * The log (spec F4): a virtualised grid of commits, newest first, the graph in the
+ * subject column, the ref pills after the subject. One focus target (the grid) with a roving aria-activedescendant: rows leave the
  * DOM as they scroll. Keys: ↑ ↓ PageUp PageDown Home End (⇧ extends), ⌘-click toggles, ← → child /
  * parent, Enter the Commit pane, ⌘C full hashes. Every key it handles is stopped (A14).
  */
 
 const COLS_KEY = "pervidere.gitLog.cols";
+const HIDDEN_KEY = "pervidere.gitLog.hiddenCols";
 const DEFAULT_COLS = { author: 132, date: 92 };
 const MIN_COLS = { author: 72, date: 64 };
 const HASH_W = 72;
@@ -48,6 +49,7 @@ export function LogTable() {
   // the Changes store's files, when it's of this project (A27)
   const dirty = useGitStatus((s) => (dir && s.dir === dir ? (s.status?.files.length ?? 0) : 0));
   const [cols, setCols] = useState<{ author: number; date: number; graph?: number }>(() => ({ ...DEFAULT_COLS, ...readSetting<Partial<typeof DEFAULT_COLS> & { graph?: number }>(COLS_KEY, {}) }));
+  const [hidden, setHidden] = usePersistentState<LogColumn[]>(HIDDEN_KEY, []);
   const [hl, setHl] = useState<number>();
   const ref = useRef<HTMLDivElement>(null);
   const rowH = useRowHeight();
@@ -82,7 +84,7 @@ export function LogTable() {
     return () => ro.disconnect();
   }, [hasGrid]);
   // the hash is 7 mono characters: its column follows the text size (it was a fixed 72 px)
-  const shownCols = logColumns(box.w || 800, graphW, cols, Math.round(rowHeight(HASH_W)));
+  const shownCols = logColumns(box.w || 800, graphW, cols, Math.round(rowHeight(HASH_W)), hidden);
 
   // the next page when the window comes within PREFETCH_ROWS of the loaded end (F4)
   useEffect(() => {
@@ -251,7 +253,7 @@ export function LogTable() {
 
   return (
     <>
-      <div role="row" className="pv-gitlog__cols" style={{ paddingRight: box.sb }} onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols))}>
+      <div role="row" className="pv-gitlog__cols" style={{ paddingRight: box.sb }} onContextMenu={(e) => openMenu(e, columnHeaderMenu(resetCols, hidden, (c) => setHidden(hidden.includes(c) ? hidden.filter((x) => x !== c) : [...hidden, c])))}>
         <div role="columnheader" className="pv-gitlog__col pv-gitlog__col--subject" style={{ flex: 1, minWidth: 0, paddingLeft: 0 }}>
           <span style={{ width: graphW, flexShrink: 0, position: "relative", alignSelf: "stretch" }}>
             <span className="pv-gitlog__col-grip" aria-hidden="true" onPointerDown={(e) => resizeCol("graph", e.clientX, graphW, e.currentTarget, e.pointerId)} onDoubleClick={resetCols} />
@@ -429,8 +431,8 @@ function Row(p: {
     >
       <div role="gridcell" className="pv-gitlog__subject">
         <GraphCell row={r} h={p.rowH} width={p.graphW} fade={p.fade} head={p.head} hl={p.hl} />
-        <RefChips refs={c.refs} color={r.color} requests={p.requests} />
         <span className="pv-gitlog__subject-text">{c.subject}</span>
+        <RefChips refs={c.refs} color={r.color} requests={p.requests} />
       </div>
       {p.cols.author !== undefined && (
         <div role="gridcell" className="pv-gitlog__cell pv-gitlog__author" style={{ width: p.cols.author }}>

@@ -97,21 +97,23 @@
 .pv-testsws { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-bg); min-width: 0; }
 .pv-testsws__tabs { display: flex; align-items: stretch; gap: 2px; box-sizing: border-box; height: var(--pv-bar-h); padding: 0 10px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; }
 .pv-testsws__tabs > :not([role="tab"]) { align-self: center; }
-.pv-testsws__tab { all: unset; display: inline-flex; align-items: center; padding: 0 12px; font-size: var(--pv-text-body); cursor: pointer; color: var(--chakra-colors-fg-muted); }
-.pv-testsws__tab[aria-selected="true"] { color: var(--chakra-colors-fg); background: var(--chakra-colors-selection-row-bg); }
-.pv-testsws__cmd { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; outline: none; }
-.pv-testsws__output { flex: 1; min-height: 0; display: flex; }
-.pv-testsws__output .pv-scripts__log { flex: 1; margin: 0; }
+.pv-testsws__cmd { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px 0; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); outline: none; }
+.pv-testsws__cmd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-testsws__output { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pv-testsws__output .pv-scripts__log { flex: 1; min-height: 0; margin: 0; }
 .pv-testsws__detail { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 40px; display: flex; flex-direction: column; gap: 8px; outline: none; }
-.pv-testsws__crumbs { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
-.pv-testsws__head { display: flex; align-items: center; gap: 10px; }
+/* icon · name · a word when something is wrong; the second line starts under the name */
+.pv-testsws__head { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; column-gap: 8px; row-gap: 2px; margin-bottom: 6px; }
+.pv-testsws__head .pv-tests__st { width: 18px; font-size: var(--pv-text-head); }
 .pv-testsws__title { font-size: var(--pv-text-head); font-weight: 600; }
-.pv-testsws__status { display: inline-flex; align-items: center; gap: 4px; font-size: var(--pv-text-note); padding: 1px 8px; border-radius: 999px; background: var(--chakra-colors-bg-muted); }
-.pv-testsws__status[data-st="failed"], .pv-testsws__status[data-st="error"] { background: var(--chakra-colors-tests-failed-subtle); }
-.pv-testsws__status[data-st="passed"] { background: var(--chakra-colors-tests-passed-subtle); }
-.pv-testsws__status[data-st="skipped"], .pv-testsws__status[data-st="todo"] { background: var(--chakra-colors-tests-skipped-subtle); }
-.pv-testsws__status[data-st="running"] { background: var(--chakra-colors-tests-running-subtle); }
-.pv-testsws__acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pv-testsws__status { font-size: var(--pv-text-body); color: var(--chakra-colors-fg-muted); }
+.pv-testsws__status[data-st="failed"], .pv-testsws__status[data-st="error"] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-testsws__status[data-st="running"] { color: var(--chakra-colors-tests-running-fg); }
+.pv-testsws__where { grid-column: 2 / -1; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-testsws__tabs { container: pv-testsws-tabs / inline-size; }
+.pv-testsws__acts { display: flex; gap: 6px; }
+/* a narrow workspace: the icons stay, their names are in the tooltips */
+@container pv-testsws-tabs (max-width: 640px) { .pv-testsws__acts button > span { display: none; } }
 .pv-testsws__msg { font-family: var(--chakra-fonts-code); font-size: var(--pv-text-body); white-space: pre-wrap; margin: 4px 0; }
 .pv-testsws__crash { color: var(--chakra-colors-tests-failed-fg); font-size: var(--pv-text-body); }
 .pv-testsws__error { display: flex; flex-direction: column; gap: 6px; }
@@ -120,7 +122,8 @@
 .pv-testsws__diff td { white-space: pre; padding: 0 10px; vertical-align: top; min-width: 200px; }
 .pv-testsws__diff td:first-child[data-only] { background: var(--chakra-colors-tests-failed-subtle); }
 .pv-testsws__diff td:last-child[data-only] { background: var(--chakra-colors-tests-passed-subtle); }
-.pv-testsws__h { margin-top: 6px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-testsws__h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; font-weight: 600; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+.pv-testsws__h .pv-tests__link { font-weight: 400; }
 .pv-testsws__frame-row { display: flex; align-items: center; gap: 10px; padding: 2px 4px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); cursor: pointer; outline: none; }
 .pv-testsws__frame-row:hover, .pv-testsws__frame-row:focus-visible { background: var(--chakra-colors-bg-muted); }
 .pv-testsws__frame:not([data-own]) .pv-testsws__frame-row { color: var(--chakra-colors-fg-subtle); cursor: default; }
@@ -134,7 +137,7 @@
 .pv-testsws__table tr { cursor: pointer; }
 .pv-testsws__table tr:hover { background: var(--chakra-colors-bg-muted); }
 
-/* the test bar in Code (D2: 28 px, the editor's ground) */
+/* the test bar in Code (the editor's ground) */
 .pv-testbar {
   display: flex;
   /* no room (a narrow window, a large Text size): the buttons go on a second line, never out of sight */
@@ -152,29 +155,17 @@
   overflow: hidden;
   outline: none;
 }
+/* a narrow editor: the icons stay on one line, their names are in the tooltips */
+.pv-testbar { container: pv-testbar / inline-size; }
+@container pv-testbar (max-width: 640px) { .pv-testbar button[data-act^="bar-"] > span { display: none; } }
 .pv-testbar__icon { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
 .pv-testbar__dim { color: var(--chakra-colors-fg-subtle); }
-.pv-testbar__status { flex: 4 1 0; min-width: 0; max-width: max-content; color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }
+.pv-testbar__status { flex: 4 1 0; min-width: 0; max-width: max-content; display: flex; gap: 10px; color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }
 .pv-testbar__status[data-st="crashed"] { color: var(--chakra-colors-tests-failed-fg); }
 .pv-testbar__why { color: var(--chakra-colors-fg-subtle); }
 .pv-testbar__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
-.pv-testbar__show { font-family: var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); }
 .pv-testbar__spacer { flex: 1; }
-.pv-testbar__btn {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--chakra-colors-border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.pv-testbar__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
-.pv-testbar__btn:disabled { opacity: 0.45; cursor: default; }
-.pv-testbar__btn[data-stop] { color: var(--chakra-colors-tests-failed-fg); }
+.pv-testbar [data-stop] { color: var(--chakra-colors-tests-failed-fg); }
 .pv-testbar__list { display: flex; flex-direction: column; padding: 4px; }
 .pv-testbar__list-row { all: unset; padding: 4px 8px; border-radius: 4px; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); cursor: pointer; }
 .pv-testbar__list-row:hover, .pv-testbar__list-row:focus-visible { background: var(--chakra-colors-bg-muted); }
@@ -203,7 +194,7 @@
 .pv-tests__watchline[data-state="debug"], .pv-tests__watchline[data-state="loop"] { color: var(--chakra-colors-tests-skipped-fg); }
 .pv-tests__watchline[data-state="error"] { color: var(--chakra-colors-tests-failed-fg); }
 .pv-tests__watchline:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.pv-testbar__btn[data-act="bar-watch"][aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); }
+.pv-testbar [data-act="bar-watch"][aria-pressed="true"] { color: var(--chakra-colors-tests-running-fg); background: var(--chakra-colors-tests-running-subtle); }
 .pv-status__tests [data-watch] { color: var(--chakra-colors-tests-running-fg); display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; }
 .pv-status__tests [data-watch="paused"] { color: var(--chakra-colors-tests-skipped-fg); }
 .pv-status__tests [data-watch="error"] { color: var(--chakra-colors-tests-failed-fg); }

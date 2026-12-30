@@ -497,6 +497,8 @@ try {
   // m6 (fix round 1): the .map callback is "the function at line 13"
   check(detText.includes("the function at line 13") && !detText.includes("anonymous"), "Details: What's missing names the function at line 13");
   // A31: Details' render tree marks each JSX element, natives included
+  if (!(await page.locator(".pv-jsxrow").count())) await page.getByRole("button", { name: /^Render tree/ }).last().click();
+  await page.locator(".pv-jsxrow").first().waitFor({ timeout: 4000 }).catch(() => {});
   const jsx = async (tag: string) => {
     const r = page.locator(".pv-jsxrow", { has: page.locator(`text="${tag}"`) }).first();
     return (await r.count()) ? await r.getAttribute("data-cov") : null;

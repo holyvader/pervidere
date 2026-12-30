@@ -1,13 +1,14 @@
-import { Panel } from "@pervidere/design-system";
+import { ItemRow, Panel } from "@pervidere/design-system";
 import type { LibraryScope, LoopGraph } from "@pervidere/schema";
 import { type KeyboardEvent, useState } from "react";
 import { type FlowRun, runName, useFlowRuns } from "../../lib/flowRuns.ts";
-import { STATE_WORDS } from "../../lib/flowRunView.ts";
+import { STATE_WORDS, tookWords } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import type { LoopEntry } from "../../lib/loopFiles.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { columnEntries, runEntries } from "./flowsMenu.tsx";
+import { RunMark } from "./RunMark.tsx";
 import { useNow } from "./useFlows.ts";
 import "./flows.css";
 
@@ -33,20 +34,23 @@ export function RunsColumn({ root, runs, waiting, shown, name, graph, scope, loo
     <Panel resize={{ width, onWidthChange: setWidth, onWidthCommit: (w) => writeSetting(WIDTH_KEY, w === WIDTH ? undefined : w), min: 200, max: 480, defaultWidth: WIDTH, side: "left" }}>
       <section className="pv-flw__col" aria-label="Runs" onContextMenu={menuOn(() => columnEntries(root, graph, scope))}>
         <h2 className="pv-flw__head" tabIndex={0} data-menu="">
-          Runs <span className="pv-flw__of">of {name ?? "all flows"}</span> <span>{runs.length}</span>
+          Runs <span className="pv-flw__of">{name && `of ${name}`}</span> <span>{runs.length}</span>
         </h2>
         <div className="pv-flw__list" role="listbox" aria-label="Runs" onKeyDown={step}>
           {runs.map((r) => {
             const asks = waiting.has(r.id);
+            const state = asks ? "asks" : r.state;
+            const when = capital(timeWords(new Date(r.at), now)).replace("Today ", "");
+            // what needs you now, else when it ran
+            const word = asks ? "Needs you" : r.changes === "waiting" && r.state !== "running" ? "Its changes wait" : r.state === "passed" ? undefined : STATE_WORDS[r.state];
             return (
-              <button key={r.id} type="button" role="option" aria-selected={r.id === shown} data-menu="" data-run={r.id} data-state={asks ? "asks" : r.state} className="pv-fl-run" title={r.detail} onClick={() => useFlowRuns.setState({ shown: r.id })} onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graphOf(r)), runName(r))}>
-                <span className="pv-fl-run__top">
-                  <span className="pv-fl-run__state">{asks ? "Needs you" : STATE_WORDS[r.state]}</span>
-                  <span className="pv-fl__quiet">{capital(timeWords(new Date(r.at), now)).replace("Today ", "")}</span>
-                </span>
-                {!name && <span>{runName(r)}</span>}
-                <span className="pv-fl__quiet">{r.why}</span>
-                {r.changes === "waiting" && r.state !== "running" && <span className="pv-fl-run__changes">Its changes wait for you</span>}
+              <button key={r.id} type="button" role="option" aria-selected={r.id === shown} aria-label={[name ? undefined : runName(r), asks ? "Needs you" : STATE_WORDS[r.state], word === "Its changes wait" && word, r.why, when].filter(Boolean).join(", ")} data-menu="" data-run={r.id} data-state={state} className="pv-fl-run" title={r.detail} onClick={() => useFlowRuns.setState({ shown: r.id })} onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graphOf(r)), runName(r))}>
+                <ItemRow
+                  icon={<RunMark state={state} />}
+                  title={<span className="pv-item__cut">{name ? r.why : runName(r)}</span>}
+                  now={word ? <span className="pv-fl-word" data-state={word === "Its changes wait" ? "asks" : state}>{word}</span> : <span className="pv-fl__quiet">{when}</span>}
+                  facts={[!name && <span key="why" className="pv-item__cut">{r.why}</span>, word && when, tookWords((r.endedAt ?? now.getTime()) - r.at)]}
+                />
               </button>
             );
           })}

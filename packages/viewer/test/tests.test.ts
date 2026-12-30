@@ -7,7 +7,7 @@ import { useScripts } from "../src/lib/scripts.ts";
 import { usePanel } from "../src/lib/panel.ts";
 import { barMenu, chipMenu, detailTabsMenu, panelBarMenu, tableRowMenu, detailMenu, elementTestsGroup, expectedMenu, failureMenu, fileMenu, frameMenu, gutterMenu, nodeMenu, packageMenu, popoverRowMenu, runnerMenu, evidenceMenu, debugRunMenu, tabMenu, treeAreaMenu } from "../src/components/tests/testsMenu.tsx";
 import { applyEvents, loadTests, runInContext, startTests, setTestsFilter, storedFilter, toggleRow, canRunPackage, defaultPackage, loadTestState, parsePkgKey, pkgRowKey, useTests } from "../src/lib/tests.ts";
-import { ago, barMatch, codeScope, debugRunLine, emptyCopy, packageShown, testAtLine, testCount, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
+import { ago, barCounts, barMatch, codeScope, debugRunLine, emptyCopy, packageShown, testAtLine, testCount, barStatus, countLeaves, dur, fileShown, fileView, filesOf, filterNodes, packageOfFile, rovingKey, isStale, linkPieces, nodeStatus, type RunCtx, rollup, sideBySide, snippet, summaryLine, testKeyOf } from "../src/lib/testsView.ts";
 import { isSpaceView, useExplorer } from "../src/store.ts";
 import { EditorState } from "@codemirror/state";
 import { saveBuffer, useCodeEditor } from "../src/lib/codeEditor.ts";
@@ -88,6 +88,12 @@ describe("words (design copy)", () => {
     expect(barStatus([file], ctx([res(["price", "a"], "passed", { run: "r2" })], { run: run({ status: "running", id: "r2" }) }))).toBe("Running… 1 of 3");
     expect(barStatus([file], ctx([res(["price", "a"], "passed"), res(["price", "b"], "failed")]), 2000)).toBe("1 passed · 1 failed · 4 ms · just now");
     expect(barStatus([file], ctx([res(["price", "a"], "passed")], { run: run({ status: "stopped" }) }))).toBe("Stopped · showing the previous result: 1 passed");
+  });
+  test("the bar's counts: passed, failed and what did not run; words while it runs or never ran", () => {
+    const c = ctx([res(["price", "a"], "passed"), res(["price", "n 1"], "failed")]);
+    expect(barCounts([file], c)).toEqual({ passed: 1, failed: 1, notrun: 1 });
+    expect(barCounts([file], ctx([]))).toBeUndefined();
+    for (const status of ["running", "stopped", "crashed"] as const) expect(barCounts([file], { ...c, run: run({ status }) })).toBeUndefined();
   });
   test("durations and ages", () => {
     expect(dur(4)).toBe("4 ms");

@@ -76,6 +76,7 @@ export function allDirs(files: readonly GitCommitFile[]): string[] {
 export const LETTER: Record<GitCommitFile["status"], string> = { modified: "M", added: "A", untracked: "U", deleted: "D", renamed: "R" };
 
 /** "2,100 files changed: showing the first 2,000", else "3 files changed". */
+export const countFiles = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "file" : "files"}`;
 export function filesTitle(shown: number, total?: number): string {
   const fmt = (n: number) => n.toLocaleString("en-US");
   if (total && total > shown) return `${fmt(total)} files changed: showing the first ${fmt(shown)}`;

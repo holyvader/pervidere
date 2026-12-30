@@ -1,10 +1,10 @@
-import { Popover } from "@pervidere/design-system";
-import { IconCoverage, IconDebug, IconPlay, IconStop, IconTests, IconWatch } from "@pervidere/design-system/icons";
+import { ActionIconButton, Button, Popover } from "@pervidere/design-system";
+import { IconCoverage, IconDebug, IconOpen, IconPlay, IconStop, IconTests, IconWatch } from "@pervidere/design-system/icons";
 import type { TestFile } from "@pervidere/schema/tests";
 import { useRef, useState } from "react";
 import { canDebugPackage, canRunPackage, fileKey, installRunner, runFiles, showTests, stopTests, toggleWatch, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { watchLine, watchWhy } from "../../lib/testsWatch.ts";
-import { barMatch, barStatus, packageOfFile, testCount } from "../../lib/testsView.ts";
+import { barCounts, barMatch, barStatus, packageOfFile, testCount } from "../../lib/testsView.ts";
 import { pctText } from "@pervidere/schema/coverage";
 import { rowFor, setCoverageMode, toggleCoverageLens, useCoverage } from "../../lib/coverage.ts";
 import { canCoverPackage } from "./testsMenu.tsx";
@@ -15,8 +15,8 @@ import "./tests.css";
 const base = (f: string) => f.split("/").pop() ?? f;
 
 /**
- * The test bar over a file in Code (F6, D2: 28 px, per editor group): the file's tests (a source
- * file's by name or import, a test file itself), their status, ▶ Run · Debug, or ■ Stop while they run.
+ * The test bar over a file in Code (F6, per editor group): the file's tests (a source
+ * file's by name or import, a test file itself), how they went in the colours of a result, ▶ Run · Debug, or ■ Stop while they run.
  */
 export function TestBar({ file }: { file: string }) {
   const info = useTests((s) => s.info);
@@ -42,32 +42,46 @@ export function TestBar({ file }: { file: string }) {
   const debugWhy = pkg?.runner === "bun" ? (pkg.debugNote?.why ?? "bun test can't be debugged from here") : pkg && !canDebugPackage(pkg.dir) ? `${pkg.runner} can't be debugged from here` : undefined;
   const disabledWhy = busyOther ? "A run is in progress: Stop it in Tests" : notReady;
   const label = `Tests for ${base(file)}`;
+  const counts = barCounts(tests, c);
   const count = m.kind === "test" ? testCount(m.file, c) : 0;
   return (
     <div className="pv-testbar" role="toolbar" aria-label={label} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => barMenu(file, tests, sources, failed), label)}>
       <IconTests size={14} className="pv-testbar__icon" aria-hidden />
+      <span className="pv-testbar__status" aria-live="polite" data-st={c.run?.status} title={status}>
+        {counts ? (
+          <>
+            {counts.passed > 0 && (
+              <span className="pv-tests__count" data-st="passed">
+                {counts.passed} passed
+              </span>
+            )}
+            {counts.failed > 0 && (
+              <span className="pv-tests__count" data-st="failed">
+                {counts.failed} failed
+              </span>
+            )}
+            {counts.notrun > 0 && <span>{counts.notrun} not run</span>}
+          </>
+        ) : m.kind === "test" && !mine ? (
+          `${count} ${count === 1 ? "test" : "tests"} · ${status}`
+        ) : (
+          status
+        )}
+      </span>
       {m.kind === "test" ? (
-        <>
+        sources[0] && (
           <span className="pv-testbar__dim">
-            {count} {count === 1 ? "test" : "tests"}
+            for{" "}
+            <button type="button" className="pv-link" onClick={() => openInCode(sources[0]!)} title={sources[0]}>
+              {base(sources[0])}
+            </button>
           </span>
-          <span className="pv-testbar__status" aria-live="polite" data-st={c.run?.status}>
-            {status}
-          </span>
-          {sources[0] && (
-            <span className="pv-testbar__dim">
-              Tests{" "}
-              <button type="button" className="pv-testbar__link" onClick={() => openInCode(sources[0]!)}>
-                {base(sources[0])}
-              </button>
-            </span>
-          )}
-        </>
+        )
       ) : (
         <>
-          <span className="pv-testbar__dim">{m.byImport ? "Tested by" : "Tests"}</span>
+          <span className="pv-testbar__dim">in</span>
           {tests.length === 1 ? (
-            <button type="button" className="pv-testbar__link" onClick={() => openInCode(tests[0]!.file)} title={tests[0]!.file}>
+            <button type="button" className="pv-link" onClick={() => openInCode(tests[0]!.file)} title={m.byImport ? `${tests[0]!.file} (it imports this file)` : tests[0]!.file}>
               {base(tests[0]!.file)}
             </button>
           ) : (
@@ -78,7 +92,7 @@ export function TestBar({ file }: { file: string }) {
               width="320px"
               placement="bottom-start"
               trigger={
-                <button ref={listRef} type="button" className="pv-testbar__link" onClick={() => setListOpen(!listOpen)}>
+                <button ref={listRef} type="button" className="pv-link" onClick={() => setListOpen(!listOpen)}>
                   {tests.length} test files
                 </button>
               }
@@ -104,10 +118,6 @@ export function TestBar({ file }: { file: string }) {
               </div>
             </Popover>
           )}
-          {m.byImport && <span className="pv-testbar__dim">(import)</span>}
-          <span className="pv-testbar__status" aria-live="polite" data-st={c.run?.status}>
-            {status}
-          </span>
         </>
       )}
       {notReady && <span className="pv-testbar__why">{notReady}</span>}
@@ -115,42 +125,39 @@ export function TestBar({ file }: { file: string }) {
       <span className="pv-testbar__spacer" />
       {pkg?.state === "notInstalled" && !mine ? (
         // F1 / design: Install in place of the run buttons (runs `(install)` in the Scripts console)
-        <button type="button" className="pv-testbar__btn" data-act="bar-install" disabled={busyOther} title={busyOther ? "A run is in progress: Stop it in Tests" : "Install: runs the folder's install in the Scripts console"} onClick={() => installRunner()}>
+        <Button size="xs" variant="outline" data-act="bar-install" disabled={busyOther} title={busyOther ? "A run is in progress: Stop it in Tests" : "Install: runs the folder's install in the Scripts console"} onClick={() => installRunner()}>
           Install
-        </button>
+        </Button>
       ) : mine ? (
-        <button type="button" className="pv-testbar__btn" data-act="bar-stop" data-stop="" onClick={() => void stopTests()}>
+        <Button size="xs" variant="outline" data-act="bar-stop" data-stop="" onClick={() => void stopTests()}>
           <IconStop size={12} /> Stop
-        </button>
+        </Button>
       ) : (
         <>
-          <button type="button" className="pv-testbar__btn" data-act="bar-run" disabled={!!disabledWhy || !pkg || !canRunPackage(pkg.dir)} title={disabledWhy ?? `Run ${files.length === 1 ? base(files[0]!) : `${files.length} test files`}`} onClick={() => void runFiles(files)}>
-            <IconPlay size={12} /> Run
-          </button>
-          <button type="button" className="pv-testbar__btn" data-act="bar-debug" disabled={!!disabledWhy || !!debugWhy || !pkg} title={disabledWhy ?? debugWhy ?? "Debug: stops at your breakpoints"} onClick={() => void runFiles(files, "debug")}>
-            <IconDebug size={12} /> Debug
-          </button>
-          <button type="button" className="pv-testbar__btn" data-act="bar-coverage" disabled={!!disabledWhy || !pkg || !canCoverPackage(pkg.dir)} title={disabledWhy ?? "Run these tests with coverage"} onClick={() => void runFiles(files, "coverage")}>
-            <IconCoverage size={12} /> Coverage
-          </button>
+          <Button size="xs" variant="outline" data-act="bar-run" disabled={!!disabledWhy || !pkg || !canRunPackage(pkg.dir)} title={disabledWhy ?? `Run ${files.length === 1 ? base(files[0]!) : `${files.length} test files`}`} onClick={() => void runFiles(files)}>
+            <IconPlay size={12} /> <span>Run</span>
+          </Button>
+          <Button size="xs" variant="outline" data-act="bar-debug" disabled={!!disabledWhy || !!debugWhy || !pkg} title={disabledWhy ?? debugWhy ?? "Debug: stops at your breakpoints"} onClick={() => void runFiles(files, "debug")}>
+            <IconDebug size={12} /> <span>Debug</span>
+          </Button>
+          <Button size="xs" variant="outline" data-act="bar-coverage" disabled={!!disabledWhy || !pkg || !canCoverPackage(pkg.dir)} title={disabledWhy ?? "Run these tests with coverage"} onClick={() => void runFiles(files, "coverage")}>
+            <IconCoverage size={12} /> <span>Coverage</span>
+          </Button>
         </>
       )}
       {/* watch mode (spec test-watch F3): project-wide, the same state as the Tests toolbar; no default key */}
-      <button
-        type="button"
-        className="pv-testbar__btn"
+      <ActionIconButton
+        label="Watch"
+        tooltip="native"
+        title={watchWhy(watch.ready, !!info) ?? (watch.on ? `${watchLine(watch)}. Click to stop watching` : "Watch: run the tests of each file you save")}
+        icon={<IconWatch />}
+        size="xs"
         data-act="bar-watch"
         aria-pressed={watch.on}
-        aria-label="Watch"
         disabled={!watch.on && !!watchWhy(watch.ready, !!info)}
-        title={watchWhy(watch.ready, !!info) ?? (watch.on ? `${watchLine(watch)}. Click to stop watching` : "Watch: run the tests of each file you save")}
         onClick={() => toggleWatch()}
-      >
-        <IconWatch size={12} />
-      </button>
-      <button type="button" className="pv-testbar__link pv-testbar__show" onClick={() => showTests(fileKey(files[0]!))} title="Show in Tests">
-        Show in Tests
-      </button>
+      />
+      <ActionIconButton label="Show in Tests" icon={<IconOpen />} size="xs" data-act="bar-show" onClick={() => showTests(fileKey(files[0]!))} />
     </div>
   );
 }

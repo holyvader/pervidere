@@ -59,6 +59,9 @@ describe("logColumns: header and rows from one answer", () => {
       if (c.date !== undefined) expect(c.subject).toBeGreaterThanOrEqual(need);
     }
   });
+  test("IDE-171 a hidden column gives its room to the subject", () => {
+    expect(logColumns(900, 60, cols, 72, ["author", "hash"])).toEqual({ date: 92, subject: 900 - 92 });
+  });
   test("a wider graph (more lanes) takes columns away sooner", () => {
     expect(logColumns(500, 60, cols, 72).hash).toBe(72);
     expect(logColumns(500, 200, cols, 72).hash).toBeUndefined();

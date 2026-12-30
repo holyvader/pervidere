@@ -1,4 +1,4 @@
-import { Popover } from "@pervidere/design-system";
+import { Button, Popover } from "@pervidere/design-system";
 import { IconContracts, IconPlay } from "@pervidere/design-system/icons";
 import { useMemo, useState } from "react";
 import { listBy, runLines, showContracts, showLine, useContractViews } from "../../lib/contracts.ts";
@@ -7,7 +7,7 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { useTests } from "../../lib/tests.ts";
 import { CantRunNote } from "./CantRunNote.tsx";
 import { fileContractsMenu, lineInCodeMenu } from "./contractsMenu.tsx";
-import { StateBadge } from "./StateBadge.tsx";
+import { StateBadge, StateIcon } from "./StateBadge.tsx";
 import "./contracts.css";
 
 /** The contract lines about the file open in Code and whether they hold: a chip in its path row, the lines under it. Nothing when there are none. */
@@ -27,7 +27,7 @@ export function FileContracts({ file }: { file: string }) {
       placement="bottom-end"
       trigger={
         <button type="button" className="pv-ct-file" data-menu="" data-state={h.state} aria-label={`Contracts of this file: ${h.text}`} title={`Contracts of this file: ${countLine(of.counts)}`} onContextMenu={(e) => openMenu(e, () => fileContractsMenu(of, file), "Contracts")}>
-          <IconContracts size={13} aria-hidden /> <StateBadge state={h.state} text={h.text} />
+          <StateIcon state={h.state} size={14} /> <StateBadge state={h.state} text={h.text} icon={false} quiet />
         </button>
       }
     >
@@ -48,13 +48,13 @@ function FileLines({ of, file, close }: { of: Lines; file: string; close: () => 
       </div>
       <div className="pv-ct-file__foot">
         {tested.length > 0 && (
-          <button type="button" className="pv-tests__btn" data-act="run-file-lines" disabled={busy} onClick={() => void runLines(tested)}>
+          <Button size="xs" variant="outline" data-act="run-file-lines" disabled={busy} onClick={() => void runLines(tested)}>
             <IconPlay size={13} /> Run their tests
-          </button>
+          </Button>
         )}
-        <button type="button" className="pv-tests__btn" data-act="show-file-contract" onClick={() => (close(), listBy("folders"), showContracts({ folder: of.dir }))}>
+        <Button size="xs" variant="outline" data-act="show-file-contract" onClick={() => (close(), listBy("folders"), showContracts({ folder: of.dir }))}>
           <IconContracts size={13} /> {of.dir ? `All of ${of.dir}` : folderName("")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -70,7 +70,7 @@ function Group({ title, lines, close }: { title: string; lines: LineView[]; clos
             <span className="pv-ct__id">{l.line.id}</span> {l.line.text}
             <span className="pv-ct__quiet">{evidence(l)}</span>
           </span>
-          <StateBadge state={l.state} />
+          <StateBadge state={l.state} quiet />
         </button>
       ))}
     </section>

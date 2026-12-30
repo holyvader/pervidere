@@ -153,8 +153,7 @@ try {
   check(await page.locator(".pv-testsws__diff").isVisible(), "Expected / Received table");
   const frame = page.locator(".pv-testsws__frame[data-own] .pv-testsws__frame-row").first();
   check((await frame.innerText()).includes(`${P}/price.test.ts:9`), "the own frame: price.test.ts:9");
-  check((await detail.innerText()).includes("1 frame in node_modules"), "the node_modules frame is folded");
-  await frame.click();
+  check((await detail.innerText()).includes("1 more in node_modules"), "the node_modules frame is folded");
   await page.locator(".pv-testsws__snippet div[data-at]").waitFor({ timeout: 5000 });
   check((await page.locator(".pv-testsws__snippet div[data-at]").innerText()).includes("toEqual"), "the frame's snippet marks the failing line (A18)");
   await shot("02-failure");
@@ -349,8 +348,10 @@ try {
   await waitT('E.getState().viewMode === "code" && !E.getState().pluginSpace');
   const bar = page.getByRole("toolbar", { name: "Tests for price.test.ts" });
   await bar.waitFor({ timeout: 10000 });
-  check((await bar.innerText()).includes("7 tests"), `the bar on a test file after a run: 7 tests, the template's cases counted (m5, F5.5: ${(await bar.innerText()).match(/\d+ tests?/)?.[0]})`);
-  check((await bar.innerText()).includes("4 passed · 1 failed"), "the bar: the file's last result");
+  const barText = (await bar.innerText()).replace(/\s+/g, " ");
+  check(barText.includes("4 passed 1 failed 2 not run"), `the bar: the file's last result, the template's cases counted (7: m5, F5.5: ${barText})`);
+  // (the bar is there before the editor has drawn the file)
+  await page.locator(".cm-pvTestFail").first().waitFor({ timeout: 8000 }).catch(() => {});
   check(await page.locator('.cm-pvTest[data-line="4"][data-st="passed"]').isVisible(), "gutter: ▶ on a passed test (line 4)");
   check(await page.locator('.cm-pvTest[data-line="8"][data-st="failed"]').isVisible(), "gutter: ✗ on the failed test (line 8)");
   check(await page.locator(".cm-pvTestFail").first().isVisible(), "the failure shows under its line");
@@ -406,7 +407,7 @@ try {
   check((await srcBar.innerText()).includes("price.test.ts"), "the bar on price.ts names price.test.ts");
   await srcBar.locator("[data-act=bar-run]").click();
   await waitRunEnd();
-  check((await srcBar.innerText()).includes("4 passed · 1 failed"), "Run from the bar: the result in the bar");
+  check((await srcBar.innerText()).replace(/\s+/g, " ").includes("4 passed 1 failed 2 not run"), "Run from the bar: the result in the bar");
 
   // keys: ⌃⇧R / Ctrl+Shift+F10 runs the file in front
   await page.locator(".cm-content").first().click();
@@ -513,10 +514,12 @@ try {
     const tb = (await strip.getByRole("tab", { name: "Coverage" }).boundingBox())!;
     await page.mouse.click(tb.x + tb.width + 12, sb.y + sb.height / 2, { button: "right" });
     check(has(await labelsOr(), "Show Result", "Show Output", "Show Coverage", "Copy command line"), "R3: the Result / Output strip's gap menu");
-    const copyCmd = strip.getByRole("button", { name: "Copy the command line" });
+    await strip.getByRole("tab", { name: "Output" }).click();
+    const copyCmd = page.locator(".pv-testsws__cmd").getByRole("button", { name: "Copy the command line" });
     await copyCmd.click({ button: "right" });
-    check(has(await labelsOr(), "Copy command line", "Show Result"), "R3: the Copy the command line button's menu");
-    check(has(await shiftF10(copyCmd), "Copy command line"), "R3: ⇧F10 on the Copy button opens the strip's menu");
+    check(has(await labelsOr(), "Copy command line"), "R3: the Copy the command line button's menu");
+    check(has(await shiftF10(copyCmd), "Copy command line"), "R3: ⇧F10 on the Copy button opens its menu");
+    await strip.getByRole("tab", { name: "Result" }).click();
 
     // R1: ⌃⇧R on the diagram with an element of price.ts selected runs price.test.ts
     await rail.click();
@@ -549,7 +552,7 @@ try {
       await openFromTree(multi);
       const mbar = page.getByRole("toolbar", { name: `Tests for ${multi.split("/").pop()}` });
       await mbar.waitFor({ timeout: 8000 });
-      await mbar.getByRole("button", { name: /\d+ test files/ }).click();
+      await mbar.getByRole("button", { name: /^\d+ test files/ }).click();
       const prow = page.locator(".pv-testbar__list-row").first();
       await prow.waitFor({ timeout: 4000 });
       check(has(await shiftF10(prow), "Open test", "Run", "Show in Tests"), "R7: ⇧F10 on a popover row opens its menu");

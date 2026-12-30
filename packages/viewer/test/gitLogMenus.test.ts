@@ -102,7 +102,13 @@ describe("panel, header and chips", () => {
     const f = () => {};
     expect(labels(sashMenu({ reset: f, collapse: f }))).toEqual(["Reset width", "Collapse the pane"]);
     expect(labels(stripMenu({ open: f, reset: f }))).toEqual(["Open the pane", "Reset width"]);
-    expect(labels(columnHeaderMenu(f))).toEqual(["Reset column widths"]);
+    expect(labels(columnHeaderMenu(f))).toEqual(["Author", "Date", "Hash", "|", "Reset column widths"]);
+    const toggled: string[] = [];
+    const cols = columnHeaderMenu(f, ["hash"], (c) => toggled.push(c));
+    expect(cols.map((e) => e.type === "item" && !!e.icon)).toEqual([true, true, false, false, false]); // the tick: shown
+    const hash = cols[2]!;
+    if (hash.type === "item") hash.onSelect?.();
+    expect(toggled).toEqual(["hash"]);
     expect(labels(uncommittedMenu())).toEqual(["Show all changes", "Show the Changes view"]);
     expect(labels(newCommitsMenu(f))).toEqual(["Show them (scroll to top)"]);
   });

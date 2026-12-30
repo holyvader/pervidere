@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.163
+- Better: A calmer Git log, Tests, Contracts and Agents & flows (#288)
+  What is fine is a green icon; only what is wrong, isn't proven or waits for you has a word, in its colour.
+  Run, Debug, Compare and the other buttons stand over the details, and a file and line is a link.
+  Right-click the Git log's column names to hide Author, Date or Hash.
+
 ## 0.8.162
 - New: A panel you ask an assistant for can hold switches from Settings, for example "wrap long lines" (#287)
   Each is the setting itself, under the name Settings has for it: change it in either place and both agree.

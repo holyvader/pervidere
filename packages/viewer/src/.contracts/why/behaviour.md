@@ -275,3 +275,7 @@ tickets: #285
 ## IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
 Bart (2026-12-30): "info like 7 inside is not needed - there should be an option to disable this thing - so user won't expand a file. Keep it in project settings because it should affect other file trees"
 tickets: #286
+
+## IDE-171 a right-click on the Git log's column names hides and shows Author, Date and Hash, kept for next time; branch and tag names come after a commit's subject
+Part of the calmer design Bart approved on 2026-12-30: a narrow log keeps its room for the subject, which is what you read first, and labels in front of it moved every subject to another place
+tickets: #288

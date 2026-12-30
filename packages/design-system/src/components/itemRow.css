@@ -9,7 +9,8 @@
 .pv-item__now, .pv-item__end { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: var(--pv-text-note); }
 .pv-item__facts { flex: 1; display: flex; align-items: center; min-width: 0; overflow: hidden; }
 .pv-item__fact { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.pv-item__fact:first-child { flex-shrink: 0; max-width: 100%; }
+/* a short fact is whole or cut off with the row; only the ones made to be cut (.pv-item__cut) give way */
+.pv-item__fact:first-child, .pv-item__fact:not(:has(.pv-item__cut)) { flex-shrink: 0; max-width: 100%; }
 .pv-item__fact + .pv-item__fact::before { content: "·"; flex: none; margin-left: 5px; color: var(--chakra-colors-fg-subtle); }
 .pv-item__cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* a link in a row: a ticket, a pull request, an address */

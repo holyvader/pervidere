@@ -11,11 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.147
+## 0.8.148
 - Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
   Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
   The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
   Details start short: closed lists say in one line what is in them, and the ones you open stay open.
+
+## 0.8.147
+- Fixed: The Live preview moves to its own window again in the desktop app
+  "Move to a New Window" did nothing since 0.8.98.
 
 ## 0.8.146
 - New: claude.ai designs open in a window of the app, and Claude can build from them

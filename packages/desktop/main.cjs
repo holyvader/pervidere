@@ -11,6 +11,7 @@ const legacy = require("./legacy.cjs");
 const update = require("./update.cjs");
 const background = require("./background.cjs");
 const preview = require("./previewWindow.cjs");
+const design = require("./designWindow.cjs");
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -43,6 +44,8 @@ let mainWindow = null;
 /** The live preview's own window, while it has one (previewWindow.cjs). @type {import("electron").BrowserWindow | null} */
 let previewWin = null;
 const previewPlace = path.join(app.getPath("userData"), "preview-window.json");
+/** The windows of claude.ai designs, by the design's id (designWindow.cjs). @type {Map<string, import("electron").BrowserWindow>} */
+const designWins = new Map();
 /** The sidecar's origin (http://127.0.0.1:<port>), once it has printed it. */
 let sidecarOrigin = null;
 /** The sidecar's pages or the bundled loading page: not another server on the loopback address (a previewed app's proxy, a dev server). */
@@ -285,6 +288,7 @@ function createWindow() {
   win.on("closed", () => {
     mainWindow = null;
     if (previewWin && !previewWin.isDestroyed()) previewWin.destroy();
+    for (const w of designWins.values()) w.destroy();
   });
   win.once("ready-to-show", () => win.show());
   watchMenu(win);
@@ -313,6 +317,10 @@ function createWindow() {
   // …but for the live preview's own window, which the app draws in
   win.webContents.setWindowOpenHandler((asked) => {
     if (preview.isPreviewWindow(asked, sidecarOrigin, !!previewWin)) return { action: "allow", overrideBrowserWindowOptions: previewWindowOptions(win) };
+    if (design.isDesignWindow(asked, sidecarOrigin)) {
+      openDesign(win, asked.url);
+      return { action: "deny" };
+    }
     // that page is the app's own: never a tab of the browser
     if (isWebLink(asked.url) && !isOwnPage(asked.url)) void shell.openExternal(asked.url);
     return { action: "deny" };
@@ -398,12 +406,97 @@ function watchPreviewWindow(win, child) {
   });
 }
 
+// ── a claude.ai design's own window (designWindow.cjs; the page asks: viewer lib/designs.ts) ──
+
+let designSession = null;
+/** Its own cookies, kept: you sign in to claude.ai once, and nothing of the app is there. */
+function claudeSession() {
+  if (designSession) return designSession;
+  designSession = require("electron").session.fromPartition(design.PARTITION);
+  designSession.setPermissionRequestHandler((_contents, permission, callback) => callback(design.grants(permission)));
+  designSession.setPermissionCheckHandler((_contents, permission) => design.grants(permission));
+  return designSession;
+}
+const designPreferences = () => ({ session: claudeSession(), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged });
+
+/** The design in a window: the one it already has, else a new one a step from the last. */
+function openDesign(win, url) {
+  const id = design.designId(url);
+  const open = designWins.get(id);
+  if (open) {
+    // another artboard of it, or the same link again
+    if (open.webContents.getURL() !== url) void open.loadURL(url).catch(() => {});
+    if (open.isMinimized()) open.restore();
+    open.show();
+    open.focus();
+    return;
+  }
+  const place = preview.placeOf(undefined, [], screen.getDisplayMatching(win.getBounds()).workArea);
+  const step = (designWins.size % 6) * 28;
+  const child = new BrowserWindow({
+    ...place,
+    x: place.x + step,
+    y: place.y + step,
+    minWidth: 480,
+    minHeight: 400,
+    title: "Design",
+    backgroundColor: "#111214",
+    autoHideMenuBar: true,
+    webPreferences: designPreferences(),
+  });
+  designWins.set(id, child);
+  child.on("closed", () => designWins.delete(id));
+  watchDesignPage(child, url);
+  void child.loadURL(url).catch(() => {});
+}
+
+/** A design's page, or its sign-in's own window: it stays on claude.ai, any other link opens in the browser. */
+function watchDesignPage(child, home) {
+  const wc = child.webContents;
+  wc.on("context-menu", (_e, params) => nativeContextMenu(child, params, home));
+  wc.setWindowOpenHandler(({ url }) => {
+    // "Continue with Google" and the like
+    if (home && design.isSignIn(wc.getURL()) && design.goes(url, wc.getURL()) === "stay")
+      return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 680, autoHideMenuBar: true, webPreferences: designPreferences() } };
+    if (isWebLink(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  wc.on("did-create-window", (popup) => watchDesignPage(popup));
+  wc.on("will-navigate", (e, url) => {
+    const to = design.goes(url, wc.getURL());
+    if (to === "stay") return;
+    e.preventDefault();
+    if (to === "browser") void shell.openExternal(url);
+  });
+  wc.on("will-redirect", (e) => {
+    if (e.isMainFrame && new URL(e.url).protocol !== "https:") e.preventDefault();
+  });
+  // ⌘W: the menu's would close a tab of the main window
+  wc.on("before-input-event", (e, input) => {
+    if (!preview.isCloseKey(input, process.platform)) return;
+    e.preventDefault();
+    child.close();
+  });
+  // claude.ai saves as you edit: closing, and quitting the app, never wait for its page
+  wc.on("will-prevent-unload", (e) => e.preventDefault());
+  // (-3: another page was asked for meanwhile)
+  wc.on("did-fail-load", async (_e, code, reason, _url, isMainFrame) => {
+    if (!home || !isMainFrame || code === -3 || child.isDestroyed()) return;
+    const { response } = await dialog.showMessageBox(child, { type: "warning", message: "Couldn't open the design", detail: `claude.ai didn't load (${reason}). Check your internet connection, then try again.`, buttons: ["Try again", "Open in browser", "Close"], defaultId: 0, cancelId: 2 });
+    if (child.isDestroyed()) return;
+    if (response === 0) return void child.loadURL(home).catch(() => {});
+    if (response === 1) void shell.openExternal(home);
+    child.close();
+  });
+}
+
 /**
  * The native right-click menu for what the page leaves to the system (Electron shows none on its
  * own): text fields (spelling, Undo / Redo, Cut / Copy / Paste, Select all), selected text, web
  * links and images. The app's own menus call preventDefault, and then this event never comes.
+ * `design`: the claude.ai design the window shows.
  */
-function nativeContextMenu(win, params) {
+function nativeContextMenu(win, params, design) {
   const items = [];
   const sep = () => items.length && items[items.length - 1].type !== "separator" && items.push({ type: "separator" });
   if (params.isEditable) {
@@ -434,6 +527,10 @@ function nativeContextMenu(win, params) {
       items.push({ role: "copy" });
       if (process.platform === "darwin") items.push({ label: `Look up "${params.selectionText.trim().slice(0, 24)}"`, click: () => win.webContents.showDefinitionForSelection() });
     }
+  }
+  if (design) {
+    sep();
+    items.push({ label: "Reload", click: () => win.webContents.reload() }, { label: "Open in browser", click: () => void shell.openExternal(design) }, { type: "separator" }, { label: "Copy link to the design", click: () => clipboard.writeText(design) });
   }
   if (items.length && items[items.length - 1].type === "separator") items.pop();
   if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
@@ -486,6 +583,7 @@ function goBackground(win) {
   }
   drawTray();
   if (previewWin && !previewWin.isDestroyed()) previewWin.hide();
+  for (const w of designWins.values()) w.hide();
   win.hide();
 }
 function stopBackground(win) {
@@ -499,6 +597,7 @@ function comeBack(win) {
   if (win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   if (previewWin && !previewWin.isDestroyed()) previewWin.showInactive();
+  for (const w of designWins.values()) if (!w.isVisible()) w.showInactive();
   win.show();
   win.focus();
 }

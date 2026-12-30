@@ -127,19 +127,19 @@ describe("a flow's question over the message box", () => {
 describe("the suggested message", () => {
   const box: BoxNow = { text: "", engine: "claude", taken: false, attached: false, small: false };
   const c = { suggestion: "run the tests", engine: undefined };
-  test("IDE-90 it stands in the empty box only, and gives way to whatever else the box is for", () => {
+  test("IDE-94 it stands in the empty box only, and gives way to whatever else the box is for", () => {
     expect(suggestionShown(c, box)).toBe("run the tests");
     for (const other of [{ text: "r" }, { taken: true }, { attached: true }, { small: true }]) expect(suggestionShown(c, { ...box, ...other })).toBeUndefined();
   });
-  test("IDE-90 for each assistant, but not for one that hasn't seen the conversation", () => {
+  test("IDE-94 for each assistant, but not for one that hasn't seen the conversation", () => {
     for (const engine of ["claude", "codex", "gemini"] as const) expect(suggestionShown({ ...c, engine }, { ...box, engine })).toBe("run the tests");
     expect(suggestionShown(c, { ...box, engine: "codex" })).toBeUndefined();
   });
-  test("IDE-90 it isn't kept with the conversation, and a new one has none", () => {
+  test("IDE-94 it isn't kept with the conversation, and a new one has none", () => {
     expect(JSON.stringify(toRecord({ ...EMPTY_CONVERSATION, conversationId: "c", suggestion: "run the tests" }))).not.toContain("run the tests");
     expect("suggestion" in EMPTY_CONVERSATION).toBe(true);
   });
-  test("IDE-90 its right-click menu; switched off, the one shown goes too", () => {
+  test("IDE-94 its right-click menu; switched off, the one shown goes too", () => {
     const m = suggestionMenu("run the tests", () => {}, () => {});
     expect(labels(m)).toEqual(["Use the suggestion", "Copy", "Dismiss", "Stop suggesting messages"]);
     useAgent.setState({ suggestion: "run the tests" });

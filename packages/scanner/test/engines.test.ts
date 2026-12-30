@@ -359,7 +359,7 @@ test("ENG-3 a parallel step writes its one file and nothing else, in every mode"
 
 const resume = "0199aaaa-0000-7000-8000-000000000001";
 for (const engine of ["codex", "gemini"] as const)
-  test(`IDE-90 ${engine} is asked aside what may come next, and the conversation doesn't see it`, async () => {
+  test(`IDE-94 ${engine} is asked aside what may come next, and the conversation doesn't see it`, async () => {
     const t = await turn(engine, "hi", { resume, more: { suggest: true } });
     expect(await suggestionFor({ path: t.dir })).toBe("run the tests");
     // the turn itself is as ever: one answer, one result, nothing asked
@@ -373,7 +373,7 @@ for (const engine of ["codex", "gemini"] as const)
     expect(await suggestionFor({ path: t.dir })).toBeNull();
   });
 
-test("IDE-90 nothing extra is asked of them after a first answer, for a plan, or when it wasn't wanted", async () => {
+test("IDE-94 nothing extra is asked of them after a first answer, for a plan, or when it wasn't wanted", async () => {
   for (const engine of ["codex", "gemini"] as const)
     for (const o of [{ more: { suggest: true } }, { resume, mode: "plan", more: { suggest: true } }, { resume }]) {
       const t = await turn(engine, "hi", o);

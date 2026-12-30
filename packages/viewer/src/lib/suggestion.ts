@@ -3,7 +3,7 @@ import type { Conversation } from "./agent.ts";
 
 /*
  * What you may write next, as the assistant guesses after its answer (scanner/src/suggestion.ts): it stands
- * in the empty message box, and Tab writes it there (IDE-90). It is only ever text in the box: nothing is
+ * in the empty message box, and Tab writes it there (IDE-94). It is only ever text in the box: nothing is
  * sent until you send it.
  */
 

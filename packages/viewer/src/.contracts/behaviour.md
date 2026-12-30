@@ -175,5 +175,13 @@ IDE-88 loading a project, or reading it again, never holds the window: its data 
   tags: projects
 IDE-89 a chat closes from its tab: the tab goes and its conversations are in Main's History; it is asked first only when it still works, has messages waiting or has its own copy of the project; Main stays
   tags: assistants
-IDE-90 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
+IDE-90 a panel you ask an assistant for is a side view like the app's own: it moves left, right and below, and is kept in the project or for you
+  tags: panels, assistants
+IDE-91 a panel holds no code, no HTML and no address, only which of the app's data to show and how; one that has anything else is listed with what is wrong and never drawn
+  tags: panels, security
+IDE-92 a panel shows only data the app reads itself; the assistant that writes it is given the list of what there is and what you asked, never the data
+  tags: panels, security
+IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test or a script
+  tags: panels, menus
+IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants

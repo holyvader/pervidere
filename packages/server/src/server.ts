@@ -49,6 +49,7 @@ import { libraryRequest } from "@pervidere/scanner/agent-library";
 import { BACKENDS_BODY_MAX, backendsRequest, readAsBackend } from "@pervidere/scanner/backends";
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
+import { PANELS_BODY_MAX, panelsRequest } from "@pervidere/scanner/panels";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "@pervidere/scanner/flow-files";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
@@ -1193,6 +1194,21 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = loopsRequest(path.slice("/api/agent/loops".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+    return json(r.body, r.status);
+  }
+  // Custom panels (scanner/src/panels.ts): listed, saved, deleted, and one asked of an assistant
+  if (path === "/api/panels" || path.startsWith("/api/panels/")) {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, PANELS_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await panelsRequest(path.slice("/api/panels".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, req.signal);
     return json(r.body, r.status);
   }
   // A flow drawn or changed by an assistant for the flow editor (scanner/src/flowDraft.ts): nothing is saved

@@ -1,0 +1,39 @@
+/* Custom panels: blocks drawn top to bottom. Rows reuse the plugin views' look (plugins/pluginView.css), so a list is a list everywhere. No colours of their own. */
+.pv-cpanel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pv-cpanel__body { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; outline: none; }
+.pv-cpanel__heading { padding: 14px 12px 4px; }
+.pv-cpanel__heading-text { font-size: calc(13px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg); overflow-wrap: anywhere; }
+.pv-cpanel__note { margin-top: 2px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); overflow-wrap: anywhere; }
+.pv-cpanel__title { display: flex; align-items: baseline; gap: 6px; padding: 10px 12px 3px; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
+.pv-cpanel__title-count { font-weight: 400; letter-spacing: 0; }
+.pv-cpanel__quiet { padding: 4px 12px 6px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); overflow-wrap: anywhere; }
+.pv-cpanel__counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; padding: 10px 12px 4px; }
+.pv-cpanel__count { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; outline: none; }
+.pv-cpanel__count:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
+.pv-cpanel__count-n { font-size: calc(20px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.15; color: var(--chakra-colors-fg); font-variant-numeric: tabular-nums; }
+.pv-cpanel__count-label { font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cpanel .pv-pview__row { cursor: pointer; outline: none; padding-left: 12px; white-space: nowrap; }
+.pv-cpanel .pv-pview__row:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
+.pv-cpanel .pv-pview__row[data-section] { cursor: default; font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-cpanel .pv-pview__row[data-section]:hover { background: transparent; }
+.pv-cpanel .pv-pview__row[data-two] { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding-top: 4px; padding-bottom: 5px; }
+.pv-cpanel__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-cpanel__kicker { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
+.pv-cpanel__status { font-size: calc(11.5px * var(--pv-text-scale, 1)); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-cpanel__title2 { overflow: hidden; text-overflow: ellipsis; padding-left: 18px; }
+.pv-cpanel__tablewrap { overflow-x: auto; padding: 0 6px; }
+.pv-cpanel__table { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-cpanel__table th { padding: 3px 6px; text-align: left; font-weight: 600; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; }
+.pv-cpanel__table td { padding: 3px 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg); }
+.pv-cpanel__table th[data-num], .pv-cpanel__table td[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.pv-cpanel__table tbody tr { cursor: pointer; outline: none; }
+.pv-cpanel__table tbody tr:hover { background: var(--chakra-colors-bg-muted); }
+.pv-cpanel__table tbody tr:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
+.pv-cpanel__message { padding: 24px 12px; }
+.pv-cpanel-row { display: flex; align-items: center; gap: 6px; min-height: calc(24px * var(--pv-text-scale, 1)); padding: 0 8px 0 14px; }
+.pv-cpanel-row__main { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--chakra-colors-fg); font: inherit; font-size: calc(12.5px * var(--pv-text-scale, 1)); text-align: left; cursor: pointer; padding: 2px 0; outline: none; }
+.pv-cpanel-row:hover { background: var(--chakra-colors-bg-muted); }
+.pv-cpanel-row__main:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+.pv-cpanel-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cpanel-row__bad { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-cpanel-section { flex-shrink: 0; max-height: 45%; overflow-y: auto; border-top: 1px solid var(--chakra-colors-border); padding-bottom: 8px; }

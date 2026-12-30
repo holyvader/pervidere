@@ -1,7 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 /*
- * What you would probably write next, offered in the empty message box (IDE-90). Claude Code says it by
+ * What you would probably write next, offered in the empty message box (IDE-94). Claude Code says it by
  * itself after an answer (`promptSuggestions`); Codex and Gemini are asked aside, in a session of its own
  * that the conversation never sees (codexQuery.ts, geminiQuery.ts). It comes a moment after the answer, so
  * the turn ends without it and the page asks for it (POST /api/agent/suggestion).

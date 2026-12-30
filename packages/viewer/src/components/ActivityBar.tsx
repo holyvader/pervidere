@@ -4,7 +4,7 @@ import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
 import { isComparison } from "../lib/diff.ts";
 import { usePlugins } from "../lib/pluginsStore.ts";
-import { useExplorer } from "../store.ts";
+import { type TreeView, useExplorer } from "../store.ts";
 import { isMac, keyHint } from "../lib/keymap.ts";
 import { hidePanel, showPanel, usePanel } from "../lib/panel.ts";
 import { toggleGitSpace } from "../lib/gitSpace.ts";
@@ -24,6 +24,7 @@ import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { ViewIcon } from "./containers/viewIcon.tsx";
 import { openMenu } from "../lib/menuHost.ts";
+import { isPanelView, usePanels } from "../lib/panels.ts";
 import { isWorking, useAgent } from "../lib/agent.ts";
 
 const MOD = isMac ? "⌘" : "Ctrl+";
@@ -64,6 +65,7 @@ export function ActivityBar() {
   const needsYou = useClaudeTabStates((s) => new Set(Object.entries(s).filter(([, v]) => v === "needs-input").map(([k]) => k)).size);
   // view containers (R5): the movable views living here now (moved-out ones leave, moved-in ones join)
   useViewLayout((s) => s.layout);
+  usePanels((s) => s.list);
   const claudeRunning = useAgent(isWorking);
   const leftViews = snapshot ? viewsInContainer("left") : [];
   const here = new Set(leftViews.map((v) => v.id));
@@ -119,6 +121,12 @@ export function ActivityBar() {
               />
             );
           })}
+          {/* custom panels: each a side view, after the plugins', while it lives here */}
+          {leftViews
+            .filter((v) => isPanelView(v.id))
+            .map((v) => (
+              <Item key={v.id} view={v.id} label={v.title} active={!space && open && view === v.id} icon={<ViewIcon id={v.id} />} onClick={() => pickSideView(v.id as TreeView)} />
+            ))}
         </>
       )}
       <Box flex="1" />

@@ -84,7 +84,7 @@ export interface ScanState {
   reason?: "outdated";
 }
 
-export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | "contracts" | "flows" | "git" | `plugin:${string}` | "details" | "claude";
+export type TreeView = "projects" | "project" | "diff" | "search" | "tests" | "contracts" | "flows" | "git" | `plugin:${string}` | `panel:${string}` | "details" | "claude";
 /** A side view that brings a workspace over the main area: the Tests workspace, the Git workspace (GT1), or a plugin's `tabs` view. */
 export type SpaceView = "tests" | "contracts" | "flows" | "git" | `plugin:${string}`;
 /** The workspace over the main area (design §18; Tests: D11): a `tabs` plugin view or Tests, and what to go back to. */

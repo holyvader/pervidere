@@ -1,0 +1,144 @@
+import type { MenuEntry } from "@pervidere/design-system";
+import { IconAgent, IconCode, IconCopy, IconDiff, IconEdit, IconHistory, IconNewTab, IconOpen, IconPlus, IconRescan, IconScripts, IconTests, IconTrash } from "@pervidere/design-system/icons";
+import type { HostRequestRow } from "@pervidere/schema";
+import { panelSource } from "@pervidere/schema/panels";
+import { useAgent } from "../../lib/agent.ts";
+import { openCode } from "../../lib/codeEditor.ts";
+import { openGitLog, showRefHistory, useGitLog } from "../../lib/gitLog.ts";
+import { openDiff } from "../../lib/gitStatus.ts";
+import { showPanel } from "../../lib/panel.ts";
+import { cellText, type LiveRow, rowLook } from "../../lib/panelRows.ts";
+import { duplicatePanel, entryOf, openPanelDialog, type PanelKey, panelOf, panelViewId, usePanels } from "../../lib/panels.ts";
+import { loadPanelData } from "../../lib/panelSources.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
+import { useScripts } from "../../lib/scripts.ts";
+import { showTests } from "../../lib/tests.ts";
+import { viewInfo, whereIs } from "../../lib/viewContainers.ts";
+import { useExplorer } from "../../store.ts";
+import { moveToEntries } from "../containers/viewMenus.tsx";
+import { openMr } from "../gitlog/mrActions.ts";
+import { mrMenu } from "../gitlog/mrMenus.tsx";
+import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { askClaudePath } from "../menus/fileTreeMenu.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
+
+/*
+ * Custom panels: what a click on a row opens and every right-click menu (CLAUDE.md: every surface has one),
+ * in the shared group order: navigate · the place's own · copy and reveal · Ask Claude · destructive last.
+ * A row's menu is its kind's: a merge request has the Git workspace's own menu, a file the paths and reveal
+ * of every file. The recipe has no say in it. Tested in test/panelMenus.test.ts.
+ */
+
+const item = (value: string, label: string, onSelect: () => void, more: Partial<Extract<MenuEntry, { type: "item" }>> = {}): MenuEntry => ({ type: "item", value, label, onSelect, ...more });
+const root = () => useExplorer.getState().snapshot?.rootDir;
+
+/** The request in the Compare dialog; the repository is read first when the Git workspace hasn't been opened yet. */
+export async function openRequest(r: HostRequestRow) {
+  const dir = root();
+  const ready = () => useGitLog.getState().dir === dir && !!useGitLog.getState().refs;
+  if (dir && !ready()) {
+    openGitLog(dir);
+    await new Promise<void>((done) => {
+      const stop = useGitLog.subscribe(() => ready() && (stop(), done()));
+      setTimeout(() => (stop(), done()), 8000);
+    });
+  }
+  openMr(r);
+}
+
+/** What a click (or Enter) on a row does: it opens the thing inside the app. */
+export function openRow(r: LiveRow) {
+  if (r.request) return void openRequest(r.request);
+  if (r.branch) return showRefHistory(r.branch.ref, root());
+  if (r.file) return r.file.status === "deleted" ? undefined : openDiff(r.file.path);
+  if (r.test) return openCode({ file: r.test.file, line: r.test.line ?? 1 });
+  if (r.script) {
+    useScripts.getState().show(r.script.name);
+    showPanel("scripts");
+  }
+}
+
+/** Copy ▸ every field the row has, under the catalogue's names. */
+function copyFields(source: string, r: LiveRow): MenuEntry {
+  const fields = (panelSource(source)?.fields ?? []).filter((f) => cellText(f, r.values[f.id]) !== "" && f.type !== "boolean");
+  return { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: fields.slice(0, 8).map((f) => item(`copy:${f.id}`, f.label, () => copyText(String(r.values[f.id]), f.label.toLowerCase()))) };
+}
+
+/** A row's menu, by what the row is. */
+export function rowMenu(source: string, r: LiveRow): MenuEntry[] {
+  if (r.request) return mrMenu(r.request, { picked: true });
+  const open = later(() => openRow(r));
+  if (r.branch)
+    return groups(
+      [item("history", "Show its history", open, { icon: <IconHistory size={I} /> })],
+      [copyFields(source, r)],
+      [item("ask", "Ask Claude about this branch", () => askAbout(`the branch ${r.branch!.name}`), { icon: <IconAgent size={I} /> })],
+    );
+  if (r.file) {
+    const gone = r.file.status === "deleted";
+    return groups(
+      gone ? [] : [item("diff", "Show changes", open, { icon: <IconDiff size={I} /> }), item("code", "Open file", later(() => openCode({ file: r.file!.path, line: 1 })), { icon: <IconCode size={I} /> })],
+      [pathCopySubmenu(r.file.path), ...(gone ? [] : revealEntries(r.file.path))],
+      gone ? [] : [askClaudePath({ path: r.file.path, folder: false })],
+    );
+  }
+  if (r.test)
+    return groups(
+      [item("code", "Open the test", open, { icon: <IconCode size={I} /> }), item("tests", "Show in Tests", later(() => showTests()), { icon: <IconTests size={I} /> })],
+      [copyFields(source, r)],
+      [askClaudePath({ path: r.test.file, folder: false })],
+    );
+  return groups([item("output", "Show its output", open, { icon: <IconScripts size={I} /> })], [copyFields(source, r)]);
+}
+
+function askAbout(what: string) {
+  const st = useAgent.getState();
+  if (!st.open) st.setOpen(true);
+  st.insertText(`About ${what}: `);
+}
+
+/** A row's link in the browser: only what the source gave. */
+export const browserEntry = (r: LiveRow): MenuEntry[] => (r.url && !r.request ? [item("browser", "Open in browser", () => openInBrowser(r.url!), { icon: <IconNewTab size={I} /> })] : []);
+
+/** A block's heading or empty space: its own refresh, and what the block reads. */
+export function blockMenu(key: PanelKey, source: string | undefined): MenuEntry[] {
+  const s = source ? panelSource(source) : undefined;
+  return groups([refreshEntry(key)], s ? [item("copy:source", `Copy what it reads (${s.title})`, () => copyText(s.id, "the source"), { icon: <IconCopy size={I} /> })] : [], [changeEntry(key)]);
+}
+
+const refreshEntry = (key: PanelKey) =>
+  item("refresh", "Refresh", () => {
+    const p = panelOf(key);
+    if (p) loadPanelData(p, root(), true);
+  }, { icon: <IconRescan size={I} /> });
+const changeEntry = (key: PanelKey) => item("change", "Change with an assistant…", later(() => openPanelDialog({ mode: "change", key })), { icon: <IconAgent size={I} /> });
+
+/**
+ * The panel's own menu (its bar, its empty space, its row in Agents & flows, the "…" button): Show · Refresh ·
+ * New panel… │ Rename… · Duplicate · Move to ▸ │ Copy ▸ · Show its file │ Change with an assistant… │ Delete…
+ */
+export function panelMenu(key: PanelKey, o: { show?: () => void } = {}): MenuEntry[] {
+  const e = entryOf(key);
+  if (!e) return newPanelMenu();
+  const usable = "panel" in e;
+  const view = viewInfo(panelViewId(key));
+  const at = view ? whereIs(view.id) : undefined;
+  const file = `${e.scope === "user" ? "~/" : ""}.claude/panels/${e.name}.json`;
+  return groups(
+    [...(o.show && usable ? [item("show", "Show panel", later(o.show), { icon: <IconOpen size={I} /> })] : []), ...(usable ? [refreshEntry(key)] : []), newPanelEntry()],
+    usable ? [item("rename", "Rename…", later(() => openPanelDialog({ mode: "rename", key })), { icon: <IconEdit size={I} /> }), item("duplicate", "Duplicate", () => void duplicatePanel(key), { icon: <IconCopy size={I} /> }), ...(view && at ? [moveToEntries(view, at)] : [])] : [],
+    [
+      { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:title", "Title", () => copyText("panel" in e ? e.panel.title : e.name, "the title")), item("copy:file", "File path", () => copyText(file, "the path")), ...(usable ? [item("copy:recipe", "Recipe (JSON)", () => copyText(JSON.stringify(e.panel, null, 2), "the recipe"))] : [])] },
+      ...(e.scope === "project" ? [item("file", "Show its file", later(() => openCode({ file: `.claude/panels/${e.name}.json`, line: 1 })), { icon: <IconCode size={I} /> })] : []),
+    ],
+    usable ? [changeEntry(key)] : [],
+    [item("delete", "Delete…", later(() => openPanelDialog({ mode: "delete", key })), { icon: <IconTrash size={I} /> })],
+  );
+}
+
+const newPanelEntry = () => item("new", "New panel…", later(() => openPanelDialog({ mode: "new" })), { icon: <IconPlus size={I} />, disabled: !usePanels.getState().root });
+/** Where there is no panel yet (the Panels section's heading and empty space). */
+export const newPanelMenu = (): MenuEntry[] => [newPanelEntry()];
+
+/** Read by the tests: what a row of each kind says first. */
+export const rowTitle = (r: LiveRow) => [rowLook(r).kicker, rowLook(r).label].filter(Boolean).join(" ");

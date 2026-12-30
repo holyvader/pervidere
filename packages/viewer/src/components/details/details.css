@@ -6,17 +6,16 @@
 .pv-dcrumbs__seg { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; transition: color var(--pv-dur-hover) var(--pv-ease); }
 .pv-dcrumbs__seg:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
 .pv-dcrumbs__seg:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.pv-dcrumbs__file { color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
+.pv-dcrumbs__file { all: unset; color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
 .pv-dcrumbs__line { color: var(--chakra-colors-fg-subtle); }
-.pv-showin { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 8px; font-size: calc(12px * var(--pv-text-scale, 1)); }
-.pv-showin__label { margin-right: 6px; color: var(--chakra-colors-fg-subtle); }
-.pv-showin__item { display: inline-flex; align-items: center; gap: 2px; }
-.pv-showin__sep { color: var(--chakra-colors-fg-subtle); }
-.pv-showin__btn { all: unset; padding: 1px 5px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); transition: background var(--pv-dur-hover) var(--pv-ease), color var(--pv-dur-hover) var(--pv-ease); }
-.pv-showin__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
-.pv-showin__btn[aria-current] { color: var(--chakra-colors-fg); font-weight: 600; }
-.pv-showin__btn:disabled { opacity: 0.4; cursor: default; }
-.pv-showin__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+/* Show in (DetailsViewActions.tsx): the file switch's flat names; the header's edge is their line's ground */
+.pv-showin { display: flex; align-items: stretch; height: calc(var(--pv-bar-h) - 6px); margin: 6px -9px -6px; container-type: inline-size; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-showin svg { width: 14px; height: 14px; }
+@container (max-width: 330px) { .pv-showin > button:not([aria-selected="true"]) > span { display: none; } }
 /* a route's backend requests (CT1): its headline, a click shows the endpoints */
 .pv-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
 .pv-route-reqs:hover { color: var(--chakra-colors-fg-muted); }
+
+button.pv-dcrumbs__file { cursor: pointer; }
+button.pv-dcrumbs__file:hover { text-decoration: underline; }
+button.pv-dcrumbs__file:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }

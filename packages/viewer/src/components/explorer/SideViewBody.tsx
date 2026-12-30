@@ -1,5 +1,5 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text, textPx } from "@pervidere/design-system";
-import { IconFolderTree, IconList, IconLocate, IconNameGroups, IconPanelBottom } from "@pervidere/design-system/icons";
+import { IconFolderTree, IconList, IconLocate, IconNameGroups, IconPanelBottom, IconRescan } from "@pervidere/design-system/icons";
 import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -26,7 +26,7 @@ import { nameGroupEntries } from "../menus/nameGroupMenu.tsx";
 import { setNameGroups, useNameGroups } from "../../lib/nameGroups.ts";
 import { type FileTarget, fileTargetOf, useFilesGone } from "../../lib/fileOps.ts";
 import { selectionMenu } from "../menus/selectionMenu.tsx";
-import { ChangesView } from "../git/ChangesView.tsx";
+import { ChangesCount, ChangesView } from "../git/ChangesView.tsx";
 import { ExplorerSection } from "./ExplorerSection.tsx";
 import { Outline } from "./Outline.tsx";
 import { OUTLINE_SECTION } from "../../lib/features.ts";
@@ -35,6 +35,7 @@ import { SearchCount, SearchView } from "./SearchView.tsx";
 import { setSearchPlace } from "../../lib/panel.ts";
 import { focusEditor, showSideView } from "../../lib/sideViews.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
+import { refreshGitStatus } from "../../lib/gitStatus.ts";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { nodesOfKind } from "../../graph/perProject.ts";
 
@@ -176,7 +177,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
 
   return (
     <ViewBody display="flex" flexDirection="column" overflowY="hidden">
-      <ViewBar title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"} note={view === "search" ? <SearchCount /> : undefined}>
+      <ViewBar title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"} note={view === "search" ? <SearchCount /> : view === "diff" && !showChanges ? <ChangesCount /> : undefined}>
         {view === "project" && openedId && (
           <ActionIconButton
             label={viewMode === "code" ? "Select the open file in the tree" : "Select the element shown in the tree"}
@@ -197,6 +198,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
             onClick={() => setNameGroups(snapshot.rootDir, !grouped)}
           />
         )}
+        {view === "diff" && !showChanges && <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void refreshGitStatus()} />}
         {view === "search" && <ActionIconButton label="Show the search in the bottom panel" icon={<IconPanelBottom />} size="2xs" color="fg.subtle" onClick={() => (setSearchPlace("bottom"), useExplorer.getState().setTreeView("project"), showSideView("search"))} />}
       </ViewBar>
       <Flex

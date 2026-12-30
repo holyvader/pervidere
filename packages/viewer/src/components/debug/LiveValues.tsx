@@ -184,7 +184,7 @@ export function LiveValuesSection({ node }: { node: GraphNode }) {
 function DebugOffRow() {
   const menu = (): MenuEntry[] => [{ type: "item", value: "debug-on", label: "Turn on Debug in the Live preview", icon: <IconDebug size={14} />, onSelect: turnDebugOn }];
   return (
-    <Section id="LiveValues" title="Live values">
+    <Section id="LiveValuesOff" title="Live values" defaultOpen={false} summary="Debug is off">
       <HStack gap="2" className="pv-live__off" data-menu tabIndex={-1} onContextMenu={menuOn(menu)}>
         <Text fontSize="xs" color="fg.muted" flex="1">
           Turn on Debug in Live preview to see and edit live props
@@ -201,7 +201,7 @@ function DebugOffRow() {
 function NotOnPageRow({ name }: { name: string }) {
   const menu = (): MenuEntry[] => [{ type: "item", value: "debug-off", label: "Turn off Debug in the Live preview", icon: <IconDebug size={14} />, onSelect: () => usePreviewDebug.getState().setOn(false) }];
   return (
-    <Section id="LiveValues" title="Live values">
+    <Section id="LiveValuesOff" title="Live values" defaultOpen={false} summary="not on the page now">
       <Text fontSize="xs" color="fg.muted" className="pv-live__off" data-menu tabIndex={-1} onContextMenu={menuOn(menu)}>
         {name} isn't on the page in the Live preview now: open a page that shows it to see and edit its live props.
       </Text>

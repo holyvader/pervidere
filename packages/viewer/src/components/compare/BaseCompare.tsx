@@ -64,13 +64,16 @@ export function BaseLetter({ id, where, variant = "inline", row }: { id: string;
   );
 }
 
+/** What "since master" means exactly. */
+const comparedWith = (base: string, sha?: string) => `Compared with ${base} where this branch left it (the merge-base ${sha?.slice(0, 7)}), uncommitted changes included`;
+
 /** The base's chip: "vs master · 1a2b3c4". */
 export function BaseChip({ short }: { short?: boolean }) {
   const base = useBaseCompare((s) => s.base);
   const sha = useBaseCompare((s) => s.sha);
   if (!base) return null;
   return (
-    <span className="pv-base-chip" title={`Compared with ${base} where this branch left it (the merge-base ${sha?.slice(0, 7)}), uncommitted changes included`}>
+    <span className="pv-base-chip" title={comparedWith(base, sha)}>
       vs {base}
       {!short && sha && <code>{sha.slice(0, 7)}</code>}
     </span>
@@ -108,7 +111,7 @@ function DeltaLine({ row, inline }: { row: DeltaRow; inline?: boolean }) {
 /** What changed, by kind (Props, Hooks, Renders, Calls); a body-only change says so. */
 export function DeltaRows({ delta, inline }: { delta: ElementDelta; inline?: boolean }) {
   if (delta.change === "added" && !delta.rows.length) return <p className="pv-base-note">New since the base: {delta.added} lines.</p>;
-  if (!delta.rows.length) return <p className="pv-base-note">Only its body changed: +{delta.added} −{delta.removed} lines (no props, hooks, renders or calls).</p>;
+  if (!delta.rows.length) return <p className="pv-base-note" title="No change to its props, hooks, renders or calls">Only its body changed.</p>;
   return (
     <div className={inline ? "pv-base-rows pv-base-rows--inline" : "pv-base-rows"}>
       {DELTA_GROUPS.map((g) => {
@@ -155,14 +158,14 @@ function Actions({ id, where, close = true }: { id: string; where: BaseWhere; cl
   return (
     <div className="pv-base-actions">
       {where !== "code" && (
-        <button type="button" className="pv-base-btn" onClick={() => diffInCode(id)}>
+        <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={() => diffInCode(id)}>
           <IconCodeDiff size={12} /> Diff in Code
         </button>
       )}
-      <button type="button" className="pv-base-btn" onClick={() => fileDiffWithBase(id)}>
+      <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={() => fileDiffWithBase(id)}>
         <IconSplit size={12} /> File diff
       </button>
-      <button type="button" className="pv-base-btn" onClick={allChangesSinceBase}>
+      <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={allChangesSinceBase}>
         <IconDiff size={12} /> All changes
       </button>
       <span className="pv-base-gap" />
@@ -255,37 +258,9 @@ export function BaseSectionBody({ id }: { id: string }) {
   if (!delta) return null;
   return (
     <div className="pv-base-section" onContextMenu={menuFor(id, "details")} data-menu tabIndex={-1}>
-      <div className="pv-base-head">
-        <BaseChip />
-        <span className="pv-base-gap" />
-        <DeltaStat delta={delta} />
-      </div>
       <DeltaRows delta={delta} />
       <Actions id={id} where="details" close={false} />
     </div>
-  );
-}
-
-/** The details' header: "M vs master", a click goes to the section (the panel's own Compare). */
-export function BaseHeaderChip({ id }: { id: string }) {
-  const change = useBaseChange(id);
-  const base = useBaseCompare((s) => s.base);
-  if (!change || !base) return null;
-  return (
-    <button
-      type="button"
-      className="pv-base-hchip"
-      data-change={change}
-      title={`${change === "added" ? "Added" : "Changed"} since ${base}: see what changed (${keyHint("compareBase")})`}
-      onClick={() => useBaseCompare.setState({ open: { id, where: "details" } })}
-      onContextMenu={menuFor(id, "details")}
-      data-menu
-    >
-      <span className="pv-base-letter" data-change={change} aria-hidden>
-        {CHANGE_LETTER[change]}
-      </span>
-      vs {base}
-    </button>
   );
 }
 
@@ -293,6 +268,8 @@ export function BaseHeaderChip({ id }: { id: string }) {
 export function BaseDetailsSection({ id }: { id: string }) {
   const change = useBaseChange(id);
   const base = useBaseCompare((s) => s.base);
+  const sha = useBaseCompare((s) => s.sha);
+  const delta = useBaseDelta(id);
   const asked = useBaseCompare((s) => s.open?.where === "details" && s.open.id === id);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -301,7 +278,7 @@ export function BaseDetailsSection({ id }: { id: string }) {
   if (!change || !base) return null;
   return (
     <div ref={ref} className="pv-base-dsection" data-asked={asked || undefined}>
-      <Section id="Changed since base" title={`Changed since ${base}`}>
+      <Section id="Changed since base" title={`Changed since ${base}`} aside={delta && <span title={comparedWith(base, sha)}><DeltaStat delta={delta} /></span>}>
         <BaseSectionBody id={id} />
       </Section>
     </div>
@@ -337,10 +314,10 @@ export function BaseCallsStrip({ id }: { id: string }) {
       </span>
       <span className="pv-base-gap" />
       <Stepper id={id} />
-      <button type="button" className="pv-base-btn" onClick={() => diffInCode(id)}>
+      <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={() => diffInCode(id)}>
         <IconCodeDiff size={12} /> Diff in Code
       </button>
-      <button type="button" className="pv-base-btn" onClick={closeBaseCompare}>
+      <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={closeBaseCompare}>
         Done
       </button>
     </div>
@@ -397,11 +374,11 @@ export function BasePeek({ id, hunks, at, onRevert, width }: { id: string; hunks
         )}
         <span className="pv-base-gap" />
         {onRevert && (
-          <button type="button" className="pv-base-btn" onClick={() => onRevert(hunk)} title="Put these lines back as master has them (⌘Z undoes it)">
+          <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={() => onRevert(hunk)} title="Put these lines back as master has them (⌘Z undoes it)">
             <IconUndo size={12} /> Revert to master
           </button>
         )}
-        <button type="button" className="pv-base-btn" onClick={() => fileDiffWithBase(id)}>
+        <button type="button" className="pv-base-btn pv-cut pv-cut--sm" onClick={() => fileDiffWithBase(id)}>
           <IconSplit size={12} /> File diff
         </button>
         <Stepper id={id} />

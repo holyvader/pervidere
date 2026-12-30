@@ -22,3 +22,8 @@ LOOK-R15 Density in Settings, Comfortable at first or Compact, changes the heigh
 LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
 LOOK-R17 Search and Compare are icons in the top bar; what each opens is right under its icon, also when a key opens it
 LOOK-R18 change marks have a strip of their own beside the scrollbar, in the colours of added, changed and removed; the scrollbar never covers one, and with nothing changed there is no strip
+LOOK-R19 a named button has the app's cut corners, top right and bottom left, also where its own style takes the browser's away
+LOOK-R20 in Changes the buttons are above the changed files, in one line: Commit, with Commit and push under its arrow, and All changes; under them one Revert, which says what it puts back; how many files changed is beside the panel's title
+LOOK-R21 the Render tree and the Call tree have the same tools in the same order: Filter, then Expand all and Collapse all with their names; in a narrow editor the names go, never a tool
+LOOK-R22 the Diagram and the Live preview show every tool at any width of their panel: names go first; zoom and the minimap's switch are in the diagram's bottom left corner, and the page's tools have a row of their own under its address
+LOOK-R23 Details start short: what changed, props and what uses it are open, the other lists are one line that says what is in them, and an opened one stays open; Show in has the names, order and look of the file's own switch

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.147
+- Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#PRNUM)
+  Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
+  The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
+  Details start short: closed lists say in one line what is in them, and the ones you open stay open.
+
 ## 0.8.144
 - New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
   Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.

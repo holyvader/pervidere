@@ -1,9 +1,10 @@
 import { ActionIconButton, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
-import { copyText, groups, I } from "../menus/menuParts.ts";
+import { commitEntries, plural, revertWords } from "../menus/panelMenus.tsx";
+import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { InitRepoButton, NoRepoState } from "./NoRepoState.tsx";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCodeDiff, IconCommit, IconCopy, IconFile, IconOpen, IconPlay, IconPush, IconRescan, IconUndo, IconViewDiagram } from "@pervidere/design-system/icons";
 import type { GitStatusFile, Snapshot } from "@pervidere/schema";
-import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { revertFile, revertFiles } from "../../lib/api.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, fileNodeOf, loadFileLines } from "../../lib/changedElements.ts";
 import { openCode, setTabDiff, useCodeEditor } from "../../lib/codeEditor.ts";
@@ -19,7 +20,7 @@ import { useAgent } from "../../lib/agent.ts";
 import { elementMenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
-import { openMenu } from "../../lib/menuHost.ts";
+import { menuOn, openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../../lib/changesList.ts";
 import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";
@@ -29,9 +30,9 @@ import "./git.css";
  * folder's working tree against HEAD (or the base branch, from the merge-base), grouped as Changes
  * (tracked) and Untracked, each row with its letter. Under each file, the components, hooks and functions its changes touch.
  * A row opens the file in the Code view as a diff (editable, F7 / ⇧F7 between changes); Revert puts
- * one file back as committed (a backup commit first). Checkboxes pick files for Revert selected;
- * Revert all takes every listed file (one backup commit either way). Below, Compare: a branch or
- * pull request. Show all changes opens every change in one read-only window (ChangesModal.tsx).
+ * one file back as committed (a backup commit first). Checkboxes pick files for Commit and
+ * Revert, whose names say so; with none ticked both take every listed file (Revert: one backup commit). Below, Compare: a branch or
+ * pull request. All changes opens every change in one read-only window (ChangesModal.tsx).
  */
 
 type Change = "added" | "changed" | "removed";
@@ -54,7 +55,7 @@ export function ChangesView() {
   // a commit takes uncommitted changes: against the base branch the list also holds the branch's commits,
   // so the buttons show whenever the project is in git (the dialog reads the changes against HEAD itself)
   const canCommit = mine && !!status?.repo && (against === "base" || files.length > 0);
-  // the files ticked for Commit and Revert selected (only ones still listed count)
+  // the files ticked for Commit and Revert (only ones still listed count)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const chosen = useMemo(() => files.filter((f) => picked.has(f.path)), [files, picked]);
   // Commit takes the ticked files; none (or every one) ticked: the dialog's own start, all of them
@@ -63,32 +64,23 @@ export function ChangesView() {
   const commitWord = only ? `Commit ${only.length} ${only.length === 1 ? "file" : "files"}` : "Commit";
   const declaring = useMemo(() => (snapshot ? filesWithDeclarations(snapshot) : new Set<string>()), [snapshot]);
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
+  // off the rows and buttons: what the panel offers
+  const panelMenu = (): MenuEntry[] => [
+    { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
+    { type: "item", value: "commit", label: `${commitWord}…`, icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: later(() => commit()) },
+    { type: "item", value: "commit-push", label: `${commitWord} and push…`, icon: <IconPush size={I} />, disabled: !canCommit, onSelect: later(() => commit(true)) },
+    // F17: the changed files' linked tests in one run
+    { type: "item", value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, disabled: !files.length, onSelect: () => void runChangedTests("run") },
+    { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
+  ];
   return (
     <div className="pv-xsections">
-      <ExplorerSection
-        id="changes"
-        title={files.length ? `Changes · ${files.length}` : "Changes"}
-        menu={() => [
-          { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
-          { type: "item", value: "commit", label: `${commitWord}…`, icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: () => commit() },
-          { type: "item", value: "commit-push", label: `${commitWord} and push…`, icon: <IconPush size={I} />, disabled: !canCommit, onSelect: () => commit(true) },
-          // F17: the changed files' linked tests in one run
-          { type: "item", value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, disabled: !files.length, onSelect: () => void runChangedTests("run") },
-          { type: "item", value: "refresh", label: "Refresh", icon: <IconRescan size={I} />, onSelect: () => void refreshGitStatus() },
-        ]}
-        grow={3}
-        actions={
-          <>
-            {canCommit && <ActionIconButton label={`${commitWord}…`} icon={<IconCommit />} size="2xs" onClick={() => commit()} />}
-            {files.length > 0 && <ActionIconButton label="Show all changes" icon={<IconViewDiagram />} size="2xs" onClick={openAllChanges} />}
-            <ActionIconButton label="Refresh" icon={<IconRescan />} size="2xs" onClick={() => void refreshGitStatus()} />
-          </>
-        }
-      >
-        <div className="pv-scm">
+      <ExplorerSection id="changes" title="Changes" grow={3} bare>
+        <div className="pv-scm" onContextMenu={menuOn(panelMenu, "Changes")}>
           <div className="pv-scm__against">
             <span className="pv-scm__against-label">Against</span>
             <SegmentedControl
+              look="line"
               label="Compare the files with"
               value={against}
               onValueChange={(v) => v !== against && setAgainst(v as Against)}
@@ -112,10 +104,7 @@ export function ChangesView() {
             <div className="pv-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
           ) : (
             <>
-            <CommitButtons word={commitWord} commit={commit} />
-            <button type="button" className="pv-scm__showall" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
-              <IconViewDiagram size={13} /> Show all changes
-            </button>
+            <ChangeActions word={commitWord} commit={commit} canCommit={canCommit} />
             <RevertBar
               files={files}
               chosen={chosen}
@@ -159,26 +148,37 @@ export function ChangesView() {
   );
 }
 
+/** Beside the panel's title: how many files changed. */
+export function ChangesCount() {
+  const rootDir = useExplorer((s) => s.snapshot?.rootDir);
+  const n = useGitStatus((s) => (s.dir === rootDir ? (s.status?.files.length ?? 0) : 0));
+  return n ? <span className="pv-scm__n" title={`${n} changed ${n === 1 ? "file" : "files"}`}>{n}</span> : null;
+}
+
 /**
- * Commit and Commit and push: each opens the Commit dialog (components/git/CommitDialog.tsx) with the
- * changes against HEAD, every file ticked; the button picked is the dialog's main one. Right-click:
- * both, and Show all changes.
+ * The line of buttons over the changed files (contract LOOK-R20): Commit, with Commit and push under
+ * its arrow, and All changes. Commit opens the Commit dialog (CommitDialog.tsx) with the ticked files,
+ * or every change against HEAD. Right-click: all three.
  */
-function CommitButtons({ word, commit }: { word: string; commit: (push?: boolean) => void }) {
-  const menu = (e: ReactMouseEvent) =>
-    openMenu(e, [
-      { type: "item", value: "commit", label: `${word}…`, icon: <IconCommit size={I} />, onSelect: () => commit() },
-      { type: "item", value: "commit-push", label: `${word} and push…`, icon: <IconPush size={I} />, onSelect: () => commit(true) },
-      { type: "separator" },
-      { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges },
-    ], "Commit");
+function ChangeActions({ word, commit, canCommit }: { word: string; commit: (push?: boolean) => void; canCommit: boolean }) {
+  const menu = menuOn(() => [
+    ...(canCommit ? [...commitEntries(word, commit), { type: "separator" as const }] : []),
+    { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges },
+  ], "Commit");
   return (
-    <div className="pv-scm__commit" onContextMenu={menu}>
-      <button type="button" className="pv-scm__commit-btn" data-primary="" data-action="scm-commit" data-menu="" title={word === "Commit" ? "Pick files, write a message and commit them" : "Commit the ticked files"} onClick={() => commit()}>
-        <IconCommit size={13} /> {word}
-      </button>
-      <button type="button" className="pv-scm__commit-btn" data-action="scm-commit-push" data-menu="" title="Commit, then push the branch" onClick={() => commit(true)}>
-        <IconPush size={13} /> Commit and push
+    <div className="pv-scm__acts-row" onContextMenu={menu}>
+      {canCommit && (
+        <span className="pv-scm__commit pv-cut pv-cut--sm">
+          <button type="button" className="pv-scm__commit-btn" data-action="scm-commit" data-menu="" title={word === "Commit" ? "Pick files, write a message and commit them" : "Commit the ticked files"} onClick={() => commit()}>
+            {word === "Commit" && <IconCommit size={14} />} <span>{word}</span>
+          </button>
+          <button type="button" className="pv-scm__commit-more" data-action="scm-commit-more" data-menu="" aria-haspopup="menu" aria-label="More ways to commit" title="Commit, or commit and push" onClick={(e) => openMenuBelow(e.currentTarget.parentElement!, commitEntries(word, commit))}>
+            <IconChevronDown size={13} />
+          </button>
+        </span>
+      )}
+      <button type="button" className="pv-scm__showall pv-cut pv-cut--sm" title="Every change in one read-only window: the changed files, and the Diagram, Render tree and Call tree of what they touch" onClick={openAllChanges}>
+        <IconViewDiagram size={14} /> <span>All changes</span>
       </button>
     </div>
   );
@@ -226,49 +226,36 @@ function useConfirm(run: () => Promise<unknown>) {
       setBusy(false);
     }
   };
-  return { confirm, busy, click };
+  const cancel = useCallback(() => (clearTimeout(timer.current), setConfirm(false)), []);
+  return { confirm, busy, click, cancel };
 }
 
 /**
- * Above the list: tick all (or none), Revert selected (off until something is ticked) and Revert
- * all. Each asks once more before it runs; one backup commit keeps what they undo.
+ * The row over the list: tick all (or none), how many, and one Revert that says what it puts back:
+ * the ticked files, or all of them with none ticked. It asks once more before it runs; one backup
+ * commit keeps what it undoes.
  */
 function RevertBar({ files, chosen, onAll, onDone }: { files: GitStatusFile[]; chosen: GitStatusFile[]; onAll: (all: boolean) => void; onDone: () => void }) {
   const rootDir = useExplorer((s) => s.snapshot?.rootDir);
-  const some = useConfirm(async () => rootDir && (await revertSome(rootDir, chosen)) && onDone());
-  const all = useConfirm(async () => rootDir && (await revertSome(rootDir, files)) && onDone());
+  const { some, title, label } = revertWords(chosen.length, files.length);
+  const { confirm, busy, click, cancel } = useConfirm(async () => rootDir && (await revertSome(rootDir, some ? chosen : files)) && onDone());
   const box = useRef<HTMLInputElement>(null);
   const state = chosen.length === 0 ? "none" : chosen.length === files.length ? "all" : "some";
   useEffect(() => {
     if (box.current) box.current.indeterminate = state === "some";
   }, [state]);
-  const busy = some.busy || all.busy;
+  // other files ticked while it asks: it would revert something else than it asked about
+  const asked = (some ? chosen : files).map((f) => f.path).join("\n");
+  useEffect(() => cancel, [asked, cancel]);
   return (
     <div className="pv-scm__bar">
       <label className="pv-scm__pick-all" title={state === "all" ? "Untick all" : "Tick every file"}>
         <input ref={box} type="checkbox" className="pv-scm__check" checked={state === "all"} onChange={() => onAll(state !== "all")} aria-label="Select all changed files" />
-        {chosen.length > 0 && <span title={`${chosen.length} of ${files.length} files selected`}>{chosen.length}</span>}
+        <span>{chosen.length ? `${chosen.length} of ${plural(files.length)}` : plural(files.length)}</span>
       </label>
       {busy && <Spinner size="xs" />}
-      <button
-        type="button"
-        className="pv-scm__bar-btn"
-        data-confirm={some.confirm || undefined}
-        disabled={!chosen.length || busy}
-        title={chosen.length ? "Put the ticked files back as committed (new ones deleted; one backup commit is kept)" : "Tick files to revert them"}
-        onClick={() => void some.click()}
-      >
-        <IconUndo size={12} /> {some.confirm ? `Revert ${chosen.length === 1 ? "1 file" : `${chosen.length} files`}?` : "Revert selected"}
-      </button>
-      <button
-        type="button"
-        className="pv-scm__bar-btn"
-        data-confirm={all.confirm || undefined}
-        disabled={busy}
-        title="Put every listed file back as committed (new ones deleted; one backup commit is kept)"
-        onClick={() => void all.click()}
-      >
-        {all.confirm ? `Revert all ${files.length}?` : "Revert all"}
+      <button type="button" className="pv-scm__bar-btn" data-action="scm-revert" data-confirm={confirm || undefined} disabled={busy} title={title} onClick={() => void click()}>
+        <IconUndo size={13} /> {confirm ? `${label}?` : label}
       </button>
     </div>
   );
@@ -426,7 +413,7 @@ function fileRowMenu(
     [{ type: "item", value: "all-changes", label: "Show in All changes", icon: <IconViewDiagram size={I} />, onSelect: openAllChanges }, ...historyEntries(f.path), ...(showIn ? [showIn] : [])],
     [pathCopySubmenu(f.path), ...(gone ? [] : revealEntries(f.path))],
     node && !gone ? [{ type: "item", value: "ask", label: "Ask Claude about this change", icon: <IconAgent size={I} />, onSelect: () => useAgent.getState().attach([node.id]) }] : [],
-    [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }, { type: "item", value: "commit-file", label: "Commit this file…", icon: <IconCommit size={I} />, onSelect: () => void openCommitDialog({ only: [f.path] }) }],
+    [{ type: "item", value: "tick", label: o.picked ? "Untick" : "Tick", onSelect: o.onPick }, { type: "item", value: "commit-file", label: "Commit this file…", icon: <IconCommit size={I} />, onSelect: later(() => void openCommitDialog({ only: [f.path] })) }],
     [{ type: "item", value: "revert", label: o.confirm ? "Revert (confirm on the row)" : "Revert…", icon: <IconUndo size={I} />, onSelect: o.revert }],
   );
 }

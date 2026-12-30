@@ -482,6 +482,8 @@ html[data-palette="tinted"] .pv-card:where(:not([data-kind="type"], [data-kind="
 .pv-canvas-shell { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
 .pv-canvas-shell > .pv-canvas { flex: 1; min-height: 0; height: auto; }
 .pv-canvas .react-flow__panel { margin: 12px; }
+/* zoom and the minimap's switch (CanvasChrome.tsx ZoomBox) */
+.pv-zoombox { display: flex; align-items: center; gap: 1px; padding: 2px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; background: var(--panel); }
 /* the minimap (canvas/Minimap.tsx): the diagram on a <canvas>, the view a box whose shadow dims the rest */
 .pv-minimap {
   position: relative;

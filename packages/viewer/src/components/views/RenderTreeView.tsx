@@ -1,7 +1,5 @@
 import { ContextMenu, type MenuEntry, Switch } from "@pervidere/design-system";
-import { IconFilter, IconLocate } from "@pervidere/design-system/icons";
-import { OPEN_FIND } from "../../lib/findText.ts";
-import { isMac } from "../../lib/keymap.ts";
+import { IconLocate } from "@pervidere/design-system/icons";
 import { IconBack, IconChevronDown, IconChevronRight, IconCollapseAll, IconExpandAll, IconExternal, IconFile, IconForward, IconRenderTree, IconWarning } from "@pervidere/design-system/icons";
 import type { ChangeKind, GraphNode } from "@pervidere/schema";
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,6 +32,7 @@ import { ViewStrip } from "./ViewStrip.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
 import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
+import { TreeTools } from "./TreeTools.tsx";
 import { StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
@@ -532,11 +531,9 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
               <span className="pv-rtree__switch">Changed only</span>
             </Switch>
           )}
-          {/* everything open is a lot across every entry point: only within a tab */}
           <ToolIcon label="Locate the element shown" icon={<IconLocate />} disabled={!selectedId} onClick={locate} />
-          <ToolIcon label={`Filter (${isMac ? "⌥⌘F" : "Ctrl+Alt+F"})`} icon={<IconFilter />} onClick={() => window.dispatchEvent(new Event(OPEN_FIND))} />
-          <ToolIcon label={pinned ? "Expand all" : "Expand all: open a start in a tab first"} icon={<IconExpandAll />} disabled={!pinned} onClick={() => (setKeys(new Set(branches)), setFolded(NONE))} />
-          <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set(rootKeys))} />
+          {/* everything open is a lot across every entry point: only within a tab */}
+          <TreeTools folds={{ expand: () => (setKeys(new Set(branches)), setFolded(NONE)), collapse: () => setKeys(new Set(rootKeys)), off: pinned ? undefined : "open a start in a tab first" }} />
           </>
   );
   return (

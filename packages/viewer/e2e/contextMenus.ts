@@ -86,10 +86,13 @@ await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor
 await page.locator('input[aria-label="Filter files"]').fill("");
 
 // details panel: anywhere in it is the element's menu
-await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
+await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *, [role=tab] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
 await expectMenu("diagram breadcrumb element", page.locator(`nav[aria-label="Where the element shown is"] button.pv-crumbs__seg`), ["Show details", "Copy"]);
-await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
+// (its folders show while there is room: over the whole editor)
+await page.evaluate(() => (window as any).__pv.getState().setDockMax(true));
+await expectMenu("diagram breadcrumb folder", page.locator('nav[aria-label="Where the element shown is"] span.pv-crumbs__seg').nth(1), ["Copy"]);
+await page.evaluate(() => (window as any).__pv.getState().setDockMax(false));
 // the Projects panel (activity bar: Projects): a row, a repository's header, the empty area; then back to the files
 await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
 await page.locator('[data-projects-panel] [data-proj-item][data-state="screen"]').waitFor({ timeout: 15000 }).catch(() => {});
@@ -227,6 +230,8 @@ await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
 await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Logins", "Copy", "Clear cookies and storage"]);
 await expectMenu("live preview: saved logins key", page.getByRole("button", { name: "Save a login for this address" }), ["Save a login…"]);
 await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
+await expectMenu("live preview: tools row", page.locator(".pv-preview__toolrow"), ["Reload"], { position: { x: 200, y: 3 } });
+await expectMenu("live preview: Outline", page.getByRole("toolbar", { name: "Live preview tools" }).getByRole("button", { name: /^Outline/ }), [/Changed components/, "All components", "None"]);
 await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone", /Responsive \(\d+ × \d+\)/, "Turn to landscape"]);
 // phone: the picker (popular phones by brand) · turn · copy the size; responsive: widths · fill/swap · copy · fit
 await page.locator('[aria-label="Frame size"] [role=radio]').nth(1).click().catch(() => {});

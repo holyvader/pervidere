@@ -12,10 +12,10 @@ import { HiddenParams } from "./HiddenParams.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
 
 /*
- * The live preview's two bars under the address: the route bar (the route serving the page on screen,
- * its pattern and the parameters' values), then the breadcrumb bar, from the route's segments down
- * through the project's components on screen to the element shown in the details. Each on its own
- * line, so a long chain never squeezes the route. A crumb opens its details (as a pick in the page does).
+ * The live preview's row under its tools: the route serving the page on screen (its pattern and the
+ * parameters' values), then the breadcrumb from the route's segments down through the project's
+ * components on screen to the element shown in the details. A long chain scrolls, its end in sight, so
+ * it never squeezes the route. A crumb opens its details (as a pick in the page does).
  * A parameter a proxy fills in (not in the URL) shows dashed; a click on it, or "Hidden segments",
  * declares such parameters and their values for the project (HiddenParams).
  */
@@ -139,6 +139,31 @@ export function PreviewCrumbs({
             {hasRoutes && <span className="pv-crumbs__note">no route</span>}
           </span>
         )}
+        {all.length > 0 && (
+          <nav className="pv-crumbs__chain" aria-label="Breadcrumb">
+            <IconChevronRight size={12} className="pv-crumbs__chevron" aria-hidden />
+            <ol className="pv-crumbs__list" ref={list} onScroll={(e) => e.currentTarget.toggleAttribute("data-cut", e.currentTarget.scrollLeft > 0)}>
+              {all.map((c, i) => (
+                <Fragment key={c === "fold" ? "fold" : `${c.kind}:${c.id}:${i}`}>
+                  {i > 0 && (
+                    <li className="pv-crumbs__chevron" aria-hidden>
+                      <IconChevronRight size={12} />
+                    </li>
+                  )}
+                  <li>
+                    {c === "fold" ? (
+                      <button type="button" className="pv-crumbs__item" title={elements.slice(KEEP_START, -KEEP_END).map((e) => e.label).join(" › ")} onClick={() => setUnfolded(chainKey)}>
+                        …
+                      </button>
+                    ) : (
+                      item(c)
+                    )}
+                  </li>
+                </Fragment>
+              ))}
+            </ol>
+          </nav>
+        )}
         {hasRoutes && (
           <HiddenParams
             snapshot={snapshot}
@@ -170,30 +195,6 @@ export function PreviewCrumbs({
             : []
         }
       />
-      {all.length > 0 && (
-        <div className="pv-crumbs" data-bar="crumbs" role="navigation" aria-label="Breadcrumb">
-          <ol className="pv-crumbs__list" ref={list} onScroll={(e) => e.currentTarget.toggleAttribute("data-cut", e.currentTarget.scrollLeft > 0)}>
-            {all.map((c, i) => (
-              <Fragment key={c === "fold" ? "fold" : `${c.kind}:${c.id}:${i}`}>
-                {i > 0 && (
-                  <li className="pv-crumbs__chevron" aria-hidden>
-                    <IconChevronRight size={12} />
-                  </li>
-                )}
-                <li>
-                  {c === "fold" ? (
-                    <button type="button" className="pv-crumbs__item" title={elements.slice(KEEP_START, -KEEP_END).map((e) => e.label).join(" › ")} onClick={() => setUnfolded(chainKey)}>
-                      …
-                    </button>
-                  ) : (
-                    item(c)
-                  )}
-                </li>
-              </Fragment>
-            ))}
-          </ol>
-        </div>
-      )}
     </>
   );
 }

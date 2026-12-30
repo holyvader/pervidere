@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.160
-- New: A panel you ask an assistant for can hold switches from Settings, for example "wrap long lines" (#PRNUM)
+- New: A panel you ask an assistant for can hold switches from Settings, for example "wrap long lines" (#287)
   Each is the setting itself, under the name Settings has for it: change it in either place and both agree.
   14 settings of how the app looks and what it tells you can be in a panel.
   Bypass mode, tests without asking, the update check and the like stay in Settings only.

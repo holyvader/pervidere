@@ -235,11 +235,11 @@ Bart (2026-12-30): "can we keep it enabled between updates?". A built-in plugin 
 
 ## IDE-170 a panel can hold switches of the app's own settings: each is the setting itself, under the name and in the section Settings has for it, and changes only when you click it; the panel's file names which, never what one is called or set to
 Bart (2026-12-30) asked for "switches from the settings" in the panels an assistant builds, "without sacrificing security". A panel's file can come with a cloned project or from an assistant's answer, so it must not be able to dress a switch up as something else or flip one: it only picks from the app's list, and the app shows its own name and where the setting lives. Stage 3 of the custom panels plan.
-tickets: #PRNUM
+tickets: #287
 
 ## IDE-171 only settings that change how the app looks or what it tells you can be a switch in a panel; one that lets an assistant or the project do more by itself, as Bypass or tests without asking, stays in Settings, and a panel that names it is listed with why and never drawn
 The same ask. Settings that widen what runs without you (Bypass mode, a contract's tests without asking, format on save), change what goes to an assistant, or make the app say less about what it should (the update check) are decisions made in Settings, where the hint says what they cost. A switch in a side panel is one click away from a slip, and a shared panel would put it in front of everyone who opens the project. The held-back list is in the schema with each reason, and the refusal says it.
-tickets: #PRNUM
+tickets: #287
 ## IDE-160 a chat can go on in its assistant's own program, Claude Code, Codex or Gemini CLI as you installed it, and back in Chat, in one conversation; one of the two has it at a time, and going back asks first when that would cut something off
 Bart (2026-12-30) asked for the mode he knows from the IntelliJ plugin, and picked a terminal in the panel connected to the editor over a plain one. The program is the user's own, with their sign-in and settings: the app passes it only which conversation to go on with, so its mode, model and questions are its own. It is called Terminal, not Code: Code is a view of a file here, and Anthropic doesn't let others name a feature Claude Code. Two programs writing one conversation would split it, so it changes hands. Codex names its own conversations: one begun in the terminal isn't known to Chat, and the chat says so.
 tickets: #285

@@ -148,7 +148,7 @@ describe("in the conversation", () => {
     expect(threadState({ items: [user, end, item()] }, false)).toBe("done");
     expect(threadState({ items: [user, end, item({ broken: [finding] })] }, false)).toBe("failed");
   });
-  test("lite mode shows only what waits for you", () => {
+  test("dock mode shows only what waits for you", () => {
     const feed = (it: ContractsItem) => feedBubbles({ conv: "c", seen: 0, bubbles: [] }, "c", [it]).bubbles.length;
     expect(feed(item())).toBe(0);
     expect(feed(item({ broken: [finding], sent: true }))).toBe(0);

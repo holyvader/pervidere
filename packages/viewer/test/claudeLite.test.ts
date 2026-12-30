@@ -8,7 +8,7 @@ import { isSplit, isViewShown, moveViewTo, revealView, setSplit, useViewLayout }
 import { EMPTY_LAYOUT } from "../src/lib/viewLayout.ts";
 import { useExplorer } from "../src/store.ts";
 
-/* Lite mode against the view containers: wherever the assistant's panel is, Lite puts it away and the panel's own places bring it back. */
+/* Dock mode against the view containers: wherever the assistant's panel is, Dock puts it away and the panel's own places bring it back. */
 
 const reset = () => {
   useLite.setState({ on: false });
@@ -25,7 +25,7 @@ const PANEL = { lite: false, panel: true };
 beforeEach(reset);
 afterAll(reset);
 
-describe("IDE-62 the panel or lite mode, never both", () => {
+describe("IDE-62 the panel or dock mode, never both", () => {
   test("IDE-62 from its tab beside Details, and back", () => {
     openLite();
     expect(now()).toEqual(LITE);
@@ -36,7 +36,7 @@ describe("IDE-62 the panel or lite mode, never both", () => {
     moveViewTo("details", "bottom");
     openLite();
     expect(now()).toEqual(LITE);
-    // the sidebar unfolded: the panel is there again, and Lite works again
+    // the sidebar unfolded: the panel is there again, and Dock works again
     useExplorer.getState().setDetailsOpen(true);
     expect(now()).toEqual(PANEL);
     openLite();
@@ -53,7 +53,7 @@ describe("IDE-62 the panel or lite mode, never both", () => {
       expect(now()).toEqual(PANEL);
     }
   });
-  test("IDE-62 in a split: Lite ends the split, a new split brings the panel back", () => {
+  test("IDE-62 in a split: Dock ends the split, a new split brings the panel back", () => {
     setSplit(true);
     openLite();
     expect([now(), isSplit()]).toEqual([LITE, false]);
@@ -69,7 +69,7 @@ describe("IDE-62 the panel or lite mode, never both", () => {
     revealView("claude");
     expect(now()).toEqual(PANEL);
   });
-  test("IDE-62 a plugin's workspace with the Details away doesn't end lite mode", () => {
+  test("IDE-62 a plugin's workspace with the Details away doesn't end dock mode", () => {
     openLite();
     useExplorer.setState({ detailsOpen: true });
     useExplorer.setState({ pluginSpace: { view: "tests" } as never });

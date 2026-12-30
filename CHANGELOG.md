@@ -11,9 +11,20 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.145
+## 0.8.147
 - Fixed: The Live preview moves to its own window again in the desktop app
   "Move to a New Window" did nothing since 0.8.98.
+
+## 0.8.145
+- Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
+  The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.
+  What goes along with your message (the file you point at, attachments) sits straight over the editor.
+
+## 0.8.144
+- New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
+  Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
+  A hollow mark in a tree is a closed branch with a change inside.
+  Right-click a mark for the previous and next change, and for what you can do with this one.
 
 ## 0.8.143
 - New: Paste a link in Compare, and a calmer top bar (#270)

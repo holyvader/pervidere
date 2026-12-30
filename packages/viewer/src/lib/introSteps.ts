@@ -266,7 +266,7 @@ const sharedAll = (a: Rect, all: readonly Rect[]) => all.reduce((n, b) => n + sh
 
 /**
  * Where the card stands. Its usual place: the column's bottom right, above the bottom panel; the top right
- * while the lite message box is there with no room beside it; the window's top right when the column is too
+ * while the dock message box is there with no room beside it; the window's top right when the column is too
  * narrow or too low. `boxes` are the message boxes on screen, `pages` the live preview when it's what the
  * step is about. It stays where it is (`current`) until one of them reaches it, then takes the first free
  * place; with none free, the one that covers the least of the page, and never a message box: it is cut

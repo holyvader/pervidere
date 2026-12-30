@@ -112,7 +112,7 @@ function Edit({ e, item, readOnly }: { e: ContractEdit; item: string; readOnly?:
   );
 }
 
-/** `plain`: without its own frame (a lite bubble is one already). */
+/** `plain`: without its own frame (a dock bubble is one already). */
 export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; readOnly?: boolean; plain?: boolean }) {
   const title = checkTitle(item);
   const tone = item.failed ? "open" : item.broken.length ? "broken" : item.unrun ? undefined : "held";

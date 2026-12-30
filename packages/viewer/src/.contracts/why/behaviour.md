@@ -46,8 +46,8 @@ Bart (2026-12-28): the arrows typed as text looked poor, so they are the app's c
 ## IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
 Bart (2026-12-28): long paths ran out of the bubble or broke over two lines. He asked for "/.../" in the middle to make them fit, with the full path in the tooltip. The path you are asked to allow is never shortened: there you must see all of it
 
-## IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
-Bart (2026-12-28): Lite stopped doing anything. With the panel the only view of its sidebar, moved, or in a split, lite mode stayed on behind it, so the button had nothing left to turn on. The toolbar's assistant icon is gone: while an assistant is on, its tab is on the right
+## IDE-62 the assistant is its panel or dock mode's message box, never both: Dock works wherever the panel was moved, and the panel's tab brings the panel back
+Bart (2026-12-28): Dock, called Lite until he renamed it on 2026-12-30, stopped doing anything. With the panel the only view of its sidebar, moved, or in a split, dock mode stayed on behind it, so the button had nothing left to turn on. The toolbar's assistant icon is gone: while an assistant is on, its tab is on the right
 
 ## IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
 Bart (2026-12-28): with the Details moved next to Scripts there were two bars with a collapse and an x, and the chat's x did nothing. Only panels collapse, not what is inside them
@@ -177,3 +177,7 @@ Bart (2026-12-30): copy and paste should work with several files, also from one 
 ## IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
+
+## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
+tickets: #272

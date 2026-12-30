@@ -21,6 +21,8 @@ import { openDetails } from "../../lib/openDetails.ts";
 import { showDetails } from "../../lib/showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
+import { TreeChangeStrip } from "./ChangeStrip.tsx";
+import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
 import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
@@ -320,6 +322,21 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per focus
   }, [covFocus?.seq]);
 
+  // the change marks beside the scrollbar (contract IDE-101): the changed calls, and the folds that hide one
+  const scroller = useRef<HTMLDivElement>(null);
+  const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const strip = useMemo(() => {
+    if (!snapshot) return new Map<string, RowMark>();
+    const flat = all.map((f): StripRow => {
+      const n = f.row.kind === "el" || f.row.kind === "query" ? snapshot.nodes[f.row.id] : undefined;
+      // (the file's own top-level code isn't a change of its own: it has no letter)
+      const el = f.row.kind === "el" && f.row.id !== root ? f.row.id : undefined;
+      const name = f.row.kind === "el" && f.row.member && n ? `${displayName(n)}.${f.row.member}()` : n ? `${displayName(n)}()` : f.row.kind === "invalidates" ? "invalidateQueries()" : "a call";
+      return { key: f.key, depth: f.depth, name, ...(el ? { id: el } : {}) };
+    });
+    return rowMarks(flat, new Set(rows.map((f) => f.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
+  }, [snapshot, all, rows, root, baseChanges]);
+
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
   const endpointsRoute = file ? (whole ? routeOfFile(snapshot, whole) : undefined) : activeTab && snapshot.nodes[activeTab]?.kind === "route" ? activeTab : undefined;
@@ -327,7 +344,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
     return (
-      <div className="pv-view pv-calls">
+      <div data-strip-host="" className="pv-view pv-calls">
         {tabs}
         <div className="pv-view__empty">
         <p>Select a component, hook or function — in the file tree, with Find (⌘F), or in another view — to see what it calls, down to its API calls.</p>
@@ -339,7 +356,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const isFile = rootNode.kind === "module" || !!endpoint;
   if (!isFile && !STARTS.has(rootNode.kind))
     return (
-      <div className="pv-view pv-calls">
+      <div data-strip-host="" className="pv-view pv-calls">
         {tabs}
         <div className="pv-view__empty">
         <p>
@@ -508,7 +525,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     </>
   );
   return (
-    <div className="pv-view pv-calls" aria-label="Call tree">
+    <div data-strip-host="" className="pv-view pv-calls" aria-label="Call tree">
       {!file && <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" tools={callTools} />}
       {/* the breadcrumb row: what the tree starts from */}
       <div className="pv-crumbs">
@@ -534,7 +551,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       </div>
 
       {baseOpen === rootNode.id && <BaseCallsStrip id={rootNode.id} />}
-      <div className="pv-view__scroll">
+      <div className="pv-view__scroll" ref={scroller}>
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
         {whole && served.length > 1 && <ServedSection file={whole} routes={served} picked={endpoint} />}
         {endpoint && routeEndpoints(snapshot, index, endpoint, filter).endpoints.length > 0 && <EndpointsSection routeId={endpoint} />}
@@ -684,7 +701,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             }
             if (row.kind === "invalidates")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} aria-expanded={f.branch ? isOpen : undefined} tabIndex={-1} className="pv-rtree__row pv-calls__row" onDoubleClick={() => f.branch && toggle(f.key)}>
+                <div key={f.key} role="treeitem" aria-level={f.depth + 1} aria-expanded={f.branch ? isOpen : undefined} tabIndex={-1} data-strip={strip.has(f.key) ? f.key : undefined} className="pv-rtree__row pv-calls__row" onDoubleClick={() => f.branch && toggle(f.key)}>
                   {lineNo(undefined, undefined)}
                   {fold}
                   {src(
@@ -739,6 +756,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 aria-current={row.id === selectedId || undefined}
                 tabIndex={0}
                 className="pv-rtree__row pv-calls__row"
+                data-strip={strip.has(f.key) ? f.key : undefined}
                 data-change={change}
                 data-base={baseRow?.sign}
                 data-cov={cc?.state}
@@ -830,6 +848,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
         </div>
         )}
       </div>
+      {dir === "callees" && <TreeChangeStrip scroller={scroller} marks={strip} />}
 
       {tree?.truncated && (
         <StatusSlot side="left">

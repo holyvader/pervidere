@@ -119,7 +119,7 @@ IDE-60 folded code says how many lines it hides and keeps its arrow in sight; th
   tags: editor
 IDE-61 a path too long for its line in the conversation loses folders in its middle, never the file's name; the tooltip has the whole path, and so does a copy of the text
   tags: assistants
-IDE-62 the assistant is its panel or lite mode's message box, never both: Lite works wherever the panel was moved, and the panel's tab brings the panel back
+IDE-62 the assistant is its panel or dock mode's message box, never both: Dock works wherever the panel was moved, and the panel's tab brings the panel back
   tags: assistants
 IDE-63 collapsing and closing belong to the left, right and bottom panels, one button each; a view in them (Details, the chat, a plugin's) has none of its own, wherever it is moved
   tags: menus
@@ -191,3 +191,5 @@ IDE-96 files cut or copied in Files paste into any project or worktree of the ap
   tags: your project's files, saving
 IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
   tags: git
+IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+  tags: git, menus

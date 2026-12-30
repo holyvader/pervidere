@@ -8,7 +8,7 @@ import { answered, answerMessage, type Draft, emptyDraft, type PermissionItem, p
 import { Markdown } from "./Markdown.tsx";
 
 /**
- * What's picked so far, by question card: kept while the card is away (lite mode, another thread), in memory
+ * What's picked so far, by question card: kept while the card is away (dock mode, another thread), in memory
  * only and without masked fields. Never put answers into the transcript from here: the server says which it keeps.
  */
 const drafts = new Map<string, Draft[]>();

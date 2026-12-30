@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, Button, EmptyState, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, EmptyState, Flex, Modal, Spinner, Text } from "@pervidere/design-system";
 import { IconAttachment, IconAudio, IconChevronLeft, IconChevronRight, IconClose, IconDownload, IconFile, IconImage, IconVideo } from "@pervidere/design-system/icons";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { aiName, useAgent } from "../../lib/agent.ts";
@@ -128,7 +128,7 @@ export function FileChip({ f, list, onRemove }: { f: AgentFile; list: readonly A
       color="fg"
       borderWidth="1px"
       borderColor="border.muted"
-      fontSize={textPx(11.5)}
+      fontSize="note"
       title={fileTitle(f)}
       data-attachment={f.id}
       data-menu
@@ -189,7 +189,7 @@ export function ComposerFiles() {
         <FileChip key={f.id} f={f} list={files} onRemove={() => removeFile(f.id)} />
       ))}
       {reading > 0 && (
-        <Flex as="span" align="center" gap="1.5" h="26px" px="2" rounded="l1" borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" fontSize={textPx(11.5)} color="fg.subtle">
+        <Flex as="span" align="center" gap="1.5" h="26px" px="2" rounded="l1" borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" fontSize="note" color="fg.subtle">
           <Spinner size="xs" /> Reading {reading === 1 ? "a file" : `${reading} files`}…
         </Flex>
       )}
@@ -281,7 +281,7 @@ export function FileDropZone({ children, disabled }: { children: ReactNode; disa
         <Flex className="pv-adrop" position="absolute" inset="2" zIndex="2" align="center" justify="center" direction="column" gap="1.5" pointerEvents="none" data-testid="attach-drop">
           <IconImage size={22} />
           <Text fontWeight="medium">Drop to attach for {aiName()}</Text>
-          <Text fontSize={textPx(11.5)} color="fg.muted">
+          <Text fontSize="note" color="fg.muted">
             Images, PDFs, videos, any file · up to 10, 20 MB each
           </Text>
         </Flex>

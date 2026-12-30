@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Kbd, type MenuEntry, Popover, Text } from "@pervidere/design-system";
 import { menuHooks } from "../lib/menuHooks.ts";
 import { IconChevronDown, IconBranch, IconDownload, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings, IconWorktree } from "@pervidere/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
@@ -98,7 +98,7 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
       px="2"
       rounded="l2"
       cursor="pointer"
-      fontSize={textPx(12.5)}
+      fontSize="body"
       _hover={{ bg: "bg.muted" }}
       aria-haspopup="dialog"
       onContextMenu={(e) =>
@@ -225,7 +225,7 @@ function SwitcherList({ list, inputRef, close, leave, onRefresh, onScanPath, onB
           bg="transparent"
           outline="none"
           color="fg"
-          fontSize={textPx(13)}
+          fontSize="body"
           placeholder={folders.length ? "Find a project, branch or ticket, or paste a path…" : "Paste a folder path…"}
           aria-label="Find a project, or paste a path"
           aria-activedescendant={itemId(activeKey)}
@@ -252,7 +252,7 @@ function SwitcherList({ list, inputRef, close, leave, onRefresh, onScanPath, onB
           <ActionRow at={at("path")} run={() => run("path")} icon={<IconRescan size={14} />} name={`Open ${projectName(asPath)}`} path={asPath} meta={<Kbd size="sm">Enter</Kbd>} />
         </Section>
       )}
-      <Box overflowY="auto" maxH="min(56vh, 480px)" py="1" fontSize={textPx(12.5)} role="tree" aria-label="Projects and worktrees" data-switcher-list="" onContextMenu={areaMenu} /* the search field keeps the keys */ onMouseDown={(e) => e.preventDefault()} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
+      <Box overflowY="auto" maxH="min(56vh, 480px)" py="1" fontSize="body" role="tree" aria-label="Projects and worktrees" data-switcher-list="" onContextMenu={areaMenu} /* the search field keeps the keys */ onMouseDown={(e) => e.preventDefault()} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
         {shown.groups.map((g) => (
           <div key={g.key} role="group" aria-label={g.title}>
             <GroupHeader g={g} collapsed={isFolded(g)} picked={isFolded(g) ? at(g.key) : { ...at(g.key), on: false, onHover: () => {} }} onMenu={(e) => openMenu(e, () => switcherGroupMenu(g, isFolded(g), close, leave), g.title)} />
@@ -289,7 +289,7 @@ function switcherGroupMenu(g: PanelGroup, folded: boolean, close: () => void, le
 
 function Section({ children }: { children: ReactNode }) {
   return (
-    <Box p="1.5" flexShrink={0} fontSize={textPx(12.5)} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
+    <Box p="1.5" flexShrink={0} fontSize="body" _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
       {children}
     </Box>
   );
@@ -330,7 +330,7 @@ function ActionRow({ at, run, icon, name, path, hint, meta }: { at: Picked; run:
           )}
         </Flex>
         {path && (
-          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" truncate>
+          <Text fontFamily="mono" fontSize="note" color="fg.subtle" truncate>
             {path}
           </Text>
         )}

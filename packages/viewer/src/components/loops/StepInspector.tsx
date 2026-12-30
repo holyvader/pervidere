@@ -72,7 +72,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
       <PanelBar label={isGroup ? "Group" : "Step"} />
       <Flex as="form" role="form" aria-label={`${isGroup ? "Group" : "Step"} ${node.label}`} direction="column" gap="2" p="3" onSubmit={(e) => e.preventDefault()}>
         {group && (
-          <Flex gap="1" align="center" fontSize={textPx(12)} color="fg.muted">
+          <Flex gap="1" align="center" fontSize="note" color="fg.muted">
             <IconParallel size={12} />
             <Text>Runs in parallel in</Text>
             <Button size="xs" variant="ghost" px="1" fontFamily="mono" onClick={() => ed.select(group.id)}>
@@ -109,7 +109,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
           <Box role="group" aria-label="Problems">
             <Label>Problems</Label>
             {own.map((p, i) => (
-              <Flex key={i} gap="1.5" align="flex-start" fontSize={textPx(12)}>
+              <Flex key={i} gap="1.5" align="flex-start" fontSize="note">
                 <Box pt="0.5" color={p.level === "error" ? "diff.removed.fg" : "diff.changed.fg"}>
                   <IconWarning size={12} />
                 </Box>
@@ -126,7 +126,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
 /** The contracts step has nothing to set: what it does, and where its contracts are. Its connections are the flow's own. */
 function ContractsStep() {
   return (
-    <Box data-loop-contracts="" fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+    <Box data-loop-contracts="" fontSize="body" lineHeight={textPx(19)} color="fg.muted">
       <Text color="fg" fontWeight="medium">
         Do the project's contracts still hold?
       </Text>
@@ -140,7 +140,7 @@ function ContractsStep() {
 /** An event has nothing to set either: what it is, and what it does where it stands. */
 function EventStep({ on, start }: { on: FlowEventKind; start: boolean }) {
   return (
-    <Box data-loop-event={on} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+    <Box data-loop-event={on} fontSize="body" lineHeight={textPx(19)} color="fg.muted">
       <Text color="fg" fontWeight="medium">
         {EVENTS[on].when}
       </Text>
@@ -171,7 +171,7 @@ function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
   const repeat = (v: FlowSchedule["every"]) => put(v === "hours" ? { every: v, hours: 1, ...missed } : v === "week" ? { every: v, day: 1, at, ...missed } : { every: v, at, ...missed });
   return (
     <Flex direction="column" gap="2.5" data-loop-event="schedule">
-      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {EVENTS.schedule.about} Turn the flow on in Flows and it runs at these times, by this computer's clock.
       </Text>
       <FormField label="Repeats">
@@ -197,7 +197,7 @@ function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
           </Box>
         </Flex>
       )}
-      <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(20)} data-next-runs="">
+      <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize="body" lineHeight={textPx(20)} data-next-runs="">
         <Text fontWeight="medium">Next runs</Text>
         {nextRuns(s, now, 3).map((d) => (
           <Text key={d.getTime()} color="fg.muted">
@@ -216,7 +216,7 @@ function ScheduleStep({ id, every: s }: { id: string; every: FlowSchedule }) {
 function ActionStep({ kind }: { kind: FlowActionKind }) {
   const engine = useEngine();
   return (
-    <Box data-loop-action={kind} fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+    <Box data-loop-action={kind} fontSize="body" lineHeight={textPx(19)} color="fg.muted">
       <Text color="fg" fontWeight="medium">
         {ACTIONS[kind].label}
       </Text>
@@ -323,7 +323,7 @@ function AgentFields({ node, graph, editButton, onEdit, group }: { node: Extract
         </Box>
       </FormField>
       <FormField label="Extra instructions for this step" hint={`${node.instructions.length.toLocaleString("en-US")} / 8,000`} error={node.instructions.length > INSTRUCTIONS_MAX ? "Instructions: up to 8,000 characters." : undefined}>
-        <Textarea size="sm" rows={6} fontFamily="mono" fontSize={textPx(12)} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
+        <Textarea size="sm" rows={6} fontFamily="mono" fontSize="note" value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
       </FormField>
       {decides ? (
         <FormField label="Verdict words" hint="The reply ends with VERDICT: <word>. Both empty: DONE / CHANGES.">
@@ -429,7 +429,7 @@ function GroupFields({ node, graph }: { node: Extract<LoopNode, { kind: "paralle
         {branches.map((b) => (
           <Flex key={b.id} gap="1" align="center" mt="1" cursor="pointer" onClick={() => ed.select(b.id)}>
             <Box flex="1" minW="0">
-              <Text fontFamily="mono" fontSize={textPx(12)} truncate>
+              <Text fontFamily="mono" fontSize="note" truncate>
                 {b.label}
               </Text>
               <Text textStyle="caption" color="fg.muted" truncate>
@@ -489,7 +489,7 @@ function Connections({ graph, node }: { graph: LoopGraph; node: LoopNode }) {
       {out.map((e) => {
         const why = reverseProblem(graph, e.id);
         return (
-          <Flex key={e.id} gap="1" align="center" mt="1" fontSize={textPx(12)}>
+          <Flex key={e.id} gap="1" align="center" mt="1" fontSize="note">
             <Text fontFamily="mono" flex="1" truncate title={label(e.to)}>
               → {label(e.to)}
             </Text>

@@ -51,6 +51,8 @@ export interface PanelRow {
   thread?: WorktreeInfo["thread"];
   state: RowState;
   activity: Activity;
+  /** The assistant that waits for an answer there, by name. */
+  asks?: string;
   /** The scripts running in it, whether it is open or not; an assistant's `activity` is beside them. */
   runs?: RunningScript[];
   /** Its thread is being discarded: it goes from the list once its folder is deleted. */
@@ -91,6 +93,8 @@ export interface PanelContext {
   onScreen?: string;
   open: ReadonlySet<string>;
   unsaved: (dir: string) => number;
+  /** Who asks there, for a row that waits for you. */
+  asks?: (row: { dir: string; thread?: WorktreeInfo["thread"] }) => string | undefined;
   activity: (row: { dir: string; kind: PanelRow["kind"]; thread?: WorktreeInfo["thread"] }) => Activity;
   /** The scripts running in the folder. */
   runs?: (dir: string) => RunningScript[] | undefined;
@@ -231,6 +235,10 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
     activity: state === "missing" || discarding ? undefined : ctx.activity({ dir: r.dir, kind: r.kind, thread: w?.thread }),
     haystack: "",
   };
+  if (row.activity === "needs-input") {
+    const asks = ctx.asks?.({ dir: r.dir, thread: w?.thread });
+    if (asks) row.asks = asks;
+  }
   const runs = state === "missing" || discarding ? undefined : ctx.runs?.(r.dir);
   if (runs?.length) row.runs = runs;
   if (w) {
@@ -296,10 +304,10 @@ export function runningRows(m: PanelModel): { group?: PanelGroup; row: PanelRow 
 }
 
 /** The row's activity word (the right edge). An open row has none: a closed one's name is grey. */
-export function activityWord(r: Pick<PanelRow, "activity" | "state" | "discarding">): string {
+export function activityWord(r: Pick<PanelRow, "activity" | "state" | "discarding" | "asks">): string {
   if (r.discarding) return "Discarding…";
   if (r.state === "missing") return "Missing";
-  if (r.activity === "needs-input") return "Needs you";
+  if (r.activity === "needs-input") return r.asks ? `${r.asks} asks` : "Needs you";
   if (r.activity === "working") return "Working";
   if (r.activity === "done") return "Done";
   return "";

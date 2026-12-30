@@ -163,7 +163,7 @@ IDE-82 a file that declares no component but renders one, as an app's entry file
   tags: files
 IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
   tags: scripts
-IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
+IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row has a green dot and its address, a folded repository how many run, and a row that is only open says nothing
   tags: projects, scripts
 IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
   tags: files
@@ -241,3 +241,4 @@ IDE-163 a program in the terminal is told of the open file or the lines you sele
   tags: assistants
 IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
   tags: assistants
+IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open

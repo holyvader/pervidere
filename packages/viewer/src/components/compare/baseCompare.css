@@ -13,7 +13,7 @@
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  font: 700 calc(10px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono);
+  font: 700 var(--pv-text-mark)/1 var(--chakra-fonts-mono);
   color: var(--d-fg);
   background: var(--d-bg);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--d) 55%, transparent);
@@ -26,7 +26,7 @@
 button.pv-base-letter { cursor: pointer; pointer-events: auto; }
 button.pv-base-letter:hover, button.pv-base-letter[aria-pressed="true"] { color: var(--chakra-colors-bg); background: var(--d); }
 button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, var(--d)); outline-offset: 1px; }
-.pv-base-letter--row { width: 18px; height: 18px; font-size: calc(11px * var(--pv-text-scale, 1)); }
+.pv-base-letter--row { width: 18px; height: 18px; font-size: var(--pv-text-note); }
 /* a card's corner, where a comparison's letter would be (it never has both) */
 .pv-base-letter--card { position: absolute; top: -8px; left: -8px; z-index: 2; }
 .pv-base-letter--inline { margin-left: 6px; align-self: center; }
@@ -38,16 +38,16 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
   padding: 0 6px;
   height: 18px;
   border-radius: 9px;
-  font-size: calc(11px * var(--pv-text-scale, 1));
+  font-size: var(--pv-text-note);
   font-weight: 500;
   white-space: nowrap;
   color: var(--chakra-colors-diff-master-fg);
   background: var(--chakra-colors-diff-master-subtle);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-diff-master-solid) 45%, transparent);
 }
-.pv-base-chip code { font: 500 calc(10.5px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); opacity: 0.8; }
+.pv-base-chip code { font: 500 var(--pv-text-note) / 1 var(--chakra-fonts-mono); opacity: 0.8; }
 
-.pv-base-stat { font: 600 calc(11px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); white-space: nowrap; }
+.pv-base-stat { font: 600 var(--pv-text-note) / 1 var(--chakra-fonts-mono); white-space: nowrap; }
 [data-sign="+"] { --s: var(--chakra-colors-diff-added-fg); --s-bg: var(--chakra-colors-diff-added-subtle); }
 [data-sign="-"] { --s: var(--chakra-colors-diff-removed-fg); --s-bg: var(--chakra-colors-diff-removed-subtle); }
 [data-sign="~"] { --s: var(--chakra-colors-diff-changed-fg); --s-bg: var(--chakra-colors-diff-changed-subtle); }
@@ -55,25 +55,25 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
 
 .pv-base-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pv-base-head .pv-base-letter--inline { margin-left: 0; }
-.pv-base-head__name { font: 600 calc(12.5px * var(--pv-text-scale, 1)) / 1.3 var(--chakra-fonts-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pv-base-head__name { font: 600 var(--pv-text-body) / 1.3 var(--chakra-fonts-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pv-base-gap { flex: 1; }
 
 .pv-base-rows { display: flex; flex-direction: column; gap: 6px; }
 .pv-base-group { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: start; }
-.pv-base-group__name { font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); line-height: 20px; }
+.pv-base-group__name { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); line-height: 20px; }
 .pv-base-group__rows { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-base-row { display: grid; grid-template-columns: 9px minmax(0, 1fr); align-items: baseline; gap: 0 6px; padding: 1px 6px; border-radius: 4px; background: var(--s-bg); min-width: 0; }
-.pv-base-row__sign { font: 700 calc(11.5px * var(--pv-text-scale, 1)) / 18px var(--chakra-fonts-mono); color: var(--s); width: 9px; flex-shrink: 0; }
-.pv-base-row__text { font: calc(11.5px * var(--pv-text-scale, 1)) / 18px var(--chakra-fonts-code); color: var(--chakra-colors-fg); overflow-wrap: anywhere; }
+.pv-base-row__sign { font: 700 var(--pv-text-note) / 18px var(--chakra-fonts-mono); color: var(--s); width: 9px; flex-shrink: 0; }
+.pv-base-row__text { font: var(--pv-text-note) / 18px var(--chakra-fonts-code); color: var(--chakra-colors-fg); overflow-wrap: anywhere; }
 .pv-base-row[data-sign="-"] .pv-base-row__text { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--s) 70%, transparent); color: var(--chakra-colors-fg-muted); }
-.pv-base-row__was { grid-column: 2; font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.pv-base-row__was { grid-column: 2; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
 .pv-base-row__was code { font-family: var(--chakra-fonts-code); text-decoration: line-through; }
 .pv-base-rows--inline .pv-base-row { display: flex; flex-wrap: wrap; }
 .pv-base-row__was--inline { grid-column: auto; }
 .pv-base-rows--inline { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
 .pv-base-rows--inline .pv-base-group { display: flex; gap: 6px; align-items: baseline; }
 .pv-base-rows--inline .pv-base-group__rows { flex-direction: row; flex-wrap: wrap; gap: 4px; }
-.pv-base-note { margin: 0; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-base-note { margin: 0; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
 
 .pv-base-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .pv-base-btn {
@@ -85,7 +85,7 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
   height: calc(var(--pv-field-h) - 4px);
   padding: 0 8px;
   cursor: pointer;
-  font-size: calc(11.5px * var(--pv-text-scale, 1));
+  font-size: var(--pv-text-note);
   color: var(--chakra-colors-fg);
   border: 1px solid var(--chakra-colors-border-emphasized);
   white-space: nowrap;
@@ -95,7 +95,7 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
 .pv-base-icon { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
 .pv-base-icon:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-base-step { display: inline-flex; align-items: center; gap: 2px; }
-.pv-base-step__at { font: calc(11px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); min-width: 34px; text-align: center; }
+.pv-base-step__at { font: var(--pv-text-note) / 1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); min-width: 34px; text-align: center; }
 
 /* the diagram's popover */
 .pv-base-pop {
@@ -145,21 +145,21 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
   padding: 5px 12px;
   border-bottom: 1px solid var(--chakra-colors-border-muted);
   background: color-mix(in oklab, var(--chakra-colors-diff-master-subtle) 45%, var(--chakra-colors-panel-bg, var(--chakra-colors-bg)));
-  font-size: calc(11.5px * var(--pv-text-scale, 1));
+  font-size: var(--pv-text-note);
 }
 .pv-base-callstrip .pv-base-letter--inline { margin-left: 0; }
 .pv-calls__row[data-base], .pv-tdiff-host[data-base] { background: var(--s-bg); box-shadow: inset 2px 0 0 var(--s); }
 .pv-calls__row[data-base="+"], .pv-tdiff-host[data-base="+"], .pv-calls__row[data-base="~"], .pv-tdiff-host[data-base="~"] { --s: var(--chakra-colors-diff-added-fg); --s-bg: var(--chakra-colors-diff-added-subtle); }
 .pv-calls__row.pv-base-was { --s: var(--chakra-colors-diff-removed-fg); --s-bg: var(--chakra-colors-diff-removed-subtle); background: var(--s-bg); box-shadow: inset 2px 0 0 var(--s); }
 .pv-base-was .pv-calls__src > :not(.pv-calls__indent) { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--s) 70%, transparent); opacity: 0.8; }
-.pv-base-was__sign { font: 700 calc(11.5px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--s); margin-right: 6px; text-decoration: none; }
+.pv-base-was__sign { font: 700 var(--pv-text-note) / 1 var(--chakra-fonts-mono); color: var(--s); margin-right: 6px; text-decoration: none; }
 
 /* Code: the base's lines in a peek under the change */
 .pv-base-peek { position: sticky; left: 8px; box-sizing: border-box; margin: 4px 14px 6px 8px; border: 1px solid var(--chakra-colors-border); border-top: 2px solid var(--chakra-colors-diff-master-solid); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); }
-.pv-base-peek__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-base-peek__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-note); }
 .pv-base-peek__bar b { font-family: var(--chakra-fonts-mono); }
 .pv-base-peek__code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-code); max-height: 22em; overflow: auto; }
-.pv-base-peek__line { display: flex; white-space: pre; font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.55; }
+.pv-base-peek__line { display: flex; white-space: pre; font-size: var(--pv-text-note); line-height: 1.55; }
 .pv-base-peek__line[data-sign] { background: var(--s-bg); }
 .pv-base-peek__no { width: 4ch; padding-right: 1ch; text-align: right; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); user-select: none; }
 .pv-base-peek__sign { width: 2ch; flex-shrink: 0; color: var(--s); font-weight: 700; user-select: none; }
@@ -176,7 +176,7 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
 .pv-base-preview__body { flex: 1; min-height: 0; position: relative; }
 .pv-base-preview__card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; }
 .pv-base-preview__card p { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
-.pv-base-preview__line { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-base-preview__line { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .pv-base-dsection { border-left: 2px solid var(--chakra-colors-diff-master-solid); }
 .pv-base-dsection[data-asked] { animation: pv-base-flash 1.2s ease-out 1; }
@@ -186,11 +186,11 @@ button.pv-base-letter:focus-visible { outline: 2px solid var(--chakra-colors-sel
 .pv-rtree__row[data-tdiff] { background: var(--s-bg); box-shadow: inset 2px 0 0 var(--s); }
 .pv-rtree__row[data-tdiff="+"], .pv-rtree__row[data-tdiff="~"] { --s: var(--chakra-colors-diff-added-fg); --s-bg: var(--chakra-colors-diff-added-subtle); }
 .pv-rtree__row[data-tdiff="-"] { --s: var(--chakra-colors-diff-removed-fg); --s-bg: var(--chakra-colors-diff-removed-subtle); }
-.pv-tdiff-sign { flex-shrink: 0; width: 9px; font: 700 calc(11.5px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); color: var(--s); }
+.pv-tdiff-sign { flex-shrink: 0; width: 9px; font: 700 var(--pv-text-note) / 1 var(--chakra-fonts-mono); color: var(--s); }
 .pv-tdiff-code { font-family: var(--chakra-fonts-code); white-space: pre; }
 .pv-tdiff-code[data-gone] { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--s) 70%, transparent); color: var(--chakra-colors-fg-muted); }
-.pv-tdiff-stat { all: unset; margin-left: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; flex-shrink: 0; font: 600 calc(11px * var(--pv-text-scale, 1)) / 1 var(--chakra-fonts-mono); }
+.pv-tdiff-stat { all: unset; margin-left: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; flex-shrink: 0; font: 600 var(--pv-text-note) / 1 var(--chakra-fonts-mono); }
 .pv-tdiff-stat [data-sign] { color: var(--s); }
 .pv-tdiff-stat:hover { background: var(--chakra-colors-bg-muted); }
 .pv-tdiff-stat:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, currentColor); outline-offset: 1px; }
-.pv-tdiff-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-tdiff-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }

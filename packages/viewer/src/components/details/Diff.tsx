@@ -1,5 +1,5 @@
 import type { GraphNode } from "@pervidere/schema";
-import { ActionIconButton, Box, Button, CodeToken, Flex, Stack, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, CodeToken, Flex, Stack, Text } from "@pervidere/design-system";
 import { IconCodeDiff } from "@pervidere/design-system/icons";
 import { type ReactNode, useState } from "react";
 import { type ParamSide, propsTypeName, type SignatureChange, signatureChanges } from "../../lib/diff.ts";
@@ -20,7 +20,7 @@ export function DiffLines({ node }: { node: GraphNode }) {
   const { diff } = useNodeDiff(snapshot, node, hasCode(node));
   if (!diff) return null;
   return (
-    <Text as="span" fontFamily="mono" fontSize={textPx(10.5)} title={`${plural(diff.removed, "line")} removed, ${diff.added} added`}>
+    <Text as="span" fontFamily="mono" fontSize="note" title={`${plural(diff.removed, "line")} removed, ${diff.added} added`}>
       <Text as="span" color="diff.removed.fg">
         −{diff.removed}
       </Text>
@@ -37,7 +37,7 @@ export function DiffLines({ node }: { node: GraphNode }) {
 /** One side of a change, like a diff line: − on red, + on green; `~` on amber for modified in place. */
 function ChangeRow({ sign, change, title, children }: { sign: string; change: "added" | "removed" | "changed"; title?: string; children: ReactNode }) {
   return (
-    <Flex align="baseline" gap="2" px="2" py="0.5" mb="1px" rounded="l1" bg={`diff.${change}.subtle`} fontFamily="code" fontSize={textPx(11.5)} lineHeight="1.6" minW="0" title={title}>
+    <Flex align="baseline" gap="2" px="2" py="0.5" mb="1px" rounded="l1" bg={`diff.${change}.subtle`} fontFamily="code" fontSize="note" lineHeight="1.6" minW="0" title={title}>
       <Text as="span" color={`diff.${change}.fg`} flexShrink={0} userSelect="none">
         {sign}
       </Text>
@@ -70,7 +70,7 @@ export function DiffView({ node, change }: { node: GraphNode; change: "added" | 
   const count = items.length + (props ? 1 : 0);
   const shown = more ? items : items.slice(0, DIFF_ITEMS);
   return (
-    <Stack gap="2" fontSize={textPx(12.5)}>
+    <Stack gap="2" fontSize="body">
       <Flex align="center" gap="2">
         <Text color="fg.muted" flex="1">
           {change === "added"
@@ -85,7 +85,7 @@ export function DiffView({ node, change }: { node: GraphNode; change: "added" | 
       </Flex>
       {props && (
         <Box minW="0">
-          <Text fontSize={textPx(11.5)} color="fg.subtle" mb="1">
+          <Text fontSize="note" color="fg.subtle" mb="1">
             props type changed · {props.changes.length} {props.changes.length === 1 ? "property" : "properties"}
           </Text>
           {props.from === props.to ? (
@@ -131,7 +131,7 @@ function ItemView({ it, before, node }: { it: SignatureChange; before?: GraphNod
   const word = (c: Extract<SignatureChange, { kind: "param" }>) => `${c.isProp ? "prop" : "parameter"} ${c.what}`;
   return (
     <Box minW="0">
-      <Text fontSize={textPx(11.5)} color="fg.subtle" mb="1">
+      <Text fontSize="note" color="fg.subtle" mb="1">
         {it.kind === "param" ? word(it) : it.kind === "returned" ? "return value changed" : "return type"}
       </Text>
       {it.kind === "param" ? (

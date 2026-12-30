@@ -5,7 +5,7 @@
 .pv-chatterm__foot:empty { display: none; }
 
 .pv-edit { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--chakra-colors-panel-bg); }
-.pv-edit__bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--pv-bar-h); box-sizing: border-box; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-edit__bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--pv-bar-h); box-sizing: border-box; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--chakra-colors-border); font-size: var(--pv-text-note); }
 .pv-edit__what { flex: 0 0 auto; color: var(--chakra-colors-fg-muted); }
 .pv-edit__path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; font-family: var(--chakra-fonts-mono); }
 .pv-edit__path > bdi { unicode-bidi: isolate; direction: ltr; }

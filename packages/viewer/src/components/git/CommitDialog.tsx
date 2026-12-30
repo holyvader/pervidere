@@ -1,3 +1,4 @@
+import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { Button, Modal, Spinner, Textarea } from "@pervidere/design-system";
@@ -42,7 +43,6 @@ import "./git.css";
  */
 
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
-const TONE: Record<GitStatusFile["status"], "added" | "changed" | "removed"> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 const WORD: Record<GitStatusFile["status"], string> = { modified: "modified", added: "added", untracked: "new (untracked)", deleted: "deleted", renamed: "renamed" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 

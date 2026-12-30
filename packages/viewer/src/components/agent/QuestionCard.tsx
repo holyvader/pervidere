@@ -17,7 +17,7 @@ const drafts = new Map<string, Draft[]>();
 function Preview({ text }: { text: string }) {
   return (
     <Box mt="1" mb="2" p="2.5" bg="bg.muted" rounded="l2" overflowX="auto" maxH="260px" overflowY="auto" data-option-preview="" tabIndex={0} role="img" aria-label="Preview of this option">
-      {text.includes("```") ? <Markdown text={text} /> : <Box as="pre" fontFamily="code" fontSize={textPx(12)} lineHeight={textPx(17)}>{text}</Box>}
+      {text.includes("```") ? <Markdown text={text} /> : <Box as="pre" fontFamily="code" fontSize="note" lineHeight={textPx(17)}>{text}</Box>}
     </Box>
   );
 }
@@ -82,7 +82,7 @@ export function QuestionCard({ item, who }: { item: PermissionItem; /** Who asks
         <Box mb="3" css={{ overflowWrap: "anywhere" }}>
           <Text color="fg.muted" fontSize="xs">{form.server} (MCP server) asks</Text>
           <Text fontWeight="medium" whiteSpace="pre-wrap">{form.message}</Text>
-          {form.url && <Text fontFamily="mono" fontSize={textPx(12)} color="fg.muted" mt="1.5">{form.url}</Text>}
+          {form.url && <Text fontFamily="mono" fontSize="note" color="fg.muted" mt="1.5">{form.url}</Text>}
         </Box>
       )}
       {questions.map((q, i) => {

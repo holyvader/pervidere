@@ -106,7 +106,7 @@ function Lite() {
       // Esc puts it to rest (the skills list takes its own first)
       onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), (document.activeElement as HTMLElement | null)?.blur())}
     >
-      <Box className="pv-lite__log" data-path-room="" onPointerDownCapture={press} role="log" aria-label={`${ai}'s latest messages`} fontSize={textPx(14)} lineHeight={textPx(22)}>
+      <Box className="pv-lite__log" data-path-room="" onPointerDownCapture={press} role="log" aria-label={`${ai}'s latest messages`} fontSize="body" lineHeight={textPx(22)}>
         {next.bubbles.map((b) =>
           items[b.index] ? (
             <Row key={b.key} leaving={b.leaving}>
@@ -138,7 +138,7 @@ function Lite() {
         </Slot>
         <Slot>
           {question && !asking && (
-            <chakra.button type="button" data-menu="" className="pv-lite__item" alignSelf="center" display="flex" alignItems="center" gap="2" px="4" h="36px" rounded="full" bg="diff.changed.subtle" color="diff.changed.fg" borderWidth="1px" borderColor="diff.changed.solid" fontSize={textPx(13)} fontWeight="medium" onClick={() => setClosed(undefined)} onContextMenu={menu}>
+            <chakra.button type="button" data-menu="" className="pv-lite__item" alignSelf="center" display="flex" alignItems="center" gap="2" px="4" h="36px" rounded="full" bg="diff.changed.subtle" color="diff.changed.fg" borderWidth="1px" borderColor="diff.changed.solid" fontSize="body" fontWeight="medium" onClick={() => setClosed(undefined)} onContextMenu={menu}>
               <IconPermission size={15} /> {ai} is waiting for your answer
             </chakra.button>
           )}
@@ -231,7 +231,7 @@ function Changing({ text }: { text: string }) {
 
 function Chip({ children, ...rest }: { children: ReactNode; role?: string; onContextMenu: (e: React.MouseEvent) => void }) {
   return (
-    <Flex className="pv-lite__item" alignSelf="flex-start" align="center" gap="2" maxW="full" px="3.5" h="32px" rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border" color="fg.muted" fontSize={textPx(13)} lineHeight={textPx(18)} {...rest}>
+    <Flex className="pv-lite__item" alignSelf="flex-start" align="center" gap="2" maxW="full" px="3.5" h="32px" rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border" color="fg.muted" fontSize="body" lineHeight={textPx(18)} {...rest}>
       {children}
     </Flex>
   );
@@ -364,7 +364,7 @@ function Queued({ queue }: { queue: QueuedMessage[] }) {
   const q = queue[0]!;
   const { sendQueuedNow, unqueue } = useAgent.getState();
   return (
-    <Flex className="pv-lite__item" role="group" aria-label="Queued messages" alignSelf="flex-end" align="center" gap="1" maxW="80%" h="34px" pl="3.5" pr="1" rounded="full" bg="bg.panel" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" fontSize={textPx(13)} title={`${q.text}\n\nSent when ${aiName()} finishes`} tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}>
+    <Flex className="pv-lite__item" role="group" aria-label="Queued messages" alignSelf="flex-end" align="center" gap="1" maxW="80%" h="34px" pl="3.5" pr="1" rounded="full" bg="bg.panel" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" fontSize="body" title={`${q.text}\n\nSent when ${aiName()} finishes`} tabIndex={0} data-menu="" onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}>
       <IconQueued size={13} />
       <Text as="span" truncate minW="0" ml="1">
         {q.text || q.files?.map((f) => f.name).join(", ")}

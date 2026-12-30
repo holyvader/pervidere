@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, FormField, Input, Modal, SearchSelect, Select, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Alert, Box, Button, Flex, FormField, Input, Modal, SearchSelect, Select, Spinner, Text } from "@pervidere/design-system";
 import type { Connector } from "@pervidere/schema";
 import { useEffect, useMemo, useState } from "react";
 import { endpointKey, endpointsOf } from "../../graph/backendMatch.ts";
@@ -21,7 +21,7 @@ export function ConnectorHost() {
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map((m) => ({ value: m, label: m }));
 const BY_ADDRESS = "\0address";
-const small = { fontSize: textPx(12), color: "fg.muted" } as const;
+const small = { fontSize: "note", color: "fg.muted" } as const;
 
 function ConnectorDialog({ ask }: { ask: ConnectorAsk }) {
   const { root, way, was } = ask;

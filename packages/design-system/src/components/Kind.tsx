@@ -3,7 +3,6 @@ import type { MouseEvent, ReactNode } from "react";
 import type { NodeKindToken } from "../theme.ts";
 
 import { tokenVar } from "../tokens.ts";
-import { textPx } from "../textSize.ts";
 
 /**
  * A node kind's icon, in the kind's colour: the same mark as on the canvas cards and in the file
@@ -45,7 +44,7 @@ export function TagChip({ color, children, mono, onClick, onContextMenu, title }
       px="7px"
       h="20px"
       rounded="l1"
-      fontSize={textPx(11)}
+      fontSize="note"
       fontFamily={mono ? "mono" : undefined}
       whiteSpace="nowrap"
       cursor={onClick ? "pointer" : "default"}

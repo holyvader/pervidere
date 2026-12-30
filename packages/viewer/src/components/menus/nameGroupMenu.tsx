@@ -1,20 +1,23 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCopy, IconNameGroups, IconPlus, IconUngroup } from "@pervidere/design-system/icons";
+import { IconAgent, IconCopy, IconFile, IconNameGroups, IconPlus, IconUngroup } from "@pervidere/design-system/icons";
 import { withContents } from "../../graph/folder.ts";
 import { groupMembers } from "../../graph/nameGroups.ts";
 import type { TreeNode } from "../../graph/tree.ts";
 import { useAgent } from "../../lib/agent.ts";
+import { insideFiles, setInsideFiles } from "../../lib/insideFiles.ts";
 import { groupAllAgain, nameGroups, setNameGroups, ungroup } from "../../lib/nameGroups.ts";
 import { diagramOpen, relationFilterOf, useExplorer } from "../../store.ts";
 import { apartFromCopy } from "./elementMenu.tsx";
 import { copyText, I } from "./menuParts.ts";
 
-/** Group by shared name, on or off (· the groups taken apart, grouped again): the Files section's menu, and a group's. */
+/** What's inside files, and Group by shared name, on or off (· the groups taken apart, grouped again): the Files section's menu, and a group's. */
 export function nameGroupEntries(): MenuEntry[] {
   const root = useExplorer.getState().snapshot?.rootDir;
   if (!root) return [];
   const { on, except } = nameGroups(root);
+  const inside = insideFiles(root);
   return [
+    { type: "item", value: "inside-files", label: inside ? "Hide what's inside files" : "Show what's inside files", icon: <IconFile size={I} />, onSelect: () => setInsideFiles(root, !inside) },
     { type: "item", value: "name-groups", label: on ? "Stop grouping by shared name" : "Group by shared name", icon: <IconNameGroups size={I} />, onSelect: () => setNameGroups(root, !on) },
     ...(on && except.length ? [{ type: "item" as const, value: "name-groups-all", label: "Group every shared name again", icon: <IconNameGroups size={I} />, onSelect: () => groupAllAgain(root) }] : []),
   ];

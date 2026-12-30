@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, Modal, Spinner, StateDot, type DotState, Switch, SwitchField, TagChip, Text } from "@pervidere/design-system";
 import { IconAgent, IconBranch, IconCopy, IconEdit, IconError, IconFile, IconFolderOpen, IconKey, IconLink, IconPlugin, IconRescan, IconServer, IconWarning } from "@pervidere/design-system/icons";
 import { AGENT_ENGINES, type AgentEngine } from "@pervidere/schema";
 import { type PluginInfo, type PluginManifest, type PluginPermission, slotOf } from "@pervidere/schema/plugins";
@@ -89,7 +89,7 @@ function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
         const session = status?.backend === "session" ? " · kept until the app quits" : "";
         return (
           <Box key={d.id}>
-            <Flex align="center" gap="1.5" h="22px" fontSize={textPx(12)} data-secret-line={d.id}>
+            <Flex align="center" gap="1.5" h="22px" fontSize="note" data-secret-line={d.id}>
               <IconKey size={12} />
               <Text color="fg">{d.label}</Text>
               {set && who ? (
@@ -117,7 +117,7 @@ function SecretLines({ info, on }: { info: PluginInfo; on: boolean }) {
               )}
             </Flex>
             {forgetError[d.id] && (
-              <Text fontSize={textPx(11.5)} color="red.fg" role="alert">
+              <Text fontSize="note" color="red.fg" role="alert">
                 {forgetError[d.id]}
               </Text>
             )}
@@ -238,10 +238,10 @@ export function PluginsSettings() {
       <SwitchField key={`all-${cancels}`} checked={masterOff} onCheckedChange={toggleAll} label="Turn all plugins off" hint="Nothing from any plugin is applied or started: no assistants either." px="0" />
       <Flex align="center" gap="2" mt="2" mb="2">
         <Box flex="1" minW="0">
-          <Text fontSize={textPx(12.5)} color="fg">
+          <Text fontSize="body" color="fg">
             Plugins folder
           </Text>
-          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" truncate title={list?.dir}>
+          <Text fontFamily="mono" fontSize="note" color="fg.subtle" truncate title={list?.dir}>
             {list?.dir ?? "…"}
           </Text>
         </Box>
@@ -259,12 +259,12 @@ export function PluginsSettings() {
           <Alert status="error" title={installError} />
         </Box>
       )}
-      <Text role="status" fontSize={textPx(11.5)} color="fg.muted" minH="1em">
+      <Text role="status" fontSize="note" color="fg.muted" minH="1em">
         {said}
       </Text>
       {banner && <Box my="2">{banner}</Box>}
       {!list && loading && slowLoad && (
-        <Flex align="center" gap="2" color="fg.subtle" fontSize={textPx(12)}>
+        <Flex align="center" gap="2" color="fg.subtle" fontSize="note">
           <Spinner size="xs" /> Reading plugins…
         </Flex>
       )}
@@ -304,7 +304,7 @@ export function PluginsSettings() {
             </Flex>
           }
         >
-          <Text fontSize={textPx(13)}>A plugin with the id {replacing.id} is already installed. Replacing it keeps it off, and a plugin with code needs your review again.</Text>
+          <Text fontSize="body">A plugin with the id {replacing.id} is already installed. Replacing it keeps it off, and a plugin with code needs your review again.</Text>
         </Modal>
       )}
       {removing && (
@@ -332,7 +332,7 @@ export function PluginsSettings() {
             </Flex>
           }
         >
-          <Text fontSize={textPx(13)}>{removing.overridesBuiltin ? "Deletes its folder from the plugins folder. The built-in plugin with the same id takes its place, with your saved keys and its data kept." : "Deletes its folder and the data it saved. This can't be undone."}</Text>
+          <Text fontSize="body">{removing.overridesBuiltin ? "Deletes its folder from the plugins folder. The built-in plugin with the same id takes its place, with your saved keys and its data kept." : "Deletes its folder and the data it saved. This can't be undone."}</Text>
         </Modal>
       )}
       {asking && (
@@ -415,16 +415,16 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       }
       px="3.5" py="3" borderTopWidth={first ? "0" : "1px"} borderColor="border" opacity={masterOff ? 0.6 : 1} bg={fresh ? "selection.rowBg" : undefined}>
       <Flex align="center" gap="2">
-        <Text fontSize={textPx(13)} fontWeight="600" color="fg" fontFamily={m ? undefined : "mono"}>
+        <Text fontSize="body" fontWeight="600" color="fg" fontFamily={m ? undefined : "mono"}>
           {name}
         </Text>
         {m && (
-          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle">
+          <Text fontFamily="mono" fontSize="note" color="fg.subtle">
             {m.version}
           </Text>
         )}
         {m?.author && (
-          <Text fontSize={textPx(11)} color="fg.subtle">
+          <Text fontSize="note" color="fg.subtle">
             by {m.author}
           </Text>
         )}
@@ -435,7 +435,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
         )}
         <Flex ml="auto" align="center" gap="1.5" id={`${id}-state`}>
           {st.dot && <StateDot state={st.dot} size={6} spin={state === "starting"} />}
-          <Text fontSize={textPx(11.5)} color={st.color}>
+          <Text fontSize="note" color={st.color}>
             {st.text}
             {masterOff ? " · all off" : ""}
           </Text>
@@ -443,7 +443,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
         <Switch key={redraw} size="sm" checked={on && state !== "invalid" && state !== "incompatible"} disabled={disabled} label={`Turn ${name} on`} describedBy={`${id}-state ${id}-msg`} onCheckedChange={onToggle} />
       </Flex>
       {m?.description && (
-        <Text fontSize={textPx(12)} color="fg.muted" lineClamp={2} mt="0.5">
+        <Text fontSize="note" color="fg.muted" lineClamp={2} mt="0.5">
           {m.description}
         </Text>
       )}
@@ -468,7 +468,7 @@ function PluginRow({ info, first, redraw, fresh, masterOff, onToggle, onReview, 
       )}
       {info.hasCode && m && <SecretLines info={info} on={on} />}
       <Flex align="flex-start" gap="2" mt="1.5" id={`${id}-msg`}>
-        <Box flex="1" minW="0" fontSize={textPx(11.5)}>
+        <Box flex="1" minW="0" fontSize="note">
           {uses?.path && (
             <Text color="fg.muted" truncate title={uses.path} data-tool="">
               Uses {uses.path}
@@ -559,16 +559,16 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
           <Alert status="warning" title="Its files changed since you allowed it." />
         </Box>
       )}
-      <Text fontSize={textPx(12)} color="fg.subtle" mb="2">
+      <Text fontSize="note" color="fg.subtle" mb="2">
         {m.name} {m.version}
         {m.author ? ` · by ${m.author}` : ""}
       </Text>
-      <Text fontSize={textPx(13)} mb="3">
+      <Text fontSize="body" mb="3">
         {perms.includes("network") ? "Runs its own code, isolated from your files and the rest of the app." : "Runs its own code, isolated from your files, the network and the rest of the app."}
       </Text>
       {perms.length ? (
         <>
-          <Text fontSize={textPx(12.5)} fontWeight="600" mb="1.5">
+          <Text fontSize="body" fontWeight="600" mb="1.5">
             It asks to:
           </Text>
           <Box as="ul" listStyleType="none" m="0" p="0" mb="3">
@@ -623,13 +623,13 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
                     <Icon size={14} />
                   </Box>
                   <Box>
-                    <Text fontSize={textPx(12.5)}>
+                    <Text fontSize="body">
                       {t.line}{" "}
                       {review && !before.includes(p) && (
                         <TagChip color={PLUGIN_CHIP_COLOR.newPermission}>New</TagChip>
                       )}
                     </Text>
-                    <Text fontSize={textPx(11.5)} color="fg.subtle">
+                    <Text fontSize="note" color="fg.subtle">
                       {t.hint}
                     </Text>
                   </Box>
@@ -639,7 +639,7 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
           </Box>
         </>
       ) : (
-        <Text fontSize={textPx(12.5)} mb="3">
+        <Text fontSize="body" mb="3">
           It asks for no permissions.
         </Text>
       )}
@@ -648,7 +648,7 @@ function ConsentDialog({ info, review, onClose, onAllow }: { info: PluginInfo; r
           <Alert status="warning" title="It can send what it reads from the editor to these sites." />
         </Box>
       )}
-      <Text fontSize={textPx(11.5)} color="fg.subtle">
+      <Text fontSize="note" color="fg.subtle">
         It can always add its commands, menu entries and status items, and show short notices.
       </Text>
     </Modal>
@@ -662,15 +662,15 @@ function ConsentRow({ icon: Icon, line, hint, fresh, mono }: { icon: typeof Icon
         <Icon size={14} />
       </Box>
       <Box>
-        <Text fontSize={textPx(12.5)}>
+        <Text fontSize="body">
           {line} {fresh && <TagChip color={PLUGIN_CHIP_COLOR.newPermission}>New</TagChip>}
         </Text>
         {mono.map((h) => (
-          <Text key={h} fontSize={textPx(12)} fontFamily="mono">
+          <Text key={h} fontSize="note" fontFamily="mono">
             {h}
           </Text>
         ))}
-        <Text fontSize={textPx(11.5)} color="fg.subtle">
+        <Text fontSize="note" color="fg.subtle">
           {hint}
         </Text>
       </Box>

@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, chakra, Flex, Link, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, chakra, Flex, Link, Text } from "@pervidere/design-system";
 import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -33,12 +33,12 @@ export function RunMark({ run }: { run?: RunView }) {
   if (s === "running") return <Box as="span" w="7px" h="7px" rounded="full" flexShrink={0} bg={run.summary.asks ? "diff.changed.fg" : "diff.added.solid"} title={run.summary.asks ? "waiting for your answer" : "running"} />;
   if (s === "stopped")
     return (
-      <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color="fg.subtle" title="stopped">
+      <Text as="span" fontFamily="mono" fontSize="note" flexShrink={0} color="fg.subtle" title="stopped">
         ■
       </Text>
     );
   return (
-    <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color={s === "exited" ? "diff.added.fg" : "diff.removed.fg"} title={s === "exited" ? "done" : run.summary.signal ? `failed: ended by ${run.summary.signal}` : "failed"}>
+    <Text as="span" fontFamily="mono" fontSize="note" flexShrink={0} color={s === "exited" ? "diff.added.fg" : "diff.removed.fg"} title={s === "exited" ? "done" : run.summary.signal ? `failed: ended by ${run.summary.signal}` : "failed"}>
       {s === "exited" ? "✓" : "✕"}
     </Text>
   );
@@ -111,13 +111,13 @@ export function ScriptsConsole() {
             Scripts
           </Text>
           {info && (
-            <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" title={`${info.dir}/package.json`}>
+            <Text fontFamily="mono" fontSize="note" color="fg.subtle" title={`${info.dir}/package.json`}>
               {info.manager}
             </Text>
           )}
         </Flex>
         {error && (
-          <Text px="3" fontSize={textPx(12)} color="fg.muted">
+          <Text px="3" fontSize="note" color="fg.muted">
             {error}
           </Text>
         )}
@@ -157,7 +157,7 @@ export function ScriptsConsole() {
           );
         })}
         {info && names.length <= 1 && (
-          <Text px="3" pt="2" fontSize={textPx(12)} color="fg.muted">
+          <Text px="3" pt="2" fontSize="note" color="fg.muted">
             This package.json has no scripts of its own.
           </Text>
         )}
@@ -166,27 +166,27 @@ export function ScriptsConsole() {
         <Flex align="center" gap="2" h="40px" pl="3.5" pr="2" borderBottomWidth="1px" borderColor="border" flexShrink={0}>
           {current ? (
             <>
-              <Text fontWeight="semibold" fontSize={textPx(13)}>
+              <Text fontWeight="semibold" fontSize="body">
                 {scriptLabel(current)}
               </Text>
-              <Text fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0" title={info?.scripts[current]}>
+              <Text fontFamily="mono" fontSize="note" color="fg.subtle" truncate minW="0" title={info?.scripts[current]}>
                 {info?.scripts[current]}
               </Text>
               {view && (
-                <Text fontFamily="mono" fontSize={textPx(11.5)} color={view.summary.status === "failed" ? "diff.removed.fg" : "fg.muted"} flexShrink={0}>
+                <Text fontFamily="mono" fontSize="note" color={view.summary.status === "failed" ? "diff.removed.fg" : "fg.muted"} flexShrink={0}>
                   · {runWords(view.summary)}
                   {view.summary.debug && view.summary.status === "running" ? " · debugger on" : ""}
                 </Text>
               )}
             </>
           ) : (
-            <Text fontSize={textPx(13)} color="fg.muted">
+            <Text fontSize="body" color="fg.muted">
               No script chosen
             </Text>
           )}
           <Box flex="1" />
           {running && view?.summary.url && (
-            <Link href={view.summary.url} target="_blank" rel="noreferrer" fontSize={textPx(12)} color="fg.muted" display="inline-flex" alignItems="center" gap="1" flexShrink={0}>
+            <Link href={view.summary.url} target="_blank" rel="noreferrer" fontSize="note" color="fg.muted" display="inline-flex" alignItems="center" gap="1" flexShrink={0}>
               {view.summary.url.replace(/^https?:\/\//, "").replace(/\/$/, "")} <IconOpen size={12} />
             </Link>
           )}

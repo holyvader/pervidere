@@ -12,6 +12,10 @@ import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs } from "../../lib/projectFiles.ts";
 import { useProjectFiles } from "../../lib/useProjectFiles.ts";
 import { bigFileOf, fileSize } from "../../lib/bigFile.ts";
+import { FILE_TONE, sinceWords } from "../../lib/changesList.ts";
+import { fileNodeId } from "../../lib/codeEditor.ts";
+import { useGitStatus } from "../../lib/gitStatus.ts";
+import { useInsideFiles } from "../../lib/insideFiles.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
 import type { NodeKind } from "@pervidere/schema";
 import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/kinds.tsx";
@@ -120,7 +124,7 @@ function savedOpen(key: string | undefined): Set<string> {
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
  */
-export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, filterInto, section, drawn, selectedId, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
+export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, filterInto, section, drawn, selectedId: selected, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const filter = useRelationFilter({ allGroups: true });
   const index = useExplorer((s) => s.index);
@@ -135,6 +139,19 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     for (const f of snapshot!.diff!.files) for (const p of [f.path, f.from]) for (let i = p?.lastIndexOf("/") ?? -1; i > 0; i = p!.lastIndexOf("/", i - 1)) dirs.add(p!.slice(0, i));
     return dirs;
   }, [snapshot, diffShown]);
+  // the working tree: what git says isn't committed yet has the same colours and letters
+  const uncommitted = useGitStatus((s) => (!diffShown && mode === "browse" && !!snapshot && s.dir === snapshot.rootDir ? s.status?.files : undefined));
+  const gitSource = useGitStatus((s) => s.against);
+  const gitTone = useMemo(() => new Map(uncommitted?.map((f) => [f.path, FILE_TONE[f.status]])), [uncommitted]);
+  const gitDirs = useMemo(() => {
+    const dirs = new Set<string>();
+    for (const p of gitTone.keys()) for (let i = p.lastIndexOf("/"); i > 0; i = p.lastIndexOf("/", i - 1)) dirs.add(p.slice(0, i));
+    return dirs;
+  }, [gitTone]);
+  // "Show what's inside files" off (Settings › Project): the selected element's row is its file's
+  const inside = useInsideFiles(mode === "browse" ? snapshot?.rootDir : undefined);
+  const selectedNode = !inside && selected ? snapshot?.nodes[selected] : undefined;
+  const selectedId = (selectedNode && selectedNode.kind !== "module" && fileNodeId(snapshot!, selectedNode.filePath)) || selected;
   const [query, setQuery] = useState("");
   // the filter's kinds: none chosen = every kind
   const [kinds, setKinds] = useState<ReadonlySet<FilterKind>>(new Set());
@@ -144,7 +161,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const presentKinds: ReadonlySet<FilterKind> = snapshot ? kindsIn(snapshot.nodes) : NO_KINDS;
   const accept = useMemo(() => (kinds.size ? (n: TreeNode) => kinds.has(kindOfRow(n, snapshot?.nodes) as FilterKind) : undefined), [kinds, snapshot]);
   // only files (or styles) asked for: nothing inside a file can match, so files don't open
-  const filesOnly = kinds.size > 0 && [...kinds].every((k) => k === "module" || k === "style");
+  const filesOnly = !inside || (kinds.size > 0 && [...kinds].every((k) => k === "module" || k === "style"));
   const list = useRef<HTMLDivElement>(null);
   // the last row clicked: ⇧-click picks the run from it
   const pickAnchor = useRef<string | null>(null);
@@ -392,9 +409,10 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
           const Icon = n.kind === "folder" || n.kind === "group" ? IconFolder : n.kind === "libraries" || n.kind === "package" ? IconLibrary : n.kind === "routes" ? KIND_META.route.icon : n.plain ? plainFileIcon(n.path) : nodeIcon(node);
           const tick = mode === "toggle" ? tickOf?.(n, standsFor(n)) : null;
           const note = inactive?.(n);
-          const change = diffShown && n.id ? changeOf(snapshot, n.id) : undefined;
+          const isFile = n.kind === "file" || !!n.file || !!n.plain;
+          const change = diffShown ? (n.id ? changeOf(snapshot, n.id) : undefined) : isFile ? gitTone.get(n.path) : undefined;
           // a folder holding changes, or (changes view) a file git didn't change whose elements did
-          const dirChanged = diffShown && ((n.kind === "folder" && changedDirs.has(n.path)) || (n.kind === "group" && groupMembers(n).some((m) => (m.kind === "folder" ? changedDirs.has(m.path) : !!m.id && !!changeOf(snapshot, m.id)))) || (!!changesOnly && n.kind === "file" && !change && !fileChanges.has(n.path)));
+          const dirChanged = (gitDirs.size > 0 && (n.kind === "folder" ? gitDirs.has(n.path) : n.kind === "group" && groupMembers(n).some((m) => (m.kind === "folder" ? gitDirs : gitTone).has(m.path)))) || (diffShown && ((n.kind === "folder" && changedDirs.has(n.path)) || (n.kind === "group" && groupMembers(n).some((m) => (m.kind === "folder" ? changedDirs.has(m.path) : !!m.id && !!changeOf(snapshot, m.id)))) || (!!changesOnly && n.kind === "file" && !change && !fileChanges.has(n.path))));
           const big = node && index && (n.kind === "file" || n.file) ? bigFileOf(fileSize(snapshot!, index, node), bigLimits) : undefined;
           // what picking this row picks: its element, file or folder (a name group: all it holds)
           const keys = pickKeys(n);
@@ -485,7 +503,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                 {mode === "toggle" ? <Marked text={n.name} term={query.trim()} /> : rowName(n)}
               </span>
               {change && (
-                <span className="pv-tree__change" data-change={change} title={`${CHANGE_WORD[change]} in this diff`}>
+                <span className="pv-tree__change" data-change={change} title={`${CHANGE_WORD[change]} ${diffShown ? "in this diff" : sinceWords(gitSource)}`}>
                   {CHANGE_LETTER[change]}
                 </span>
               )}
@@ -507,8 +525,6 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                   +{gitFile.additions} −{gitFile.deletions}
                 </span>
               )}
-              {n.kind === "group" && <span className="pv-tree__note">{groupMembers(n).length}</span>}
-              {!note && !changesOnly && n.kind === "file" && n.children.length > 0 && <span className="pv-tree__note" title={n.children.length === 1 ? "1 declaration in this file" : `${n.children.length} declarations in this file`}>{n.children.length}</span>}
               {!note && n.file && node?.fileName && !node.route?.next?.rendering && <span className="pv-tree__note">{node.fileName}</span>}
               {node && requests?.has(node.id) && (
                 <span className="pv-tree__note pv-tree__req" title={summaryLine(requests.get(node.id)!)}>
@@ -583,7 +599,7 @@ function pathTo(roots: TreeNode[], id: string): string[] | undefined {
   return walk(roots, []);
 }
 
-/** The tree with files' declarations left out (the kind filter on files only). */
+/** The tree with files' declarations left out (the kind filter on files only, or "Show what's inside files" off). */
 function withoutFileChildren(nodes: TreeNode[]): TreeNode[] {
-  return nodes.map((n) => (n.kind === "file" ? (n.children.length ? { ...n, children: [] } : n) : n.children.length ? { ...n, children: withoutFileChildren(n.children) } : n));
+  return nodes.map((n) => (n.kind === "file" || n.file ? (n.children.length ? { ...n, children: [] } : n) : n.children.length ? { ...n, children: withoutFileChildren(n.children) } : n));
 }

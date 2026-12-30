@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, Flex, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Flex } from "@pervidere/design-system";
 import { IconBot, IconContracts, IconDiff, IconFiles, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSearch, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import { useClaudeTabStates } from "../lib/openProjects.ts";
 import type { ReactNode } from "react";
@@ -215,7 +215,7 @@ function Item({ label, active, mark = active ? "full" : undefined, folded, icon,
           borderRadius="full"
           bg={badgeTone === "run" ? "diff.added.solid" : badgeTone === "fail" ? "tests.failed.solid" : badgeTone === "contract" ? "contract.broken.solid" : "diff.changed.solid"}
           color="bg"
-          fontSize={textPx(9)}
+          fontSize="mark"
           fontWeight="bold"
           lineHeight="14px"
           textAlign="center"

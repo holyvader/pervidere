@@ -14,16 +14,16 @@
 .pv-view--empty { align-items: center; justify-content: center; color: var(--chakra-colors-fg-muted); padding: 24px; text-align: center; }
 .pv-view__bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; }
 .pv-view__scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 20px; }
-.pv-view__chip { all: unset; box-sizing: border-box; font: calc(12px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); padding: 6px 9px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); cursor: pointer; white-space: nowrap; }
+.pv-view__chip { all: unset; box-sizing: border-box; font: var(--pv-text-note)/1 var(--chakra-fonts-mono); padding: 6px 9px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); cursor: pointer; white-space: nowrap; }
 .pv-view__chip:hover { border-color: var(--chakra-colors-border-emphasized); }
 .pv-view__chip[aria-checked="true"] { background: var(--chakra-colors-fg); color: var(--chakra-colors-bg); border-color: var(--chakra-colors-fg); }
 .pv-view__chip:focus-visible { outline: 1.5px solid var(--sel); outline-offset: 1px; }
-.pv-view__note { margin: 0; font-size: calc(12.5px * var(--pv-text-scale, 1)); padding: 6px 10px; border-radius: 6px; background: var(--chakra-colors-bg-subtle); }
+.pv-view__note { margin: 0; font-size: var(--pv-text-body); padding: 6px 10px; border-radius: 6px; background: var(--chakra-colors-bg-subtle); }
 
 /* entry points: one scrolling line; the breadcrumb under it once zoomed into a block */
 .pv-stack__roots { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .pv-stack__roots .pv-view__chip { flex-shrink: 0; }
-.pv-stack__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font: calc(12.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--fg-muted); }
+.pv-stack__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font: var(--pv-text-body)/1.4 var(--chakra-fonts-mono); color: var(--fg-muted); }
 .pv-stack__crumbs b { color: var(--fg); font-weight: 600; }
 .pv-stack__crumb { all: unset; cursor: pointer; padding: 2px 4px; border-radius: 4px; color: var(--fg); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); text-underline-offset: 3px; }
 .pv-stack__crumb:hover { background: var(--chakra-colors-bg-muted); }
@@ -59,15 +59,15 @@ html.pv-stack-vt .pv-view__scroll { view-transition-name: pv-stack-box; }
 .pv-stack__body { position: relative; z-index: 1; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 10px; min-width: 0; }
 .pv-stack__row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pv-stack__row > svg { flex-shrink: 0; color: var(--k); }
-.pv-stack__name { flex: 1; min-width: 0; font: 600 calc(12.5px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-stack__name { flex: 1; min-width: 0; font: 600 var(--pv-text-body)/1.2 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-stack__name .pv-jsx { font-weight: 400; color: var(--k); }
-.pv-stack__role { font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--fg-muted); white-space: nowrap; flex-shrink: 0; }
-.pv-stack__row .pv-chip { line-height: 17px; font-size: calc(10.5px * var(--pv-text-scale, 1)); }
+.pv-stack__role { font-size: var(--pv-text-note); color: var(--fg-muted); white-space: nowrap; flex-shrink: 0; }
+.pv-stack__row .pv-chip { line-height: 17px; font-size: var(--pv-text-note); }
 
 /* badges: the functions, types and hooks a block's element uses; a click shows that one's details */
 .pv-stack__badges { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
 .pv-stack__badge { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 4px; flex-shrink: 0; cursor: pointer; white-space: nowrap;
-  font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg); background: var(--chakra-colors-bg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+  font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg); background: var(--chakra-colors-bg-subtle); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 .pv-stack__badge > svg { color: var(--k); }
 .pv-stack__badge:hover { box-shadow: inset 0 0 0 1px var(--k-mid); background: var(--k-soft); }
 .pv-stack__badge:focus-visible { outline: 1.5px solid var(--sel); }
@@ -79,7 +79,7 @@ html.pv-stack-vt .pv-view__scroll { view-transition-name: pv-stack-box; }
 /* a render condition, on the link between a parent and its child: parent ▸ (condition) ▸ child */
 .pv-stack__cond { position: absolute; box-sizing: border-box; height: 18px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto;
   /* the renders relation's colour (a condition is part of a render link) — never amber / green / red: those say what a diff changed */
-  font: 500 calc(10.5px * var(--pv-text-scale, 1))/18px var(--chakra-fonts-mono); color: color-mix(in oklab, var(--chakra-colors-relation-renders) 70%, var(--chakra-colors-fg)); background: color-mix(in oklab, var(--chakra-colors-relation-renders) 14%, var(--chakra-colors-canvas-bg)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-relation-renders) 45%, transparent); }
+  font: 500 var(--pv-text-note)/18px var(--chakra-fonts-mono); color: color-mix(in oklab, var(--chakra-colors-relation-renders) 70%, var(--chakra-colors-fg)); background: color-mix(in oklab, var(--chakra-colors-relation-renders) 14%, var(--chakra-colors-canvas-bg)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chakra-colors-relation-renders) 45%, transparent); }
 .pv-stack__cond::before { content: ""; position: absolute; }
 .pv-stack__cond[data-plain] { color: var(--fg-subtle); background: transparent; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 
@@ -90,7 +90,7 @@ html.pv-stack-vt .pv-view__scroll { view-transition-name: pv-stack-box; }
 .pv-view__act:focus-visible { outline: 1.5px solid var(--sel); }
 
 /* the bottom bar, as the diagram's status bar: the hint, then zoom */
-.pv-stack__change { flex-shrink: 0; width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; font: 700 calc(10px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-bg); background: var(--chakra-colors-diff-changed-solid); }
+.pv-stack__change { flex-shrink: 0; width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; font: 700 var(--pv-text-mark)/1 var(--chakra-fonts-mono); color: var(--chakra-colors-bg); background: var(--chakra-colors-diff-changed-solid); }
 .pv-stack__change[data-change="added"] { background: var(--chakra-colors-diff-added-solid); }
 .pv-stack__change[data-change="removed"] { background: var(--chakra-colors-diff-removed-solid); }
 .pv-stack__block > .pv-card[data-change="removed"] .pv-stack__name { text-decoration: line-through; color: var(--fg-subtle); }
@@ -123,7 +123,7 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
 .pv-rtree__row[data-change="changed"] .pv-rtree__name, .pv-rtree__row[data-change="changed"] .pv-rtree__name .pv-jsx { color: var(--chakra-colors-diff-changed-fg); }
 .pv-rtree__row[data-change="removed"] .pv-rtree__name, .pv-rtree__row[data-change="removed"] .pv-rtree__name .pv-jsx { color: var(--chakra-colors-diff-removed-fg); }
 /* a library a component renders (when that's all it renders) */
-.pv-rtree__lib { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 9px; font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--k); box-shadow: inset 0 0 0 1px var(--k-mid); }
+.pv-rtree__lib { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 9px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--k); box-shadow: inset 0 0 0 1px var(--k-mid); }
 .pv-rtree__row:hover { background: var(--chakra-colors-bg-subtle); }
 .pv-rtree__row:focus-visible { box-shadow: inset 0 0 0 1.5px var(--sel); }
 .pv-rtree__row[aria-current="true"] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 3px 0 0 var(--sel); }
@@ -137,39 +137,39 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
 .pv-rtree__chev { width: 16px; height: 16px; flex-shrink: 0; display: inline-grid; place-items: center; color: var(--fg-subtle); border-radius: 3px; }
 .pv-rtree__row[aria-expanded] .pv-rtree__chev:hover { background: var(--chakra-colors-bg-emphasized); color: var(--fg); }
 .pv-rtree__icon { flex-shrink: 0; color: var(--k); }
-.pv-rtree__name { font: 600 calc(13px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); }
+.pv-rtree__name { font: 600 var(--pv-text-body)/1.2 var(--chakra-fonts-mono); }
 .pv-rtree__name .pv-jsx { font-weight: 400; color: var(--k); }
-.pv-rtree__count { font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--fg-subtle); }
-.pv-rtree__uses { display: inline-flex; gap: 6px; margin-left: 2px; font: 500 calc(11px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); }
+.pv-rtree__count { font-size: var(--pv-text-note); color: var(--fg-subtle); }
+.pv-rtree__uses { display: inline-flex; gap: 6px; margin-left: 2px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); }
 .pv-rtree__uses > [data-kind] { all: unset; color: var(--k); cursor: pointer; padding: 2px 3px; margin: -2px -3px; border-radius: 3px; }
 .pv-rtree__uses > [data-kind]:hover { background: var(--k-soft); }
 .pv-rtree__uses > [data-kind]:focus-visible { outline: 1.5px solid var(--sel); }
 /* handed to its parent as a prop: `{switcher}` before the name */
 /* handed in as a prop: its name as a badge before the name (code colours: a prop is an attribute) */
-.pv-rtree__prop { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-syntax-keyword); background: color-mix(in oklch, var(--chakra-colors-syntax-keyword) 16%, transparent); }
+.pv-rtree__prop { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--chakra-colors-syntax-keyword); background: color-mix(in oklch, var(--chakra-colors-syntax-keyword) 16%, transparent); }
 /* a condition: a "when …" pill that folds what's under it */
 .pv-rtree__when { min-height: calc(22px * var(--pv-text-scale, 1)); }
 /* a condition: a quiet amber "◇ when …" row, not a filled pill (the mockup's) */
-.pv-rtree__pill { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 4px 0 2px; margin-left: 2px; font: 500 calc(11.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-syntax-literal); opacity: 0.9; }
+.pv-rtree__pill { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 4px 0 2px; margin-left: 2px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--chakra-colors-syntax-literal); opacity: 0.9; }
 /* a component's own render, shown around what it was handed ("renders itself"): tinted, marked own */
 .pv-rtree__row[data-own] { background: color-mix(in oklch, var(--chakra-colors-bg-muted) 75%, transparent); }
 .pv-rtree__row[data-own]:hover { background: var(--chakra-colors-bg-muted); }
 .pv-rtree__row[data-own] .pv-rtree__name { font-weight: 500; color: var(--fg-muted); }
-.pv-rtree__own { font: calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-subtle); }
+.pv-rtree__own { font: var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-subtle); }
 /* a top-level entry: what its tree's files went through */
 .pv-rtree__changes { display: inline-flex; gap: 3px; }
-.pv-rtree__chg { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 4px; font: 700 calc(10px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-bg); background: var(--chakra-colors-diff-changed-solid); }
+.pv-rtree__chg { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 4px; font: 700 var(--pv-text-mark)/1 var(--chakra-fonts-mono); color: var(--chakra-colors-bg); background: var(--chakra-colors-diff-changed-solid); }
 .pv-rtree__chg[data-change="added"] { background: var(--chakra-colors-diff-added-solid); }
 .pv-rtree__chg[data-change="removed"] { background: var(--chakra-colors-diff-removed-solid); }
 /* a changed row's diff bar: a straight edge, not rounded with the row */
 /* "as written": a prop as its attribute, `switcher={<ViewSwitch />}`; a component's own render folded under a quiet line */
 /* `switcher={<ViewSwitch />}` reads as one: the row's gap closed around the braces */
 /* as written: the button by a name that opens its own render, and the popup */
-.pv-rtree__ownbtn { all: unset; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border-radius: 4px; cursor: pointer; font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-muted); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+.pv-rtree__ownbtn { all: unset; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border-radius: 4px; cursor: pointer; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-muted); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 .pv-rtree__ownbtn:hover { color: var(--fg); background: var(--chakra-colors-bg-emphasized); }
 .pv-rtree__ownbtn[aria-pressed="true"] { color: var(--fg); background: var(--chakra-colors-border-emphasized); box-shadow: inset 0 0 0 1px var(--chakra-colors-fg-disabled); }
 .pv-rtree__ownbtn:focus-visible { outline: 1.5px solid var(--sel); }
-.pv-rtree__switch { font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-muted); white-space: nowrap; margin-right: 6px; }
+.pv-rtree__switch { font-size: var(--pv-text-note); color: var(--fg-muted); white-space: nowrap; margin-right: 6px; }
 .pv-rtree__empty { margin: 12px 16px; }
 /* the tab bar over the tree (always shown): All and each start opened in a tab; on the right the tools */
 /* The tab strip, every view's (VS Code's): the file's view switch first (an editor group) or the
@@ -178,13 +178,13 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
    (`.pv-crumbs`): a breadcrumb, an address, a title. */
 .pv-rtree__tabs { display: flex; align-items: stretch; gap: 0; height: var(--pv-bar-h); box-sizing: border-box; padding: 0; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-shell-bg); flex-shrink: 0; }
 .pv-rtree__tablist { display: flex; align-items: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.pv-rtree__tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-right: 1px solid var(--chakra-colors-border); margin-bottom: -1px; font: 500 calc(12px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-subtle); cursor: pointer; white-space: nowrap; }
+.pv-rtree__tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-right: 1px solid var(--chakra-colors-border); margin-bottom: -1px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-subtle); cursor: pointer; white-space: nowrap; }
 .pv-rtree__tab:not([aria-selected="true"]) { transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
 .pv-rtree__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--fg); }
 .pv-rtree__tab:hover { color: var(--fg); background: var(--chakra-colors-bg-subtle); }
 .pv-rtree__tab[aria-selected="true"]:hover { background: var(--chakra-colors-panel-bg); }
 /* the row under the strip: a breadcrumb (segments, › between), an address bar, a title */
-.pv-crumbs { display: flex; align-items: center; gap: 4px; min-height: var(--pv-bar-h); box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-subtle); white-space: nowrap; overflow: hidden; flex-shrink: 0; }
+.pv-crumbs { display: flex; align-items: center; gap: 4px; min-height: var(--pv-bar-h); box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: var(--pv-text-note); color: var(--fg-subtle); white-space: nowrap; overflow: hidden; flex-shrink: 0; }
 /* (a block, not a flex box: a name with no room ends in "…", and it lines up in a row of text too) */
 .pv-crumbs__seg { all: unset; display: inline-block; vertical-align: middle; padding: 1px 3px; border-radius: 4px; cursor: default; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-crumbs__seg > svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }
@@ -202,7 +202,7 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 .pv-crumbs__pick select { height: calc(22px * var(--pv-text-scale, 1)); }
 .pv-crumbs__note { color: var(--fg-subtle); }
 .pv-rtree__tab-open { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 2px; }
-.pv-rtree__tab-close { all: unset; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; font-size: calc(10px * var(--pv-text-scale, 1)); color: var(--fg-subtle); cursor: pointer; }
+.pv-rtree__tab-close { all: unset; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; font-size: var(--pv-text-mark); color: var(--fg-subtle); cursor: pointer; }
 .pv-rtree__tab-close:hover { background: var(--chakra-colors-bg-emphasized); color: var(--fg); }
 .pv-rtree__tab-open:focus-visible, .pv-rtree__tab-close:focus-visible, .pv-rtree__tab:focus-visible { outline: 1.5px solid var(--sel); }
 /* the tools (right of the tabs, and the call tree's bar): a warning when the tree was cut, Expand / Collapse all */
@@ -212,10 +212,10 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 /* A narrow editor (both sidebars open on a small screen) keeps every tool, only their extras go. */
 .pv-rtree__tabs { container-type: inline-size; }
 @container (max-width: 600px) { .pv-narrow-hide { display: none !important; } }
-.pv-rtree__warn { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); cursor: default; white-space: nowrap; }
+.pv-rtree__warn { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--pv-text-note); color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); cursor: default; white-space: nowrap; }
 /* a double-click opens a branch: no text selected by it */
 .pv-rtree__row { user-select: none; }
-.pv-rtree__section-name { font-size: calc(12.5px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--fg-muted); }
+.pv-rtree__section-name { font-size: var(--pv-text-body); font-weight: 600; color: var(--fg-muted); }
 .pv-rtree__section { margin-top: 8px; border-top: 1px solid var(--chakra-colors-border-muted); border-radius: 0; }
 .pv-rtree__group { position: relative; display: flex; align-items: center; min-height: calc(24px * var(--pv-text-scale, 1)); padding-right: 10px; white-space: nowrap; }
 /* one element's condition: tight above its name, lined up with it (past the chevron) */
@@ -228,17 +228,17 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 
 /* the call tree (CallTreeView): a row per call, a kind badge, API calls as leaves; who calls it below */
 .pv-calls__title { display: inline-flex; align-items: center; gap: 8px; }
-.pv-calls__title .pv-calls__name { font-size: calc(14px * var(--pv-text-scale, 1)); }
-.pv-calls__what { font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-subtle); }
-.pv-calls__sig { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: calc(12px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); color: var(--fg-muted); margin-left: -4px; }
+.pv-calls__title .pv-calls__name { font-size: var(--pv-text-body); }
+.pv-calls__what { font-size: var(--pv-text-note); color: var(--fg-subtle); }
+.pv-calls__sig { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--pv-text-note)/1.2 var(--chakra-fonts-mono); color: var(--fg-muted); margin-left: -4px; }
 .pv-calls__sig .pv-tok--link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .pv-calls__param { color: var(--fg); }
-.pv-calls__name { font: 600 calc(13px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); color: var(--fg); white-space: nowrap; }
+.pv-calls__name { font: 600 var(--pv-text-body)/1.2 var(--chakra-fonts-mono); color: var(--fg); white-space: nowrap; }
 .pv-calls__name[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-calls__name[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
 .pv-calls__name[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
 .pv-calls__row { gap: 7px; }
-.pv-calls__badge { flex-shrink: 0; display: inline-grid; place-items: center; height: 17px; padding: 0 6px; border-radius: 4px; font: 700 calc(9.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); letter-spacing: .03em; color: var(--fg-muted); background: var(--chakra-colors-bg-emphasized); }
+.pv-calls__badge { flex-shrink: 0; display: inline-grid; place-items: center; height: 17px; padding: 0 6px; border-radius: 4px; font: 700 var(--pv-text-mark)/1 var(--chakra-fonts-mono); letter-spacing: .03em; color: var(--fg-muted); background: var(--chakra-colors-bg-emphasized); }
 .pv-calls__badge[data-tone="hook"] { color: var(--chakra-colors-kind-hook-fg); background: var(--chakra-colors-kind-hook-subtle); }
 .pv-calls__badge[data-tone="comp"] { color: var(--chakra-colors-kind-component-fg); background: var(--chakra-colors-kind-component-subtle); }
 .pv-calls__badge[data-tone="fn"] { color: var(--chakra-colors-kind-function-fg); background: var(--chakra-colors-kind-function-subtle); }
@@ -247,13 +247,13 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 .pv-calls__badge[data-tone="ctx"] { color: var(--chakra-colors-boundary-shared-fg); background: var(--chakra-colors-boundary-shared-subtle); }
 .pv-calls__badge[data-tone="lib"] { color: var(--chakra-colors-kind-external-fg); background: var(--chakra-colors-kind-external-subtle); }
 .pv-calls__badge[data-tone="http"] { color: var(--chakra-colors-diff-added-fg); background: var(--chakra-colors-diff-added-subtle); }
-.pv-calls__path { font: 600 calc(12.5px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); color: var(--fg); white-space: nowrap; }
-.pv-calls__dim { font: calc(11.5px * var(--pv-text-scale, 1))/1.2 var(--chakra-fonts-mono); color: var(--fg-subtle); white-space: nowrap; }
-.pv-calls__line { all: unset; margin-left: auto; padding: 1px 6px; border-radius: 4px; cursor: pointer; font: 500 calc(11px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--fg-subtle); }
+.pv-calls__path { font: 600 var(--pv-text-body)/1.2 var(--chakra-fonts-mono); color: var(--fg); white-space: nowrap; }
+.pv-calls__dim { font: var(--pv-text-note)/1.2 var(--chakra-fonts-mono); color: var(--fg-subtle); white-space: nowrap; }
+.pv-calls__line { all: unset; margin-left: auto; padding: 1px 6px; border-radius: 4px; cursor: pointer; font: 500 var(--pv-text-note)/1.4 var(--chakra-fonts-mono); color: var(--fg-subtle); }
 .pv-calls__line:hover { color: var(--fg); background: var(--chakra-colors-bg-emphasized); text-decoration: underline; }
 .pv-calls__line:focus-visible { outline: 1.5px solid var(--sel); }
 .pv-calls__callers { margin: 10px 8px 16px; padding-top: 10px; border-top: 1px solid var(--chakra-colors-border); display: flex; flex-direction: column; gap: 2px; }
-.pv-calls__callers-head { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 6px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-muted); }
+.pv-calls__callers-head { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 6px; font-size: var(--pv-text-note); color: var(--fg-muted); }
 .pv-calls__callers-head b { font-family: var(--chakra-fonts-mono); color: var(--fg); }
 .pv-calls__caller { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 8px; border-radius: 4px; }
 .pv-calls__caller:hover { background: var(--chakra-colors-bg-subtle); }
@@ -285,7 +285,7 @@ body.pv-sashing iframe { pointer-events: none; }
 
 /* The call tree's callees, written as code (a line-number gutter, folds, indent guides, braces), in
    the editor's font and colours for the language: `data-pv-lang` on the list picks `--pv-ed-*`. */
-.pv-calls__code { padding: 6px 0 24px; font: calc(12.5px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); color: var(--pv-ed-fg, var(--chakra-colors-fg)); }
+.pv-calls__code { padding: 6px 0 24px; font: var(--pv-text-body)/1.6 var(--chakra-fonts-mono); color: var(--pv-ed-fg, var(--chakra-colors-fg)); }
 .pv-calls__code .pv-calls__row { gap: 0; min-height: 0; padding: 0 16px 0 0; border-radius: 0; font: inherit; }
 .pv-calls__brace { display: flex; align-items: center; white-space: pre; cursor: default; }
 /* one width for every row (`--pv-calls-digits`, lib/callCode.ts); a longer number grows to the left, into the margin */
@@ -327,7 +327,7 @@ button.pv-calls__ln:focus-visible { outline: 1.5px solid var(--sel); outline-off
 .pv-calls__tok--punct { color: var(--pv-ed-punct, var(--chakra-colors-syntax-punct)); }
 .pv-calls__tok--cmt { color: var(--pv-ed-comment, var(--chakra-colors-syntax-comment)); font-style: var(--pv-ed-comment-style, italic); }
 /* Debug in the live preview: an element's render count (Render tree rows, diagram cards) */
-.pv-renders { flex-shrink: 0; padding: 0 5px; border-radius: 8px; font: 600 calc(10.5px * var(--pv-text-scale, 1))/16px var(--chakra-fonts-mono); color: var(--chakra-colors-blue-fg); background: var(--chakra-colors-blue-subtle); }
+.pv-renders { flex-shrink: 0; padding: 0 5px; border-radius: 8px; font: 600 var(--pv-text-note)/16px var(--chakra-fonts-mono); color: var(--chakra-colors-blue-fg); background: var(--chakra-colors-blue-subtle); }
 
 /* The right dock (RightDock.tsx): the Diagram and the Live preview as panels beside the editor */
 .pv-dock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-canvas-bg); }
@@ -343,7 +343,7 @@ button.pv-calls__ln:focus-visible { outline: 1.5px solid var(--sel); outline-off
 .pv-dock__hsash { border-top: 1px solid var(--chakra-colors-border); }
 .pv-dock__sash:hover::after, .pv-dock__sash[data-dragging]::after, .pv-dock__sash:focus-visible::after,
 .pv-dock__hsash:hover::after, .pv-dock__hsash[data-dragging]::after, .pv-dock__hsash:focus-visible::after { background: var(--chakra-colors-selection-solid); }
-.pv-dock__title { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; flex: none; font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg); white-space: nowrap; outline: none; }
+.pv-dock__title { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; flex: none; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg); white-space: nowrap; outline: none; }
 .pv-dock__title svg { width: 14px; height: 14px; }
 .pv-dock__title:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
 /* the area worked in (store `area`): its panel's strip marked, as VS Code's active editor group */
@@ -364,11 +364,11 @@ button.pv-calls__ln:focus-visible { outline: 1.5px solid var(--sel); outline-off
 /* a dock narrower than its default: the Diagram's named tools are their icons */
 @container (max-width: 430px) { .pv-dock__panel .pv-rtree__tools .pv-tool > svg + .pv-tool__name, .pv-dock__panel .pv-rtree__tools .pv-tool > .pv-tool__name ~ svg { display: none; } .pv-dock__panel .pv-rtree__tabs > .pv-rtree__tools { gap: 0; padding: 0; } .pv-dock__panel .pv-rtree__tools .pv-tool { padding: 0 5px; } }
 /* A tool with its name (ToolButton, StatusBar.tsx) in a bar over a panel or an editor: as high as the icons beside it. */
-.pv-tool { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; padding: 0 6px; border-radius: var(--chakra-radii-l2); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
+.pv-tool { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; padding: 0 6px; border-radius: var(--chakra-radii-l2); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
 .pv-tool > svg { flex: none; width: 15px; height: 15px; }
 .pv-tool > svg:last-child:not(:first-child) { width: 13px; height: 13px; }
 .pv-tool:hover:not(:disabled), .pv-tool:is([aria-expanded="true"], [aria-pressed="true"]) { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-tool:disabled { opacity: 0.45; cursor: default; }
 .pv-tool:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 .pv-tool-divider { flex: none; align-self: center; width: 1px; height: 16px; margin: 0 4px; background: var(--chakra-colors-border-emphasized); }
-.pv-tool__n { font: calc(11px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
+.pv-tool__n { font: var(--pv-text-note) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }

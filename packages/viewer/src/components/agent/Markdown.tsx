@@ -1,4 +1,4 @@
-import { Box, chakra, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Text } from "@pervidere/design-system";
 import { Fragment, memo, type ReactNode, useMemo } from "react";
 import { type ChatRemote, chatSegments, requestOfUrl } from "../../lib/chatLinks.ts";
 import { openChatLink, useProjectRemote } from "../../lib/chatRemote.ts";
@@ -86,7 +86,7 @@ function inline(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
       const said = part.slice(1, -1);
       const id = linkOf?.(said);
       const code = (
-        <chakra.code key={i} fontFamily="code" fontSize="0.92em" bg="bg.muted" px="1" py="0.5" rounded="l1">
+        <chakra.code key={i} fontFamily="code" fontSize="note" bg="bg.muted" px="1" py="0.5" rounded="l1">
           <FitPath path={said} plain={!!id} />
         </chakra.code>
       );
@@ -160,7 +160,7 @@ export function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; link
         if (b.kind === "code" && b.lang === WORKTREE_FENCE) return <WorktreeCard key={i} text={`${b.text}\n`} />;
         if (b.kind === "code")
           return (
-            <chakra.pre key={i} fontFamily="code" fontSize={textPx(11.5)} lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">
+            <chakra.pre key={i} fontFamily="code" fontSize="note" lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">
               {b.text}
             </chakra.pre>
           );
@@ -177,7 +177,7 @@ export function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; link
         if (b.kind === "table")
           return (
             <Box key={i} overflowX="auto" borderWidth="1px" borderColor="border.muted" rounded="l2" data-md="table">
-              <chakra.table w="full" fontSize={textPx(12)} css={{ borderCollapse: "collapse", "& th, & td": { px: "2", py: "1", textAlign: "left", verticalAlign: "top" }, "& tr + tr td, & tbody tr:first-of-type td": { borderTopWidth: "1px", borderColor: "border.muted" } }}>
+              <chakra.table w="full" fontSize="note" css={{ borderCollapse: "collapse", "& th, & td": { px: "2", py: "1", textAlign: "left", verticalAlign: "top" }, "& tr + tr td, & tbody tr:first-of-type td": { borderTopWidth: "1px", borderColor: "border.muted" } }}>
                 <thead>
                   <chakra.tr bg="bg.subtle">
                     {b.head.map((h, k) => (

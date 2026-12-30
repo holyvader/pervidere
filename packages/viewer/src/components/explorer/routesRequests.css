@@ -1,5 +1,5 @@
 /* The Routes section's "Requests per route" (RoutesRequests.tsx) */
-.pv-reqs { display: flex; flex-direction: column; min-height: 100%; padding: 0 0 8px; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-reqs { display: flex; flex-direction: column; min-height: 100%; padding: 0 0 8px; font-size: var(--pv-text-note); }
 .pv-reqs__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .pv-reqs__table th { padding: 0; font-weight: 600; color: var(--chakra-colors-fg-muted); text-align: right; width: 34px; }
 .pv-reqs__table th:first-child { text-align: left; width: auto; padding-left: 10px; }

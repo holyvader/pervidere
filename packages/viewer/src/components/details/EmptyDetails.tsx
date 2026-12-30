@@ -62,7 +62,7 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
                 <KindTile kind={n.kind} size={18}>
                   <Icon size={13} />
                 </KindTile>
-                <Text truncate fontSize={textPx(12.5)}>
+                <Text truncate fontSize="body">
                   {displayName(n)}
                 </Text>
                 <Text truncate ml="auto" fontSize="2xs" color="fg.subtle" fontFamily="mono">
@@ -78,7 +78,7 @@ export function EmptyDetails({ ids }: { ids: string[] }) {
           <Text fontWeight="semibold" color="fg.muted">
             Nothing selected
           </Text>
-          <Text fontSize={textPx(12)} maxW="260px">
+          <Text fontSize="note" maxW="260px">
             {debugging
               ? `Debug is on: ${isMac ? "⌥" : "Alt+"}click a component in the live preview (or use Inspect, ${isMac ? "⇧⌘C" : "Ctrl+Shift+C"}) to see its live props, hooks and how often it rendered. ×N in the Render tree counts renders.`
               : "Select an element in any view or in the Explorer to see its props, what it renders and what uses it."}

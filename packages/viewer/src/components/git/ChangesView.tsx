@@ -21,7 +21,8 @@ import { elementMenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { menuOn, openMenu, openMenuBelow } from "../../lib/menuHost.ts";
-import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../../lib/changesList.ts";
+import { useInsideFiles } from "../../lib/insideFiles.ts";
+import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations, FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";
 
@@ -38,7 +39,6 @@ import "./git.css";
 type Change = "added" | "changed" | "removed";
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "U", deleted: "D", renamed: "R" };
 const WORD: Record<GitStatusFile["status"], string> = { modified: "Modified", added: "Added", untracked: "New, not yet added to git", deleted: "Deleted", renamed: "Renamed" };
-const TONE: Record<GitStatusFile["status"], Change> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 /** Files listed with their elements open at first (more: closed, opened by their chevron). */
 const OPEN_UP_TO = 12;
 
@@ -266,8 +266,9 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
   const [open, setOpen] = useState(initiallyOpen && f.status !== "deleted" && declares);
   const elements = useChangedElements(snapshot, f, sha, open);
   const gone = f.status === "deleted";
+  const inside = useInsideFiles(snapshot.rootDir);
   // json, styles, a spec with no changed declaration: nothing to open (AC4)
-  const expandable = fileExpandable({ gone, declares, elements });
+  const expandable = fileExpandable({ inside, gone, declares, elements });
   const first = elements?.[0]?.line;
   const { confirm, busy, click: revert } = useConfirm(() => revertSome(snapshot.rootDir, [f]));
   return (
@@ -345,7 +346,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
           )}
         </span>
       </div>
-      {open &&
+      {open && expandable &&
         expandable &&
         (elements === undefined ? (
           <div className="pv-scm__el-note">…</div>

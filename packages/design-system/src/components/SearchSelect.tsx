@@ -1,7 +1,6 @@
 import { Box, Combobox, createListCollection, Text } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import type { SelectOption } from "./Select.tsx";
-import { textPx } from "../textSize.ts";
 
 export interface SearchSelectProps {
   value: string;
@@ -81,7 +80,7 @@ export function SearchSelect({ value, onValueChange, options, placeholder, size 
             <Combobox.ItemGroup key={group}>
               {group && (
                 // sticky: which group the rows under it belong to stays in sight while scrolling
-                <Combobox.ItemGroupLabel fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" position="sticky" top="-4px" zIndex="1" bg="bg.panel">
+                <Combobox.ItemGroupLabel fontFamily="mono" fontSize="note" color="fg.subtle" position="sticky" top="-4px" zIndex="1" bg="bg.panel">
                   {group}
                 </Combobox.ItemGroupLabel>
               )}
@@ -98,7 +97,7 @@ export function SearchSelect({ value, onValueChange, options, placeholder, size 
                         : o.label}
                     </Combobox.ItemText>
                     {(o.detail || o.detailLead) && (
-                      <Text truncate fontSize={textPx(11.5)} color="fg.muted" title={[o.detailLead, o.detail].filter(Boolean).join(" · ")}>
+                      <Text truncate fontSize="note" color="fg.muted" title={[o.detailLead, o.detail].filter(Boolean).join(" · ")}>
                         {o.detailLead && (
                           <Text as="span" fontWeight="medium" color="fg">
                             {o.detailLead}
@@ -110,7 +109,7 @@ export function SearchSelect({ value, onValueChange, options, placeholder, size 
                     )}
                   </Box>
                   {o.badges?.map((b, i) => (
-                    <Text as="span" key={i} flexShrink={0} px="1.5" lineHeight="18px" rounded="l1" fontFamily="mono" fontSize={textPx(10.5)} fontWeight="bold" color="white" bg={b.bg} title={b.title}>
+                    <Text as="span" key={i} flexShrink={0} px="1.5" lineHeight="18px" rounded="l1" fontFamily="mono" fontSize="note" fontWeight="bold" color="white" bg={b.bg} title={b.title}>
                       {b.text}
                     </Text>
                   ))}

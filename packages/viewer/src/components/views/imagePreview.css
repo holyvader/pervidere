@@ -9,5 +9,5 @@
 .pv-imgprev__stage[data-actual] { align-items: flex-start; justify-content: flex-start; }
 .pv-imgprev__stage[data-actual] img { max-width: none; max-height: none; cursor: zoom-out; }
 .pv-imgprev__note { color: var(--chakra-colors-fg-muted); font-style: italic; }
-.pv-imgprev__info { flex-shrink: 0; padding: 4px 14px; font-size: calc(11px * var(--pv-text-scale, 1)); font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); }
+.pv-imgprev__info { flex-shrink: 0; padding: 4px 14px; font-size: var(--pv-text-note); font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); }
 .pv-codev__scroll[data-md="split"] > .pv-imgprev { border-left: 1px solid var(--chakra-colors-border); }

@@ -167,7 +167,7 @@ try {
   check((await attach.innerText()) === "Attach ACME-101", "a click picks it; the button names it");
   await attach.click();
   check((await gone(picker)) && linked("hotfix") === "ACME-101", `attached: git keeps it on hotfix (${linked("hotfix")})`);
-  check(await until(async () => (await row(hotfix).locator(".pv-proj__badge").innerText()) === "ACME-101"), "the row has the ticket's badge");
+  check(await until(async () => (await row(hotfix).locator(".pv-proj__ticket").innerText()) === "ACME-101"), "the row has the ticket's badge");
   check(git(hotfix, "branch", "--show-current") === "hotfix", "the branch keeps its name");
   await shot("attached");
 
@@ -183,8 +183,8 @@ try {
   await until(async () => (await listed()).includes("ENG-107"));
   await option("ENG-107").dblclick();
   check((await gone(picker)) && linked("hotfix") === "ENG-107", "a double-click changes it to ENG-107");
-  await until(async () => (await row(hotfix).locator(".pv-proj__badge").innerText()) === "ENG-107");
-  const bm = await rightClick(row(hotfix).locator(".pv-proj__badge"));
+  await until(async () => (await row(hotfix).locator(".pv-proj__ticket").innerText()) === "ENG-107");
+  const bm = await rightClick(row(hotfix).locator(".pv-proj__ticket"));
   check(bm.includes("Change ticket…") && bm.includes("Detach ticket"), `the badge's menu too (${bm})`);
   await pickItem("Detach ticket");
   check(await until(async () => linked("hotfix") === undefined), "Detach ticket removes the link");

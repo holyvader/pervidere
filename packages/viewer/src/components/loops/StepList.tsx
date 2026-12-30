@@ -1,4 +1,4 @@
-import { Box, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, Flex, Text } from "@pervidere/design-system";
 import { IconWarning } from "@pervidere/design-system/icons";
 import type { LoopGraph } from "@pervidere/schema";
 import { useMemo, useRef } from "react";
@@ -65,19 +65,19 @@ export function StepList({ graph, problems, roles, changes = [] }: { graph: Loop
           borderColor="border"
           h="28px"
           cursor="pointer"
-          fontSize={textPx(12)}
+          fontSize="note"
           bg={n.id === selected ? "selection.rowBg" : undefined}
           _hover={{ bg: n.id === selected ? "selection.rowBg" : "bg.subtle" }}
           onClick={() => go(i)}
         >
           <Text truncate flex="1" minW="0">
             {n.label}{" "}
-            <Text as="span" color="fg.muted" fontSize={textPx(11)}>
+            <Text as="span" color="fg.muted" fontSize="note">
               {KIND[n.kind]} · {n.kind === "parallel" ? `${branchesOf(graph, n.id).length} in parallel` : secondLine(n, undefined, n.kind === "agent" ? roles[n.agent] : undefined)}
             </Text>
           </Text>
-          {change && <Text fontSize={textPx(10.5)} color={`diff.${change}.fg`}>{change === "added" ? "New" : "Changed"}</Text>}
-          {starts.has(n.id) && <Text fontSize={textPx(10.5)} color="fg.muted">Start</Text>}
+          {change && <Text fontSize="note" color={`diff.${change}.fg`}>{change === "added" ? "New" : "Changed"}</Text>}
+          {starts.has(n.id) && <Text fontSize="note" color="fg.muted">Start</Text>}
           {problems.has(n.id) && <IconWarning size={12} color="var(--chakra-colors-diff-removed-fg)" />}
         </Flex>
         );

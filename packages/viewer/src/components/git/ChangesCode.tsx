@@ -1,3 +1,4 @@
+import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { Spinner } from "@pervidere/design-system";
 import { IconFile } from "@pervidere/design-system/icons";
 import type { GitStatusFile, GraphNode, ReviewThread } from "@pervidere/schema";
@@ -33,7 +34,6 @@ const placeOf = (l: DiffLine): { side: "new" | "old"; line: number } => (l.type 
 const placeKey = (side: "new" | "old", line: number) => `${side}:${line}`;
 
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
-const TONE: Record<GitStatusFile["status"], "added" | "changed" | "removed"> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const dirName = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 /** A text's lines: a final newline ends the last line, it doesn't start an empty one. */

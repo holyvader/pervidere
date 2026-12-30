@@ -1,5 +1,5 @@
 import type { AgentEngine } from "@pervidere/schema";
-import { ActionIconButton, Box, Flex, Popover, Select, type SelectOption, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Flex, Popover, Select, type SelectOption, Text } from "@pervidere/design-system";
 import { IconInProgress, IconMore, IconRepeat } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import { type AgentItem, aiName, MODEL_CHOICES, pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
@@ -24,7 +24,7 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
     item.close ? `${item.step} · ${item.detail ?? ""}` : ended ? (item.detail ?? "Flow ended") : item.step ? `${item.step} · round ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : ""}` : `Iteration ${item.iteration}/${item.max}${item.detail ? ` · ${item.detail}` : " · working"}`
   ).replace(/`/g, "");
   const line = (
-    <Flex align="center" gap="2" color={color} fontSize={textPx(11.5)} role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase} {...(item.close ? { "data-close": "" } : {})}>
+    <Flex align="center" gap="2" color={color} fontSize="note" role="separator" aria-label={text} aria-current={live ? "step" : undefined} data-loop={item.phase} {...(item.close ? { "data-close": "" } : {})}>
       <Box flex="1" borderTopWidth="1px" borderColor="border.muted" />
       {live ? <IconInProgress size={12} /> : <IconRepeat size={12} />}
       <Text as="span" textAlign="center">
@@ -38,7 +38,7 @@ export function LoopDivider({ item, live }: { item: Extract<AgentItem, { kind: "
   return (
     <Box>
       {line}
-      <Text textAlign="center" color="diff.changed.fg" fontSize={textPx(11.5)} mt="1">
+      <Text textAlign="center" color="diff.changed.fg" fontSize="note" mt="1">
         {outsideText(item.outside)}
       </Text>
     </Box>
@@ -106,7 +106,7 @@ export function MoreOptions({ disabled }: { disabled: boolean }) {
         </Box>
       }
     >
-      <Flex direction="column" gap="3" p="3" fontSize={textPx(12)}>
+      <Flex direction="column" gap="3" p="3" fontSize="note">
         <Box>
           <Text mb="1" color="fg.muted" fontWeight="medium">
             Model

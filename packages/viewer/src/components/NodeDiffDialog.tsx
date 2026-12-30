@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, Button, Checkbox, Flex, Modal, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, Checkbox, Flex, Modal, Text } from "@pervidere/design-system";
 import { IconCode, IconPanelClose, IconPanelOpen } from "@pervidere/design-system/icons";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { type PointerEvent as ReactPointerEvent, useCallback, useMemo, useRef } from "react";
@@ -79,7 +79,7 @@ export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: 
   const title = (
     <Flex align="center" gap="3" minW="0" pr="8">
       <Text truncate>{displayName(node)}</Text>
-      <Text as="span" fontFamily="mono" fontSize={textPx(12)} color="fg.subtle" fontWeight="normal" truncate>
+      <Text as="span" fontFamily="mono" fontSize="note" color="fg.subtle" fontWeight="normal" truncate>
         {node.filePath}
       </Text>
       {!gone && (
@@ -97,7 +97,7 @@ export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: 
           <>
           <Flex direction="column" w={`${shownWidth}px`} flexShrink={0} minH="0" borderWidth="1px" borderColor="border" rounded="lg" overflow="hidden" bg="panel.bg">
             <Flex align="center" h="32px" pl="3" pr="1" flexShrink={0} borderBottomWidth="1px" borderColor="border">
-              <Text flex="1" fontSize={textPx(11)} fontWeight="semibold" color="fg.muted" textTransform="uppercase" letterSpacing="wider">
+              <Text flex="1" fontSize="note" fontWeight="semibold" color="fg.muted">
                 Project
               </Text>
               <ActionIconButton label="Hide the project tree" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => setTreeOpen(false)} />
@@ -107,7 +107,7 @@ export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: 
             </Flex>
             <Flex align="center" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" title="Assets (images, styles…), missing files and libraries: their code can't be shown here">
               <Checkbox checked={hideNoCode} onCheckedChange={setHideNoCode}>
-                <Text fontSize={textPx(12)}>Hide files without code (assets)</Text>
+                <Text fontSize="note">Hide files without code (assets)</Text>
               </Checkbox>
             </Flex>
           </Flex>

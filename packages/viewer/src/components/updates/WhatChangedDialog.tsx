@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Checkbox, Flex, Modal, Spinner, Text } from "@pervidere/design-system";
 import { IconChevronRight, IconViewDiagram } from "@pervidere/design-system/icons";
 import type { GitSyncedCommit } from "@pervidere/schema";
 import type { MouseEvent as ReactMouseEvent } from "react";
@@ -56,7 +56,7 @@ export function WhatChangedDialog() {
       footer={
         <Flex align="center" gap="3" w="full">
           <Checkbox size="xs" checked={enabled} onCheckedChange={setEnabled}>
-            <Text fontSize={textPx(12)}>Show after syncing with {target}</Text>
+            <Text fontSize="note">Show after syncing with {target}</Text>
           </Checkbox>
           <Button size="2xs" variant="ghost" onClick={() => showInGitLog(record.dir, commits[0]?.sha)}>
             Open in Git log
@@ -70,7 +70,7 @@ export function WhatChangedDialog() {
         </Flex>
       }
     >
-      <Box fontSize={textPx(13)} data-testid="what-changed" onContextMenu={(e) => e.target === e.currentTarget && areaMenu(e)}>
+      <Box fontSize="body" data-testid="what-changed" onContextMenu={(e) => e.target === e.currentTarget && areaMenu(e)}>
         {loading ? (
           <Flex align="center" gap="2" color="fg.muted">
             <Spinner size="xs" /> Reading the commits…
@@ -83,7 +83,7 @@ export function WhatChangedDialog() {
               <CommitRow key={c.sha} dir={record.dir} c={c} expanded={!!expanded[c.sha]} />
             ))}
             {result?.more && (
-              <Text as="li" color="fg.subtle" fontSize={textPx(12)} onContextMenu={areaMenu}>
+              <Text as="li" color="fg.subtle" fontSize="note" onContextMenu={areaMenu}>
                 …and more: Open in Git log lists them all.
               </Text>
             )}
@@ -103,7 +103,7 @@ function CommitRow({ dir, c, expanded }: { dir: string; c: GitSyncedCommit; expa
           <Text fontWeight="semibold" lineHeight="1.4">
             {c.subject}
           </Text>
-          <Flex mt="0.5" gap="2.5" wrap="wrap" color="fg.muted" fontSize={textPx(12)}>
+          <Flex mt="0.5" gap="2.5" wrap="wrap" color="fg.muted" fontSize="note">
             <span>{c.author}</span>
             <span>{ago(c.authorDate)}</span>
             <Text as="span" fontFamily="mono" color="accent.fg">
@@ -127,11 +127,11 @@ function CommitRow({ dir, c, expanded }: { dir: string; c: GitSyncedCommit; expa
       {expanded && (
         <Box px="3" pb="3" pl="3">
           {c.body && (
-            <Text color="fg.muted" fontSize={textPx(12.5)} whiteSpace="pre-line" mb="2">
+            <Text color="fg.muted" fontSize="body" whiteSpace="pre-line" mb="2">
               {c.body}
             </Text>
           )}
-          <Box as="ul" listStyleType="none" m="0" p="0" fontFamily="mono" fontSize={textPx(11.5)}>
+          <Box as="ul" listStyleType="none" m="0" p="0" fontFamily="mono" fontSize="note">
             {c.files.map((f) => (
               <Flex as="li" key={f.path} gap="2">
                 <Text as="span" flex="1" minW="0" truncate title={f.path}>

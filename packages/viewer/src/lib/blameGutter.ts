@@ -272,7 +272,7 @@ const blameTheme = EditorView.baseTheme({
     borderLeft: "3px solid var(--age)",
     background: "color-mix(in oklab, var(--age) 14%, transparent)",
     fontFamily: "var(--chakra-fonts-body)",
-    fontSize: "calc(11px * var(--pv-text-scale, 1))",
+    fontSize: "var(--pv-text-note)",
     color: "var(--chakra-colors-fg-muted)",
     whiteSpace: "nowrap",
     overflow: "hidden",

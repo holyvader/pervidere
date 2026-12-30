@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, SegmentedControl, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Alert, Button, Flex, SegmentedControl, Spinner, Text } from "@pervidere/design-system";
 import { IconInline, IconSplit } from "@pervidere/design-system/icons";
 import type { GraphNode, ReviewThread, Snapshot } from "@pervidere/schema";
 import { Fragment, useMemo, useState } from "react";
@@ -97,7 +97,7 @@ export function NodeDiffView({ node, snapshot }: NodeDiffViewProps) {
   const renamed = before && after && before.node.filePath !== after.node.filePath ? `${before.node.filePath} → ${after.node.filePath}` : undefined;
   return (
       <CodeNavContext.Provider value={nav}>
-      <Flex align="center" gap="3" mb="2.5" fontSize={textPx(12)} wrap="wrap">
+      <Flex align="center" gap="3" mb="2.5" fontSize="note" wrap="wrap">
         <CodeNavBar id={node.id} />
         {renamed && (
           <Text fontFamily="mono" color="fg.subtle">

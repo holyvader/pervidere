@@ -18,5 +18,5 @@ body[data-window-buttons] .pv-preview-window { top: 32px; }
 body[data-window-buttons] .pv-window-title {
   position: fixed; top: 0; left: 0; right: 0; height: 32px; box-sizing: border-box; padding: 0 var(--pv-window-buttons);
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; user-select: none;
-  font-size: calc(12.5px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 32px; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-panel-bg);
+  font-size: var(--pv-text-body); font-weight: 600; line-height: 32px; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-panel-bg);
 }

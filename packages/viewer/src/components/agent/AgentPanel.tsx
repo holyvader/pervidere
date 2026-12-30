@@ -21,7 +21,7 @@ import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { followChats, useChatTerminal, useShownChat } from "../../lib/chatTerminal.ts";
-import { ChatTerminal, ModeSwitch } from "./ChatTerminal.tsx";
+import { ChatTerminal, ModeButton } from "./ChatTerminal.tsx";
 import { DOCK_OFF } from "./chatTerminalMenus.tsx";
 import { PointedChip } from "./PointedChip.tsx";
 import { refEntries, whereOf } from "./refMenus.tsx";
@@ -171,7 +171,7 @@ function AgentBody() {
     <>
       <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        <ModeSwitch chat={shownChat} terminal={terminal} engine={engine} disabled={!snapshot || !tool?.path} busy={running || looping} />
+        <ModeButton chat={shownChat} terminal={terminal} engine={engine} disabled={!snapshot || !tool?.path} busy={running || looping} />
         <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title={terminal ? DOCK_OFF : "Dock mode: only the message box, floating over the editor"} disabled={!snapshot || !tool?.path || !!terminal} onClick={openLite}>
           Dock
         </Button>

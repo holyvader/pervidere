@@ -13,7 +13,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 ## 0.8.159
 - New: Claude Code, Codex or Gemini CLI itself, in the assistant's panel (#285)
-  Chat / Terminal over the conversation runs the program you installed, going on with the same chat, and back.
+  Terminal, beside Dock, runs the program you installed, going on with the same chat; Chat in its place brings you back.
   Claude's and Gemini's edits open over the editor as a diff to change, accept or reject, when they ask before editing.
   They also know the file or lines you include, and Claude Code the errors the app sees in a file.
 

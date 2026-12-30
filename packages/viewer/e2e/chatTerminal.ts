@@ -76,8 +76,9 @@ try {
   const panel = page.locator("[data-ai-panel]");
   if (!(await panel.isVisible())) await page.locator("[data-ai-rail], [role=tab][aria-label^=Claude], [role=tab]:has-text('Claude')").first().click();
   await panel.waitFor();
-  const mode = panel.getByRole("radiogroup", { name: "Claude as" });
-  await expectMenu("the Chat / Terminal switch", mode.getByRole("radio").first(), ["Open in the terminal"]);
+  const toTerminal = panel.getByRole("button", { name: "Terminal", exact: true });
+  const toChat = panel.getByRole("button", { name: "Chat", exact: true });
+  await expectMenu("the Terminal button", toTerminal, ["Open in the terminal"]);
 
   // a message first: the terminal goes on with its conversation
   const box = panel.locator("textarea:not(.xterm-helper-textarea)").first();
@@ -86,7 +87,7 @@ try {
   await page.waitForFunction(() => !!document.querySelector("[data-ai-panel]")?.textContent?.includes("hello"));
   await page.waitForTimeout(2500);
   await shot("1-chat");
-  await mode.getByRole("radio").last().click();
+  await toTerminal.click();
   const term = panel.locator("[data-chat-terminal]");
   const screen = term.locator(".xterm-screen");
   const seen = (text: string, timeout = 8000) => page.waitForFunction((t) => document.querySelector("[data-chat-terminal] .xterm-rows")?.textContent?.replaceAll("\u00a0", " ").includes(t), text, { timeout }).then(() => true, () => false);
@@ -150,7 +151,7 @@ try {
   await page.keyboard.press("Control+u"); // (the lines written there before)
   await page.keyboard.type("work\r");
   await page.waitForTimeout(500);
-  await mode.getByRole("radio").first().click();
+  await toChat.click();
   const ask = term.getByRole("alertdialog");
   await ask.waitFor();
   check((await ask.innerText()).includes("is working"), "Back to Chat asks while it's working");
@@ -160,7 +161,7 @@ try {
   check((await panel.innerText()).includes("went on in the terminal from here"), "the chat says it went on in the terminal");
   await shot("5-back");
   // /exit does the same
-  await mode.getByRole("radio").last().click();
+  await toTerminal.click();
   await seen("connected");
   await screen.click();
   await page.keyboard.type("exit\r");

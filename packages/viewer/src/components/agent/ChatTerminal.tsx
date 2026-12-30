@@ -1,5 +1,4 @@
-import { Button, SegmentedControl } from "@pervidere/design-system";
-import { IconAgent, IconTerminal } from "@pervidere/design-system/icons";
+import { Button } from "@pervidere/design-system";
 import type { AgentEngine, TerminalInfo } from "@pervidere/schema";
 import { nameOf } from "../../lib/assistants.ts";
 import { backToChat, leaveTerminal, openInTerminal, showEdit, useEditShown } from "../../lib/chatTerminal.ts";
@@ -10,22 +9,26 @@ import { chatTerminalMenu, modeEntries } from "./chatTerminalMenus.tsx";
 import { PointedChip } from "./PointedChip.tsx";
 import "./chatTerminal.css";
 
-/** Chat, the app's own conversation, or Terminal, the assistant's own program going on with it (lib/chatTerminal.ts). */
-export function ModeSwitch({ chat, terminal, engine, disabled, busy }: { chat?: { root: string; thread: string }; terminal?: TerminalInfo; engine: AgentEngine; disabled: boolean; busy: boolean }) {
+/**
+ * The way to the assistant's own program going on with this chat, or back (lib/chatTerminal.ts): a plain word
+ * beside Dock that names where it goes, not a switch in a box (Bart, 2026-12-30).
+ */
+export function ModeButton({ chat, terminal, engine, disabled, busy }: { chat?: { root: string; thread: string }; terminal?: TerminalInfo; engine: AgentEngine; disabled: boolean; busy: boolean }) {
   const ai = nameOf(engine);
-  const pick = (v: string) => chat && (v === "terminal" ? void openInTerminal(chat.root, chat.thread) : backToChat(chat.root, chat.thread));
+  const off = disabled || !chat || (busy && !terminal);
   return (
-    <SegmentedControl
-      label={`${ai} as`}
-      compact
-      value={terminal ? "terminal" : "chat"}
-      options={[
-        { value: "chat", label: "Chat", icon: <IconAgent size={13} />, title: terminal ? `Back to Chat: this conversation goes on there` : undefined, disabled },
-        { value: "terminal", label: "Terminal", icon: <IconTerminal size={13} />, title: terminal ? undefined : busy ? `Terminal: ${ai} is working in this chat` : `Terminal: this conversation in ${ai}'s own program`, disabled: disabled || (busy && !terminal) },
-      ]}
-      onValueChange={pick}
-      onSegmentContextMenu={(_, e) => chat && !disabled && openMenu(e, () => modeEntries(chat.root, chat.thread, busy), ai)}
-    />
+    <Button
+      size="2xs"
+      variant="ghost"
+      px="1.5"
+      color="fg.subtle"
+      title={terminal ? "Back to Chat: this conversation goes on there" : busy ? `Terminal: ${ai} is working in this chat` : `Terminal: this conversation in ${ai}'s own program`}
+      disabled={off}
+      onClick={() => chat && (terminal ? backToChat(chat.root, chat.thread) : void openInTerminal(chat.root, chat.thread))}
+      onContextMenu={(e) => chat && !disabled && openMenu(e, () => modeEntries(chat.root, chat.thread, busy), ai)}
+    >
+      {terminal ? "Chat" : "Terminal"}
+    </Button>
   );
 }
 

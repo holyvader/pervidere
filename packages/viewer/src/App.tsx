@@ -669,7 +669,7 @@ export function App() {
       <TicketPicker />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />
       <ProjectsModal open={snapshotsOpen} onOpenChange={setSnapshotsOpen} list={list} current={snapshot?.rootDir} onDeleted={(removed) => void afterDelete(removed)} />
-      {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's command center */}
+      {/* ⌘P / ⌘T / ⇧⌘O / ⌃G in every view, and the title bar's Search */}
       <QuickOpen />
       <LoopEditorDialog />
       <FlowAskDialog />

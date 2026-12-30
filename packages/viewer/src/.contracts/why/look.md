@@ -27,3 +27,7 @@ tickets: #266
 ## LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
 Bart (2026-12-30), on the design of the filter row: add colours, green and red for passed and failed
 tickets: #266
+
+## LOOK-R17 Search and Compare are icons in the top bar; what each opens is right under its icon, also when a key opens it
+Bart (2026-12-30): Search and Compare can be just an icon each, and their dropdown opens below the icon, not centered. The wide search field took most of the bar's right side
+tickets: #270

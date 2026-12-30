@@ -365,7 +365,7 @@ export function parseDiffRequest(raw: unknown): ScanDiffRequest | undefined {
     const url = typeof r.url === "string" && isRequestUrl(r.url) ? r.url : undefined;
     requestInfo = { title: text(r.title, 300), author: text(r.author, 100), url };
   }
-  return { base: ref("base"), head: ref("head"), request, ...(requestInfo ? { requestInfo } : {}), ...(d.worktree === true ? { worktree: true } : {}), against };
+  return { base: ref("base"), head: ref("head"), request, ...(requestInfo ? { requestInfo } : {}), ...(d.worktree === true ? { worktree: true } : {}), ...(d.latest === true ? { latest: true } : {}), against };
 }
 
 /** Most of a file sent for a code diff (bigger ones are cut, and say so). */

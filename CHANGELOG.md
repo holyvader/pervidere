@@ -18,6 +18,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   - A view opens where it lives, so the one you keep below stays while you switch the top. The rails keep every icon when a panel is folded; a half-filled hexagon says which view is on top and which below.
   - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
+## 0.8.143
+- New: Paste a link in Compare, and a calmer top bar (#270)
+  Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
+  Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
+  Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.
+
 ## 0.8.142
 - New: JSON files show where you are in them, as YAML files do (#271)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.

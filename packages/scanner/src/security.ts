@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, statSync, writeFileSync, type Stats } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, statSync, writeFileSync, type Stats } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { formatterFor } from "./formatter.ts";
 import { under } from "./projectAccess.ts";
@@ -222,6 +222,9 @@ export class WorkspacePolicy {
       // a backend's code opens read-only without its folder being a project (BACK-4), and can be trusted from there
       const read = (approval || (path === "/api/git/source" && method === "GET")) && this.backend(dir);
       if (!read && !this.known(root)) return denied("Open this folder as a project first.");
+      // files pasted from another worktree: that folder has to be a project of the app too
+      if (path === "/api/code/file" && b.from !== undefined && (typeof b.from !== "string" || !existsSync(b.from) || !this.known(realpathSync(b.from))))
+        return denied("The project these files come from is gone or was never opened here. Open it and copy them again.");
       const owner = this.owner(root);
       if (owner) root = realpathSync(owner);
       if (!approval && !execute) return;

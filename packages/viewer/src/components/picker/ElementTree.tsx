@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, type TreeRow, treeSection, visibleRows, type FilterKind, kindsIn } from "../../graph/tree.ts";
 import { groupByName, groupMembers, rowName } from "../../graph/nameGroups.ts";
 import { useNameGroups } from "../../lib/nameGroups.ts";
-import { groupKeys } from "../menus/nameGroupMenu.tsx";
+import { pickKeys, topPicks } from "../../graph/picks.ts";
 import { hasCodeLanguage, isStyleFile } from "../../lib/codeFiles.ts";
 import { loadDir, useLoadedDirs } from "../../lib/projectFiles.ts";
 import { useProjectFiles } from "../../lib/useProjectFiles.ts";
@@ -65,10 +65,11 @@ export interface ElementTreeProps {
   changesOnly?: boolean;
   /**
    * Browse mode: rows picked for adding together (⌘-click toggles one, ⇧-click a run from the last
-   * one), marked; `toggle` flips the keys, `range` adds them. Picked rows drag onto the canvas together.
+   * one, ⇧↑ / ⇧↓ grow it from the keyboard), marked; `toggle` flips the keys, `range` adds them, `set`
+   * leaves only them. Picked rows drag onto the canvas together.
    */
   picked?: ReadonlySet<string>;
-  onPick?: (keys: string[], how: "toggle" | "range" | "clear") => void;
+  onPick?: (keys: string[], how: "toggle" | "range" | "set" | "clear") => void;
   /** Browse mode: rows can be dragged onto the canvas (the diagram is the main view); default yes. */
   canAdd?: boolean;
   /** A row right-clicked (the file tree's menu; Add elements'), at that point. `ids`: what it stands for (toggle mode). */
@@ -102,6 +103,9 @@ function kindOfRow(n: TreeNode, nodes: Record<string, { kind: NodeKind }> | unde
   if (n.kind === "decl" && n.id) return nodes?.[n.id]?.kind;
   return undefined;
 }
+
+/** What a row is found by: its element's id, else its key. */
+const rowId = (n: TreeNode) => n.id ?? n.key;
 
 const NO_KINDS: ReadonlySet<FilterKind> = new Set();
 
@@ -142,8 +146,10 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   // only files (or styles) asked for: nothing inside a file can match, so files don't open
   const filesOnly = kinds.size > 0 && [...kinds].every((k) => k === "module" || k === "style");
   const list = useRef<HTMLDivElement>(null);
-  // the last row picked: ⇧-click picks the run from it
+  // the last row clicked: ⇧-click picks the run from it
   const pickAnchor = useRef<string | null>(null);
+  // a plain click came last: the row it shows is the first of those ⌘-clicked next (not once they were let go)
+  const justShown = useRef(false);
 
   // changes view: what git says about each file (status, line counts)
   const fileChanges = useMemo(() => new Map((changesOnly && snapshot?.diff?.files.map((f) => [f.path, f])) || []), [changesOnly, snapshot]);
@@ -246,6 +252,17 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
 
   const focusRow = (i: number) => (list.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i])?.focus();
 
+  // the rows from the last one clicked to this one: only them, or with those picked already (`add`)
+  const pickRun = (to: number, add: boolean) => {
+    const at = rows.findIndex((r) => rowId(r.node) === pickAnchor.current);
+    const from = at < 0 ? to : at;
+    if (at < 0) pickAnchor.current = rowId(rows[to]!.node);
+    const run = rows.slice(Math.min(from, to), Math.max(from, to) + 1);
+    justShown.current = false;
+    // (an open group's rows are in the run themselves)
+    onPick?.(run.flatMap((r) => (r.node.kind === "group" && r.open ? [] : pickKeys(r.node))), add ? "range" : "set");
+  };
+
   const activate = (n: TreeNode, how: Activation = "open") => {
     // browse: a click on a file opens it (never closes it: only its chevron or ← does); folders and
     // groups open / close; the row is then shown (details, or its diff in the code diff dialog)
@@ -271,6 +288,13 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
       e.preventDefault();
       e.stopPropagation();
       return;
+    }
+    if (mode === "browse" && onPick && e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      const to = Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      if (!picked?.size) pickAnchor.current = rowId(row.node);
+      focusRow(to);
+      return pickRun(to, false);
     }
     const actions: Record<string, () => void> = {
       ArrowDown: () => focusRow(Math.min(i + 1, rows.length - 1)),
@@ -372,10 +396,11 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
           // a folder holding changes, or (changes view) a file git didn't change whose elements did
           const dirChanged = diffShown && ((n.kind === "folder" && changedDirs.has(n.path)) || (n.kind === "group" && groupMembers(n).some((m) => (m.kind === "folder" ? changedDirs.has(m.path) : !!m.id && !!changeOf(snapshot, m.id)))) || (!!changesOnly && n.kind === "file" && !change && !fileChanges.has(n.path)));
           const big = node && index && (n.kind === "file" || n.file) ? bigFileOf(fileSize(snapshot!, index, node), bigLimits) : undefined;
-          // what adding this row adds: its element, or the folder
-          const addKey = n.id ?? (n.kind === "folder" ? n.key : undefined);
-          // (a name group: all it holds)
-          const addKeys = n.kind === "group" ? groupKeys(n) : addKey ? [addKey] : [];
+          // what picking this row picks: its element, file or folder (a name group: all it holds)
+          const keys = pickKeys(n);
+          const isPicked = keys.length > 0 && !!picked && keys.every((k) => picked.has(k));
+          // what dragging it takes along: all the picked rows when it's one of them
+          const dragged = isPicked ? [...picked!] : keys;
           const gitFile = changesOnly && (n.kind === "file" || n.file) ? fileChanges.get(n.path) : undefined;
           const cov = covs?.get(n.key);
           return (
@@ -393,34 +418,31 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
               data-selected={mode === "browse" && !!selectedId && (n.id ?? n.key) === selectedId ? "" : undefined}
               tabIndex={i === tabStop ? 0 : -1}
               style={{ paddingLeft: mode === "browse" ? 10 + r.depth * 12 : 8 + r.depth * 16 }}
-              data-picked={addKeys.length && addKeys.every((k) => picked?.has(k)) ? "" : undefined}
-              draggable={mode === "browse" && canAdd && addKeys.length > 0}
+              data-picked={isPicked ? "" : undefined}
+              // (a file the scan didn't read can't be on the diagram)
+              draggable={mode === "browse" && canAdd && dragged.some((k) => !!snapshot?.nodes[k] || k.startsWith("dir:"))}
               onDragStart={(e) => {
-                if (!addKeys.length) return;
-                const ids = picked && addKeys.every((k) => picked.has(k)) ? [...picked] : addKeys;
-                e.dataTransfer.setData(TREE_DRAG_TYPE, JSON.stringify(ids));
+                if (!snapshot) return;
+                e.dataTransfer.setData(TREE_DRAG_TYPE, JSON.stringify(dragged));
                 e.dataTransfer.effectAllowed = "copy";
-                setDragGhost(e.nativeEvent, ids.length > 1 ? `+${ids.length}` : `+ ${rowName(n)}`);
+                const count = topPicks(snapshot, dragged).length;
+                setDragGhost(e.nativeEvent, count > 1 ? `+${count}` : `+ ${rowName(n)}`);
               }}
               onClick={(e) => {
-                if (n.kind === "group" && onPick && addKeys.length && (e.metaKey || e.ctrlKey || e.shiftKey)) {
-                  // all it holds in, or out when it all was
-                  onPick(addKeys, addKeys.every((k) => picked?.has(k)) ? "toggle" : "range");
-                  return;
-                }
-                if (mode === "browse" && onPick && addKey && (e.metaKey || e.ctrlKey || e.shiftKey)) {
-                  // ⌘-click: this row in or out; ⇧-click: the run from the last one picked
-                  const from = e.shiftKey && pickAnchor.current ? rows.findIndex((r) => (r.node.id ?? r.node.key) === pickAnchor.current) : -1;
-                  if (from >= 0) {
-                    const [a, b] = from < i ? [from, i] : [i, from];
-                    const run = rows.slice(a, b + 1).map((r) => r.node.id ?? (r.node.kind === "folder" ? r.node.key : undefined)).filter((k): k is string => !!k);
-                    onPick(run, "range");
-                  } else onPick([addKey], "toggle");
-                  pickAnchor.current = addKey;
+                if (mode === "browse" && onPick && keys.length && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+                  // ⇧-click: the run from the last row clicked; ⌘-click: this row in or out
+                  if (e.shiftKey) return pickRun(i, e.metaKey || e.ctrlKey);
+                  // (the row a plain click has just shown is the first of them, as in Finder and VS Code)
+                  const first = justShown.current && !picked?.size && selectedId && pickAnchor.current === selectedId && !keys.includes(selectedId) ? [selectedId] : [];
+                  // a group: all it holds in, or out when it all was
+                  justShown.current = false;
+                  onPick([...first, ...keys], isPicked || keys.length === 1 ? "toggle" : "range");
+                  pickAnchor.current = rowId(n);
                   return;
                 }
                 if (picked?.size) onPick?.([], "clear");
-                pickAnchor.current = addKey ?? null;
+                pickAnchor.current = rowId(n);
+                justShown.current = true;
                 activate(n, "peek");
               }}
               onDoubleClick={() => mode === "browse" && n.kind !== "folder" && n.kind !== "group" && !n.placeholder && onActivate(n, "open")}

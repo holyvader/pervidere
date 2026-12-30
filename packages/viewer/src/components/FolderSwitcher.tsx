@@ -162,7 +162,7 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpenAndReset} trigger={trigger} label="Switch folder" placement="bottom" width="520px" initialFocusEl={inputRef}>
+    <Popover open={open} onOpenChange={setOpenAndReset} trigger={trigger} label="Switch folder" placement="bottom-start" gutter={6} width="520px" initialFocusEl={inputRef}>
       <Flex align="center" gap="2" px="3" h="44px" flexShrink={0} borderBottomWidth="1px" borderColor="border" color="fg.subtle">
         <IconSearch size={15} />
         <chakra.input

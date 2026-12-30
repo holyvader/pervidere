@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.143
+## 0.8.144
 - New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
   Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
   A hollow mark in a tree is a closed branch with a change inside.
   Right-click a mark for the previous and next change, and for what you can do with this one.
+
+## 0.8.143
+- New: Paste a link in Compare, and a calmer top bar (#270)
+  Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
+  Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
+  Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.
 
 ## 0.8.142
 - New: JSON files show where you are in them, as YAML files do (#271)

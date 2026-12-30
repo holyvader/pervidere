@@ -1,11 +1,12 @@
-import { ActionIconButton, Box, Button, chakra, ContextMenu, Flex, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, chakra, ContextMenu, FilterField, FilterRow, Flex, Kbd, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
 import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconRescan, IconSearch, IconTicket } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem } from "../../lib/pluginBridge.ts";
 import { usePluginUi } from "../../lib/pluginUi.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import type { GitBranch, GitOverview, GitRepo, GitRequest, GitRequestList, RequestSource } from "@pervidere/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { compareLink } from "../../lib/compareLink.ts";
 import { useAgent } from "../../lib/agent.ts";
 import { loadBranchRequests, requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
 import { menuHooks } from "../../lib/menuHooks.ts";
@@ -25,7 +26,7 @@ import { RequestNumber } from "../projects/RequestNumber.tsx";
 import "./git.css";
 import { isComparison } from "../../lib/diff.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { compareBranchMenu } from "./compareMenus.tsx";
+import { compareBranchMenu, compareLinkMenu } from "./compareMenus.tsx";
 import { localTwin, pickerAreaMenu, pickerChipMenu, pickerRowMenu } from "./branchPickerMenus.tsx";
 import { askAttach, detachTicket } from "../../lib/ticketPick.ts";
 import { attachEntries } from "../tickets/ticketMenus.tsx";
@@ -322,6 +323,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
       }}
       label="Branches"
       placement="bottom-start"
+      gutter={6}
       width="440px"
       trigger={
         <chakra.button
@@ -510,6 +512,7 @@ export function CompareButton() {
   const dir = useExplorer((s) => s.snapshot?.rootDir);
   const open = useCompareDialog((s) => s.open);
   const [show, setShow] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState<{ dir: string; git: GitOverview }>();
   const git = loaded?.dir === dir ? loaded?.git : undefined;
   useEffect(() => {
@@ -536,11 +539,13 @@ export function CompareButton() {
       onOpenChange={setShow}
       label="Compare"
       placement="bottom-end"
+      gutter={6}
       width="780px"
+      initialFocusEl={field}
       trigger={
-        <chakra.button type="button" className="pv-git-compare" data-on={open || undefined} aria-haspopup="dialog" title="Compare a pull request or branch with its base: opens what it changes in All changes">
-          <IconDiff size={14} /> Compare
-        </chakra.button>
+        <button type="button" className="pv-topicon" data-compare-button="" data-on={open || undefined} aria-label="Compare" title="Compare a link, a pull request or a branch: opens what it changes in All changes">
+          <IconDiff size={16} />
+        </button>
       }
     >
       {!git ? (
@@ -552,7 +557,7 @@ export function CompareButton() {
           <Box onClick={(e) => (e.target as HTMLElement).closest("button") && close()}>
             <KeptComparison dir={dir} />
           </Box>
-          <CompareChoices dir={dir} git={git} repo={git.repo} active={show} onCompare={(diff) => (close(), void openCompare(dir, diff))} />
+          <CompareChoices dir={dir} git={git} repo={git.repo} active={show} field={field} onCompare={(diff) => (close(), void openCompare(dir, diff))} />
         </>
       )}
     </Popover>
@@ -577,7 +582,7 @@ function KeptComparison({ dir }: { dir: string }) {
   );
 }
 
-function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: string; git: GitOverview; repo: GitRepo; active: boolean; stacked?: boolean; onCompare: (d: Diff) => void }) {
+function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: { dir: string; git: GitOverview; repo: GitRepo; active: boolean; stacked?: boolean; field?: RefObject<HTMLInputElement | null>; onCompare: (d: Diff) => void }) {
   const [base, setBase] = useState(() => defaultBase(git));
   const [mergeBase, setMergeBase] = useState(true);
   const [query, setQuery] = useState("");
@@ -585,6 +590,9 @@ function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: s
   const [requests, setRequests] = useState<{ key: string; list?: GitRequestList; error?: string }>();
   const key = `${repo.root}\n${source}`;
   const listed = requests?.key === key ? requests : undefined;
+
+  // the dropdown shows it once git has answered, after its own first focus
+  useEffect(() => field?.current?.focus(), [field]);
 
   // the base follows the repo (another project opened)
   const [baseFor, setBaseFor] = useState(repo.root);
@@ -606,7 +614,12 @@ function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: s
     };
   }, [loading, key, dir, source]);
 
-  const q = query.trim().toLowerCase();
+  // a link in the field: compared with the newest default branch, whatever is picked under it
+  const linkOf = (text: string) => compareLink(text, { remote: repo.remote, defaultBranch: repo.defaultBranch, branches: git.branches.map((b) => b.name), requests: listed?.list?.requests });
+  const link = linkOf(query);
+  const go = (l: typeof link) => !!l && "diff" in l && (setQuery(""), onCompare(l.diff), true);
+
+  const q = link ? "" : query.trim().toLowerCase();
   const prs = useMemo(
     () => (listed?.list?.requests ?? []).filter((r) => !q || [numberOf(r), r.title, r.author, r.headBranch].some((s) => s?.toLowerCase().includes(q))),
     [listed, q],
@@ -638,8 +651,36 @@ function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: s
 
   return (
     <>
-      <Flex align="center" gap="3" px="3.5" py="2.5" borderBottomWidth="1px" borderColor="border" fontSize={textPx(12.5)} color="fg.muted" wrap="wrap">
-        <Text fontWeight="semibold" fontSize={textPx(14)} color="fg">
+      <FilterRow>
+        <FilterField
+          value={query}
+          onValueChange={setQuery}
+          inputRef={field}
+          placeholder="Paste a link, or find a request or branch"
+          label="Paste a link, or find a pull request or branch"
+          input={{
+            // a link that can be compared is, at once
+            onPaste: (e) => go(linkOf(e.clipboardData.getData("text"))) && e.preventDefault(),
+          }}
+          onKeyDown={(e) => e.key === "Enter" && go(link) && e.preventDefault()}
+        />
+      </FilterRow>
+      {link && "diff" in link && (
+        <button type="button" className="pv-cmplink" data-menu="" onClick={() => go(link)} onContextMenu={(e) => openMenu(e, compareLinkMenu(link.url, repo.defaultBranch, () => go(link)), link.label)}>
+          <IconDiff size={14} />
+          <span>
+            Compare <b>{link.label}</b> with the latest {repo.defaultBranch}
+          </span>
+          <Kbd size="sm">Enter</Kbd>
+        </button>
+      )}
+      {link && "problem" in link && (
+        <div className="pv-cmplink" role="alert" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, compareLinkMenu(link.url, undefined), "Link")}>
+          <span>{link.problem}</span>
+        </div>
+      )}
+      <Flex align="center" gap="3" px="3.5" py="1.5" borderBottomWidth="1px" borderColor="border" fontSize={textPx(12.5)} color="fg.muted" wrap="wrap">
+        <Text>
           Compare with
         </Text>
         <Box w={stacked ? "full" : "200px"}>
@@ -650,11 +691,6 @@ function CompareChoices({ dir, git, repo, active, stacked, onCompare }: { dir: s
             from the merge-base
           </Text>
         </Switch>
-        {!stacked && <Box flex="1" />}
-        <Flex align="center" gap="2" w={stacked ? "full" : "220px"} h="30px" px="2.5" rounded="l2" borderWidth="1px" borderColor="border.emphasized" bg="bg.subtle" color="fg.subtle">
-          <IconSearch size={13} />
-          <chakra.input flex="1" minW="0" bg="transparent" outline="none" color="fg" fontSize={textPx(12.5)} placeholder="Search" aria-label="Search pull requests and branches" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </Flex>
       </Flex>
 
       <Box display={stacked ? "block" : "grid"} gridTemplateColumns={stacked ? undefined : "minmax(0, 1.3fr) minmax(0, 1fr)"} h={stacked ? undefined : "min(56vh, 440px)"} flex={stacked ? "1" : undefined} overflowY={stacked ? "auto" : undefined} minH="0">

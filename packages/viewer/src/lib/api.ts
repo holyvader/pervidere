@@ -67,7 +67,7 @@ export interface ScanSettings {
   types: boolean;
   merge: boolean;
   /** Diff mode: compare `head` (a branch / sha) or `request` (a PR / MR ref) with `base`. */
-  diff?: { base?: string; head?: string; request?: string; requestInfo?: { title?: string; author?: string; url?: string }; worktree?: boolean; against?: "merge-base" | "base" };
+  diff?: { base?: string; head?: string; request?: string; requestInfo?: { title?: string; author?: string; url?: string }; worktree?: boolean; /** The base, and `head` as a branch, read from origin first: their newest commits. */ latest?: boolean; against?: "merge-base" | "base" };
   /** Read the newest commit of a branch (fetched first; the checkout isn't touched): origin's default one (`true`), or this one. Not with `diff`. */
   latest?: boolean | string;
 }

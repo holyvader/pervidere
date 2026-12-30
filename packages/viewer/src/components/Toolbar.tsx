@@ -4,11 +4,11 @@ import { FlowPill } from "./flows/FlowPill.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
 import { CompareButton, GitControls } from "./git/GitControls.tsx";
 import { IconSearch } from "@pervidere/design-system/icons";
-import { openPalette } from "../lib/codeEditor.ts";
+import { openPalette, useCodeEditor } from "../lib/codeEditor.ts";
 import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
 import { useExplorer } from "../store.ts";
-
+import "./toolbar.css";
 
 export interface ToolbarProps {
   list?: SnapshotList;
@@ -20,7 +20,7 @@ export interface ToolbarProps {
 
 /**
  * The title bar, as an IDE's: on the left the mark, the project switcher, git and the flow that runs
- * (FlowPill); on the right the command center (quick open, ⌘P: QuickOpen.tsx), Compare. The assistant is in the right sidebar. The views
+ * (FlowPill); on the right Search (quick open, ⌘P: QuickOpen.tsx) and Compare, an icon each with what it opens right under it. The assistant is in the right sidebar. The views
  * are the first tabs of every view's editor tab strip (views/ViewStrip.tsx).
  * Undo / redo are the diagram's own (its part of the status bar). A branch view adds the `BranchBar` under it.
  */
@@ -30,8 +30,8 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
   return (
     <Flex align="center" gap="2" pl="3" pr="2" h="38px" flexShrink={0} minW="0" bg="panel.bg" borderBottomWidth="1px" borderColor="border">
       {/* the project (switch, refresh, open another), then git (branch, compare); a comparison's controls are on the Git bar under this one */}
-      {/* the open projects are in the Projects panel (activity bar), not tabs here; the command
-          center gives way first, then the flow's words */}
+      {/* the open projects are in the Projects panel (activity bar), not tabs here; the flow's
+          words give way first */}
       <Flex flex="1 1 auto" minW="0" align="center" gap="1">
         <Flex align="center" gap="8px" flexShrink={0} mr="1">
           <BrandMark />
@@ -46,44 +46,35 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
         <FlowPill />
       </Flex>
 
-      {/* the command center: quick open in every view */}
-      {hasProject && <CommandCenter />}
-
-      <Flex flexShrink={0} align="center" gap="2">
-        <CompareButton />
-      </Flex>
+      {hasProject && (
+        <Flex flexShrink={0} align="center" gap="1">
+          <SearchButton />
+          <CompareButton />
+        </Flex>
+      )}
     </Flex>
   );
 }
 
-/** VS Code's command center: a search field look-alike opening quick open (files, # symbols, @, :). */
-function CommandCenter() {
+/** Quick open (files, # symbols, @, :), in every view: it opens right under this icon, from its keys too. */
+function SearchButton() {
+  const open = useCodeEditor((s) => !!s.palette);
   return (
-    <Flex
-      as="button"
-      align="center"
-      gap="2"
-      flex="0 1000 230px"
-      minW="120px"
-      h="26px"
-      px="2.5"
-      className="pv-cut"
-      borderWidth="1px"
-      borderColor="border.emphasized"
-      bg="bg.subtle"
-      color="fg.subtle"
-      fontSize={textPx(12)}
-      cursor="pointer"
-      _hover={{ bg: "bg.muted", color: "fg.muted" }}
-      title={`Go to a file, or a symbol with # (${MOD}P)`}
+    <button
+      type="button"
+      className="pv-topicon"
+      data-search-button=""
+      data-open={open || undefined}
+      aria-haspopup="dialog"
+      aria-expanded={open}
       aria-label={`Search files and symbols (${MOD}P)`}
-      onClick={() => openPalette("files")}
+      title={`Search files, or symbols with # (${MOD}P)`}
+      // the picker's field keeps the focus, or its blur would shut it and this click open it again
+      onMouseDown={(e) => open && e.preventDefault()}
+      onClick={() => openPalette(open ? undefined : "files")}
     >
-      <IconSearch size={14} />
-      <Text as="span" truncate>
-        Search files and symbols
-      </Text>
-    </Flex>
+      <IconSearch size={16} />
+    </button>
   );
 }
 

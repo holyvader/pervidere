@@ -180,6 +180,41 @@ describe("scanDiff: a branch against main", () => {
   });
 });
 
+describe("scanDiff: against the newest base (a pasted link)", () => {
+  test("GIT-1 with `latest` the base and a branch come from origin, and the repository stays as it was", async () => {
+    // origin is ahead of what's here: a newer main, and a branch this repository doesn't have
+    const host = join(tmp, "newer.git");
+    const other = join(tmp, "newer");
+    await git(tmp, ["init", "-q", "--bare", host], ENV);
+    await sh(["push", "-q", host, "main", "feature", `${featureSha}:refs/pull/7/head`]);
+    await git(tmp, ["clone", "-q", "-b", "main", host, other], ENV);
+    const there = (args: string[]) => git(other, args, ENV);
+    writeFileSync(join(other, "src/Newest.tsx"), "export const Newest = () => <p>new</p>;\n");
+    await there(["add", "-A"]);
+    await there(["commit", "-qm", "newest on main"]);
+    const newest = (await there(["rev-parse", "HEAD"])).trim();
+    await there(["checkout", "-q", "-b", "fix/only-there"]);
+    writeFileSync(join(other, "src/There.tsx"), "export const There = () => <p>there</p>;\n");
+    await there(["add", "-A"]);
+    await there(["commit", "-qm", "only on origin"]);
+    await there(["push", "-q", "origin", "main", "fix/only-there"]);
+    await sh(["remote", "add", "origin", host]);
+    const refs = () => sh(["for-each-ref"]);
+    const before = await refs();
+    const opts = { latest: true, types: false, cache: false, treesDir: trees, mergeSingleExport: false } as const;
+    const asked = await scanDiff(repo, { ...opts, request: "refs/pull/7/head" });
+    expect(asked.diff!.base).toMatchObject({ ref: "origin/main", sha: newest });
+    expect(asked.diff!.head.sha).toBe(featureSha);
+    // still what the request changed, not what main got since
+    expect(asked.diff!.files.map((f) => f.path)).not.toContain("src/Newest.tsx");
+    const branch = await scanDiff(repo, { ...opts, head: "fix/only-there" });
+    expect(branch.diff!.files.map((f) => f.path)).toEqual(["src/There.tsx"]);
+    expect(await refs()).toBe(before);
+    await expect(scanDiff(repo, { ...opts, head: "gone" })).rejects.toThrow("Couldn't fetch gone from origin");
+    await sh(["remote", "remove", "origin"]);
+  });
+});
+
 describe("scanDiff: a monorepo app using a workspace package", () => {
   test("the package is read as it is at each commit (not from the checkout)", async () => {
     const mono = join(tmp, "mono");

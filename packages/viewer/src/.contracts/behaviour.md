@@ -13,7 +13,7 @@ IDE-5 a project opens with an empty diagram, and Undo brings the last one back
 IDE-6 menus name the assistant in use, offer the others that are on, and name none when all are off
   tags: menus
 IDE-7 the app asks in its own dialogs, never in the browser's
-IDE-8 a plugin that changed, or wants more than you allowed, waits for your review before it runs
+IDE-8 a plugin you added that changed, or any plugin that wants more than you allowed, waits for your review before it runs
   tags: plugins, security
 IDE-9 a plugin's code runs shut away from the app's window
   tags: plugins, security
@@ -221,3 +221,7 @@ IDE-130 What changed lists what others brought to the target branch: a commit ma
   tags: git
 IDE-131 a menu open on screen stays open until you pick or leave it: a file that finishes loading in Code doesn't take the focus from it
   tags: menus
+IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
+  tags: saving, plugins
+IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
+  tags: plugins

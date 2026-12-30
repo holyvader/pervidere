@@ -12,6 +12,7 @@
     "e2e:preview-scroll": "bun e2e/previewScroll.ts",
     "e2e:server-debug": "bun e2e/serverDebug.ts",
     "bench": "bun e2e/bench.ts",
+    "e2e:settings-kept": "bun e2e/settingsKept.ts",
     "e2e:plugins": "bun e2e/plugins.ts",
     "e2e:plugins-net": "bun e2e/pluginsNet.ts",
     "e2e:loops": "bun e2e/loops.ts",

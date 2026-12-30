@@ -271,6 +271,20 @@ function apply() {
   }
 }
 
+/**
+ * A built-in plugin is the app's own code, so the new files an app update brings stay allowed while they
+ * ask for nothing more (contract IDE-151). A plugin you added still waits for a review (IDE-8).
+ */
+function carryBuiltins() {
+  const { consents } = get();
+  const carried = plugins().filter((p) => p.builtin && pluginState(p, consents[p.id]).reason === "changed");
+  if (!carried.length) return;
+  const next = { ...consents };
+  for (const p of carried) next[p.id] = { ...consents[p.id]!, integrity: p.integrity };
+  writeSetting(CONSENTS, next);
+  set({ consents: next });
+}
+
 let loaded = false;
 /** Reads the plugins folder again (the page's Reload); the old list stays until the new one arrives. */
 export async function load() {
@@ -285,6 +299,7 @@ export async function load() {
     return;
   }
   loaded = true;
+  carryBuiltins();
   apply();
 }
 pluginFolder.read = load;
@@ -345,7 +360,7 @@ export async function install(id: string, files: { path: string; text: string }[
 /**
  * Removes a plugin's folder, its consent and the data it saved (F3, A21). An override of a built-in
  * plugin (`overridesBuiltin`) only loses its folder: the built-in plugin with the same id takes its
- * place, so its consent (checked against the built-in's integrity: changed files need a review) and
+ * place, so its consent (one that covers what the built-in asks for goes on, else a review) and
  * data stay, as the server keeps its saved keys.
  */
 export async function remove(id: string, overridesBuiltin = false) {

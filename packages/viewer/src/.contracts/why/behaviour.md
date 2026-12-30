@@ -226,3 +226,9 @@ tickets: #277
 ## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278
+
+## IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
+Bart (2026-12-30): "I must turn on jira plugin every time". The desktop app's page starts with an empty localStorage at every launch (its server has a new port) and gets its settings back from the server. Since 0.8.105 the entry file imported a module that loads the store, so the store and the plugins read their settings before those were back. Now the entry file imports only what brings them back, and loads the rest after.
+
+## IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
+Bart (2026-12-30): "can we keep it enabled between updates?". A built-in plugin is the app's own code, checked with the update itself, so asking again for each new version of Jira or Linear protected nothing. A plugin you added, also one that replaces a built-in one, still waits for a review when its files change (IDE-8).

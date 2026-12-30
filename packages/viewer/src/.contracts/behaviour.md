@@ -195,3 +195,13 @@ IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every c
   tags: git, menus
 IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
   tags: assistants, designs
+IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+  tags: panels
+IDE-111 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+  tags: panels
+IDE-112 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+  tags: panels
+IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+  tags: panels
+IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
+  tags: panels

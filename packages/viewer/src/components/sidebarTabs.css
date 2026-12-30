@@ -21,18 +21,7 @@
 .pv-sidetabs__tab[aria-selected="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__tab:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-sidetabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); }
-/* R1: the Split button after the tabs (stack two views), and a tab being dragged to another container */
-.pv-sidetabs__split {
-  all: unset;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  cursor: pointer;
-  color: var(--chakra-colors-fg-subtle);
-  transition: color var(--pv-dur-hover) var(--pv-ease);
-}
-.pv-sidetabs__split:hover, .pv-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
-.pv-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
+/* a view's title where it has no tabs, and a tab being dragged to another place */
 .pv-sidetabs__title { border-right: 0; cursor: default; color: var(--chakra-colors-fg-subtle); }
 .pv-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__title:empty { display: none; }

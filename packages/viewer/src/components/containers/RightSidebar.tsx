@@ -1,21 +1,24 @@
-import { Panel, PANEL_STRIP } from "@pervidere/design-system";
-import { memo, useRef } from "react";
+import { Panel } from "@pervidere/design-system";
+import { memo } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
-import { endDrag, revealView, rightContent, rightViews, setSplitRatio, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
-import { DEFAULT_RATIO, ratioAt, type ViewId } from "../../lib/viewLayout.ts";
+import { endDrag, revealView, rightContent, rightViews, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
+import { markOf, railGroups } from "../../lib/viewLayout.ts";
 import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { HostedView } from "./HostedView.tsx";
 import { ViewIcon } from "./viewIcon.tsx";
-import { railMenu, sashMenu } from "./viewMenus.tsx";
+import { SplitPlaces } from "./SplitPlaces.tsx";
+import { railMenu } from "./viewMenus.tsx";
 import "./containers.css";
 
 /**
- * The right sidebar, a view container (R1): its views as tabs (Details, Claude, plugin views, views
- * moved here), or two of them stacked with a sash (split, remembered with its heights). Folded
- * (⌥⌘B, a view's Minimize) it becomes the icon rail (R6), unless the rail is hidden.
+ * The right sidebar, a view container (R1), built as the left one (Bart 2026-12-30, contract IDE-113):
+ * a title over its view, and beside it, at the window's edge, its icon rail, which stays whether the
+ * sidebar is open or folded (⌥⌘B, the bar's Minimize) and switches its views. While something lives in
+ * its bottom place it shows that place's view under the top one (contract IDE-110). The rail can be
+ * hidden (its menu); the views' menus and ⌥⌘B still reach them.
  */
 export function RightSidebar() {
   const width = useExplorer((s) => s.sidebarWidth);
@@ -28,107 +31,59 @@ export function RightSidebar() {
   const content = rightContent();
   if (!content) return null;
   return (
-    <Panel
-      resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{ collapsed: !unfolded, strip: <RightRail />, width: layout.railHidden ? 0 : PANEL_STRIP }}
-      display="flex"
-      flexDirection="column"
-      overflowY="hidden"
-      data-container="right"
-      {...viewDropProps("right")}
-    >
-      {"split" in content ? <Split top={content.split[0]} bottom={content.split[1]} ratio={layout.ratio} /> : <View key={content.view} id={content.view} container="right" />}
-    </Panel>
+    <>
+      <Panel
+        resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
+        collapse={{ collapsed: !unfolded, strip: null, width: 0 }}
+        display="flex"
+        flexDirection="column"
+        overflowY="hidden"
+        data-container="right"
+        {...viewDropProps("right")}
+      >
+        {"split" in content ? (
+          <SplitPlaces side="right" top={<View key={content.split[0]} id={content.split[0]} container="right" half={0} />} bottom={<View key={content.split[1]} id={content.split[1]} container="right" half={1} />} />
+        ) : (
+          <View key={content.view} id={content.view} container="right" />
+        )}
+      </Panel>
+      {!layout.railHidden && <RightRail folded={!unfolded} />}
+    </>
   );
 }
 
 /** The views don't follow the width in React: dragging the edge only lays them out again (a long conversation took 0.5 s a frame to render). */
 const View = memo(HostedView);
 
-const Split = memo(function Split({ top, bottom, ratio }: { top: ViewId; bottom: ViewId; ratio: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  return (
-    <div className="pv-split" ref={box} data-split="">
-      <div className="pv-split__half" style={{ flex: `${ratio} 1 0` }} data-half="top">
-        <View key={top} id={top} container="right" half={0} />
-      </div>
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Resize the split views (double-click to reset)"
-        aria-valuenow={Math.round(ratio * 100)}
-        aria-valuemin={15}
-        aria-valuemax={85}
-        tabIndex={0}
-        data-menu=""
-        className="pv-split__sash"
-        onPointerDown={(e) => {
-          e.preventDefault();
-          const el = e.currentTarget;
-          el.setPointerCapture(e.pointerId);
-          el.dataset.dragging = "";
-          const move = (ev: PointerEvent) => {
-            const r = box.current?.getBoundingClientRect();
-            if (r) setSplitRatio(ratioAt(ev.clientY, r.top, r.height), false);
-          };
-          const up = () => {
-            delete el.dataset.dragging;
-            setSplitRatio(useViewLayout.getState().layout.ratio);
-            el.removeEventListener("pointermove", move);
-            el.removeEventListener("pointerup", up);
-            el.removeEventListener("pointercancel", up);
-          };
-          el.addEventListener("pointermove", move);
-          el.addEventListener("pointerup", up);
-          el.addEventListener("pointercancel", up);
-        }}
-        onDoubleClick={() => setSplitRatio(DEFAULT_RATIO)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowUp") setSplitRatio(ratio - 0.05);
-          else if (e.key === "ArrowDown") setSplitRatio(ratio + 0.05);
-          else return;
-          e.preventDefault();
-        }}
-        onContextMenu={(e) => openMenu(e, sashMenu(), "Split views")}
-      />
-      <div className="pv-split__half" style={{ flex: `${1 - ratio} 1 0` }} data-half="bottom">
-        <View key={bottom} id={bottom} container="right" half={1} />
-      </div>
-    </div>
-  );
-});
-
-/** The folded right sidebar (R6): one icon per view (Claude's working dot), a click opens it there. */
-function RightRail() {
+/**
+ * The right sidebar's icon rail (R6), the activity bar's twin at the window's right edge: one icon per
+ * view, every one of them whether the sidebar is open or folded (Claude's working dot). A click opens the
+ * view in the place it lives in; on the view already shown it folds the sidebar, as the activity bar does.
+ * The marks (contract IDE-112): the one view shown has the whole hexagon, of two the top one its upper
+ * half and the bottom one its lower half; outlines while the sidebar is folded.
+ */
+function RightRail({ folded }: { folded: boolean }) {
   const running = useAgent(isWorking);
   useAgent((s) => s.open);
-  useViewLayout((s) => s.layout);
+  const layout = useViewLayout((s) => s.layout);
   const views = rightViews();
+  const groups = railGroups(views, layout.low);
   const content = rightContent();
-  const shown = content ? ("split" in content ? content.split : [content.view]) : [];
-  return (
-    <div
-      className="pv-rail"
-      role="tablist"
-      aria-orientation="vertical"
-      aria-label="Right sidebar"
-      data-rail=""
-      onContextMenu={(e) => views[0] && openMenu(e, railMenu(views[0], views), "Right sidebar")}
-      {...viewDropProps("right")}
-    >
-      {views.map((v) => (
-        <div key={v.id} className="pv-rail__item" data-active={shown.includes(v.id) || undefined}>
+  const pair = content && "split" in content ? content.split : undefined;
+  const mark = (id: string) => markOf(id, pair ? pair[0] : content && "view" in content ? content.view : undefined, pair?.[1]);
+  const icon = (v: (typeof views)[number]) => (
+        <div key={v.id} className="pv-rail__item" data-mark={mark(v.id)} data-folded={folded ? "" : undefined}>
           <button
             type="button"
             role="tab"
-            aria-selected={shown.includes(v.id)}
+            aria-selected={!!mark(v.id)}
             className="pv-rail__btn"
             aria-label={`Show ${v.title}`}
             title={v.id === "claude" && running ? `${v.title} · working` : v.title}
             data-menu=""
             data-view={v.id}
             draggable={v.movable}
-            onClick={() => revealView(v.id)}
+            onClick={() => (!folded && mark(v.id) ? useExplorer.getState().setDetailsOpen(false) : revealView(v.id))}
             onContextMenu={(e) => openMenu(e, railMenu(v, views), v.title)}
             onDragStart={(e) => {
               e.dataTransfer.setData(VIEW_DRAG_TYPE, v.id);
@@ -141,9 +96,23 @@ function RightRail() {
           </button>
           {v.id === "claude" && running && <span className="pv-rail__dot" aria-label="working" />}
         </div>
-      ))}
-      {/* the rest of the rail: a click unfolds the sidebar as it was */}
-      <div className="pv-rail__fill" onClick={() => useExplorer.getState().setDetailsOpen(true)} />
+  );
+  return (
+    <div
+      className="pv-rail pv-rail--edge"
+      role="tablist"
+      aria-orientation="vertical"
+      aria-label="Right sidebar"
+      data-rail=""
+      onContextMenu={(e) => views[0] && openMenu(e, railMenu(views[0], views), "Right sidebar")}
+      {...viewDropProps("right")}
+    >
+      {groups.top.map(icon)}
+      {/* the views that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
+      {groups.low.length > 0 && <div className="pv-rail__divider" role="separator" aria-label="Views of the bottom place" data-rail-divider="" />}
+      {groups.low.map(icon)}
+      {/* the rest of the rail: a click unfolds a folded sidebar as it was */}
+      <div className="pv-rail__fill" onClick={() => folded && useExplorer.getState().setDetailsOpen(true)} />
     </div>
   );
 }

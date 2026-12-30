@@ -338,14 +338,15 @@ try {
     await page.getByRole("menu").last().getByText("Move to", { exact: true }).hover();
     await item(to).click();
   };
-  const claudeTab = () => page.locator('[data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
+  const claudeTab = () => page.locator('[data-view-title="claude"]:visible, .pv-bpanel [data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
   const toLite = async (where: string) => {
     await panel().getByRole("button", { name: "Dock", exact: true }).click();
     const on = (await seen(bar())) && (await gone(panel()));
     await box().click();
     check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Dock puts the panel away and shows the box`);
   };
-  await move(right.locator('[role=tab][data-view="details"]').first(), "Bottom panel");
+  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).revealView("details"));
+  await move(right.locator('[data-view-title="details"]').first(), "Bottom panel");
   await seen(page.locator('.pv-bpanel [role=tab][data-view="details"]'));
   const folds = page.locator(".pv-bpanel").getByRole("button", { name: /^(Minimize|Close|Hide)/ });
   check((await folds.count()) === 1 && /^Minimize the panel/.test((await folds.getAttribute("aria-label")) ?? ""), "L18 the Details beside Scripts: one collapse button, the panel's");
@@ -360,7 +361,7 @@ try {
   await page.keyboard.press("Escape");
   check(await gone(panel()), "L18 Esc puts it away with nothing else in the sidebar");
   await page.getByRole("tab", { name: "Show Claude" }).click();
-  await move(claudeTab(), "Left sidebar");
+  await move(claudeTab(), "Left top");
   await seen(panel());
   await toLite("in the left sidebar");
   await claudeTab().click();
@@ -370,10 +371,10 @@ try {
   check((await folds.count()) === 1, "L18 Claude in the bottom panel: still one collapse button");
   await toLite("in the bottom panel");
   await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).resetAllLocations());
-  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).setSplit(true));
-  check((await seen(panel())) && (await gone(lite())), "L18 a split brings the panel back");
-  check((await right.getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L18 split in two: one collapse button for both");
-  await toLite("in a split");
+  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).moveViewTo("claude", "right-low"));
+  check((await seen(panel())) && (await gone(lite())), "L18 moved to the sidebar's bottom place, the panel is back");
+  check((await right.getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L18 two views in the sidebar: one collapse button for both");
+  await toLite("in the sidebar's bottom place");
 } catch (e) {
   fail(`stopped: ${(e as Error).stack ?? e}`);
   await shot("failure");

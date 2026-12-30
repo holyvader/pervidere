@@ -19,3 +19,7 @@ tickets: #235, #236
 ## SEC-10 the copy of a project the app makes for a thread or a flow is trusted while the project is, whatever their assistant files; another branch run beside the project only with the same assistant files
 Such a copy holds what is committed, so with flow or agent files uncommitted or git-ignored it always differed, and a flow stopped at its Commit step after its work. Bart (2026-12-29) chose to let it follow the project: the app made it from a project already trusted, whose own files may change too (SEC-4). A branch or a PR run in Compare can come from someone else, so it keeps the check
 tickets: #240
+
+## SEC-11 the editor's link to an assistant's program answers only that program, on this computer: it needs a token made for that one run, takes no web page, and is told of in a file only you can read, which goes when the program ends
+The link hands out the lines you select and takes edits, so another program or a page in a browser must not reach it. Claude Code and Gemini CLI both read a token from a file in the user's own folders and send it with every connection; a web page can open a WebSocket to 127.0.0.1, so any with an Origin, or that came by another name, is refused
+tickets: #285

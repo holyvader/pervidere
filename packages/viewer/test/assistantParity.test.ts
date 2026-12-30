@@ -32,6 +32,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/panels.ts": [1, "each has its own setting for the model"],
   "scanner/src/agent.ts": [14, "claude.ai designs are read with your claude.ai sign-in, which only Claude Code has; Claude runs through its SDK, the others through their own programs; its SDK also takes PDFs whole, free replies and the answer about a repository's MCP servers"],
   "scanner/src/agentLibrary.ts": [10, "each one's own file format and folders (only Claude Code has a field for a role's skills)"],
+  "scanner/src/assistantTerminal.ts": [3, "each one's own program in the terminal: where Claude's is found, and where it keeps its conversations"],
   "scanner/src/mcp/files.ts": [1, "only Claude Code writes its settings file while it runs, under a lock"],
   "scanner/src/mcp/format.ts": [3, "each one's own file format"],
   "scanner/src/mcp/servers.ts": [7, "Claude's own places for servers, and its question about those that came with the repository"],

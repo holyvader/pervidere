@@ -108,6 +108,14 @@ function lineStarts(text: string): number[] {
 const texts = new Map<string, { text: string; starts: number[] }>();
 /** Unsaved buffers of every project, by absolute path: positions are in their text. */
 const allBuffers = new Map<string, string>();
+/** A file as the editor has it: its unsaved text, else the disk's. */
+export function openText(path: string): string | undefined {
+  try {
+    return allBuffers.get(path) ?? readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
 function fileText(path: string): { text: string; starts: number[] } {
   const known = texts.get(path);
   if (known) return known;

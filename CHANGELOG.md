@@ -11,6 +11,18 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.160
+- New: A panel you ask an assistant for can hold switches from Settings, for example "wrap long lines" (#PRNUM)
+  Each is the setting itself, under the name Settings has for it: change it in either place and both agree.
+  14 settings of how the app looks and what it tells you can be in a panel.
+  Bypass mode, tests without asking, the update check and the like stay in Settings only.
+
+## 0.8.159
+- New: Claude Code, Codex or Gemini CLI itself, in the assistant's panel (#285)
+  Terminal, beside Dock, runs the program you installed, going on with the same chat; Chat in its place brings you back.
+  Claude's and Gemini's edits open over the editor as a diff to change, accept or reject, when they ask before editing.
+  They also know the file or lines you include, and Claude Code the errors the app sees in a file.
+
 ## 0.8.158
 - Fixed: Plugins you turned on, Jira too, and your other settings stay after a restart or an update (#283)
   The app read them before they were loaded, so each start began with the defaults.

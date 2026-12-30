@@ -12,8 +12,8 @@ import "../tabs.css";
 import "./terminal.css";
 
 // xterm.js comes with the first terminal shown, not with the app
-const screens = () => import("./terminalScreens.ts");
-type Screens = Awaited<ReturnType<typeof screens>>;
+export const screens = () => import("./terminalScreens.ts");
+export type Screens = Awaited<ReturnType<typeof screens>>;
 
 const closeAll = async (ids: string[]) => {
   // one with a program running asks, and stops the rest
@@ -163,7 +163,7 @@ export function ScriptScreen({ id, name, ended, onEvents, onClear }: { id: strin
 }
 
 /** One terminal's screen, put in the panel while it's the one shown; it lives on without the panel. */
-function TerminalScreen({ id, onMenu }: { id: string; onMenu: (e: React.MouseEvent, s: Screens) => void }) {
+export function TerminalScreen({ id, onMenu }: { id: string; onMenu: (e: React.MouseEvent, s: Screens) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const loaded = useRef<Screens>(undefined);
   const asked = useTerminals((s) => s.asked);
@@ -185,7 +185,7 @@ function TerminalScreen({ id, onMenu }: { id: string; onMenu: (e: React.MouseEve
       host.append(el);
       // (hidden while the theme changed)
       s.restyle(host);
-      if (takeFocusWish()) screen.term.focus();
+      if (takeFocusWish(id)) screen.term.focus();
       let frame = 0;
       watch = new ResizeObserver(() => {
         cancelAnimationFrame(frame);
@@ -201,7 +201,7 @@ function TerminalScreen({ id, onMenu }: { id: string; onMenu: (e: React.MouseEve
   }, [id]);
 
   useEffect(() => {
-    if (loaded.current && takeFocusWish()) loaded.current.focusScreen(id);
+    if (loaded.current && takeFocusWish(id)) loaded.current.focusScreen(id);
   }, [id, asked]);
 
   // a frame later: the theme's CSS variables are set by an effect further up, after this one

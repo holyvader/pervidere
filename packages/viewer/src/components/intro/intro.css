@@ -11,7 +11,7 @@
 .pv-intro h2, .pv-intro p { margin: 0; }
 .pv-intro h2 { font-size: calc(14px * var(--pv-text-scale, 1)); line-height: 1.36; font-weight: 600; }
 
-.pv-intro__head { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 8px 0 10px; }
+.pv-intro__head { display: flex; align-items: center; gap: 6px; flex: none; box-sizing: border-box; height: var(--pv-bar-h); padding: 0 8px 0 10px; }
 .pv-intro__icon { display: inline-flex; padding: 0 4px; color: var(--chakra-colors-accent-fg); }
 .pv-intro__name { font-weight: 600; white-space: nowrap; }
 .pv-intro__count { margin-left: 4px; font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }

@@ -4,7 +4,8 @@ import type { Page } from "playwright-core";
 export function placeOf(page: Page) {
   const side = page.getByRole("region", { name: "Agents and flows" });
   const main = page.locator(".pv-fl").last();
-  const show = (tab: "Flows" | "Agents" | "Skills") => side.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: new RegExp(`^${tab}`) }).click();
+  // (the kinds are tabs in the panel's bar, over the region)
+  const show = (tab: "Flows" | "Agents" | "Skills") => page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: new RegExp(`^${tab}`) }).click();
   return {
     side,
     main,

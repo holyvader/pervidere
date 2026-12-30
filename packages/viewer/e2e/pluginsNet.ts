@@ -9,6 +9,7 @@
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/pluginsNet.ts [outDir]
  * KEEP=1 leaves the server and the folder for a look afterwards.
  */
+import { closeFilter, openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -149,7 +150,7 @@ const linearItem = () => page.getByRole("tab", { name: "Linear · Linear" });
 const space = () => page.locator("section.pv-pspace");
 const tree = () => page.getByRole("tree", { name: "Linear" });
 const treeRow = (text: string) => tree().locator(".pv-pview__row", { hasText: text });
-const chip = (label: string) => page.getByRole("group", { name: "Linear filters" }).locator(".pv-pview__chip", { hasText: `${label}:` });
+const chip = (label: string) => page.getByRole("group", { name: "Linear filters" }).locator(`.pv-pview__chip[aria-label^="${label}: "]`);
 const tab = (kicker: string) => space().locator(".pv-pspace__tab", { hasText: kicker });
 const title = () => space().locator(".pv-pdoc__title");
 
@@ -204,12 +205,14 @@ check(log.length >= 1 && log.every((e) => e.key === "test" && e.headers.includes
 check(!requests.some((r) => r.includes("linear.app")), "F2 the page itself never contacts linear.app");
 check(await tree().locator(".pv-pview__row", { hasText: "In Progress · 2" }).isVisible(), "design §1 group row In Progress · 2");
 const chipNames = () => page.getByRole("group", { name: "Linear filters" }).locator(".pv-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
+await openFilter(page, page.locator(".pv-pview"));
 const chipsText = await chipNames();
-check(chipsText === "Assignee: Me|Author: Anyone|Status: Open", "F7.8 the filter strip: Assignee: Me, Author: Anyone, Status: Open");
+check(chipsText === "Assignee: Me|Author: Anyone|Status: Open", "F7.8 the Filter menu: Assignee: Me, Author: Anyone, Status: Open");
 await shot("list");
 
 // filters (design §14)
 let n0 = (await linearLog()).length;
+await openFilter(page, page.locator(".pv-pview"));
 await chip("Status").click();
 await page.getByRole("option", { name: "Done" }).click();
 check(await until(() => treeRow("ENG-090").isVisible()), "F7.8 Status → Done shows the completed issue");
@@ -217,7 +220,8 @@ log = await linearLog();
 const doneReq = log.slice(n0);
 check(doneReq.length === 1 && doneReq[0]!.variables?.filter?.state?.type?.eq === "completed" && doneReq[0]!.variables?.people === false, "F7.8 exactly one more request, state.type.eq = completed, no users");
 await open();
-check(await until(() => chip("Status").isVisible()), "F7.8 after a reload the filter strip is back");
+check(await until(() => page.getByRole("button", { name: "Filter: Done" }).isVisible()), "F7.8 after a reload the Filter button says Done");
+await openFilter(page, page.locator(".pv-pview"));
 check((await chip("Status").innerText()).includes("Done"), "F7.8 the chip still says Status: Done");
 n0 = (await linearLog()).length;
 // (the reload restored the workspace; let the start settle)
@@ -225,24 +229,30 @@ await page.waitForTimeout(800);
 const afterReload = (await linearLog()).filter((e) => e.query === "issues");
 check(afterReload.at(-1)?.variables?.filter?.state?.type?.eq === "completed", "F7.8 the first request after the reload already carries the saved filter");
 n0 = (await linearLog()).length;
+await openFilter(page, page.locator(".pv-pview"));
 await chip("Assignee").click();
 await page.getByRole("option", { name: "Eve Novak" }).click();
 check(await until(() => page.getByText("No issues match these filters").isVisible()), "F7.9 a person with no issues: No issues match these filters");
 n0 = (await linearLog()).length;
 await page.getByRole("button", { name: "Reset filters" }).click();
 check(await until(() => treeRow("ENG-115").isVisible()), "F7.9 Reset filters: the open issues show again");
+await openFilter(page, page.locator(".pv-pview"));
 const chipsAfter = await chipNames();
 check(chipsAfter === "Assignee: Me|Author: Anyone|Status: Open" && (await linearLog()).length - n0 === 1, "F7.9 the chips are back at their defaults, one request");
 // keyboard: Tab to the Assignee chip, Enter, type, Enter
+await openFilter(page, page.locator(".pv-pview"));
 await chip("Assignee").focus();
 await page.keyboard.press("Enter");
 // (five options: no type-to-filter row; typing jumps to the first match, the listbox's type-ahead)
 await until(() => page.evaluate(() => !!document.activeElement?.closest(".pv-pfilter__list, .pv-pfilter__input")));
 await page.keyboard.type("uns");
 await page.keyboard.press("Enter");
+await openFilter(page, page.locator(".pv-pview"));
 check(await until(async () => (await chip("Assignee").getAttribute("aria-label"))?.startsWith("Assignee: Unassigned")), "F7.10 keyboard: Assignee → Unassigned");
 check(await until(() => page.evaluate(() => document.activeElement?.classList.contains("pv-pview__chip"))), "F7.10 focus is back on the chip");
+await openFilter(page, page.locator(".pv-pview"));
 await page.getByRole("group", { name: "Linear filters" }).waitFor();
+await openFilter(page, page.locator(".pv-pview"));
 await chip("Assignee").click();
 await page.getByRole("option", { name: "Me", exact: true }).click();
 await until(() => treeRow("ENG-101").isVisible());
@@ -250,6 +260,7 @@ await page.waitForTimeout(1000);
 
 // ── A ticket (design §15–§16) ────────────────────────────────────────────────────────────────────
 n0 = (await linearLog()).length;
+await closeFilter(page);
 await treeRow("ENG-101 Fix login redirect").click();
 check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "F7.11 ENG-101's ticket opens in the workspace");
 const doc = await space().innerText();
@@ -519,7 +530,7 @@ async function jiraSection() {
   const jtree = () => page.getByRole("tree", { name: "Jira" });
   // design B rows: key + status on one line and the title under it, so match the row's accessible name
   const jrow = (text: string) => jtree().locator(`.pv-pview__row[aria-label*=${JSON.stringify(text)}]`);
-  const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(".pv-pview__chip", { hasText: `${label}:` });
+  const jchip = (label: string) => page.getByRole("group", { name: "Jira filters" }).locator(`.pv-pview__chip[aria-label^="${label}: "]`);
   const saveJira = (value: string, host = "acme.atlassian.net", username = "bart@acme.test") =>
     page.evaluate(async ([integrity, v, h, u]) => (await fetch("/api/plugins/secrets/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "jira", integrity, name: "api-token", value: v, host: h, username: u }) })).status, [jira.integrity, value, host, username] as const);
   const refreshJira = async () => {
@@ -593,59 +604,72 @@ async function jiraSection() {
     check(statusColor === iconColor && (await jrow("ACME-101 Fix login redirect").locator(".pv-pview__title2").innerText()) === "Fix login redirect", `design B two lines; the status takes the icon's colour (${statusColor} / ${iconColor})`);
   }
   check((await jrow("ACME-101 Fix login redirect").innerText()).includes("In Review"), "J8 the row's description is the status name (In Review)");
+  await openFilter(page, page.locator(".pv-pview"));
   const jchips = await page.getByRole("group", { name: "Jira filters" }).locator(".pv-pview__chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("|"));
-  check(jchips === "Project: Any project|Assignee: Me|Author: Anyone|Status: Open", `AC 25 the filter strip: ${jchips}`);
+  check(jchips === "Project: Any project|Assignee: Me|Author: Anyone|Status: Open", `AC 25 the Filter menu: ${jchips}`);
   let n0 = (await jiraLog()).length;
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Status").click();
   // each project's statuses, under the project's name (owner feedback): GET /rest/api/3/project/{id}/statuses came with the start
   const started = (await jiraLog()).map((e) => e.path);
   check(["/rest/api/3/project/10000/statuses", "/rest/api/3/project/10100/statuses"].every((x) => started.includes(x)) && (await jiraLog()).some((e) => e.jql === "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC") && !started.includes("/rest/api/3/project/10200/statuses"), "statuses: your projects (issues assigned to you now or before) and each one's statuses on start");
   const stOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
-  // a long name never wraps onto the next option (Bart's screenshot): every option is one 24px line
+  // a long name never wraps onto the next option (Bart's screenshot): every option is one row
   const heights = await page.getByRole("listbox", { name: "Status" }).getByRole("option").evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetHeight));
   const nowrap = await page.locator(".pv-pfilter__label").first().evaluate((e) => getComputedStyle(e).whiteSpace + "/" + getComputedStyle(e).textOverflow);
-  check(heights.every((h) => h === 24) && nowrap === "nowrap/ellipsis", `filters: one line per option, long names end in … (${nowrap})`);
+  check(heights.every((h) => h === 30) && nowrap === "nowrap/ellipsis", `filters: one line per option, long names end in … (${nowrap})`);
   check(["Open", "All To Do", "All In Progress", "All Done", "Any status", "Code Review", "QA", "In Review", "Selected for Development"].every((t) => stOpts.includes(t)) && stOpts.filter((t) => t === "In Progress").length === 2, `statuses: the fixed choices and each project's statuses, In Progress once per project (${stOpts.join(", ")})`);
   check((await page.locator(".pv-pfilter__group", { hasText: "Acme Web" }).isVisible()) && (await page.locator(".pv-pfilter__group", { hasText: "Mobile" }).isVisible()), "statuses: grouped under Acme Web and Mobile");
   await page.getByRole("option", { name: "Code Review", exact: true }).click();
   check(await until(async () => (await jrow("ACME-107 Cache the session list").isVisible()) && !(await jrow("ACME-101").isVisible())), "statuses: Status → Code Review lists ACME-107 only");
   log = (await jiraLog()).slice(n0);
   check(log.length === 1 && log[0]!.jql === "project = 10000 AND assignee = currentUser() AND status = 10004 ORDER BY updated DESC", `statuses: a project's status filters by project and status id (${log.map((e) => e.jql).join(" / ")})`);
+  await openFilter(page, page.locator(".pv-pview"));
   check((await jchip("Status").getAttribute("aria-label")) === "Status: Code Review, changed", "statuses: the chip reads Status: Code Review");
+  await openFilter(page, page.locator(".pv-pview"));
   check((await jchip("Project").getAttribute("aria-label")) === "Project: Acme Web, changed", "projects: picking a project's status picks the project (Project: Acme Web)");
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Status").click();
   const ownOpts = await page.getByRole("listbox", { name: "Status" }).getByRole("option").allInnerTexts();
   check(ownOpts.filter((t) => t === "In Progress").length === 1 && (await page.locator(".pv-pfilter__group", { hasText: "In Progress" }).isVisible()) && !(await page.locator(".pv-pfilter__group", { hasText: "Mobile" }).count()), "projects: with a project, its statuses under their category");
   await page.keyboard.press("Escape");
   n0 = (await jiraLog()).length;
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Project").click();
   {
     const projOpts = await page.getByRole("listbox", { name: "Project" }).getByRole("option").allInnerTexts();
     check(projOpts.join("|") === "Any project|Acme Web|Mobile", `projects: only yours, not the long-named project you never worked in (${projOpts.join(", ")})`);
   }
   await page.getByRole("option", { name: "Any project", exact: true }).click();
+  await openFilter(page, page.locator(".pv-pview"));
   check(await until(async () => (await jrow("ACME-101 Fix login redirect").isVisible()) && (await jchip("Status").getAttribute("aria-label")) === "Status: Open"), "projects: Any project drops the project's status (Status: Open)");
   log = (await jiraLog()).slice(n0);
   check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC", "projects: Any project, one search");
   n0 = (await jiraLog()).length;
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Status").click();
   await page.getByRole("option", { name: "All Done", exact: true }).click();
   check(await until(() => jrow("ACME-120 Old login page").isVisible()), "AC 25 Status → All Done shows ACME-120");
   log = (await jiraLog()).slice(n0);
   check(log.length === 1 && log[0]!.jql === "assignee = currentUser() AND statusCategory = 3 ORDER BY updated DESC", "AC 25 a filter pick: one search, statusCategory = 3 (Done's id)");
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Assignee").click();
   const people = await page.getByRole("option").allInnerTexts();
   check(people.includes("Dana Kim") && people.includes("Eve Novak") && !people.some((t) => /Bart|Automation|Former/.test(t)), "AC 26 People: Dana and Eve only");
   await page.getByRole("option", { name: "Anyone", exact: true }).click();
   await until(() => jrow("ACME-120").isVisible());
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Status").click();
   await page.getByRole("option", { name: "Any status", exact: true }).click();
   check(await until(() => jrow("Issues updated in the last year").isVisible()), "AC 25 / J9 Anyone + Anyone + Any status: the last-year row");
   check((await jiraLog()).at(-1)?.jql === "updated >= -365d ORDER BY updated DESC", "AC 25 … and the bounded JQL");
+  await openFilter(page, page.locator(".pv-pview"));
   await page.getByRole("group", { name: "Jira filters" }).waitFor();
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Assignee").click();
   await page.getByRole("option", { name: "Me", exact: true }).click();
   await until(() => jrow("ACME-120").isVisible());
+  await openFilter(page, page.locator(".pv-pview"));
   await jchip("Status").click();
   await page.getByRole("option", { name: "Open", exact: true }).click();
   await until(async () => !(await jrow("ACME-120").isVisible()) && (await jrow("ACME-101").isVisible()));

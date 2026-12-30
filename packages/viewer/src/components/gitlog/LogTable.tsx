@@ -8,7 +8,7 @@ import { clearFilter, clearFilters, goToCommit, loadMore, loadToEnd, markUserInp
 import { fullDate, hasFilters, inLogOrder, LOADED_MAX, PREFETCH_ROWS, shortDate, shortSha } from "../../lib/gitLogModel.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
-import { rowHeight, scrollToRow, useWindow } from "../../lib/useWindow.ts";
+import { rowHeight, scrollToRow, useRowHeight, useWindow } from "../../lib/useWindow.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { copyText } from "../menus/menuParts.ts";
 import { CAP_TEXT, capRowMenu, childOf, columnHeaderMenu, commitMenu, emptyLogMenu, headerMenu, newCommitsMenu, panelHooks, uncommittedMenu } from "./gitLogMenus.tsx";
@@ -50,8 +50,7 @@ export function LogTable() {
   const [cols, setCols] = useState<{ author: number; date: number; graph?: number }>(() => ({ ...DEFAULT_COLS, ...readSetting<Partial<typeof DEFAULT_COLS> & { graph?: number }>(COLS_KEY, {}) }));
   const [hl, setHl] = useState<number>();
   const ref = useRef<HTMLDivElement>(null);
-  // the text size is read with the rows (24 px × scale, design D6)
-  const rowH = rowHeight(24);
+  const rowH = useRowHeight();
 
   const lines = useMemo<Line[]>(() => {
     const out: Line[] = [];

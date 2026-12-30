@@ -11,6 +11,8 @@ export interface PopoverProps {
   /** …or a point in client coordinates (e.g. where the canvas was right-clicked). */
   at?: { x: number; y: number } | null;
   placement?: "top" | "bottom" | "bottom-start" | "bottom-end" | "top-start" | "top-end" | "right-start";
+  /** Space between it and the trigger, in px. */
+  gutter?: number;
   /** Accessible name of the panel. */
   label: string;
   initialFocusEl?: RefObject<HTMLElement | null>;
@@ -22,7 +24,7 @@ export interface PopoverProps {
 }
 
 /** A floating panel (picker, quick add): focus trapped inside, closes on outside click / Esc. */
-export function Popover({ open, onOpenChange, onClosed, trigger, at, placement = "bottom", label, initialFocusEl, width = "480px", height, children, container }: PopoverProps) {
+export function Popover({ open, onOpenChange, onClosed, trigger, at, placement = "bottom", gutter = 12, label, initialFocusEl, width = "480px", height, children, container }: PopoverProps) {
   return (
     <ChakraPopover.Root
       open={open}
@@ -30,7 +32,7 @@ export function Popover({ open, onOpenChange, onClosed, trigger, at, placement =
       onExitComplete={onClosed && (() => requestAnimationFrame(() => requestAnimationFrame(onClosed)))}
       positioning={{
         placement,
-        gutter: 12,
+        gutter,
         ...(at ? { getAnchorRect: () => ({ x: at.x, y: at.y, width: 0, height: 0 }) } : {}),
       }}
       initialFocusEl={initialFocusEl ? () => initialFocusEl.current : undefined}

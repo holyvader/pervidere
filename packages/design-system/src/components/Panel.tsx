@@ -157,12 +157,17 @@ export function Panel({ children, resize, collapse, ...rest }: BoxProps & { resi
 }
 
 /** A panel's top bar (34px at 1× text): its uppercase label (FILES, DETAILS) and actions on the right. */
-export function PanelBar({ label, children, sticky }: { label: ReactNode; children?: ReactNode; sticky?: boolean }) {
+/**
+ * `tabs`: a panel that holds several lists has the switch between them (SegmentedControl, `look="line"`)
+ * where its title would be; `label` then only names the bar.
+ */
+export function PanelBar({ label, tabs, children, sticky }: { label: ReactNode; tabs?: ReactNode; children?: ReactNode; sticky?: boolean }) {
   return (
     <Flex
       align="center"
       gap="1"
-      minH={textPx(34)}
+      boxSizing="border-box"
+      minH="var(--pv-bar-h)"
       pl="3.5"
       pr="1.5"
       flexShrink={0}
@@ -171,9 +176,15 @@ export function PanelBar({ label, children, sticky }: { label: ReactNode; childr
       bg="panel.bg"
       {...(sticky ? { position: "sticky", top: "0", zIndex: "2" } : {})}
     >
-      <Text textStyle="panelLabel" color="fg.subtle" flex="1" truncate>
-        {label}
-      </Text>
+      {tabs ? (
+        <Flex align="stretch" alignSelf="stretch" flex="1" minW="0" ml="-9px" overflow="hidden">
+          {tabs}
+        </Flex>
+      ) : (
+        <Text textStyle="panelLabel" color="fg.subtle" flex={typeof label === "string" ? "1 0 auto" : "1"} truncate>
+          {label}
+        </Text>
+      )}
       {children}
     </Flex>
   );

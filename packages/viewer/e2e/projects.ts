@@ -9,6 +9,7 @@
  * (no git), both scanned, and a dev server on PORT (default 5251) with PERVIDERE_WORKTREES_DIR in the temp folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/projects.ts [outDir]
  */
+import { openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -180,9 +181,9 @@ try {
   await until(async () => (await row(hotfix).count()) === 0, 3000);
   check((await row(ticket).count()) === 1 && (await row(hotfix).count()) === 0 && (await row(notes).count()) === 0, "filter “acme” keeps only the ticket's row");
   await panel.getByLabel("Filter projects").fill("");
-  await panel.getByRole("radio", { name: /From tickets/ }).click();
+  await (await openFilter(page, panel)).getByRole("radio", { name: /From tickets/ }).click();
   check((await row(ticket).count()) === 1 && (await row(web).count()) === 0, "chip From tickets: only ticket worktrees");
-  await panel.getByRole("radio", { name: /^All/ }).click();
+  await panel.getByRole("button", { name: "Stop showing only From tickets" }).click();
   await until(async () => (await row(web).count()) === 1, 3000);
 
   // ── menus ────────────────────────────────────────────────────────────────────────────────────
@@ -270,9 +271,9 @@ try {
   await shot("running");
   const nw = await menuText(now);
   check(nw.includes("Show the output of serve-it") && nw.includes("Open serve-it :4599 in the browser") && nw.includes("Stop serve-it") && nw.includes("Ask Claude about this project"), `its menu (${nw})`);
-  await panel.getByRole("radio", { name: /^Running/ }).click();
+  await (await openFilter(page, panel)).getByRole("radio", { name: /^Running/ }).click();
   check((await row(notes).count()) === 1 && (await row(web).count()) === 0, "the Running filter keeps only its row");
-  await panel.getByRole("radio", { name: "All" }).click();
+  await panel.getByRole("button", { name: "Stop showing only Running" }).click();
   await now.getByRole("button", { name: /Show the output/ }).click();
   check(await until(async () => (await root()) === notes && (await page.getByText(/^listening on http/).last().isVisible()), 20000), `a click opens the project on its output (${await root()})`);
   await shot("running-output");

@@ -5,6 +5,7 @@
  *
  *   PW_CHROMIUM_PATH=/opt/pw-browsers/chromium bun packages/viewer/e2e/scope.ts [screenshot dir]
  */
+import { openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -213,10 +214,10 @@ try {
   const all = await names();
   check(JSON.stringify(all) === JSON.stringify([...all].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))), "IDE-57 …A to Z by name");
   await shot("6-many-skills");
-  const from = place.side.getByRole("group", { name: "Where it comes from" });
-  await from.getByRole("button", { name: /^User/ }).click();
+  const from = async (name: RegExp) => (await openFilter(page, place.side)).getByRole("radiogroup", { name: "Where it comes from" }).getByRole("radio", { name }).click();
+  await from(/^User/);
   check((await names()).length === 20 && (await place.side.getByRole("listitem").allInnerTexts()).every((t) => /User/.test(t)), "IDE-57 the User filter leaves the user's, each with its badge");
-  await from.getByRole("button", { name: /^All/ }).click();
+  await from(/^All/);
   await place.menu("Translations 9", "Pin to the top");
   check((await place.side.getByRole("list", { name: "Pinned skills" }).innerText()).includes("Translations 9") && (await names())[0] === "Translations 9", "IDE-57 a pinned one comes first");
   const find = place.side.getByRole("textbox", { name: "Find a flow, agent or skill" });

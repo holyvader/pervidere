@@ -2,19 +2,17 @@
 .pv-picon { display: inline-flex; align-items: center; flex-shrink: 0; }
 
 .pv-pview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.pv-pview__search { display: flex; align-items: center; gap: 6px; height: calc(28px * var(--pv-text-scale, 1)); padding: 0 6px 0 10px; border-bottom: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-subtle); flex-shrink: 0; }
-.pv-pview__search:focus-within { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-ring); }
-.pv-pview__search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--chakra-colors-fg); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
-.pv-pview__hint { padding: 5px 10px; border-bottom: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
-.pv-pview__filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; }
-.pv-pview__chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; max-width: 100%; padding: 0 6px; border: 1px solid var(--chakra-colors-border); border-radius: 4px; background: transparent; color: var(--chakra-colors-fg); font-size: calc(11.5px * var(--pv-text-scale, 1)); cursor: pointer; white-space: nowrap; }
+.pv-pview__every { flex: none; color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-pview__filters { display: flex; flex-direction: column; gap: 1px; }
+.pv-pview__chip { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--pv-row-h); padding: 0 9px; border-radius: 4px; color: var(--chakra-colors-fg); cursor: pointer; white-space: nowrap; }
 .pv-pview__chip:hover { background: var(--chakra-colors-bg-muted); }
 .pv-pview__chip:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.pv-pview__chip[data-changed] { background: var(--chakra-colors-selection-row-bg); border-color: var(--chakra-colors-selection-ring); }
-.pv-pview__chip-label { color: var(--chakra-colors-fg-subtle); }
+.pv-pview__chip[data-changed] { background: var(--chakra-colors-selection-row-bg); }
+.pv-pview__chip-label { flex: none; color: var(--chakra-colors-fg-muted); }
+.pv-pview__chip-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .pv-pview__body { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .pv-pview__tree { outline: none; padding: 2px 0; }
-.pv-pview__row { display: flex; align-items: center; gap: 6px; height: calc(22px * var(--pv-text-scale, 1)); padding-right: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); cursor: pointer; user-select: none; white-space: nowrap; }
+.pv-pview__row { display: flex; align-items: center; gap: 6px; height: var(--pv-row-h); padding-right: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); cursor: pointer; user-select: none; white-space: nowrap; }
 .pv-pview__row:hover { background: var(--chakra-colors-bg-muted); }
 .pv-pview__row[data-focused] { background: var(--chakra-colors-selection-row-bg); }
 .pv-pview__tree:focus-visible .pv-pview__row[data-focused] { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
@@ -32,7 +30,7 @@
 .pv-pfilter__input input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--chakra-colors-fg); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-pfilter__list { max-height: 280px; overflow: auto; padding: 4px 0; outline: none; }
 .pv-pfilter__group { padding: 6px 10px 2px; }
-.pv-pfilter__opt { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; color: var(--chakra-colors-fg); }
+.pv-pfilter__opt { display: flex; align-items: center; gap: 6px; height: var(--pv-row-h); padding: 0 10px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; color: var(--chakra-colors-fg); }
 .pv-pfilter__opt[data-active] { background: var(--chakra-colors-bg-muted); }
 /* one line per option: a long project or status name ends in … (its full name is the tooltip) */
 .pv-pfilter__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -41,7 +39,7 @@
 
 /* the workspace: a layer over the kept main column */
 .pv-pspace { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); z-index: 1; }
-.pv-pspace .pv-pspace__strip { display: flex; align-items: stretch; height: 34px; flex: 0 0 34px; border-bottom: 1px solid var(--chakra-colors-border); overflow-x: auto; overflow-y: hidden; }
+.pv-pspace .pv-pspace__strip { display: flex; align-items: stretch; height: var(--pv-bar-h); flex: 0 0 auto; box-sizing: border-box; border-bottom: 1px solid var(--chakra-colors-border); overflow-x: auto; overflow-y: hidden; }
 .pv-pspace__tab .pv-rtree__tab-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .pv-pspace__kicker { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
 .pv-pspace__tabtitle { color: var(--chakra-colors-fg-muted); }
@@ -49,7 +47,7 @@
 
 /* a ticket */
 .pv-pdoc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pv-pdoc__toolbar { display: flex; align-items: center; gap: 6px; height: 40px; min-height: 40px; padding: 0 8px 0 12px; box-sizing: border-box; line-height: 1; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.pv-pdoc__toolbar { display: flex; align-items: center; gap: 6px; height: var(--pv-bar-h); min-height: var(--pv-bar-h); padding: 0 8px 0 12px; box-sizing: border-box; line-height: 1; border-bottom: 1px solid var(--chakra-colors-border); flex-shrink: 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 .pv-pdoc__crumbs { display: flex; align-items: center; align-self: stretch; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-pdoc__scroll { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .pv-pdoc__stuckwrap { position: sticky; top: 0; height: 0; z-index: 2; }

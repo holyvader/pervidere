@@ -239,6 +239,7 @@ function Header({ away, tab }: { away: boolean; tab: GitTab }) {
       {/* Log · Merge requests (GT3), the count of open requests on the second */}
       <span className="pv-gitlog__tabs" data-menu="">
         <SegmentedControl
+          look="line"
           label="Git view"
           value={tab}
           onValueChange={(v) => setGitTab(v as GitTab)}

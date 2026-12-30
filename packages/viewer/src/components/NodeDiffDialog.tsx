@@ -103,7 +103,7 @@ export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: 
               <ActionIconButton label="Hide the project tree" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => setTreeOpen(false)} />
             </Flex>
             <Flex direction="column" flex="1" minH="0" className="pv-filetree">
-              <ElementTree mode="browse" onActivate={open} drawn={drawn} selectedId={node.id} inputRef={filterRef} placeholder="Filter files…" keep={keep} />
+              <ElementTree mode="browse" onActivate={open} drawn={drawn} selectedId={node.id} inputRef={filterRef} placeholder="Find a file or element" keep={keep} />
             </Flex>
             <Flex align="center" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" title="Assets (images, styles…), missing files and libraries: their code can't be shown here">
               <Checkbox checked={hideNoCode} onCheckedChange={setHideNoCode}>

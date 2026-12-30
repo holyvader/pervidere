@@ -5,6 +5,7 @@
  * Sets up its own fixture copy and dev server on PORT (default 5402), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/assistants.ts [screenshots dir]
  */
+import { closeFilter, openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -219,7 +220,8 @@ try {
   const place = placeOf(page);
   const { side: library, main } = place;
   await place.open("Agents");
-  check(await library.getByRole("combobox", { name: "Whose agents and skills" }).inputValue().then((v) => v === "codex"), "B1 the library says whose it is");
+  check(await (await openFilter(page, library)).getByRole("radiogroup", { name: "Whose agents and skills" }).getByRole("radio", { name: "Codex" }).isChecked(), "B1 the library says whose it is");
+  await closeFilter(page);
   await place.make("agent");
   await main.getByLabel("Name").fill("planner");
   await main.getByRole("textbox", { name: "Description" }).fill("Plans the work");

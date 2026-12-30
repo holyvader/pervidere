@@ -2,6 +2,7 @@ export * from "./primitives.ts";
 export { DesignSystemProvider } from "./provider.tsx";
 export { DesignSystemWindow } from "./ownWindow.tsx";
 export { mirrorLook, useOwnWindow } from "./mirrorLook.ts";
+export { applyStoredDensity, DENSITIES, type Density, densityRow, getDensity, onDensity, setDensity, useDensity } from "./density.ts";
 export { applyStoredTextSize, getTextSize, setTextSize, TEXT_SIZES, textPx, useTextSize, type TextSize } from "./textSize.ts";
 export { applyStoredColorMode, getColorMode, setColorMode, useColorMode, type ColorMode } from "./colorMode.ts";
 export {
@@ -109,6 +110,7 @@ export { EmptyState, type EmptyStateProps } from "./components/EmptyState.tsx";
 export { Modal, type ModalProps } from "./components/Modal.tsx";
 export { PANEL_STRIP, Panel, PanelBar, PanelHeader, PanelSection, type PanelCollapse, type PanelResize, type PanelSectionProps } from "./components/Panel.tsx";
 export { PropertyList, type PropertyItem } from "./components/PropertyList.tsx";
+export { type ActiveFilter, FilterButton, type FilterButtonProps, type FilterChoice, FilterChoices, FilterField, type FilterFieldProps, FilterRow, filterWord } from "./components/FilterRow.tsx";
 export { SearchInput, type SearchInputProps } from "./components/SearchInput.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/Select.tsx";
 export { SearchSelect, type SearchSelectProps } from "./components/SearchSelect.tsx";

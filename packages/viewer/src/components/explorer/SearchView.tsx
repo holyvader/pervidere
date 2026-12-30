@@ -1,11 +1,16 @@
+import { Spinner } from "@pervidere/design-system";
 import { useEffect } from "react";
 import { openSearch, useCodeEditor } from "../../lib/codeEditor.ts";
-import { ActionIconButton } from "@pervidere/design-system";
-import { IconPanelBottom } from "@pervidere/design-system/icons";
-import { setSearchPlace, usePanel } from "../../lib/panel.ts";
-import { showSideView } from "../../lib/sideViews.ts";
-import { useExplorer } from "../../store.ts";
+import { usePanel } from "../../lib/panel.ts";
 import { ResultsPanel } from "../views/CodeView.tsx";
+import { resultsCount } from "../views/resultsCount.ts";
+
+/** The search shown: the one that ran last. */
+function useShownSearch() {
+  const results = useCodeEditor((s) => s.results);
+  const last = usePanel((s) => s.last.search);
+  return results?.kind === "search" ? results : last;
+}
 
 /**
  * The Search side view (VS Code's, ⇧⌘F from any view): find in files with its options and results
@@ -13,18 +18,23 @@ import { ResultsPanel } from "../views/CodeView.tsx";
  * while this view is open, a search shows here rather than opening the panel (lib/panel.ts).
  */
 export function SearchView() {
-  const results = useCodeEditor((s) => s.results);
-  const last = usePanel((s) => s.last.search);
-  const shown = results?.kind === "search" ? results : last;
+  const shown = useShownSearch();
   // nothing searched yet: an empty search, for its field
   useEffect(() => {
     if (!shown) openSearch();
   }, [shown]);
-  return <div className="pv-sidesearch">{shown && (
-        <ResultsPanel
-          results={shown}
-          narrow
-          tools={<ActionIconButton label="Show the search in the bottom panel" icon={<IconPanelBottom />} size="2xs" onClick={() => (setSearchPlace("bottom"), useExplorer.getState().setTreeView("project"), showSideView("search"))} />}
-        />
-      )}</div>;
+  return <div className="pv-sidesearch">{shown && <ResultsPanel results={shown} narrow />}</div>;
+}
+
+/** What it found, beside the view's title. */
+export function SearchCount() {
+  const shown = useShownSearch();
+  const busy = useCodeEditor((s) => s.busy);
+  const count = shown && resultsCount(shown);
+  return (
+    <>
+      {count && <span className="pv-codev__results-count">{count}</span>}
+      {busy && <Spinner size="xs" />}
+    </>
+  );
 }

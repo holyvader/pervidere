@@ -2,6 +2,8 @@ import {
   Box,
   BUILT_IN_THEMES,
   Button,
+  DENSITIES,
+  type Density,
   DIAGRAM_PALETTES,
   type DiagramPaletteId,
   Flex,
@@ -11,6 +13,7 @@ import {
   SearchInput,
   SegmentedControl,
   Select,
+  setDensity,
   setDiagramPalette,
   setModeTheme,
   setThemeSync,
@@ -22,6 +25,7 @@ import {
   type TextSize,
   useAppThemes,
   useDiagramPalette,
+  useDensity,
   useTextSize,
 } from "@pervidere/design-system";
 import { EFFORT_NAME, effortsOf } from "../../lib/effort.ts";
@@ -238,6 +242,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const defaultOptions = useDefaultOptions();
   const languageOptions = useLanguageOptions(editorThemes);
   const textSize = useTextSize();
+  const density = useDensity();
   const palette = useDiagramPalette();
   const code = useEditorPrefs();
   const [formatSaves, setFormatSaves] = usePersistentState(FORMAT_ON_SAVE_KEY, true);
@@ -454,6 +459,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       hint: "Panels and toolbar",
       keywords: "font zoom bigger smaller",
       control: <Select value={textSize} onValueChange={(v) => setTextSize(v as TextSize)} options={TEXT_SIZES} width="130px" size="xs" label="Text size" />,
+    },
+    {
+      id: "density",
+      section: "Appearance",
+      label: "Density",
+      hint: "The height of bars, rows and code lines; the text keeps its size",
+      keywords: "comfortable compact dense spacing air rows height",
+      control: <Select value={density} onValueChange={(v) => setDensity(v as Density)} options={DENSITIES.map(({ value, label }) => ({ value, label }))} width="130px" size="xs" label="Density" />,
     },
     {
       id: "palette",

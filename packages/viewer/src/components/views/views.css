@@ -173,10 +173,10 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
 .pv-rtree__empty { margin: 12px 16px; }
 /* the tab bar over the tree (always shown): All and each start opened in a tab; on the right the tools */
 /* The tab strip, every view's (VS Code's): the file's view switch first (an editor group) or the
-   panel's name (a right panel), then the tabs (files), its tools on the right; 34px, flat tabs, the current one on the
-   editor's background with an accent line on top. Under it every view has one 26px row
+   panel's name (a right panel), then the tabs (files), its tools on the right; as high as every bar, flat tabs, the current one on the
+   editor's background with an accent line on top. Under it every view has one more
    (`.pv-crumbs`): a breadcrumb, an address, a title. */
-.pv-rtree__tabs { display: flex; align-items: stretch; gap: 0; height: calc(34px * var(--pv-text-scale, 1)); padding: 0; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-shell-bg); flex-shrink: 0; }
+.pv-rtree__tabs { display: flex; align-items: stretch; gap: 0; height: var(--pv-bar-h); box-sizing: border-box; padding: 0; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-shell-bg); flex-shrink: 0; }
 .pv-rtree__tablist { display: flex; align-items: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-rtree__tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-right: 1px solid var(--chakra-colors-border); margin-bottom: -1px; font: 500 calc(12px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-subtle); cursor: pointer; white-space: nowrap; }
 .pv-rtree__tab:not([aria-selected="true"]) { transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
@@ -184,7 +184,7 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
 .pv-rtree__tab:hover { color: var(--fg); background: var(--chakra-colors-bg-subtle); }
 .pv-rtree__tab[aria-selected="true"]:hover { background: var(--chakra-colors-panel-bg); }
 /* the row under the strip: a breadcrumb (segments, › between), an address bar, a title */
-.pv-crumbs { display: flex; align-items: center; gap: 4px; min-height: calc(26px * var(--pv-text-scale, 1)); padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-subtle); white-space: nowrap; overflow: hidden; flex-shrink: 0; }
+.pv-crumbs { display: flex; align-items: center; gap: 4px; min-height: var(--pv-bar-h); box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-subtle); white-space: nowrap; overflow: hidden; flex-shrink: 0; }
 /* (a block, not a flex box: a name with no room ends in "…", and it lines up in a row of text too) */
 .pv-crumbs__seg { all: unset; display: inline-block; vertical-align: middle; padding: 1px 3px; border-radius: 4px; cursor: default; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-crumbs__seg > svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }

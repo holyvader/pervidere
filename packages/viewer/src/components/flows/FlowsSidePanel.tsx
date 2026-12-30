@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, Flex, PanelBar, SearchInput, SegmentedControl, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, PanelBar, SegmentedControl, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
 import { IconPanelClose, IconPlay, IconPlus } from "@pervidere/design-system/icons";
 import { type AgentEngine, ENGINE_NAME, type LibraryScope, type LoopGraph } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -96,42 +96,57 @@ export function FlowsSidePanel() {
   return (
     <>
       <div style={{ display: "contents" }} data-menu="" onContextMenu={menuOn(area)}>
-        <PanelBar label={aiOn ? "Agents & flows" : "Flows"}>
+        <PanelBar
+          label={aiOn ? "Agents & flows" : "Flows"}
+          tabs={
+            aiOn && (
+              <SegmentedControl
+                // none is picked while every kind is looked through (it keeps the last one unless it starts so)
+                key={String(looking)}
+                look="line"
+                label="Show"
+                value={looking ? "" : tab}
+                options={kinds.map((k) => ({ value: k, label: `${KIND_NAME[k]} ${l.counts[k]}` }))}
+                onValueChange={(v) => (usePlace.setState({ tab: v as Kind, query: "" }), again())}
+              />
+            )
+          }
+        >
           <ActionIconButton label={`New ${tab}`} icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => make(tab)} />
           <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
         </PanelBar>
       </div>
       <div className="pv-fl-side" role="region" aria-label={aiOn ? "Agents and flows" : "Flows"} onContextMenu={menuOn(area)}>
-        <div className="pv-lib__tools">
-          <SearchInput
-            size="xs"
+        <FilterRow>
+          <FilterField
             value={query}
-            placeholder={aiOn ? "Find a flow, agent or skill" : "Find a flow"}
-            aria-label={aiOn ? "Find a flow, agent or skill" : "Find a flow"}
             onValueChange={(v) => usePlace.setState({ query: v })}
+            placeholder={aiOn ? "Find a flow, agent or skill" : "Find a flow"}
+            label={aiOn ? "Find a flow, agent or skill" : "Find a flow"}
             onKeyDown={(e) => (e.key === "Escape" && query ? (e.stopPropagation(), usePlace.setState({ query: "" })) : e.key === "ArrowDown" && step(e, 1))}
+            active={from === "all" ? [] : [{ label: SOURCE_NAME[from] }]}
+            onClearFilters={() => usePlace.setState({ from: "all" })}
+            menuWidth="270px"
+            menu={(close) => (
+              <>
+                <FilterChoices
+                  label="Where it comes from"
+                  title="Where it comes from"
+                  choices={(["all", ...(aiOn ? SOURCES : SOURCES.filter((s) => s !== "builtin"))] as const).map((s) => ({ value: s, label: s === "all" ? "All" : SOURCE_NAME[s], on: from === s, count: l.from[s] }))}
+                  onPick={(s) => (usePlace.setState({ from: s as typeof from }), close())}
+                />
+                {several && (looking || tab !== "flow") && (
+                  <FilterChoices
+                    label="Whose agents and skills"
+                    title="Whose agents and skills"
+                    choices={all.map((e) => ({ value: e, label: ENGINE_NAME[e], on: engine === e }))}
+                    onPick={(e) => (usePlace.setState({ engine: e as AgentEngine, page: undefined }), close())}
+                  />
+                )}
+              </>
+            )}
           />
-          {aiOn && (
-            <SegmentedControl
-              // none is picked while every kind is looked through (it keeps the last one unless it starts so)
-              key={String(looking)}
-              label="Show"
-              value={looking ? "" : tab}
-              options={kinds.map((k) => ({ value: k, label: `${KIND_NAME[k]} ${l.counts[k]}` }))}
-              onValueChange={(v) => (usePlace.setState({ tab: v as Kind, query: "" }), again())}
-            />
-          )}
-          <div role="group" aria-label="Where it comes from" className="pv-lib__from">
-            {(["all", ...(aiOn ? SOURCES : SOURCES.filter((s) => s !== "builtin"))] as const).map((s) => (
-              <button key={s} type="button" aria-pressed={from === s} onClick={() => usePlace.setState({ from: s })}>
-                {s === "all" ? "All" : SOURCE_NAME[s]} {l.from[s]}
-              </button>
-            ))}
-          </div>
-          {several && (looking || tab !== "flow") && (
-            <Select size="xs" label="Whose agents and skills" value={engine} options={all.map((e) => ({ value: e, label: `${ENGINE_NAME[e]}'s agents and skills` }))} onValueChange={(v) => usePlace.setState({ engine: v as AgentEngine, page: undefined })} />
-          )}
-        </div>
+        </FilterRow>
         <div className="pv-lib__list" ref={list} onKeyDown={(e) => (e.key === "ArrowDown" ? step(e, 1) : e.key === "ArrowUp" && step(e, -1))}>
           {error && (
             <Box p="3">

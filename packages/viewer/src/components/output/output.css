@@ -86,7 +86,7 @@
 .pv-log__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the toolbar over it (Scripts: OutputToolbar) */
-.pv-logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-logbar { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 2px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; }
 .pv-logbar__search { display: flex; align-items: center; gap: 6px; width: 240px; max-width: 40%; height: 24px; padding: 0 8px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-subtle); }
 .pv-logbar__search input { all: unset; flex: 1; min-width: 0; color: var(--chakra-colors-fg); font-size: inherit; }
 .pv-logbar__chip { all: unset; cursor: pointer; padding: 1px 9px; border-radius: 999px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); white-space: nowrap; }

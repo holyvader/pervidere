@@ -6,6 +6,7 @@
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/tests.ts [outDir]
  * It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
+import { closeFilter, openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -170,8 +171,9 @@ try {
   await page.locator(".pv-tests__summary").click({ button: "right" });
   const areaLabels = await menuLabels();
   check(has(areaLabels, "Run all", "Run failed", "Stop", "Refresh", "Collapse all", "Clear results") && areaLabels.at(-1) === "Clear results", "summary / empty area menu, Clear results (destructive) last (S6)");
-  await page.locator(".pv-tests__chip[data-st=failed]").click({ button: "right" });
-  check(has(await menuLabels(), "Only this", "Clear filter"), "filter chip menu");
+  await (await openFilter(page, page.locator(".pv-filterrow"))).locator("[data-st=failed]").click({ button: "right" });
+  check(has(await menuLabels(), "Only this", "Clear filter"), "a status in the Filter menu: its own menu");
+  await closeFilter(page);
   await page.locator(".pv-tests__banner").click({ button: "right" });
   check(has(await menuLabels(), "Copy", "Show setup"), "fake banner menu");
   await frame.click({ button: "right" });
@@ -199,7 +201,7 @@ try {
   await row("pkg:packages/vt").click({ button: "right" });
   check(has(await menuLabels(), "Install"), "not installed row menu: Install");
   // S16: the filter row's gaps have the area menu
-  await page.locator(".pv-tests__filter").click({ button: "right", position: { x: 2, y: 2 } });
+  await page.locator(".pv-filterrow").click({ button: "right", position: { x: 2, y: 2 } });
   check(has(await menuLabels(), "Run all", "Refresh"), "the filter row's gaps: the area menu (N16)");
   // S7: a row of the detail's result table has its own menu, from the keyboard too
   await row("pkg:packages/shop").click();
@@ -221,17 +223,17 @@ try {
   await failedRow.click();
 
   // filter: Failed only
-  await page.locator(".pv-tests__chip[data-st=failed]").click();
+  await (await openFilter(page, page.locator(".pv-filterrow"))).locator("[data-st=failed]").click();
   const shownRows = await page.locator(".pv-tests__row[data-kind=test]").count();
-  check(shownRows === 1, `the Failed chip leaves the failed test only (${shownRows})`);
+  check(shownRows === 1, `the Failed filter leaves the failed test only (${shownRows})`);
   // tester m3: packages that can't run here (not installed, unsupported, e2e) have no results: hidden too
   const cantRun = async () => (await row("pkg:packages/vt").count()) + (await row("pkg:packages/jt").count()) + (await row("pkg:packages/pw#playwright").count()) + (await row("pkg:packages/mixed#playwright").count());
-  check((await cantRun()) === 0, `the Failed chip hides the packages that can't run here (m3: ${await cantRun()} shown)`);
-  await page.locator(".pv-tests__chip[data-st=failed]").click();
-  await page.locator(".pv-tests__filter input").fill("cart");
+  check((await cantRun()) === 0, `the Failed filter hides the packages that can't run here (m3: ${await cantRun()} shown)`);
+  await page.getByRole("button", { name: "Stop showing only Failed" }).click();
+  await page.getByRole("textbox", { name: "Filter tests and files" }).fill("cart");
   await page.waitForTimeout(200);
   check((await cantRun()) === 0 && (await row(`file:${P}/__tests__/Cart.spec.tsx`).isVisible()), `the text filter "cart": the Cart file, no other package rows (m3: ${await cantRun()} shown)`);
-  await page.locator(".pv-tests__filter input").fill("");
+  await page.getByRole("textbox", { name: "Filter tests and files" }).fill("");
   await page.waitForTimeout(200);
   check((await cantRun()) === 4, "no filter: every package row is back");
 
@@ -578,7 +580,7 @@ try {
     await waitT("T.store.getState().watch.on");
     check((await watchBtn.getAttribute("aria-pressed")) === "true", "Watch: the toggle is pressed");
     check((await page.locator(".pv-tests__watchline").innerText()).startsWith("Watching"), "Watch: the state line says Watching");
-    check(await watchBtn.evaluate((e) => { const r = e.getBoundingClientRect(); const p = e.closest(".pv-tests__watchrow")!.getBoundingClientRect(); return r.right <= p.right + 0.5 && r.width > 0; }), "Watch: the chip fits in its row (not cut off)");
+    check(await watchBtn.evaluate((e) => { const r = e.getBoundingClientRect(); const p = e.closest(".pv-tests__toolbar")!.getBoundingClientRect(); return r.right <= p.right + 0.5 && r.width > 0; }), "Watch: the button fits in its bar (not cut off)");
     await shot("06-watch-on");
     await page.waitForTimeout(600); // the stream's per-folder watchers in place
     // 2.2 a save of the source: one run of its linked test, labelled Watch

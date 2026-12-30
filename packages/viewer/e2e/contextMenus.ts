@@ -63,6 +63,8 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
   } catch {
     return fail(`${what}: no menu opened`);
   }
+  // (its entries come a moment after its frame: one that stays empty still fails below)
+  await menu.getByRole("menuitem").first().waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   const text = (await menu.innerText()).replace(/\s+/g, " ");
   const missing = items.filter((i) => (typeof i === "string" ? !text.includes(i) : !i.test(text)));
   if (missing.length) return (await page.keyboard.press("Escape"), fail(`${what}: menu lacks ${missing.join(", ")} (has: ${text.slice(0, 200)})`));

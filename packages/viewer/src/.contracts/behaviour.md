@@ -225,3 +225,9 @@ IDE-150 what you set in the app, the plugins you turned on too, is there again e
   tags: saving, plugins
 IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
   tags: plugins
+
+IDE-170 a panel can hold switches of the app's own settings: each is the setting itself, under the name and in the section Settings has for it, and changes only when you click it; the panel's file names which, never what one is called or set to
+  tags: panels, settings
+
+IDE-171 only settings that change how the app looks or what it tells you can be a switch in a panel; one that lets an assistant or the project do more by itself, as Bypass or tests without asking, stays in Settings, and a panel that names it is listed with why and never drawn
+  tags: panels, settings, security

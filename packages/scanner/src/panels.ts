@@ -199,6 +199,9 @@ export function fakePanel(ask: string, from?: Panel, sources: readonly PanelSour
   // [[tickets]]: a list per plugin source it was told about, narrowed to the status the ask names in quotes
   const status = /status "([^"]{1,60})"/.exec(ask)?.[1];
   const tickets = ask.includes("[[tickets]]") ? sources.filter((s) => s.plugin).map((s) => ({ type: "list", source: s.id, title: s.title, ...(status && s.fields.some((f) => f.id === "status") ? { where: { status } } : {}), empty: "No tickets" })) : [];
+  // [[switches]]: two of the app's switches; [[held]] asks for one a panel never shows
+  if (ask.includes("[[held]]")) return { title: "Held", blocks: [{ type: "switches", items: ["code-wrap", "allow-bypass"] }] };
+  if (ask.includes("[[switches]]")) return { title: words.slice(0, 40) || "Switches", icon: "list", blocks: [{ type: "switches", title: "Editor", items: ["code-wrap", "code-sticky"] }, { type: "switches", items: ["animate"] }] };
   if (tickets.length) return { title: words.replace(/status "[^"]*"/, "").trim().slice(0, 40) || "Tickets", icon: "list", blocks: tickets };
   return {
     title: words.slice(0, 40) || "My panel",

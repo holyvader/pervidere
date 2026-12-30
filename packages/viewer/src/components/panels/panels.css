@@ -46,3 +46,7 @@
 .pv-cpanel-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-cpanel-row__bad { color: var(--chakra-colors-fg-subtle); font-size: calc(11.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
 .pv-cpanel-section { flex-shrink: 0; max-height: 45%; overflow-y: auto; border-top: 1px solid var(--chakra-colors-border); padding-bottom: 8px; }
+/* A switch of the app's settings in a panel: the row is the switch, its place in Settings under its name. */
+.pv-cpanel__switch { outline: none; padding: 2px 0; font-size: calc(12.5px * var(--pv-text-scale, 1)); overflow-wrap: anywhere; }
+.pv-cpanel__switch:hover { background: var(--chakra-colors-bg-muted); }
+.pv-cpanel__switch:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }

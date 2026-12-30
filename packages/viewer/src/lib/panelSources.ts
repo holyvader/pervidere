@@ -65,7 +65,7 @@ export function gotKey(source: string, where?: PanelWhere): string {
 /** Every different read a panel needs: one per app source, one per plugin source and what it must equal. */
 export function panelReads(panel: Panel): { source: string; where?: PanelWhere; key: string }[] {
   const out = new Map<string, { source: string; where?: PanelWhere; key: string }>();
-  for (const b of panel.blocks) for (const q of b.type === "heading" ? [] : b.type === "count" ? b.items : [b]) out.set(gotKey(q.source, q.where), { source: q.source, ...(q.where ? { where: q.where } : {}), key: gotKey(q.source, q.where) });
+  for (const b of panel.blocks) for (const q of b.type === "heading" || b.type === "switches" ? [] : b.type === "count" ? b.items : [b]) out.set(gotKey(q.source, q.where), { source: q.source, ...(q.where ? { where: q.where } : {}), key: gotKey(q.source, q.where) });
   return [...out.values()];
 }
 

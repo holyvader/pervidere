@@ -1,5 +1,5 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCode, IconCopy, IconDiff, IconEdit, IconHistory, IconNewTab, IconOpen, IconPlus, IconRescan, IconScripts, IconTests, IconTrash } from "@pervidere/design-system/icons";
+import { IconAgent, IconCode, IconCopy, IconDiff, IconEdit, IconHistory, IconNewTab, IconOpen, IconPlus, IconRescan, IconScripts, IconSettings, IconTests, IconTrash } from "@pervidere/design-system/icons";
 import type { HostRequestRow } from "@pervidere/schema";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
@@ -10,6 +10,7 @@ import { sourceOf } from "../../lib/panelCatalogue.ts";
 import { cellText, type LiveRow, rowLook } from "../../lib/panelRows.ts";
 import { duplicatePanel, entryOf, openPanelDialog, type PanelKey, panelOf, panelViewId, usePanels } from "../../lib/panels.ts";
 import { loadPanelData } from "../../lib/panelSources.ts";
+import { type LiveSwitch, showInSettings } from "../../lib/panelSwitches.ts";
 import { openTicket, viewKeyOf } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { useScripts } from "../../lib/scripts.ts";
@@ -120,6 +121,16 @@ export const browserEntry = (r: LiveRow): MenuEntry[] => (r.url && !r.request ? 
 export function blockMenu(key: PanelKey, source: string | undefined): MenuEntry[] {
   const s = source ? sourceOf(source) : undefined;
   return groups([refreshEntry(key)], s ? [item("copy:source", `Copy what it reads (${s.title})`, () => copyText(s.id, "the source"), { icon: <IconCopy size={I} /> })] : [], [changeEntry(key)]);
+}
+
+/** A switch of a panel: Show in Settings │ Turn on / off │ Copy ▸ │ Change with an assistant… */
+export function switchMenu(key: PanelKey, s: LiveSwitch, on: boolean): MenuEntry[] {
+  return groups(
+    [item("settings", "Show in Settings", later(() => showInSettings(s)), { icon: <IconSettings size={I} /> })],
+    [item("toggle", on ? "Turn off" : "Turn on", () => s.set(!on))],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:name", "Name", () => copyText(s.label, "the name")), item("copy:place", "Where it is in Settings", () => copyText(`Settings › ${s.section} › ${s.label}`, "the place"))] }],
+    [changeEntry(key)],
+  );
 }
 
 const refreshEntry = (key: PanelKey) =>

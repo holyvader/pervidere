@@ -29,6 +29,8 @@ export const PANEL_LIMITS = {
   rowsDefault: 50,
   columns: 6,
   counts: 6,
+  /** Switches one block shows. */
+  switches: 12,
   countLabel: 40,
   /** Fields one `where` tests. */
   where: 6,
@@ -208,8 +210,60 @@ export interface PanelCount {
   type: "count";
   items: (Query & { label: string })[];
 }
-export type PanelBlock = PanelHeading | PanelList | PanelTable | PanelCount;
-export const PANEL_BLOCKS: readonly PanelBlock["type"][] = ["heading", "list", "table", "count"];
+/** Some of the app's own switches (stage 3): the recipe only names which; the app has their names and what they do. */
+export interface PanelSwitches {
+  type: "switches";
+  title?: string;
+  items: string[];
+}
+export type PanelBlock = PanelHeading | PanelList | PanelTable | PanelCount | PanelSwitches;
+export const PANEL_BLOCKS: readonly PanelBlock["type"][] = ["heading", "list", "table", "count", "switches"];
+
+/**
+ * The settings a panel may show as a switch (Bart, 2026-12-30: "switches from the settings … without
+ * sacrificing security"). Each is a switch of Settings, under the same name and in the same section, that
+ * only changes how the app looks or what it tells you. The viewer binds each to its store
+ * (lib/panelSwitches.ts); a test keeps the names equal to the Settings dialog's.
+ */
+export interface PanelSwitch {
+  id: string;
+  /** The Settings section it is in. */
+  section: string;
+  /** Its name in Settings: what the panel shows. */
+  label: string;
+  /** For the assistant: what it does, in one line. */
+  says: string;
+}
+export const PANEL_SWITCHES: readonly PanelSwitch[] = [
+  { id: "theme-sync", section: "Appearance", label: "Match the system's light / dark", says: "the app's theme follows the system's light or dark mode" },
+  { id: "watch", section: "Project", label: "Follow file changes", says: "saved changes re-read the project in the background" },
+  { id: "packages", section: "Project", label: "Tell me when packages are outdated", says: "a notice when package.json or the lockfile differ from what is installed" },
+  { id: "packages-subfolders", section: "Project", label: "Look in subfolders", says: "outdated packages are also looked for in subfolders with a lockfile" },
+  { id: "what-changed", section: "Updates", label: "Show What changed after syncing", says: "after a pull or merge brings new commits, the app shows what changed" },
+  { id: "what-changed-outside", section: "Updates", label: "Also after syncing outside the app", says: "What changed also shows after a pull in a terminal or another tool" },
+  { id: "what-changed-chip", section: "Updates", label: "Status bar chip", says: "the status bar keeps a chip that opens What changed" },
+  { id: "animate", section: "Diagram", label: "Animate relations", says: "relations in the diagram are animated" },
+  { id: "with-file", section: "Diagram", label: "Add with their file", says: "an element added to the diagram comes with its file" },
+  { id: "assets", section: "Diagram", label: "Asset files", says: "the diagram shows CSS, images and JSON files" },
+  { id: "code-wrap", section: "Editor", label: "Wrap long lines", says: "long lines of code wrap" },
+  { id: "code-sticky", section: "Editor", label: "Sticky scroll", says: "the line of the function you are in stays on top while you scroll" },
+  { id: "preview-tabs", section: "Editor", label: "Preview tabs", says: "a single click opens a file in a tab the next click reuses" },
+  { id: "follow-file", section: "Editor", label: "Follow the open file", says: "the tree and the details show the file in the editor" },
+];
+/**
+ * Settings switches a panel never shows, with why: each lets an assistant or the project do more by itself,
+ * or makes the app say less about what it should. A recipe that names one is refused, in these words.
+ */
+export const PANEL_SWITCHES_HELD: Readonly<Record<string, string>> = {
+  "allow-bypass": "it lets an assistant run commands and edit without asking",
+  "contracts-after-turn": "it changes what is sent to an assistant",
+  "contracts-run-tests": "it lets tests run without asking",
+  "suggest-next": "it makes extra requests to an assistant",
+  "notify-waiting": "it needs the system's permission",
+  "update-check": "it stops the app looking for updates",
+  "format-on-save": "it runs the project's formatter",
+};
+export const panelSwitch = (id: string): PanelSwitch | undefined => PANEL_SWITCHES.find((s) => s.id === id);
 /** The icons a panel can have in the side bar: the plugins' set. */
 export const PANEL_ICONS: readonly PluginIcon[] = PLUGIN_ICONS;
 
@@ -323,6 +377,22 @@ export function parsePanel(v: unknown, sources: readonly PanelSource[] = PANEL_S
         if (!Array.isArray(b.columns) || !b.columns.length || b.columns.length > PANEL_LIMITS.columns || columns.length !== b.columns.length || new Set(columns).size !== columns.length)
           bad(`${where}'s "columns"`, `1 to ${PANEL_LIMITS.columns} different fields of ${source.id}: ${list(source.fields.map((f) => f.id))}`);
         blocks.push({ type: "table", ...q, columns, ...shape(b, source) });
+      } else if (b.type === "switches") {
+        keys(b, ["type", "title", "items"], where);
+        const heading = line(b, "title", PANEL_LIMITS.blockTitle, `${where}'s`);
+        if (!Array.isArray(b.items) || !b.items.length || b.items.length > PANEL_LIMITS.switches) return bad(`${where}'s "items"`, `a list of 1 to ${PANEL_LIMITS.switches} of the app's switches: ${list(PANEL_SWITCHES.map((x) => x.id))}`);
+        const items: string[] = [];
+        b.items.forEach((it, k) => {
+          const w = `${where}, switch ${k + 1}`;
+          // the recipe names a switch and nothing else: no label, no value, no key of its own
+          if (typeof it !== "string") return bad(w, `the name of one of the app's switches, as text: ${list(PANEL_SWITCHES.map((x) => x.id))}`);
+          const held = Object.hasOwn(PANEL_SWITCHES_HELD, it) ? PANEL_SWITCHES_HELD[it] : undefined;
+          if (held) return void problems.push(`${w} is "${it}", which a panel never shows because ${held}: it stays in Settings`);
+          if (!panelSwitch(it)) return bad(w, `one of ${list(PANEL_SWITCHES.map((x) => x.id))}, not "${it.slice(0, 40)}"`);
+          if (items.includes(it)) return void problems.push(`${w} is "${it}" again: a switch is shown once in a block`);
+          items.push(it);
+        });
+        blocks.push({ type: "switches", ...(heading ? { title: heading } : {}), items });
       } else {
         keys(b, ["type", "items"], where);
         if (!Array.isArray(b.items) || !b.items.length || b.items.length > PANEL_LIMITS.counts) return bad(`${where}'s "items"`, `a list of 1 to ${PANEL_LIMITS.counts} counts`);
@@ -469,7 +539,7 @@ export function panelGroups(rows: readonly PanelRow[], group: string | undefined
 }
 
 /** The sources a panel reads, each once. */
-export const panelSourcesOf = (p: Panel): string[] => [...new Set(p.blocks.flatMap((b) => (b.type === "heading" ? [] : b.type === "count" ? b.items.map((i) => i.source) : [b.source])))];
+export const panelSourcesOf = (p: Panel): string[] => [...new Set(p.blocks.flatMap((b) => (b.type === "heading" || b.type === "switches" ? [] : b.type === "count" ? b.items.map((i) => i.source) : [b.source])))];
 
 // ── what an assistant is told ──────────────────────────────────────────────────────────────────
 
@@ -516,10 +586,13 @@ export const panelFormat = (sources: readonly PanelSource[] = PANEL_SOURCES, hin
   `- {"type": "list", "source": "…", "title": "…", "where": {…}, "sort": {"by": "<field>", "desc": true}, "limit": 20, "group": "<field>", "empty": "…"}: one row per item; the app decides how a row of that source looks and what a click opens. Only "source" is needed.`,
   `- {"type": "table", "source": "…", "columns": ["<field>", …], "title": "…", "where": {…}, "sort": {…}, "limit": 20, "empty": "…"}: the same rows in 1 to ${PANEL_LIMITS.columns} columns.`,
   `- {"type": "count", "items": [{"label": "…", "source": "…", "where": {…}}]}: 1 to ${PANEL_LIMITS.counts} numbers side by side, each how many rows of a source pass its "where".`,
+  `- {"type": "switches", "title": "…", "items": ["<switch>", …]}: 1 to ${PANEL_LIMITS.switches} of the app's own settings as switches, by name only; the app shows each under its own name and you can't set one, add one or name it.`,
   `"where" keeps the rows whose fields pass: {"<field>": value} (text ignores capitals), {"<field>": [any of these]}, {"<field>": {"not": value}}, text also {"contains": "…"}, a number also {"over": n} or {"under": n}, a time only {"newer": "7d"} or {"older": "2w"} (a number, then h, d or w). Every field named must pass.`,
   `"limit": at most ${PANEL_LIMITS.rows} rows (${PANEL_LIMITS.rowsDefault} when left out). "empty": what the block says with no rows.`,
   "There is nothing else: no code, no HTML, no addresses, no other keys. Links come from the rows themselves. What the user asks for that these can't show, leave out, and say so in \"description\".",
   "The sources and their fields:",
   ...sources.map((s) => `- ${s.id}: ${s.says}. Fields: ${s.fields.map((f) => fieldLine(f, hints[s.id]?.[f.id])).join(", ")}.`),
+  "The switches (no other setting can be in a panel):",
+  ...PANEL_SWITCHES.map((x) => `- ${x.id}: "${x.label}" in Settings › ${x.section}; ${x.says}.`),
 ].join("\n");
 export const PANEL_FORMAT = panelFormat();

@@ -1,6 +1,6 @@
 import { Alert, Button, Flex, FormField, Input, Modal, SegmentedControl, Spinner, Text, Textarea, textPx } from "@pervidere/design-system";
 import type { AgentEngine, LibraryScope } from "@pervidere/schema";
-import { PANEL_LIMITS, PANEL_SOURCES } from "@pervidere/schema/panels";
+import { PANEL_LIMITS, PANEL_SOURCES, PANEL_SWITCHES } from "@pervidere/schema/panels";
 import { sourcesOn, useCatalogue } from "../../lib/panelCatalogue.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
 import { useRef, useState } from "react";
@@ -58,7 +58,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
     if (e.target instanceof HTMLTextAreaElement) return;
     openMenu(e, () => [
       { type: "item", value: "example", label: "Use the example", disabled: !!making, onSelect: () => setAsk(EXAMPLE) },
-      { type: "item", value: "copy", label: "Copy what a panel can show", onSelect: () => copyText(can.map((s) => `${s.title}: ${s.says}`).join("\n"), "the list") },
+      { type: "item", value: "copy", label: "Copy what a panel can show", onSelect: () => copyText([...can.map((s) => `${s.title}: ${s.says}`), ...PANEL_SWITCHES.map((x) => `Switch, Settings › ${x.section}: ${x.label}`)].join("\n"), "the list") },
       ...(failed ? [{ type: "item" as const, value: "copy-error", label: "Copy the message", onSelect: () => copyText(failed, "the message") }] : []),
     ]);
   };
@@ -97,7 +97,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
     >
       <Flex as="form" direction="column" gap="3" aria-label={change ? "Change panel" : "New panel"} onSubmit={(e) => (e.preventDefault(), go())}>
         {!by && <Alert status="info" title="No assistant is on">Turn one on in Settings, under Plugins, to make a panel.</Alert>}
-        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}. Turn on Jira or Linear in Settings › Plugins to list their tickets.`}>
+        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}, and switches from Settings. Turn on Jira or Linear in Settings › Plugins to list their tickets.`}>
           <Textarea
             ref={field}
             rows={4}

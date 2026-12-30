@@ -16,6 +16,11 @@
 .pv-mrow[data-several] .pv-mrow__name { display: none; }
 @container (max-width: 380px) { .pv-mrow__name { display: none; } }
 
+/* The key that writes the suggested message (AgentPanel's Composer), beside the suggestion in the empty box */
+.pv-next { appearance: none; flex: none; align-self: center; height: 22px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-muted); font: inherit; font-size: calc(11px * var(--pv-text-scale, 1)); line-height: 1; cursor: pointer; }
+.pv-next:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-next:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+
 /* A flow's question over the box (FlowAsk.tsx): its edge in the colour of what waits for you */
 .pv-ask { padding: 1px; margin-bottom: 8px; background: var(--chakra-colors-diff-changed-solid); }
 .pv-ask__in { padding: 12px 14px; background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); line-height: 1.45; }

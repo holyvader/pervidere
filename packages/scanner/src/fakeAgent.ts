@@ -30,6 +30,7 @@ import { promptParts } from "./agentAttachments.ts";
  *   [[echo]]                       `fake-prompt <JSON of the whole prompt>`, `[[` written `[ [` and `VERDICT:` written
  *                                  `VERDICT -`, so an echo is never obeyed again nor read as a verdict
  *   [[next <directive>]]           obeyed on the session's next prompt instead (two of them: the next two, one each)
+ *   [[suggest <text>]]             what the user may write next, a moment after the answer (only when asked for: `promptSuggestions`)
  *   [[fail]]                       the turn ends with an error result (`ok: false`)
  *   [[barrier <n> [ms]]]           waits until n fake turns of this process are at a barrier at once: `fake-barrier met <n>`;
  *                                  alone for ms (default 5000, at most 60000): `fake-barrier timeout <k>/<n>` (proves overlap)
@@ -469,6 +470,11 @@ async function* turnOf(prompt: string, o: Options, inline?: string): AsyncGenera
   // a plan's rate-limit notice, as a subscription login gets them
   yield msg({ type: "rate_limit_event", rate_limit_info: { status: "allowed", rateLimitType: "five_hour", utilization: FAKE_LIMITS.session / 100, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, uuid: crypto.randomUUID(), session_id: "fake" });
   yield msg({ type: "result", subtype: "success", result: last, is_error: false, num_turns: 1, total_cost_usd: FAKE_COST, duration_ms: Date.now() - t0, duration_api_ms: 0, usage: FAKE_USAGE, modelUsage: {}, permission_denials: [] });
+  const next = own.find((d) => d.name === "suggest");
+  if (next && o.promptSuggestions && !bg) {
+    await sleep(300, signal);
+    yield msg({ type: "prompt_suggestion", suggestion: next.args.join(" ") });
+  }
   if (!bg) return;
   await sleep(bg.ms, signal);
   yield tasks([]);

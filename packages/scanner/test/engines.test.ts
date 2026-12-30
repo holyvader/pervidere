@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentEvent } from "@pervidere/schema";
-import { agentStatusFor, answerPermission, engineModels, parseAgentRequest, runAgent } from "../src/agent.ts";
+import { agentStatusFor, answerPermission, engineModels, parseAgentRequest, runAgent, suggestionFor } from "../src/agent.ts";
 import { RpcProcess } from "../src/jsonRpc.ts";
 import { codexMode, plainCommand } from "../src/codexQuery.ts";
 import { findEngine } from "../src/engines.ts";
@@ -46,6 +46,14 @@ async function handle(m, reply) {
     // a resumed thread says again what its last turn used
     if (p.threadId) say("thread/tokenUsage/updated", { threadId: p.threadId, turnId: "old", tokenUsage: { last: { inputTokens: 5000, cachedInputTokens: 0, outputTokens: 50 } } });
     return;
+  }
+  if (m.method === "thread/fork") return reply({ thread: { id: "copy" }, model: "gpt-a" });
+  if (p.threadId === "copy" && m.method === "turn/start") {
+    reply({ turn: { id: "s1" } });
+    // (nobody may be asked for it)
+    await ask("item/commandExecution/requestApproval", { threadId: "copy", turnId: "s1", itemId: "z", command: "rm" });
+    say("item/completed", { threadId: "copy", turnId: "s1", item: { type: "agentMessage", id: "s", text: '"run the tests"' } });
+    return say("turn/completed", { threadId: "copy", turn: { id: "s1", status: "completed" } });
   }
   if (m.method !== "turn/start") return reply({});
   const threadId = p.threadId, turnId = "t1", text = p.input.at(-1).text;
@@ -102,6 +110,8 @@ async function handle(m, reply) {
   const p = m.params ?? {}, sessionId = "g1";
   const up = (update) => say("session/update", { sessionId, update });
   const models = { currentModelId: "auto", availableModels: [{ modelId: "auto", name: "Auto" }] };
+  if (m.method === "session/new" && p.cwd.endsWith("aside")) return reply({ sessionId: "s2", models: { availableModels: [...models.availableModels, { modelId: "gemini-9-flash-lite" }] } });
+  if (m.method === "session/prompt" && p.sessionId === "s2") { say("session/update", { sessionId: "s2", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "run the " } } }); say("session/update", { sessionId: "s2", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "tests" } } }); return reply({ stopReason: "end_turn" }); }
   if (m.method === "session/new") return process.env.PV_SIGNED_OUT ? send({ id: m.id, error: { code: -32000, message: "Authentication required" } }) : reply({ sessionId, models });
   if (m.method === "session/load") { up({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "an old message" } }); return reply({ models }); }
   if (m.method !== "session/prompt") return reply({});
@@ -345,6 +355,31 @@ test("ENG-3 a parallel step writes its one file and nothing else, in every mode"
   expect(codexMode("ask", "scope").sandbox).toBe("read-only");
   // Gemini: asked even where the user always allows edits
   expect((await turn("gemini", "hi", { more: { lane: "a", scope: "made.txt" } })).sent[0]!.policy).toContain('decision = "ask_user"');
+});
+
+const resume = "0199aaaa-0000-7000-8000-000000000001";
+for (const engine of ["codex", "gemini"] as const)
+  test(`IDE-94 ${engine} is asked aside what may come next, and the conversation doesn't see it`, async () => {
+    const t = await turn(engine, "hi", { resume, more: { suggest: true } });
+    expect(await suggestionFor({ path: t.dir })).toBe("run the tests");
+    // the turn itself is as ever: one answer, one result, nothing asked
+    expect(t.events.filter((e) => e.type === "result" || e.type === "permission").length).toBe(1);
+    expect(t.of("text").some((e) => /run the/.test(e.text))).toBe(false);
+    expect(t.events.at(-1)?.type).toBe("done");
+    const sent = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { method?: string; params?: Record<string, unknown> });
+    if (engine === "codex") expect(sent.find((m) => m.method === "thread/fork")!.params).toMatchObject({ threadId: resume, ephemeral: true, sandbox: "read-only", approvalPolicy: "never" });
+    else expect(sent.filter((m) => m.params?.sessionId === "s2").map((m) => m.params!.modelId ?? "asked")).toEqual(["gemini-9-flash-lite", "asked"]);
+    // given once
+    expect(await suggestionFor({ path: t.dir })).toBeNull();
+  });
+
+test("IDE-94 nothing extra is asked of them after a first answer, for a plan, or when it wasn't wanted", async () => {
+  for (const engine of ["codex", "gemini"] as const)
+    for (const o of [{ more: { suggest: true } }, { resume, mode: "plan", more: { suggest: true } }, { resume }]) {
+      const t = await turn(engine, "hi", o);
+      expect(await suggestionFor({ path: t.dir })).toBeNull();
+      expect(readFileSync(log, "utf8")).not.toMatch(/thread\/fork|"s2"|aside/);
+    }
 });
 
 test("an unknown assistant is refused", () => {

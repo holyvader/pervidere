@@ -45,6 +45,7 @@ import { structureHighlight } from "./codeStructure.ts";
 import type { CodeCompletion, CodeHint, CodeHover, CodeProblem, CodeSemantic } from "./api.ts";
 import { attributeValue, completionClass, completionParts, picking, type PvCompletion, toOptions } from "./completion.ts";
 import { type SignatureAsk, signatureHints } from "./signatureHelp.ts";
+import { chunkLines, groupLines, type LineChange } from "./changeStrip.ts";
 import { pairedTags } from "./jsxTags.ts";
 import { typeView } from "./typeView.ts";
 import { isJsonFile, isScriptFile, isStyleFile } from "./codeFiles.ts";
@@ -297,6 +298,9 @@ const theme = EditorView.theme({
   ".cm-pvDiff[data-diff=added]": { backgroundColor: "var(--chakra-colors-diff-added-solid, var(--chakra-colors-diff-added-fg))" },
   ".cm-pvDiff[data-diff=changed]": { backgroundColor: "var(--chakra-colors-diff-changed-solid, var(--chakra-colors-diff-changed-fg))" },
   ".cm-pvDiff[data-diff=removed]": { height: "2px", backgroundColor: "var(--chakra-colors-diff-removed-solid, var(--chakra-colors-diff-removed-fg))" },
+  ".cm-pvLit[data-diff=added]": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-added-solid) 22%, transparent)" },
+  ".cm-pvLit[data-diff=changed]": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-solid) 22%, transparent)" },
+  ".cm-pvLit[data-diff=removed]": { boxShadow: "inset 0 2px 0 var(--chakra-colors-diff-removed-solid)" },
   // the diff against HEAD (the Changes view): your lines on the added green, what they replaced above them on red
   // one even tint per row; a mark behind words only where a line was edited (a wholly new or removed
   // line has none: every word would carry it, and the syntax colours drown in it)
@@ -555,11 +559,43 @@ export function liveChanges(state: EditorState): { a: Text; chunks: readonly Chu
   const f = state.field(liveField, false);
   return f?.a && f.original !== null ? { a: f.a, chunks: f.chunks } : undefined;
 }
+/** Every change marked in a file, as lines: shown as a diff, compared, or against HEAD (the strip beside the scrollbar). */
+export function changedLinesIn(state: EditorState): LineChange[] {
+  const merge = getChunks(state)?.chunks;
+  if (merge) return chunkLines(state.doc, merge);
+  const compared = state.field(diffField, false);
+  if (compared?.size) {
+    const marks: [number, DiffMark][] = [];
+    compared.between(0, state.doc.length, (from, _to, m) => void marks.push([state.doc.lineAt(from).number, (m as DiffMarker).mark]));
+    return groupLines(marks);
+  }
+  return chunkLines(state.doc, liveChanges(state)?.chunks ?? []);
+}
+
+/** Lines lit for a moment: the change a mark beside the scrollbar led to. */
+export const setLitLines = StateEffect.define<LineChange | null>();
+const litLines = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    let next = value.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(setLitLines)) continue;
+      const lit = e.value;
+      const doc = tr.state.doc;
+      const deco = lit && Decoration.line({ class: "cm-pvLit", attributes: { "data-diff": lit.kind } });
+      next = lit && deco && lit.to <= doc.lines ? Decoration.set(Array.from({ length: lit.to - lit.from + 1 }, (_, i) => deco.range(doc.line(lit.from + i).from))) : Decoration.none;
+    }
+    return next;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 /** A press on a live change bar (a click, or a right-click: `menu`), with the line it's on (1-based). */
 export type ChangeBarPress = (view: EditorView, line: number, event: MouseEvent, menu: boolean) => boolean;
 const diffGutter = (onBar?: ChangeBarPress) => [
   diffField,
   liveField,
+  litLines,
   gutter({
     class: "cm-pvDiffGutter",
     markers: (view) => [view.state.field(diffField), view.state.field(liveField).marks],
@@ -792,6 +828,8 @@ export interface CodeHooks {
   changed: Parameters<typeof EditorView.updateListener.of>[0];
   /** A press on a change bar against HEAD: the quick diff (true: handled). */
   changeBar?: ChangeBarPress;
+  /** The editor laid out again, or its changes are others (the change marks beside the scrollbar). */
+  layout?: (view: EditorView) => void;
 }
 
 /** The file's language: a plugin language comes and goes without rebuilding the editor (F5). */
@@ -1055,6 +1093,7 @@ export function codeExtensions(file: string, readOnly: boolean, hooks: CodeHooks
     readOnly ? [] : testGutter(file),
     readOnly ? [] : contractMarks(file),
     diffGutter(hooks.changeBar),
+    EditorView.updateListener.of((u) => (u.geometryChanged || u.docChanged || u.transactions.some((t) => t.effects.length > 0)) && hooks.layout?.(u.view)),
     foldMarks(file, readOnly),
     highlightActiveLineGutter(),
     highlightSpecialChars(),

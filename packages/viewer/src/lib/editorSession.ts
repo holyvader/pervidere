@@ -34,6 +34,6 @@ export const session: {
   files: Map<string, FileState>;
   bases: Map<string, FileBase>;
   /** Each group's editor: the state on screen (`stateKey`), its context menu. */
-  views: Map<EditorView, { side: GroupSide; skey?: string; menu: (at: { x: number; y: number }, pos: CodePos) => void; /** A change bar pressed (the quick diff): true when it's handled. */ changeBar?: (line: number, at: { x: number; y: number }, menu: boolean) => boolean }>;
+  views: Map<EditorView, { side: GroupSide; skey?: string; menu: (at: { x: number; y: number }, pos: CodePos) => void; /** A change bar pressed (the quick diff): true when it's handled. */ changeBar?: (line: number, at: { x: number; y: number }, menu: boolean) => boolean; /** Laid out again: the change marks beside the scrollbar follow. */ layout?: () => void }>;
   current?: { view: EditorView; key: string };
 } = { files: new Map(), bases: new Map(), views: new Map() };

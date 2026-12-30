@@ -53,7 +53,7 @@ import { PANELS_BODY_MAX, panelsRequest } from "@pervidere/scanner/panels";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "@pervidere/scanner/flow-files";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
-import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "@pervidere/scanner/plugins";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor, pluginSourcesOf } from "@pervidere/scanner/plugins";
 import { LEGACY_HOME_DIR, renameSettings, SETTING_PREFIX } from "@pervidere/schema/legacy";
 import { webUrl } from "@pervidere/schema/plugins";
 import { CLONE_BODY_MAX, cloneCheck, cloneReposRequest, startClone } from "@pervidere/scanner/clone";
@@ -1208,7 +1208,7 @@ async function api(req: Request, url: URL): Promise<Response> {
         body = undefined;
       }
     }
-    const r = await panelsRequest(path.slice("/api/panels".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, req.signal);
+    const r = await panelsRequest(path.slice("/api/panels".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d), pluginSources: () => pluginSourcesOf(pluginsDir, builtinPluginsDir) }, req.signal);
     return json(r.body, r.status);
   }
   // A flow drawn or changed by an assistant for the flow editor (scanner/src/flowDraft.ts): nothing is saved

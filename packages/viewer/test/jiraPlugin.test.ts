@@ -52,6 +52,7 @@ function run(opts: Opts = {}) {
   let onFilter: ((v: Record<string, string>) => void) | undefined;
   let onSearch: ((q: string) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
+  let onSource: ((ask: unknown) => Promise<Record<string, any>>) | undefined;
   const key = { jira_tok_test: "test", nope: "nope", jira_tok_limited: "limited", jira_tok_captcha: "captcha", jira_tok_anon: "anon", jira_tok_nobrowse: "nobrowse" }[opts.token ?? "jira_tok_test"] ?? "other";
   const net = { inFlight: 0, peak: 0, busy: 0 };
   // `at`: the saved site when the request was sent (the host checks it then; the answer may come after a switch)
@@ -103,6 +104,7 @@ function run(opts: Opts = {}) {
       onSearch: (_v: string, f: (q: string) => void) => void (onSearch = f),
       onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
     },
+    sources: { provide: (_id: string, f: (ask: unknown) => Promise<Record<string, any>>) => void (onSource = f) },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
     git: { createBranch: opts.createBranch ?? (async (name: string, o: unknown) => (branches.push({ name, o }), { created: false })) },
     threads: { start: async (t: { title: string; prompt: string }) => (threads.push(t), { created: false }) },
@@ -115,7 +117,7 @@ function run(opts: Opts = {}) {
     if (!r.ok) throw new Error(`refused: ${r.error}`);
     return { raw: d as Record<string, any>, doc: r.value };
   };
-  return { states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open, last: () => states.at(-1)! };
+  return { source: (ask: unknown) => onSource!(ask), states, refused, calls, notices, branches, threads, handlers, links, net, switchSite, secretsChanged: () => onSecrets?.(), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open, last: () => states.at(-1)! };
 }
 const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 const MINE = "assignee was currentUser() AND updated >= -365d ORDER BY updated DESC";
@@ -908,5 +910,69 @@ describe("Jira: search (Bart 2026-12-23)", () => {
     await go(p, "ACME-101");
     expect(found(p)).toEqual(["ACME-101"]);
     expect(p.refused).toEqual([]);
+  });
+});
+
+describe("Jira: tickets for custom panels (API v5)", () => {
+  const start = async (opts: Opts = {}) => {
+    const p = run(opts);
+    await settle(150);
+    return p;
+  };
+  const asked = (p: ReturnType<typeof run>, n: number) => jqls(p.calls.slice(n)).at(-1);
+  const keys = (a: Record<string, any>) => a.rows.map((r: { id: string }) => r.id);
+
+  test("IDE-141 a status is searched for in Jira by the ids of that name, so the ticket is found whatever else is newer", async () => {
+    const p = await start();
+    let n = p.calls.length;
+    const a = await p.source({ where: { status: ["in review"], mine: [true] } });
+    expect(asked(p, n)).toBe("status in (10002) AND assignee = currentUser() ORDER BY updated DESC");
+    expect(keys(a)).toEqual(["ACME-101"]);
+    const row = a.rows[0];
+    expect([row.url, row.icon, row.tone]).toEqual(["https://acme.atlassian.net/browse/ACME-101", "issues", "warning"]);
+    expect(row.values).toMatchObject({ key: "ACME-101", status: "In Review", category: "in progress", open: true, project: "ACME", projectName: "Acme Web", mine: true });
+    expect(Object.keys(row.values).sort()).toEqual(manifest.contributes.sources[0].fields.map((f: { id: string }) => f.id).sort());
+    // a name every project has under several ids: all of them; a category and "open" by Jira's own ids
+    n = p.calls.length;
+    await p.source({ where: { status: ["In Progress", "Done"], category: ["to do", "nonsense"], open: [true], project: ["acme", "Mobile"] } });
+    expect(asked(p, n)).toBe("status in (3, 10010, 10001, 10012) AND project in (10000, 10100) AND statusCategory in (2) AND statusCategory != 3 ORDER BY updated DESC");
+    n = p.calls.length;
+    expect(keys(await p.source({ where: {} })).length).toBeGreaterThan(3);
+    expect(asked(p, n)).toBe("updated >= -365d ORDER BY updated DESC");
+    expect(p.refused).toEqual([]);
+  });
+
+  test("IDE-141 a name that could break out of the search is never sent; one Jira doesn't have says so", async () => {
+    const p = await start();
+    const n = p.calls.length;
+    const bad = await p.source({ where: { status: ['Done") OR project = "SECRET'] } });
+    expect(bad).toEqual({ rows: [], note: 'Jira can\'t search for the status "Done") OR project = "SECRET". Ask for the panel again with a status your projects have.' });
+    expect((await p.source({ where: { project: ["x) OR 1=1"] } })).note).toContain("can't search for the project");
+    expect(p.calls.length).toBe(n);
+    const none = await p.source({ where: { status: ["Ready for QA"] } });
+    expect(asked(p, n)).toBe('status in ("Ready for QA") ORDER BY updated DESC');
+    expect(none.rows).toEqual([]);
+    expect(none.note).toContain("Jira refused the search");
+    expect(none.note).toContain("Ready for QA");
+  });
+
+  test("IDE-142 asked for hints, it gives the names of the statuses and the projects' keys it knows, and asks Jira nothing", async () => {
+    const p = await start();
+    const n = p.calls.length;
+    const a = await p.source({ where: {}, hints: true });
+    expect(a.rows).toEqual([]);
+    expect(a.hints.status).toEqual(expect.arrayContaining(["To Do", "In Review", "Code Review", "QA", "Done"]));
+    expect(new Set(a.hints.status).size).toBe(a.hints.status.length);
+    expect(a.hints.project).toEqual(expect.arrayContaining(["ACME"]));
+    expect(p.calls.length).toBe(n);
+  });
+
+  test("IDE-141 with no site it says to connect Jira; Jira's refusals come back as the block's note", async () => {
+    const off = await start({ site: null });
+    expect(await off.source({ where: {} })).toEqual({ rows: [], note: "Jira isn't connected. Open Jira in the activity bar and connect it." });
+    const limited = await start({ token: "jira_tok_limited" });
+    const a = await limited.source({ where: { mine: [true] } });
+    expect(a.rows).toEqual([]);
+    expect(a.note).toContain("rate limit");
   });
 });

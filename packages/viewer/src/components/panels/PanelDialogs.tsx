@@ -1,6 +1,8 @@
 import { Alert, Button, Flex, FormField, Input, Modal, SegmentedControl, Spinner, Text, Textarea, textPx } from "@pervidere/design-system";
 import type { AgentEngine, LibraryScope } from "@pervidere/schema";
 import { PANEL_LIMITS, PANEL_SOURCES } from "@pervidere/schema/panels";
+import { sourcesOn, useCatalogue } from "../../lib/panelCatalogue.ts";
+import { usePlugins } from "../../lib/pluginsStore.ts";
 import { useRef, useState } from "react";
 import { useEngine } from "../../lib/agent.ts";
 import { SCOPE_HINT, SCOPE_OPTIONS } from "../../lib/agentLibrary.ts";
@@ -17,7 +19,6 @@ import { copyText } from "../menus/menuParts.ts";
  */
 
 const EXAMPLE = "My open merge requests, the ones waiting for my review, and how many tests fail.";
-const sources = PANEL_SOURCES.map((s) => s.title.toLowerCase()).join(", ");
 
 export function PanelDialogs() {
   const dialog = usePanels((s) => s.dialog);
@@ -48,11 +49,16 @@ function AskDialog({ change }: { change?: PanelKey }) {
     if (!by || !ask.trim() || making) return;
     void (change ? changePanel(change, ask, by) : makePanel(ask, scope, by));
   };
+  // the app's own sources, then those of the plugins that are on (the same list the assistant is told)
+  useCatalogue();
+  usePlugins((s) => s.consents);
+  const can = [...PANEL_SOURCES, ...sourcesOn()];
+  const sources = can.map((s) => (s.plugin ? s.title : s.title.toLowerCase())).join(", ");
   const menu = (e: MouseEvent) => {
     if (e.target instanceof HTMLTextAreaElement) return;
     openMenu(e, () => [
       { type: "item", value: "example", label: "Use the example", disabled: !!making, onSelect: () => setAsk(EXAMPLE) },
-      { type: "item", value: "copy", label: "Copy what a panel can show", onSelect: () => copyText(PANEL_SOURCES.map((s) => `${s.title}: ${s.says}`).join("\n"), "the list") },
+      { type: "item", value: "copy", label: "Copy what a panel can show", onSelect: () => copyText(can.map((s) => `${s.title}: ${s.says}`).join("\n"), "the list") },
       ...(failed ? [{ type: "item" as const, value: "copy-error", label: "Copy the message", onSelect: () => copyText(failed, "the message") }] : []),
     ]);
   };
@@ -91,7 +97,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
     >
       <Flex as="form" direction="column" gap="3" aria-label={change ? "Change panel" : "New panel"} onSubmit={(e) => (e.preventDefault(), go())}>
         {!by && <Alert status="info" title="No assistant is on">Turn one on in Settings, under Plugins, to make a panel.</Alert>}
-        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}. More comes with later versions.`}>
+        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}. Turn on Jira or Linear in Settings › Plugins to list their tickets.`}>
           <Textarea
             ref={field}
             rows={4}

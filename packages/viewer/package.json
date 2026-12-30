@@ -19,6 +19,7 @@
     "e2e:git": "bun e2e/gitLog.ts",
     "e2e:git-workspace": "bun e2e/gitWorkspace.ts",
     "e2e:panels": "bun e2e/panels.ts",
+    "e2e:panel-tickets": "bun e2e/panelTickets.ts",
     "e2e:places": "bun e2e/places.ts",
     "e2e:commit": "bun e2e/commit.ts",
     "e2e:git-init": "bun e2e/gitInit.ts",

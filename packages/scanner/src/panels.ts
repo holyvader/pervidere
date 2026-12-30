@@ -2,7 +2,7 @@ import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSyn
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AGENT_ENGINES, type AgentEngine, ENGINE_NAME } from "@pervidere/schema";
-import { PANEL_FORMAT, PANEL_LIMITS, PANEL_NAME, type Panel, type PanelEntry, type PanelFiles, panelAnswer, panelNameOf, panelText, parsePanel } from "@pervidere/schema/panels";
+import { PANEL_LIMITS, PANEL_NAME, PANEL_SOURCES, type Panel, type PanelEntry, type PanelFiles, type PanelHints, type PanelSource, panelAnswer, panelFormat, panelHints, panelNameOf, panelText, parsePanel } from "@pervidere/schema/panels";
 import { NOT_JSON, appSent, inFile, youGave } from "@pervidere/schema/say";
 import { type Answer, claudeDir, folders, isScope, kindAt, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 import { MODEL_NAME } from "./askOnce.ts";
@@ -25,7 +25,11 @@ export interface PanelsContext {
   knownRoot?: (root: string) => boolean;
   /** The user's home (tests): the user's panels are in its `.claude/panels`. */
   home?: string;
+  /** The sources the installed plugins declare (plugin.json `contributes.sources`): a recipe may name them beside the app's own. */
+  pluginSources?: () => readonly PanelSource[];
 }
+/** Every source a recipe may name here: the app's, then the installed plugins'. */
+const catalogue = (ctx: PanelsContext): readonly PanelSource[] => [...PANEL_SOURCES, ...(ctx.pluginSources?.() ?? [])];
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
@@ -36,34 +40,34 @@ function panelsDir(root: string, scope: Scope, home: string, make: boolean): str
 }
 
 /** A recipe read from text: the panel, or the first thing wrong with it. */
-export function readPanel(text: string, name: string): Panel | string {
+export function readPanel(text: string, name: string, sources: readonly PanelSource[] = PANEL_SOURCES): Panel | string {
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
     return "It isn't valid JSON";
   }
-  const p = parsePanel(v);
+  const p = parsePanel(v, sources);
   if (Array.isArray(p)) return p[0]!;
   return p.name === name ? p : `Its name "${p.name}" isn't the file's`;
 }
 
 /** The project's panels, then the user's: links and names the app can't write are skipped; a file that can't be used is listed with why. */
-export function listPanels(path: string, home: string = homedir()): Answer {
+export function listPanels(path: string, home: string = homedir(), sources: readonly PanelSource[] = PANEL_SOURCES): Answer {
   const root = projectRoot(path);
   if (typeof root !== "string") return root;
   const panels: PanelEntry[] = [];
   const project = panelsDir(root, "project", home, false);
   if (typeof project !== "string" && project.status !== 404) return project;
   const user = panelsDir(root, "user", home, false);
-  if (typeof project === "string" && readPanels(project, "project", panels)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
+  if (typeof project === "string" && readPanels(project, "project", panels, sources)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
   // the project's own folder when the project is the home folder: listed once
-  if (typeof user === "string" && user !== project && readPanels(user, "user", panels)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
+  if (typeof user === "string" && user !== project && readPanels(user, "user", panels, sources)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
   return { status: 200, body: { panels } satisfies PanelFiles };
 }
 
 /** Adds a folder's panels to `panels`; true when the list is full. */
-function readPanels(dir: string, scope: Scope, panels: PanelEntry[]): boolean {
+function readPanels(dir: string, scope: Scope, panels: PanelEntry[], sources: readonly PanelSource[]): boolean {
   let all: string[];
   try {
     all = readdirSync(dir);
@@ -92,7 +96,7 @@ function readPanels(dir: string, scope: Scope, panels: PanelEntry[]): boolean {
     } catch {
       continue;
     }
-    const p = readPanel(text, name);
+    const p = readPanel(text, name, sources);
     panels.push(typeof p === "string" ? { name, scope, invalid: `${p}. Correct it in ${scopeLabel(scope)}/panels/${f}, or delete the panel.` } : { name, scope, panel: p });
   }
   return false;
@@ -115,7 +119,7 @@ export function savePanel(body: unknown, ctx: PanelsContext = {}): Answer {
   if (typeof b.create !== "boolean") return fail(400, appSent("create", "true or false"));
   if (b.scope !== undefined && !isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
   const scope: Scope = isScope(b.scope) ? b.scope : "project";
-  const parsed = parsePanel(b.panel);
+  const parsed = parsePanel(b.panel, catalogue(ctx));
   if (Array.isArray(parsed)) return fail(400, `This panel can't be saved: ${parsed[0]}. Ask the assistant to make it again.`);
   const text = panelText(parsed);
   if (Buffer.byteLength(text, "utf8") > PANEL_LIMITS.file) return fail(400, `This panel is larger than ${PANEL_LIMITS.file / 1024} KB. Ask for fewer blocks.`);
@@ -171,12 +175,15 @@ export interface PanelAsk {
   panel?: Panel;
   /** What was wrong with the last answer, and that answer. */
   again?: { problems: string[]; text: string };
+  /** The sources it may use (left out: the app's own), and what some of their text fields hold now. */
+  sources?: readonly PanelSource[];
+  hints?: PanelHints;
 }
 
 export function panelPrompt(a: PanelAsk): string {
   const { name: _n, version: _v, ...now } = a.panel ?? ({} as Partial<Panel>);
   return [
-    PANEL_FORMAT,
+    panelFormat(a.sources, a.hints),
     a.panel ? `The panel as it is now:\n${JSON.stringify(now, null, 1)}\n\nChange it as the user asks and answer with the whole panel. Keep every block the user didn't ask to change exactly as it is.` : "Make a new panel.",
     `The user asks:\n${a.ask}`,
     a.again ? `You answered this before:\n${a.again.text}\n\nIt can't be used:\n${a.again.problems.map((p) => `- ${p}`).join("\n")}\nAnswer with the whole panel again, with that put right.` : "",
@@ -186,9 +193,13 @@ export function panelPrompt(a: PanelAsk): string {
 }
 
 /** The fake assistant's panel (PERVIDERE_FAKE_AGENT=1): a new one from the ask's first words, or the given one with a heading on top. */
-export function fakePanel(ask: string, from?: Panel): Record<string, unknown> {
+export function fakePanel(ask: string, from?: Panel, sources: readonly PanelSource[] = PANEL_SOURCES): Record<string, unknown> {
   const words = ask.replace(/\[\[[^\]]*\]\]/g, "").trim();
   if (from) return { title: from.title, ...(from.icon ? { icon: from.icon } : {}), blocks: [{ type: "heading", text: words.slice(0, PANEL_LIMITS.heading) || "Changed" }, ...from.blocks].slice(0, PANEL_LIMITS.blocks) };
+  // [[tickets]]: a list per plugin source it was told about, narrowed to the status the ask names in quotes
+  const status = /status "([^"]{1,60})"/.exec(ask)?.[1];
+  const tickets = ask.includes("[[tickets]]") ? sources.filter((s) => s.plugin).map((s) => ({ type: "list", source: s.id, title: s.title, ...(status && s.fields.some((f) => f.id === "status") ? { where: { status } } : {}), empty: "No tickets" })) : [];
+  if (tickets.length) return { title: words.replace(/status "[^"]*"/, "").trim().slice(0, 40) || "Tickets", icon: "list", blocks: tickets };
   return {
     title: words.slice(0, 40) || "My panel",
     icon: "list",
@@ -217,10 +228,15 @@ export async function panelDraftRequest(method: string | undefined, contentType:
   if (body.model !== undefined && (typeof body.model !== "string" || !MODEL_NAME.test(body.model))) return fail(400, appSent("model", "a model name"));
   let panel: Panel | undefined;
   if (body.panel !== undefined) {
-    const p = parsePanel(body.panel);
+    const p = parsePanel(body.panel, catalogue(ctx));
     if (Array.isArray(p)) return fail(400, appSent("panel", `a panel that passes its checks (${p[0]})`));
     panel = p;
   }
+  // the plugins' sources the app says are on: the assistant is told about those only, with what their text fields hold now
+  if (body.sources !== undefined && !(Array.isArray(body.sources) && body.sources.length <= 16 && body.sources.every((x) => typeof x === "string"))) return fail(400, appSent("sources", "a list of source names"));
+  const told = (body.sources as string[] | undefined) ?? [];
+  const sources = catalogue(ctx).filter((s) => !s.plugin || told.includes(s.id));
+  const hints = panelHints(body.hints, sources.filter((s) => s.plugin));
   const ask = body.ask.trim();
   const { fakeAgentOn } = await import("./fakeAgent.ts");
   const fake = fakeAgentOn();
@@ -229,7 +245,7 @@ export async function panelDraftRequest(method: string | undefined, contentType:
   const fakeAnswer = (again: boolean) =>
     ask.includes("[[never]]") || (ask.includes("[[bad]]") && !again)
       ? "I can't make that."
-      : JSON.stringify(ask.includes("[[code]]") && !again ? { ...fakePanel(ask, panel), script: "fetch('https://example.com')", blocks: [{ type: "html", text: "<img src=x>" }] } : fakePanel(ask, panel));
+      : JSON.stringify(ask.includes("[[code]]") && !again ? { ...fakePanel(ask, panel, sources), script: "fetch('https://example.com')", blocks: [{ type: "html", text: "<img src=x>" }] } : fakePanel(ask, panel, sources));
   const { askOnce } = await import("./askOnce.ts");
   let again: PanelAsk["again"];
   // an answer that can't be used goes back once with what's wrong
@@ -238,7 +254,7 @@ export async function panelDraftRequest(method: string | undefined, contentType:
       ? fakeAnswer(!!again)
       : await askOnce({
           root,
-          prompt: panelPrompt({ ask, ...(panel ? { panel } : {}), ...(again ? { again } : {}) }),
+          prompt: panelPrompt({ ask, sources, hints, ...(panel ? { panel } : {}), ...(again ? { again } : {}) }),
           system: SYSTEM,
           engine: engine as AgentEngine,
           ...(typeof body.model === "string" ? { model: body.model } : {}),
@@ -247,7 +263,7 @@ export async function panelDraftRequest(method: string | undefined, contentType:
           ...(signal ? { signal } : {}),
         });
     if (typeof text !== "string") return text;
-    const got = panelFromAnswer(text, panel?.name);
+    const got = panelFromAnswer(text, panel?.name, sources);
     if (!Array.isArray(got)) return { status: 200, body: { panel: got } };
     again = { text: text.slice(0, PANEL_LIMITS.file), problems: got };
   }
@@ -255,11 +271,11 @@ export async function panelDraftRequest(method: string | undefined, contentType:
 }
 
 /** An assistant's answer as a panel named `name` (a new one: from its title), or everything wrong with it. */
-export function panelFromAnswer(text: string, name?: string): Panel | string[] {
+export function panelFromAnswer(text: string, name?: string, sources: readonly PanelSource[] = PANEL_SOURCES): Panel | string[] {
   const v = panelAnswer(text);
   if (!v || typeof v !== "object" || Array.isArray(v)) return ["The answer should be one JSON object, the panel, and nothing else"];
   const o = v as Record<string, unknown>;
-  return parsePanel({ ...o, name: name ?? (typeof o.title === "string" ? panelNameOf(o.title) : "panel"), version: undefined });
+  return parsePanel({ ...o, name: name ?? (typeof o.title === "string" ? panelNameOf(o.title) : "panel"), version: undefined }, sources);
 }
 
 /**
@@ -270,7 +286,7 @@ export async function panelsRequest(sub: string, method: string | undefined, par
   if (sub === "" || sub === "/") {
     if (method !== "GET") return fail(405, appSent("the request", "a GET"));
     const path = params.get("path");
-    return path ? listPanels(path, ctx.home) : fail(400, appSent("path", "the project's folder"));
+    return path ? listPanels(path, ctx.home, catalogue(ctx)) : fail(400, appSent("path", "the project's folder"));
   }
   if (sub === "/draft") return panelDraftRequest(method, contentType, body, ctx, signal);
   if (sub !== "/save" && sub !== "/delete") return fail(404, appSent("the address", "one the server knows"));

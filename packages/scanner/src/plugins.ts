@@ -7,7 +7,8 @@ import { fakeNet, fakeNetOn, type FakeLogEntry } from "./fakeNet.ts";
 import { PluginSecrets, secretValueError, selectStore } from "./keychain.ts";
 import type { KeychainOwner } from "./keychainHandover.ts";
 import { MEDIA, type MediaResult, NET, NET_STATUS, type NetCode, type NetDeps, NetError, NetLimiter, pluginFetch, pluginMedia, realResolve, realTransport } from "./pluginNet.ts";
-import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@pervidere/schema/plugins";
+import { allowedUrl, EXTENSION_RE, hasHiddenChar, fitsSlot, hostPatternError, LANGUAGE_ID_RE, PLUGIN_API_VERSION, PLUGIN_ICONS, PLUGIN_ID_RE, PLUGIN_ITEM_ID_RE, PLUGIN_PERMISSIONS, PLUGIN_SOURCE_FIELD_TYPES, PLUGIN_SOURCE_LIMITS, PLUGIN_VIEW_CONTAINERS, type PluginViewContainer, linkHostsOf, type PluginFile, type PluginIcon, type PluginInfo, type PluginList, type PluginManifest, type PluginPermission, type PluginSourceField, SECRET_ID_RE, SLOT_MESSAGE_KEYS, siteHostOf, slotOf, USERNAME_MESSAGE_KEYS, usernameError } from "@pervidere/schema/plugins";
+import { type PanelSource, pluginPanelSources } from "@pervidere/schema/panels";
 
 /*
  * Plugins on disk: `<plugins>/<id>/plugin.json` and the files it names. Both servers route
@@ -48,6 +49,8 @@ const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /** A path the manifest names: relative, `/`-separated, no `..`, no backslash, no leading dot segment. */
 export const isSafeRelPath = (p: unknown): p is string => typeof p === "string" && p.length <= 200 && !p.includes("\\") && !p.startsWith("/") && !p.includes("\0") && p.split("/").every((s) => s !== "" && s !== "." && s !== ".." && !s.startsWith("."));
 
+/** A source field's id: a word a panel's recipe names it by. */
+const SOURCE_FIELD_RE = /^[a-z][a-zA-Z0-9]{0,29}$/;
 const str = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max && !/[\r\n]/.test(v);
 /** The key dialog's text (labels, placeholders, messages): one line, and nothing that hides or reorders itself (re-check 1). */
 const shown = (v: unknown, max: number): v is string => str(v, max) && !hasHiddenChar(v);
@@ -104,7 +107,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
   if (c !== undefined) {
     if (!c || typeof c !== "object" || Array.isArray(c)) errors.push(inManifest("contributes", "an object"));
     else {
-      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views", "assistant"]);
+      const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views", "sources", "assistant"]);
       for (const k of Object.keys(c)) if (!knownC.has(k)) warnings.push(`Unknown contribution "${k}" ignored`);
       const assistant = (c as Record<string, unknown>).assistant;
       if (assistant !== undefined) {
@@ -191,6 +194,43 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
           } else tabsView = String(v.id);
         }
       }
+      // API v5: lists the user's custom panels can read (schema/src/panels.ts); an older plugin's are left out
+      const sources = list("sources", PLUGIN_SOURCE_LIMITS.sources);
+      if (sources.length && o.main === undefined) errors.push("sources need main (code)");
+      if (sources.length && typeof o.apiVersion === "number" && o.apiVersion < 5) {
+        warnings.push("sources need apiVersion 5, so custom panels can't read them");
+        delete (c as Record<string, unknown>).sources;
+      } else
+        for (const s of sources) {
+          if (!itemId("source", s.id)) continue;
+          const at = `Source ${String(s.id)}`;
+          if (!str(s.title, PLUGIN_SOURCE_LIMITS.title)) errors.push(`${at}: title is required (one line, up to ${PLUGIN_SOURCE_LIMITS.title} characters)`);
+          if (!str(s.says, PLUGIN_SOURCE_LIMITS.says)) errors.push(`${at}: says is required (what it lists, one line, up to ${PLUGIN_SOURCE_LIMITS.says} characters)`);
+          for (const k of Object.keys(s)) if (!["id", "title", "says", "fields", "row", "sort", "view"].includes(k)) warnings.push(`${at}: unknown key "${k.slice(0, 40)}" ignored`);
+          const fields = new Map<string, string>();
+          if (!Array.isArray(s.fields) || !s.fields.length || s.fields.length > PLUGIN_SOURCE_LIMITS.fields) errors.push(inManifest(`${at}: fields`, `a list of 1 to ${PLUGIN_SOURCE_LIMITS.fields} fields`));
+          else
+            for (const f of s.fields as Record<string, unknown>[]) {
+              const fid = f && typeof f === "object" ? f.id : undefined;
+              if (typeof fid !== "string" || !SOURCE_FIELD_RE.test(fid) || fields.has(fid)) {
+                errors.push(`${at}: a field id ${JSON.stringify(fid ?? null).slice(0, 40)} isn't valid (a lowercase word, each once)`);
+                continue;
+              }
+              fields.set(fid, String(f.type));
+              if (!str(f.label, PLUGIN_SOURCE_LIMITS.label)) errors.push(`${at}, field ${fid}: label is required (up to ${PLUGIN_SOURCE_LIMITS.label} characters)`);
+              if (!PLUGIN_SOURCE_FIELD_TYPES.includes(f.type as PluginSourceField["type"])) errors.push(inManifest(`${at}, field ${fid}: type`, PLUGIN_SOURCE_FIELD_TYPES.join(", ")));
+              if (f.says !== undefined && !str(f.says, PLUGIN_SOURCE_LIMITS.says)) errors.push(inManifest(`${at}, field ${fid}: says`, `one line up to ${PLUGIN_SOURCE_LIMITS.says} characters`));
+              const choices = f.choices;
+              if (f.type === "choice" ? !(Array.isArray(choices) && choices.length && choices.length <= PLUGIN_SOURCE_LIMITS.choices && choices.every((x) => str(x, 40)) && new Set(choices).size === choices.length) : choices !== undefined)
+                errors.push(inManifest(`${at}, field ${fid}: choices`, f.type === "choice" ? `1 to ${PLUGIN_SOURCE_LIMITS.choices} different words` : `left out (only a choice field has them)`));
+            }
+          const row = s.row as Record<string, unknown> | undefined;
+          if (!row || typeof row !== "object" || Array.isArray(row) || !fields.has(String(row.label)) || !["label", "kicker", "status", "tail"].every((k) => row[k] === undefined || (typeof row[k] === "string" && fields.has(row[k] as string))) || Object.keys(row).some((k) => !["label", "kicker", "status", "tail"].includes(k)))
+            errors.push(inManifest(`${at}: row`, `{"label": a field, and optionally "kicker", "status", "tail": fields}`));
+          const sort = s.sort as Record<string, unknown> | undefined;
+          if (sort !== undefined && (!sort || typeof sort !== "object" || !fields.has(String(sort.by)) || (sort.desc !== undefined && typeof sort.desc !== "boolean") || Object.keys(sort).some((k) => k !== "by" && k !== "desc"))) errors.push(inManifest(`${at}: sort`, `{"by": a field, "desc": true or false}`));
+          if (s.view !== undefined && !views.some((v) => v.id === s.view && v.tabs === true)) errors.push(`${at}: view names a view that isn't declared with "tabs": true`);
+        }
     }
   }
   if (errors.length) return { errors, warnings };
@@ -482,6 +522,19 @@ export function readPlugins(dir: string, builtinDir?: string): PluginList {
   }
   out.plugins.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return out;
+}
+
+let sourcesAt: { key: string; at: number; list: PanelSource[] } | undefined;
+/**
+ * The data sources the installed plugins declare, as the custom panels' catalogue lists them (API v5). A
+ * plugin whose manifest has errors, or that is too new for this app, has none. Read again after 5 s.
+ */
+export function pluginSourcesOf(dir: string, builtinDir?: string, now = Date.now()): PanelSource[] {
+  const key = `${dir}\n${builtinDir ?? ""}`;
+  if (sourcesAt?.key === key && now - sourcesAt.at < 5000) return sourcesAt.list;
+  const list = pluginPanelSources(readPlugins(dir, builtinDir).plugins.filter((p) => !!p.manifest && !p.errors.length && !p.incompatible));
+  sourcesAt = { key, at: now, list };
+  return list;
 }
 
 /**

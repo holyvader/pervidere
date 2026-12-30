@@ -1,8 +1,8 @@
 {
   "id": "linear",
   "name": "Linear",
-  "version": "0.2.1",
-  "apiVersion": 4,
+  "version": "0.3.0",
+  "apiVersion": 5,
   "description": "Your Linear issues: read one, create a branch or start an assistant thread from it.",
   "main": "main.js",
   "permissions": ["network", "secrets", "git:branch", "threads:create"],
@@ -26,6 +26,31 @@
       { "id": "branch", "title": "Create Branch", "icon": "branch" },
       { "id": "thread", "title": "Start Assistant Thread", "icon": "agent" }
     ],
-    "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }]
+    "views": [{ "id": "issues", "title": "Linear", "icon": "issues", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }],
+    "sources": [
+      {
+        "id": "issues",
+        "title": "Tickets",
+        "says": "Linear tickets, the most recently updated first (everyone's, unless mine is asked for)",
+        "view": "issues",
+        "row": { "label": "title", "kicker": "key", "status": "status", "tail": "updated" },
+        "sort": { "by": "updated", "desc": true },
+        "fields": [
+          { "id": "key", "label": "Number", "type": "text", "says": "like ENG-101" },
+          { "id": "title", "label": "Title", "type": "text" },
+          { "id": "status", "label": "Status", "type": "text", "says": "the status's name in its team" },
+          { "id": "stage", "label": "Stage", "type": "choice", "choices": ["triage", "backlog", "to do", "in progress", "done", "canceled"] },
+          { "id": "open", "label": "Open", "type": "boolean", "says": "not done or canceled" },
+          { "id": "team", "label": "Team", "type": "text", "says": "the team's key" },
+          { "id": "project", "label": "Project", "type": "text" },
+          { "id": "priority", "label": "Priority", "type": "text" },
+          { "id": "assignee", "label": "Assignee", "type": "text" },
+          { "id": "author", "label": "Author", "type": "text" },
+          { "id": "mine", "label": "Mine", "type": "boolean", "says": "assigned to the user" },
+          { "id": "authored", "label": "Written by me", "type": "boolean", "says": "the user created it" },
+          { "id": "updated", "label": "Updated", "type": "time" }
+        ]
+      }
+    ]
   }
 }

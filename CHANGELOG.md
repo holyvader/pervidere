@@ -11,10 +11,21 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.157
+## 0.8.158
 - Fixed: Plugins you turned on, Jira too, and your other settings stay after a restart or an update (#283)
   The app read them before they were loaded, so each start began with the defaults.
   Jira and Linear also stay on when an update changes them, and ask again only when they want more access.
+
+## 0.8.157
+- New: A panel you ask an assistant for can list your Jira and Linear tickets, for example the ones in review (#280)
+  Turn Jira or Linear on in Settings › Plugins, then ask by your own status, project or "mine"; a ticket opens in the app.
+  The plugin only gives rows, which the app checks and draws; a table too wide for its panel stacks its rows.
+  The assistant is told the names of your statuses and projects, never a ticket.
+
+## 0.8.156
+- Better: On a Mac the window has no white title bar any more (#282)
+  The red, yellow and green buttons are in the app's top bar, in your theme's colours; drag the window by any empty place in that bar.
+  The Live preview's own window has a thin bar with its name, in the same colours.
 
 ## 0.8.155
 - Fixed: Your own commit is no longer announced as news from main, and menus stay open while a file loads (#281)

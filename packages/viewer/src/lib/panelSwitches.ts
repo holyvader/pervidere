@@ -6,7 +6,7 @@ import { setUpdatesSetting, useUpdatesSettings } from "./updatesSettings.ts";
 import { useExplorer } from "../store.ts";
 
 /*
- * The app's switches a panel may show (stage 3 of custom panels; contract IDE-143, IDE-144): each id of
+ * The app's switches a panel may show (stage 3 of custom panels; contract IDE-190, IDE-191): each id of
  * the schema's PANEL_SWITCHES bound to the very store Settings reads and writes, so a switch in a panel
  * and the one in Settings are one switch. A recipe names an id and nothing else; what isn't bound here
  * can't be drawn. test/panelSwitches.test.ts keeps the two lists and the Settings dialog's names equal.

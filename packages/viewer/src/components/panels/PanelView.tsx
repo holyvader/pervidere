@@ -289,7 +289,7 @@ function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
 }
 
 /**
- * Some of the app's switches (IDE-143, IDE-144): each is the setting itself, under the name Settings has
+ * Some of the app's switches (IDE-190, IDE-191): each is the setting itself, under the name Settings has
  * for it, so the panel and Settings always agree. The recipe only chose which; one the app doesn't offer
  * in panels was refused when the panel was read, and isn't drawn here either.
  */

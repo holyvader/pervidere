@@ -18,7 +18,7 @@ const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" 
 const recipe = (items: unknown) => parsePanel({ name: "p", title: "P", blocks: [{ type: "switches", items }] });
 
 describe("switches of the app's settings in a panel", () => {
-  test("IDE-170 every switch a panel may show is a switch of Settings, with the same name and section, bound to its store", () => {
+  test("IDE-190 every switch a panel may show is a switch of Settings, with the same name and section, bound to its store", () => {
     expect(Object.keys(SWITCH_BINDINGS).sort()).toEqual(PANEL_SWITCHES.map((s) => s.id).sort());
     expect(liveSwitches().length).toBe(PANEL_SWITCHES.length);
     for (const s of PANEL_SWITCHES) {
@@ -29,7 +29,7 @@ describe("switches of the app's settings in a panel", () => {
     }
   });
 
-  test("IDE-170 the switch in a panel is the setting itself: it writes the store Settings reads", () => {
+  test("IDE-190 the switch in a panel is the setting itself: it writes the store Settings reads", () => {
     const news = liveSwitch("what-changed")!;
     const before = useUpdatesSettings.getState().whatChanged;
     news.set(!before);
@@ -42,14 +42,14 @@ describe("switches of the app's settings in a panel", () => {
     animate.set(was);
   });
 
-  test("IDE-170 a panel's file names a switch and nothing else: no label, no value, no key of its own", () => {
+  test("IDE-190 a panel's file names a switch and nothing else: no label, no value, no key of its own", () => {
     expect(recipe(["code-wrap", "animate"])).toMatchObject({ blocks: [{ type: "switches", items: ["code-wrap", "animate"] }] });
     for (const items of [[{ id: "code-wrap", label: "Free pizza" }], [{ id: "code-wrap", on: true }], ["code-wrap", "code-wrap"], ["nope"], [], "code-wrap"]) expect(Array.isArray(recipe(items))).toBe(true);
     expect(Array.isArray(parsePanel({ name: "p", title: "P", blocks: [{ type: "switches", items: ["code-wrap"], on: true }] }))).toBe(true);
     expect(Array.isArray(parsePanel({ name: "p", title: "P", blocks: [{ type: "switches", items: ["code-wrap"], label: "x" }] }))).toBe(true);
   });
 
-  test("IDE-171 a held-back setting is refused with why, is bound to nothing, and the assistant isn't told of it", () => {
+  test("IDE-191 a held-back setting is refused with why, is bound to nothing, and the assistant isn't told of it", () => {
     for (const [id, why] of Object.entries(PANEL_SWITCHES_HELD)) {
       const got = recipe([id]);
       expect(Array.isArray(got) && got[0]).toContain(why);
@@ -62,7 +62,7 @@ describe("switches of the app's settings in a panel", () => {
     for (const id of ["__proto__", "constructor", "toString"]) expect(liveSwitch(id)).toBeUndefined();
   });
 
-  test("IDE-171 every switch of Settings is either offered to panels or held back: a new one is a decision", () => {
+  test("IDE-191 every switch of Settings is either offered to panels or held back: a new one is a decision", () => {
     // each `switch: {` of the dialog with the `id:` just above it; the Welcome tab's are made in a loop (`welcome-…`) and aren't offered
     const ids = settings
       .split("switch: {")

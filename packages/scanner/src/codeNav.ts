@@ -385,13 +385,16 @@ function trashOrRemove(path: string, trash = process.platform === "darwin" ? joi
  * The file tree's file actions (IDE-style): a new empty file or folder, rename / move (`to`), copy
  * (`to`, a file or a whole folder), delete (a file or a folder: to the Trash on macOS, else removed).
  * Paths are relative to the project; nothing outside it, nothing over an existing path.
+ * `from`: another project (a worktree, say) the copied or moved item comes from; `file` is relative to that one then.
  */
-export function fileAction(root: string, action: FileAction, file: unknown, to?: unknown, opts: { trash?: string } = {}): { ok: boolean; path?: string; trashed?: boolean; error?: string } {
+export function fileAction(root: string, action: FileAction, file: unknown, to?: unknown, opts: { trash?: string; from?: string } = {}): { ok: boolean; path?: string; trashed?: boolean; error?: string } {
   const top = resolve(root);
   if (!actionPath(file)) return { ok: false, error: "A path inside the project is required" };
-  const path = join(top, file);
+  if (opts.from !== undefined && action !== "copy" && action !== "rename") return { ok: false, error: "Only a copy or a move can come from another project" };
+  const source = opts.from === undefined ? top : resolve(opts.from);
+  const path = join(source, file);
   try {
-    if (!insideProject(top, path)) return { ok: false, error: "That isn't inside the project" };
+    if (!insideProject(source, path)) return { ok: false, error: "That isn't inside the project" };
     if (action === "new-file" || action === "new-folder") {
       if (existsSync(path)) return { ok: false, error: `${file} already exists` };
       byHand(path);
@@ -416,10 +419,26 @@ export function fileAction(root: string, action: FileAction, file: unknown, to?:
     if (lstatSync(path).isDirectory() && (dest + sep).startsWith(path + sep)) return { ok: false, error: "A folder can't go inside itself" };
     byHand(dest);
     mkdirSync(dirname(dest), { recursive: true });
+    // (from another project a link inside a folder keeps leading where it says, not back into that project)
+    const copy = () => cpSync(path, dest, { recursive: true, errorOnExist: true, force: false, verbatimSymlinks: source !== top });
     if (action === "rename") {
-      renameSync(path, dest);
-      setBuffer(root, file, null);
-    } else cpSync(path, dest, { recursive: true, errorOnExist: true, force: false });
+      if (source !== top) byHand(path);
+      try {
+        renameSync(path, dest);
+      } catch (e) {
+        // the other project is on another disk: copied whole, then removed there
+        if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+        try {
+          copy();
+        } catch (failed) {
+          // (nothing half copied stays; the original is untouched)
+          rmSync(dest, { recursive: true, force: true });
+          throw failed;
+        }
+        rmSync(path, { recursive: true, force: true });
+      }
+      setBuffer(source, file, null);
+    } else copy();
     return { ok: true, path: to };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -2017,9 +2036,10 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
   if (op === "file") {
     // the file tree's actions: new file / folder, rename, copy, delete (POST only)
     if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-    const b = (body ?? {}) as { path?: unknown; action?: unknown; file?: unknown; to?: unknown };
+    const b = (body ?? {}) as { path?: unknown; action?: unknown; file?: unknown; to?: unknown; from?: unknown };
     if (typeof b.path !== "string" || !FILE_ACTIONS.includes(b.action as FileAction)) return { status: 400, body: { error: "path and an action are required" } };
-    const r = fileAction(b.path, b.action as FileAction, b.file, b.to);
+    if (b.from !== undefined && (typeof b.from !== "string" || !b.from)) return { status: 400, body: { error: appSent("from", "a project folder") } };
+    const r = fileAction(b.path, b.action as FileAction, b.file, b.to, b.from === undefined ? {} : { from: b.from });
     return { status: r.ok ? 200 : 400, body: r };
   }
   if (op === "formatter" || op === "format") {

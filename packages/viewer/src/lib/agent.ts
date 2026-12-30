@@ -6,6 +6,7 @@ import { detailsShown, useExplorer } from "../store.ts";
 import { readNdjson } from "./api.ts";
 import { isComparison } from "./diff.ts";
 import { readSetting, writeSetting } from "./settings.ts";
+import { fetchSuggestion } from "./suggestion.ts";
 import { sendableAgent, sendableSkillsOff } from "./agentLibrary.ts";
 import { type AgentFile, attachmentsPayload, FILES_ONLY_PROMPT, fitAttachments, forgetLocal, keptFile, readAttachment } from "./agentFiles.ts";
 import { type AgentRef, codeRef, refsOf, withRefs } from "./agentRefs.ts";
@@ -68,6 +69,8 @@ export interface AgentTurn {
   fork?: string;
   /** A new id: the turn goes on through a window reload, and the page takes it back (`resumeTurns`). None: it ends with the page. */
   turn?: string;
+  /** Work out what may be written next, once it has answered (lib/suggestion.ts asks for it). */
+  suggest?: boolean;
 }
 
 /**
@@ -413,6 +416,8 @@ export interface Conversation {
   answered?: boolean;
   /** What Claude left running in the background, in words. */
   background?: string[];
+  /** What you may write next, as the assistant guesses (lib/suggestion.ts): until the next message, never kept. */
+  suggestion?: string;
 }
 
 /** A message waiting for the turn going on to end. */
@@ -426,7 +431,7 @@ export interface QueuedMessage {
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
-export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "effort" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn" | "answered" | "background"]: undefined } & { activeFile: undefined } = {
+export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" | "changed">> & { [K in "sessionId" | "engine" | "pick" | "model" | "effort" | "followError" | "baseline" | "todos" | "lanes" | "queue" | "checking" | "turn" | "answered" | "background" | "suggestion"]: undefined } & { activeFile: undefined } = {
   items: [],
   draft: "",
   changed: [],
@@ -444,6 +449,7 @@ export const EMPTY_CONVERSATION: Required<Pick<Conversation, "items" | "draft" |
   turn: undefined,
   answered: undefined,
   background: undefined,
+  suggestion: undefined,
   activeFile: undefined,
 };
 
@@ -662,6 +668,7 @@ const MODE_KEY = "pervidere.agentMode";
 const MODEL_KEY = "pervidere.agentModel";
 const SKILLS_OFF_KEY = "pervidere.agentSkillsOff";
 
+const SUGGEST_KEY = "pervidere.suggestNext";
 const ALLOW_BYPASS_KEY = "pervidere.agentAllowBypass";
 
 /** The modes, in ⌘.'s order (Bypass only when allowed in Settings). */
@@ -879,6 +886,9 @@ export interface AgentState extends Conversation {
   setMode: (mode: AgentMode) => void;
   /** Settings › Assistants: Bypass permissions is offered. */
   allowBypass: boolean;
+  /** Whether the empty box offers what you may write next: on until you say otherwise, for every chat, project and assistant. */
+  suggestNext: boolean;
+  setSuggestNext: (on: boolean) => void;
   setAllowBypass: (on: boolean) => void;
   agentName: string;
   setAgentName: (name: string) => void;
@@ -921,6 +931,16 @@ function applyEvent(apply: (fn: (c: AgentState) => Partial<AgentState>) => void,
   apply((s) => ({ ...timed(s, reduceAgent(s, e)), activeFile: nextActiveFile(s.activeFile, e), ...(s.turn ? { turn: { ...s.turn, seen: s.turn.seen + 1 } } : {}) }));
 }
 
+/** A thread has answered: what may be written next, once the assistant has said it, unless something was written meanwhile. */
+async function suggestNext({ root, thread }: { root: string; thread: string }) {
+  const c = threadHooks.get(root, thread);
+  if (!useAgent.getState().suggestNext || c.queue?.length) return;
+  const text = await fetchSuggestion(root, thread);
+  const now = threadHooks.get(root, thread);
+  if (!text || !useAgent.getState().suggestNext || now.conversationId !== c.conversationId || turnRunning(root, thread)) return;
+  threadHooks.update(root, thread, () => ({ suggestion: text }));
+}
+
 /** A thread's turn is over. */
 function endTurn({ root, thread }: { root: string; thread: string }) {
   turns.delete(`${root}\n${thread}`);
@@ -935,6 +955,11 @@ export const useAgent = create<AgentState>((set, get) => ({
   fresh: [],
   mode: ((m) => (MODES.includes(m as AgentMode) && (m !== "bypass" || readSetting(ALLOW_BYPASS_KEY, false)) ? (m as AgentMode) : "edit"))(readSetting<string>(MODE_KEY, "edit")),
   allowBypass: readSetting(ALLOW_BYPASS_KEY, false),
+  suggestNext: readSetting(SUGGEST_KEY, true),
+  setSuggestNext: (suggestNext) => {
+    writeSetting(SUGGEST_KEY, suggestNext ? undefined : false);
+    set({ suggestNext, ...(suggestNext ? {} : { suggestion: undefined }) });
+  },
   setAllowBypass: (allowBypass) => {
     writeSetting(ALLOW_BYPASS_KEY, allowBypass || undefined);
     set({ allowBypass });
@@ -1102,7 +1127,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const model = over.model ?? (isClaude ? get().modelChoice || ai.model || undefined : ownModel(engine));
     const skillsOff = sendableSkillsOff(get().skillsOff).filter((n) => n !== over.skill);
     if (onScreen && !alone) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
-    apply((s) => ({ running: true, answered: undefined, background: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
+    apply((s) => ({ running: true, answered: undefined, background: undefined, suggestion: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
     let lastText: string | undefined;
     let asksWorktree: string | undefined;
@@ -1131,6 +1156,8 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(rules.length ? { fileRules: rules } : {}),
           ...(follow && snapshotName ? { snapshot: snapshotName, baseline: cur().baseline?.id } : {}),
           ...(id ? { turn: id } : {}),
+          // (a flow writes its own messages, and Claude Code's reports are followed by nothing)
+          ...(keeps && !report && get().suggestNext ? { suggest: true } : {}),
         },
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);
@@ -1178,6 +1205,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (end?.kind === "end" && end.plan) outcome = { ok: true, stopped: false };
     // the worktree it asked for first: what waits in the queue goes on there
     if (asksWorktree && outcome.ok) await worktreeHooks.asked?.(key, asksWorktree, { engine, mode, ...(model ? { model } : {}) });
+    if (keeps && outcome.ok) void suggestNext(key);
     // the next queued message, once this turn's promise has settled (a loop awaiting it goes on first)
     setTimeout(() => (drainQueue(key, outcome.stopped), drainHeld()), 0);
     return { ...outcome, lastText };
@@ -1710,6 +1738,7 @@ async function resumeTurn({ id, root, thread }: { id: string; root: string; thre
   }
   endTurn(key);
   if (follow) await followTurnEnd();
+  if (outcome.ok) void suggestNext(key);
   setTimeout(() => (drainQueue(key, outcome.stopped), drainHeld()), 0);
 }
 

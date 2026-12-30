@@ -267,6 +267,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const notify = useAttention();
   const { close: closeChoice, desktop } = useBackground();
   const allowBypass = useAgent((s) => s.allowBypass);
+  const suggestNext = useAgent((s) => s.suggestNext);
   const aiOn = useAssistants((s) => s.on);
   const guardOn = useGuardSettings((s) => s.on);
   const guardTests = useGuardSettings((s) => s.tests);
@@ -349,6 +350,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           },
         ]
       : []),
+    {
+      id: "suggest-next",
+      section: "Assistants",
+      label: "Suggest the next message",
+      hint: "After an answer the empty message box offers what you may write next; Tab writes it there. Codex and Gemini are asked with a small extra request, which counts as usage",
+      keywords: "claude codex gemini ai suggestion predict prompt placeholder tab autocomplete next message",
+      switch: { checked: suggestNext, onChange: (on: boolean) => useAgent.getState().setSuggestNext(on) },
+    },
     {
       id: "contracts-after-turn",
       section: "Assistants",

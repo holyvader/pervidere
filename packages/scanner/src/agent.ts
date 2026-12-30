@@ -24,6 +24,7 @@ import { claudeEnv, ENGINE_MODE_RULES, findEngine, modeWith, type OtherEngine, r
 import { geminiModels } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
+import { awaitSuggestion, dropSuggestion, takeSuggestion } from "./suggestion.ts";
 import { watchTree } from "./watch.ts";
 import { alwaysOf, answersSaid, ASK_RULE, claudeAnswers, claudeQuestions, type FormAnswer, formContent, formQuestions, type FormRequest, parseAnswers, SKIPPED, webPage } from "./questions.ts";
 
@@ -96,6 +97,8 @@ export interface AgentRequest {
   fileRules?: FlowFileRule[];
   /** Images and files sent with the message (agentAttachments.ts): saved, listed under the prompt, images / PDFs inline. */
   attachments?: AgentAttachment[];
+  /** Work out what the user may write next, once it has answered (suggestion.ts): asked for with `suggestionFor`. */
+  suggest?: boolean;
 }
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -362,12 +365,19 @@ export function stopAgent(sel?: { path?: string; thread?: string }, ctx?: Thread
   if (!sel?.path) {
     const any = sessions.size > 0;
     for (const s of sessions.values()) s.abort.abort();
+    dropSuggestion();
     return any;
   }
   const self = ctx ? resolveThread(ctx, sel.path) : undefined;
   const hit = ofThread(self?.rootDir ?? realOr(sel.path), self?.id ?? sel.thread ?? "main");
   for (const s of hit) s.abort.abort();
   return hit.length > 0;
+}
+
+/** What the user may write next in a thread that has just answered; null when nothing is suggested. */
+export async function suggestionFor(sel: { path: string; thread?: string }, ctx?: ThreadsCtx): Promise<string | null> {
+  const self = ctx ? resolveThread(ctx, sel.path) : undefined;
+  return (await takeSuggestion(keyOf(self?.rootDir ?? realOr(sel.path), self?.id ?? sel.thread ?? "main"))) ?? null;
 }
 
 // ── Lanes' scopes (A2, A3) ──────────────────────────────────────────────────────────────────────
@@ -832,6 +842,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   const session: Session = { engine, root: turn.root, thread: turn.thread, lane: turn.lane, ...(turn.scope !== undefined ? { scope: turn.scope } : {}), ...(turn.fork ? { host: turn.fork.host, fork: turn.fork.id } : {}), dir, configRoot: turn.configRoot, abort: new AbortController(), pending: new Map() };
   const sessionKey = keyOf(turn.root, turn.thread, turn.lane);
   sessions.set(sessionKey, session);
+  dropSuggestion(sessionKey);
   const onOuterAbort = () => session.abort.abort();
   opts.signal?.addEventListener("abort", onOuterAbort);
   if (opts.signal?.aborted) session.abort.abort();
@@ -1126,6 +1137,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     ...(req.resume ? { resume: req.resume } : {}),
     ...(req.model ? { model: req.model } : {}),
     ...(req.effort ? { effort: req.effort } : {}),
+    ...(req.suggest ? { promptSuggestions: true } : {}),
     // an isolated thread: the project's own settings, hooks, permissions and .mcp.json (the trusted checkout)
     ...(turn.isolated || turn.fork ? { projectConfigRoot: turn.configRoot } : {}),
     ...(turn.title && !req.resume ? { title: turn.title } : {}),
@@ -1138,6 +1150,8 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   // Claude Code ends when its background work has (a dev server Claude left running, an agent), not with the
   // answer, and may go on by itself when some of it finishes: every answer ends with its own `result`
   let background: string[] = [];
+  /** Everything it left running, what isn't said too: the session is open until that ends. */
+  let leftRunning = 0;
   const heard = new CommandsHeard();
   let answered = false;
   let cost = 0;
@@ -1160,8 +1174,21 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       log(`agent: ${saved.length} attachment(s), ${saved.filter((s) => s.inline === "image" || (engine === "claude" && s.inline === "document")).length} inline`);
     }
     const q = query({ prompt, options: engine === "claude" ? options : (forOthers(options) as Options) });
-    for await (const m of q) {
+    const rest = q[Symbol.asyncIterator]();
+    /** The turn is over, and what's left of its messages is read for a suggestion. */
+    let handedOver = false;
+    const messages: AsyncIterable<SDKMessage> = {
+      [Symbol.asyncIterator]: () => ({
+        next: () => rest.next(),
+        return: async () => {
+          if (!handedOver) await rest.return?.(undefined);
+          return { done: true, value: undefined };
+        },
+      }),
+    };
+    for await (const m of messages) {
       const tasks = backgroundOf(m);
+      if (m.type === "system" && m.subtype === "background_tasks_changed") leftRunning = m.tasks.length;
       if (tasks && tasks.join("\n") !== background.join("\n")) emit({ type: "background", tasks: (background = tasks) });
       // the plan's meters once the turn has its answer (an experimental control request: never holds the turn)
       if (m.type === "result") {
@@ -1192,6 +1219,12 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
         if (e.type === "delta" || e.type === "text" || e.type === "tool") answered = false;
         if (e.type === "session" && req.agent) emit({ ...e, agent: req.agent });
         else emit(e);
+      }
+      // only a suggestion can still come: the turn doesn't wait for it
+      if (req.suggest && m.type === "result" && m.subtype === "success" && answered && !planned && !leftRunning) {
+        handedOver = true;
+        awaitSuggestion(sessionKey, rest, session.abort);
+        break;
       }
     }
     if (planned && !resulted) emit({ type: "result", ok: true, text: "Plan ready", sessionId: "", turns: 0, costUsd: 0, ms: Date.now() - t0 });
@@ -1256,6 +1289,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: appSent("lane", "a step id") };
   if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: appSent("scope", "a project-relative path outside .git, .claude and node_modules") };
   if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: appSent("fork", "a fork id") };
+  if (b.suggest !== undefined && typeof b.suggest !== "boolean") return { error: appSent("suggest", "true or false") };
   const attachments = b.attachments === undefined ? undefined : parseAttachments(b.attachments);
   if (attachments && "error" in attachments) return { error: attachments.error };
   const fileRules = b.fileRules === undefined ? undefined : parseRules(b.fileRules);
@@ -1280,6 +1314,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(typeof b.fork === "string" ? { fork: b.fork } : {}),
     ...(attachments?.length ? { attachments } : {}),
     ...(fileRules?.length ? { fileRules } : {}),
+    ...(b.suggest ? { suggest: true } : {}),
   };
 }
 

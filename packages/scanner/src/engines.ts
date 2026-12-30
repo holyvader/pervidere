@@ -129,6 +129,9 @@ export async function readPrompt(prompt: string | AsyncIterable<unknown>): Promi
   return { text, images };
 }
 
+/** Whether a turn is followed by the question what the user may write next: as Claude Code, from the second answer on and not for a plan. */
+export const suggests = (o: Options, mode: AgentMode): boolean => !!o.promptSuggestions && !!o.resume && mode !== "plan";
+
 /** Whether `p` (absolute, or relative to `dir`) is inside `dir`. */
 export function inFolder(dir: string, p: string): boolean {
   const rel = relative(dir, resolve(dir, p));
@@ -167,6 +170,9 @@ export class SdkVoice {
   }
   toolResult(id: string, failed: boolean): SDKMessage {
     return this.msg({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: "", is_error: failed }] } });
+  }
+  suggestion(suggestion: string): SDKMessage {
+    return this.msg({ type: "prompt_suggestion", suggestion });
   }
   result(text: string, usage?: TurnUsage): SDKMessage {
     return this.msg({ type: "result", subtype: "success", result: text, is_error: false, num_turns: 1, total_cost_usd: 0, duration_ms: Date.now() - this.t0, usage: usage ?? {} });

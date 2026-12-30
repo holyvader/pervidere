@@ -335,7 +335,7 @@ check((await linearLog()).filter((e) => e.query === "issue").length === issuesBe
 
 // the status bar in the workspace (D54): the hidden view's counts and tools go
 const statusText = () => page.getByRole("toolbar", { name: "Status bar" }).innerText();
-check(!/\d files · [\d,]+ elements/.test(await statusText()), "D54 inside the workspace the status bar has no file / element counts (fix round 2)");
+check(!/Types ready|Ln \d/.test(await statusText()), "D54 inside the workspace the status bar has nothing of the hidden view (fix round 2)");
 // the ticket keeps its scroll across leave / enter (D58: the workspace stays mounted, hidden)
 await page.setViewportSize({ width: 1500, height: 560 });
 await page.waitForTimeout(300);
@@ -350,7 +350,7 @@ await page.evaluate(() => {
   b?.setAttribute("data-e2e-focus", "");
   b?.focus();
 });
-check(/\d files · [\d,]+ elements/.test(await statusText()), "D54 out of the workspace the counts are back");
+check(/Types ready|No types/.test(await statusText()), "D54 out of the workspace the types are back");
 await linearItem().click();
 check(await until(() => title().isVisible()), "D58 entered again");
 check(await until(() => space().locator(".pv-pdoc__scroll").evaluate((el) => Math.abs(el.scrollTop - 300) < 2)), "D58 the ticket kept its scroll position across leave / enter (fix round 2)");

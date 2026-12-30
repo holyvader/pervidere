@@ -6,7 +6,7 @@ export interface ModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title?: ReactNode;
-  /** A line under the title (a path, what it's about). */
+  /** Beside the title, dim (a path, what it's about); one too long for the line goes under it, and is cut only in a `cover` dialog. */
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -19,9 +19,7 @@ export interface ModalProps {
   flush?: boolean;
   /** The dialog's height (`flush` content fills it), e.g. `min(600px, 80vh)`. */
   height?: string;
-  /** Title and description on one line, in a compact header (a workspace-like dialog whose content has its own toolbar). */
-  compactHeader?: boolean;
-  /** Buttons at the header's end, before the close button (with `compactHeader`). */
+  /** Buttons at the header's end, before the close button. */
   headerActions?: ReactNode;
   /**
    * The dialog's own right-click menu, for a right-click nothing inside took (its header, title,
@@ -33,7 +31,9 @@ export interface ModalProps {
   stays?: boolean;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, compactHeader, headerActions, onContextMenu, stays }: ModalProps) {
+/** The one dialog frame: title, what it is about beside it, its tools and Close at the end, a line under them (LOOK-R36). */
+export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, headerActions, onContextMenu, stays }: ModalProps) {
+  const cover = size === "cover";
   return (
     <Dialog.Root
       open={open}
@@ -63,23 +63,23 @@ export function Modal({ open, onOpenChange, title, description, children, footer
             }}
           >
             {title && (
-              <Dialog.Header {...(compactHeader ? { flexDirection: "row", alignItems: "baseline", gap: "3", py: "2.5", pe: "12" } : { flexDirection: "column", alignItems: "stretch", gap: "1" })}>
-                <Dialog.Title {...(compactHeader ? { fontSize: "md", flexShrink: 0 } : {})}>{title}</Dialog.Title>
+              <Dialog.Header data-dialog-head="" flexDirection="row" flexWrap={cover ? "nowrap" : "wrap"} alignItems="center" columnGap="3" rowGap="0.5" minH="52px" px="6" py="2.5" pe="14" borderBottomWidth="1px" borderColor="border.muted" flexShrink={0}>
+                <Dialog.Title fontSize="title" lineHeight="1.3" {...(cover ? { flexShrink: 1, minW: "0", maxW: "60%", truncate: true } : { overflowWrap: "anywhere" })}>{title}</Dialog.Title>
                 {description && (
-                  <Dialog.Description color="fg.muted" fontSize="sm" truncate minW="0">
+                  <Dialog.Description color="fg.muted" fontSize="body" minW="0" title={typeof description === "string" ? description : undefined} {...(cover ? { truncate: true } : { overflowWrap: "anywhere" })}>
                     {description}
                   </Dialog.Description>
                 )}
                 {headerActions && (
-                  <Flex ms="auto" gap="1.5" align="center" flexShrink={0} alignSelf="center">
+                  <Flex ms="auto" gap="1.5" align="center" flexShrink={0}>
                     {headerActions}
                   </Flex>
                 )}
               </Dialog.Header>
             )}
-            <Dialog.Body {...(flush ? { p: 0, display: "flex", minH: 0, overflow: "hidden" } : {})}>{children}</Dialog.Body>
+            <Dialog.Body {...(flush ? { p: 0, display: "flex", minH: 0, overflow: "hidden" } : { pt: "4" })}>{children}</Dialog.Body>
             {footer && <Dialog.Footer>{footer}</Dialog.Footer>}
-            <Dialog.CloseTrigger asChild {...(compactHeader ? { top: "1.5" } : {})}>
+            <Dialog.CloseTrigger asChild top="2" insetEnd="3">
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
           </Dialog.Content>

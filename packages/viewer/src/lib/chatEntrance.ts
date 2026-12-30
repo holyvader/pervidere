@@ -7,7 +7,7 @@ import { EASE, motionMs } from "@pervidere/design-system";
  */
 
 /** Marks parts that fade in by themselves when they land in a row that is already there. */
-export const FADES_IN = "[data-fades-in], .pv-ai-bubble";
+export const FADES_IN = "[data-fades-in], .pv-ai-answer, .pv-ai-bubble";
 
 /** Fades in the rows added to `list` from now on, and the marked parts added inside them. Returns the stop. */
 export function fadeInNew(list: HTMLElement): () => void {

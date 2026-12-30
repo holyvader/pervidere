@@ -317,6 +317,19 @@ export function runWords(s: RunSummary): string {
   return `failed${why} · ${took(end - s.startedAt)}`;
 }
 
+/** How long it has run, for its bar: "12 min". What ended, waits or failed says so in `runWords`. */
+export function runFor(s: RunSummary, now = Date.now()): string {
+  const secs = Math.max(1, Math.round((now - s.startedAt) / 1000));
+  return secs < 60 ? `${secs} s` : secs < 3600 ? `${Math.floor(secs / 60)} min` : `${Math.floor(secs / 3600)} h ${Math.floor((secs % 3600) / 60)} min`;
+}
+
+/** The port a run couldn't have, because something else listens on it: its output says so. */
+export function portTaken(log: string): number | undefined {
+  const m = /\bport (\d{2,5}) is (?:already )?in use/i.exec(log) ?? /EADDRINUSE[^\n]*?:(\d{2,5})\b/.exec(log) ?? /address already in use[^\n]*?:(\d{2,5})\b/i.exec(log);
+  const n = Number(m?.[1]);
+  return Number.isInteger(n) && n > 0 && n < 65536 ? n : undefined;
+}
+
 /**
  * The port a script serves on, best guess first: the address its run printed, a "port in use" error
  * in its output (Vite's `Port 5173 is in use`, Node's `EADDRINUSE … :3000`, Next's `Port 3000 is
@@ -329,8 +342,8 @@ export function scriptPort(command: string | undefined, view?: RunView): number 
     if (p) return p;
   }
   const log = view?.log ?? "";
-  const inUse = /\bport (\d{2,5}) is (?:already )?in use/i.exec(log) ?? /EADDRINUSE[^\n]*?:(\d{2,5})\b/.exec(log) ?? /address already in use[^\n]*?:(\d{2,5})\b/i.exec(log);
-  if (inUse) return ok(Number(inUse[1]));
+  const taken = portTaken(log);
+  if (taken) return taken;
   const flag = /(?:--port[= ]|(?:^|\s)-p\s+|\bPORT=)(\d{2,5})\b/.exec(command ?? "");
   return flag ? ok(Number(flag[1])) : undefined;
 }

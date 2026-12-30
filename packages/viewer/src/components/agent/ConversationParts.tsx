@@ -14,6 +14,7 @@ import { shortCount, tokensTitle, totalTokens } from "../../lib/planLimits.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
+import { FileIcon } from "../views/HitCode.tsx";
 import { FitPath } from "./FitPath.tsx";
 import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu, backgroundMenu } from "./conversationMenu.tsx";
 
@@ -25,17 +26,15 @@ import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, q
 
 const FOCUS = { outline: "1.5px solid var(--chakra-colors-selection-solid)", outlineOffset: "1px" } as const;
 
-/** One of Claude's entries: its avatar beside the first of a group, room for it beside the others. */
+/** One of the assistant's entries: plain on the panel, as wide as it (LOOK-R35: only what you write is in a bubble). */
 export function ClaudeRow({ first, index, children }: { first: boolean; index?: number; children: ReactNode }) {
   return (
-    <Flex gap="3" align="flex-start" mt={first ? "6" : "2.5"} _first={{ mt: 0 }} data-item={index} minW="0">
-      <Box w="30px" flexShrink={0} css={{ "@container (max-width: 320px)": { display: "none" } }}>
-        {first && (
-          <Flex role="img" aria-label={aiName()} className="pv-hex" w="28px" h="32px" mx="1px" align="center" justify="center" bg="accent.subtle" color="accent.fg">
-            <IconAgent size={16} />
-          </Flex>
-        )}
-      </Box>
+    <Flex align="flex-start" mt={first ? "5" : "2.5"} _first={{ mt: 0 }} data-item={index} minW="0">
+      {first && (
+        <chakra.span srOnly>
+          {aiName()}
+        </chakra.span>
+      )}
       <Flex direction="column" align="flex-start" gap="2.5" flex="1" minW="0">
         {children}
       </Flex>
@@ -120,8 +119,10 @@ export function ActivityRow({ entry, live = true, answerOf, renderStep }: { live
 
 const LETTER_WORD = { A: "Added", M: "Modified", D: "Deleted", R: "Renamed" } as const;
 
-/** A changed file in its turn's card: letter, name (`dir`: and its folder); a click opens it. */
+/** A changed file of its turn, a line: icon, name in its change's colour (`dir`: and its folder), lines added and removed; a click opens it. */
 function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
+  // what git counts now: nothing once it is committed
+  const lines = useGitStatus((s) => s.status?.files.find((g) => g.path === f.path));
   const name = f.path.split("/").pop() ?? f.path;
   const folder = f.path.slice(0, -name.length - 1);
   const gone = f.status === "D";
@@ -135,11 +136,10 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
       alignItems="center"
       gap="2.5"
       w="full"
-      minH="28px"
-      px="2"
-      rounded="l3"
+      minH="var(--pv-row-h)"
+      px="1"
+      rounded="l2"
       textAlign="left"
-      fontFamily="mono"
       fontSize="body"
       cursor={gone ? "default" : "pointer"}
       title={f.from ? `${f.from} → ${f.path}` : gone ? `${f.path} (deleted)` : f.path}
@@ -149,10 +149,8 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
       onClick={() => openTurnFile(f)}
       onContextMenu={(e) => openMenu(e, () => fileBadgeMenu(f), name)}
     >
-      <Text as="span" fontWeight="medium" flexShrink={0} color={`diff.${KIND[f.status]}.fg`}>
-        {f.status}
-      </Text>
-      <Text as="span" truncate minW="0" flexShrink={dir ? 0 : 1} maxW="full" textDecoration={gone ? "line-through" : undefined}>
+      <FileIcon file={f.path} />
+      <Text as="span" truncate minW="0" flexShrink={dir ? 0 : 1} maxW="full" color={`diff.${KIND[f.status]}.fg`} textDecoration={gone ? "line-through" : undefined}>
         {name}
       </Text>
       {dir && folder && (
@@ -160,6 +158,16 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
           <FitPath path={folder} plain />
         </Text>
       )}
+      <Box flex="1" />
+      {lines && lines.additions + lines.deletions > 0 && (
+        <Text as="span" flexShrink={0} fontFamily="mono" fontSize="note" whiteSpace="nowrap">
+          {lines.additions > 0 && <chakra.span color="diff.added.fg">+{lines.additions}</chakra.span>}
+          {lines.deletions > 0 && <chakra.span color="diff.removed.fg"> −{lines.deletions}</chakra.span>}
+        </Text>
+      )}
+      <Text as="span" flexShrink={0} w="10px" fontSize="note" fontWeight="medium" color={`diff.${KIND[f.status]}.fg`}>
+        {f.status}
+      </Text>
     </chakra.button>
   );
 }
@@ -178,22 +186,22 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
   const toggle = () => setOpen((o) => !o);
   const review = pending && !readOnly ? openAllChanges : undefined;
   return (
-    <Card role="group" aria-label={title}>
-      <Flex align="center" gap="2" pl="3" pr="2.5" py="1.5" onContextMenu={(e) => openMenu(e, () => filesCardMenu(files, open, toggle, review), title)}>
-        <chakra.button type="button" data-menu="" aria-expanded={open} display="flex" alignItems="center" gap="2.5" flex="1" minW="0" minH="32px" px="1" rounded="l2" textAlign="left" fontWeight="medium" _focusVisible={FOCUS} onClick={toggle}>
+    <Box w="full" role="group" aria-label={title} data-fades-in="">
+      <Flex align="center" gap="2" onContextMenu={(e) => openMenu(e, () => filesCardMenu(files, open, toggle, review), title)}>
+        <chakra.button type="button" data-menu="" aria-expanded={open} display="flex" alignItems="center" gap="2" flex="1" minW="0" minH="30px" px="1" rounded="l2" textAlign="left" color="fg.subtle" _focusVisible={FOCUS} onClick={toggle}>
           <Chevron open={open} />
           <Text as="span" truncate>
             {title}
           </Text>
         </chakra.button>
         {review && (
-          <Button size="xs" variant="subtle" px="3.5" onClick={review}>
+          <Button size="2xs" variant="outline" onClick={review}>
             Review
           </Button>
         )}
       </Flex>
       {open && (
-        <Box px="2" pb="2">
+        <Box>
           {!folders && files.map((f) => <FileRow key={f.path} f={f} dir />)}
           {folders?.map(({ dir, files: inside }, i) => {
             const shown = folds[dir] ?? i === 0;
@@ -201,7 +209,7 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
             const name = dir || "Project folder";
             return (
               <Box key={dir}>
-                <chakra.button type="button" data-menu="" aria-expanded={shown} display="flex" alignItems="center" gap="2" w="full" minH="32px" px="2" rounded="l3" textAlign="left" title={name} _hover={{ bg: "bg.muted" }} _focusVisible={{ ...FOCUS, outlineOffset: "-1.5px" }} onClick={flip} onContextMenu={(e) => openMenu(e, () => folderMenu(dir, inside, shown, flip), name)}>
+                <chakra.button type="button" data-menu="" aria-expanded={shown} display="flex" alignItems="center" gap="2" w="full" minH="var(--pv-row-h)" px="1" rounded="l2" textAlign="left" title={name} _hover={{ bg: "bg.muted" }} _focusVisible={{ ...FOCUS, outlineOffset: "-1.5px" }} onClick={flip} onContextMenu={(e) => openMenu(e, () => folderMenu(dir, inside, shown, flip), name)}>
                   <Chevron open={shown} />
                   <Text as="span" flex="1" minW="0" truncate fontFamily={dir ? "mono" : undefined} fontSize="body">
                     <FitPath path={name} plain />
@@ -222,7 +230,7 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
           })}
         </Box>
       )}
-    </Card>
+    </Box>
   );
 }
 

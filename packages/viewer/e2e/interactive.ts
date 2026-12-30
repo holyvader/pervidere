@@ -105,8 +105,8 @@ step("log and back, answered after a reload: the script got both answers");
 
 // ── The Terminal tab ─────────────────────────────────────────────────────────────────────────────
 await page.keyboard.press("Control+`");
-await page.locator(".pv-ttab").first().waitFor({ timeout: 10_000 }).catch(() => fail("no shell in the Terminal tab"));
-if ((await page.locator(".pv-ttab").count()) !== 1) await fail("a script's terminal must not be a tab here");
+await page.locator("[data-terminal]").first().waitFor({ timeout: 10_000 }).catch(() => fail("no shell in the Terminal tab"));
+if ((await page.locator("[data-terminal]").count()) !== 1) await fail("a script's terminal must not be a tab here");
 await page.waitForFunction(() => document.activeElement?.closest(".pv-term"), null, { timeout: 5000 });
 await page.waitForTimeout(800);
 await page.keyboard.type("npm run init\n");

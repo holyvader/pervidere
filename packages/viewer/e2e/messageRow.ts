@@ -107,10 +107,10 @@ try {
   await page.keyboard.press("Escape");
   await effort.click({ button: "right" });
   check(await menuHas("Open AI settings"), "right-click on the effort");
-  const wide = (await effort.boundingBox())!.width;
+  const bars = await effort.locator("svg, [class*=bars]").first().isVisible();
   await panel.getByRole("button", { name: /^New conversation/ }).click();
   check((await effort.getAttribute("aria-label")) === "Effort: Default", "IDE-72 a new conversation starts from the AI settings again");
-  check(wide > 60, "the level's name shows beside its bars");
+  check(bars, "the level's bars show; its name is in the tooltip while the panel is narrow");
 
   await page.evaluate(() => (window as any).__pvAgent.getState().setEffort("xhigh"));
   await shot("extra");

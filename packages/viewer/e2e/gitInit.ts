@@ -142,7 +142,7 @@ try {
   await page.keyboard.press("Enter");
   const dialog = page.locator("[data-commit-dialog]");
   await dialog.waitFor({ timeout: 10000 }).then(() => ok("Git: Commit… opens the Commit dialog"), () => fail("the Commit dialog should open"));
-  await page.getByText(`${onDisk} of ${onDisk} changed files ticked · the first commit`).first().waitFor({ timeout: 10000 }).then(() => ok("the dialog ticks every file and says it's the first commit"), () => fail("the dialog should list every file for the first commit"));
+  await page.getByText(`${onDisk} of ${onDisk} files · the first commit`).first().waitFor({ timeout: 10000 }).then(() => ok("the dialog ticks every file and says it's the first commit"), () => fail("the dialog should list every file for the first commit"));
   // its diff shows a new file in full (nothing to compare with)
   await dialog.locator(".pv-commit__diff").getByText("export").first().waitFor({ timeout: 10000 }).then(() => ok("the dialog's diff shows the picked file as new"), () => fail("the dialog's diff should show the new file"));
   // the dialog's own right-click menu still opens inside it

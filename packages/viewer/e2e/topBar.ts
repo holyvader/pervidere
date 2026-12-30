@@ -137,8 +137,23 @@ try {
   check(!(await panel.isVisible()), "the dropdown is gone");
   await page.waitForTimeout(600);
   await shot("compared");
+  // Compare in the one dialog frame: the number is a link with its menu, the diagram's options over it
+  const number12 = page.locator("button.pv-allch__title-n");
+  await number12.click({ button: "right" });
+  check((await page.getByRole("menuitem").allInnerTexts()).includes("Copy link"), "LOOK-R36 the request's number is a link, with a menu");
+  await page.keyboard.press("Escape");
+  const [tools, canvas] = await page.evaluate(() => [".pv-allch__tools", ".pv-allch__diagram .react-flow"].map((q) => document.querySelector(q)!.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
+  check(tools!.bottom <= canvas!.top + 0.5, "LOOK-R36 the diagram's options are in a bar over it, not on it");
   await page.keyboard.press("Escape");
   await page.evaluate(() => (window as any).__pvCompare.setState({ open: false, comparison: undefined, source: "worktree" }));
+  // the status bar: right-click it to pick what it shows
+  const bar = page.locator(".pv-status");
+  await bar.click({ button: "right", position: { x: 700, y: 12 } });
+  await page.getByRole("menuitem", { name: /^Scripts/ }).click();
+  check((await bar.getByRole("button", { name: /Scripts/ }).count()) === 0, "LOOK-R33 Scripts unticked: gone from the status bar");
+  await bar.click({ button: "right", position: { x: 700, y: 12 } });
+  await page.getByRole("menuitem", { name: /^Scripts/ }).click();
+  check((await bar.getByRole("button", { name: /Scripts/ }).count()) === 1, "LOOK-R33 …and ticked: back");
 
   await compare.click();
   await paste("https://github.com/acme/demo/tree/feat/only-there");

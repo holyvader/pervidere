@@ -228,6 +228,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "help.welcome": palette("help.welcome"),
   "help.whatsNew": { run: () => openWhatsNew(), enabled: canWhatsNew },
   "help.tour": { run: () => openIntro(), enabled: () => true },
+  "help.viewKeys": palette("help.viewKeys"),
   "help.keys": { run: () => st().setSettingsOpen(true, "Editor"), enabled: () => true },
   "help.log": { run: () => void openServerLog().catch((e: Error) => st().notify(e.message)), enabled: () => true },
 };

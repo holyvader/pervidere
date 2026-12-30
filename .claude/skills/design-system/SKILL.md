@@ -84,4 +84,5 @@ Design-system components are for chrome (toolbar, sidebar, dialogs, menus). Thin
 - Theming uses `createSystem`/`defineConfig`, not `extendTheme`. Provider: `<ChakraProvider value={system}>`.
 - `asChild` merges props into the child (e.g. `Button asChild><a href>`).
 - Sizes on small widgets go down to `2xs`/`xs`. `colorPalette="orange"` recolors a component's palette.
+- `Modal` is the one dialog frame (LOOK-R36): title, `description` beside it on the line (under it when it doesn't fit; cut only in `cover`), `headerActions`, Close, a line under them. No dialog lays out a head of its own.
 - Dialog `initialFocusEl` takes a function returning an element. The `Modal` wrapper accepts a ref. `Modal` `flush` + `height`: a body without padding or its own scroll, for content that lays itself out (Settings: a menu and a pane).

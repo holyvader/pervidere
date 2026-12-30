@@ -72,7 +72,6 @@ export function CommitChangesModal({
       size="cover"
       height="min(860px, calc(100dvh - 80px))"
       flush
-      compactHeader
       title={
         <span className="pv-gitlog-cm__title" data-commit-title={sha} title={subject}>
           <span className="pv-gitlog-cm__sha">{shortSha(sha)}</span> {subject || "(no subject)"}

@@ -150,8 +150,6 @@ try {
   check(has(await labels(), "Check all", "Read the contracts again"), "right-click on the side panel's empty space");
   await page.locator(".pv-ct__detail .pv-ct__place").first().click({ button: "right" });
   check(has(await labels(), "Open test", "Show in Tests"), "right-click on a test in the details");
-  await page.locator(".pv-status__contracts").click({ button: "right" });
-  check(has(await labels(), "Check all"), "right-click on the status bar's item");
   await folder("").click();
   await page.locator(".pv-ct__notes button").first().click({ button: "right" });
   check(has(await labels(), "Open", "Copy"), "right-click on a concept");
@@ -211,7 +209,10 @@ try {
   check(await stateIs("PAY-12", "tested"), "and the other scenarios are not");
   await row("PAY-11").click();
   check(/Failed\s+payment-service\.test\.ts:\d+/.test(await page.locator(".pv-ct__detail .pv-ct__place").first().innerText()), "the details name the failed test and its line");
-  check(((await page.locator(".pv-status__contracts").innerText()).trim() === "2 broken"), "the status bar counts them");
+  check(((await page.locator(".pv-status__contracts").innerText()).trim() === "2 contracts broken"), "the status bar counts them");
+  await page.locator(".pv-status__contracts").click({ button: "right" });
+  check(has(await labels(), "Check all"), "right-click on the status bar's item");
+  await page.keyboard.press("Escape");
   await shot("02-broken");
   undo();
   await page.getByRole("button", { name: "Read the contracts again" }).click();

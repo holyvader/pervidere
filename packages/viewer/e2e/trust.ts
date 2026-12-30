@@ -83,9 +83,9 @@ try {
   await menu.waitFor({ state: "hidden" });
   await dialog.getByRole("button", { name: "Stay in Restricted mode" }).click();
   await gone();
-  check(await status("Restricted mode").isVisible(), "staying restricted: the status bar says so");
+  check(await status("Restricted").isVisible(), "staying restricted: the status bar says so");
   await page.reload();
-  await status("Restricted mode").waitFor({ timeout: 30_000 });
+  await status("Restricted").waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1000);
   check(!(await dialog.isVisible()), "it doesn't ask again by itself");
 
@@ -101,11 +101,11 @@ try {
   await gone();
 
   // the status bar
-  await status("Restricted mode").click({ button: "right" });
+  await status("Restricted").click({ button: "right" });
   await menu.getByRole("menuitem", { name: "Review project trust" }).click();
   await dialog.getByRole("button", { name: "Trust project" }).click();
   await gone();
-  await status("Trusted").waitFor();
+  await status("Restricted").waitFor({ state: "detached" });
   check(true, "Review project trust, from the menu, trusts it");
   await box.click();
   await page.keyboard.type("hello again");
@@ -117,14 +117,17 @@ try {
   writeFileSync(join(tmp, "shared/review/SKILL.md"), "Review twice.\n");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.waitForTimeout(1000);
-  check(await status("Trusted").isVisible(), "a change of its assistant files leaves it trusted");
+  check((await status("Restricted").count()) === 0, "a change of its assistant files leaves it trusted");
   await page.reload();
-  await status("Trusted").waitFor({ timeout: 30_000 });
+  await page.locator("[data-types]").waitFor({ timeout: 30_000 });
+  await status("Restricted").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
+  check((await status("Restricted").count()) === 0, "a trusted project needs no word in the status bar");
   check(!(await dialog.isVisible()), "opened again, it doesn't ask");
-  await status("Trusted").click();
+  await page.getByRole("button", { name: /^Folder: / }).click({ button: "right" });
+  await menu.getByRole("menuitem", { name: /^Project trust/ }).click();
   await dialog.getByRole("heading", { name: "shop is trusted" }).waitFor();
   await dialog.getByRole("button", { name: "Restrict project" }).click();
-  await status("Restricted mode").waitFor();
+  await status("Restricted").waitFor();
   check(true, "Trusted opens it too, and Restrict project takes the trust back");
   check(!errors.length, `no page errors ${errors.join("; ")}`);
 } catch (e) {

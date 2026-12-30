@@ -1,21 +1,21 @@
-import { ActionIconButton, Box, chakra, Flex, Link, Text } from "@pervidere/design-system";
-import { IconClear, IconClose, IconDebug, IconOpen, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
+import { ActionIconButton, Box, Button, chakra, FilterField, FilterRow, Flex, Text } from "@pervidere/design-system";
+import { IconClear, IconDebug, IconMore, IconPlay, IconRescan, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { usePersistentState } from "../../lib/settings.ts";
 import { type OutputView, OutputToolbar, StructuredLog } from "../output/StructuredLog.tsx";
-import { firstScript, isInstall, onScreen, portOf, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
+import { firstScript, isInstall, onScreen, portOf, portTaken, runFor, type RunView, runWords, scriptLabel, scriptLinkFile, scriptPort, useScripts } from "../../lib/scripts.ts";
 import { failureOf, usePackages } from "../../lib/packages.ts";
 import { PackagesFailureCard } from "../packages/PackagesList.tsx";
 import { wishFocus } from "../../lib/terminal.ts";
 import { clearTerminalScreen, ScriptScreen } from "../terminal/TerminalPanel.tsx";
-import { FreePortButton } from "./FreePort.tsx";
+import { FreePortDialog, freePortHint } from "./FreePort.tsx";
 import { RunLog } from "./RunLog.tsx";
 import { isClearKey } from "./runLogMenu.tsx";
 import { scriptRowMenu } from "./scriptsMenu.tsx";
 import { keyHint } from "../../lib/keymap.ts";
 import "./scripts.css";
-import { openMenu } from "../../lib/menuHost.ts";
+import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { useExplorer, showCode } from "../../store.ts";
 
@@ -66,6 +66,9 @@ export function ScriptsConsole() {
     if (Object.keys(rest).length) setFilters((f) => ({ ...f, ...rest }));
   };
 
+  const [query, setQuery] = useState("");
+  const [freeing, setFreeing] = useState<number>();
+
   // Esc closes it (when focus is in it)
   useEffect(() => {
     if (open) sheet.current?.focus({ preventScroll: true });
@@ -83,10 +86,14 @@ export function ScriptsConsole() {
   const failure = useMemo(() => (open ? failureOf(pickedRun, dir, packages) : undefined), [open, pickedRun, dir, packages]);
   if (!open) return null;
   const names = Object.keys(info?.scripts ?? {});
+  const listed = names.filter((n) => scriptLabel(n).toLowerCase().includes(query.trim().toLowerCase()));
   const current = picked;
   const view = pickedRun;
   const running = view?.summary.status === "running";
-  const port = current ? scriptPort(info?.scripts[current], view) : undefined;
+  const port = current && !isInstall(current) ? scriptPort(info?.scripts[current], view) : undefined;
+  const taken = view ? portTaken(view.log) : undefined;
+  const menuOf = (name: string, freeable?: number) =>
+    scriptRowMenu(name, { command: info?.scripts[name], run: runs[name], install: isInstall(name), port: freeable }, { ...actions, freePort: setFreeing, ...(info ? { openPackageJson: () => openPackageJson(info.dir) } : {}) });
 
   return (
     <chakra.section
@@ -106,22 +113,21 @@ export function ScriptsConsole() {
       }}
     >
       <nav className="pv-scripts__list" aria-label="package.json scripts">
-        <Flex align="center" justify="space-between" px="3" pt="1" pb="2">
-          <Text textStyle="panelLabel" color="fg.subtle">
-            Scripts
-          </Text>
-          {info && (
-            <Text fontFamily="mono" fontSize="note" color="fg.subtle" title={`${info.dir}/package.json`}>
-              {info.manager}
-            </Text>
-          )}
-        </Flex>
+        <FilterRow>
+          <FilterField label="Find a script" placeholder="Find a script" value={query} onValueChange={setQuery} onKeyDown={(e) => (e.key === "Escape" && query ? (e.stopPropagation(), setQuery("")) : e.key === "Enter" && listed[0] && show(listed[0]))} />
+        </FilterRow>
+        <div className="pv-scripts__rows">
         {error && (
           <Text px="3" fontSize="note" color="fg.muted">
             {error}
           </Text>
         )}
-        {names.map((name) => {
+        {info && names.length > 1 && !listed.length && (
+          <Text px="3" pt="2" fontSize="note" color="fg.muted">
+            No script has “{query.trim()}” in its name.
+          </Text>
+        )}
+        {listed.map((name) => {
           const r = runs[name];
           const on = name === current;
           const install = isInstall(name);
@@ -131,10 +137,15 @@ export function ScriptsConsole() {
               className="pv-scripts__row"
               data-on={on || undefined}
               data-install={install || undefined}
-              onContextMenu={(e) =>
-                openMenu(e, () => scriptRowMenu(name, { command: info?.scripts[name], run: r, install }, { ...actions, ...(info ? { openPackageJson: () => openPackageJson(info.dir) } : {}) }), scriptLabel(name))
-              }
+              onContextMenu={(e) => openMenu(e, () => menuOf(name), scriptLabel(name))}
             >
+              {r?.summary.status === "running" ? (
+                <span className="pv-scripts__mark">
+                  <RunMark run={r} />
+                </span>
+              ) : (
+                <ActionIconButton size="2xs" className="pv-scripts__run" label={install ? `Install the dependencies (${info!.scripts[name]})` : `Run ${name}`} icon={install ? <IconRescan /> : <IconPlay />} onClick={() => void run(name)} />
+              )}
               <button
                 type="button"
                 className="pv-scripts__pick"
@@ -142,17 +153,13 @@ export function ScriptsConsole() {
                 title={install ? `Install the dependencies: ${info!.scripts[name]}` : info!.scripts[name]}
                 onClick={() => show(name)}
               >
-                <RunMark run={r} />
                 <span className="pv-scripts__name">{scriptLabel(name)}</span>
-                {install && <span className="pv-scripts__port">deps</span>}
                 {r?.summary.asks && <span className="pv-scripts__asks">asks</span>}
+                {r && r.summary.status !== "running" && <RunMark run={r} />}
                 {r?.summary.status === "running" && r.summary.url && <span className="pv-scripts__port">{portOf(r.summary.url)}</span>}
+                {install && !r && <span className="pv-scripts__port">{info!.manager}</span>}
               </button>
-              {r?.summary.status === "running" ? (
-                <ActionIconButton size="2xs" label={`Stop ${scriptLabel(name)}`} icon={<IconStop />} onClick={() => void stop(name)} />
-              ) : (
-                <ActionIconButton size="2xs" label={install ? `Install the dependencies (${info!.scripts[name]})` : `Run ${name}`} icon={<IconPlay />} onClick={() => void run(name)} />
-              )}
+              {r?.summary.status === "running" && <ActionIconButton size="2xs" label={`Stop ${scriptLabel(name)}`} icon={<IconStop />} onClick={() => void stop(name)} />}
             </div>
           );
         })}
@@ -161,62 +168,64 @@ export function ScriptsConsole() {
             This package.json has no scripts of its own.
           </Text>
         )}
+        </div>
       </nav>
       <Flex direction="column" flex="1" minW="0">
-        <Flex align="center" gap="2" h="40px" pl="3.5" pr="2" borderBottomWidth="1px" borderColor="border" flexShrink={0}>
+        <div className="pv-scripts__bar" role="toolbar" aria-label="Script" data-menu="" onContextMenu={(e) => current && openMenu(e, () => menuOf(current, port), scriptLabel(current))}>
           {current ? (
             <>
-              <Text fontWeight="semibold" fontSize="body">
+              {view && <RunMark run={view} />}
+              <span className="pv-scripts__title" title={info?.scripts[current]}>
                 {scriptLabel(current)}
-              </Text>
-              <Text fontFamily="mono" fontSize="note" color="fg.subtle" truncate minW="0" title={info?.scripts[current]}>
-                {info?.scripts[current]}
-              </Text>
-              {view && (
-                <Text fontFamily="mono" fontSize="note" color={view.summary.status === "failed" ? "diff.removed.fg" : "fg.muted"} flexShrink={0}>
-                  · {runWords(view.summary)}
-                  {view.summary.debug && view.summary.status === "running" ? " · debugger on" : ""}
-                </Text>
+              </span>
+              {view ? (
+                <span className="pv-scripts__state" data-status={view.summary.status}>
+                  {running && !view.summary.asks ? runFor(view.summary) : runWords(view.summary)}
+                  {view.summary.debug && running ? " · debugger on" : ""}
+                </span>
+              ) : (
+                <span className="pv-scripts__state pv-scripts__command">{info?.scripts[current]}</span>
+              )}
+              {running && view?.summary.url && (
+                <a className="pv-link pv-scripts__url" href={view.summary.url} target="_blank" rel="noreferrer">
+                  {view.summary.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                </a>
               )}
             </>
           ) : (
-            <Text fontSize="body" color="fg.muted">
-              No script chosen
-            </Text>
+            <span className="pv-scripts__state">No script chosen</span>
           )}
           <Box flex="1" />
-          {running && view?.summary.url && (
-            <Link href={view.summary.url} target="_blank" rel="noreferrer" fontSize="note" color="fg.muted" display="inline-flex" alignItems="center" gap="1" flexShrink={0}>
-              {view.summary.url.replace(/^https?:\/\//, "").replace(/\/$/, "")} <IconOpen size={12} />
-            </Link>
+          {current && taken !== undefined && !running && (
+            <Button size="2xs" variant="outline" title={freePortHint(taken)} onClick={() => setFreeing(taken)}>
+              Free port {taken}
+            </Button>
           )}
-          {current &&
-            (running ? (
-              <>
-                {!isInstall(current) && (
-                  <ActionIconButton
-                    size="xs"
-                    label={view?.summary.debug ? `Restart ${scriptLabel(current)} without the debugger` : `Restart ${scriptLabel(current)} with the debugger (breakpoints stop in its Node code)`}
-                    icon={<IconDebug />}
-                    color={view?.summary.debug ? "orange.fg" : undefined}
-                    onClick={() => void restart(current, { debug: !view?.summary.debug })}
-                  />
-                )}
-                <ActionIconButton size="xs" label={`Restart ${scriptLabel(current)}`} icon={<IconRestart />} onClick={() => void restart(current)} />
-                <ActionIconButton size="xs" label={`Stop ${scriptLabel(current)}`} icon={<IconStop />} onClick={() => void stop(current)} />
-              </>
-            ) : (
-              <>
-                {!isInstall(current) && (
-                  <ActionIconButton size="xs" label={`Run ${scriptLabel(current)} with the debugger (breakpoints stop in its Node code)`} icon={<IconDebug />} onClick={() => void run(current, { debug: true })} />
-                )}
+          {current && (
+            <>
+              {!isInstall(current) && (
+                <ActionIconButton
+                  size="xs"
+                  label={!running ? `Run ${scriptLabel(current)} with the debugger (breakpoints stop in its Node code)` : view?.summary.debug ? `Restart ${scriptLabel(current)} without the debugger` : `Restart ${scriptLabel(current)} with the debugger (breakpoints stop in its Node code)`}
+                  icon={<IconDebug />}
+                  color={running && view?.summary.debug ? "orange.fg" : undefined}
+                  onClick={() => (running ? void restart(current, { debug: !view?.summary.debug }) : void run(current, { debug: true }))}
+                />
+              )}
+              {running ? (
+                <>
+                  <ActionIconButton size="xs" label={`Restart ${scriptLabel(current)}`} icon={<IconRestart />} onClick={() => void restart(current)} />
+                  <ActionIconButton size="xs" label={`Stop ${scriptLabel(current)}`} icon={<IconStop />} color="diff.removed.fg" onClick={() => void stop(current)} />
+                </>
+              ) : (
                 <ActionIconButton size="xs" label={`${view ? "Run again" : "Run"}: ${scriptLabel(current)}`} icon={view ? <IconRestart /> : <IconPlay />} onClick={() => void run(current)} />
-                {view && <ActionIconButton size="xs" label={`Dismiss this run (its output and status go)`} icon={<IconClose />} onClick={() => void dismiss(current)} />}
-              </>
-            ))}
-          {current && !isInstall(current) && port !== undefined && <FreePortButton port={port} />}
-          {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current!)} />}
-        </Flex>
+              )}
+              {view && <ActionIconButton size="xs" label={`Clear the output (${keyHint("clearOutput")})`} icon={<IconClear />} disabled={!view.log} onClick={() => clearLog(current)} />}
+              <ActionIconButton size="xs" label="More" icon={<IconMore />} aria-haspopup="menu" onClick={(e) => openMenuBelow(e.currentTarget, menuOf(current, port), scriptLabel(current))} />
+            </>
+          )}
+        </div>
+        {freeing !== undefined && <FreePortDialog port={freeing} onClose={() => setFreeing(undefined)} />}
         {failure && <PackagesFailureCard f={failure} />}
         {(() => {
           const log = view?.log ?? "";

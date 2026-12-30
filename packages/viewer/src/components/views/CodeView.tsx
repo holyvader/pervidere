@@ -72,7 +72,8 @@ import { findInCurrent, saveCurrent, shownState } from "../../lib/codeEditorSess
 import { topKeys } from "../../lib/keyLevels.ts";
 import { keyPickEntries } from "../menus/keyMenu.tsx";
 import { KeyCrumbs } from "./KeyCrumbs.tsx";
-import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
+import { StatusSlot, StatusText } from "../StatusBar.tsx";
+import { ViewKeys } from "../ViewKeys.tsx";
 
 import type { FormatterInfo } from "../../lib/api.ts";
 import { formatterLabel, loadFormatter } from "../../lib/formatter.ts";
@@ -85,7 +86,9 @@ import { Watermark } from "./Watermark.tsx";
 import { showSideView } from "../../lib/sideViews.ts";
 import { checkSetup, closeWelcome, openWelcome, useWelcome, useWelcomeOpens, welcomeIn } from "../../lib/welcome.ts";
 import { isAway } from "../../lib/workspace.ts";
-import { openMenu } from "../../lib/menuHost.ts";
+import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
+import { useStatusItem } from "../../lib/statusItems.ts";
+import { lineMenu } from "../statusMenu.tsx";
 import { WelcomeView } from "../welcome/WelcomeView.tsx";
 import { welcomeTabEntries } from "../welcome/welcomeMenus.tsx";
 import { nodesOfKind } from "../../graph/perProject.ts";
@@ -559,17 +562,20 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
   }, [snapshot.rootDir, active]);
   const info = fmt?.key === fmtKey ? fmt.info : undefined;
   const fmtName = formatterLabel(info);
+  const indent = info && `${info.indent.tabs ? "Tab" : `${info.indent.width} spaces`}${fmtName ? ` · ${fmtName}${info.missing ? " (not installed)" : ""}` : ""}`;
+  const shows = { line: useStatusItem("line"), language: useStatusItem("language"), format: useStatusItem("format") };
   return (
     <>
       <StatusSlot side="left">
+        {/* the files on disk need no word (LOOK-R33): what is looked at instead of them does */}
         {exact ? (
-          <StatusText title="What the Code view shows: the files on disk">{sourceOf(snapshot).label}</StatusText>
+          isAway(snapshot) && <StatusText title="What the Code view shows">{sourceOf(snapshot).label}</StatusText>
         ) : (
           <StatusText title="This snapshot isn't the files on disk: declarations and usages come from its relations">Approximate: not the working tree</StatusText>
         )}
       </StatusSlot>
       <StatusSlot side="right">
-        {(active ? effectiveView(view, fileCan(snapshot, index, active)) : "code") === "code" && <StatusKeys area="editor" title="Code keys" shortcuts={codeKeys(keymap)} />}
+        {(active ? effectiveView(view, fileCan(snapshot, index, active)) : "code") === "code" && <ViewKeys area="editor" title="Code keys" shortcuts={codeKeys(keymap)} />}
       </StatusSlot>
       {active && (
         <StatusSlot side="right">
@@ -578,10 +584,13 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
               {unsaved} unsaved
             </span>
           )}
-          <span className="pv-status__text pv-status__mono">
-            {eol && `${eol} · `}Ln {line ?? 1}, Col {(col ?? 0) + 1}
-          </span>
-          {info && (
+          {shows.line && (
+            <button type="button" className="pv-status__line" aria-haspopup="menu" title="Go to a line, line endings and indentation" onClick={(e) => openMenuBelow(e.currentTarget, lineMenu({ eol, indent }), "This file")}>
+              Ln {line ?? 1}, Col {(col ?? 0) + 1}
+            </button>
+          )}
+          {shows.format && eol && <span className="pv-status__text">{eol}</span>}
+          {shows.format && info && (
             <span
               className="pv-status__text"
               title={
@@ -592,11 +601,10 @@ function CodeStatus({ snapshot }: { snapshot: Snapshot }) {
                     : `Formatted with ${fmtName} (${info.config})${info.eslint || info.name === "biome" ? `, its linter's safe fixes first${info.eslint ? ` (ESLint, ${info.eslint.config})` : ""}` : ""}: ⌥${MOD}L reformats, and saving does (Settings → Editor)`
               }
             >
-              {info.indent.tabs ? "Tab" : `${info.indent.width} spaces`}
-              {fmtName ? ` · ${fmtName}${info.missing ? " (not installed)" : ""}` : ""}
+              {indent}
             </span>
           )}
-          <span className="pv-status__text">{LANGUAGES[ext] ?? (active && pluginLanguageFor(active)?.label) ?? (ext.toUpperCase() || "Text")}</span>
+          {shows.language && <span className="pv-status__text">{LANGUAGES[ext] ?? (active && pluginLanguageFor(active)?.label) ?? (ext.toUpperCase() || "Text")}</span>}
         </StatusSlot>
       )}
     </>

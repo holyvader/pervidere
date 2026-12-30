@@ -122,18 +122,18 @@ export const Markdown = memo(function Markdown({ text, linkOf }: { text: string;
   return <Blocks blocks={blocks} linkOf={linkOf} remote={remote} />;
 });
 
-/** An answer as chat bubbles: one, or one per section of a long one (memoized: only the answer being written draws again). */
+/** An answer, plain on the panel, a long one in its sections (memoized: only the answer being written draws again). */
 export const Answer = memo(function Answer({ text, linkOf }: { text: string; linkOf?: LinkOf }) {
   const remote = useProjectRemote();
   const bubbles = useMemo(() => answerBubbles(parseBlocks(text)), [text]);
   return bubbles.map((blocks, i) => (
-    <Bubble key={i}>
+    <Box key={i} className="pv-ai-answer" w="full" minW="0" px="1">
       <Blocks blocks={blocks} linkOf={linkOf} remote={remote} airy />
-    </Bubble>
+    </Box>
   ));
 });
 
-/** One of Claude's bubbles. Code and tables sit on the panel's own background in it, to stay readable. */
+/** What an assistant says in a frame of its own (an error). Code and tables sit on the panel's own background in it, to stay readable. */
 export function Bubble({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
     <Box

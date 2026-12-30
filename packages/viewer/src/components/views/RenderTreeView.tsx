@@ -37,7 +37,8 @@ import { TreeChangeStrip } from "./ChangeStrip.tsx";
 import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { TreeTools } from "./TreeTools.tsx";
-import { StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
+import { StatusSlot, ToolIcon } from "../StatusBar.tsx";
+import { ViewKeys } from "../ViewKeys.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
 import { pillCoverage, stepRows, useRenderTreeCoverage } from "../coverage/treeCoverage.ts";
@@ -927,7 +928,7 @@ export function RenderTreeView({ file, side: group = "left" }: { file?: string; 
       <StatusSlot side="right">
         <StatusIcon label="Back: the previous place (⌘ [)" icon={<IconBack />} disabled={!canBack} onClick={goBack} />
         <StatusIcon label="Forward: the next place (⌘ ])" icon={<IconForward />} disabled={!canForward} onClick={goForward} />
-        <StatusKeys area="editor" title="Render tree keys" shortcuts={TREE_KEYS} note={'A "when" pill folds what renders when it holds; "renders itself" shows a component\'s own render around what it was handed.'} />
+        <ViewKeys area="editor" title="Render tree keys" shortcuts={TREE_KEYS} note={'A "when" pill folds what renders when it holds; "renders itself" shows a component\'s own render around what it was handed.'} />
       </StatusSlot>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu?.entries ?? []} title={menu?.title} />
     </div>

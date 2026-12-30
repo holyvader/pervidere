@@ -34,3 +34,8 @@ LOOK-R27 a changed file's name has its change's colour in every file tree and li
 LOOK-R30 a table in a panel is never wider than the panel and never scrolls sideways: when its columns don't fit, each row is stacked, its first column over the others with their names, and it goes back to columns when there is room
 LOOK-R31 a result that is good is a green icon alone in Tests, Contracts and Agents & flows; what is wrong, isn't proven, runs or waits for you has one word at the right, in its colour
 LOOK-R32 what can be done with the test, commit or run on screen is a row of named buttons beside its name or over its details, never at the end of them
+LOOK-R33 the status bar shows only what changes or needs you: a problem, a failed test and a broken contract in words, nothing for a project that is trusted; a right-click on it picks what it shows, and the keys of the view on screen are in Help
+LOOK-R34 the list of scripts and the output have the one filter row, and the script on screen has one bar: its state, name and time, its address, then what can be done with it; a port it could not have is freed there
+LOOK-R35 in a conversation only what you write is in a bubble; an answer is plain text as wide as the panel, a changed file is one row, and the message box is one frame with its tools in it
+LOOK-R36 every dialog has the one frame: its title with what it is about beside it, its tools and Close at the right, a line under them; its buttons are at the end, the main one last; nothing floats over what it shows
+LOOK-R37 the branch's ticket and pull request stand after it in the top bar as links, the state in a word; an open one is compared in the app, with ⌥ it opens in the browser

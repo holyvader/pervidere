@@ -209,3 +209,5 @@ IDE-120 another project comes up in the view you are in, from wherever you switc
   tags: projects
 IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one; New worktree and Clone repository are under the list
   tags: projects
+IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
+  tags: your project's files

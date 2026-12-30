@@ -176,6 +176,11 @@ describe("the menus", () => {
       "|",
       "Ask Claude about these requests",
     ]);
+    // CONN-12: the project's untold requests, all at once, from where requests are listed; then what the assistant is at, or proposed
+    const withOffer = (offer: { kind: "working" | "review" | "connect"; n: number }) => labels(headlineEntries(s, r, { expandAll: () => {}, collapseAll: () => {}, connect: { offer, run: () => {} } })).slice(-2);
+    expect(withOffer({ kind: "connect", n: 3 })).toEqual(["Ask Claude about these requests", "Connect the project's 3 untold requests with Claude"]);
+    expect(withOffer({ kind: "review", n: 2 })).toEqual(["Ask Claude about these requests", "Review the 2 proposals for untold requests…"]);
+    expect(withOffer({ kind: "working", n: 3 })).toEqual(["Ask Claude about these requests", "Show the requests being connected…"]);
     expect(labels(routeRequestsEntries(s, r, () => {}))).toEqual(["Show endpoints (6)", "|", "Copy summary as text", "Copy summary as Markdown table", "|", "Ask Claude about these requests"]);
     const rows = routeRequestRows(s, allRouteEndpoints(s, buildIndex(s)));
     expect(rows.map((x) => `${x.url} ${x.requests}`)).toEqual(["/trips/[id] 6", "/ 2", "/api/session 1"]);

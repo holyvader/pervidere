@@ -4,6 +4,7 @@ import type { Snapshot } from "@pervidere/schema";
 import { type Endpoint, type EndpointWay, type PathStep, type RouteEndpoints, curlTemplate, pathText, sideWord, stepLabel, stepPlace, summaryMarkdown, summaryText, whenWord } from "../../graph/routeEndpoints.ts";
 import { copyText, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
+import type { ConnectOffer } from "../../lib/connectorsDraft.ts";
 
 /*
  * The Endpoints section's right-click menus (EndpointsSection.tsx), in the standing order: navigate ·
@@ -93,7 +94,7 @@ export function stepOwnEntries(s: Snapshot, step: PathStep, path: PathStep[], ep
 }
 
 /** The headline: Expand all · Collapse all · Copy summary (text / Markdown table) · Ask Claude. */
-export function headlineEntries(s: Snapshot, r: RouteEndpoints, act: { expandAll: () => void; collapseAll: () => void; showRoute?: () => void }): MenuEntry[] {
+export function headlineEntries(s: Snapshot, r: RouteEndpoints, act: { expandAll: () => void; collapseAll: () => void; showRoute?: () => void; connect?: { offer: ConnectOffer; run: () => void } }): MenuEntry[] {
   const none = !r.endpoints.length;
   return [
     ...(act.showRoute ? [{ type: "item" as const, value: "route", label: "Show the route's details", icon: <IconRoute size={I} />, onSelect: act.showRoute }, { type: "separator" as const }] : []),
@@ -104,6 +105,9 @@ export function headlineEntries(s: Snapshot, r: RouteEndpoints, act: { expandAll
     { type: "item", value: "copy-md", label: "Copy summary as Markdown table", icon: <IconCopy size={I} />, disabled: none, onSelect: () => copyText(summaryMarkdown(s, r), "the table") },
     { type: "separator" },
     { type: "item", value: "ask", label: "Ask Claude about these requests", icon: <IconAgent size={I} />, disabled: none, onSelect: () => askClaudeAbout(summaryMarkdown(s, r)) },
+    // every request of the project the code doesn't tell, at once (or what an assistant already proposed for them)
+    ...(act.connect?.offer.kind === "connect" ? [{ type: "item" as const, value: "ask-connect", label: (act.connect.offer.n === 1 ? "Connect the project's 1 untold request" : `Connect the project's ${act.connect.offer.n} untold requests`) + " with Claude", icon: <IconAgent size={I} />, onSelect: act.connect.run }] : []),
+    ...(act.connect && act.connect.offer.kind !== "connect" ? [{ type: "item" as const, value: "connect-review", label: act.connect.offer.kind === "review" ? `Review ${act.connect.offer.n === 1 ? "the proposal" : `the ${act.connect.offer.n} proposals`} for untold requests…` : "Show the requests being connected…", icon: <IconAgent size={I} />, onSelect: act.connect.run }] : []),
   ];
 }
 

@@ -36,6 +36,7 @@ import { callWords } from "../../graph/dbUse.ts";
 import { dbCallEntries } from "./databaseMenu.tsx";
 import { DatabaseSection } from "./DatabaseSection.tsx";
 import { EndpointsSection } from "./EndpointsSection.tsx";
+import { ConnectAll } from "../backends/ConnectAll.tsx";
 import { routeEndpoints, routeOfFile } from "../../graph/routeEndpoints.ts";
 import { runsFor, servedIn, servedName } from "../../graph/served.ts";
 import { useServedPick } from "../../lib/showEndpoints.ts";
@@ -490,6 +491,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   // the switch last, under the file's own (FileViewSwitch) and in its look: it stays put when the other two go
   const callTools = (
     <>
+      {dir === "callees" && <ConnectAll />}
       {dir === "callees" && <ToolIcon label="Expand all" icon={<IconExpandAll />} onClick={expandAll} />}
       {dir === "callees" && <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={collapseAll} />}
       {!isFile && (

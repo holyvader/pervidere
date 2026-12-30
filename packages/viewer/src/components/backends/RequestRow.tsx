@@ -1,4 +1,5 @@
 import { type AgentEngine, type ApiCall, type ApiField, ENGINE_NAME, type OpenApiInfo } from "@pervidere/schema";
+import { Folded } from "./Folded.tsx";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { addressUnknown, type EndpointRef, endpointKey } from "../../graph/backendMatch.ts";
 import { type CallRow, callTree } from "../../graph/callTree.ts";
@@ -358,7 +359,15 @@ function BackendRow({ at, row, level, indent, depth }: { at: At; row: CallRow; l
           <IndentGuides depth={indent} />
           <CallName name={name} of={n} />
           <CallSignature owner={n} member={row.member} />
-          <Tok k="punct">{toggle ? (open ? " {" : " {…}") : ";"}</Tok>
+          {/* as in the project's own rows (CallTreeView): the closed body's mark opens the row, not the code (CONN-14) */}
+          {toggle && !open ? (
+            <>
+              {" "}
+              <Folded toggle={toggle} />
+            </>
+          ) : (
+            <Tok k="punct">{toggle ? " {" : ";"}</Tok>
+          )}
           <Tok k="cmt">
             {"  // "}
             <Declared n={n} member={row.member} open={() => go()} />

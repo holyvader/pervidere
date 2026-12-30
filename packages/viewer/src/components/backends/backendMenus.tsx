@@ -7,7 +7,7 @@ import { openRequests, workOf } from "../../graph/connectorWork.ts";
 import { type ConnectorIssue, connectorKey, connectorsOf, nodeAt, placeOf, seenOf } from "../../graph/connectors.ts";
 import { callWords } from "../../graph/dbUse.ts";
 import { movedIn, openConnector, saveConnectors, useConnectors, withConnector, withoutConnector } from "../../lib/connectors.ts";
-import { acceptConnect, closeConnect, connectRequests, dropConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
+import { acceptConnect, closeConnect, connectAll, type ConnectOffer, connectOffer, connectRequests, dropConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
 import { cloneBackend, closeBackends, openBackendCode, openBackends, readBackend, readDirOf, repoIdOf, saveBackends } from "../../lib/backends.ts";
 import { read } from "../../lib/projects.ts";
 import { showNodeCode } from "../../lib/codeEditor.ts";
@@ -181,7 +181,7 @@ export function requestEntries(where: At, call: ApiCall, a: Answer | undefined, 
         entries: [item("copy-address", "Address", () => copyText(address, "the address")), item("copy-request", "Method and address", () => copyText(text, "the request"))],
       },
     ],
-    [...(!where.chain.length && told.way?.length && (!told.connector || told.stale) ? [item("ask-connect", told.connector ? "Ask Claude to check it again…" : "Ask Claude what this request is…", () => askConnector(where, told, call, told.connector ? "{…}" : address), { icon: <IconAgent size={I} /> })] : []), item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
+    [...(!where.chain.length && told.way?.length && (!told.connector || told.stale) ? [item("ask-connect", told.connector ? "Ask Claude to check it again…" : "Ask Claude what this request is…", () => askConnector(where, told, call, told.connector ? "{…}" : address), { icon: <IconAgent size={I} /> }), ...(told.connector ? [] : allEntries(connectOffer(useConnect.getState(), useExplorer.getState().snapshot?.rootDir)))] : []), item("ask", "Ask Claude about this request", () => askClaudeAbout(`${text}${n ? ` (${n.filePath}:${call.line})` : ""}${a ? `, answered by ${a.backend.name}${a.match?.kind === "one" ? `: ${endpointKey(a.match.endpoint)}` : ""}` : ""}`), { icon: <IconAgent size={I} /> })],
     connector.last,
   );
 }
@@ -263,6 +263,12 @@ export function backendEntries(b: Backend, dir: string | undefined, branch: stri
 }
 
 /** The dialog's own area, and its code's. */
+/** On a request the code doesn't tell: all of the project's at once (CONN-12), or what an assistant is at or proposed for them. */
+export function allEntries(offer: ConnectOffer | undefined, run: () => void = connectAll): MenuEntry[] {
+  if (!offer || (offer.kind === "connect" && offer.n < 2)) return [];
+  return [offer.kind === "connect" ? item("ask-connect-all", `Connect all ${offer.n} untold requests` + " with Claude", run, { icon: <IconAgent size={I} /> }) : item("connect-review", offer.kind === "review" ? `Review ${offer.n === 1 ? "the proposal" : `the ${offer.n} proposals`} for untold requests…` : "Show the requests being connected…", run, { icon: <IconAgent size={I} /> })];
+}
+
 export const dialogEntries = (add: () => void, again: () => void, connect?: { n: number; run: () => void }): MenuEntry[] =>
   groups([item("add", "Add a backend…", add, { icon: <IconPlus size={I} /> }), item("again", "Read the list again", again, { icon: <IconRescan size={I} /> })], connect?.n ? [item("ask-connect", (connect.n === 1 ? "Connect 1 request" : `Connect ${connect.n} requests`) + " with Claude", connect.run, { icon: <IconAgent size={I} /> })] : []);
 export const backendCodeEntries = (selected: string, place: string, dir: string, name: string): MenuEntry[] =>

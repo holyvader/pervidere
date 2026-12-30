@@ -93,6 +93,16 @@ try {
   check(/doesn't tell which request/.test(await text(untold.first())), "the row says the code doesn't tell which request it is", await text(untold.first()));
   check(!existsSync(file), "nothing is written into the project before something is set");
   await shot("connectors-untold");
+  // all of them at once: in the call tree's bar, and on an untold request's own menu
+  const allButton = page.locator('[data-connect-all="connect"]').first();
+  await allButton.waitFor({ timeout: 8000 });
+  await shot("connect-all-bar");
+  check(/Connect \d+ requests?…/.test(await text(allButton)), "CONN-12 the call tree's bar offers to connect the project's untold requests", await text(allButton));
+  await allButton.click();
+  await page.getByRole("dialog").locator('[data-connect="ask"]').waitFor({ timeout: 5000 });
+  check((await page.getByRole("dialog").locator("[data-connect-work]").count()) >= 1, "it opens the dialog with the requests it will ask about");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 5000 });
 
   // its menu, from the keyboard
   const before = await menuOf(untold.first(), "keyboard");
@@ -217,6 +227,52 @@ try {
   await menu.getByRole("menuitem", { name: "Remove the connector" }).click();
   await issue.first().waitFor({ state: "detached", timeout: 5000 });
   check(kept()?.length === 1 && kept()![0]!.from.name === "getBooking", "removed from the file", kept());
+
+  // ── all at once, from where requests are; kept while another file or project is open, and over a restart ──
+  await page.keyboard.press("Escape");
+  await backendsDialog.waitFor({ state: "hidden", timeout: 5000 });
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.keyboard.type("Connect 1 Request");
+  await page.keyboard.press("Enter");
+  const all = page.getByRole("dialog");
+  await all.locator('[data-connect="ask"]').waitFor({ timeout: 5000 });
+  ok("CONN-12 the command list offers to connect the project's untold requests");
+  await all.locator("[data-connect-start]").click();
+  await all.locator('[data-connect="ready"]').waitFor({ timeout: 15000 });
+  const n = await all.locator("[data-proposal]").count();
+  check(n >= 1, "the fake assistant proposes", n);
+  await page.keyboard.press("Escape");
+  await all.waitFor({ state: "hidden", timeout: 5000 });
+  // another file opened: the proposals still wait, and the command list says so
+  await page.locator('[role=treeitem][data-id^="dir:src/api"]').first().click();
+  await page.locator('[role=treeitem][data-id="src/api/send.ts"]').first().dblclick();
+  const offered = async () => {
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    await page.keyboard.type("Proposal");
+    const row = page.getByRole("option", { name: /Review .*Proposals? for Requests/ }).first();
+    const there = await row.waitFor({ timeout: 4000 }).then(() => true, () => false);
+    await page.keyboard.press("Escape");
+    return there;
+  };
+  check(await offered(), "CONN-12 after another file was opened, the proposals are offered for review");
+  // the window opened anew (as after the app was closed, or another project was open): the proposals are found again
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
+  await page.getByText(/waits? for your review/).first().waitFor({ timeout: 15000 });
+  ok("CONN-12 opened again, the project says its proposals wait for a review");
+  check(await offered(), "and the command list offers the review");
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.keyboard.type("Backends in Other");
+  await page.keyboard.press("Enter");
+  const offer = page.getByRole("dialog").locator('[data-connect-offer="review"]');
+  await offer.waitFor({ timeout: 8000 });
+  await shot("connectors-review-offer");
+  await offer.getByRole("button").click();
+  await page.getByRole("dialog").locator('[data-connect="ready"]').waitFor({ timeout: 8000 });
+  check((await page.getByRole("dialog").locator("[data-proposal]").count()) === n, "CFILE-10 the same proposals are there to review", n);
+  await page.getByRole("dialog").locator("[data-connect-accept]").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 5000 });
+  check((kept()?.length ?? 0) === 1 + n, "accepted, they're in the project's file", kept());
   check(errors.length === 0, "no page errors", errors);
 } catch (e) {
   fail(`stopped: ${(e as Error).message}`);

@@ -31,26 +31,68 @@ interface ConnectStore {
   off: readonly string[];
   busy: boolean;
   problem?: string;
+  /** The requests of the open project the code doesn't tell, as counted after it was read last (ConnectDialog's useNewRequests). */
+  untold: readonly ConnectorWork[];
+  untoldRoot?: string;
 }
-export const useConnect = create<ConnectStore>(() => ({ open: false, work: [], words: "", off: [], busy: false }));
+export const useConnect = create<ConnectStore>(() => ({ open: false, work: [], words: "", off: [], busy: false, untold: [] }));
+
+/**
+ * What there is to do about the open project's requests the code doesn't tell, wherever requests are shown:
+ * an assistant is at them, its proposals wait for a review, or they can be asked about (CONN-12).
+ */
+export type ConnectOffer = { kind: "working" | "review" | "connect"; n: number };
+export function connectOffer(s: Pick<ConnectStore, "root" | "draft" | "untold" | "untoldRoot">, root: string | undefined): ConnectOffer | undefined {
+  if (!root) return undefined;
+  const draft = s.root === root ? s.draft : undefined;
+  if (draft?.state === "working") return { kind: "working", n: draft.asked };
+  if (draft?.state === "ready" && draft.proposals.length) return { kind: "review", n: draft.proposals.length };
+  const n = s.untoldRoot === root ? s.untold.length : 0;
+  return n ? { kind: "connect", n } : undefined;
+}
+export const useConnectOffer = (): ConnectOffer | undefined => {
+  const root = useExplorer((s) => s.snapshot?.rootDir);
+  const key = useConnect((s) => {
+    const o = connectOffer(s, root);
+    return o ? `${o.kind}:${o.n}` : "";
+  });
+  const [kind, n] = key.split(":");
+  return kind ? { kind: kind as ConnectOffer["kind"], n: Number(n) } : undefined;
+};
+/** `Connect 3 requests…`, `Review 2 proposals…`, `Claude is connecting requests…` */
+export const offerLabel = (o: ConnectOffer, ai: string): string => (o.kind === "working" ? `${ai} is connecting requests…` : o.kind === "review" ? `Review ${o.n === 1 ? "1 proposal" : `${o.n} proposals`}…` : `Connect ${o.n === 1 ? "1 request" : `${o.n} requests`}…`);
+/** Every request of the open project the code doesn't tell, at once; what an assistant already proposed shows itself instead. */
+export function connectAll() {
+  const s = useConnect.getState();
+  connectRequests(s.untoldRoot === rootNow() ? s.untold : []);
+}
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 const post = <T>(sub: string, body: Record<string, unknown> = {}) => getJson<T>(`/api/backends/connectors/draft${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: rootNow(), ...body }) });
 
 const POLL_MS = 700;
+/** The proposals this window has told about already. */
+const said = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Follows the proposals being made, here or before the page was loaded again. */
 export async function followConnect(): Promise<void> {
   clearTimeout(timer);
   const root = rootNow();
   if (!root) return;
+  // (another project's proposals aren't this one's)
+  if (useConnect.getState().root !== root) useConnect.setState({ root, draft: undefined, off: [] });
   let working = useConnect.getState().draft?.state === "working";
   try {
     const { draft } = await getJson<{ draft?: ConnectorsDraft }>(`/api/backends/connectors/draft?path=${encodeURIComponent(root)}`);
     if (rootNow() !== root) return;
     const s = useConnect.getState();
     if (s.busy) return;
-    if (working && draft?.state === "ready" && !s.open) useExplorer.getState().notify(`${draft.proposals.length === 1 ? "A request is" : `${draft.proposals.length} requests are`} told: nothing is kept until you review them`, { label: "Review", run: () => useConnect.setState({ open: true }) });
+    // said once for each set of proposals: when the assistant ends, or when the project is opened again and they wait
+    if (draft?.state === "ready" && draft.proposals.length && !s.open && !said.has(draft.id)) {
+      const n = draft.proposals.length;
+      useExplorer.getState().notify(working ? `${n === 1 ? "A request is" : `${n} requests are`} told: nothing is kept until you review them` : `${n === 1 ? "A proposal for a request waits" : `Proposals for ${n} requests wait`} for your review`, { label: "Review", run: () => useConnect.setState({ open: true }) });
+    }
+    if (draft?.state === "ready") said.add(draft.id);
     working = draft?.state === "working";
     useConnect.setState({ root, draft, ...(draft?.id !== s.draft?.id ? { off: [] } : {}) });
   } catch {

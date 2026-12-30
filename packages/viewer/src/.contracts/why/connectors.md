@@ -20,3 +20,12 @@ A connector is somebody's word from another day (CONN-2). Most changes to a func
 
 ## CONN-11 after the project is read again, the new requests the code doesn't tell are counted and offered to an assistant; none is asked by itself
 Bart (2026-12-29): "Also offered after a rescan finds new open requests (never started by itself)". An assistant costs time and tokens, so it starts only on a click
+
+## CONN-12 the open project's requests the code doesn't tell are offered to an assistant all at once wherever requests are listed and in the command list; while one is at them, and until its proposals are reviewed, that is what is offered instead, also after another project was opened in between
+Bart (2026-12-30): "where is an option to connect all endpoint at once? … I opened a different project/file and its gone". It was only at the bottom of the Backends dialog, and after another project was opened nothing said that proposals waited (kept by CFILE-10)
+
+## CONN-13 what the app asks an assistant about is never refused for its size: however many functions lead to a request
+Bart's project (2026-12-30): a generated client's one sender had 93 ways to it and the job answered "the ways to a sender are lists of the project's functions" for all three requests. The app and the job now share one size, and the question writes out the first ways only
+
+## CONN-14 in a backend's rows of the call tree, the closed body's `{…}` opens the row as it does in the project's own rows; the name and the place open the code
+Bart (2026-12-30): "clicking on {...} inside backend - it opens code and do not expands the row like in the frontend code"

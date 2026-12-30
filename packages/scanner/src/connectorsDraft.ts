@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AGENT_ENGINES, type AgentEngine, type Connector, type ConnectorBackendWork, type ConnectorPlace, type ConnectorProof, type ConnectorsDraft, type ConnectorWork, ENGINE_NAME, type SkillDef } from "@pervidere/schema";
 import { readLibrary } from "./agentLibrary.ts";
 import type { Answer } from "./answer.ts";
+import { cacheDir } from "./cache.ts";
 import { MODEL_NAME, type Question } from "./askOnce.ts";
 import { CONNECT_FORMAT, CONNECT_SKILL_NAME } from "./connectSkill.ts";
 import { connectorKey, connectorProblem, foundProof, readConnectors, saveConnectors } from "./connectors.ts";
@@ -26,8 +27,13 @@ export { foundProof } from "./connectors.ts";
 
 const WORDS_MAX = 4000;
 export const WORK_MAX = 400;
-const WAYS_MAX = 60;
+/** The ways to one sender, and over all of them: a generated client's one sender has a way per operation (viewer graph/connectorWork.ts sends no more). */
+export const WAYS_MAX = 400;
+export const WAYS_TOTAL = 4000;
 const WAY_MAX = 12;
+/** The ways written out in the question, for one request and in all. */
+const SHOWN_MAX = 60;
+const SHOWN_TOTAL = 1200;
 const ENDPOINTS_MAX = 3000;
 const TIMEOUT = 20 * 60_000;
 
@@ -37,6 +43,34 @@ interface Job {
 }
 /** One a project, while the app runs. */
 const jobs: Map<string, Job> = ((globalThis as { __pvConnectorDrafts?: Map<string, Job> }).__pvConnectorDrafts ??= new Map());
+
+/*
+ * Proposals waiting for a review outlive the app: they took an assistant minutes to make, and closing the
+ * app before looking at them must not cost them. Kept among the app's caches, never in the project (CFILE-10).
+ */
+const keptPath = (root: string) => join(cacheDir(root), "connector-proposals.json");
+function keep(root: string, draft: ConnectorsDraft | undefined) {
+  try {
+    if (draft?.state === "ready" && draft.proposals.length) {
+      mkdirSync(cacheDir(root), { recursive: true });
+      writeFileSync(keptPath(root), JSON.stringify(draft));
+    } else rmSync(keptPath(root), { force: true });
+  } catch {
+    // (a cache that can't be written: the proposals last as long as the app runs, as before)
+  }
+}
+/** The proposals kept from before the app was started, if they still read as proposals. */
+function kept(root: string): Job | undefined {
+  try {
+    const d = JSON.parse(readFileSync(keptPath(root), "utf8")) as ConnectorsDraft;
+    if (!isObj(d) || d.state !== "ready" || typeof d.id !== "string" || !Array.isArray(d.proposals) || !d.proposals.length || d.proposals.some((c) => connectorProblem(c))) return undefined;
+    const job: Job = { draft: { ...d, left: Array.isArray(d.left) ? d.left.filter((x) => typeof x === "string") : [] }, abort: new AbortController() };
+    jobs.set(root, job);
+    return job;
+  } catch {
+    return undefined;
+  }
+}
 
 const fail = (status: number, error: string): Answer => ({ status, body: { error } });
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -53,9 +87,11 @@ export function workProblem(work: unknown, backends: unknown): string | undefine
   if (!Array.isArray(work) || !work.length) return "There's no request to ask about";
   if (work.length > WORK_MAX) return `Up to ${WORK_MAX} requests at once`;
   const place = (p: unknown) => isObj(p) && !connectorProblem({ from: p, sends: p, request: { method: "GET", path: "/" }, by: "hand", state: "confirmed" });
+  let ways = 0;
   for (const w of work) {
     if (!isObj(w) || !place(w.sends) || typeof w.method !== "string" || w.method.length > 20 || typeof w.address !== "string" || w.address.length > 500 || !Number.isInteger(w.line)) return "work: a request with its sender, method, address and line";
-    if (!Array.isArray(w.ways) || w.ways.length > WAYS_MAX || !w.ways.every((way) => Array.isArray(way) && way.length <= WAY_MAX && way.every(place))) return "work: the ways to a sender are lists of the project's functions";
+    if (!Array.isArray(w.ways) || !w.ways.every((way) => Array.isArray(way) && way.length <= WAY_MAX && way.every(place))) return "work: the ways to a sender are lists of the project's functions";
+    if (w.ways.length > WAYS_MAX || (ways += w.ways.length) > WAYS_TOTAL) return `Too many functions lead to these requests to ask about them at once (up to ${WAYS_MAX} for one request, ${WAYS_TOTAL} in all): ask about fewer requests`;
   }
   if (!Array.isArray(backends) || backends.length > 50) return "backends must be a list";
   let n = 0;
@@ -69,8 +105,13 @@ export function workProblem(work: unknown, backends: unknown): string | undefine
 
 export function connectPrompt(a: { work: readonly ConnectorWork[]; backends: readonly ConnectorBackendWork[]; words?: string; again?: { text: string; problems: string[] } }): string {
   const at = (p: ConnectorPlace) => `${p.name} (${p.file})`;
+  // the question stays readable: of very many ways the first are written out, the rest it finds in the code
+  let room = SHOWN_TOTAL;
   const requests = a.work.map((w, i) => {
-    const ways = w.ways.length ? w.ways.map((way) => `   - ${way.map(at).join(" > ")}`).join("\n") : "   - nothing calls it: the sender itself";
+    const shown = w.ways.slice(0, Math.max(1, Math.min(SHOWN_MAX, room)));
+    room -= shown.length;
+    const more = w.ways.length - shown.length;
+    const ways = w.ways.length ? shown.map((way) => `   - ${way.map(at).join(" > ")}`).join("\n") + (more ? `\n   - and ${more} more ${more === 1 ? "way" : "ways"}: find what else calls these in the code` : "") : "   - nothing calls it: the sender itself";
     return `${i + 1}. ${w.method} ${w.address}, sent by ${at(w.sends)} at line ${w.line}. The ways to it, the nearest function last:\n${ways}`;
   });
   const backends = a.backends.map((b) => `### ${b.name}\n${b.endpoints.map((e) => `- ${e.key}${e.file ? `  (${e.file}${e.line ? `:${e.line}` : ""})` : ""}`).join("\n") || "- no endpoints read"}`);
@@ -246,11 +287,12 @@ const fakeAsk: Ask = async (q) => {
 
 /** Answers /api/backends/connectors/draft* (backends.ts has checked the method, the body and the project). */
 export async function connectorsDraftRequest(op: string, method: string | undefined, root: string, b: Record<string, unknown>, o: { ask?: Ask } = {}): Promise<Answer> {
-  const job = jobs.get(root);
+  const job = jobs.get(root) ?? kept(root);
   if (op === "connectors/draft" && method === "GET") return { status: 200, body: job ? { draft: job.draft } : {} };
   if (op === "connectors/draft/stop" || op === "connectors/draft/forget") {
     job?.abort.abort();
     jobs.delete(root);
+    keep(root, undefined);
     return { status: 200, body: {} };
   }
   if (op === "connectors/draft/save") {
@@ -266,6 +308,7 @@ export async function connectorsDraftRequest(op: string, method: string | undefi
     const rest = job.draft.proposals.filter((c) => !keys.includes(connectorKey(c)));
     if (rest.length) job.draft = { ...job.draft, proposals: rest };
     else jobs.delete(root);
+    keep(root, rest.length ? job.draft : undefined);
     return { status: 200, body: { connectors: r.connectors, saved: keys.length } };
   }
   if (op !== "connectors/draft") return fail(404, "not found");
@@ -281,8 +324,11 @@ export async function connectorsDraftRequest(op: string, method: string | undefi
   const work = b.work as ConnectorWork[];
   const next: Job = { draft: { id: randomUUID(), state: "working", engine, at: Date.now(), asked: work.length, proposals: [], left: [] }, abort: new AbortController() };
   jobs.set(root, next);
+  keep(root, undefined);
   void write(next, root, { ask, work, backends: b.backends as ConnectorBackendWork[], ...(typeof b.words === "string" && b.words.trim() ? { words: b.words.trim() } : {}), ...(typeof b.model === "string" ? { model: b.model } : {}) }).catch((e: Error) => {
     Object.assign(next.draft, { state: "failed", error: e.message });
+  }).then(() => {
+    if (jobs.get(root) === next) keep(root, next.draft);
   });
   return { status: 200, body: { draft: next.draft } };
 }

@@ -122,6 +122,16 @@ try {
   check(has(dbMenu, ["Open the call, read-only", "Copy what it does"]), "its database call's menu", dbMenu);
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
+  // a backend row's closed body: `{…}` opens the row, as in the project's own rows, and not its code
+  const inner = page.locator('.pv-calls__row[aria-expanded="true"]', { hasText: "getArticle" }).last();
+  await inner.focus();
+  await page.keyboard.press("ArrowLeft");
+  const closed = page.locator('.pv-calls__row[aria-expanded="false"]', { hasText: "getArticle" }).last();
+  await closed.locator(".pv-calls__folded").click();
+  await page.locator('.pv-calls__row[aria-expanded="true"]', { hasText: "getArticle" }).last().waitFor({ timeout: 3000 });
+  check((await page.getByRole("dialog").count()) === 0 && (await page.locator(".pv-calls__row", { hasText: "findBySlug" }).count()) > 0, "CONN-14 {…} on a backend's row opens the row, not its code");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
   // the Java code, at the call
   await query.click();
   const asks = page.getByRole("dialog").filter({ has: page.locator("[data-trust]") });

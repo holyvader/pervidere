@@ -1,0 +1,4 @@
+.pv-connect-all { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: transparent; color: var(--chakra-colors-fg-muted); font: inherit; font-size: calc(11px * var(--pv-text-scale, 1)); cursor: pointer; white-space: nowrap; }
+.pv-connect-all:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-emphasized); }
+.pv-connect-all:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-connect-all[data-connect-all="review"] { color: var(--chakra-colors-fg); border-color: var(--chakra-colors-selection-solid); }

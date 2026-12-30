@@ -10,7 +10,7 @@ import { connectorKey, ISSUE_WORDS } from "../../graph/connectors.ts";
 import { connectorsIn, movedIn, useConnectors } from "../../lib/connectors.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
-import { connectRequests } from "../../lib/connectorsDraft.ts";
+import { connectRequests, useConnectOffer } from "../../lib/connectorsDraft.ts";
 import { fetchSource } from "../../lib/api.ts";
 import { type BackendCode, checkFolder, cloneBackend, closeBackends, filledFrom, folderInfo, folderOf, loadBackends, openBackendCode, pickedFolder, readBackend, readDirOf, repoIdOf, saveBackends, setFolder, someToPick, useBackends } from "../../lib/backends.ts";
 import { folderNameOf } from "../../lib/cloneRepo.ts";
@@ -81,6 +81,9 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
   const connectorsKept = useConnectors((c) => connectorsIn(c, root));
   const moved = useConnectors((c) => movedIn(c, root));
   const issues = useMemo(() => (snapshot && index ? connectorIssues(snapshot, index, connectorsKept, moved) : []), [snapshot, index, connectorsKept, moved]);
+  // what an assistant is doing about them, or has proposed, comes first: also when asked which backend answers one request
+  const offer = useConnectOffer();
+  const waits = offer && offer.kind !== "connect" ? offer : undefined;
   const connect = () => (closeBackends(), connectRequests(untold));
   const area = (e: MouseEvent) => openMenu(e, dialogEntries(() => setView({ add: true }), () => void loadBackends(root), { n: untold.length, run: connect }), "Backends");
   const save = async (change: (l: Backend[]) => Backend[]) => {
@@ -186,7 +189,17 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
               </Box>
             </Box>
           )}
-          {!!untold.length && asked === undefined && (
+          {waits && (
+            <Flex mt="4" pt="3" borderTopWidth="1px" borderColor="border.muted" align="center" gap="3" data-connect-offer={waits.kind}>
+              <Text flex="1" {...small}>
+                {waits.kind === "review" ? `${waits.n === 1 ? "A proposal" : `${waits.n} proposals`} for requests the code doesn't tell ${waits.n === 1 ? "waits" : "wait"} for your review. Nothing is kept until you accept it.` : `${ai || "An assistant"} is reading the code to say what ${requestsWord(waits.n)} ${waits.n === 1 ? "is" : "are"}.`}
+              </Text>
+              <Button size="xs" variant="outline" onClick={connect}>
+                <IconAgent size={12} /> {waits.kind === "review" ? `Review ${waits.n === 1 ? "1 proposal" : `${waits.n} proposals`}…` : "Show…"}
+              </Button>
+            </Flex>
+          )}
+          {!waits && !!untold.length && asked === undefined && (
             <Flex mt="4" pt="3" borderTopWidth="1px" borderColor="border.muted" align="center" gap="3" data-connect-offer={untold.length}>
               <Text flex="1" {...small}>
                 The code doesn't tell what {requestsWord(untold.length)} of this project {untold.length === 1 ? "is" : "are"}: {untold.length === 1 ? "it ends" : "they end"} in a shared client. {ai || "An assistant"} can read the code and say, for you to review.

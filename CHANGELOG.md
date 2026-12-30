@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.128
+- Better: "Connect requests" is where the requests are, and proposals wait for you
+  The call tree's bar, the Endpoints head, a request's menu and the command list offer to connect all untold requests at once.
+  What an assistant proposed is kept until you review it, also after another project was opened or the app was closed.
+  Fixed: asking failed when very many functions led to one request; {…} on a backend's row opens the row, not its code.
+
 ## 0.8.127
 - Better: The code font applies everywhere the app shows code
   The font picked in Settings › Editor › Code font is also used by the Call tree and the Render tree, diffs, search results, pop-ups, Details, code in the chat and in Markdown, and test snippets.

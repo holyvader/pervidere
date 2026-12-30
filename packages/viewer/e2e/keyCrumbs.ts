@@ -1,7 +1,7 @@
 /**
- * YAML in Code, end to end, in Chromium against the Vite dev server (PORT, default 5624): colours,
+ * YAML and JSON in Code, end to end, in Chromium against the Vite dev server (PORT, default 5624): colours,
  * folding, the breadcrumb's keys with their picker and menu, the pinned lines.
- * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/yaml.ts [outDir]   (KEEP=1 leaves server and folder)
+ * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/keyCrumbs.ts [outDir]   (KEEP=1 leaves server and folder)
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -48,7 +48,9 @@ ${Array.from({ length: 8 }, (_, i) => `      - name: Step ${i}
           script: |
 ${Array.from({ length: 8 }, (_, j) => `            echo "line ${j}"`).join("\n")}
 `).join("")}`;
+const TASKS = JSON.stringify({ name: "shop", tasks: Array.from({ length: 8 }, (_, i) => ({ title: `Task ${i}`, run: { command: "bun", args: Array.from({ length: 12 }, (_, j) => `--flag-${j}`) } })) }, null, 2);
 const FILES: Record<string, string> = {
+  "config/tasks.json": TASKS,
   "package.json": JSON.stringify({ name: "shop", dependencies: { react: "19.0.0" } }),
   "src/App.tsx": "export function App() {\n  return <p>Shop</p>;\n}\n",
   "docker-compose.yml": COMPOSE,
@@ -101,7 +103,7 @@ const check = (cond: boolean, msg: string, detail?: unknown) => (cond ? ok(msg) 
 const menu = page.locator("[role=menu]").last();
 const shot = async (name: string) => outDir && (await page.screenshot({ path: join(outDir, `${name}.png`) }));
 
-const crumbs = () => page.locator("[data-yaml]").allInnerTexts();
+const crumbs = () => page.locator("[data-key-level]").allInnerTexts();
 const pins = async () => (await page.locator(".pv-codev__sticky-text").allInnerTexts()).map((t) => t.trim());
 const settle = () => page.waitForTimeout(250);
 const open = async (file: string, line: number, col = 0) => {
@@ -114,6 +116,8 @@ const scrollTo = async (top: number) => {
   await page.locator(".cm-scroller").first().evaluate((el, y) => void (el.scrollTop = y), top);
   await settle();
 };
+/** The height of a line of code (the Density setting's). */
+const lineHeight = () => page.locator(".cm-line").nth(1).evaluate((el) => el.getBoundingClientRect().height);
 const colour = (text: string) =>
   page.evaluate((t) => {
     const el = [...document.querySelectorAll(".cm-line span")].find((s) => s.textContent === t);
@@ -182,7 +186,7 @@ try {
   await open(ci, 1);
   await scrollTo(0);
   check((await pins()).length === 0, "nothing pinned at the top of a file whose keys are all in sight", await pins());
-  await scrollTo(20 * (lineOf(STEPS, "- name: Step 3") + 7));
+  await scrollTo((await lineHeight()) * (lineOf(STEPS, "- name: Step 3") + 7));
   const p = await pins();
   check(p.join(" | ") === "jobs: | test: | steps: | - name: Step 3 | with:", "IDE-55 scrolled, the lines around the top stay pinned, a line per level, at most five", p);
   await page.evaluate(() => {
@@ -218,7 +222,7 @@ try {
 
   // ↑ never hides the caret under the pinned lines
   await open(ci, lineOf(STEPS, "- name: Step 6") + 6);
-  await scrollTo(20 * (lineOf(STEPS, "- name: Step 6") + 1));
+  await scrollTo((await lineHeight()) * (lineOf(STEPS, "- name: Step 6") + 1));
   for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowUp");
   await settle();
   const caret = await page.evaluate(() => document.querySelector(".cm-activeLine")!.getBoundingClientRect().top - (document.querySelector(".pv-codev__stickies")?.getBoundingClientRect().bottom ?? 0));
@@ -227,7 +231,7 @@ try {
   // menus
   const entries = async () => (await menu.locator("[role=menuitem]").allInnerTexts()).map((t) => t.trim().split("\n")[0]!.trim());
   await open(ci, lineOf(STEPS, "- name: Step 2") + 3, 12);
-  const step = page.locator("[data-yaml]", { hasText: "[2]" });
+  const step = page.locator("[data-key-level]", { hasText: "[2]" });
   await step.click();
   await menu.waitFor({ state: "visible" });
   check((await entries())[1] === "[1] name: Step 1", "a click on a level lists what stands beside it", await entries());
@@ -237,7 +241,7 @@ try {
   check((await crumbs()).join(" ").startsWith("jobs test steps [5]"), "picking one goes to it", await crumbs());
   const wanted = "Go to it,Copy,Ask Claude about [5]";
   for (const how of ["mouse", "keyboard"] as const) {
-    const five = page.locator("[data-yaml]", { hasText: "[5]" });
+    const five = page.locator("[data-key-level]", { hasText: "[5]" });
     if (how === "mouse") await five.click({ button: "right" });
     else {
       await five.focus();
@@ -253,9 +257,31 @@ try {
   check((await entries()).join() === "Go to it,Copy,Ask Claude about jobs", "a pinned line's menu", await entries());
   await page.keyboard.press("Escape");
 
+  // JSON: the same breadcrumb, picker, menu and pinned lines
+  const tasks = "config/tasks.json";
+  const flag = lineOf(TASKS, "Task 3") + 10;
+  await open(tasks, flag, 12);
+  check((await crumbs()).join(" ") === "tasks [3] run args [6]", "IDE-55 a JSON file's keys and items are in the breadcrumb", await crumbs());
+  await scrollTo((await lineHeight()) * flag);
+  check((await pins()).join(" | ") === '"tasks": [ | "run": { | "args": [', "IDE-55 a JSON file's keys stay pinned; a line that is only a bracket doesn't", await pins());
+  await shot("json-sticky");
+  await page.locator("[data-key-level]", { hasText: "[3]" }).click();
+  await menu.waitFor({ state: "visible" });
+  check((await entries())[5]!.startsWith('[5] "title": "Task 5"'), "a JSON item is told by its first fields", await entries());
+  await settle();
+  await shot("json-picker");
+  await menu.getByRole("menuitem", { name: /Task 5/ }).click();
+  await settle();
+  check((await crumbs()).join(" ") === "tasks [5]", "picking a JSON item goes to it", await crumbs());
+  await page.locator("[data-key-level]", { hasText: "[5]" }).click({ button: "right" });
+  await menu.waitFor({ state: "visible" });
+  check((await entries()).join() === wanted, "a JSON level's menu", await entries());
+  await page.keyboard.press("Escape");
+  await settle();
+
   // scripts still pin one line, and no keys follow their name
   await open("src/App.tsx", 2);
-  check((await page.locator("[data-yaml]").count()) === 0 && /App$/.test(await page.locator(".pv-codev__crumbs").innerText()), "a script's breadcrumb is as before");
+  check((await page.locator("[data-key-level]").count()) === 0 && /App$/.test(await page.locator(".pv-codev__crumbs").innerText()), "a script's breadcrumb is as before");
 } catch (e) {
   fail(String(e));
   await shot("yaml-failure");

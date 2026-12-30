@@ -105,7 +105,7 @@ IDE-53 a file open in Code shows the contract lines about it and whether they ho
   tags: contracts
 IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as text: it never runs
   tags: security
-IDE-55 in a YAML file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
+IDE-55 in a YAML or JSON file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
   tags: editor
 IDE-56 agents, skills and flows are shown by a name in any words; the ID, their file's name, is made from it for a new one until you write your own, and stays once saved
   tags: assistants, flows
@@ -189,5 +189,7 @@ IDE-95 several rows of Files are picked with ⌘- or Ctrl-click, ⇧-click or �
   tags: menus, your project's files
 IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
   tags: your project's files, saving
+IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
+  tags: git
 IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
   tags: assistants, designs

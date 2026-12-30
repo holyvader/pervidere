@@ -11,11 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.140
+## 0.8.144
 - New: claude.ai designs open in a window of the app, and Claude can build from them
   A link to a design in the chat opens in its own window, where you view, edit and comment on it. You sign in to claude.ai there once.
   Right-click the link for "Build this with Claude": it reads the artboards themselves, not a picture of them. It needs a claude.ai sign-in in Claude Code, not an API key.
   Claude only reads designs from the app; it publishes and changes nothing there.
+
+## 0.8.143
+- New: Paste a link in Compare, and a calmer top bar (#270)
+  Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
+  Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
+  Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.
+
+## 0.8.142
+- New: JSON files show where you are in them, as YAML files do (#271)
+  The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.
+  Scrolling keeps the lines of the keys you are inside on top, up to five.
 
 ## 0.8.137
 - New: Select several files in the Files tree, and copy them from one worktree to another

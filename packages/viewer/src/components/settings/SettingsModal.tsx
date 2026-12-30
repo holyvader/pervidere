@@ -810,8 +810,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "code-sticky",
       section: "Editor",
       label: "Sticky scroll",
-      hint: "Keeps the first line of the function or component you are in, or the keys around you in YAML, on top while you scroll",
-      keywords: "sticky scroll header pinned context yaml keys",
+      hint: "Keeps the first line of the function or component you are in, or the keys around you in YAML and JSON, on top while you scroll",
+      keywords: "sticky scroll header pinned context yaml json keys",
       switch: { checked: code.stickyScroll, onChange: (stickyScroll) => setEditorPrefs({ stickyScroll }) },
     },
     {

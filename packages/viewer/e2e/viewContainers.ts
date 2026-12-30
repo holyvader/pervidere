@@ -64,7 +64,7 @@ await sidebarTabs.waitFor({ timeout: 5000 });
 check((await sidebarTabs.locator('[role=tab][data-view="details"]').getAttribute("aria-selected")) === "true", "R1 Details is the right sidebar's tab");
 await shot("r1-tabs");
 await expectMenu("R1 a right sidebar tab", sidebarTabs.locator('[data-view="claude"]'), ["Details", "Claude", "Move to", "Minimize the sidebar"]);
-// IDE-95: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
+// IDE-97: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
 await page.evaluate(async () => {
   const m = await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string);
   m.moveViewTo("details", "right-low");

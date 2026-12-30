@@ -70,7 +70,7 @@ export function ActivityBar() {
   const claudeRunning = useAgent(isWorking);
   const leftViews = snapshot ? viewsInContainer("left") : [];
   const here = new Set(leftViews.map((v) => v.id));
-  // the left panel's two places (contract IDE-97): the view on top and, while one lives there, the view of the bottom place
+  // the left panel's two places (contract IDE-99): the view on top and, while one lives there, the view of the bottom place
   const low = snapshot ? lowShownOf("left") : undefined;
   const side = (id: string): Marked =>
     low === id ? { active: open, mark: "bottom", folded: !open } : { active: !space && open && view === id, mark: !space && view === id ? (low ? "top" : "full") : undefined, folded: !open };

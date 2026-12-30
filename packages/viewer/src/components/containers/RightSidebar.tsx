@@ -16,7 +16,7 @@ import "./containers.css";
 /**
  * The right sidebar, a view container (R1): the views of its top place as tabs (Details, Claude, plugin
  * views, views moved here), and under them, while something lives in its bottom place, that place's
- * view with its own tabs (contract IDE-95). Folded (⌥⌘B, a view's Minimize) it becomes the icon rail
+ * view with its own tabs (contract IDE-97). Folded (⌥⌘B, a view's Minimize) it becomes the icon rail
  * (R6), unless the rail is hidden.
  */
 export function RightSidebar() {
@@ -54,7 +54,7 @@ const View = memo(HostedView);
 /**
  * The folded right sidebar (R6): one icon per view, every one of them whatever is shown (Claude's working
  * dot), a click opens it in the place it lives in. The views that come back keep their marks as outlines:
- * a whole hexagon, or its upper and lower half for the top and the bottom view (contract IDE-97).
+ * a whole hexagon, or its upper and lower half for the top and the bottom view (contract IDE-99).
  */
 function RightRail() {
   const running = useAgent(isWorking);

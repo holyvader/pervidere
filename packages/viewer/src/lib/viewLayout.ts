@@ -60,7 +60,7 @@ export const isLowPlace = (p: Place) => p.endsWith("-low");
 export interface ViewLayout {
   /** Views moved away from their home: view → container. */
   at: Record<ViewId, ContainerId>;
-  /** Views that live in the bottom place of their side panel (contract IDE-95): the panel shows two views while one is there. */
+  /** Views that live in the bottom place of their side panel (contract IDE-97): the panel shows two views while one is there. */
   low: ViewId[];
   /** The view each bottom place showed last (one at a time, as on top). */
   lowShown: Partial<Record<Side, ViewId>>;
@@ -176,6 +176,6 @@ export const barFolds = (container: ContainerId, half?: 0 | 1) => container !== 
 /** The ratio for a drag of the sash to `y` inside a box from `top` of `height` px. */
 export const ratioAt = (y: number, top: number, height: number) => clampRatio(height > 0 ? (y - top) / height : DEFAULT_RATIO);
 
-/** How a rail marks a view (contract IDE-97): the one view shown is `full`; of two, the top one `top` and the bottom one `bottom`. */
+/** How a rail marks a view (contract IDE-99): the one view shown is `full`; of two, the top one `top` and the bottom one `bottom`. */
 export type RailMark = "full" | "top" | "bottom";
 export const markOf = (id: ViewId, top: ViewId | undefined, low: ViewId | undefined): RailMark | undefined => (low && top ? (id === top ? "top" : id === low ? "bottom" : undefined) : id === (top ?? low) ? "full" : undefined);

@@ -17,7 +17,7 @@ export function WatchToggle() {
   const menu = (e: React.MouseEvent) => openMenu(e, watchChipMenu, "Watch");
   return (
     <span className="pv-tests__watch" data-on={w.on || undefined} data-state={w.on ? (w.paused ?? w.state) : undefined}>
-      <button type="button" className="pv-tests__btn pv-tests__watch-btn" data-act="watch" data-menu="" aria-label={`Watch${w.on && w.coverage ? " + coverage" : ""}`} aria-pressed={w.on} disabled={!!why && !w.on} title={why ?? (w.on ? "Watch is on: saved tests and the tests of saved files run again. Click to stop" : "Watch: run the tests of each file you save")} onClick={() => toggleWatch()} onContextMenu={menu}>
+      <button type="button" className="pv-tests__btn pv-tests__watch-btn" data-act="watch" data-menu="" aria-label={`Watch${w.on && w.coverage ? " + coverage" : ""}`} aria-pressed={w.on} disabled={!!why && !w.on} title={why ?? (w.on ? `Watch${w.coverage ? " with coverage" : ""} is on: saved tests and the tests of saved files run again. Click to stop` : "Watch: run the tests of each file you save")} onClick={() => toggleWatch()} onContextMenu={menu}>
         <IconWatch size={14} />
       </button>
       <button type="button" className="pv-tests__btn pv-tests__watch-more" data-act="watch-more" data-menu="" aria-label="Watch options" aria-haspopup="menu" title="Watch options" onClick={(e) => openMenuBelow(e.currentTarget, watchChipMenu(), "Watch")} onContextMenu={menu}>

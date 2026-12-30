@@ -676,6 +676,7 @@ async function jiraSection() {
   await page.waitForTimeout(600);
 
   // the ticket (AC 30–35, J13–J16)
+  await closeFilter(page);
   n0 = (await jiraLog()).length;
   await jrow("ACME-101 Fix login redirect").click();
   check(await until(() => title().innerText().then((t) => t === "Fix login redirect")), "AC 30 ACME-101 opens in a ticket tab");

@@ -614,7 +614,7 @@ try {
     check(cov?.mode === "coverage", `Watch with coverage: the run's mode is coverage (${cov?.mode})`);
     await settle();
     check(!!(await T<string | undefined>("T.store.getState().run?.coverage")), "Watch with coverage: a coverage snapshot is stored");
-    check((await watchBtn.innerText()).includes("coverage"), "Watch with coverage: the chip says so");
+    check((await watchBtn.getAttribute("aria-label"))?.includes("coverage") && ((await watchBtn.getAttribute("title")) ?? "").includes("coverage"), "Watch with coverage: the button says so");
     await page.locator("[data-act=watch-more]").click();
     await menu.waitFor({ timeout: 4000 });
     await menu.getByRole("menuitem", { name: /^With coverage/ }).click();

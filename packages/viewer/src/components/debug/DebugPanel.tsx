@@ -3,7 +3,7 @@ import { consoleFormat, plainConsoleText } from "../../lib/consoleFormat.ts";
 import { parseLog } from "../../lib/logParse.ts";
 import { copyText, groups } from "../menus/menuParts.ts";
 import { LinkText, LogEventRow } from "../output/LogEvents.tsx";
-import { ActionIconButton, SegmentedControl, Select } from "@pervidere/design-system";
+import { ActionIconButton, Button, SegmentedControl, Select } from "@pervidere/design-system";
 import { IconChevronDown, IconChevronRight, IconClear, IconClose, IconDebug, IconLogpoint, IconServer, IconPause, IconResume, IconStepInto, IconStepOut, IconStepOver, IconTests } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { openCode } from "../../lib/codeEditor.ts";
@@ -133,7 +133,7 @@ function StatusLine({ status, error, on, preview }: { status?: DebugStatus; erro
   } else if (status?.attached) text = "Page: running. Set a breakpoint in the Code view's gutter (left of the line numbers).";
   else text = "Page: connecting to the preview…";
   return (
-    <p className={`pv-dbg__status${tone ? ` pv-dbg__status--${tone}` : ""}`} role="status">
+    <p title={typeof text === "string" ? text : undefined} className={`pv-dbg__status${tone ? ` pv-dbg__status--${tone}` : ""}`} role="status">
       {text}
     </p>
   );
@@ -167,10 +167,10 @@ function ServerLine({ status }: { status?: DebugStatus }) {
   return (
     <div className="pv-dbg__server">
       <IconServer size={12} />
-      <span className="pv-dbg__servertext">Server components, route handlers and actions stop at breakpoints too once the dev server runs with the debugger.</span>
-      <button type="button" className="pv-dbg__btn" onClick={() => void debugServer(true)} title={`${server.running ? "Restart" : "Start"} ${server.script} with Node's inspector on`}>
+      <span className="pv-dbg__servertext" title="Server components, route handlers and actions stop at breakpoints too once the dev server runs with the debugger">Server code stops too, with the debugger on</span>
+      <Button size="2xs" variant="outline" flexShrink={0} onClick={() => void debugServer(true)} title={`${server.running ? "Restart" : "Start"} ${server.script} with Node's inspector on`}>
         <IconDebug size={12} /> {server.running ? `Restart ${server.script} with debugger` : `Start ${server.script} with debugger`}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -542,6 +542,7 @@ function Console() {
     <div className="pv-dbg__console">
       <div className="pv-dbg__ctools">
         <SegmentedControl
+          look="line"
           label="Show"
           value={filter}
           onValueChange={(v) => useDebugger.setState({ filter: v as ConsoleFilter })}

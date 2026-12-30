@@ -10,7 +10,7 @@ import { answerTrust, askOnce, askTrust, checkTrust, closeTrust, type TrustAsk, 
 import { useExplorer } from "../store.ts";
 import { copyText, groups, later } from "./menus/menuParts.ts";
 
-/** The open project's standing in the status bar: a click opens the dialog. */
+/** “Restricted” in the status bar while the open project isn't trusted: a click opens the dialog. */
 export function WorkspaceTrust() {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   return root ? <TrustControl key={root} root={root} /> : null;
@@ -27,11 +27,13 @@ function TrustControl({ root }: { root: string }) {
       window.removeEventListener("focus", check);
     };
   }, [root]);
-  const label = trusted ? "This project is trusted: review or restrict it" : "The app runs nothing in this project. Click to see why, and to trust it";
+  // trusted needs no word (LOOK-R33): the project's menu in the top bar reviews it
+  if (trusted) return null;
+  const label = "The app runs nothing in this project. Click to see why, and to trust it";
   return (
-    <Button size="2xs" variant="ghost" color={trusted ? "fg.muted" : "fg"} data-menu="" onClick={() => void askTrust(root, "review")} onContextMenu={(e) => openMenu(e, () => trustEntries(root), "Project trust")} title={label}>
-      {!trusted && <IconLock size={11} />}
-      {trusted ? "Trusted" : "Restricted mode"}
+    <Button size="2xs" variant="ghost" color="fg" data-menu="" onClick={() => void askTrust(root, "review")} onContextMenu={(e) => openMenu(e, () => trustEntries(root), "Project trust")} title={label}>
+      <IconLock size={11} />
+      Restricted
     </Button>
   );
 }
@@ -171,7 +173,7 @@ export function TrustDialog() {
                 Runs on save: {review.tools.join(", ")}
               </Text>
             )}
-            <Text mt="2" fontSize="xs" color="fg.muted">It stays trusted until you restrict it, also after a restart and when these files change. The status bar opens this again.</Text>
+            <Text mt="2" fontSize="xs" color="fg.muted">It stays trusted until you restrict it, also after a restart and when these files change. The project's menu in the top bar opens this again.</Text>
           </Box>
         )}
       </Flex>

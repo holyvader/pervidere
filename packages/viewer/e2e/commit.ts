@@ -153,6 +153,22 @@ try {
   await page.locator(".pv-commit__bar").click({ button: "right", position: { x: 200, y: 10 } });
   const barMenu = await menuItems();
   check(has(barMenu, /^Tick these 3/), `the list bar's menu (${barMenu.join(" · ")})`);
+  check(has(barMenu, /^Show as flat list/) && has(barMenu, /^Collapse all/), "…with Tree / Flat and Collapse all");
+  // the one dialog frame, the footer, Tree / Flat, a folder that folds, the files' colours
+  const head = await page.locator("[data-dialog-head]").first().evaluate((h) => ({ h: h.getBoundingClientRect().height, line: parseFloat(getComputedStyle(h).borderBottomWidth), beside: Math.abs(h.children[0]!.getBoundingClientRect().top - h.children[1]!.getBoundingClientRect().top) < 12 }));
+  check(head.h >= 50 && head.h <= 56 && head.line === 1 && head.beside, `LOOK-R36 the title and what it's about on one line, a line under them (${JSON.stringify(head)})`);
+  const last = await page.locator(".pv-commit__foot button").last().getAttribute("data-action");
+  check(last === "commit-push" && (await page.locator(".pv-commit__form button[data-action='commit']").count()) === 0, "LOOK-R36 the footer ends with the main button, apart from the form");
+  const colours = await page.locator("[data-commit-file] .pv-tree__name").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).color)).size);
+  check(colours >= 2, `the files keep their colours (${colours})`);
+  const folderRow = page.locator(".pv-commit .pv-allch__folder").first();
+  await folderRow.click();
+  check((await page.locator("[data-commit-file]").count()) < 3 && (await folderRow.getAttribute("aria-expanded")) === "false", "a folder folds");
+  await folderRow.click();
+  await page.locator(".pv-commit__switch").getByText("Flat", { exact: true }).click();
+  check((await page.locator(".pv-commit .pv-allch__folder").count()) === 0 && (await page.locator("[data-commit-file]").count()) === 3, "Flat: every file in one list");
+  await shot("2b-flat");
+  await page.locator(".pv-commit__switch").getByText("Tree", { exact: true }).click();
   await page.locator(".pv-commit__msg-head").click({ button: "right", position: { x: 60, y: 8 } });
   const formMenu = await menuItems();
   check(has(formMenu, /^Commit/) && has(formMenu, /^Commit and push/) && has(formMenu, /^Write the message with Claude/) && has(formMenu, /git hooks/) && has(formMenu, /^Close/), `the window's menu (${formMenu.join(" · ")})`);

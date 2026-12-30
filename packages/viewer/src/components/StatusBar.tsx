@@ -1,4 +1,7 @@
 import { useAssistants } from "../lib/assistants.ts";
+import { openMenu } from "../lib/menuHost.ts";
+import { problemWords, useStatusItem } from "../lib/statusItems.ts";
+import { statusBarMenu } from "./statusMenu.tsx";
 import { ActionIconButton, Box, Flex, Popover, type Shortcut, ShortcutList, Text } from "@pervidere/design-system";
 import { IconBranch, IconClose, IconError, IconKeyboard, IconWarning } from "@pervidere/design-system/icons";
 import { dropParked, FLIP_KEY, flipWorkspace, useWorkspace } from "../lib/workspace.ts";
@@ -19,7 +22,6 @@ import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { IntroStatusItem } from "./intro/IntroCard.tsx";
 import { WorkspaceTrust } from "./WorkspaceTrust.tsx";
 import { ServerDownStatusItem } from "./ServerDown.tsx";
-import { countNodes } from "../graph/packages.ts";
 import { ScanStatus } from "./ScanStatus.tsx";
 import { PreviewOutStatusItem } from "./views/PreviewOutStatusItem.tsx";
 import { SyncChip } from "./updates/SyncChip.tsx";
@@ -29,8 +31,10 @@ import "./statusBar.css";
 /*
  * The status bar: always at the window's foot, whatever the view, slim (24px) as an IDE's. It says
  * what *is* (state), never how to use the view: on the left what's always there (the package.json
- * scripts), then the view's state; on the right the view's tools and its keys (`StatusKeys`: a
- * keyboard button listing them; that's where a view's hints go). A view fills its part with
+ * scripts), then what is wrong and what the assistant does, then the view's state; on the right the
+ * place in the file, its language and the types. Good news and what never changes have no place here
+ * (contract LOOK-R33): a right-click picks what shows (lib/statusItems.ts), a view's keys are in Help
+ * (`ViewKeys`), the project's counts and its trust in the project's menu. A view fills its part with
  * `<StatusSlot>` (a portal into the bar), so its state stays where it lives; a view not on screen
  * renders none. Controls in it are 20px high (`STATUS_CONTROL`).
  */
@@ -83,27 +87,28 @@ export function StatusBar() {
   const aiOn = useAssistants((s) => s.on.length > 0);
   // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown
   const inSpace = useExplorer((s) => !!s.pluginSpace);
+  const show = { scripts: useStatusItem("scripts"), problems: useStatusItem("problems"), tests: useStatusItem("tests"), contracts: useStatusItem("contracts"), assistants: useStatusItem("assistants") };
   return (
-    <Flex role="toolbar" aria-label="Status bar" className="pv-status" align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
-      <ScriptsChips />
-      <TestsStatusItem />
-      <ContractsStatusItem />
-      <PreviewOutStatusItem />
-      <CoverageStatusItem />
+    <Flex role="toolbar" aria-label="Status bar" className="pv-status" data-menu="" onContextMenu={(e) => openMenu(e, statusBarMenu, "Status bar")} align="center" gap="1" h="24px" px="1.5" flexShrink={0} bg="panel.bg" borderTopWidth="1px" borderColor="border">
       <WorkspaceTrust />
       <ServerDownStatusItem />
-      <ProblemsChip />
+      {show.scripts && <ScriptsChips />}
+      {show.problems && <ProblemsChip />}
+      {show.tests && <TestsStatusItem />}
+      {show.contracts && <ContractsStatusItem />}
+      <PreviewOutStatusItem />
+      <CoverageStatusItem />
       <WarningsChip />
       <SyncChip />
       <AppUpdateChip />
       <IntroStatusItem />
-      {aiOn && <ClaudeActivity />}
+      {aiOn && show.assistants && <ClaudeActivity />}
       <ParkedChip />
       {!inSpace && <Box className="pv-status__divider" />}
       <div className="pv-status__left" hidden={inSpace} ref={(el) => void useSlots.setState({ left: el })} />
       <div className="pv-status__right" hidden={inSpace} ref={(el) => void useSlots.setState({ right: el })} />
       <PluginStatusItems />
-      <ScanStatus>{!inSpace && <ProjectStats />}</ScanStatus>
+      <ScanStatus>{!inSpace && <TypesItem />}</ScanStatus>
     </Flex>
   );
 }
@@ -128,14 +133,9 @@ export function StatusDivider() {
   return <span className="pv-status__divider" />;
 }
 
-/**
- * The view's keys and gestures, behind a keyboard button at the status bar's right end (instead of
- * hint sentences in the bar): what a click, a double-click or a key does there.
- */
-export function StatusKeys({ title, shortcuts, note, area }: { /** The part of the window the keys are for: shown only while it is worked in (one keyboard button, not one per panel). */ area?: "editor" | "diagram" | "preview"; title: string; shortcuts: Shortcut[]; note?: ReactNode }) {
+/** A panel's keys and gestures behind a keyboard button in its own bar (the Git log's). A view's are in Help (`ViewKeys`). */
+export function StatusKeys({ title, shortcuts, note }: { title: string; shortcuts: Shortcut[]; note?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const here = useExplorer((s) => !area || s.area === area);
-  if (!here) return null;
   return (
     <Popover
       open={open}
@@ -164,21 +164,14 @@ export function StatusKeys({ title, shortcuts, note, area }: { /** The part of t
   );
 }
 
-/** The open project, at the bar's right end (while it is read, ScanStatus has the place): what was read (files, elements) and whether types are in. */
-function ProjectStats() {
+/** Whether the project's types are in, at the bar's right end (while it is read, ScanStatus has the place). */
+function TypesItem() {
   const stats = useExplorer((s) => s.snapshot?.stats);
-  const elements = useExplorer((s) => countNodes(s.snapshot?.nodes));
   if (!stats) return null;
   return (
-    <>
-      <span className="pv-status__divider" />
-      <span className="pv-status__text" title={`Read in ${Math.round(stats.durationMs)} ms`}>
-        {stats.files.toLocaleString()} files · {elements.toLocaleString()} elements
-      </span>
-      <span className="pv-status__text" title={stats.types ? "Types are read: props, signatures and type relations" : "Types weren't read for this project"}>
-        types {stats.types ? "✓" : "–"}
-      </span>
-    </>
+    <span className="pv-status__text" data-types={stats.types ? "ready" : "none"} title={stats.types ? "Types are read: props, signatures and type relations" : "Types weren't read for this project"}>
+      {stats.types ? "Types ready" : "No types"}
+    </span>
   );
 }
 
@@ -202,7 +195,7 @@ function ParkedChip() {
 }
 
 /**
- * TypeScript's problems in the open files (VS Code's ⊗ 2 ⚠ 1, left of the bar): a click shows the
+ * TypeScript's problems in the open files ("3 problems", red when one is an error): a click shows the
  * bottom panel's Problems tab for the Code view's file. Hidden when there are none.
  */
 function ProblemsChip() {
@@ -213,9 +206,9 @@ function ProblemsChip() {
   const [errors, warnings] = counts.split(",").map(Number) as [number, number];
   if (!errors && !warnings) return null;
   return (
-    <button type="button" className="pv-status__problems" title="Problems in the open files (the panel's Problems)" onClick={() => showProblems()}>
-      <IconError size={13} aria-hidden /> {errors}
-      <IconWarning size={13} aria-hidden /> {warnings}
+    <button type="button" className="pv-status__problems" data-tone={errors ? "error" : "warning"} title={`${errors} ${errors === 1 ? "error" : "errors"}, ${warnings} ${warnings === 1 ? "warning" : "warnings"} in the open files (the panel's Problems)`} onClick={() => showProblems()}>
+      {errors ? <IconError size={13} aria-hidden /> : <IconWarning size={13} aria-hidden />}
+      {problemWords(errors, warnings)}
     </button>
   );
 }

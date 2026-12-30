@@ -1,6 +1,6 @@
 
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { IconDock, IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, withRefs } from "../../lib/agentRefs.ts";
@@ -172,9 +172,7 @@ function AgentBody() {
       <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
         <ModeButton chat={shownChat} terminal={terminal} engine={engine} disabled={!snapshot || !tool?.path} busy={running || looping} />
-        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title={terminal ? DOCK_OFF : "Dock mode: only the message box, floating over the editor"} disabled={!snapshot || !tool?.path || !!terminal} onClick={openLite}>
-          Dock
-        </Button>
+        <ActionIconButton label={terminal ? DOCK_OFF : "Dock: only the message box, floating over the editor"} icon={<IconDock />} size="2xs" color="fg.subtle" disabled={!snapshot || !tool?.path || !!terminal} onClick={openLite} />
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
           icon={historyOpen ? <IconBack /> : <IconHistory />}
@@ -971,24 +969,8 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       )}
     </>
   );
-  const message = (
-    <Box position="relative">
-      {slashOpen && <SlashList items={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={pickSlash} onHover={setSlashActive} />}
-      <Flex className={lite ? "pv-composer pv-cut pv-lite__pill" : "pv-composer pv-cut"} align="flex-end" gap="1" {...(lite ? {} : { p: "6px", pl: "8px" })} borderWidth="1px" borderColor="border.emphasized" bg="bg.panel" boxShadow="0 4px 16px -8px rgb(0 0 0 / 0.25)" _focusWithin={{ borderColor: "accent.solid" }}
-        // a press on the icon or the box's edge is a press on the box
-        onMouseDown={(e) => {
-          if (e.button !== 0 || (e.target as HTMLElement).closest("button, textarea")) return;
-          e.preventDefault();
-          box.current?.focus();
-        }}
-      >
-        {lite?.small ? (
-          <Flex w="36px" h="36px" flexShrink={0} align="center" justify="center" color="accent.fg" aria-hidden>
-            <IconAgent size={17} />
-          </Flex>
-        ) : (
-          <AttachButton />
-        )}
+  const field = (
+    <>
         <chakra.textarea
           ref={box}
           value={text}
@@ -1071,13 +1053,74 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
             Tab
           </button>
         )}
+    </>
+  );
+  const buttons = (
+    <>
         {busy && ready && <ActionIconButton label={background ? "Send (Enter)" : "Add to the queue (Enter)"} icon={<IconArrowUp />} {...BOX_BUTTON} variant="subtle" onClick={() => submit()} />}
         {busy ? (
           <ActionIconButton label={looping ? "Stop flow" : background ? "Stop the background command" : "Stop"} icon={<IconStop />} {...BOX_BUTTON} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />
         ) : lite?.small && !ready ? null : (
           <ActionIconButton label="Send (Enter)" icon={<IconArrowUp />} {...BOX_BUTTON} variant="solid" colorPalette="accent" disabled={!ready} onClick={() => submit()} />
         )}
-        {!lite?.small && lite?.tail}
+    </>
+  );
+  // one frame for the field and what goes with it: around the dock's pill all in one line, else the options and Send in a row of their own
+  const message = (
+    <Box position="relative">
+      {slashOpen && <SlashList items={slashList} active={Math.min(slashActive, Math.max(0, slashList.length - 1))} off={skillsOff} loading={libLoading && !lib} onPick={pickSlash} onHover={setSlashActive} />}
+      <Flex
+        className={lite ? "pv-composer pv-cut pv-lite__pill" : "pv-composer pv-cut"}
+        {...(lite ? { align: "flex-end", gap: "1" } : { direction: "column" })}
+        borderWidth="1px"
+        borderColor="border.emphasized"
+        bg="bg.panel"
+        boxShadow={lite ? "0 4px 16px -8px rgb(0 0 0 / 0.25)" : undefined}
+        _focusWithin={{ borderColor: "accent.solid" }}
+        // a press on the icon or the box's edge is a press on the box
+        onMouseDown={(e) => {
+          if (e.button !== 0 || (e.target as HTMLElement).closest("button, textarea, select")) return;
+          e.preventDefault();
+          box.current?.focus();
+        }}
+      >
+        {lite ? (
+          <>
+            {lite.small ? (
+              <Flex w="36px" h="36px" flexShrink={0} align="center" justify="center" color="accent.fg" aria-hidden>
+                <IconAgent size={17} />
+              </Flex>
+            ) : (
+              <AttachButton />
+            )}
+            {field}
+            {buttons}
+            {!lite.small && lite.tail}
+          </>
+        ) : (
+          <>
+            <Flex align="flex-start" gap="1" px="2.5" pt="1.5">
+              {field}
+            </Flex>
+            {/* each as wide as its words; the agent's name gives way first (messageRow.css) */}
+            <div className="pv-mrow-at">
+              <div className="pv-mrow" data-several={several || undefined}>
+                <AttachButton />
+                <Box className="pv-mrow__mode" title={`${MODE_LABEL[mode]}: ${modeHint(mode, engine)} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
+                  <Select size="xs" variant="plain" label="Mode" fit value={mode} disabled={busy} onValueChange={(v) => setMode(v as AgentMode)} options={offered.map((m) => ({ value: m, label: MODE_LABEL[m], group: m === "ask" || m === "plan" ? "Look" : "Change" }))} />
+                </Box>
+                <AssistantPicker disabled={busy} />
+                <AgentPicker disabled={busy} />
+                <EffortPicker disabled={busy} />
+                <span className="pv-mrow__space" />
+                <FlowsMenu disabled={busy} />
+                <UsageButton />
+                <MoreOptions disabled={busy} />
+                {buttons}
+              </div>
+            </div>
+          </>
+        )}
       </Flex>
     </Box>
   );
@@ -1096,21 +1139,6 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       {ask && <FlowAskCard key={ask.item.id} ask={ask} text={text} taken={() => setText("")} permission={ask.item.kind === "permission" && <PermissionCard item={ask.item} {...(ask.who ? { who: ask.who } : {})} />} />}
       {context}
       {message}
-      {/* each as wide as its words; the agent's name gives way first (messageRow.css) */}
-      <div className="pv-mrow-at">
-        <div className="pv-mrow" data-several={several || undefined}>
-          <Box className="pv-mrow__mode" title={`${MODE_LABEL[mode]}: ${modeHint(mode, engine)} (${keyHint("modeCycle")} cycles the modes)`} data-mode={mode}>
-            <Select size="xs" variant="plain" label="Mode" fit value={mode} disabled={busy} onValueChange={(v) => setMode(v as AgentMode)} options={offered.map((m) => ({ value: m, label: MODE_LABEL[m], group: m === "ask" || m === "plan" ? "Look" : "Change" }))} />
-          </Box>
-          <AssistantPicker disabled={busy} />
-          <AgentPicker disabled={busy} />
-          <EffortPicker disabled={busy} />
-          <span className="pv-mrow__space" />
-          <FlowsMenu disabled={busy} />
-          <UsageButton />
-          <MoreOptions disabled={busy} />
-        </div>
-      </div>
     </Box>
   );
 }

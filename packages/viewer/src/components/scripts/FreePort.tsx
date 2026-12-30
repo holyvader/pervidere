@@ -3,24 +3,14 @@ import type { PortListener } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 
 /*
- * "Free :5173": what listens on a script's port (GET /api/ports), and ending it after a confirm
+ * "Free port 5173": what listens on a script's port (GET /api/ports), and ending it after a confirm
  * (POST /api/ports/free with the processes shown: one that has moved on since is left alone).
  * For a dev server that can't start because an old run or another terminal holds its port.
  */
 
-export function FreePortButton({ port }: { port: number }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="2xs" variant="ghost" color="fg.muted" flexShrink={0} title={`See what's using port ${port}, and stop it`} onClick={() => setOpen(true)}>
-        Free :{port}
-      </Button>
-      {open && <FreePortDialog port={port} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
+export const freePortHint = (port: number) => `See what's using port ${port}, and stop it`;
 
-function FreePortDialog({ port, onClose }: { port: number; onClose: () => void }) {
+export function FreePortDialog({ port, onClose }: { port: number; onClose: () => void }) {
   const [listeners, setListeners] = useState<PortListener[]>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);

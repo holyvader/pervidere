@@ -6,6 +6,7 @@ import type { CommitContracts } from "../../lib/commitContracts.ts";
 import { askText } from "../../lib/contractsView.ts";
 import { keyHint } from "../../lib/keymap.ts";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { filesListMenu } from "../gitlog/gitLogMenus.tsx";
 import { copyText, groups, I } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 
@@ -63,11 +64,12 @@ export function commitFileMenu(f: GitStatusFile, o: { ticked: boolean; showDiff:
   );
 }
 
-/** A folder heading: tick / untick its files, copy their paths. */
-export function commitFolderMenu(dir: string, paths: string[], o: { tickAll: (on: boolean, paths?: string[]) => void }): MenuEntry[] {
+/** A folder, or the bar over the list: tick / untick its files, the list as a tree or flat, copy their paths. */
+export function commitFolderMenu(dir: string, paths: string[], o: { tickAll: (on: boolean, paths?: string[]) => void; listing?: Parameters<typeof filesListMenu>[0] }): MenuEntry[] {
   const n = paths.length;
   return groups(
     [it("tick-these", `Tick these ${n}`, () => o.tickAll(true, paths)), it("untick-these", "Untick these", () => o.tickAll(false, paths))],
+    o.listing ? filesListMenu(o.listing) : [],
     [it("copy-paths", "Copy paths", () => copyText(paths.join("\n"), `${n} paths`), { icon: <IconCopy size={I} /> }), ...(dir ? [it("copy-dir", "Copy folder path", () => copyText(dir, "the folder path"))] : [])],
   );
 }

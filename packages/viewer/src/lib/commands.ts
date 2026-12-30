@@ -62,6 +62,8 @@ import { openAllChanges } from "./compareDialog.ts";
 import { openGitLog } from "./gitLog.ts";
 import { askNewBranch } from "./gitWrite.ts";
 import { menuHooks } from "./menuHooks.ts";
+import { openViewKeys, useViewKeys } from "./statusItems.ts";
+import { askTrust } from "./workspaceTrust.ts";
 import { askRunName } from "./runName.ts";
 import { debugCommands } from "./liveProps.ts";
 import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
@@ -373,6 +375,8 @@ export function listCommands(): Command[] {
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
     ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => showWelcome() }] : []),
     ...(canWhatsNew() ? [{ id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() }] : []),
+    ...(useViewKeys.getState().parts.length ? [{ id: "help.viewKeys", label: "Help: Keys for This View", run: () => openViewKeys() }] : []),
+    ...(st.snapshot?.rootDir ? [{ id: "project.trust", label: "Project: Review Trust", run: () => void askTrust(st.snapshot!.rootDir, "review") }] : []),
     { id: "help.tour", label: "Help: Tour of Pervidere", run: () => openIntro() },
     ...(useAppUpdate.getState().state.supported ? [{ id: "app.checkUpdates", label: "Help: Check for Updates…", run: () => openAppUpdate() }] : []),
     ...(useSyncNews.getState().record ? [{ id: "git.whatChanged", label: "Git: What Changed in the Last Sync", run: () => void openSyncNews() }] : []),

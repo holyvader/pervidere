@@ -91,5 +91,10 @@ describe("menus", () => {
     expect(labels(m)).toEqual(["Tick these 2", "Untick these", "|", "Copy paths", "Copy folder path"]);
     item(m, "untick-these")!.onSelect();
     expect(calls.at(-1)).toBe("tick:false:src/a.ts,src/b.ts");
+    // the list as a tree or flat, folded or not
+    const noop = () => {};
+    const listed = (flat: boolean) => labels(commitFolderMenu("src", ["src/a.ts"], { tickAll: noop, listing: { flat, setFlat: noop, expandAll: noop, collapseAll: noop } }));
+    expect(listed(false)).toEqual(["Tick these 1", "Untick these", "|", "Show as tree", "Show as flat list", "|", "Expand all", "Collapse all", "|", "Copy paths", "Copy folder path"]);
+    expect(listed(true)).not.toContain("Collapse all");
   });
 });

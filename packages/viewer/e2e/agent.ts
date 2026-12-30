@@ -383,7 +383,7 @@ try {
     await agents.waitFor();
     await page.waitForTimeout(300);
     check(readFileSync(foo, "utf8") === "---\nname: bar\ndescription: Edited\n---\nX\n" && !existsSync(join(agentsDir, "bar.md")), `R2 Edit of "bar" (in foo.md) writes foo.md (${JSON.stringify(readFileSync(foo, "utf8"))})`);
-    check(/unusable name/.test(await agents.getByRole("listitem", { name: "My Agent" }).innerText()), "R2 an agent whose name a turn can't send is flagged in the Library");
+    check(/unusable name/i.test(await agents.getByRole("listitem", { name: "My Agent" }).innerText()), "R2 an agent whose name a turn can't send is flagged in the Library");
     await place.menu("bar", "Delete…");
     check(await agents.getByText("Delete bar? This removes .claude/agents/foo.md.").isVisible(), "R2 Delete names the file it removes (foo.md)");
     await agents.getByRole("button", { name: "Delete", exact: true }).click();
@@ -392,7 +392,7 @@ try {
     await place.open("Skills");
     const row = place.list("Skills").getByRole("listitem", { name: "MySkill" });
     await row.waitFor({ timeout: 5000 });
-    check(/unusable name/.test(await row.innerText()), "R2 a skill whose name a turn can't send is flagged");
+    check(/unusable name/i.test(await row.innerText()), "R2 a skill whose name a turn can't send is flagged");
     await row.click({ button: "right" });
     check((await page.getByRole("menuitem", { name: "Copy name" }).isVisible()) && (await page.getByRole("menuitem", { name: "Use in chat" }).count()) === 0, "R2 …and isn't offered to the chat");
     await page.keyboard.press("Escape");

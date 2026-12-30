@@ -1,6 +1,7 @@
-/* The row under the message box (AgentPanel's Composer) and what opens from it: each choice as wide as its words, the agent's name gives way first */
-.pv-mrow-at { container-type: inline-size; margin-top: 8px; }
-.pv-mrow { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* The bottom row of the message box's frame (AgentPanel's Composer) and what opens from it: each choice as wide as its words, the agent's name gives way first */
+.pv-mrow-at { container-type: inline-size; padding: 2px 6px 6px; }
+.pv-mrow { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pv-mrow > button.pv-cut { width: 32px; min-width: 32px; height: 32px; }
 .pv-mrow > * { flex: none; min-width: 0; }
 .pv-mrow > .pv-mrow__agent { flex: 0 1000 auto; min-width: 44px; }
 .pv-mrow > .pv-mrow__space { flex: 1 0 0; }
@@ -14,7 +15,7 @@
 .pv-mrow__effort:disabled { opacity: 0.5; cursor: not-allowed; }
 .pv-mrow__effort:focus-visible, .pv-pick button:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-mrow[data-several] .pv-mrow__name { display: none; }
-@container (max-width: 380px) { .pv-mrow__name { display: none; } }
+@container (max-width: 430px) { .pv-mrow__name { display: none; } }
 
 /* The key that writes the suggested message (AgentPanel's Composer), beside the suggestion in the empty box */
 .pv-next { appearance: none; flex: none; align-self: center; height: 22px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-muted); font: inherit; font-size: var(--pv-text-note); line-height: 1; cursor: pointer; }

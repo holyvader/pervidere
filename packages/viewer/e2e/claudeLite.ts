@@ -140,7 +140,7 @@ try {
   check((await panel().getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L0 the panel's bar has one collapse button and no close");
   await box().click();
   await pickers("the panel", "picker-panel");
-  await panel().getByRole("button", { name: "Dock", exact: true }).click();
+  await panel().getByRole("button", { name: /^Dock:/ }).click();
   check((await seen(lite())) && !(await panel().isVisible()), "L1 Dock puts the panel away and shows the floating box");
   check((await box().inputValue()) === "half a thought", "L1 …with what was written");
   await pickers("lite", "picker-lite");
@@ -325,7 +325,7 @@ try {
   await add({ kind: "user", text: "no motion" });
   check((await faded()).length === 0, "L14 with reduced motion nothing fades");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await panel().getByRole("button", { name: "Dock", exact: true }).click();
+  await panel().getByRole("button", { name: /^Dock:/ }).click();
   await seen(lite());
   await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(true));
   check(await seen(panel()), "L13 History opens in the panel");
@@ -340,7 +340,7 @@ try {
   };
   const claudeTab = () => page.locator('[data-view-title="claude"]:visible, .pv-bpanel [data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
   const toLite = async (where: string) => {
-    await panel().getByRole("button", { name: "Dock", exact: true }).click();
+    await panel().getByRole("button", { name: /^Dock:/ }).click();
     const on = (await seen(bar())) && (await gone(panel()));
     await box().click();
     check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Dock puts the panel away and shows the box`);

@@ -30,7 +30,8 @@ import { introDid } from "../../lib/intro.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { outlineMenu, OUTLINES } from "../menus/panelMenus.tsx";
 import { FrameSizeControls } from "./PreviewFrameSize.tsx";
-import { StatusKeys, StatusSlot, StatusText, ToolButton, ToolDivider } from "../StatusBar.tsx";
+import { StatusSlot, StatusText, ToolButton, ToolDivider } from "../StatusBar.tsx";
+import { ViewKeys } from "../ViewKeys.tsx";
 import { PanelEnd } from "./RightDock.tsx";
 import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { usePanel } from "../../lib/pane.ts";
@@ -824,7 +825,7 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
       )}
       {active && !embed && !detached && (
         <StatusSlot side="right">
-          <StatusKeys area="preview" title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
+          <ViewKeys area="preview" title="Live preview keys" shortcuts={PREVIEW_KEYS} note="Every other click is the app's own: links work." />
         </StatusSlot>
       )}
       {/* no strip of its own above (L2: its tab repeated the address): the panel's close and menu are on this row */}

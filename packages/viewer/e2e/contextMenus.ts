@@ -133,7 +133,7 @@ if (await page.locator(".pv-bpanel__tab").count()) {
   if (await page.locator(".pv-scripts__row").count()) {
     await expectMenu("script row", page.locator(".pv-scripts__row"), [/Run|Install|Stop/, "Copy command", "Open package.json"]);
     // a run's output as events (design A): a link opens in Code, an event has its own menu, Raw shows the text
-    await page.locator(".pv-scripts__row", { hasText: "e2e-out" }).locator("button").first().click();
+    await page.locator(".pv-scripts__row", { hasText: "e2e-out" }).locator(".pv-scripts__pick").click();
     await page.locator(".pv-log .pv-log__ev").first().waitFor({ timeout: 5000 }).catch(() => {});
     await expectMenu("script output event", page.locator(".pv-log__ev--json .pv-log__head"), ["Expand", "Hide lines like this", "Copy", "Show in Raw", "Ask Claude about this error", "Clear output"]);
     await expectMenu("script output field chip", page.locator(".pv-log__ev--json .pv-log__rowfield"), ["Filter by tenant.id = t1"]);
@@ -141,9 +141,16 @@ if (await page.locator(".pv-bpanel__tab").count()) {
     await expectMenu("script output link", page.locator(".pv-log .pv-runlog__link"), ["Open at line", "Copy path:line", "Open first app frame", "Clear output"]);
     const logBox = await page.locator(".pv-log").boundingBox();
     await expectMenu("script output, empty area", page.locator(".pv-log"), ["Copy all output", "Select all", "Clear output"], { position: { x: 40, y: Math.max(10, (logBox?.height ?? 40) - 8) } });
-    await page.locator(".pv-logbar__toggle", { hasText: "Raw" }).click();
+    // Raw is in the output's Filter menu
+    const showRaw = async () => {
+      await page.locator(".pv-scripts [data-filter-button]").click();
+      await page.locator(".pv-filterchoice[data-value=raw]").click();
+      await page.keyboard.press("Escape");
+    };
+    await expectMenu("the script's bar", page.locator(".pv-scripts__bar"), ["Copy command", "Clear output", "Dismiss this run"]);
+    await showRaw();
     await expectMenu("script output, raw", page.locator(".pv-scripts__log"), ["Copy all output", "Clear output"]);
-    await page.locator(".pv-logbar__toggle", { hasText: "Raw" }).click();
+    await showRaw();
     await expectMenu("script row with a run", page.locator(".pv-scripts__row", { hasText: "e2e-out" }), ["Show output", "Copy command", "Clear output", "Dismiss this run"]);
     await page.locator(".pv-scripts__row", { hasText: "e2e-out" }).click({ button: "right" });
     await menu.getByText("Clear output").click();

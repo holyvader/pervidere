@@ -25,21 +25,22 @@ const Chip = chakra("button", {
 });
 
 /**
- * The status bar's Scripts: a button opening the console, then a chip for each script running or
- * failed (click: the console on it; a failed one's × dismisses it). Nothing when the folder has no package.json.
+ * The status bar's Scripts: a button opening the console that counts the running ones, then a chip for
+ * each script that asks something or failed (click: the console on it; a failed one's × dismisses it). Nothing when the folder has no package.json.
  */
 export function ScriptsChips() {
   const { info, runs, open, selected } = useScripts();
   const { show, close, dismiss } = useScripts.getState();
   if (!info) return null;
   const shown = Object.values(runs)
-    .filter((r) => r.summary.status === "running" || r.summary.status === "failed")
+    .filter((r) => (r.summary.status === "running" && r.summary.asks) || r.summary.status === "failed")
     .sort((a, b) => Number(b.summary.status === "running") - Number(a.summary.status === "running") || b.summary.startedAt - a.summary.startedAt)
     .slice(0, MAX_CHIPS);
+  const running = Object.values(runs).filter((r) => r.summary.status === "running");
   return (
     <>
-      <Chip type="button" aria-expanded={open} bg={open ? "bg.muted" : undefined} color={open ? "fg" : undefined} title="Run package.json scripts" onClick={() => (open ? close() : show())}>
-        <IconScripts size={14} /> Scripts
+      <Chip type="button" aria-expanded={open} bg={open ? "bg.muted" : undefined} color={open ? "fg" : undefined} data-scripts-button="" title={running.length ? `Running: ${running.map((r) => scriptLabel(r.summary.script)).join(", ")}` : "Run package.json scripts"} onClick={() => (open ? close() : show())}>
+        <IconScripts size={14} /> {running.length ? `${running.length} ${running.length === 1 ? "script" : "scripts"}` : "Scripts"}
       </Chip>
       {shown.map((r) => {
         const on = open && selected === r.summary.script;

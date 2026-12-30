@@ -10,7 +10,8 @@ import { menuHooks } from "../../lib/menuHooks.ts";
 import { EDGE_GROUPS, type EdgeGroup } from "../../graph/relations.ts";
 import { goBack, goForward, useSelectionHistory } from "../../lib/selectionHistory.ts";
 import { useExplorer } from "../../store.ts";
-import { StatusKeys, StatusSlot, StatusText, ToolButton, ToolDivider, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
+import { StatusSlot, StatusText, ToolButton, ToolDivider, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
+import { ViewKeys } from "../ViewKeys.tsx";
 import { StatusIcon } from "../StatusIcon.tsx";
 
 /* The diagram's own controls, in the window's status bar (StatusBar.tsx) while it's the view: what's drawn, undo / redo, Back / Forward, zoom, minimap, keys, relation filters. */
@@ -129,7 +130,7 @@ export function CanvasStatusBar({ shortcuts, fitPadding }: StatusBarProps) {
       <StatusSlot side="right">
         <StatusIcon label={`Back to the previous element (${keyHint("back")})`} icon={<IconBack />} onClick={goBack} disabled={!canBack} />
         <StatusIcon label={`Forward to the next element (${keyHint("forward")})`} icon={<IconForward />} onClick={goForward} disabled={!canForward} />
-        <StatusKeys
+        <ViewKeys
           area="diagram"
           title="Diagram keys"
           shortcuts={shortcuts}

@@ -135,6 +135,7 @@ export {
   Workflow as IconViewDiagram,
   ChartNoAxesGantt as IconViewStack,
   AppWindow as IconViewPreview,
+  PictureInPicture2 as IconDock,
   SquareArrowDownLeft as IconMoveBack,
   SquareArrowOutUpRight as IconMoveOut,
   SquareMousePointer as IconInspect,

@@ -15,7 +15,9 @@ import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
 import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "../lib/menuHost.ts";
-import { groups as menuGroups } from "./menus/menuParts.ts";
+import { countNodes } from "../graph/packages.ts";
+import { askTrust, useTrust } from "../lib/workspaceTrust.ts";
+import { groups as menuGroups, later } from "./menus/menuParts.ts";
 import { projectMenuEntries } from "./menus/projectMenu.tsx";
 import { groupActions, newWorktree, rowActions, usePanelContext } from "./projects/panelRows.ts";
 import { readAgain, refreshNow } from "./projects/projectActions.ts";
@@ -105,7 +107,7 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
         openMenu(
           e,
           currentDir
-            ? projectMenuEntries(currentDir, { navigate: [{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }] })
+            ? projectMenuEntries(currentDir, { navigate: [{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }], own: projectFacts(currentDir) })
             : menuGroups([{ type: "item", value: "switch", label: "Switch folder…", hint: `${MOD}O`, onSelect: () => setOpen(true) }]),
           name,
         )
@@ -143,6 +145,17 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
       <SwitcherList list={list} inputRef={inputRef} close={close} leave={leave} onRefresh={currentDir ? refresh : undefined} onScanPath={onScanPath} onBrowse={onBrowse} onManage={onManage} />
     </Popover>
   );
+}
+
+/** What the status bar no longer repeats (LOOK-R33): whether the project is trusted, and what was read of it. */
+export function projectFacts(root: string): MenuEntry[] {
+  const { snapshot } = useExplorer.getState();
+  if (!snapshot || snapshot.rootDir !== root) return [];
+  const { stats } = snapshot;
+  return [
+    { type: "item", value: "trust", label: "Project trust…", hint: useTrust.getState().trusted[root] ? "trusted" : "restricted", onSelect: later(() => void askTrust(root, "review")) },
+    ...(stats ? [{ type: "item" as const, value: "read", label: `${stats.files.toLocaleString()} files, ${countNodes(snapshot.nodes).toLocaleString()} elements`, disabled: true, onSelect: () => {} }] : []),
+  ];
 }
 
 type Item = { key: string; run: () => void };

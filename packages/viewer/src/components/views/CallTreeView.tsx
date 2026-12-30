@@ -32,7 +32,8 @@ import { linesElsewhere, markCalls } from "../../lib/treeDiff.ts";
 import { type DiffRow, diffRowMarks, markKind, opensFor, useFileTreeDiff, useTreeWalkOf } from "../../lib/treeDiffView.ts";
 import { clipCode, DeclarationStat, ElsewhereNote, treeDiffMenu } from "./TreeDiff.tsx";
 import { openTreeFilter, TreeTools } from "./TreeTools.tsx";
-import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
+import { StatusSlot, StatusText } from "../StatusBar.tsx";
+import { ViewKeys } from "../ViewKeys.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { callPillMenu, copyCoverageLineItem, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
 import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage.ts";
@@ -917,7 +918,7 @@ export function CallTreeView({ file, side = "left" }: { file?: string; side?: Gr
         </StatusSlot>
       )}
       <StatusSlot side="right">
-        <StatusKeys area="editor" title="Call tree keys" shortcuts={CALL_KEYS} note="A request goes on into its backend once you say which repository answers it." />
+        <ViewKeys area="editor" title="Call tree keys" shortcuts={CALL_KEYS} note="A request goes on into its backend once you say which repository answers it." />
       </StatusSlot>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menu?.entries ?? []} title={menu?.title} />
     </div>

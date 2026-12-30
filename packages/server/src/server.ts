@@ -1460,7 +1460,10 @@ const server = Bun.serve({
       "connect-src 'self' blob: data:", "img-src 'self' data: blob:", "media-src 'self' blob: data:",
       "frame-src 'self' blob: http://localhost:* http://127.0.0.1:*",
     ].join("; ");
-    return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+    // the desktop app lets the live preview's window open only when this page asks, which it knows by the
+    // referrer (previewWindow.cjs): sent to this server alone, no other site gets one
+    const referrer = desktop && file === assets["/index.html"] ? "same-origin" : "no-referrer";
+    return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Referrer-Policy": referrer } });
   },
 });
 

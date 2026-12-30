@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.147
+- Fixed: The Live preview moves to its own window again in the desktop app
+  "Move to a New Window" did nothing since 0.8.98.
+
 ## 0.8.146
 - New: claude.ai designs open in a window of the app, and Claude can build from them
   A link to a design in the chat opens in its own window, where you view, edit and comment on it. You sign in to claude.ai there once.

@@ -121,7 +121,8 @@ function useBlockRows(block: PanelList | PanelTable) {
 }
 
 function BlockTitle({ viewKey, block, count }: { viewKey: PanelKey; block: PanelList | PanelTable; count: number }) {
-  const title = block.title ?? panelSource(block.source, useCatalogue())?.title ?? block.source;
+  const sources = useCatalogue();
+  const title = block.title ?? panelSource(block.source, sources)?.title ?? block.source;
   return (
     <div className="pv-cpanel__title" role="heading" aria-level={3} onContextMenu={stopAnd((e) => openMenu(e, () => blockMenu(viewKey, block.source), title))}>
       <span>{title}</span>

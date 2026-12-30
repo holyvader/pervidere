@@ -82,7 +82,7 @@ const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_
 const page: Page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: outDir ? 2 : 1, httpCredentials: fixtureLogin(url) });
 await page.addInitScript(() => {
   try {
-    localStorage.getItem("pervidere.agentOpen") ?? localStorage.setItem("pervidere.agentOpen", "false");
+    if (!localStorage.getItem("pervidere.agentOpen")) localStorage.setItem("pervidere.agentOpen", "false");
     (window as any).__opened = [];
     window.open = ((u: string) => ((window as any).__opened.push(String(u)), null)) as typeof window.open;
   } catch {

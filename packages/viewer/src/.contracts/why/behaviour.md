@@ -204,3 +204,4 @@ tickets: #269
 
 ## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
+tickets: #278

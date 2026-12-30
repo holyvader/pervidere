@@ -13,7 +13,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 ## 0.8.150
 
-- Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist
+- Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)
   - They say "ignored" and come after your project's own files that match as well. Recent files (⌘E) keeps them too.
   - Left out: node_modules, tool caches such as .next, and worktrees kept inside the project.
 

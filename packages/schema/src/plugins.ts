@@ -9,7 +9,7 @@
 import type { AgentEngine } from "./index.ts";
 import { isAppBranchName } from "./legacy.ts";
 
-export const PLUGIN_API_VERSION = 4;
+export const PLUGIN_API_VERSION = 5;
 /** Where a plugin view lives (v3): the left sidebar (default), the right sidebar or the bottom panel; the user can move it. */
 export type PluginViewContainer = "left" | "right" | "bottom";
 export const PLUGIN_VIEW_CONTAINERS: readonly PluginViewContainer[] = ["left", "right", "bottom"];
@@ -95,6 +95,35 @@ export interface PluginViewDecl {
   search?: string;
 }
 
+/** API v5: one field of a data source's rows. */
+export interface PluginSourceField {
+  id: string;
+  label: string;
+  type: "text" | "number" | "boolean" | "time" | "choice";
+  /** A `choice` field's values. */
+  choices?: string[];
+  /** What it is, when the label doesn't say (told to an assistant). */
+  says?: string;
+}
+/**
+ * API v5: a list the plugin can give to the user's custom panels (`pervidere.sources.provide(id, handler)`).
+ * A panel reads it as `plugin:<plugin>/<id>`; the app draws the rows, the plugin only answers with them.
+ */
+export interface PluginSourceDecl {
+  id: string;
+  title: string;
+  /** What it lists, in a few words (told to an assistant). */
+  says: string;
+  fields: PluginSourceField[];
+  /** The fields a row is drawn from: its title, the short mark before it (a ticket's number), its state, and the quiet end. */
+  row: { label: string; kicker?: string; status?: string; tail?: string };
+  sort?: { by: string; desc?: boolean };
+  /** A view of the plugin declared with `tabs`: a click on a row opens that row's tab there. */
+  view?: string;
+}
+export const PLUGIN_SOURCE_LIMITS = { sources: 4, fields: 16, choices: 24, title: 40, says: 200, label: 30, rows: 200, value: 200, note: 200, answerMs: 20_000 } as const;
+export const PLUGIN_SOURCE_FIELD_TYPES: readonly PluginSourceField["type"][] = ["text", "number", "boolean", "time", "choice"];
+
 export interface PluginManifest {
   id: string;
   name: string;
@@ -118,6 +147,8 @@ export interface PluginManifest {
     menus?: { "editor/context"?: { command: string; languages?: string[] }[] };
     statusItems?: { id: string; command?: string }[];
     views?: PluginViewDecl[];
+    /** API v5: lists the user's custom panels can read. */
+    sources?: PluginSourceDecl[];
     /** The app's own assistants only (plugins/claude, codex, gemini): the plugin turns that assistant on or off. */
     assistant?: { engine: AgentEngine };
   };

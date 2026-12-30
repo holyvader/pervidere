@@ -25,9 +25,11 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
   let onFilter: ((v: Record<string, string>) => void) | undefined;
   let onSearch: ((q: string) => void) | undefined;
   let onOpen: ((row: string) => Promise<Record<string, unknown>>) | undefined;
+  let onSource: ((ask: unknown) => Promise<Record<string, any>>) | undefined;
   const requests: { filter: unknown }[] = [];
   const terms: string[] = [];
   const finds: unknown[] = [];
+  const panelAsks: unknown[] = [];
   let keySet = true;
   let onSecrets: (() => void) | undefined;
   const pervidere = {
@@ -37,6 +39,12 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
         if (variables.term !== undefined) {
           terms.push(variables.term);
           return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { searchIssues: { nodes: variables.term === "one" ? [ISSUE] : [], pageInfo: { hasNextPage: false } } } }) };
+        }
+        if (String(query).includes("query PanelNames")) return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { workflowStates: { nodes: [{ name: "Todo" }, { name: "In Review" }, { name: "Todo" }] }, teams: { nodes: [{ key: "ENG" }, { key: "OPS" }] } } }) };
+        if (String(query).includes("query PanelIssues")) {
+          panelAsks.push(variables.filter);
+          const node = { ...ISSUE, updatedAt: "2026-12-29T10:00:00.000Z", priorityLabel: "High", state: { name: "In Review", type: "started" }, team: { key: "ENG", name: "Engineering" }, project: { name: "Web app" }, assignee: { name: "Bart", isMe: true }, creator: { name: "Dana Kim", isMe: false } };
+          return { status: 200, ok: true, headers: {}, body: JSON.stringify({ data: { issues: { nodes: [node, { identifier: 7 }], pageInfo: { hasNextPage: true } } } }) };
         }
         if (String(query).includes("query Find")) {
           finds.push(variables.filter);
@@ -64,13 +72,14 @@ function run(opts: { saved?: Record<string, string>; refuse?: (state: Record<str
       onSearch: (_v: string, f: (q: string) => void) => void (onSearch = f),
       onOpen: (_v: string, f: (row: string) => Promise<Record<string, unknown>>) => void (onOpen = f),
     },
+    sources: { provide: (_id: string, f: (ask: unknown) => Promise<Record<string, any>>) => void (onSource = f) },
     commands: { register: (id: string, f: (arg?: unknown) => unknown) => void handlers.set(id, f) },
     git: { createBranch: opts.createBranch ?? (async () => ({ created: false })) },
     threads: { start: async () => ({ created: false }) },
     ui: { notify: (m: string) => void notices.push(m) },
   };
   new Function("pervidere", src)(pervidere);
-  return { states, refused, handlers, requests, terms, finds, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open: (row: string) => onOpen!(row) };
+  return { source: (ask: unknown) => onSource!(ask), panelAsks, states, refused, handlers, requests, terms, finds, notices, setKey: (v: boolean) => ((keySet = v), onSecrets?.()), filter: (v: Record<string, string>) => onFilter!(v), search: (q: string) => onSearch!(q), open: (row: string) => onOpen!(row) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const valueOf = (state: Record<string, unknown> | undefined, id: string) => (state?.filters as { id: string; value: string }[] | undefined)?.find((f) => f.id === id)?.value;
@@ -259,5 +268,52 @@ describe("Linear: search (Bart 2026-12-23)", () => {
     await settle();
     expect(p.states.at(-1)!.tickets).toBeDefined();
     expect(rows(p)).toEqual(["g:unstarted"]);
+  });
+});
+
+describe("Linear: tickets for custom panels (API v5)", () => {
+  test("IDE-121 what a block wants equal becomes Linear's filter, as variables: status by name, stage, team, mine", async () => {
+    const p = run({});
+    await settle();
+    const a = await p.source({ where: { status: ["In Review", 'x" } evil'], stage: ["in progress", "canceled"], team: ["eng"], mine: [true], authored: [false], title: ["no"] } });
+    expect(p.panelAsks).toEqual([{ state: { name: { in: ["In Review", 'x" } evil'] }, type: { in: ["started", "canceled", "duplicate"] } }, team: { key: { in: ["ENG"] } }, assignee: { isMe: { eq: true } } }]);
+    expect(a.note).toBe("Showing the 100 most recently updated");
+    expect(a.rows).toEqual([
+      {
+        id: "ENG-1",
+        url: "https://linear.app/acme/issue/ENG-1",
+        icon: "issues",
+        tone: "warning",
+        values: { key: "ENG-1", title: "One", status: "In Review", stage: "in progress", open: true, team: "ENG", project: "Web app", priority: "High", assignee: "Bart", author: "Dana Kim", mine: true, authored: false, updated: "2026-12-29T10:00:00.000Z" },
+      },
+    ]);
+    await p.source({ where: { open: [true] } });
+    expect(p.panelAsks.at(-1)).toEqual({ state: { type: { in: ["triage", "backlog", "unstarted", "started"] } } });
+    await p.source({});
+    expect(p.panelAsks.at(-1)).toEqual({});
+  });
+
+  test("IDE-122 asked for hints, it gives the names of the statuses and teams, each once, and no ticket", async () => {
+    const p = run({});
+    await settle();
+    expect(await p.source({ where: {}, hints: true })).toEqual({ rows: [], hints: { status: ["Todo", "In Review"], team: ["ENG", "OPS"] } });
+    expect(p.panelAsks).toEqual([]);
+  });
+
+  test("IDE-121 with no key it says to connect Linear, and asks nothing", async () => {
+    const p = run({});
+    await settle();
+    p.setKey(false);
+    expect(await p.source({ where: {} })).toEqual({ rows: [], note: "Linear isn't connected. Open Linear in the activity bar and connect it." });
+    expect(p.panelAsks).toEqual([]);
+  });
+
+  test("the manifest declares what the handler gives", async () => {
+    const p = run({});
+    await settle();
+    const [row] = (await p.source({ where: {} })).rows;
+    const decl = manifest.contributes.sources[0];
+    expect(Object.keys(row.values).sort()).toEqual(decl.fields.map((f: { id: string }) => f.id).sort());
+    expect(manifest.apiVersion).toBe(5);
   });
 });

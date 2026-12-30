@@ -275,6 +275,19 @@ function clause(c: string): Clause | undefined {
   if (one) return (i) => i.status.id === one[1];
   const some = /^status in \(([0-9]{1,18}(?:, [0-9]{1,18})*)\)$/.exec(c);
   if (some) return (i) => some[1]!.split(", ").includes(i.status.id);
+  // a custom panel's ask (the plugin's source): status ids and names mixed, several projects, several categories
+  const mixed = /^status in \((.+)\)$/.exec(c);
+  if (mixed) {
+    const want = mixed[1]!.split(", ");
+    return (i) => want.some((w) => (w.startsWith('"') ? w.slice(1, -1).toLowerCase() === i.status.name.toLowerCase() : w === i.status.id));
+  }
+  const projs = /^project in \((.+)\)$/.exec(c);
+  if (projs) {
+    const want = projs[1]!.split(", ").map((w) => (w.startsWith('"') ? w.slice(1, -1) : w));
+    return (i) => want.includes((i.project ?? ACME).id) || want.includes((i.project ?? ACME).key);
+  }
+  const cats = /^statusCategory in \(([234](?:, [234])*)\)$/.exec(c);
+  if (cats) return (i) => cats[1]!.split(", ").includes(String(i.status.statusCategory.id));
   // Jira's text search, about: every word is in the summary or the description, the last one may go on
   const text = /^text ~ "([\p{L}\p{N} ]+)\*"$/u.exec(c);
   if (text) return (i) => text[1]!.split(" ").every((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}`, "iu").test(`${i.summary} ${JSON.stringify(i.description)}`));
@@ -289,6 +302,10 @@ export function fakeJql(jql: string): { issues: FakeIssue[] } | { error: string 
   const m = /^(.*) ORDER BY updated DESC$/.exec(jql);
   if (!m) return { error: "Expected ORDER BY updated DESC at the end of the query." };
   if (!m[1]!.trim()) return { error: "Unbounded JQL queries are not allowed here. Please add a search restriction to your query." };
+  // a status asked by a name the site doesn't have: Jira refuses the whole search
+  const named = /status in \(([^)]*)\)/.exec(m[1]!)?.[1]?.split(", ").filter((w) => w.startsWith('"')).map((w) => w.slice(1, -1)) ?? [];
+  const unknown = named.find((n) => !FAKE_JIRA_STATUSES.some((x) => x.name.toLowerCase() === n.toLowerCase()));
+  if (unknown) return { error: `The value '${unknown}' does not exist for the field 'status'.` };
   const clauses = m[1]!.split(" AND ").map((c) => [c, clause(c)] as const);
   const bad = clauses.find(([, f]) => !f);
   if (bad) return { error: `Error in the JQL Query: '${bad[0].slice(0, 60)}' isn't understood.` };

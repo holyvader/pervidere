@@ -157,13 +157,13 @@ tickets: #267
 An assistant's answer, and a panel file that came with a cloned repository, are text nobody checked. If a panel could hold code, HTML or an address, opening a project could run something or send what the panel shows somewhere. So the recipe is read strictly (an unknown key refuses the whole file rather than being skipped), a row's link is only the one its source gave, and a panel from a cloned project can open at once because there is nothing in it to run.
 tickets: #267
 
-## IDE-92 a panel shows only data the app reads itself; the assistant that writes it is given the list of what there is and what you asked, never the data
-The assistant only has to know which sources and fields exist to write a recipe. Not sending rows keeps titles, branch names and test names out of a request made for a panel, and a panel keeps working with every assistant off. The sources follow what the app may do anyway: in Restricted mode a panel can be shown, and asking for a new one waits for trust like every other ask.
-tickets: #267
+## IDE-92 a panel shows only data the app reads itself or a plugin you turned on answers with; the assistant that writes it is given the list of what there is and what you asked, never the data
+The assistant only has to know which sources and fields exist to write a recipe. Not sending rows keeps titles, branch names and test names out of a request made for a panel, and a panel keeps working with every assistant off. The sources follow what the app may do anyway: in Restricted mode a panel can be shown, and asking for a new one waits for trust like every other ask. Stage 2 (Bart's "go", 2026-12-30, the plan's "Jira/Linear tickets at a given status") widened the first half on purpose: a plugin the user turned on is a second place rows may come from (IDE-120). The second half stands: names of statuses are part of the list of what there is (IDE-122), a ticket never is.
+tickets: #267, #PRNUM
 
-## IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test or a script
-A recipe can't say what a click does, so it can't be made to do something else: the app opens a row by its kind, with the same menu that kind has in its own view (IDE-2, IDE-3).
-tickets: #267
+## IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test, a script or a plugin's ticket
+A recipe can't say what a click does, so it can't be made to do something else: the app opens a row by its kind, with the same menu that kind has in its own view (IDE-2, IDE-3). A plugin's ticket opens its tab in that plugin's workspace (the plugin declares which view), since the app is the IDE; its link is in the menu, for the browser.
+tickets: #267, #PRNUM
 
 ## IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
 Bart (2026-12-30): Claude and other assistants put a suggestion of what's next in the input, and Tab fills it in; he wants it here. Claude Code makes its own (nearly free, from the second answer on, never for a plan). Codex 0.180 names a call for it but answers "not implemented yet", and Gemini has none, so both are asked aside: Codex in a copy of the conversation that isn't kept, Gemini in a session of its own with its smallest model. That counts as their usage, so it can be turned off. The turn doesn't wait for it: a held turn would keep Stop in the box and put your next message in the queue
@@ -201,3 +201,15 @@ tickets: #269
 ## IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
 Bart (2026-12-30), on the first build: "inactive icons do not bring information to which panel (bottom/top) they are attached to". Of three drawings (canvas https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ, board "Rail marks, redesigned") he picked A, two groups, over a half outline on every icon and a small mark on bottom views only. He also asked there that the half a shown view does not own is dimmed blue, not empty, and that the hexagon's border has one width (IDE-112).
 tickets: #269
+
+## IDE-120 a plugin's tickets come into a panel as rows and nothing else: of the plugin's answer the app keeps the fields the plugin declared, each of its declared type, and a link only to the plugin's own sites, and draws the rows itself
+Bart's question for custom panels was what can be given without giving up security, and he chose recipes only. Tickets live in plugins, whose code is not the app's. So a plugin doesn't draw in a panel and a panel doesn't run a plugin's markup: the plugin declares a list and its fields in plugin.json (API v5 `contributes.sources`), its code answers an ask with rows, and the app checks every value against the declaration (lib/pluginSources.ts `readAnswer`) before the same components that draw a merge request draw it. The plugin still never sees its token, and a row's link passes the same check as a link in the plugin's own view.
+tickets: #PRNUM
+
+## IDE-121 a block that wants a status, a project or your own tickets is searched for in the tracker itself, so a ticket is found however old it is; a panel whose plugin is off, not connected or silent says so and how to put it right
+Bart's example was "jira/linear tickets at given status (based on project statuses)". Reading the newest hundred tickets and filtering here would miss a ticket in review that nobody touched for a month. So what a block wants equal (`pushedWhere`) goes to the plugin, which turns it into its tracker's own search (JQL by status id, Linear's filter as variables; a name that could break out of the search is refused, not sent). The app tests every row again, so a plugin that ignores the ask can only show fewer rows, never wrong ones. A panel outlives its plugin being on, so each way it can have no rows has its own sentence.
+tickets: #PRNUM
+
+## IDE-122 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
+A status is free text per project ("Ready for QA"), so without the names an assistant guesses and the block stays empty. The names are the least that makes "based on project statuses" work: they are asked of the plugin with `hints: true` (it answers from what it already knows, with no ticket), cut to one line each and capped (`panelHints`), and only for plugins that are on. This is the one thing a panel's request holds that isn't the app's own list, and it is told to the user's own assistant only.
+tickets: #PRNUM

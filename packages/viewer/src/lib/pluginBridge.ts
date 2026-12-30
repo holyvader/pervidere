@@ -9,6 +9,7 @@ import { nameOf, TOOL_NAME, toolStatus } from "./assistants.ts";
 import { refreshGitStatus } from "./gitStatus.ts";
 import { type CallResult, type HostCtx, invokeCommand, LIMITS, no, ok, sendFilter, sendOpen, sendSearch, sendSecrets } from "./pluginHost.ts";
 import { closeTabs, type Detail, docKey, type DocState, filterValues, findRow, NO_TABS, openTab, pickedValues, putCapped, readTabs, RESET_FILTERS, savedTabs, withSavedUrls, type TabHead, usePluginViews, type ViewFilter, type ViewMessage, type ViewState, type ViewTabs, VIEW_LIMITS, viewDelay } from "./pluginViews.ts";
+import { answerSource, forgetSources } from "./pluginSources.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { rememberTickets } from "./ticketLinks.ts";
 import { cancelDraft, draftDone, useThreads } from "./threads.ts";
@@ -284,7 +285,7 @@ function refuse(code: "busy", message: string, shown = message): CallResult {
 }
 
 /** The v2 part of a plugin's HostCtx (lib/plugins.ts start()). */
-export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "secrets" | "views" | "git" | "threads"> {
+export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "secrets" | "views" | "sources" | "git" | "threads"> {
   const m = info.manifest as PluginManifest;
   const id = info.id;
   const views: readonly PluginViewDecl[] = m.contributes?.views ?? [];
@@ -330,6 +331,8 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
       watchOpen: () => {},
       detail: (n, doc) => answerDoc(id, n, doc),
     },
+    // API v5: the rows a custom panel asked for; links as for a view's rows (the saved site joins them)
+    sources: { declared: m.contributes?.sources ?? [], provide: () => {}, answer: (n, value) => answerSource(id, n, value, linkHostsFor(info)) },
     git: {
       current: async () => {
         const dir = root();
@@ -400,6 +403,7 @@ export function v2Ctx(info: PluginInfo): Pick<HostCtx, "declared" | "net" | "sec
 
 /** A plugin stopped: its pending documents answer "didn't answer", its views' states go. */
 export function forgetRuntime(id: string) {
+  forgetSources(id);
   for (const [n, p] of pending) {
     if (!p.key.startsWith(`${id}/`)) continue;
     clearTimeout(p.timer);

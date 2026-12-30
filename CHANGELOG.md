@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.137
+- New: Select several files in the Files tree, and copy them from one worktree to another
+  ⌘-click (Ctrl-click on Windows and Linux) or ⇧-click picks files and folders, ⇧↑ / ⇧↓ does it from the keyboard, with the diagram open or not.
+  Drag them onto the diagram, or right-click to add, cut, copy, duplicate or delete them all, or to ask an assistant about them.
+  Copied or cut files paste into another project or worktree after you switch to it.
+
 ## 0.8.135
 - New: The message box suggests what to write next
   After an answer the empty box shows a likely next message in gray. Press Tab (or click Tab) to put it there, then change it or send it; Esc dismisses it.

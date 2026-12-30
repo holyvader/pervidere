@@ -40,6 +40,8 @@ export function canChangeFiles(): boolean {
   return !!s && checkerAnswers(s) && !isComparison(s);
 }
 
+const openRoot = () => useExplorer.getState().snapshot?.rootDir;
+
 export const baseName = (p: string) => p.replace(/\/$/, "").split("/").pop() ?? p;
 export const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
@@ -94,7 +96,9 @@ async function changed(root: string) {
 }
 
 /** Tabs of a path (a file, or the files under a folder) closed: it moved or is gone. */
-function closeTabs(path: string, folder: boolean, reopenAt?: string) {
+function closeTabs(root: string, path: string, folder: boolean, reopenAt?: string) {
+  // (another project came on screen while the server worked: these tabs are its own)
+  if (openRoot() !== root) return;
   const tabs = useCodeEditor.getState().tabs;
   for (const t of tabs) {
     if (t === path || (folder && t.startsWith(`${path}/`))) {
@@ -109,8 +113,6 @@ function closeTabs(path: string, folder: boolean, reopenAt?: string) {
 
 /** `root`: the project they were taken from. The clipboard outlives a switch to another project or worktree. */
 export const useFileClipboard = create<{ items: FileTarget[]; cut: boolean; root?: string }>(() => ({ items: [], cut: false }));
-
-const openRoot = () => useExplorer.getState().snapshot?.rootDir;
 
 export function copyFiles(items: FileTarget[], cut = false) {
   if (!items.length) return;
@@ -174,7 +176,7 @@ export async function pasteInto(dir: string, taken: (path: string) => boolean): 
     const to = join(dir, freeName(baseName(t.path), isTaken, dir));
     const r = await postFileAction(s.rootDir, cut ? "rename" : "copy", t.path, to, from);
     if (!r.ok) return { error: r.error ?? "unknown error" };
-    if (cut && !from) closeTabs(t.path, t.folder, t.folder ? undefined : to);
+    if (cut && !from) closeTabs(s.rootDir, t.path, t.folder, t.folder ? undefined : to);
     return { made: to };
   });
   // (what couldn't be moved stays cut; something copied meanwhile stays too)
@@ -230,6 +232,10 @@ export const askRename = (t: FileTarget) => t.path && useFileAsk.setState({ ask:
 export const askDeletePath = (t: FileTarget) => t.path && useFileAsk.setState({ ask: { kind: "delete", target: t } });
 export const askDeletePaths = (items: FileTarget[]) => (items.length === 1 ? askDeletePath(items[0]!) : items.length && useFileAsk.setState({ ask: { kind: "delete", target: items[0]!, targets: items } }));
 export const cancelFileAsk = () => useFileAsk.setState({ ask: undefined });
+// a prompt is about the project it was asked in: answered over another one, it would rename or delete there
+useExplorer.subscribe((s, p) => {
+  if (s.snapshot?.rootDir !== p.snapshot?.rootDir && useFileAsk.getState().ask) cancelFileAsk();
+});
 
 /** The prompt answered: a name typed (new, rename) or the delete confirmed. */
 export async function confirmFileAsk(name = ""): Promise<void> {
@@ -249,7 +255,7 @@ export async function confirmFileAsk(name = ""): Promise<void> {
   if (!r.ok) return void useFileAsk.setState({ ask: { ...ask, busy: false, error: r.error ?? "It didn't work" } });
   cancelFileAsk();
   if (kind === "rename") {
-    closeTabs(target.path, target.folder, target.folder ? undefined : file);
+    closeTabs(s.rootDir, target.path, target.folder, target.folder ? undefined : file);
     st.notify(`Renamed to ${baseName(file)}`);
     gone();
   } else {
@@ -269,7 +275,7 @@ async function deleteAsked(ask: FileAsk, s: Snapshot): Promise<void> {
     const r = await postFileAction(s.rootDir, "delete", t.path);
     if (!r.ok) return { error: r.error ?? "It didn't work" };
     trashed &&= !!r.trashed;
-    closeTabs(t.path, t.folder);
+    closeTabs(s.rootDir, t.path, t.folder);
     return { made: t.path };
   });
   if (failed.length) {

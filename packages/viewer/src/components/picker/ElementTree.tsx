@@ -144,6 +144,8 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const list = useRef<HTMLDivElement>(null);
   // the last row clicked: ⇧-click picks the run from it
   const pickAnchor = useRef<string | null>(null);
+  // a plain click came last: the row it shows is the first of those ⌘-clicked next (not once they were let go)
+  const justShown = useRef(false);
 
   // changes view: what git says about each file (status, line counts)
   const fileChanges = useMemo(() => new Map((changesOnly && snapshot?.diff?.files.map((f) => [f.path, f])) || []), [changesOnly, snapshot]);
@@ -252,6 +254,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     const from = at < 0 ? to : at;
     if (at < 0) pickAnchor.current = rowId(rows[to]!.node);
     const run = rows.slice(Math.min(from, to), Math.max(from, to) + 1);
+    justShown.current = false;
     // (an open group's rows are in the run themselves)
     onPick?.(run.flatMap((r) => (r.node.kind === "group" && r.open ? [] : pickKeys(r.node))), add ? "range" : "set");
   };
@@ -439,14 +442,16 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
                   // ⇧-click: the run from the last row clicked; ⌘-click: this row in or out
                   if (e.shiftKey) return pickRun(i, e.metaKey || e.ctrlKey);
                   // (the row a plain click has just shown is the first of them, as in Finder and VS Code)
-                  const first = !picked?.size && selectedId && pickAnchor.current === selectedId && !keys.includes(selectedId) ? [selectedId] : [];
+                  const first = justShown.current && !picked?.size && selectedId && pickAnchor.current === selectedId && !keys.includes(selectedId) ? [selectedId] : [];
                   // a group: all it holds in, or out when it all was
+                  justShown.current = false;
                   onPick([...first, ...keys], isPicked || keys.length === 1 ? "toggle" : "range");
                   pickAnchor.current = rowId(n);
                   return;
                 }
                 if (picked?.size) onPick?.([], "clear");
                 pickAnchor.current = rowId(n);
+                justShown.current = true;
                 activate(n, "peek");
               }}
               onDoubleClick={() => mode === "browse" && n.kind !== "folder" && n.kind !== "group" && !n.placeholder && onActivate(n, "open")}

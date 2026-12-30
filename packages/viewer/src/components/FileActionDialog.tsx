@@ -1,6 +1,5 @@
 import { Box, Button, HStack, Input, Modal, Text, VStack } from "@pervidere/design-system";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usersOfFile } from "../lib/fileUsers.ts";
 import { useExplorer } from "../store.ts";
 import { baseName, cancelFileAsk, confirmFileAsk, type FileAsk, type FileTarget, useFileAsk } from "../lib/fileOps.ts";
 
@@ -96,8 +95,15 @@ function ManyDeleted({ items }: { items: FileTarget[] }) {
   const users = useMemo(() => {
     if (!snapshot || !index) return [];
     const goes = (file: string) => items.some((t) => file === t.path || (t.folder && file.startsWith(`${t.path}/`)));
-    const files = Object.values(snapshot.nodes).filter((n) => n.kind === "module" && items.some((t) => !t.folder && t.path === n.filePath));
-    return [...new Set(files.flatMap((n) => usersOfFile(snapshot, index, n.id).map((u) => u.file)))].filter((f) => !goes(f));
+    const out = new Set<string>();
+    for (const n of Object.values(snapshot.nodes)) {
+      if (n.kind === "external" || n.kind === "route" || !goes(n.filePath)) continue;
+      for (const e of index.in.get(n.id) ?? []) {
+        const from = snapshot.nodes[e.from];
+        if (from && from.kind !== "external" && from.kind !== "route" && !goes(from.filePath)) out.add(from.filePath);
+      }
+    }
+    return [...out].sort();
   }, [snapshot, index, items]);
   return (
     <>

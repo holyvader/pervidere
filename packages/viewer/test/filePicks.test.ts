@@ -7,6 +7,7 @@ import { drawable, pickedFiles, pickKeys, topPicks } from "../src/graph/picks.ts
 import type { TreeNode } from "../src/graph/tree.ts";
 import { addPicked } from "../src/lib/addPicked.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
+import { keepDraft } from "../src/lib/editorDrafts.ts";
 import { confirmFileAsk, copyFiles, duplicate, pasteInto, useFileAsk, useFileClipboard, useFilesGone } from "../src/lib/fileOps.ts";
 import { useExplorer } from "../src/store.ts";
 
@@ -139,6 +140,17 @@ describe("pasting several", () => {
     expect(useFileClipboard.getState()).toMatchObject({ items: [], cut: false, root: undefined });
   });
 
+  test("IDE-96 a file with unsaved text isn't moved until it's saved", async () => {
+    keepDraft("/p", "src/A.tsx", { text: "new", base: "old" });
+    copyFiles([{ path: "src", folder: true }], true);
+    useExplorer.getState().setSnapshot(snap("/p-hotfix"), "h.json");
+    await pasteInto("", free);
+    keepDraft("/p", "src/A.tsx", null);
+    expect(sent).toEqual([]);
+    expect(useFileClipboard.getState().items).toHaveLength(1);
+    expect(JSON.stringify(useExplorer.getState().notice)).toContain("A.tsx has unsaved changes: save, then paste again");
+  });
+
   test("one that fails doesn't stop the others, and stays cut", async () => {
     refuse = (b) => (b.file === "src/A.tsx" ? "no permission" : undefined);
     copyFiles([file("src/A.tsx"), file("lib/c.ts")], true);
@@ -151,6 +163,14 @@ describe("pasting several", () => {
   test("duplicate makes a copy of each", async () => {
     await duplicate([file("src/A.tsx"), file("README.md")], (p) => p === "src/A.tsx" || p === "README.md");
     expect(sent.map((b) => b.to)).toEqual(["src/A copy.tsx", "README copy.md"]);
+  });
+
+  test("a delete asked in one project isn't asked over another", async () => {
+    useFileAsk.setState({ ask: { kind: "delete", target: file("README.md") } });
+    useExplorer.getState().setSnapshot(snap("/p-hotfix"), "h.json");
+    expect(useFileAsk.getState().ask).toBeUndefined();
+    await confirmFileAsk();
+    expect(sent).toEqual([]);
   });
 
   test("delete takes them all, and the rows picked are let go; what couldn't be deleted stays asked about", async () => {

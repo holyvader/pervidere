@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, Spinner, Text } from "@pervidere/design-system";
 import { IconWorktree } from "@pervidere/design-system/icons";
 import { useEffect, useMemo } from "react";
 import { useAgent } from "../../lib/agent.ts";
@@ -43,12 +43,12 @@ export function WorktreeCard({ text }: { text: string }) {
         </Text>
       </Flex>
       {ask.task && (
-        <Text mt="1" color="fg.muted" fontSize={textPx(13)} lineClamp={3} title={ask.task}>
+        <Text mt="1" color="fg.muted" fontSize="body" lineClamp={3} title={ask.task}>
           {ask.task}
         </Text>
       )}
       {error && !dir && (
-        <Text mt="1.5" role="alert" color="diff.removed.fg" fontSize={textPx(12.5)}>
+        <Text mt="1.5" role="alert" color="diff.removed.fg" fontSize="body">
           {error}
         </Text>
       )}

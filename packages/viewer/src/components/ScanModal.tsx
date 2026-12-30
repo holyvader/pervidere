@@ -1,4 +1,4 @@
-import { Alert, Box, Button, chakra, Flex, HStack, Input, Modal, Spinner, Stack, SwitchField, Text, textPx } from "@pervidere/design-system";
+import { Alert, Box, Button, chakra, Flex, HStack, Input, Modal, Spinner, Stack, SwitchField, Text } from "@pervidere/design-system";
 import { IconChevronRight, IconFile, IconFolder, IconFolderOpen, IconParentDir } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import { type FsListing, listDir } from "../lib/api.ts";
@@ -111,7 +111,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
       size="lg"
       footer={
         <HStack w="full" gap="3">
-          <Box flex="1" minW="0" fontSize={textPx(12)} color="fg.muted">
+          <Box flex="1" minW="0" fontSize="note" color="fg.muted">
             {target && (
               <>
                 Will open
@@ -174,7 +174,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
               </Button>
             </Flex>
           ) : (
-            <Flex align="center" gap="0.5" px="2" h="34px" borderBottomWidth="1px" borderColor="border" bg="bg.subtle" fontFamily="mono" fontSize={textPx(12)} overflowX="auto" scrollbarWidth="none" whiteSpace="nowrap">
+            <Flex align="center" gap="0.5" px="2" h="34px" borderBottomWidth="1px" borderColor="border" bg="bg.subtle" fontFamily="mono" fontSize="note" overflowX="auto" scrollbarWidth="none" whiteSpace="nowrap">
               {listing &&
                 crumbsOf(listing.path).map((c, i, all) => (
                   <Flex key={c.path} align="center" gap="0.5" flexShrink={0}>
@@ -216,7 +216,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
           )}
           {/* is this a project? (so going one level too deep, into app/, shows) */}
           {listing && (
-            <Flex align="center" gap="2.5" px="3" py="2" borderBottomWidth="1px" borderColor="border" bg={kind ? "kind.type.subtle" : undefined} fontSize={textPx(12.5)}>
+            <Flex align="center" gap="2.5" px="3" py="2" borderBottomWidth="1px" borderColor="border" bg={kind ? "kind.type.subtle" : undefined} fontSize="body">
               {kind ? (
                 <>
                   <Text flex="1" minW="0">
@@ -287,7 +287,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
 
 function ProjectBadge({ kind }: { kind: "Next.js" | "Project" }) {
   return (
-    <Text as="span" fontSize={textPx(10.5)} fontWeight="medium" px="1.5" rounded="sm" borderWidth="1px" borderColor="kind.type.muted" color="kind.type.fg" whiteSpace="nowrap" flexShrink={0}>
+    <Text as="span" fontSize="note" fontWeight="medium" px="1.5" rounded="sm" borderWidth="1px" borderColor="kind.type.muted" color="kind.type.fg" whiteSpace="nowrap" flexShrink={0}>
       {kind}
     </Text>
   );

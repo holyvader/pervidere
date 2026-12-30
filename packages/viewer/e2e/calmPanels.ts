@@ -6,7 +6,7 @@
  */
 import { chromium, type Locator } from "playwright-core";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fixtureLogin, signIn } from "./session.ts";
@@ -152,6 +152,37 @@ try {
   await outline.locator("xpath=self::*[contains(@aria-label, 'All components')]").waitFor();
   check((await menuOf(outline)).join() === "Changed components,All components ✓,None", "Outline ▾ keeps the choice, and its right-click has the same");
   check((await menuOf(tools.getByRole("button", { name: /^Inspect/ }))).includes("Reload"), "the tools' row has the Live preview's menu");
+
+  // Files: a changed and a new file in their colours with their letter, no counts; what's inside files can be hidden (LOOK-R27, IDE-160)
+  writeFileSync(join(proj, "lib/format.ts"), readFileSync(join(proj, "lib/format.ts"), "utf8") + "\n// more\n");
+  writeFileSync(join(proj, "lib/fresh.ts"), "export const fresh = () => 1;\n");
+  await act("s.setPanel('preview', false)");
+  const files = page.locator('[data-xsection="files"]');
+  if (!(await files.isVisible())) await page.locator("[data-activity-bar]").getByRole("tab", { name: /^Explorer/ }).click();
+  const fileRow = (name: string) => files.locator(".pv-tree__row", { has: page.locator(".pv-tree__name", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) }).first();
+  if (!(await fileRow("format.ts").isVisible().catch(() => false))) await fileRow("lib").click();
+  const letter = (name: string) => fileRow(name).locator(".pv-tree__change");
+  await letter("fresh.ts").waitFor({ timeout: 12000 });
+  await letter("format.ts").waitFor({ timeout: 4000 });
+  const look = async (name: string) => [await letter(name).innerText(), await fileRow(name).locator(".pv-tree__name").evaluate((e) => getComputedStyle(e).color), await letter(name).evaluate((e) => getComputedStyle(e).color)];
+  const changed = await look("format.ts"), added = await look("fresh.ts");
+  check(changed[0] === "M" && added[0] === "A" && changed[1] === changed[2] && added[1] === added[2] && changed[1] !== added[1], `LOOK-R27 an uncommitted file's name has its change's colour (${changed} / ${added})`);
+  check((await fileRow("lib").locator('[data-change="dir"]').count()) === 1, "LOOK-R27 its folder has a dot");
+  check((await fileRow("format.ts").getAttribute("aria-expanded")) !== null && (await files.locator(".pv-tree__note").count()) === 0, "a file opens, and no row ends with a count");
+  if (out) await page.screenshot({ path: join(out, "files.png") });
+  await fileRow("format.ts").click({ button: "right" });
+  await page.keyboard.press("Escape");
+  await files.locator(".pv-xsection__head").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Hide what's inside files" }).click();
+  check((await fileRow("format.ts").getAttribute("aria-expanded")) === null, "IDE-160 off: a file has no arrow and nothing under it");
+  await page.keyboard.press("ControlOrMeta+,");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("textbox").first().fill("inside files");
+  const sw = settings.getByRole("checkbox", { name: "Show what's inside files" });
+  check(!(await sw.isChecked()), "IDE-160 Settings has the same switch");
+  await settings.getByText("Show what's inside files").click();
+  if (out) await page.screenshot({ path: join(out, "settings.png") });
+  await page.keyboard.press("Escape");
 } catch (e) {
   failures++;
   console.error(`✖ crashed: ${(e as Error).stack ?? e}`);

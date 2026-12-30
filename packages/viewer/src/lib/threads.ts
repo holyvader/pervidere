@@ -1,4 +1,4 @@
-import type { AgentConversationRecord, AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentEngine, AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, ensureHistory, flushSave, HISTORY_KEPT, isWorking, keptHistory, loadedFor, loopHere, loopHooks, skillsOffFor, threadHooks, toRecord, turnRunning, useAgent } from "./agent.ts";
@@ -455,6 +455,14 @@ export function threadsWithState(root: string, flows = false): { rec: ThreadReco
     const state = c ? threadState(c, isWorking(c)) : "idle";
     return { rec, state, seen: state === "done" && !p?.unseen[rec.id] };
   });
+}
+
+/** Which assistant waits for an answer in a folder, whatever chat it is in. */
+export function whoAsks(dir: string, id?: string): AgentEngine | undefined {
+  for (const root of Object.keys(useThreads.getState().byProject))
+    for (const t of threadsWithState(root, true))
+      if (t.state === "needs-input" && (root === dir || t.rec.dir === dir) && (!id || t.rec.id === id)) return convOf(root, t.rec.id)?.engine ?? "claude";
+  return undefined;
 }
 
 /** Whether any turn runs anywhere (the page asks before going away: O2). */

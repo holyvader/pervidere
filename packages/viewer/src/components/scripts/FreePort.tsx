@@ -1,4 +1,4 @@
-import { Button, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Button, Modal, Spinner, Text } from "@pervidere/design-system";
 import type { PortListener } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 
@@ -80,24 +80,24 @@ function FreePortDialog({ port, onClose }: { port: number; onClose: () => void }
       }
     >
       {error ? (
-        <Text fontSize={textPx(13)} color="diff.removed.fg">
+        <Text fontSize="body" color="diff.removed.fg">
           {error}
         </Text>
       ) : done !== undefined ? (
-        <Text fontSize={textPx(13)}>{done ? `Stopped ${done === 1 ? "it" : `${done} processes`}: port ${port} is free.` : `Nothing was left on port ${port}.`}</Text>
+        <Text fontSize="body">{done ? `Stopped ${done === 1 ? "it" : `${done} processes`}: port ${port} is free.` : `Nothing was left on port ${port}.`}</Text>
       ) : !listeners ? (
         <Spinner size="sm" />
       ) : n === 0 ? (
-        <Text fontSize={textPx(13)} color="fg.muted">
+        <Text fontSize="body" color="fg.muted">
           Nothing is listening on port {port}.
         </Text>
       ) : (
         <>
-          <Text fontSize={textPx(13)} mb="2">
+          <Text fontSize="body" mb="2">
             {n === 1 ? "This process is" : `These ${n} processes are`} listening on port {port}. Stopping {n === 1 ? "it" : "them"} ends {n === 1 ? "it" : "them"} wherever {n === 1 ? "it was" : "they were"} started (asked to quit, then killed after 2 s).
           </Text>
           {listeners.map((l) => (
-            <Text key={l.pid} fontFamily="mono" fontSize={textPx(12)} py="1" borderTopWidth="1px" borderColor="border" wordBreak="break-all">
+            <Text key={l.pid} fontFamily="mono" fontSize="note" py="1" borderTopWidth="1px" borderColor="border" wordBreak="break-all">
               <Text as="span" color="fg.muted">
                 {l.pid}
               </Text>{" "}

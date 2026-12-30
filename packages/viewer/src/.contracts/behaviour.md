@@ -163,7 +163,7 @@ IDE-82 a file that declares no component but renders one, as an app's entry file
   tags: files
 IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
   tags: scripts
-IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
+IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row has a green dot and its address, a folded repository how many run, and a row that is only open says nothing
   tags: projects, scripts
 IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
   tags: files
@@ -224,4 +224,5 @@ IDE-131 a menu open on screen stays open until you pick or leave it: a file that
 IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
   tags: saving, plugins
 IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
+IDE-160 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
   tags: plugins

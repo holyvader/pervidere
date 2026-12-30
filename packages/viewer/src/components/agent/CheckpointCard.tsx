@@ -1,4 +1,4 @@
-import { Box, Button, Flex, FormField, Text, Textarea, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, FormField, Text, Textarea } from "@pervidere/design-system";
 import { IconCheck, IconCheckpoint, IconUndo } from "@pervidere/design-system/icons";
 import { useEffect, useRef, useState } from "react";
 import type { AgentItem } from "../../lib/agent.ts";
@@ -15,14 +15,14 @@ export function CheckpointCard({ item, readOnly, still, below }: { item: Extract
   }, [waiting, still]);
   if (waiting && below)
     return (
-      <Flex role="article" aria-label={`Checkpoint ${item.step}`} align="center" gap="1.5" fontSize={textPx(12)} color="diff.changed.fg">
+      <Flex role="article" aria-label={`Checkpoint ${item.step}`} align="center" gap="1.5" fontSize="note" color="diff.changed.fg">
         <IconCheckpoint size={13} />
         <Text>{item.step}: waiting for your answer, below</Text>
       </Flex>
     );
   if (!waiting)
     return (
-      <Box role="article" aria-label={`Checkpoint ${item.step}`} fontSize={textPx(12)}>
+      <Box role="article" aria-label={`Checkpoint ${item.step}`} fontSize="note">
         <Flex align="center" gap="1.5" color={item.state === "approved" ? "diff.added.fg" : item.state === "changes" ? "diff.changed.fg" : "fg.muted"}>
           {item.state === "approved" ? <IconCheck size={13} /> : item.state === "changes" ? <IconUndo size={13} /> : null}
           <Text>

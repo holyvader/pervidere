@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text, textPx } from "@pervidere/design-system";
+import { Alert, Box, Button, Flex, FormField, Input, Link, Modal, SegmentedControl, Text } from "@pervidere/design-system";
 import { IconLink } from "@pervidere/design-system/icons";
 import { type BranchAsk, type SecretAsk, usePluginUi } from "../../lib/pluginUi.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
@@ -95,7 +95,7 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
       }
     >
       <Flex direction="column" gap="3">
-        <Text fontSize={textPx(11.5)} color="fg.subtle" mt="-2">
+        <Text fontSize="note" color="fg.subtle" mt="-2">
           Asked by {ask.name} {ask.version}
         </Text>
         <form
@@ -122,11 +122,11 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
           </Flex>
         </form>
         {help && (
-          <Link href={help} title={help} fontSize={textPx(12)} color="accent.fg" alignSelf="flex-start" onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
+          <Link href={help} title={help} fontSize="note" color="accent.fg" alignSelf="flex-start" onClick={(e) => (e.preventDefault(), openInBrowser(help))}>
             Where do I find this?
           </Link>
         )}
-        <Text fontSize={textPx(12)} color="fg.muted" data-secret-destination="">
+        <Text fontSize="note" color="fg.muted" data-secret-destination="">
           {ask.slot ? (siteHost ? `Sent only to ${siteHost}, in the ${ask.decl.header} header.` : `Sent only to the ${ask.slot.label} you enter, in the ${ask.decl.header} header.`) : `Sent only to ${(ask.decl.hosts ?? []).join(", ")}, in the ${ask.decl.header} header.`}
         </Text>
         {backend === "fake" ? (
@@ -134,7 +134,7 @@ function SecretDialog({ ask }: { ask: SecretAsk }) {
         ) : backend === "session" ? (
           <Alert status="warning">This computer has no keychain, so the {noun} is kept only until the app quits.</Alert>
         ) : (
-          <Text fontSize={textPx(12)} color="fg.muted">
+          <Text fontSize="note" color="fg.muted">
             Kept in your system keychain.
           </Text>
         )}
@@ -179,14 +179,14 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
         </Flex>
       }
     >
-      <Flex direction="column" gap="2" fontSize={textPx(13)} data-menu="" onContextMenu={(e) => onDialogMenu(e, menu)}>
+      <Flex direction="column" gap="2" fontSize="body" data-menu="" onContextMenu={(e) => onDialogMenu(e, menu)}>
         {ask.refusal ? (
           // refused before it ran: the design's error copy only, no "wants to create … and switch to it"
           <Alert status="error">{ask.refusal.text}</Alert>
         ) : (
           <>
             <Text>{ask.pluginName} wants to create</Text>
-            <Box fontFamily="mono" fontSize={textPx(12)} bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
+            <Box fontFamily="mono" fontSize="note" bg="bg.subtle" borderWidth="1px" borderColor="border" borderRadius="l2" px="2" py="1.5" userSelect="text" wordBreak="break-all" data-branch-name="">
               {ask.name}
             </Box>
             <SegmentedControl
@@ -224,7 +224,7 @@ function BranchConfirm({ ask }: { ask: BranchAsk }) {
             )}
             {ask.dirty && where === "here" && <Text color="fg.muted">Your uncommitted changes come along.</Text>}
             {ask.issue && (
-              <Flex align="center" gap="1.5" color="fg.subtle" fontSize={textPx(12)}>
+              <Flex align="center" gap="1.5" color="fg.subtle" fontSize="note">
                 <IconLink size={13} /> Linked to {ask.issue.kicker}. The app shows it next to the branch.
               </Flex>
             )}

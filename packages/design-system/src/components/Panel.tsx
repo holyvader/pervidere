@@ -256,7 +256,7 @@ export function PanelSection({ title, count, defaultOpen = true, summary, aside,
               {title}
             </Text>
             {summary && !open ? (
-              <Text as="span" data-section-summary="" flex="1" minW="0" ml="1.5" textAlign="left" truncate fontSize={textPx(12)} color="fg.subtle">
+              <Text as="span" data-section-summary="" flex="1" minW="0" ml="1.5" textAlign="left" truncate fontSize="note" color="fg.subtle">
                 {summary}
               </Text>
             ) : (
@@ -264,7 +264,7 @@ export function PanelSection({ title, count, defaultOpen = true, summary, aside,
             )}
             {aside}
             {count !== undefined && (
-              <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle">
+              <Text as="span" fontFamily="mono" fontSize="note" color="fg.subtle">
                 {count}
               </Text>
             )}

@@ -9,7 +9,7 @@ import { portOf, scriptLabel, useScripts } from "./scripts.ts";
  * project's keep running, so not only the open ones'), every 5 s and right after a start or a stop.
  */
 
-export type RunningScript = Pick<RunSummary, "id" | "dir" | "script" | "url">;
+export type RunningScript = Pick<RunSummary, "id" | "dir" | "script" | "url"> & { startedAt?: number };
 
 /** `stopping`: asked to stop and not ended yet, by the run's id. */
 export const useRunning = create<{ byDir: Record<string, RunningScript[]>; stopping: Record<string, true> }>(() => ({ byDir: {}, stopping: {} }));
@@ -19,12 +19,19 @@ export const runName = (r: Pick<RunningScript, "script" | "url">) => [scriptLabe
 /** The label of a folder where something runs: its one script, or how many. */
 export const runsLabel = (runs: readonly RunningScript[]) => (runs.length === 1 ? runName(runs[0]!) : `${runs.length} scripts`);
 
+/** How long it has run: "12 min". */
+export function ranFor(r: Pick<RunningScript, "startedAt">, now = Date.now()): string {
+  if (!r.startedAt) return "";
+  const m = Math.max(0, Math.floor((now - r.startedAt) / 60_000));
+  return m < 1 ? "just started" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
 const signature = (byDir: Record<string, RunningScript[]>) => JSON.stringify(byDir);
 
 /** The running ones by folder, in the order they were started. */
 export function byFolder(runs: readonly (RunningScript & { status: string })[]): Record<string, RunningScript[]> {
   const out: Record<string, RunningScript[]> = {};
-  for (const { id, dir, script, url, status } of [...runs].reverse()) if (status === "running") (out[dir] ??= []).push({ id, dir, script, url });
+  for (const { id, dir, script, url, startedAt, status } of [...runs].reverse()) if (status === "running") (out[dir] ??= []).push({ id, dir, script, url, ...(startedAt ? { startedAt } : {}) });
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 

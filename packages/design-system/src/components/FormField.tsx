@@ -1,7 +1,6 @@
 import { Field, Flex } from "@chakra-ui/react";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
-import { textPx } from "../textSize.ts";
 
 export interface FormFieldProps {
   label: ReactNode;
@@ -23,7 +22,7 @@ export interface FormFieldProps {
 export function FormField({ label, hint, error, required, locked, readOnly, children }: FormFieldProps) {
   return (
     <Field.Root invalid={!!error} required={required} readOnly={locked || readOnly} gap="1">
-      <Field.Label fontSize={textPx(12)} fontWeight="medium" color="fg.muted">
+      <Field.Label fontSize="note" fontWeight="medium" color="fg.muted">
         <Flex as="span" align="center" gap="1">
           {label}
           {locked && <Lock size={11} aria-hidden />}
@@ -32,13 +31,13 @@ export function FormField({ label, hint, error, required, locked, readOnly, chil
       </Field.Label>
       {children}
       {error ? (
-        <Field.ErrorText fontSize={textPx(11)}>{error}</Field.ErrorText>
+        <Field.ErrorText fontSize="note">{error}</Field.ErrorText>
       ) : locked ? (
-        <Field.HelperText fontSize={textPx(11)} color="fg.subtle">
+        <Field.HelperText fontSize="note" color="fg.subtle">
           Kept as written in the file.
         </Field.HelperText>
       ) : hint ? (
-        <Field.HelperText fontSize={textPx(11)} color="fg.subtle">
+        <Field.HelperText fontSize="note" color="fg.subtle">
           {hint}
         </Field.HelperText>
       ) : null}

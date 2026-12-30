@@ -1,4 +1,4 @@
-import { Alert, Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { Alert, Box, Button, chakra, Flex, Text } from "@pervidere/design-system";
 import { IconBranch, IconCheck, IconChevronDown, IconChevronRight, IconError, IconInProgress, IconPending, IconPermission, IconStop, IconUndo, IconWarning } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type AgentItem, type Lane, laneKey, threadHooks } from "../../lib/agent.ts";
@@ -105,7 +105,7 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
           <Box color={st.color} display="inline-flex" flexShrink={0}>
             {ICON[st.key]}
           </Box>
-          <Text as="span" fontWeight="semibold" fontSize={textPx(13)} truncate flexShrink={1} minW="0">
+          <Text as="span" fontWeight="semibold" fontSize="body" truncate flexShrink={1} minW="0">
             {lane.label}
           </Text>
           {lane.tree && (
@@ -113,15 +113,15 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
               <Box as="span" display="inline-flex" aria-hidden>
                 <IconBranch size={12} />
               </Box>
-              <Text as="span" fontSize={textPx(11)} color="fg.muted" css={{ "@container (max-width: 360px)": { display: "none" } }}>
+              <Text as="span" fontSize="note" color="fg.muted" css={{ "@container (max-width: 360px)": { display: "none" } }}>
                 {copy}
               </Text>
             </Flex>
           )}
-          <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.muted" truncate flex="1" minW="0" css={{ "@container (max-width: 360px)": { display: "none" } }}>
+          <Text as="span" fontFamily="mono" fontSize="note" color="fg.muted" truncate flex="1" minW="0" css={{ "@container (max-width: 360px)": { display: "none" } }}>
             {role}
           </Text>
-          <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.muted" flexShrink={0} css={{ fontVariantNumeric: "tabular-nums" }}>
+          <Text as="span" fontFamily="mono" fontSize="note" color="fg.muted" flexShrink={0} css={{ fontVariantNumeric: "tabular-nums" }}>
             {elapsed}
             {lane.costUsd ? ` · $${lane.costUsd.toFixed(2)}` : ""}
           </Text>
@@ -129,7 +129,7 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
             {open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
           </Box>
         </Flex>
-        <Text id={`${id}-a`} fontSize={textPx(12)} truncate mt="0.5">
+        <Text id={`${id}-a`} fontSize="note" truncate mt="0.5">
           <Text as="span" color={st.color === "fg.subtle" ? "fg.subtle" : "fg"} fontWeight="medium">
             {st.word}
           </Text>
@@ -168,7 +168,7 @@ function Row({ id, lane, open, now, onToggle, renderItems }: { id: string; lane:
           }}
         >
           {detail && <DetailBox label={lane.label} m={detail} />}
-          {lane.items.length || lane.draft ? renderItems(lane.draft ? [...lane.items, { kind: "text", text: lane.draft }] : lane.items, lane.label) : <Text color="fg.subtle" fontSize={textPx(12)}>{lane.state === "queued" ? "Not started yet." : "Nothing yet."}</Text>}
+          {lane.items.length || lane.draft ? renderItems(lane.draft ? [...lane.items, { kind: "text", text: lane.draft }] : lane.items, lane.label) : <Text color="fg.subtle" fontSize="note">{lane.state === "queued" ? "Not started yet." : "Nothing yet."}</Text>}
         </Box>
       )}
     </Box>
@@ -180,7 +180,7 @@ function DetailBox({ label, m }: { label: string; m: NonNullable<Lane["merge"]> 
   const b12 = m.base.slice(0, 12);
   const files = m.conflicts ?? [];
   return (
-    <Box role="note" aria-label={m.outcome === "conflict" ? `Why ${label} wasn't merged` : `Where ${label}'s work is`} bg="bg.muted" rounded="l2" px="2.5" py="2" fontSize={textPx(12)} flexShrink={0} data-detail="">
+    <Box role="note" aria-label={m.outcome === "conflict" ? `Why ${label} wasn't merged` : `Where ${label}'s work is`} bg="bg.muted" rounded="l2" px="2.5" py="2" fontSize="note" flexShrink={0} data-detail="">
       {m.outcome === "conflict" && (
         <>
           <Text>Not merged: these files clash with {m.with ?? "another step"}</Text>
@@ -265,7 +265,7 @@ function FinishCard({ item, lanes, root, onAnswered }: { item: Block; lanes: Rec
         <Box color="fg.subtle" display="inline-flex" aria-hidden>
           <IconBranch size={13} />
         </Box>
-        <Text fontSize={textPx(13)} fontWeight="medium">
+        <Text fontSize="body" fontWeight="medium">
           {one ? "This step's changes are still in its own copy." : "These steps' changes are still in their own copies."}
         </Text>
       </Flex>
@@ -274,7 +274,7 @@ function FinishCard({ item, lanes, root, onAnswered }: { item: Block; lanes: Rec
           <Alert status="warning">{error}</Alert>
         </Box>
       ) : (
-        <Text fontSize={textPx(12)} color="fg.muted" mt="0.5" pl="5">
+        <Text fontSize="note" color="fg.muted" mt="0.5" pl="5">
           {item.forkReason ?? "The page was reloaded while they ran."}
         </Text>
       )}
@@ -327,19 +327,19 @@ export function ParallelBlock({ item, lanes, renderItems }: { item: Block; lanes
       })}
       {!!item.outside?.length && (
         <Box borderTopWidth="1px" borderColor="border.muted" px="3" py="2" data-outside="">
-          <Flex align="flex-start" gap="2" color="diff.changed.fg" fontSize={textPx(12)}>
+          <Flex align="flex-start" gap="2" color="diff.changed.fg" fontSize="note">
             <Box pt="0.5" flexShrink={0}>
               <IconWarning size={13} />
             </Box>
             <Text>{outsideText(item.outside)}</Text>
           </Flex>
-          <Text color="fg.muted" fontSize={textPx(11.5)} mt="0.5" pl="5">
+          <Text color="fg.muted" fontSize="note" mt="0.5" pl="5">
             Steps in a group should change no project file. Check these changes in Changes.
           </Text>
         </Box>
       )}
       {merging ? (
-        <Flex borderTopWidth="1px" borderColor="border.muted" px="3" py="2" align="center" gap="2" fontSize={textPx(12)} data-merging="">
+        <Flex borderTopWidth="1px" borderColor="border.muted" px="3" py="2" align="center" gap="2" fontSize="note" data-merging="">
           <IconInProgress size={13} />
           <Text>Merging into the project…</Text>
         </Flex>
@@ -347,7 +347,7 @@ export function ParallelBlock({ item, lanes, renderItems }: { item: Block; lanes
         card && <FinishCard item={item} lanes={lanes} root={root} onAnswered={focusRow} />
       )}
       {item.forkNote && !card && (
-        <Text borderTopWidth="1px" borderColor="border.muted" px="3" py="1.5" fontSize={textPx(11.5)} color="fg.muted" data-fork-note="">
+        <Text borderTopWidth="1px" borderColor="border.muted" px="3" py="1.5" fontSize="note" color="fg.muted" data-fork-note="">
           {item.forkNote}
         </Text>
       )}

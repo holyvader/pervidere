@@ -147,7 +147,7 @@ try {
     await openSwitcher();
     const rows = await sw.locator("[data-proj-item][data-dir]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.dir));
     check([web, hotfix, ticket, notes].every((d) => rows.includes(d)) && (await sw.locator(`[data-group="${web}"]`).count()) === 1, `IDE-121 the top bar's list has the repository, its worktrees and the folder without git (${rows.length} rows)`);
-    check((await at(ticket).locator(".pv-proj__badge").innerText()) === "ACME-7", "IDE-121 …with the ticket on its worktree");
+    check((await at(ticket).locator(".pv-proj__ticket").innerText()) === "ACME-7", "IDE-121 …with the ticket on its worktree");
     await shot("switcher");
     for (const [name, title] of [["New worktree…", /worktree/i], ["Clone repository…", /^Clone repository/]] as const) {
       await sw.locator("button", { hasText: name }).click();
@@ -213,10 +213,12 @@ try {
   check((await header.innerText()).includes("2 worktrees"), "…and counts its 2 worktrees");
   check((await row(web).getAttribute("data-state")) === "screen" && ((await row(web).getAttribute("aria-label")) ?? "").startsWith("Main checkout, main"), `the main checkout row is on screen (${await row(web).getAttribute("aria-label")})`);
   const t = row(ticket);
-  check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".pv-proj__badge").innerText()) === "ACME-7" && (await t.locator(".pv-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
-  check((await t.innerText()).includes("ACME-7-fix-login"), "…its second line names the branch");
+  check((await t.getAttribute("data-origin")) === "jira" && (await t.locator(".pv-proj__ticket").innerText()) === "ACME-7" && (await t.locator(".pv-proj__title").innerText()) === "Fix login redirect", "the ticket's worktree: Jira badge ACME-7 and the ticket's title");
+  check(!(await t.innerText()).includes("ACME-7-fix-login"), "LOOK-R26 with a ticket the branch is in the card, not on the row");
+  const heights = await panel.locator(".pv-proj__list .pv-proj__row").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height)))]);
+  check(heights.length === 1 && heights[0]! >= 50 && heights[0]! <= 54, `LOOK-R26 every row has the same two-line height (${heights.join(", ")})`);
   const h = row(hotfix);
-  check((await h.locator(".pv-proj__badge").count()) === 0 && (await h.innerText()).includes("1 changed"), "the user's own worktree: no badge, 1 changed");
+  check((await h.locator(".pv-proj__ticket").count()) === 0 && (await h.innerText()).includes("1 changed"), "the user's own worktree: no badge, 1 changed");
   const listed = await panel.innerText();
   check(!/Main checkout|\bWorktree\b/.test(listed) && !listed.includes("widgets/web") && !listed.includes(tmp), "IDE-50 the list has no kind, repository or folder");
   const iconOf = (l: ReturnType<Page["locator"]>) => l.locator(".pv-proj__icon svg").innerHTML();
@@ -230,6 +232,15 @@ try {
   const ht = await tipOf(header, "GitHub");
   check(ht.includes("widgets/web") && ht.includes(web), `…the header's tooltip has them (${JSON.stringify(ht)})`);
   await shot("header-tooltip");
+  const tt = await tipOf(t, "ACME-7-fix-login");
+  check(/Pull request\s*#482/.test(tt) && tt.includes(ticket), `LOOK-R26 the ticket row's card: branch, pull request, folder (${JSON.stringify(tt)})`);
+  const tipCard = page.getByRole("tooltip").filter({ hasText: "ACME-7-fix-login" });
+  await tipCard.getByRole("button", { name: "Copy the branch" }).hover();
+  await page.waitForTimeout(600);
+  check((await tipCard.count()) === 1 && (await tipCard.getByRole("button", { name: /^#482/ }).isVisible()), "LOOK-R26 the card stays while the cursor is on it, its links ready");
+  await shot("row-card");
+  await page.mouse.move(700, 400);
+  await tipCard.waitFor({ state: "hidden", timeout: 3000 });
   const wt = await tipOf(h, "Worktree");
   check(wt.includes("Worktree") && wt.includes(hotfix), `…and the row's (${JSON.stringify(wt)})`);
   await page.mouse.move(700, 400);
@@ -240,7 +251,7 @@ try {
   // ── the branches' pull requests ──────────────────────────────────────────────────────────────
   await until(async () => (await t.locator("[data-request]").count()) === 1, 15000);
   const number = t.locator("[data-request]");
-  check((await number.innerText()) === "#482" && (await number.getAttribute("href")) === "https://github.com/widgets/web/pull/482", "the ticket's row: #482 with the pull request behind it");
+  check((await number.innerText()).replace(/\s+/g, " ") === "#482 open" && (await number.getAttribute("href")) === "https://github.com/widgets/web/pull/482", "the ticket's row: #482 with the pull request behind it");
   check((await h.locator("[data-request]").innerText()).replace(/\s+/g, " ") === "#461 merged", "the hotfix row: #461 merged (still at the merged commit)");
   check((await row(web).locator("[data-request]").count()) === 0, "main has none: a fork's branch of the same name isn't it");
   const edge = async (l: ReturnType<Page["locator"]>) => Math.round(((await l.boundingBox())?.x ?? 0) + ((await l.boundingBox())?.width ?? 0));
@@ -266,7 +277,7 @@ try {
   // ── menus ────────────────────────────────────────────────────────────────────────────────────
   const tm = await menuText(t);
   check(tm.includes("Open ticket ACME-7") && tm.includes("Copy") && tm.includes("Ask Claude about this worktree") && tm.includes("Remove worktree…") && tm.includes("Remove worktree and branch…"), `ticket row menu (${tm.slice(0, 200)})`);
-  const bm = await menuText(t.locator(".pv-proj__badge"));
+  const bm = await menuText(t.locator(".pv-proj__ticket"));
   check(bm.includes("Open ticket") && bm.includes("Copy key") && bm.includes("Change ticket…") && bm.includes("Detach ticket"), `ticket badge menu (${bm})`);
   const gm = await menuText(header);
   check(gm.includes("Open main checkout") && gm.includes("New worktree…") && gm.includes("Prune missing worktrees") && gm.includes("Remove from list"), `repository header menu (${gm.slice(0, 200)})`);
@@ -343,8 +354,8 @@ try {
   check((await panel.locator("[data-running-now]").count()) === 0, "nothing runs: no Running now");
   const started = await page.evaluate((path) => fetch("/api/scripts/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, script: "serve-it" }) }).then((r) => r.status), notes);
   const now = panel.locator(`[data-run-dir="${notes}"]`);
-  check(await until(async () => (await now.innerText()).includes("serve-it :4599"), 9000), `IDE-84 a closed project's script is in Running now with its port (${started}, ${await now.innerText().catch(() => "none")})`);
-  check((await row(notes).locator(".pv-proj__run").innerText()) === "serve-it :4599" && (await row(notes).getAttribute("data-state")) === "closed", "IDE-84 …and its row has the same label");
+  check(await until(async () => /serve-it[\s\S]*:4599/.test(await now.innerText()), 9000), `IDE-84 a closed project's script is in Running now with its port (${started}, ${await now.innerText().catch(() => "none")})`);
+  check((await row(notes).locator(".pv-proj__run").innerText()) === ":4599" && (await row(notes).getAttribute("data-state")) === "closed", "IDE-84 …and its row has the port, a link");
   await shot("running");
   const nw = await menuText(now);
   check(nw.includes("Show the output of serve-it") && nw.includes("Open serve-it :4599 in the browser") && nw.includes("Stop serve-it") && nw.includes("Ask Claude about this project"), `its menu (${nw})`);

@@ -1,4 +1,4 @@
-import { Box, textPx, Tooltip } from "@pervidere/design-system";
+import { Box, Tooltip } from "@pervidere/design-system";
 import { openMenu } from "../../lib/menuHost.ts";
 import { nameOf, needsYouMenuEntries, showNeedsYou, useNeedsYou } from "./needsYou.tsx";
 import { openRow } from "./projectActions.ts";
@@ -20,7 +20,7 @@ export function NeedsYouChip() {
         data-needs-you=""
         data-menu=""
         flexShrink={0}
-        fontSize={textPx(12)}
+        fontSize="note"
         onClick={showNeedsYou}
         onContextMenu={(e: React.MouseEvent) => openMenu(e, needsYouMenuEntries(dirs, open, showNeedsYou), "Needs you")}
       >

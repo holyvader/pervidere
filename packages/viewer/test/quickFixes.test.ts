@@ -54,6 +54,8 @@ describe("AC1 / AC4: the Changes view's groups and chevrons", () => {
     // json, styles: nothing declared
     expect(fileExpandable({ gone: false, declares: false })).toBe(false);
     expect(fileExpandable({ gone: true, declares: true })).toBe(false);
+    // IDE-160: "Show what's inside files" off
+    expect(fileExpandable({ inside: false, gone: false, declares: true })).toBe(false);
   });
 });
 

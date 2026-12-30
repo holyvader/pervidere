@@ -12,7 +12,7 @@
   flex-shrink: 0;
   gap: 6px;
   padding: 0 7px;
-  font-size: calc(12px * var(--pv-text-scale, 1));
+  font-size: var(--pv-text-note);
   font-weight: 500;
   line-height: 1;
   letter-spacing: normal;

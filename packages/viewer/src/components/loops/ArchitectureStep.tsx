@@ -37,11 +37,11 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
   const toggle = (r: string, yes: boolean) => put({ rules: yes ? [...(f.rules ?? []), r] : (f.rules ?? []).filter((x) => x !== r) });
   return (
     <Flex direction="column" gap="2.5" data-loop-event={on}>
-      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {EVENTS[on].about}
       </Text>
       {rules && !rules.length ? (
-        <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(20)} data-import-rules="none">
+        <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize="body" lineHeight={textPx(20)} data-import-rules="none">
           <Text fontWeight="medium">No import rules yet</Text>
           <Text color="fg.muted">Rules are lines in the project's contracts, so everyone who works on it follows them. Add the first one below.</Text>
         </Box>
@@ -50,7 +50,7 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
           <FormField label="Which rules">
             <Select size="sm" label="Which rules" value={chosen ? "some" : "all"} onValueChange={(v) => put({ rules: v === "some" ? (rules?.length ? [rules[0]!.id] : []) : undefined })} options={[{ value: "all", label: "Every import rule" }, { value: "some", label: "Only the ones I choose" }]} />
           </FormField>
-          <Box role="group" aria-label="Import rules" bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(19)} maxH="220px" overflowY="auto" data-import-rules="" aria-live="polite">
+          <Box role="group" aria-label="Import rules" bg="bg.subtle" rounded="l2" px="3" py="2" fontSize="body" lineHeight={textPx(19)} maxH="220px" overflowY="auto" data-import-rules="" aria-live="polite">
             {found?.error ? <Text>{found.error}</Text> : !rules ? <Text color="fg.muted">Looking…</Text> : null}
             {rules?.map((r) => (
               <Box key={`${r.file} ${r.id}`} py="1" data-rule={r.id} onContextMenu={(e: MouseEvent) => openRuleMenu(e, r)}>
@@ -94,7 +94,7 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
       <FormField label="Look when">
         <Select size="sm" label="Look when" value={f.after} onValueChange={(v) => put({ after: v as FlowFiles["after"] })} options={AFTERS.map(({ value, label }) => ({ value, label }))} />
       </FormField>
-      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {on === "importForbidden" ? "The next step gets each import with its line and the rule it breaks." : "The next step gets each rule with what it lets through now."} {f.after === "turn" ? "What the assistant puts right before it finishes, and what you change by hand, doesn't start it." : "What the commits hold counts, whoever wrote them."}
       </Text>
     </Flex>
@@ -111,7 +111,7 @@ function RuleWords({ r, on }: { r: Rule; on: FlowFileEventKind }) {
   return (
     <>
       <Text as="span" display="block">
-        <Text as="span" fontFamily="mono" fontSize={textPx(11.5)}>
+        <Text as="span" fontFamily="mono" fontSize="note">
           {r.id}
         </Text>{" "}
         {r.text}
@@ -164,7 +164,7 @@ function AddRule({ root, onClose }: { root: string | undefined; onClose: (id?: s
       {r.kind !== "outside" && field("targets", "What is imported", "src/cart, react")}
       {field("text", "What it protects", "payments don't know the cart", false)}
       {error && (
-        <Text role="alert" fontSize={textPx(12)} color="diff.removed.fg">
+        <Text role="alert" fontSize="note" color="diff.removed.fg">
           {error}
         </Text>
       )}

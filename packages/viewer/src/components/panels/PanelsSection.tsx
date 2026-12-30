@@ -1,4 +1,4 @@
-import { ActionIconButton, Button, Flex, PanelBar, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Button, Flex, PanelBar, Text } from "@pervidere/design-system";
 import { IconPlus } from "@pervidere/design-system/icons";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { BAR_PANELS, openPanelDialog, panelKey, showPanelView, usePanels } from "../../lib/panels.ts";
@@ -24,7 +24,7 @@ export function PanelsSection() {
         </PanelBar>
       </div>
       {error && (
-        <Text role="alert" px="3.5" py="2" color="diff.removed.fg" fontSize={textPx(12.5)}>
+        <Text role="alert" px="3.5" py="2" color="diff.removed.fg" fontSize="body">
           {error}
         </Text>
       )}
@@ -46,7 +46,7 @@ export function PanelsSection() {
         })}
       </div>
       {list && !list.length && !error && (
-        <Flex direction="column" align="flex-start" gap="2" px="3.5" py="3" color="fg.muted" fontSize={textPx(12.5)}>
+        <Flex direction="column" align="flex-start" gap="2" px="3.5" py="3" color="fg.muted" fontSize="body">
           <Text>No panels yet. A panel is a side view an assistant makes from what you ask to see: your merge requests, your changes, failing tests.</Text>
           <Button size="xs" variant="outline" onClick={() => openPanelDialog({ mode: "new" })}>
             New panel

@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FILE_TONE } from "../src/lib/changesList.ts";
 import { diagramPaletteCss, KIND_HUES, KIND_KEYS } from "../../design-system/src/diagramPalettes.ts";
 import { MOTION, motionVarsReduced } from "../../design-system/src/motion.ts";
 import { system } from "../../design-system/src/theme.ts";
@@ -53,11 +56,46 @@ test("LOOK-R1 a colour comes from the theme", () => {
   expect(count(viewer, rawColours, ABOUT_COLOURS)).toEqual(PAGE_WHITE);
 });
 
+/** A diagram's own fixed sizes, and a document's: its text is in proportion to itself. */
+const DOCUMENTS = ["viewer/src/components/canvas.css", "viewer/src/components/loops/loops.css", "viewer/src/components/views/markdownPreview.css", "viewer/src/lib/editorPrefs.ts"];
+
 test("LOOK-R2 text follows the Text size setting, but on the diagrams", () => {
   // px in CSS, a bare number in a style object; `em` follows the text around it
   const px = hits(/font-size:\s*\d+(?:\.\d+)?px|\bfont:\s*(?:\w+\s+)*\d+(?:\.\d+)?px|fontSize["']?\s*[:=]\s*(?:\{?\s*\d+(?:\.\d+)?\b(?!\s*\*)|["']\d+(?:\.\d+)?px)/g);
   // the project's diagram and a flow's; the editor's default size, which Text size scales where it's used
   expect(count(viewer, px, ["viewer/src/components/canvas.css", "viewer/src/components/loops/loops.css", "viewer/src/lib/editorPrefs.ts"])).toEqual({});
+});
+
+test("LOOK-R24 the app's text has the design system's four sizes, and a mark", () => {
+  // the code, and what is written in it, follows the editor's size
+  const code = ["viewer/src/lib/foldMarks.ts", "viewer/src/lib/signatureHelp.ts", "viewer/src/components/views/codeView.css", "viewer/src/components/terminal/terminal.css"];
+  const own = hits(/font-size:(?!\s*(?:var\(|inherit|0\b|100%))[^;}]+|\bfont:\s*(?:\w+\s+)*(?:calc|[\d.]+(?:px|r?em))|fontSize["']?\s*[:=]\s*(?:\{?textPx|["'](?!mark|note|body|head|title|x[sl]|2x[sl]|sm|md|lg|inherit|var\())/g);
+  expect(count(viewer, own, [...DOCUMENTS, ...code])).toEqual({});
+  for (const [name, px] of Object.entries({ title: 18, head: 16, body: 14, note: 13, mark: 11 })) {
+    expect(sources.find((s) => s.file.endsWith("textSizes.css"))!.text).toContain(`--pv-text-${name}: calc(${px}px * var(--pv-density-k))`);
+    expect(system.token(`fontSizes.${name}`)).toBe(`var(--pv-text-${name})`);
+  }
+});
+
+test("LOOK-R25 nothing is in capitals only", () => {
+  expect(count(sources, hits(/(?<!first-letter": \{ )text-?transform["']?\s*[:=]\s*["']?uppercase/gi))).toEqual({});
+});
+
+test("LOOK-R26 a row has at most two lines, and its card stays under the cursor", async () => {
+  const { ItemRow } = await import("../../design-system/src/index.ts");
+  const html = renderToStaticMarkup(createElement(ItemRow, { title: "Fix login", now: "Claude asks", facts: ["ACME-7", false, undefined, "2 changed"], end: "#482 open" }));
+  expect([...html.matchAll(/class="pv-item__l\d"/g)]).toHaveLength(2);
+  expect(html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|")).toBe("|Fix login|Claude asks|ACME-7|2 changed|#482 open|");
+  expect(sources.find((s) => s.file.endsWith("design-system/src/components/itemRow.css"))!.text).toContain("min-height: var(--pv-row2-h)");
+  expect(sources.find((s) => s.file.endsWith("projects/ProjectTip.tsx"))!.text).toContain("stays={!still}");
+});
+
+test("LOOK-R27 every tree and list of changed files gives the name its change's colour", () => {
+  expect(FILE_TONE).toEqual({ modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" });
+  for (const file of ["picker/ElementTree.tsx", "git/ChangesView.tsx", "git/ChangesModal.tsx", "git/CommitDialog.tsx", "git/ChangesCode.tsx"])
+    expect(sources.find((s) => s.file.endsWith(`components/${file}`))!.text, file).toMatch(/pv-(?:tree__name|allch__file-name)" data-change=\{/);
+  const css = sources.find((s) => s.file.endsWith("picker/picker.css"))!.text;
+  for (const c of ["added", "changed", "removed"]) expect(css).toContain(`.pv-tree__name[data-change="${c}"] { color: var(--chakra-colors-diff-${c}-fg);`);
 });
 
 test("IDE-86 what stands on the code's ground is in the code's font", () => {

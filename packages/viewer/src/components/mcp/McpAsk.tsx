@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, Text } from "@pervidere/design-system";
 import { IconServer } from "@pervidere/design-system/icons";
 import { useEffect } from "react";
 import { useAgent } from "../../lib/agent.ts";
@@ -47,7 +47,7 @@ export function McpAsk() {
       borderWidth="1px"
       borderColor="diff.changed.solid"
       bg="panel.bg"
-      fontSize={textPx(12)}
+      fontSize="note"
       onContextMenu={(e) =>
         openMenu(
           e,
@@ -75,7 +75,7 @@ export function McpAsk() {
           This repository brings an MCP server, <b>{name}</b>. Let Claude use it?
         </Text>
       </Flex>
-      <Text mt="0.5" fontFamily="mono" fontSize={textPx(11)} color="fg.muted" wordBreak="break-all">
+      <Text mt="0.5" fontFamily="mono" fontSize="note" color="fg.muted" wordBreak="break-all">
         {entry.def?.type === "command" ? "Runs on your computer: " : ""}
         {what || entry.why}
       </Text>

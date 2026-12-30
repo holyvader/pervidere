@@ -1,6 +1,6 @@
 import { countNodes } from "../../graph/packages.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { Flex, motionMs, Popover, SegmentedToggles, type Shortcut, textPx, type ToggleItem } from "@pervidere/design-system";
+import { Flex, motionMs, Popover, SegmentedToggles, type Shortcut, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
 import { useEffect, useState } from "react";
@@ -50,7 +50,7 @@ function ZoomPercent() {
       h="24px"
       rounded="l2"
       fontFamily="mono"
-      fontSize={textPx(11.5)}
+      fontSize="note"
       color="fg.muted"
       cursor="pointer"
       _hover={{ color: "fg", bg: "bg.muted" }}

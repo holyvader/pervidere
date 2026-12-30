@@ -78,15 +78,15 @@ export function FlowCard({ text }: { text: string }) {
         <Text fontWeight="medium" color="fg" truncate minW="0" title={graph.name}>
           {shownName(graph)}
         </Text>
-        <Text flexShrink={0} px="1.5" rounded="l1" fontSize={textPx(11.5)} lineHeight={textPx(18)} bg={state === "saved" ? "diff.added.subtle" : "diff.changed.subtle"} color={state === "saved" ? "diff.added.fg" : "diff.changed.fg"} data-flow-state={state}>
+        <Text flexShrink={0} px="1.5" rounded="l1" fontSize="note" lineHeight={textPx(18)} bg={state === "saved" ? "diff.added.subtle" : "diff.changed.subtle"} color={state === "saved" ? "diff.added.fg" : "diff.changed.fg"} data-flow-state={state}>
           {WORD[state]}
         </Text>
       </Flex>
-      <Text mt="1" color="fg.muted" fontSize={textPx(13)}>
+      <Text mt="1" color="fg.muted" fontSize="body">
         {[starts, plural(stepsOf(graph), "step"), graph.description].filter(Boolean).join(" · ")}
       </Text>
       {error && (
-        <Text mt="1.5" role="alert" color="diff.removed.fg" fontSize={textPx(12.5)}>
+        <Text mt="1.5" role="alert" color="diff.removed.fg" fontSize="body">
           {error}
         </Text>
       )}

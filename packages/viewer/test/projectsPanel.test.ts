@@ -4,7 +4,7 @@ import type { WorktreeList } from "@pervidere/schema";
 import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart } from "../src/lib/projectsPanel.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries } from "../src/components/projects/projectsMenus.tsx";
 import { groupTip, missingTip, rowTip, type Tip } from "../src/components/projects/panelRows.ts";
-import { byFolder, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
+import { byFolder, ranFor, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
 import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
 import { branchMenuEntries } from "../src/components/plugins/branchMenu.tsx";
@@ -98,7 +98,7 @@ describe("projects panel model", () => {
     expect(g.hint).toBeUndefined();
     const lines = (t: Tip) => t.facts.map((f) => `${f.label}: ${f.lead ?? ""}[${f.value}]${f.tail ?? ""}`);
     expect([groupTip(g).title, groupTip(g).version, ...lines(groupTip(g))]).toEqual(["web", "2.1.0", "GitHub: acme/[web]", "Folder: /w/[web]"]);
-    expect(lines(rowTip(g.rows[0]!, "web"))).toEqual(["Type: [Main checkout]", "Project: [web]", "Branch: [main] → origin/main", "Changes: [3 files]", "Folder: /w/[web]"]);
+    expect(lines(rowTip(g.rows[0]!, "web"))).toEqual(["Type: [Main checkout]", "Project: [web]", "Branch: [main] → origin/main", "Changes: [3 files]", "Commits: [2 behind]", "Folder: /w/[web]"]);
     expect(lines(rowTip(g.rows.find((r) => r.tree === "/w/web-hotfix")!))).toEqual(["Type: [Worktree]", "Branch: [hotfix]", "Changes: [1 file]", "Folder: /w/[web-hotfix]"]);
     expect(rowTip(g.rows[1]!).ticket).toBe("ACME-142");
     expect(lines(missingTip("/Users/me/lost"))).toEqual(["Type: [Missing folder]", "Folder: ~/[lost]"]);
@@ -113,6 +113,8 @@ describe("projects panel model", () => {
 
   test("activity words and remote labels", () => {
     expect(activityWord({ activity: "needs-input", state: "open" })).toBe("Needs you");
+    expect(activityWord({ activity: "needs-input", state: "open", asks: "Codex" })).toBe("Codex asks");
+    expect(panelModel(LIST, ctx({ asks: ({ thread }) => (thread ? "Gemini" : undefined) })).groups[0]!.rows.map(activityWord)).toContain("Gemini asks");
     expect(activityWord({ activity: undefined, state: "open" })).toBe("");
     expect(activityWord({ activity: undefined, state: "closed" })).toBe("");
     expect(activityWord({ activity: undefined, state: "missing" })).toBe("Missing");
@@ -212,6 +214,20 @@ describe("projects panel menus", () => {
   });
 });
 
+test("LOOK-R26 a worktree's card has what its two lines leave out: its ticket, pull request with its checks, branch, commits and folder, to open or copy", () => {
+  const row = { ...panelModel(LIST, ctx()).groups[0]!.rows[1]!, ahead: 2 };
+  let opened = 0;
+  const request = { number: 482, provider: "github", state: "open", title: "Projects panel", ci: "failed", url: "https://github.com/acme/web/pull/482" } as never;
+  const tip = rowTip(row, "web", request, () => void opened++);
+  expect(tip.ticket).toBe("ACME-142");
+  tip.openTicket!();
+  expect(opened).toBe(1);
+  expect(tip.facts.find((f) => f.label === "Pull request")).toMatchObject({ value: "#482 Projects panel", tail: " open, checks failed", open: expect.any(Function) });
+  expect(tip.facts.find((f) => f.label === "Branch")).toMatchObject({ copy: "ACME-142-projects-panel" });
+  expect(tip.facts.find((f) => f.label === "Commits")?.value).toBe("2 ahead");
+  expect(tip.facts.find((f) => f.label === "Folder")?.copy).toBe("/data/worktrees/web-1/ACME-142");
+});
+
 test("IDE-65 a worktree asked for in a chat has the assistant's colour, and its tooltip names the chat", () => {
   const list: WorktreeList = { ...LIST, repos: [{ ...LIST.repos[0]!, worktrees: [LIST.repos[0]!.worktrees[0]!, { tree: "/t/fix", dir: "/t/fix", kind: "worktree", branch: "fix", app: true, chat: "Header work" }] }] };
   const row = panelModel(list, ctx()).groups[0]!.rows[1]!;
@@ -240,7 +256,8 @@ describe("what runs", () => {
     expect(activityWord({ activity: undefined, state: "open" })).toBe("");
     expect(chipCounts(m).running).toBe(2);
     expect(filterModel(m, "", "running").groups[0]!.rows.map((r) => r.dir)).toEqual(["/data/threads/h/t1/tree", "/w/web-hotfix"]);
-    expect(rowTip(rowAt("/data/threads/h/t1/tree")).facts).toContainEqual({ label: "Running", value: "dev :3001, watch", tone: "running" });
+    expect(rowTip(rowAt("/data/threads/h/t1/tree")).facts).toContainEqual({ label: "Running", value: "watch", tone: "running" });
+    expect(rowTip(rowAt("/data/threads/h/t1/tree")).facts.find((f) => f.label === "Running")).toMatchObject({ value: "dev :3001", open: expect.any(Function) });
   });
 
   test("the menu: each script's output and address, stopped one by one", () => {
@@ -251,6 +268,11 @@ describe("what runs", () => {
     const stop = es.find((e) => e.type === "item" && e.label === "Stop watch");
     if (stop?.type === "item") stop.onSelect?.();
     expect(stopped).toEqual(["c"]);
+  });
+
+  test("how long a script has run", () => {
+    const at = (min: number) => ranFor({ startedAt: 1 }, 1 + min * 60_000);
+    expect([ranFor({}), at(0), at(12), at(60), at(125)]).toEqual(["", "just started", "12 min", "1 h", "2 h 5 min"]);
   });
 
   test("only the running ones, by folder, in the order they were started", () => {

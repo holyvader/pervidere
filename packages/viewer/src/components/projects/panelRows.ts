@@ -1,3 +1,8 @@
+import type { HostCiState, HostRequestRow } from "@pervidere/schema";
+import { nameOf } from "../../lib/assistants.ts";
+import { requestWord } from "../../lib/branchRequests.ts";
+import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { newTerminal } from "../../lib/terminal.ts";
 import { useMemo } from "react";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
@@ -7,7 +12,7 @@ import { removeProjects } from "../../lib/projects.ts";
 import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
 import { runName, stopRuns, useRunningScripts } from "../../lib/runningScripts.ts";
 import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts";
-import { isDiscarding, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { isDiscarding, threadsWithState, useThreads, whoAsks } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showRun, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
 import type { GroupMenuActions, RowMenuActions } from "./projectsMenus.tsx";
@@ -82,6 +87,10 @@ export function usePanelContext(): PanelContext {
         }
         return tabStates[dir];
       },
+      asks: ({ dir, thread }) => {
+        const e = whoAsks(thread?.rootDir ?? dir, thread?.id);
+        return e && nameOf(e);
+      },
       runs: (dir) => scripts[dir],
       label: (dir) => pkgs[dir],
       discarding: (t) => isDiscarding(t.rootDir, t.id),
@@ -103,11 +112,16 @@ export interface TipFact {
   /** A path or a branch: monospace. */
   code?: boolean;
   tone?: "changed" | "running";
+  /** What a click on it does: the value is a link. */
+  open?: () => void;
+  /** Copied by the button after it. */
+  copy?: string;
 }
 export interface Tip {
   title: string;
   /** The ticket key before the title, in its tracker's colour (`origin`). */
   ticket?: string;
+  openTicket?: () => void;
   origin?: PanelRow["origin"];
   version?: string;
   facts: TipFact[];
@@ -116,7 +130,7 @@ export interface Tip {
 /** A path with everything before its last part dimmed. */
 function pathFact(label: string, path: string): TipFact {
   const at = path.replace(/[\\/]+$/, "").search(/[^\\/]+$/);
-  return { label, ...(at > 0 ? { lead: path.slice(0, at) } : {}), value: at > 0 ? path.slice(at) : path, code: true };
+  return { label, ...(at > 0 ? { lead: path.slice(0, at) } : {}), value: at > 0 ? path.slice(at) : path, code: true, copy: path };
 }
 
 const PROVIDER: Record<string, string> = { github: "GitHub", gitlab: "GitLab" };
@@ -127,20 +141,24 @@ export const groupTip = (g: PanelGroup): Tip => ({
   facts: [...(g.remote ? [pathFact(g.provider ? PROVIDER[g.provider]! : "Repository", g.remote)] : []), pathFact("Folder", tilde(g.path))],
 });
 
+const CHECKS: Partial<Record<HostCiState, string>> = { passed: "checks passed", failed: "checks failed", running: "checks running", pending: "checks waiting", canceled: "checks canceled" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: "Assistant thread", parallel: "Parallel step's copy", worktree: "Worktree", folder: "Folder without git" };
 /** The row's tooltip: everything that identifies it, one fact a line. */
-export function rowTip(r: PanelRow, project?: string): Tip {
+export function rowTip(r: PanelRow, project?: string, request?: HostRequestRow, openTicket?: () => void): Tip {
   const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];
-  if (r.runs) facts.push({ label: "Running", value: r.runs.map(runName).join(", "), tone: "running" });
+  for (const run of r.runs ?? []) facts.push({ label: "Running", value: runName(run), tone: "running", ...(run.url ? { open: () => openInBrowser(run.url!) } : {}) });
   if (r.chat) facts.push({ label: "From the chat", value: r.chat });
   if (project) facts.push({ label: "Project", value: project });
-  if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });
+  if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, copy: r.branch, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });
   else if (r.head) facts.push({ label: "Detached at", value: r.head, code: true });
+  if (request) facts.push({ label: cap(mrNoun(request.provider)), value: `${mrMark(request)}${request.title ? ` ${request.title}` : ""}`, tail: ` ${[requestWord(request) || "open", request.ci && CHECKS[request.ci]].filter(Boolean).join(", ")}`, ...(request.url ? { open: () => openInBrowser(request.url!) } : {}) });
   if (r.changed) facts.push({ label: "Changes", value: `${r.changed} ${r.changed === 1 ? "file" : "files"}`, tone: "changed" });
   else if (r.changed === 0) facts.push({ label: "Changes", value: "None" });
+  if (r.ahead || r.behind) facts.push({ label: "Commits", value: [r.ahead && `${r.ahead} ahead`, r.behind && `${r.behind} behind`].filter(Boolean).join(", ") });
   if (r.locked) facts.push({ label: "Locked", value: "Yes" });
-  facts.push(pathFact("Folder", tilde(r.dir)));
-  return { title: r.title, ...(r.issue ? { ticket: r.issue.kicker, origin: r.origin } : {}), version: r.version, facts };
+  facts.push({ ...pathFact("Folder", tilde(r.dir)), copy: r.dir });
+  return { title: r.title, ...(r.issue ? { ticket: r.issue.kicker, origin: r.origin, ...(openTicket ? { openTicket } : {}) } : {}), version: r.version, facts };
 }
 
 /** A missing folder's tooltip. */

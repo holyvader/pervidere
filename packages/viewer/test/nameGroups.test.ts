@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import { treeMenuEntries } from "../src/components/treeMenu.tsx";
+import { insideFiles, setInsideFiles } from "../src/lib/insideFiles.ts";
 import { nameGroupEntries } from "../src/components/menus/nameGroupMenu.tsx";
 import { groupByName, groupMembers, nameWords, rowName } from "../src/graph/nameGroups.ts";
 import { type TreeNode, visibleRows } from "../src/graph/tree.ts";
@@ -75,11 +76,20 @@ describe("the menus", () => {
   });
 
   test("a group's: ungroup it, stop grouping, Copy ▸, Ask Claude; no file actions", () => {
-    expect(values(treeMenuEntries(group(), false))).toEqual(["ungroup", "name-groups", "|", "copy", "|", "ask-claude"]);
+    expect(values(treeMenuEntries(group(), false))).toEqual(["ungroup", "inside-files", "name-groups", "|", "copy", "|", "ask-claude"]);
     // with the diagram open, all of them can be added to it
     diagram(true);
     expect(values(treeMenuEntries(group(), false)).slice(0, 3)).toEqual(["add", "|", "ungroup"]);
     diagram(false);
+  });
+
+  test("IDE-160 what's inside files is hidden and shown from the Files menu, per project", () => {
+    expect(insideFiles("/p")).toBe(true);
+    pick(nameGroupEntries(), "inside-files");
+    expect([insideFiles("/p"), insideFiles("/other")]).toEqual([false, true]);
+    expect((nameGroupEntries()[0] as { label: string }).label).toBe("Show what's inside files");
+    setInsideFiles("/p", true);
+    expect(insideFiles("/p")).toBe(true);
   });
 
   test("a group taken apart can be grouped again; the option is kept per project", () => {
@@ -88,7 +98,7 @@ describe("the menus", () => {
     pick(nameGroupEntries(), "name-groups-all");
     expect(nameGroups("/p")).toEqual({ on: true, except: [] });
     setNameGroups("/p", false);
-    expect(values(nameGroupEntries())).toEqual(["name-groups"]);
+    expect(values(nameGroupEntries())).toEqual(["inside-files", "name-groups"]);
     expect(nameGroups("/other").on).toBe(false);
   });
 });

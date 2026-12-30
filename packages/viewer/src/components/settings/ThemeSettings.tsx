@@ -28,7 +28,6 @@ import {
   type ThemeColorGroup,
   themeFile,
   themeWarnings,
-  textPx,
   useAppThemes,
 } from "@pervidere/design-system";
 import { CovChip } from "../coverage/CovGlyph.tsx";
@@ -359,7 +358,7 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
   return (
     <Box px="5" pb="2">
       {note && (
-        <Flex role="status" align="flex-start" gap="2" mt="1" mb="1" p="2.5" rounded="l2" bg="selection.rowBg" fontSize={textPx(11.5)} color="fg">
+        <Flex role="status" align="flex-start" gap="2" mt="1" mb="1" p="2.5" rounded="l2" bg="selection.rowBg" fontSize="note" color="fg">
           <Text flex="1">{note}</Text>
           <button type="button" className="pv-theme-note__close" aria-label="Dismiss" onClick={() => onNote(undefined)}>
             ×
@@ -368,7 +367,7 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
       )}
       {groups.map(([group, themes]) => (
         <Box key={group} mt="2">
-          <Text fontSize={textPx(11)} color="fg.subtle" mb="1.5">
+          <Text fontSize="note" color="fg.subtle" mb="1.5">
             {group}
           </Text>
           <div className="pv-theme-grid" role="radiogroup" aria-label={`${group} themes`}>
@@ -469,7 +468,7 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
   return (
     <Box mx="5" mb="3" p="3" rounded="l2" borderWidth="1px" borderColor="border" bg="bg.subtle" role="group" aria-label="Import a theme">
       <Flex align="center" gap="2" mb="2">
-        <Text flex="1" fontSize={textPx(11.5)} color="fg.muted">
+        <Text flex="1" fontSize="note" color="fg.muted">
           A theme file from here, or a VS Code colour theme (.json)
         </Text>
         <input
@@ -508,7 +507,7 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
         }}
       />
       {error && (
-        <Text fontSize={textPx(11.5)} color="red.fg" mt="1" role="alert">
+        <Text fontSize="note" color="red.fg" mt="1" role="alert">
           {error}
         </Text>
       )}
@@ -579,7 +578,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
     <Box px="5" pt="1" pb="3" aria-label={`Edit theme ${theme.label}`} role="group">
       <Flex align="center" gap="3" minH="48px">
         <Input size="xs" flex="1" aria-label="Theme name" value={theme.label} maxLength={40} onChange={(e) => update({ label: e.currentTarget.value })} />
-        <Text fontSize={textPx(11)} color="fg.subtle" whiteSpace="nowrap">
+        <Text fontSize="note" color="fg.subtle" whiteSpace="nowrap">
           {isDark(theme.colors.background) ? "Dark" : "Light"} theme
         </Text>
       </Flex>
@@ -588,11 +587,11 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           {THEME_COLOR_GROUPS.map((group) => (
             // the group's title, hint and gaps: the group's menu (tester L1); its rows have their own
             <Box key={group} mt="2" data-theme-group={group} onContextMenu={sampleMenu(group, group)}>
-              <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+              <Text fontSize="note" color="fg.subtle" mb="1">
                 {group}
               </Text>
               {GROUP_HINT[group] && (
-                <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+                <Text fontSize="note" color="fg.subtle" mb="1">
                   {GROUP_HINT[group]}
                 </Text>
               )}
@@ -610,7 +609,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
                     <Text flex="1" minW="0">
                       {f.label}
                       {optional && !set && (
-                        <Text as="span" ml="1.5" fontSize={textPx(11)} color="fg.subtle">
+                        <Text as="span" ml="1.5" fontSize="note" color="fg.subtle">
                           default
                         </Text>
                       )}
@@ -636,7 +635,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
         <Box flex="1 1 250px" minW="0" mt="2" position="sticky" top="2">
           {/* "Sample" and the code sample: the Code group's menu (tester L1) */}
           <Box data-theme-sample="Code" onContextMenu={sampleMenu("Code")}>
-            <Text fontSize={textPx(11)} color="fg.subtle" mb="1">
+            <Text fontSize="note" color="fg.subtle" mb="1">
               Sample
             </Text>
             <Box mx="-5">
@@ -653,7 +652,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           <ContractsSample onContextMenu={sampleMenu("Contracts")} />
           <DebuggerSample onContextMenu={sampleMenu("Debugger")} />
           {warnings.length > 0 ? (
-            <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize={textPx(11.5)} role="status">
+            <Box mt="2" p="2.5" rounded="l2" bg="diff.changed.subtle" color="diff.changed.fg" fontSize="note" role="status">
               <Text fontWeight="600" mb="0.5">
                 Hard to read
               </Text>
@@ -662,7 +661,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
               ))}
             </Box>
           ) : (
-            <Text mt="2" fontSize={textPx(11.5)} color="fg.subtle" role="status">
+            <Text mt="2" fontSize="note" color="fg.subtle" role="status">
               Text and code read well on their backgrounds.
             </Text>
           )}

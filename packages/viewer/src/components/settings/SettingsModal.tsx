@@ -21,7 +21,6 @@ import {
   SwitchField,
   Text,
   TEXT_SIZES,
-  textPx,
   type TextSize,
   useAppThemes,
   useDiagramPalette,
@@ -38,6 +37,7 @@ import { serverLogFile } from "../../lib/api.ts";
 import { openServerLog, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { LayoutMode } from "../../graph/squareLayout.ts";
+import { setInsideFiles, useInsideFiles } from "../../lib/insideFiles.ts";
 import { FORMAT_ON_SAVE_KEY } from "../../lib/formatter.ts";
 import { type AutoSave, FONT_SIZE, setEditorPrefs, TAB_SIZES, useEditorPrefs } from "../../lib/editorPrefs.ts";
 import { ASK_FOR_ALL, codeFontOptions, readCodeFonts, useCodeFonts } from "../../lib/codeFonts.ts";
@@ -255,6 +255,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const bigFile = useExplorer((s) => s.bigFile);
   const layoutMode = useExplorer((s) => s.layoutMode);
   const watchFiles = useExplorer((s) => s.watchFiles);
+  const shownRoot = useExplorer((s) => s.snapshot?.rootDir);
+  const showInside = useInsideFiles(shownRoot);
   const welcomeOpens = useWelcomeOpens();
   const newsSource = useWhatsNew((s) => s.source);
   const showWelcomeNow = () => {
@@ -536,6 +538,18 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       keywords: "watch watcher rescan refresh reload live auto files changes",
       switch: { checked: watchFiles, onChange: (on: boolean) => useExplorer.getState().setWatchFiles(on) },
     },
+    ...(shownRoot
+      ? [
+          {
+            id: "inside-files",
+            section: "Project" as const,
+            label: "Show what's inside files",
+            hint: `The components, hooks and functions under each file, in Files, Changes and the Changes dialog. Off, a file is one row. For ${labelOf(shownRoot)} only`,
+            keywords: "files tree declarations components functions expand arrow children calm explorer",
+            switch: { checked: showInside, onChange: (on: boolean) => setInsideFiles(shownRoot, on) },
+          },
+        ]
+      : []),
     {
       id: "clone-parent",
       section: "Project",
@@ -927,7 +941,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   return (
     <Modal open={open} onOpenChange={setSettingsOpen} title="Settings" size="xl" height="min(620px, 82vh)" flush initialFocusEl={searchRef}>
       {/* the menu: search, then the sections (a section's count of matches while searching) */}
-      <Flex direction="column" w="210px" flexShrink={0} borderRightWidth="1px" borderColor="border" bg="bg.subtle" fontSize={textPx(12.5)}>
+      <Flex direction="column" w="210px" flexShrink={0} borderRightWidth="1px" borderColor="border" bg="bg.subtle" fontSize="body">
         <Box p="3">
           <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder="Search settings" size="sm" aria-label="Search settings" />
         </Box>
@@ -962,7 +976,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                   {x}
                 </Box>
                 {!!matches && (
-                  <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle">
+                  <Text as="span" fontFamily="mono" fontSize="note" color="fg.subtle">
                     {matches}
                   </Text>
                 )}
@@ -970,7 +984,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             );
           })}
         </Flex>
-        <Text mt="auto" px="4" pb="3" fontSize={textPx(11)} color="fg.subtle">
+        <Text mt="auto" px="4" pb="3" fontSize="note" color="fg.subtle">
           <Text as="span" fontFamily="mono" borderWidth="1px" borderColor="border" rounded="4px" px="1.5" mr="1.5">
             {isMac ? "⌘," : "Ctrl+,"}
           </Text>
@@ -979,7 +993,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       </Flex>
 
       {/* the pane: the chosen section's settings, or every match */}
-      <Box flex="1" minW="0" overflowY="auto" fontSize={textPx(12.5)} pb="3">
+      <Box flex="1" minW="0" overflowY="auto" fontSize="body" pb="3">
         {editing && !q ? (
           <Box pt="3">
             <Text textStyle="panelLabel" color="fg.subtle" px="5" pt="1" pb="1">
@@ -1011,7 +1025,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
               {rows.map((s, n) => (
                 <Fragment key={s.id}>
                   {s.group && s.group !== rows[n - 1]?.group && (
-                    <Text as="h3" fontSize={textPx(12)} fontWeight="semibold" color="fg.muted" px="5" pt={n ? "3" : "0"}>
+                    <Text as="h3" fontSize="note" fontWeight="semibold" color="fg.muted" px="5" pt={n ? "3" : "0"}>
                       {s.group}
                     </Text>
                   )}
@@ -1035,7 +1049,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                           <Marked text={s.label} query={q} />
                         </Text>
                         {s.hint && (
-                          <Text fontSize={textPx(11)} color="fg.subtle">
+                          <Text fontSize="note" color="fg.subtle">
                             <Marked text={s.hint} query={q} />
                           </Text>
                         )}

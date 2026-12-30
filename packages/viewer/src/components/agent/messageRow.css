@@ -8,7 +8,7 @@
 .pv-mrow .chakra-native-select__icon, .pv-mrow [data-part="indicator"] { inset-inline-end: 3px; }
 @container (max-width: 320px) { .pv-mrow > .pv-mrow__mode { flex: 0 1 auto; } }
 .pv-mrow__icon { display: inline-flex; }
-.pv-mrow__effort { appearance: none; box-sizing: border-box; height: 32px; padding: 0 6px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--chakra-radii-l2); background: none; color: var(--chakra-colors-fg-muted); font: inherit; font-size: calc(12px * var(--pv-text-scale, 1)); white-space: nowrap; cursor: pointer; }
+.pv-mrow__effort { appearance: none; box-sizing: border-box; height: 32px; padding: 0 6px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--chakra-radii-l2); background: none; color: var(--chakra-colors-fg-muted); font: inherit; font-size: var(--pv-text-note); white-space: nowrap; cursor: pointer; }
 .pv-mrow__effort:hover, .pv-mrow__effort[aria-pressed="true"] { background: var(--chakra-colors-bg-muted); }
 .pv-mrow__effort[aria-pressed="true"] { color: var(--chakra-colors-fg); }
 .pv-mrow__effort:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -17,20 +17,20 @@
 @container (max-width: 380px) { .pv-mrow__name { display: none; } }
 
 /* The key that writes the suggested message (AgentPanel's Composer), beside the suggestion in the empty box */
-.pv-next { appearance: none; flex: none; align-self: center; height: 22px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-muted); font: inherit; font-size: calc(11px * var(--pv-text-scale, 1)); line-height: 1; cursor: pointer; }
+.pv-next { appearance: none; flex: none; align-self: center; height: 22px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-muted); font: inherit; font-size: var(--pv-text-note); line-height: 1; cursor: pointer; }
 .pv-next:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-next:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 
 /* A flow's question over the box (FlowAsk.tsx): its edge in the colour of what waits for you */
 .pv-ask { padding: 1px; margin-bottom: 8px; background: var(--chakra-colors-diff-changed-solid); }
-.pv-ask__in { padding: 12px 14px; background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); line-height: 1.45; }
+.pv-ask__in { padding: 12px 14px; background: var(--chakra-colors-bg-subtle); font-size: var(--pv-text-body); line-height: 1.45; }
 .pv-ask__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pv-ask__head > svg { flex: none; color: var(--chakra-colors-diff-changed-fg); }
 .pv-ask__head > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pv-ask__head > span { flex: 1; white-space: nowrap; color: var(--chakra-colors-fg-muted); }
-.pv-ask__text { margin: 8px 0 12px; max-height: 32vh; overflow-y: auto; font-size: calc(14px * var(--pv-text-scale, 1)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-ask__text { margin: 8px 0 12px; max-height: 32vh; overflow-y: auto; font-size: var(--pv-text-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pv-ask__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.pv-ask__acts > span { flex: 1 1 140px; color: var(--chakra-colors-fg-muted); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-ask__acts > span { flex: 1 1 140px; color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); }
 
 .pv-bars { flex: none; display: inline-flex; align-items: flex-end; gap: 1px; height: 12px; }
 .pv-bars i { width: 2.2px; background: var(--chakra-colors-fg-subtle); opacity: 0.45; }
@@ -41,9 +41,9 @@
 .pv-bars i:nth-child(4) { height: 9.6px; }
 .pv-bars i:nth-child(5) { height: 11.8px; }
 
-.pv-pick { display: flex; flex-direction: column; min-height: 0; max-height: min(420px, 60vh); overflow-y: auto; padding: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); line-height: 1.45; }
-.pv-pick h2 { margin: 0; padding: 7px 10px 6px; font-size: calc(10.5px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
-.pv-pick p, .pv-pick footer { margin: 0; padding: 9px 10px 5px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-pick { display: flex; flex-direction: column; min-height: 0; max-height: min(420px, 60vh); overflow-y: auto; padding: 6px; font-size: var(--pv-text-body); line-height: 1.45; }
+.pv-pick h2 { margin: 0; padding: 7px 10px 6px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-subtle); }
+.pv-pick p, .pv-pick footer { margin: 0; padding: 9px 10px 5px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
 .pv-pick footer, .pv-pick [role="listbox"][aria-label="Effort"] + p { margin-top: 6px; border-top: 1px solid var(--chakra-colors-border-muted); }
 .pv-pick__row { appearance: none; box-sizing: border-box; width: 100%; min-height: 34px; padding: 4px 10px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: var(--chakra-radii-l2); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pv-pick__row:hover { background: var(--chakra-colors-bg-muted); }
@@ -52,6 +52,6 @@
 .pv-pick__row > svg:last-child { color: var(--chakra-colors-accent-fg); }
 .pv-pick__level { width: 70px; white-space: nowrap; }
 .pv-pick__flow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv-pick__note { flex: none; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-pick__note { flex: none; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .pv-pick__level + .pv-pick__note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-pick__link { appearance: none; padding: 0; border: 0; background: none; color: var(--chakra-colors-accent-fg); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

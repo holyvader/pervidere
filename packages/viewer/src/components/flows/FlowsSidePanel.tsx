@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, PanelBar, SegmentedControl, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, PanelBar, SegmentedControl, Spinner, Switch, Text } from "@pervidere/design-system";
 import { IconPanelClose, IconPlay, IconPlus } from "@pervidere/design-system/icons";
 import { type AgentEngine, ENGINE_NAME, type LibraryScope, type LoopGraph } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -207,7 +207,7 @@ export function FlowsSidePanel() {
             </Text>
           )}
           {!looking && from === "all" && nothing && !error && !reading && (
-            <Flex direction="column" align="flex-start" gap="2" px="3.5" py="3" color="fg.muted" fontSize={textPx(12.5)}>
+            <Flex direction="column" align="flex-start" gap="2" px="3.5" py="3" color="fg.muted" fontSize="body">
               <Text>{EMPTY[tab]}</Text>
               <Button size="xs" variant="outline" onClick={() => make(tab)}>
                 New {tab}

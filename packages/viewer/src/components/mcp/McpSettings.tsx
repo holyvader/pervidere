@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, Checkbox, EmptyState, Flex, FormField, Input, SegmentedControl, Spinner, StateDot, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, Checkbox, EmptyState, Flex, FormField, Input, SegmentedControl, Spinner, StateDot, TagChip, Text } from "@pervidere/design-system";
 import { IconBack, IconClose, IconEdit, IconPlus, IconRescan, IconServer, IconTrash } from "@pervidere/design-system/icons";
 import type { AgentEngine, McpChange, McpDef, McpEntry, McpList, McpPlace, McpServer, McpState } from "@pervidere/schema";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -76,7 +76,7 @@ export function McpSettings() {
         <Button size="xs" variant="outline" disabled={!list || checking} title="Starts the servers to see whether each assistant can use them" onClick={check}>
           {checking ? <Spinner size="xs" /> : <IconRescan size={12} />} {checking ? "Checking…" : "Check connections"}
         </Button>
-        <Text role="status" flex="1" minW="0" textAlign="right" fontSize={textPx(11.5)} color="fg.subtle" truncate>
+        <Text role="status" flex="1" minW="0" textAlign="right" fontSize="note" color="fg.subtle" truncate>
           {said}
         </Text>
       </Flex>
@@ -109,12 +109,12 @@ export function McpSettings() {
         </Box>
       ))}
       {checked?.errors.map((e) => (
-        <Text key={e.assistant} my="1" fontSize={textPx(11.5)} color="diff.removed.fg">
+        <Text key={e.assistant} my="1" fontSize="note" color="diff.removed.fg">
           {nameOf(e.assistant)} couldn't be asked: {e.message}
         </Text>
       ))}
       {!list && !error && (
-        <Flex align="center" gap="2" color="fg.subtle" fontSize={textPx(12)}>
+        <Flex align="center" gap="2" color="fg.subtle" fontSize="note">
           <Spinner size="xs" /> Reading the assistants' files…
         </Flex>
       )}
@@ -126,7 +126,7 @@ export function McpSettings() {
           const label = placeLabel(place, project);
           return (
             <Box key={place} mt="3">
-              <Text as="h3" fontSize={textPx(12)} fontWeight="semibold" color="fg.muted" mb="1.5">
+              <Text as="h3" fontSize="note" fontWeight="semibold" color="fg.muted" mb="1.5">
                 {label}
               </Text>
               <Box role="list" aria-label={label} borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg">
@@ -159,7 +159,7 @@ export function McpSettings() {
         })}
       {!!checked?.elsewhere.length && (
         <Box mt="3">
-          <Text as="h3" fontSize={textPx(12)} fontWeight="semibold" color="fg.muted" mb="1.5">
+          <Text as="h3" fontSize="note" fontWeight="semibold" color="fg.muted" mb="1.5">
             From your account or a plugin, changed there
           </Text>
           <Box role="list" aria-label="From your account or a plugin" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg">
@@ -167,7 +167,7 @@ export function McpSettings() {
               <Box key={s.name} role="listitem" aria-label={s.name} tabIndex={0} data-menu="" px="3.5" py="2" borderTopWidth={i ? "1px" : 0} borderColor="border.muted" onContextMenu={(e) => openMenu(e, () => elsewhereMenu(s.name, s.address, check), s.name)}>
                 <Flex align="center" gap="2">
                   <Text fontWeight="semibold">{s.name}</Text>
-                  <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(11)} color="fg.muted" title={s.address}>
+                  <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" color="fg.muted" title={s.address}>
                     {s.address}
                   </Text>
                   <State who={s.assistant} says={{ text: ELSEWHERE[s.state], tone: s.state === "connected" ? "good" : s.state === "failed" ? "bad" : s.state === "sign-in" ? "warn" : "plain" }} />
@@ -185,7 +185,7 @@ const ELSEWHERE: Record<McpState, string> = { connected: "Connected", "sign-in":
 function State({ who, says }: { who: AgentEngine; says: McpSays }) {
   const t = TONE[says.tone];
   return (
-    <Flex align="center" gap="1.5" h="24px" px="2" borderWidth="1px" borderColor="border" rounded="l2" fontSize={textPx(12)} flexShrink={0} title={says.message} data-mcp-state={who}>
+    <Flex align="center" gap="1.5" h="24px" px="2" borderWidth="1px" borderColor="border" rounded="l2" fontSize="note" flexShrink={0} title={says.message} data-mcp-state={who}>
       <StateDot state={t.dot} size={6} />
       <Text>{nameOf(who)}</Text>
       {says.text && <Text color={t.color}>{says.text}</Text>}
@@ -217,7 +217,7 @@ function ServerRow({ server: s, list, first, removing, actions, onRemoved, onCan
           {s.name}
         </Text>
         {def && <TagChip color="fg.muted">{KIND[def.type]}</TagChip>}
-        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(11)} color="fg.muted" title={what}>
+        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" color="fg.muted" title={what}>
           {what}
         </Text>
         {editable && <ActionIconButton label={`Edit ${s.name}`} icon={<IconEdit />} size="2xs" color="fg.subtle" onClick={actions.edit} />}
@@ -241,14 +241,14 @@ function ServerRow({ server: s, list, first, removing, actions, onRemoved, onCan
         ))}
       </Flex>
       {wrong.map(({ e, says }) => (
-        <Text key={e.assistant} mt="1.5" fontSize={textPx(11.5)} color={TONE[says.tone].color} wordBreak="break-word">
+        <Text key={e.assistant} mt="1.5" fontSize="note" color={TONE[says.tone].color} wordBreak="break-word">
           {all.length > 1 && says.tone === "bad" ? `${nameOf(e.assistant)}: ` : ""}
           {says.message}
         </Text>
       ))}
       {asks && (
         <Flex align="center" gap="2" mt="1.5">
-          <Text flex="1" minW="0" fontSize={textPx(12)} color="fg.muted">
+          <Text flex="1" minW="0" fontSize="note" color="fg.muted">
             Came with the repository in {asks.shown}.{def?.type === "command" ? " It runs a command on your computer." : ""} Claude starts without it until you answer.
           </Text>
           <Button size="2xs" variant="outline" onClick={() => actions.use(false)}>
@@ -260,7 +260,7 @@ function ServerRow({ server: s, list, first, removing, actions, onRemoved, onCan
         </Flex>
       )}
       {s.entries.some((e) => e.above) && (
-        <Text mt="1.5" fontSize={textPx(11.5)} color="fg.subtle">
+        <Text mt="1.5" fontSize="note" color="fg.subtle">
           From {s.entries.find((e) => e.above)!.shown}, above this project: change it there.
         </Text>
       )}
@@ -280,7 +280,7 @@ function RemoveServer({ server: s, first, onRemove, onCancel }: { server: McpSer
       </Text>
       <WhoList rows={own.map((e) => ({ who: e.assistant, file: e.shown }))} who={who} onChange={setWho} />
       <Flex align="center" gap="2" mt="2">
-        <Text flex="1" minW="0" fontSize={textPx(11.5)} color="fg.muted">
+        <Text flex="1" minW="0" fontSize="note" color="fg.muted">
           It goes from {who.length === 1 ? "this file" : "these files"}, so it's gone outside Pervidere too.
         </Text>
         <Button size="xs" variant="outline" onClick={onCancel}>
@@ -305,11 +305,11 @@ function WhoList({ rows, who, onChange }: { rows: { who: AgentEngine; file: stri
               {nameOf(r.who)}
             </Checkbox>
           </Box>
-          <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(11)} color="fg.muted" title={r.file}>
+          <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" color="fg.muted" title={r.file}>
             {r.file}
           </Text>
           {r.no && (
-            <Text fontSize={textPx(11.5)} color="fg.subtle">
+            <Text fontSize="note" color="fg.subtle">
               {r.no}
             </Text>
           )}
@@ -323,12 +323,12 @@ function Labelled({ label, children, hint }: { label: string; children: ReactNod
   const id = useId();
   return (
     <Box role="group" aria-labelledby={id}>
-      <Text id={id} fontSize={textPx(12)} fontWeight="medium" color="fg.muted" mb="1">
+      <Text id={id} fontSize="note" fontWeight="medium" color="fg.muted" mb="1">
         {label}
       </Text>
       {children}
       {hint && (
-        <Text mt="1" fontSize={textPx(11)} color="fg.subtle">
+        <Text mt="1" fontSize="note" color="fg.subtle">
           {hint}
         </Text>
       )}
@@ -383,7 +383,7 @@ function FormHead({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <Flex align="center" gap="2">
       <ActionIconButton label="Back to the list" icon={<IconBack />} size="2xs" color="fg.subtle" onClick={onBack} />
-      <Text as="h3" fontWeight="semibold" fontSize={textPx(14)}>
+      <Text as="h3" fontWeight="semibold" fontSize="body">
         {title}
       </Text>
     </Flex>
@@ -395,13 +395,13 @@ function FormEnd({ error, note, saving, label, disabled, onBack }: { error?: str
   return (
     <Box position="sticky" bottom="-3" zIndex="1" bg="bg.panel" mx="-5" px="5" pt="3" pb="4" mb="-4" borderTopWidth="1px" borderColor="border.muted">
       {error && (
-        <Text role="alert" mb="2" fontSize={textPx(12)} color="diff.removed.fg" whiteSpace="pre-line">
+        <Text role="alert" mb="2" fontSize="note" color="diff.removed.fg" whiteSpace="pre-line">
           {error}
         </Text>
       )}
       <Flex align="center" gap="2" justify="flex-end">
         {note && (
-          <Text flex="1" minW="0" fontSize={textPx(11.5)} color="fg.subtle">
+          <Text flex="1" minW="0" fontSize="note" color="fg.subtle">
             {note}
           </Text>
         )}
@@ -495,7 +495,7 @@ function EditServer({ server: s, project, onBack, onSaved }: { server: McpServer
   const extras = (g: { entries: McpEntry[] }) => g.entries.filter((e) => e.extra.length);
   const kept = (g: { entries: McpEntry[] }) =>
     extras(g).map((e) => (
-      <Flex key={e.assistant} align="center" gap="2" fontSize={textPx(11.5)} color="fg.muted">
+      <Flex key={e.assistant} align="center" gap="2" fontSize="note" color="fg.muted">
         <Text flex="1" minW="0">
           Also in {e.shown}, kept as it is: {e.extra.join(", ")}
         </Text>
@@ -530,7 +530,7 @@ function EditServer({ server: s, project, onBack, onSaved }: { server: McpServer
               <Text fontWeight="semibold" flexShrink={0}>
                 {names(g.entries)}
               </Text>
-              <Text flex="1" minW="0" truncate textAlign="right" fontFamily="mono" fontSize={textPx(11)} color="fg.muted" title={files(g)}>
+              <Text flex="1" minW="0" truncate textAlign="right" fontFamily="mono" fontSize="note" color="fg.muted" title={files(g)}>
                 {files(g)}
               </Text>
             </Flex>

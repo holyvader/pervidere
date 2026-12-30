@@ -1,4 +1,4 @@
-import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, Spinner, StateDot, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, Spinner, StateDot, Text, Textarea, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconClose, IconNewChat, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
@@ -309,7 +309,7 @@ function NewThread({ onClose, draft }: { onClose: (created?: boolean) => void; d
           <Input ref={titleRef} size="sm" value={title} maxLength={120} placeholder="Fix header spacing" onChange={(e) => setTitle(e.target.value)} />
         </FormField>
         {draft && (
-          <Flex align="center" gap="1" mt="-2" fontSize={textPx(11.5)} color="fg.subtle">
+          <Flex align="center" gap="1" mt="-2" fontSize="note" color="fg.subtle">
             <IconPlugin size={12} /> From {draft.from}
           </Flex>
         )}

@@ -1,0 +1,17 @@
+/*
+ * The sizes of the app's text (contract LOOK-R24), in px at the Medium text size; they follow the Text
+ * size setting. As a style prop: fontSize="body". Code in an editor has its own setting, and the
+ * diagrams their own sizes.
+ *   title  the title of a page or a dialog
+ *   head   the title of a side pane or a section
+ *   body   names, text, tabs, a panel's title
+ *   note   a second line, a note, a button, code beside text
+ *   mark   only a number or a letter in a small badge
+ */
+:root {
+  --pv-text-title: calc(18px * var(--pv-density-k));
+  --pv-text-head: calc(16px * var(--pv-density-k));
+  --pv-text-body: calc(14px * var(--pv-density-k));
+  --pv-text-note: calc(13px * var(--pv-density-k));
+  --pv-text-mark: calc(11px * var(--pv-density-k));
+}

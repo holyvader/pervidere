@@ -105,7 +105,7 @@ const wellSegment = (on: boolean, named: boolean, tone: string | undefined, o: S
     gap: "6px",
     px: on && named ? "9px" : "7px",
     lineHeight: "1",
-    fontSize: textPx(12),
+    fontSize: "note",
     fontWeight: on ? "semibold" : "medium",
     whiteSpace: "nowrap",
     cursor: "pointer",

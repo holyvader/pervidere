@@ -232,10 +232,10 @@ const theme = EditorView.theme({
   // (the base theme's rows are `.cm-tooltip.cm-tooltip-autocomplete > ul > li`: as specific, or it wins)
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "4px 10px 4px 8px", display: "flex", alignItems: "center", gap: "8px", lineHeight: "20px" },
   // (as specific as the base theme's, which draws a silver line under and fades the header)
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { display: "block", padding: "6px 8px 2px", borderBottom: "none", opacity: "1", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10.5px * var(--pv-text-scale, 1))", fontWeight: "600", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { display: "block", padding: "6px 8px 2px", borderBottom: "none", opacity: "1", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", fontWeight: "600", color: "var(--chakra-colors-fg-subtle)" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section:not(:first-child)": { borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", marginTop: "2px" },
   ".cm-completionLabel": { flex: "none", whiteSpace: "pre" },
-  ".cm-pvKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(10px * var(--pv-text-scale, 1))", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvKind": { flex: "none", width: "16px", height: "16px", borderRadius: "4px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-mark)", fontWeight: "700", color: "var(--chakra-colors-bg)", backgroundColor: "var(--chakra-colors-fg-subtle)" },
   ".cm-pvKind[data-kind=function], .cm-pvKind[data-kind=method]": { backgroundColor: "var(--chakra-colors-kind-function-solid)" },
   ".cm-pvKind[data-kind=class]": { backgroundColor: "var(--chakra-colors-kind-component-solid)" },
   ".cm-pvKind[data-kind=interface], .cm-pvKind[data-kind=type]": { backgroundColor: "var(--chakra-colors-kind-type-solid)" },
@@ -244,7 +244,7 @@ const theme = EditorView.theme({
   // (params give way first, then the type)
   ".cm-pvParams": { flex: "0 100 auto", minWidth: "0", maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-subtle)" },
   ".cm-pvType": { flex: "0 1 auto", minWidth: "0", marginLeft: "auto", paddingLeft: "16px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--chakra-colors-fg-muted)" },
-  ".cm-pvSource": { flex: "none", maxWidth: "260px", marginLeft: "auto", paddingLeft: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "right", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)" },
+  ".cm-pvSource": { flex: "none", maxWidth: "260px", marginLeft: "auto", paddingLeft: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "right", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", color: "var(--chakra-colors-fg-subtle)" },
   ".cm-pvType + .cm-pvSource": { marginLeft: "0" },
   ".cm-pvSource[data-import]": { fontStyle: "italic" },
   ".cm-pvOwn .cm-completionLabel": { fontWeight: "500" },
@@ -268,13 +268,13 @@ const theme = EditorView.theme({
   ".cm-pvUnused": { opacity: "0.55" },
   ".cm-pvDeprecatedCode": { textDecoration: "line-through", textDecorationColor: "var(--chakra-colors-fg-subtle)" },
   // a problem's fix (Import…): the accent, not CodeMirror's grey chip
-  ".cm-diagnosticAction": { backgroundColor: "var(--chakra-colors-selection-solid, #3b82f6)", color: "var(--chakra-colors-bg)", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))", padding: "1px 8px", borderRadius: "4px", marginLeft: "8px", border: "none", cursor: "pointer" },
-  ".cm-tooltip.cm-tooltip-autocomplete::after": { content: FOOTER, display: "block", padding: "3px 10px 4px", borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11px * var(--pv-text-scale, 1))", color: "var(--chakra-colors-fg-subtle)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  ".pv-codev__hover-source": { padding: "0 10px 8px", color: "var(--chakra-colors-fg-subtle)", fontSize: "calc(11.5px * var(--pv-text-scale, 1))" },
+  ".cm-diagnosticAction": { backgroundColor: "var(--chakra-colors-selection-solid, #3b82f6)", color: "var(--chakra-colors-bg)", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", padding: "1px 8px", borderRadius: "4px", marginLeft: "8px", border: "none", cursor: "pointer" },
+  ".cm-tooltip.cm-tooltip-autocomplete::after": { content: FOOTER, display: "block", padding: "3px 10px 4px", borderTop: "1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border))", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", color: "var(--chakra-colors-fg-subtle)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  ".pv-codev__hover-source": { padding: "0 10px 8px", color: "var(--chakra-colors-fg-subtle)", fontSize: "var(--pv-text-note)" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized))", color: "var(--chakra-colors-fg)" },
   ".cm-completionDetail": { color: "var(--chakra-colors-fg-subtle)", fontStyle: "normal", marginLeft: "1em" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "inherit", color: "var(--chakra-colors-selection-solid, #3b82f6)" },
-  ".cm-tooltip-lint": { fontSize: "calc(12px * var(--pv-text-scale, 1))", maxWidth: "560px", fontFamily: "var(--chakra-fonts-code)" },
+  ".cm-tooltip-lint": { fontSize: "var(--pv-text-note)", maxWidth: "560px", fontFamily: "var(--chakra-fonts-code)" },
   ".cm-diagnostic": { whiteSpace: "pre-wrap", padding: "4px 8px", borderLeftWidth: "3px" },
   ".cm-diagnostic-error": { borderLeftColor: "var(--chakra-colors-diff-removed-fg)" },
   ".cm-diagnostic-warning": { borderLeftColor: "var(--chakra-colors-diff-changed-fg)" },
@@ -283,7 +283,7 @@ const theme = EditorView.theme({
   ".cm-panels": { backgroundColor: "var(--chakra-colors-panel-bg)", color: "var(--chakra-colors-fg)" },
   ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--chakra-colors-border)" },
   ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--chakra-colors-border)" },
-  ".cm-search": { fontSize: "calc(12px * var(--pv-text-scale, 1))", padding: "4px 8px" },
+  ".cm-search": { fontSize: "var(--pv-text-note)", padding: "4px 8px" },
   ".cm-textfield": { border: "1px solid var(--chakra-colors-border)", borderRadius: "4px", backgroundColor: "transparent", color: "inherit", padding: "2px 6px" },
   ".cm-button": { backgroundImage: "none", backgroundColor: "transparent", border: "1px solid var(--chakra-colors-border)", borderRadius: "4px", color: "inherit" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--chakra-colors-diff-changed-fg, #f5a524) 30%, transparent)" },
@@ -319,9 +319,9 @@ const theme = EditorView.theme({
   ".cm-deletedChunk .cm-chunkButtons": { position: "sticky", left: "0", width: "max-content", padding: "2px 0", opacity: ".6" },
   ".cm-deletedChunk:hover .cm-chunkButtons, .cm-deletedChunk .cm-chunkButtons:focus-within": { opacity: "1" },
   ".cm-deletedChunk:not(:has(.cm-deletedLine))": { backgroundColor: "transparent" },
-  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(11px * var(--pv-text-scale, 1))", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
+  ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk": { fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", lineHeight: "15px", padding: "0 6px", border: "1px solid var(--chakra-colors-border-emphasized)", borderRadius: "4px", background: "var(--chakra-colors-bg-panel, var(--chakra-colors-bg))", color: "var(--chakra-colors-fg-muted)", cursor: "pointer" },
   ".cm-deletedChunk .cm-chunkButtons button.cm-pvRevertChunk:hover": { color: "var(--chakra-colors-fg)", borderColor: "var(--chakra-colors-fg-subtle)" },
-  ".cm-collapsedLines": { color: "var(--chakra-colors-fg-subtle)", background: "var(--chakra-colors-bg-muted)", fontSize: "calc(11px * var(--pv-text-scale, 1))" },
+  ".cm-collapsedLines": { color: "var(--chakra-colors-fg-subtle)", background: "var(--chakra-colors-bg-muted)", fontSize: "var(--pv-text-note)" },
 });
 
 /* ——— diff against HEAD (the Changes view): the file shown with what changed, editable, a change at a time ——— */

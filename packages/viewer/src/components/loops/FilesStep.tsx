@@ -13,7 +13,7 @@ export function FilesStep({ id, on, files: f }: { id: string; on: FlowFileEventK
   const [which, hint] = folder ? ["Which folders", HINT] : on === "importCycle" ? ["In which files", "Circles through these files or folders. ** is everywhere."] : on === "packageAdded" ? ["Which package.json", "Give the path of one, or ** for all of them."] : on === "apiChanged" ? ["Which files", "The files other code goes through, such as src/features/*/index.ts. What they re-export counts too."] : ["Which files", HINT];
   return (
     <Flex direction="column" gap="2.5" data-loop-event={on}>
-      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {EVENTS[on].about}
       </Text>
       <FormField label={which} hint={hint}>
@@ -44,7 +44,7 @@ export function FilesStep({ id, on, files: f }: { id: string; on: FlowFileEventK
       </FormField>
       {on === "packageAdded" && <SwitchField label="Count devDependencies too" checked={!!f.dev} onCheckedChange={(v) => put({ dev: v || undefined })} />}
       {folder && <SwitchField label="Only folders with no contract" checked={!!f.uncovered} onCheckedChange={(v) => put({ uncovered: v || undefined })} />}
-      <Text fontSize={textPx(12.5)} lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {f.after === "turn" ? "All the files of that work start the flow once, and the next step gets their list. What you change by hand, and what a flow does, never starts it." : "The files that commit or push holds start the flow once, and the next step gets their list."}
       </Text>
     </Flex>
@@ -75,7 +75,7 @@ function Preview({ on, files }: { on: FlowFileEventKind; files: FlowFiles }) {
   const list = cycles ? cycles.slice(0, 5).map((c) => c.map((x) => x || "(the project's folder)").join(" → ")) : packages ? packages.slice(0, 5).map((x) => `${x.file}: ${x.count}`) : p?.over ? p.over.slice(0, 5).map((o) => `${o.file}: ${o.now}${o.name ? ` (${o.name})` : ""}`) : p?.files;
   const more = p ? (cycles ? cycles.length : p.over ? p.over.length : p.total) - (list?.length ?? 0) : 0;
   return (
-    <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize={textPx(12.5)} lineHeight={textPx(20)} data-files-now="" aria-live="polite">
+    <Box bg="bg.subtle" rounded="l2" px="3" py="2" fontSize="body" lineHeight={textPx(20)} data-files-now="" aria-live="polite">
       <Text fontWeight="medium">
         {bad ? "Nothing to look for yet" : found?.key === key && found.error ? found.error : !p ? "Looking…" : cycles ? (cycles.length ? `${cycles.length === 50 ? "50 or more" : cycles.length} ${cycles.length === 1 ? "circle" : "circles"} there already` : "No circles there now") : packages ? p?.exports ? (packages.length ? `${packages.length === 50 ? "50 or more" : packages.length} ${packages.length === 1 ? "file" : "files"} there now, with this many exports` : "No file there now") : `${packages.length} package.json ${packages.length === 1 ? "file" : "files"} there now, with this many packages` : p.over ? `${p.total} ${p.total === 1 ? "file" : "files"} there now, ${p.over.length === 100 ? "100 or more" : p.over.length} over the limit` : p.total ? `${p.total} ${what}${p.total === 1 ? "" : "s"} there now` : `No ${what} there now`}
       </Text>
@@ -83,7 +83,7 @@ function Preview({ on, files }: { on: FlowFileEventKind; files: FlowFiles }) {
         <Text color="fg.muted">{bad}</Text>
       ) : (
         list?.map((l) => (
-          <Text key={l} color="fg.muted" fontFamily="mono" fontSize={textPx(11.5)} overflowWrap="anywhere">
+          <Text key={l} color="fg.muted" fontFamily="mono" fontSize="note" overflowWrap="anywhere">
             {l}
           </Text>
         ))

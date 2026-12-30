@@ -1,14 +1,14 @@
 /* Contracts (components/contracts/): the side panel's folders, a folder's contract, the picked line.
    State colours are the `contract.<held|broken|open|trusted>.<solid|subtle|fg>` tokens (a theme's Contracts seeds); quiet states use the text's greys. */
-.pv-ct { position: absolute; inset: 0; display: flex; min-width: 0; background: var(--chakra-colors-bg); font-size: calc(13px * var(--pv-text-scale, 1)); outline: none; }
+.pv-ct { position: absolute; inset: 0; display: flex; min-width: 0; background: var(--chakra-colors-bg); font-size: var(--pv-text-body); outline: none; }
 .pv-ct__empty { flex: 1; display: flex; align-items: center; justify-content: center; }
 .pv-ct__main { flex: 1; min-width: 0; overflow: auto; padding: 20px 24px 48px; outline: none; }
 .pv-ct h1, .pv-ct h2, .pv-ct h3, .pv-ct p, .pv-ct ol { margin: 0; }
 .pv-ct__quiet { color: var(--chakra-colors-fg-muted); }
-.pv-ct__hint { color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.5; }
+.pv-ct__hint { color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); line-height: 1.5; }
 .pv-ct__error { color: var(--chakra-colors-contract-broken-fg); }
 .pv-ct__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.pv-ct__head h1 { font-size: calc(18px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.pv-ct__head h1 { font-size: var(--pv-text-title); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 
 .pv-ct__problems { display: flex; flex-direction: column; margin-bottom: 16px; padding: 6px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-contract-open-subtle); }
 .pv-ct__problems button { all: unset; cursor: pointer; padding: 4px 12px; line-height: 1.5; }
@@ -22,10 +22,10 @@
 
 .pv-ct__file { margin-bottom: 28px; }
 .pv-ct__title { display: flex; align-items: baseline; gap: 10px; }
-.pv-ct__title h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-ct__title h2 { font-size: var(--pv-text-head); font-weight: 600; }
 .pv-ct__intro { margin-top: 4px !important; color: var(--chakra-colors-fg-muted); line-height: 1.5; max-width: 80ch; }
 .pv-ct__group { margin-top: 14px; }
-.pv-ct h3 { font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; margin-bottom: 4px; }
+.pv-ct h3 { font-size: var(--pv-text-note); font-weight: 600; margin-bottom: 4px; }
 .pv-ct h3 span { font-weight: 400; color: var(--chakra-colors-fg-muted); margin-left: 4px; }
 
 .pv-ct__row { display: grid; grid-template-columns: 72px minmax(160px, 1fr) minmax(0, 260px) 112px; gap: 12px; align-items: baseline; padding: 7px 10px; margin: 0 -10px; border-top: 1px solid var(--chakra-colors-border); cursor: pointer; line-height: 1.5; outline: none; }
@@ -33,15 +33,15 @@
 .pv-ct__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
 .pv-ct__row:focus-visible, .pv-ct-side__row:focus-visible { box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
 .pv-ct__row[data-state="exempt"] .pv-ct__text { color: var(--chakra-colors-fg-muted); }
-.pv-ct__tag { all: unset; box-sizing: border-box; display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 999px; font-size: calc(11px * var(--pv-text-scale, 1)); line-height: 1.5; color: var(--chakra-colors-fg-muted); white-space: nowrap; cursor: pointer; }
+.pv-ct__tag { all: unset; box-sizing: border-box; display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 999px; font-size: var(--pv-text-note); line-height: 1.5; color: var(--chakra-colors-fg-muted); white-space: nowrap; cursor: pointer; }
 .pv-ct__tag:hover { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
 .pv-ct__tag:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-ct__title .pv-ct__tag { margin-left: 0; align-self: center; }
 .pv-ct .pv-ct__by { width: fit-content; margin-bottom: 14px; }
-.pv-ct__id { font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-ct__id { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .pv-ct__text { overflow-wrap: anywhere; }
-.pv-ct__proof { color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); overflow-wrap: anywhere; }
-.pv-ct__badge { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 1.5; white-space: nowrap; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-ct__proof { color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); overflow-wrap: anywhere; }
+.pv-ct__badge { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: var(--pv-text-note); line-height: 1.5; white-space: nowrap; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
 .pv-ct__badge[data-tone="held"] { background: var(--chakra-colors-contract-held-subtle); color: var(--chakra-colors-contract-held-fg); }
 .pv-ct__badge[data-tone="broken"] { background: var(--chakra-colors-contract-broken-subtle); color: var(--chakra-colors-contract-broken-fg); }
 .pv-ct__badge[data-tone="open"] { background: var(--chakra-colors-contract-open-subtle); color: var(--chakra-colors-contract-open-fg); }
@@ -54,18 +54,18 @@
 
 .pv-ct__detail { width: 360px; max-width: 45%; flex-shrink: 0; overflow: auto; padding: 20px; border-left: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); display: flex; flex-direction: column; gap: 14px; line-height: 1.5; outline: none; }
 .pv-ct__detail-top { display: flex; align-items: center; gap: 10px; }
-.pv-ct__detail h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pv-ct__detail h2 { font-size: var(--pv-text-head); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .pv-ct__block { overflow-wrap: anywhere; }
 .pv-ct__steps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pv-ct__steps b { font-weight: 600; }
 .pv-ct__place { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; cursor: pointer; }
 .pv-ct__place:hover { background: var(--chakra-colors-bg-muted); }
-.pv-ct__place .pv-ct__quiet { display: block; font-size: calc(12px * var(--pv-text-scale, 1)); }
-.pv-ct__place pre { margin: 6px 0 0; padding: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; font-family: var(--chakra-fonts-mono); font-size: calc(12px * var(--pv-text-scale, 1)); border-radius: 6px; background: var(--chakra-colors-contract-broken-subtle); }
+.pv-ct__place .pv-ct__quiet { display: block; font-size: var(--pv-text-note); }
+.pv-ct__place pre { margin: 6px 0 0; padding: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); border-radius: 6px; background: var(--chakra-colors-contract-broken-subtle); }
 .pv-ct__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .pv-ct-side { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0 24px; }
-.pv-ct-side__row { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: var(--pv-row-h); padding: 0 10px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; outline: none; }
+.pv-ct-side__row { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: var(--pv-row-h); padding: 0 10px; font-size: var(--pv-text-body); cursor: pointer; outline: none; }
 .pv-ct-side__row:hover { background: var(--chakra-colors-bg-muted); }
 .pv-ct-side__row[aria-selected="true"] { background: var(--chakra-colors-bg-emphasized); }
 /* a long path loses its start, not the folder's own name */
@@ -78,12 +78,12 @@
 .pv-ct-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .pv-ct-tags .pv-ct__tag { margin: 0; }
 .pv-ct-tags .pv-ct__tag[aria-pressed="true"] { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); border-color: var(--chakra-colors-fg-muted); }
-.pv-ct-side__draft { all: unset; box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 4px 10px 8px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: pointer; }
+.pv-ct-side__draft { all: unset; box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 4px 10px 8px; padding: 6px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; font-size: var(--pv-text-body); cursor: pointer; }
 .pv-ct-side__draft:hover { background: var(--chakra-colors-bg-muted); }
 .pv-ct-side__draft:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-ct-side .pv-ct__hint { margin: 12px 10px 0; }
 
-.pv-status__contracts { all: unset; font-size: calc(11.5px * var(--pv-text-scale, 1)); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
+.pv-status__contracts { all: unset; font-size: var(--pv-text-note); padding: 0 6px; height: 20px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
 .pv-status__contracts:hover { background: var(--chakra-colors-bg-muted); }
 .pv-status__contracts:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
 .pv-status__contracts[data-tone="broken"] { color: var(--chakra-colors-contract-broken-fg); }
@@ -97,28 +97,28 @@
 /* Write contracts: the page that asks, and the drafts to save. */
 .pv-ct-draft { max-width: 980px; display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
 .pv-ct-draft > section { display: flex; flex-direction: column; gap: 14px; }
-.pv-ct-draft__head h1 { margin-top: 6px !important; font-size: calc(18px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 1.4; }
+.pv-ct-draft__head h1 { margin-top: 6px !important; font-size: var(--pv-text-title); font-weight: 600; line-height: 1.4; }
 .pv-ct-draft__head button { display: inline-flex; align-items: center; gap: 4px; }
 .pv-ct-draft__form { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
 .pv-ct-draft__working { display: flex; align-items: center; gap: 12px; }
 .pv-ct-draft__file { outline: none; }
 .pv-ct-draft__file[data-off] .pv-ct__row, .pv-ct-draft__file[data-off] .pv-ct__intro { opacity: 0.55; }
 .pv-ct-draft__title { display: flex; align-items: baseline; gap: 10px; }
-.pv-ct-draft__title h2 { font-size: calc(15px * var(--pv-text-scale, 1)); font-weight: 600; }
+.pv-ct-draft__title h2 { font-size: var(--pv-text-head); font-weight: 600; }
 .pv-ct-draft__file .pv-ct__intro { margin-bottom: 8px !important; }
 .pv-ct-draft__row { margin: 0; padding-inline: 0; cursor: default; }
-.pv-ct-draft__more { display: block; color: var(--chakra-colors-fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-ct-draft__more { display: block; color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); }
 .pv-ct-draft__foot { position: sticky; bottom: -48px; padding: 10px 0; background: var(--chakra-colors-bg); border-top: 1px solid var(--chakra-colors-border); }
 
 /* the open file's lines, in Code */
 .pv-ct-file { all: unset; display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 0 4px; border-radius: 8px; color: var(--chakra-colors-fg-muted); cursor: pointer; }
 .pv-ct-file:hover { background: var(--chakra-colors-bg-muted); }
 .pv-ct-file:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
-.pv-ct-file__pop { font-family: var(--chakra-fonts-body); font-size: calc(13px * var(--pv-text-scale, 1)); }
+.pv-ct-file__pop { font-family: var(--chakra-fonts-body); font-size: var(--pv-text-body); }
 .pv-ct-file__list { max-height: min(420px, 60vh); overflow-y: auto; padding: 4px 0; }
-.pv-ct-file__list h3 { margin: 0; padding: 8px 12px 4px; font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg-muted); }
+.pv-ct-file__list h3 { margin: 0; padding: 8px 12px 4px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-muted); }
 .pv-ct-file__row { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 6px 12px; line-height: 1.45; cursor: pointer; }
 .pv-ct-file__row:hover, .pv-ct-file__row:focus-visible { background: var(--chakra-colors-bg-muted); }
 .pv-ct-file__text { flex: 1; min-width: 0; }
-.pv-ct-file__text .pv-ct__quiet { display: block; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-ct-file__text .pv-ct__quiet { display: block; font-size: var(--pv-text-note); }
 .pv-ct-file__foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--chakra-colors-border); }

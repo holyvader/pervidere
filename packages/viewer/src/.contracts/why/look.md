@@ -56,6 +56,22 @@ tickets: #276
 Bart (2026-12-30): the app felt too dense, and Details had every list open at once. A line that names what is inside often answers without opening it. "Show in" was a row of its own for something the right-click menu has: he asked for it "inside an icon", consistent with the rest
 tickets: #276
 
+## LOOK-R24 the app's text has four sizes of the design system, title, heading, text and note, and a mark for a badge's letter; only the diagrams, a document and the code have sizes of their own
+Over thirty sizes, some half a pixel apart, made every panel look a little different and busy. Four are enough to tell a title from a heading, a row and what is said about it. They follow the Text size setting. The design Bart took on 2026-12-30: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #PRNUM
+
+## LOOK-R25 titles, headings and tabs are in normal letters, never all capitals
+Capitals with wide spacing shout, and panels, columns and sections had them in twenty places. Bart took the design on 2026-12-30: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #PRNUM
+
+## LOOK-R26 a row is one line; a thing with a state of its own that you choose between several has two, never three: its name with what needs you at the right, then its ticket, branch or file, what changed and when, with its pull request at the right; the rest is in a card that stays while the cursor is on it, and its links work
+Bart (2026-12-30): "one line is not a strict rule - if element needs to hold more info (like project) it should have 2 lines - in this case create a pattern for it"; and before, that ticket and pull request must stay in sight with links to click. With a ticket the branch is in the card: the key is in its name already. The design: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #PRNUM
+
+## LOOK-R27 a changed file's name has its change's colour in every file tree and list, added green, changed orange, removed red and struck through, with its letter; Files too, for what isn't committed yet
+Bart (2026-12-30): "I want to keep file colors - red green orange - it is crucial - in all file trees". Files had them only while comparing, so your own work showed nowhere in the tree
+tickets: #PRNUM
+
 ## LOOK-R30 a table in a panel is never wider than the panel and never scrolls sideways: when its columns don't fit, each row is stacked, its first column over the others with their names, and it goes back to columns when there is room
 Bart (2026-12-30), on a tickets panel whose Priority column was cut by the panel's edge: "the content cannot be wider than wrapper". A side panel is narrow and its table's columns are chosen by a recipe, so they often won't fit; scrolling sideways hides columns without saying so, and squeezing every column cuts every value. Stacked rows keep every value in sight at any width.
 tickets: #280

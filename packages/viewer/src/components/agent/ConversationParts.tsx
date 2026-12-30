@@ -80,7 +80,7 @@ export function ActivityRow({ entry, live = true, answerOf, renderStep }: { live
         minH="30px"
         px="1"
         color="fg.subtle"
-        fontSize={textPx(13)}
+        fontSize="body"
         textAlign="left"
         rounded="l1"
         _hover={{ color: "fg.muted" }}
@@ -140,7 +140,7 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
       rounded="l3"
       textAlign="left"
       fontFamily="mono"
-      fontSize={textPx(12.5)}
+      fontSize="body"
       cursor={gone ? "default" : "pointer"}
       title={f.from ? `${f.from} → ${f.path}` : gone ? `${f.path} (deleted)` : f.path}
       aria-label={`${LETTER_WORD[f.status]} ${f.path}`}
@@ -156,7 +156,7 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
         {name}
       </Text>
       {dir && folder && (
-        <Text as="span" truncate minW="0" color="fg.subtle" fontSize={textPx(12)}>
+        <Text as="span" truncate minW="0" color="fg.subtle" fontSize="note">
           <FitPath path={folder} plain />
         </Text>
       )}
@@ -203,10 +203,10 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
               <Box key={dir}>
                 <chakra.button type="button" data-menu="" aria-expanded={shown} display="flex" alignItems="center" gap="2" w="full" minH="32px" px="2" rounded="l3" textAlign="left" title={name} _hover={{ bg: "bg.muted" }} _focusVisible={{ ...FOCUS, outlineOffset: "-1.5px" }} onClick={flip} onContextMenu={(e) => openMenu(e, () => folderMenu(dir, inside, shown, flip), name)}>
                   <Chevron open={shown} />
-                  <Text as="span" flex="1" minW="0" truncate fontFamily={dir ? "mono" : undefined} fontSize={textPx(12.5)}>
+                  <Text as="span" flex="1" minW="0" truncate fontFamily={dir ? "mono" : undefined} fontSize="body">
                     <FitPath path={name} plain />
                   </Text>
-                  <Text as="span" color="fg.subtle" fontSize={textPx(12.5)} flexShrink={0}>
+                  <Text as="span" color="fg.subtle" fontSize="body" flexShrink={0}>
                     {inside.length}
                   </Text>
                 </chakra.button>
@@ -250,7 +250,7 @@ export function RequestCard({ r }: { r: ChatRequest }) {
             {info?.title ?? name}
           </Text>
           {info && (
-            <Text color="fg.subtle" fontSize={textPx(13)} css={{ overflowWrap: "anywhere" }}>
+            <Text color="fg.subtle" fontSize="body" css={{ overflowWrap: "anywhere" }}>
               {name}
               {info.baseBranch && ` into ${info.baseBranch}`}
             </Text>
@@ -278,7 +278,7 @@ export function TurnEnd({ entry, readOnly }: { entry: Extract<ConversationEntry,
     <>
       {files.length > 0 && <FilesCard files={files} readOnly={readOnly} />}
       {end && (
-        <Flex align="center" gap="1" pl="1" color={failed ? "diff.removed.fg" : "fg.subtle"} fontSize={textPx(12)} lineHeight={textPx(16)} data-turn-end="">
+        <Flex align="center" gap="1" pl="1" color={failed ? "diff.removed.fg" : "fg.subtle"} fontSize="note" lineHeight={textPx(16)} data-turn-end="">
           {end.ok && (
             <Box as="span" display="inline-flex" flexShrink={0}>
               <IconCheck size={12} />
@@ -306,14 +306,14 @@ export function BackgroundLine({ tasks }: { tasks: readonly string[] }) {
   const stop = () => void useAgent.getState().stop();
   const what = tasks.length > 1 ? `${tasks[0]} and ${tasks.length - 1} more` : tasks[0];
   return (
-    <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status" tabIndex={0} data-menu="" data-background="" _focusVisible={FOCUS} title={`${tasks.join("\n")}\n\n${aiName()} goes on by itself when this ends. Your next message stops it.`} onContextMenu={(e) => openMenu(e, () => backgroundMenu(tasks, stop), "In the background")}>
+    <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize="body" role="status" tabIndex={0} data-menu="" data-background="" _focusVisible={FOCUS} title={`${tasks.join("\n")}\n\n${aiName()} goes on by itself when this ends. Your next message stops it.`} onContextMenu={(e) => openMenu(e, () => backgroundMenu(tasks, stop), "In the background")}>
       <Box as="span" flexShrink={0} display="inline-flex">
         <IconScripts size={14} />
       </Box>
       <Text as="span" minW="0" lineClamp={3}>
         {aiName()} has answered. Still running in the background: {what}
       </Text>
-      <Button size="xs" variant="ghost" h="26px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={stop}>
+      <Button size="xs" variant="ghost" h="26px" px="2" flexShrink={0} color="accent.fg" fontSize="body" onClick={stop}>
         Stop it
       </Button>
     </Flex>
@@ -351,20 +351,20 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
           <Box className="pv-cut pv-cut--lg pv-cut--mirror" px="4" py="2.5" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" whiteSpace="pre-wrap" maxH="200px" overflowY="auto" css={{ overflowWrap: "anywhere" }}>
             {q.text}
             {!!q.files?.length && (
-              <Flex align="center" gap="1" color="fg.subtle" fontSize={textPx(12)} title={q.files.map((f) => f.name).join(", ")}>
+              <Flex align="center" gap="1" color="fg.subtle" fontSize="note" title={q.files.map((f) => f.name).join(", ")}>
                 <IconAttachment size={12} />
                 {q.files.length} {q.files.length === 1 ? "file" : "files"}
               </Flex>
             )}
             {!!q.refs?.length && (
-              <Text color="fg.subtle" fontSize={textPx(12)} truncate title={q.refs.map((r) => r.path).join(", ")}>
+              <Text color="fg.subtle" fontSize="note" truncate title={q.refs.map((r) => r.path).join(", ")}>
                 With {q.refs.map((r) => r.label).join(", ")}
               </Text>
             )}
           </Box>
-          <Flex align="center" gap="0.5" color="fg.subtle" fontSize={textPx(13)}>
+          <Flex align="center" gap="0.5" color="fg.subtle" fontSize="body">
             {untrusted ? "Waits until you trust this worktree" : other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${aiName()} finishes`}
-            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize={textPx(13)} onClick={() => void (untrusted ? reviewTrust() : other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
+            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize="body" onClick={() => void (untrusted ? reviewTrust() : other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
               {untrusted ? "Review trust" : other ? "Do it in a new worktree" : "Send now"}
             </Button>
             <ActionIconButton label="Remove from the queue" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => void unqueue(q.id)} />

@@ -17,9 +17,10 @@ export function PreviewWindowHost() {
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const name = root?.split(/[\\/]/).filter(Boolean).at(-1);
   const win = out ? previewWindow() : undefined;
+  const title = name ? `Live preview · ${name}` : "Live preview";
   useEffect(() => {
-    if (out) titlePreviewWindow(name ? `Live preview · ${name}` : "Live preview");
-  }, [out, name]);
+    if (out) titlePreviewWindow(title);
+  }, [out, title]);
   // the project was closed: nothing to show in it
   const empty = out && !root;
   useEffect(() => {
@@ -29,6 +30,10 @@ export function PreviewWindowHost() {
   return createPortal(
     <DesignSystemWindow win={win}>
       <div className="pv-preview-window" onContextMenu={(e) => !e.defaultPrevented && openMenu(e, previewOutEntries, "Live preview")}>
+        {/* on a Mac, in place of the system's title bar (titleBar.css) */}
+        <div className="pv-window-title" aria-hidden>
+          {title}
+        </div>
         <ErrorBoundary area="Live preview" kind="view" resetKeys={[root]} recovery={RECOVERY.preview}>
           <PreviewView detached />
         </ErrorBoundary>

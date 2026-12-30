@@ -21,6 +21,7 @@
     "e2e:panels": "bun e2e/panels.ts",
     "e2e:panel-tickets": "bun e2e/panelTickets.ts",
     "e2e:places": "bun e2e/places.ts",
+    "e2e:chat-terminal": "bun e2e/chatTerminal.ts",
     "e2e:commit": "bun e2e/commit.ts",
     "e2e:git-init": "bun e2e/gitInit.ts",
     "e2e:ux": "bun e2e/uxReview.ts",

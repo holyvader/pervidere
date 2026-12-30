@@ -3,6 +3,7 @@ import { libraryHooks, useLibrary } from "./agentLibrary.ts";
 import { agentHooks, askAs, currentEngine, useAgent } from "./agent.ts";
 import { menuFor } from "./assistantMenus.ts";
 import { useAssistants } from "./assistants.ts";
+import { leaveTerminalsOff } from "./chatTerminal.ts";
 import { touchViews } from "./viewContainers.ts";
 
 /*
@@ -29,6 +30,7 @@ useAgent.subscribe(follow);
 useAssistants.subscribe((s, prev) => {
   follow();
   if (s.on === prev.on) return;
+  leaveTerminalsOff(s.on);
   if (!s.on.length && useAgent.getState().open) useAgent.getState().setOpen(false);
   // the first one turned on: there on the right (in dock mode its box is)
   if (s.on.length && !prev.on.length && !agentHooks.instead()) useAgent.getState().setOpen(true);

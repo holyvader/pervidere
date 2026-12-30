@@ -3,7 +3,8 @@ import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
-import { closeTerminal, followTerminals, resizeTerminal, shellEnv, shellOf, stopAllTerminals, tail, terminalRequest } from "../src/terminal.ts";
+import { closeTerminal, followTerminals, resizeTerminal, shellEnv, shellOf, stopAllTerminals, tail } from "../src/terminal.ts";
+import { terminalRequest } from "../src/terminalApi.ts";
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "pv-term-")));
 const post = (op: string, body: unknown, method = "POST", type = "application/json") => terminalRequest(op, method, type, async () => body);

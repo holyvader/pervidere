@@ -14,7 +14,7 @@ import { connectRequests, useConnectOffer } from "../../lib/connectorsDraft.ts";
 import { fetchSource } from "../../lib/api.ts";
 import { type BackendCode, checkFolder, cloneBackend, closeBackends, filledFrom, folderInfo, folderOf, loadBackends, openBackendCode, pickedFolder, readBackend, readDirOf, repoIdOf, saveBackends, setFolder, someToPick, useBackends } from "../../lib/backends.ts";
 import { folderNameOf } from "../../lib/cloneRepo.ts";
-import { type CodeHooks, codeExtensions, offsetOf } from "../../lib/codeMirror.ts";
+import { codeExtensions, NO_HOOKS, offsetOf } from "../../lib/codeMirror.ts";
 import { editorLanguage } from "../../lib/editorThemes.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { askOnce } from "../../lib/workspaceTrust.ts";
@@ -542,18 +542,6 @@ function Trail({ code, onProject }: { code: BackendCode; onProject: () => void }
   );
 }
 
-/** No checker, no completion: another repository's file, to read. */
-const READ_ONLY: CodeHooks = {
-  checker: () => false,
-  hover: async () => undefined,
-  completions: async () => ({ items: [] }),
-  completionDetail: async () => undefined,
-  problems: async () => undefined,
-  keys: [],
-  dom: {},
-  changed: () => {},
-};
-
 function CodeDialog({ code }: { code: BackendCode }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
@@ -577,7 +565,7 @@ function CodeDialog({ code }: { code: BackendCode }) {
     view.current = v;
     const doc = EditorState.create({ doc: text }).doc;
     const line = Math.min(code.line ?? 1, doc.lines);
-    v.setState(EditorState.create({ doc, selection: EditorSelection.cursor(offsetOf(doc, line, 0)), extensions: codeExtensions(code.file, true, READ_ONLY) }));
+    v.setState(EditorState.create({ doc, selection: EditorSelection.cursor(offsetOf(doc, line, 0)), extensions: codeExtensions(code.file, true, NO_HOOKS) }));
     v.dispatch({ effects: EditorView.scrollIntoView(doc.line(line).from, { y: "start", yMargin: 120 }) });
     v.focus();
     // (once the code is there and has the focus: the question comes over it)

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.159
+- New: Claude Code, Codex or Gemini CLI itself, in the assistant's panel (#285)
+  Terminal, beside Dock, runs the program you installed, going on with the same chat; Chat in its place brings you back.
+  Claude's and Gemini's edits open over the editor as a diff to change, accept or reject, when they ask before editing.
+  They also know the file or lines you include, and Claude Code the errors the app sees in a file.
+
 ## 0.8.158
 - Fixed: Plugins you turned on, Jira too, and your other settings stay after a restart or an update (#283)
   The app read them before they were loaded, so each start began with the defaults.

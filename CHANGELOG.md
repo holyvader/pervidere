@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.160
+## 0.8.161
 - Better: Calmer text, Files and Projects (#286)
   Four text sizes instead of some thirty, and no titles in capitals only.
   Files shows what you haven't committed yet in green and orange, without counts; Show what's inside files, in Settings › Project, leaves each file one row.
   Projects: ticket and pull request on every worktree's second line, its running script and who asks on the first; the rest is in a card with links and Copy.
+
+## 0.8.160
+- Fixed: Show diff shows the changes of every file (#284)
+  In the Call tree and Render tree it shows the diff in the tree: calls and elements that are new, changed or gone.
+  The diff no longer stays empty while an assistant's changes are on screen, and opens at a change far down a long file too.
+  A click on a deleted file in Changes shows what was in it. The row over a file names only its path, so Show diff keeps its place.
 
 ## 0.8.159
 - New: Claude Code, Codex or Gemini CLI itself, in the assistant's panel (#285)

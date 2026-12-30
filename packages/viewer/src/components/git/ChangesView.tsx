@@ -12,7 +12,7 @@ import { type Against, openDiff, refreshGitStatus, setAgainst, useGitStatus } fr
 import { useExplorer, showCode } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
-import { openAllChanges } from "../../lib/compareDialog.ts";
+import { openAllChanges, openChangesOf } from "../../lib/compareDialog.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
 import { CompareSideView } from "./GitControls.tsx";
@@ -288,8 +288,8 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
           aria-expanded={expandable ? open : undefined}
           className="pv-tree__row pv-scm__row"
           data-gone={gone || undefined}
-          title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · Revert brings it back" : " · open the diff"}`}
-          onClick={() => !gone && openDiff(f.path, first ?? 1)}
+          title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · open what was in it; Revert brings it back" : " · open the diff"}`}
+          onClick={() => (gone ? openChangesOf(f.path) : openDiff(f.path))}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight" && !open && expandable) setOpen(true);
             else if (e.key === "ArrowLeft" && open) setOpen(false);
@@ -405,9 +405,9 @@ function fileRowMenu(
   const showIn = node ? showInSubmenu(node.id) : undefined;
   return groups(
     gone
-      ? []
+      ? [{ type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: later(() => openChangesOf(f.path)) }]
       : [
-          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, o.first ?? 1) },
+          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path) },
           { type: "item", value: "file", label: "Open file", icon: <IconOpen size={I} />, onSelect: openFile },
           ...(o.expandable ? [{ type: "item" as const, value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) }] : []),
         ],

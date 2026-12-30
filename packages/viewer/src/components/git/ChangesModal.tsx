@@ -460,7 +460,12 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   );
   const [lastView, setLastView] = usePersistentState<ViewKind>("pervidere.allChangesView", "diagram");
   // a comparison opened at a file (the Git panel's commit file rows, F7) starts there
-  const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 }));
+  // (so does a deleted file picked in Changes, in Code: what was in it)
+  const [history, setHistory] = useState<ChangesHistory>(() => {
+    const { source, startAt } = useCompareDialog.getState();
+    const file = source === "worktree" ? startAt : undefined;
+    return { stack: [file ? { scope: { kind: "file", path: file }, view: "code" } : { scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 };
+  });
   const { scope, view } = history.stack[history.i]!;
   useEffect(() => setLastView(view), [view, setLastView]);
   const go = useCallback((p: Partial<ChangesPlace>) => setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, ...p })), []);

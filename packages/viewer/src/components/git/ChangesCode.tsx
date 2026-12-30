@@ -230,6 +230,28 @@ function markedRows(lines: DiffLine[], element?: GraphNode, goneLine?: number): 
   return out;
 }
 
+/**
+ * Scrolls to a pick and keeps it there while the files above it are still being read (the window opened
+ * at a file: they grow and push it away), for 2 s at most or until the user moves.
+ */
+function keepInPlace(target: Element, block: "start" | "center"): () => void {
+  const go = () => target.scrollIntoView({ block });
+  go();
+  const box = target.closest(".pv-allch__code");
+  if (!box) return () => undefined;
+  const sizes = new ResizeObserver(go);
+  for (const el of box.children) sizes.observe(el);
+  const moves = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+  const stop = () => {
+    clearTimeout(timer);
+    sizes.disconnect();
+    for (const m of moves) window.removeEventListener(m, stop, true);
+  };
+  const timer = setTimeout(stop, 2000);
+  for (const m of moves) window.addEventListener(m, stop, { capture: true, passive: true });
+  return stop;
+}
+
 function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; onPick: () => void }) {
   const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
   const [showAll, setShowAll] = useState(false);
@@ -280,7 +302,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
   useEffect(() => {
     if (!focused || !loaded) return;
     const target = section.current?.querySelector("[data-mark]") ?? section.current;
-    target?.scrollIntoView({ block: target === section.current ? "start" : "center" });
+    return target ? keepInPlace(target, target === section.current ? "start" : "center") : undefined;
   }, [focused, loaded, element, goneLine]);
   return (
     <section className="pv-allch__file" aria-label={f.path} data-path={f.path} data-focus={focused || undefined} ref={section}>

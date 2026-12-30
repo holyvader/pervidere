@@ -48,10 +48,12 @@ interface CompareDialogState {
   coverage?: { base: string; head: string };
   /** Where the focus goes back when it closes (what opened it: a Git log row's grid, a button; test report m3). */
   returnFocus?: HTMLElement | null;
+  /** The working tree's file it opens at, in Code (a deleted file picked in Changes); without it, every change. */
+  startAt?: string;
 }
 
 /** `returnFocus` for a dialog opening now; kept when it's already open (a new comparison in it). */
-const opening = (): { returnFocus?: HTMLElement | null } => (useCompareDialog.getState().open ? {} : { returnFocus: focusOrigin() });
+const opening = (): { returnFocus?: HTMLElement | null; startAt?: string } => ({ startAt: undefined, ...(useCompareDialog.getState().open ? {} : { returnFocus: focusOrigin() }) });
 
 export const useCompareDialog = create<CompareDialogState>(() => ({ open: false, source: "worktree" }));
 // e2e scripts wait for a comparison to be read
@@ -60,6 +62,11 @@ if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as
 /** Opens the dialog on the working tree's changes (the Changes view's "Show all changes"). */
 export function openAllChanges() {
   useCompareDialog.setState({ open: true, source: "worktree", ...opening() });
+}
+
+/** Opens the dialog at one file's code diff: a deleted file, which has no tab to show it in. */
+export function openChangesOf(path: string) {
+  useCompareDialog.setState({ open: true, source: "worktree", ...opening(), startAt: path });
 }
 
 /** Opens the dialog on the comparison kept from before (if any). */

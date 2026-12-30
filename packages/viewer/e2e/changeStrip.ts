@@ -102,8 +102,9 @@ try {
   await page.locator(".cm-content").click({ position: { x: 200, y: 6 } });
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("// first\n");
-  await page.waitForFunction((n) => document.querySelectorAll(".pv-changes-strip__mark").length > n, before, { timeout: 4000 }).catch(() => undefined);
-  check((await labels())[0]?.startsWith("Added · line 1") === true, "IDE-101 typing marks at once", await labels());
+  // (it is "Changed" until the line's break is typed)
+  await page.waitForFunction(() => document.querySelector(".pv-changes-strip__mark")?.getAttribute("aria-label")?.startsWith("Added · line 1,"), null, { timeout: 4000 }).catch(() => undefined);
+  check((await labels())[0]?.startsWith("Added · line 1,") === true && (await labels()).length > before, "IDE-101 typing marks at once", await labels());
   await page.keyboard.press("Control+z");
   await open("code", "src/checkout/totals.ts");
   await page.locator(".pv-changes-strip__mark[data-change=removed]").waitFor({ timeout: 5000 }).catch(() => undefined);

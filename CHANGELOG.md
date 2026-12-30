@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.142
+- New: JSON files show where you are in them, as YAML files do
+  The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.
+  Scrolling keeps the lines of the keys you are inside on top, up to five.
+
 ## 0.8.137
 - New: Select several files in the Files tree, and copy them from one worktree to another
   ⌘-click (Ctrl-click on Windows and Linux) or ⇧-click picks files and folders, ⇧↑ / ⇧↓ does it from the keyboard, with the diagram open or not.

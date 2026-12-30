@@ -9,7 +9,7 @@ import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
 import { Compartment, type EditorState, type StateEffect, Transaction } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import { type CodeHover, fetchCompletionDetail, fetchCompletions, fetchHover, fetchProblems, fetchSignature, searchInFiles } from "./api.ts";
-import { hasCodeLanguage, isStyleFile, isYamlFile } from "./codeFiles.ts";
+import { hasCodeLanguage, hasKeyLevels, isStyleFile, isYamlFile } from "./codeFiles.ts";
 import { type CssVariable, cssVariablesIn } from "./cssValues.ts";
 import {
   autoSaver,
@@ -31,7 +31,7 @@ import {
   peekDeclaration,
   saveBuffer,
   setCaret,
-  setYamlLevels,
+  setKeyLevels,
   setProblems,
   setTabDiff,
   showCallHierarchy,
@@ -44,7 +44,7 @@ import { language } from "./codeHighlight.ts";
 import { onLanguagesChange } from "./pluginLanguages.ts";
 import { DEFAULT_FORMATTER, canFormatOnSave, formatterKnown, formatWithProject } from "./formatter.ts";
 import { useExplorer } from "../store.ts";
-import { yamlLevels } from "./yamlLevels.ts";
+import { keyLevels } from "./keyLevels.ts";
 import { formatWarnings } from "./warnings.ts";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -535,7 +535,7 @@ export function reportCaret(f: FileState) {
   const { line, col } = lineCol(f.state.doc, head);
   const at = nameAt(f.state, head);
   setCaret(at ? { file: f.file, line, col, symbolCol: lineCol(f.state.doc, at.from).col, endCol: lineCol(f.state.doc, at.to).col, name: at.name } : { file: f.file, line, col }, lines);
-  if (isYamlFile(f.file)) setYamlLevels(f.file, yamlLevels(f.state, head));
+  if (hasKeyLevels(f.file)) setKeyLevels(f.file, keyLevels(f.state, head));
 }
 
 /** The state of a file on screen: the focused editor's, else another's. */

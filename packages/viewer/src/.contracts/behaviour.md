@@ -105,7 +105,7 @@ IDE-53 a file open in Code shows the contract lines about it and whether they ho
   tags: contracts
 IDE-54 the Markdown preview leaves out comments, and shows any other raw HTML as text: it never runs
   tags: security
-IDE-55 in a YAML file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
+IDE-55 in a YAML or JSON file the breadcrumb names every key and list item around the caret, and scrolling keeps the lines of those around the top in sight
   tags: editor
 IDE-56 agents, skills and flows are shown by a name in any words; the ID, their file's name, is made from it for a new one until you write your own, and stays once saved
   tags: assistants, flows

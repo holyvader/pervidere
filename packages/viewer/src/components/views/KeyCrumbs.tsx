@@ -2,16 +2,16 @@ import { ContextMenu, type MenuEntry } from "@pervidere/design-system";
 import { Fragment, type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { shownState } from "../../lib/codeEditorSession.ts";
-import { yamlPath, yamlSiblings } from "../../lib/yamlLevels.ts";
-import { yamlLevelEntries, yamlPickEntries } from "../menus/yamlMenu.tsx";
+import { keyPathOf, keySiblings } from "../../lib/keyLevels.ts";
+import { keyLevelEntries, keyPickEntries } from "../menus/keyMenu.tsx";
 
 /**
- * The keys and list items around the caret of a YAML file, after its name in the breadcrumb. A click
+ * The keys and list items around the caret of a YAML or JSON file, after its name in the breadcrumb. A click
  * lists what stands beside one, a right-click copies its path. The deepest one stays in sight: a path
  * with no room is cut at its start.
  */
-export function YamlCrumbs({ file }: { file: string }) {
-  const levels = useCodeEditor((s) => s.yaml[file]);
+export function KeyCrumbs({ file }: { file: string }) {
+  const levels = useCodeEditor((s) => s.levels[file]);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title: string }>();
   const last = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -36,7 +36,7 @@ export function YamlCrumbs({ file }: { file: string }) {
     if (!state) return;
     const r = e.currentTarget.getBoundingClientRect();
     const level = levels[depth]!;
-    setMenu({ at: { x: r.left, y: r.bottom + 2 }, entries: yamlPickEntries(file, state, yamlSiblings(state, state.selection.main.head, depth), level.from), title: yamlPath(levels.slice(0, depth)) || file.split("/").pop()! });
+    setMenu({ at: { x: r.left, y: r.bottom + 2 }, entries: keyPickEntries(file, state, keySiblings(state, state.selection.main.head, depth), level.from), title: keyPathOf(levels.slice(0, depth)) || file.split("/").pop()! });
   };
   return (
     <>
@@ -47,7 +47,7 @@ export function YamlCrumbs({ file }: { file: string }) {
             ref={i === levels.length - 1 ? last : undefined}
             type="button"
             className="pv-crumbs__seg"
-            data-yaml=""
+            data-key-level=""
             data-menu=""
             data-last={i === levels.length - 1 || undefined}
             title={l.item ? "The items of its list" : "The keys beside it"}
@@ -55,7 +55,7 @@ export function YamlCrumbs({ file }: { file: string }) {
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              setMenu({ at: { x: e.clientX, y: e.clientY }, entries: yamlLevelEntries(file, levels.slice(0, i + 1)), title: yamlPath(levels.slice(0, i + 1)) });
+              setMenu({ at: { x: e.clientX, y: e.clientY }, entries: keyLevelEntries(file, levels.slice(0, i + 1)), title: keyPathOf(levels.slice(0, i + 1)) });
             }}
           >
             {l.label}

@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.146
+## 0.8.148
 
 - New: each side panel has a top and a bottom place, so you can keep, say, Projects on top and your own panel under it (#269)
   - Right-click a view's tab or icon, Move to: Left top, Left bottom, Right top, Right bottom or the bottom panel; or drag it there. With nothing in a bottom place the panel is one view at full height.

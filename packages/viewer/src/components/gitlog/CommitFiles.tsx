@@ -6,7 +6,7 @@ import { fileNodeOf } from "../../lib/changedElements.ts";
 import { allDirs, type FileRow, fileRows, filesTitle, historyFile, LETTER, nextFileRow, OUTSIDE_KEY } from "../../lib/gitCommitFiles.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
 import { usePersistentState } from "../../lib/settings.ts";
-import { rowHeight, scrollToRow, useWindow } from "../../lib/useWindow.ts";
+import { scrollToRow, useRowHeight, useWindow } from "../../lib/useWindow.ts";
 import { isAway } from "../../lib/workspace.ts";
 import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -44,7 +44,7 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   const pickedRow = picked ? rows.findIndex((r) => r.kind === "file" && r.file.path === picked) : -1;
   const [cursor, setCursor] = useState(() => Math.max(0, pickedRow));
   const list = useRef<HTMLDivElement>(null);
-  const rowH = rowHeight(22);
+  const rowH = useRowHeight();
   const win = useWindow(list, rows.length, rowH, 10);
   const snapshot = useExplorer((s) => s.snapshot);
   const elementOf = (path: string) => (snapshot && dir && snapshot.rootDir === dir && !isAway(snapshot) ? fileNodeOf(snapshot, path)?.id : undefined);

@@ -3,14 +3,6 @@
  * variables. A line a repository (its folder under it when another has the same name), two a row; origin colours are the theme's Projects seeds (project.*), the rest
  * the shell's own tokens.
  */
-.pv-proj__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.pv-proj__chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--chakra-colors-border); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; }
-.pv-proj__chip:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
-.pv-proj__chip[aria-checked="true"] { border-color: transparent; background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); font-weight: 600; }
-.pv-proj__chip:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.pv-proj__count { color: var(--chakra-colors-fg-subtle); font-weight: 500; }
-.pv-proj__chip[data-on]:not([aria-checked="true"]) { border-color: var(--chakra-colors-project-running-solid); color: var(--chakra-colors-project-running-fg); }
-.pv-proj__chip[data-on] .pv-proj__count { color: inherit; }
 .pv-proj__main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pv-proj__list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0 10px; }
 .pv-proj__note { padding: 8px 14px; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
@@ -18,10 +10,10 @@
 .pv-proj__section { padding: 12px 10px 4px 14px; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chakra-colors-fg-subtle); }
 
 .pv-proj__repo, .pv-proj__row { display: flex; align-items: flex-start; gap: 8px; margin: 0 6px; border-radius: 5px; cursor: pointer; outline: none; }
-.pv-proj__repo { padding: 7px 8px 5px 6px; margin-top: 4px; color: var(--chakra-colors-fg-subtle); }
-.pv-proj__repo > svg { margin-top: 3px; flex-shrink: 0; }
+.pv-proj__repo { min-height: var(--pv-row-h); align-items: center; padding: 0 8px 0 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-proj__repo > svg { flex-shrink: 0; }
 .pv-proj__repo .pv-proj__name { font-weight: 700; color: var(--chakra-colors-fg); }
-.pv-proj__row { padding: 5px 8px 5px 22px; }
+.pv-proj__row { box-sizing: border-box; min-height: var(--pv-row2-h); align-items: center; padding: 2px 8px 2px 22px; }
 .pv-proj__row[data-nested] { padding-left: 38px; }
 .pv-proj__repo:hover, .pv-proj__row:hover { background: var(--chakra-colors-bg-subtle); }
 .pv-proj__repo:focus-visible, .pv-proj__row:focus-visible { box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
@@ -31,7 +23,7 @@
 .pv-proj__row[data-state="missing"] { opacity: 0.8; }
 .pv-proj__row[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
-.pv-proj__icon { display: inline-flex; margin-top: 2px; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
+.pv-proj__icon { display: inline-flex; flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
 .pv-proj__icon[data-origin="jira"] { color: var(--chakra-colors-project-jira-solid); }
 .pv-proj__icon[data-origin="linear"], .pv-proj__icon[data-origin="ticket"] { color: var(--chakra-colors-project-linear-solid); }
 .pv-proj__icon[data-origin="claude"] { color: var(--chakra-colors-project-claude-solid); }
@@ -102,7 +94,8 @@
 .pv-noproj__section .pv-proj__note { padding-left: 0; }
 .pv-noproj__rows { border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; }
 /* a branch's pull / merge request (RequestNumber.tsx): a row's right edge, under its activity word; a chip in the top bar */
-.pv-proj__end { align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+/* as high as the row's two lines, so the number stands on the second */
+.pv-proj__end { min-height: calc(36px * var(--pv-text-scale, 1)); display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
 .pv-proj__end .pv-req { margin-top: auto; }
 .pv-req { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; font-size: calc(11.5px * var(--pv-text-scale, 1)); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--chakra-colors-accent-fg); text-decoration: none; cursor: pointer; }
 .pv-req[data-state="draft"], .pv-req[data-state="merged"] { color: var(--chakra-colors-fg-muted); }

@@ -1,3 +1,4 @@
+import { onDensity } from "@pervidere/design-system";
 import { historyField, redo } from "@codemirror/commands";
 import { readDraft, serialize } from "./editorDrafts.ts";
 import { type FileBase, type FileState, session } from "./editorSession.ts";
@@ -119,6 +120,11 @@ useEditorPrefs.subscribe((p, prev) => {
   if (p.wrap !== prev.wrap || p.tabSize !== prev.tabSize)
     everyState((f) => [wrapConf.reconfigure(wrapExtensions(p.wrap)), indentConf.reconfigure(indentExtensions(withTabSize((formatterKnown(f.root, f.file) ?? DEFAULT_FORMATTER).indent, p.tabSize)))]);
   if (p.fontSize !== prev.fontSize || p.fontFamily !== prev.fontFamily) for (const view of session.views.keys()) view.requestMeasure();
+});
+
+// (and the density gives its lines another height)
+onDensity(() => {
+  for (const view of session.views.keys()) view.requestMeasure();
 });
 
 /** A change mirrored from the other group's editor of the same file (not an edit of its own). */

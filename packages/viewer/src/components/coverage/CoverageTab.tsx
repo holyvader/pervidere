@@ -1,4 +1,4 @@
-import { EmptyState, ProgressBar, SearchInput, Tooltip } from "@pervidere/design-system";
+import { EmptyState, ProgressBar, FilterChoices, FilterField, FilterRow, Tooltip } from "@pervidere/design-system";
 import { IconCode, IconCoverage, IconPlay } from "@pervidere/design-system/icons";
 import { addTotals, type CoverageCounts, type CoverageSummaryRow, missingOf, missingWords, pct, pctText } from "@pervidere/schema/coverage";
 import { isTestFile } from "@pervidere/schema/tests";
@@ -144,15 +144,30 @@ export function CoverageTab() {
         <button type="button" className="pv-covbar__btn" data-outline="" data-act="cov-tab-compare" aria-haspopup="menu" title="Compare this run with another: gained ▲ and lost ▼" onClick={(e) => openMenuBelow(e.currentTarget, compareWithEntries(), "Compare with")}>
           Compare ▾
         </button>
-        <SearchInput size="xs" placeholder="Filter by path" value={filter} onValueChange={setFilter} aria-label="Filter files by path" />
-        {toggleChangedOnly && (
-          <label className="pv-covtab__changed" data-act="cov-changed-only" data-menu="" onContextMenu={(e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly }))}>
-            <input type="checkbox" checked={changedOnly} onChange={toggleChangedOnly} /> Changed files only
-          </label>
-        )}
         <span className="pv-tests__spacer" />
         {runButton}
       </div>
+      <FilterRow>
+        <FilterField
+          value={filter}
+          onValueChange={setFilter}
+          placeholder="Find a file"
+          label="Filter files by path"
+          active={changedOnly ? [{ label: "Changed files only" }] : []}
+          onClearFilters={toggleChangedOnly}
+          menu={
+            toggleChangedOnly &&
+            (() => (
+              <FilterChoices
+                label="Show"
+                several
+                choices={[{ value: "changed", label: "Changed files only", on: changedOnly, attrs: { "data-act": "cov-changed-only" }, onContextMenu: (e) => openMenu(e, () => coverageHeaderMenu(sort, setSort, { on: changedOnly, toggle: toggleChangedOnly })) }]}
+                onPick={toggleChangedOnly}
+              />
+            ))
+          }
+        />
+      </FilterRow>
       <div className="pv-covtab__meters" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => metersMenu(list[0]!))}>
         <Meter label="Statements" c={total.statements} />
         <Meter label="Branches" c={total.branches} />

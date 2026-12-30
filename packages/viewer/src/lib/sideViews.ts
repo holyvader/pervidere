@@ -37,7 +37,7 @@ export function showSideView(v: TreeView, query?: string) {
   if (v === "search" && !movedAway(v) && searchPlace() === "bottom") {
     showPanel("search");
     if (query || !useCodeEditor.getState().results) openSearch(query);
-    focusField(".pv-bpanel .pv-codev__search-input");
+    focusField(".pv-bpanel .pv-codev__search > input");
     return;
   }
   if (movedAway(v)) revealView(v);

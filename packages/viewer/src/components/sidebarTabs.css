@@ -1,9 +1,9 @@
 /* SidebarTabs: Details · Claude, in the secondary sidebar's bar (PanelBar's label style). */
 /* R3: no negative left margin. PanelBar's label box truncates (overflow: hidden), so pulling the tabs 14px
    left past it clipped the first 2px of "Details"; the first tab starts at the label's own edge instead. */
-.pv-sidetabs { display: inline-flex; align-items: stretch; height: calc(34px * var(--pv-text-scale, 1)); margin: -1px 0; vertical-align: middle; }
+.pv-sidetabs { display: inline-flex; align-items: stretch; height: var(--pv-bar-h); margin: -1px 0; vertical-align: middle; }
 /* the tabs start at the panel's edge, the first one's name where a plain title would be */
-:has(> p > .pv-sidetabs) { padding-left: 0; }
+:has(> p > .pv-sidetabs, > p > .pv-viewnote) { padding-left: 0; }
 .pv-sidetabs > .pv-sidetabs__tab:first-child { padding-left: 14px; clip-path: inset(0 0 0 1px); }
 .pv-sidetabs__tab {
   all: unset;
@@ -33,6 +33,9 @@
 }
 .pv-sidetabs__split:hover, .pv-sidetabs__split[aria-pressed="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__split:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -2px; }
-.pv-sidetabs__title { cursor: default; color: var(--chakra-colors-fg-subtle); }
+.pv-sidetabs__title { border-right: 0; cursor: default; color: var(--chakra-colors-fg-subtle); }
 .pv-sidetabs__title[aria-current="true"] { color: var(--chakra-colors-fg); }
 .pv-sidetabs__title:empty { display: none; }
+/* a count beside a view's title (ViewBar) */
+.pv-viewnote { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pv-viewnote > :not(.pv-sidetabs) { text-transform: none; letter-spacing: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,32 @@
+/* The one filter row (FilterRow.tsx): as high as a bar, never a second line. */
+.pv-filterrow { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: var(--pv-bar-h); min-width: 0; padding: 0 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); }
+.pv-filterrow[hidden] { display: none; }
+.pv-filterfield { box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: var(--pv-field-h); padding: 0 3px 0 8px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l2); color: var(--chakra-colors-fg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); cursor: text; }
+.pv-filterfield:focus-within:not(:has(button:focus-visible)) { border-color: var(--chakra-colors-selection-solid); box-shadow: 0 0 0 2px var(--chakra-colors-selection-ring); }
+.pv-filterfield > svg { flex: none; }
+.pv-filterfield > input { flex: 1; min-width: 40px; width: 0; height: 100%; margin-left: 3px; padding: 0; border: 0; outline: none; background: transparent; color: var(--chakra-colors-fg); font: inherit; text-overflow: ellipsis; }
+.pv-filterfield > input::placeholder { color: var(--chakra-colors-fg-subtle); opacity: 1; }
+.pv-filterfield__clear, .pv-filterbtn > button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none; height: calc(var(--pv-field-h) - 8px); border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; transition: background-color var(--pv-dur-hover) ease, color var(--pv-dur-hover) ease; }
+.pv-filterfield__clear { width: 20px; color: var(--chakra-colors-fg-subtle); }
+.pv-filterfield__clear:hover, .pv-filterbtn > button:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-filterfield__clear:focus-visible, .pv-filterbtn > button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-filterbtn { flex: none; display: inline-flex; align-items: center; min-width: 0; border-radius: 4px; }
+.pv-filterbtn__open { padding: 0 7px; max-width: 128px; }
+.pv-filterbtn__open > span { overflow: hidden; text-overflow: ellipsis; }
+.pv-filterbtn > button[aria-expanded="true"] { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+/* something is filtered out: the button is lit and says what */
+.pv-filterbtn[data-on] { background: var(--chakra-colors-selection-row-bg); }
+.pv-filterbtn[data-on] > .pv-filterbtn__open { padding-right: 5px; color: var(--chakra-colors-fg); }
+.pv-filterbtn__clear { width: 20px; }
+
+/* what its menu offers */
+.pv-filtermenu { display: flex; flex-direction: column; max-height: min(480px, 70vh); overflow-y: auto; padding: 5px; font-size: calc(12.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
+.pv-filtermenu__title { padding: 6px 9px 4px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
+.pv-filterchoice { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--pv-row-h); padding: 0 9px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.pv-filterchoice:hover { background: var(--chakra-colors-bg-muted); }
+.pv-filterchoice:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-filterchoice:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--chakra-colors-selection-row-bg); }
+.pv-filterchoice > svg { flex: none; }
+.pv-filterchoice__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-filterchoice__n { color: var(--chakra-colors-fg-subtle); }
+.pv-filterchoice__tick { flex: none; width: 13px; display: inline-flex; }

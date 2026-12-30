@@ -17,6 +17,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Drag them onto the diagram, or right-click to add, cut, copy, duplicate or delete them all, or to ask an assistant about them.
   Copied or cut files paste into another project or worktree after you switch to it.
 
+## 0.8.136
+- New: One filter row in every panel, bars of one height, and Comfortable or Compact (#266)
+  A panel's filters are in the Filter button inside its search field. It names the filter that is on, or counts them, and × puts them off.
+  Choose Comfortable (the default) or Compact in Settings › Appearance › Density. It changes the height of bars, rows and code lines; the text keeps its size.
+  Flows / Agents / Skills, Folders / Tags and the pull request lists are flat tabs in the bar, and Tests counts passed in green and failed in red.
+
 ## 0.8.135
 - New: The message box suggests what to write next
   After an answer the empty box shows a likely next message in gray. Press Tab (or click Tab) to put it there, then change it or send it; Esc dismisses it.

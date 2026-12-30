@@ -1,0 +1,20 @@
+/*
+ * The heights every bar, row, field and code line takes (density.ts). In px at the Medium text size,
+ * and they follow the Text size setting. A bar over a panel or an editor is `--pv-bar-h` high, whatever
+ * it holds; a one-line row in a list `--pv-row-h`, one with two lines `--pv-row2-h`.
+ */
+:root {
+  --pv-density-k: calc(var(--pv-text-scale, 1.1) / 1.1);
+  --pv-bar-h: calc(42px * var(--pv-density-k));
+  --pv-row-h: calc(30px * var(--pv-density-k));
+  --pv-row2-h: calc(52px * var(--pv-density-k));
+  --pv-field-h: calc(30px * var(--pv-density-k));
+  --pv-code-lh: 1.745;
+}
+:root[data-density="compact"] {
+  --pv-bar-h: calc(36px * var(--pv-density-k));
+  --pv-row-h: calc(26px * var(--pv-density-k));
+  --pv-row2-h: calc(44px * var(--pv-density-k));
+  --pv-field-h: calc(26px * var(--pv-density-k));
+  --pv-code-lh: 1.6;
+}

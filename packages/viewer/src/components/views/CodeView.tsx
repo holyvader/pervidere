@@ -3,7 +3,7 @@ import { fileViewMenuEntries } from "../../lib/fileViewMenus.ts";
 import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 import { FileContracts } from "../contracts/FileContracts.tsx";
 import { TestBar } from "../tests/TestBar.tsx";
-import { ActionIconButton, BrandMark, ContextMenu, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
+import { ActionIconButton, BrandMark, ContextMenu, FilterField, FilterRow, type MenuEntry, SegmentedControl, Spinner } from "@pervidere/design-system";
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconRevealFile, IconSplit } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
@@ -61,6 +61,7 @@ import { effectiveView, isFileView } from "../../lib/viewModel.ts";
 import { fileCan, noViewWhy } from "../../lib/fileViews.ts";
 import { fileNoticeMenuEntries } from "../../lib/fileViewMenus.ts";
 import { FileViewSwitch, PanelToggles } from "./FileViewSwitch.tsx";
+import { resultsCount } from "./resultsCount.ts";
 import { FileIcon, HitCode, ProblemText } from "./HitCode.tsx";
 import { OpenTabsMenu } from "./OpenTabsMenu.tsx";
 import { showProblems, useProblems } from "../../lib/problems.ts";
@@ -722,33 +723,39 @@ function SearchBar({ results }: { results: CodeResults }) {
       {text}
     </button>
   );
+  const setPaths = (v: string, delay?: number) => (setInclude(v), run(query, { ...opts, include: v || undefined }, delay));
   return (
-    <div className="pv-codev__search">
-      <input
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by ⇧⌘F: typing goes there
-        autoFocus
-        className="pv-codev__search-input"
-        placeholder="Find in files"
-        aria-label="Find in files"
+    <FilterRow>
+      <FilterField
+        className="pv-codev__search"
         value={query}
-        onChange={(e) => (setQuery(e.target.value), run(e.target.value, opts))}
+        onValueChange={(q) => (setQuery(q), run(q, opts))}
+        placeholder="Find in files"
+        label="Find in files"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by ⇧⌘F: typing goes there
+        input={{ autoFocus: true }}
+        noClear
+        extra={
+          <>
+            {toggle("caseSensitive", "Match case", "Aa")}
+            {toggle("word", "Match whole word", "ab")}
+            {toggle("regex", "Use regular expression", ".*")}
+          </>
+        }
+        active={include ? [{ label: `in ${include}` }] : []}
+        onClearFilters={() => setPaths("", 0)}
+        menu={(close) => (
+          <label className="pv-codev__search-paths">
+            Only in paths containing
+            <input className="pv-codev__search-include" placeholder="src/components, .tsx" aria-label="Only paths containing" value={include} onChange={(e) => setPaths(e.target.value)} onKeyDown={(e) => e.key === "Enter" && close()} />
+          </label>
+        )}
         onKeyDown={(e) => {
           if (e.key === "Enter") run(query, opts, 0);
           if (e.key === "Escape") closeResults();
         }}
       />
-      {toggle("caseSensitive", "Match case", "Aa")}
-      {toggle("word", "Match whole word", "ab")}
-      {toggle("regex", "Use regular expression", ".*")}
-      <input
-        className="pv-codev__search-input pv-codev__search-include"
-        placeholder="in paths containing…"
-        aria-label="Only paths containing"
-        value={include}
-        onChange={(e) => (setInclude(e.target.value), run(query, { ...opts, include: e.target.value || undefined }))}
-        onKeyDown={(e) => e.key === "Escape" && closeResults()}
-      />
-    </div>
+    </FilterRow>
   );
 }
 
@@ -756,7 +763,7 @@ function SearchBar({ results }: { results: CodeResults }) {
  * Usages (or several declarations, problems, find in files) by file, in the bottom panel
  * (components/panel/BottomPanel.tsx): a row opens it in the Code view, from any view.
  */
-export function ResultsPanel({ results, tools, narrow }: { results: CodeResults; tools?: ReactNode; /** In a side panel: a hit starts closer to its match. */ narrow?: boolean }) {
+export function ResultsPanel({ results, tools, narrow }: { results: CodeResults; tools?: ReactNode; /** In a side panel, under its bar: a hit starts closer to its match. */ narrow?: boolean }) {
   const busy = useCodeEditor((s) => s.busy);
   const groups = useMemo(() => {
     const m = new Map<string, NonNullable<CodeResults["locations"]>>();
@@ -815,7 +822,8 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
   const what = { usages: "Usages", types: "Type definitions", implementations: "Implementations", declarations: "Declarations", search: "Find in files", problems: "Problems" }[results.kind];
   return (
     <section className="pv-codev__results" aria-label={`${what} of ${results.name}`}>
-      <header className="pv-codev__results-bar">
+      {/* (in the side panel the view's own bar says what this is, and how many: SearchCount) */}
+      {!narrow && <header className="pv-codev__results-bar">
         <b>
           {what}
           {results.kind === "search" || problems ? "" : " of "}
@@ -823,9 +831,7 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
         </b>
         {results.locations && count > 0 && (
           <span className="pv-codev__results-count">
-            {count} in {groups.length} {groups.length === 1 ? "file" : "files"}
-            {results.truncated ? " (more not listed)" : ""}
-            {results.approximate ? " · from the project's relations (approximate)" : ""}
+            {resultsCount(results)}
           </span>
         )}
         {busy && !problems && <Spinner size="xs" />}
@@ -839,7 +845,7 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
           />
         )}
         {tools}
-      </header>
+      </header>}
       {results.kind === "search" && <SearchBar key={results.asked} results={results} />}
       <div className="pv-codev__results-list">
         {results.error && <p className="pv-codev__note">{results.kind === "search" ? results.error : `Couldn't ask TypeScript: ${results.error}`}</p>}

@@ -14,7 +14,7 @@
 }
 .pv-bpanel__resize { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: row-resize; z-index: 2; touch-action: none; }
 .pv-bpanel__resize:hover { background: var(--chakra-colors-selection-solid); opacity: 0.6; transition: opacity var(--pv-dur-hover) var(--pv-ease); }
-.pv-bpanel__bar { display: flex; align-items: center; gap: 4px; height: calc(30px * var(--pv-text-scale, 1)); padding: 0 6px 0 8px; flex-shrink: 0; }
+.pv-bpanel__bar { display: flex; align-items: center; gap: 4px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 6px 0 8px; flex-shrink: 0; }
 .pv-bpanel__tabs { display: flex; align-items: stretch; align-self: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-bpanel__tab {
   all: unset;

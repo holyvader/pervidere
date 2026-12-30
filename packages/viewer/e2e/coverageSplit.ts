@@ -7,6 +7,7 @@
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/coverageSplit.ts [outDir]
  * It fails on any console error. KEEP=1 leaves the server and the folder.
  */
+import { openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -372,7 +373,7 @@ check(patchText === "8 changed lines · 2 never ran · 3 partly · 2 ran", `AC 2
   check(JSON.stringify(rowsShown) === '["Badge.tsx","checkout.ts","fees.ts"]', `the Coverage tab: changed files only (${rowsShown.join(", ")})`);
   const feesCell = await tab.locator('tr[data-row$="fees.ts"] [data-act=cov-notrun]').innerText().catch(() => "");
   check(feesCell.replace(/\s+/g, " ") === "⚠ 3", `the "Changed lines not run" column: fees.ts ${feesCell}`);
-  await tab.locator("[data-act=cov-changed-only]").click({ button: "right" });
+  await (await openFilter(page, tab)).locator("[data-act=cov-changed-only]").click({ button: "right" });
   check(has(await labelsOr(), "Changed files only", "Sort by"), "the Changed files only toggle's menu");
 
   // ── F17 AC 4: the diagram in Changed lines ──────────────────────────────────────────────────────

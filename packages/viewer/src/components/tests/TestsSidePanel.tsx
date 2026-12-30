@@ -1,13 +1,14 @@
-import { ActionIconButton, PanelBar, Popover, SearchInput, TagChip } from "@pervidere/design-system";
-import { IconCollapseAll, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
+import { ActionIconButton, FilterChoices, FilterField, FilterRow, PanelBar, Popover, TagChip } from "@pervidere/design-system";
+import { IconCollapseAll, IconCoverage, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
 import type { TestFile, TestNode, TestPackage } from "@pervidere/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
 import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
-import { watchChipMenu, alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
+import { alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
+import { SummaryText } from "./SummaryText.tsx";
 import { StatusIcon } from "./StatusIcon.tsx";
 import { WatchLine, WatchToggle } from "./WatchToggle.tsx";
 
@@ -110,11 +111,15 @@ export function TestsSidePanel() {
       <PanelBar label="Tests">
         {/* the runner of the package Run all means; the others are in the tree (and their setup) */}
         {chip && (
+          <span className="pv-tests__runner">
           <TagChip color="fg.muted" mono title={`${ready.map(runnerLabel).join(", ")}. Click for the setup.`} onClick={() => useTests.setState({ setupFor: pkgRowKey(chip) })} onContextMenu={(e) => openMenu(e, () => runnerMenu(chip))}>
             {runnerLabel(chip)}
             {ready.length > 1 ? ` +${ready.length - 1}` : ""}
           </TagChip>
+          </span>
         )}
+        <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
+        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
         <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
       </PanelBar>
       </div>
@@ -130,41 +135,36 @@ export function TestsSidePanel() {
         <button type="button" className="pv-tests__btn" data-act="run-failed" disabled={busy || !anyFailed} title={busy ? "A run is in progress" : "Run failed"} onClick={() => void runFailed()}>
           Run failed
         </button>
-        <button type="button" className="pv-tests__btn" data-act="run-coverage" disabled={busy || !ready.some((p) => p.can.coverage)} title={busy ? "A run is in progress" : "Run all with coverage"} onClick={() => void runAll("coverage")}>
-          Run with coverage
-        </button>
         <span className="pv-tests__spacer" />
-        <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
-        <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
-        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
-      </div>
-      {/* watch mode (spec test-watch F3): the toggle, its ▾ and the state line next to it; the row's menu is the chip's */}
-      <div className="pv-tests__watchrow" onContextMenu={(e) => openMenu(e, watchChipMenu, "Watch")}>
+        <ActionIconButton label="Run all with coverage" data-act="run-coverage" icon={<IconCoverage />} size="2xs" color="fg.muted" disabled={busy || !ready.some((p) => p.can.coverage)} onClick={() => void runAll("coverage")} />
+        {/* watch mode (spec test-watch F3): the toggle and its ▾; what it does is said under the tools while it's on */}
         <WatchToggle />
-        <WatchLine />
+        <ActionIconButton label="Stop" icon={<IconStop />} size="2xs" color={busy ? "tests.failed.fg" : "fg.subtle"} disabled={c.run?.status !== "running"} onClick={() => void stopTests()} />
       </div>
-      <div className="pv-tests__filter" onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
-        <SearchInput size="xs" placeholder="Filter tests and files" value={filter.text} onValueChange={(text) => setTestsFilter({ ...filter, text })} aria-label="Filter tests and files" />
-        <div className="pv-tests__chips">
-          {(["failed", "passed", "skipped", "notrun"] as StatusFilter[]).map((st) => (
-            <button
-              key={st}
-              type="button"
-              className="pv-tests__chip"
-              data-st={st}
-              data-some={(st === "skipped" ? counts.skipped + counts.todo : counts[st]) > 0 || undefined}
-              data-menu=""
-              aria-pressed={filter.status === st}
-              onClick={() => setTestsFilter({ ...filter, ...(filter.status === st ? { status: undefined } : { status: st }) })}
-              onContextMenu={(e) => openMenu(e, () => chipMenu(st))}
-            >
-              {st === "notrun" ? "Not run" : st[0]!.toUpperCase() + st.slice(1)} {st === "skipped" ? counts.skipped + counts.todo : counts[st]}
-            </button>
-          ))}
-        </div>
-      </div>
+      <WatchLine />
+      <FilterRow onContextMenu={(e) => !(e.target as HTMLElement).closest("input, button") && openMenu(e, treeAreaMenu)}>
+        <FilterField
+          value={filter.text}
+          onValueChange={(text) => setTestsFilter({ ...filter, text })}
+          placeholder="Find a test or file"
+          label="Filter tests and files"
+          active={filter.status ? [{ label: STATUS_NAME[filter.status], color: STATUS_COLOR[filter.status] }] : []}
+          onClearFilters={() => setTestsFilter({ ...filter, status: undefined })}
+          menu={(close) => (
+            <FilterChoices
+              label="Show"
+              title="Show only"
+              choices={(Object.keys(STATUS_NAME) as StatusFilter[]).map((st) => {
+                const count = st === "skipped" ? counts.skipped + counts.todo : counts[st];
+                return { value: st, label: STATUS_NAME[st], on: filter.status === st, count, color: count ? STATUS_COLOR[st] : undefined, attrs: { "data-st": st }, onContextMenu: (e) => openMenu(e, () => chipMenu(st)) };
+              })}
+              onPick={(st) => (setTestsFilter({ ...filter, status: filter.status === st ? undefined : (st as StatusFilter) }), close())}
+            />
+          )}
+        />
+      </FilterRow>
       <div className="pv-tests__summary" aria-live="polite" data-st={c.run?.status} data-menu="" tabIndex={-1} onContextMenu={menuOn(treeAreaMenu)}>
-        {summary}
+        <SummaryText text={summary} />
       </div>
       <ChangedNote />
       <div
@@ -191,6 +191,9 @@ export function TestsSidePanel() {
     </>
   );
 }
+
+const STATUS_NAME: Record<StatusFilter, string> = { failed: "Failed", passed: "Passed", skipped: "Skipped", notrun: "Not run" };
+const STATUS_COLOR: Partial<Record<StatusFilter, string>> = { failed: "tests.failed.fg", passed: "tests.passed.fg", skipped: "tests.skipped.fg" };
 
 function rollupOf(list: Status[]): Status {
   if (!list.length) return "notrun";

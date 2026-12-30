@@ -1,5 +1,6 @@
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource-variable/jetbrains-mono";
+import "./density.css";
 import "./lineTabs.css";
 import "./shapes.css";
 import "./scrollbars.css";

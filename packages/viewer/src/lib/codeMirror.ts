@@ -210,7 +210,7 @@ const FOOTER = `"↵ insert  ·  ⇥ replace  ·  ${MAC ? "⌃Space" : "Ctrl+Spa
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "var(--pv-codev-text)", backgroundColor: ed("bg", v("bg")), color: ed("fg", "var(--chakra-colors-fg)") },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--chakra-fonts-code)", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--chakra-fonts-code)", lineHeight: "var(--pv-code-lh, 1.6)" },
   ".cm-content": { caretColor: ed("fg", "var(--chakra-colors-fg)"), padding: "10px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: ed("fg", "var(--chakra-colors-fg)"), borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: ed("bg", v("bg")), color: ed("gutter", "var(--chakra-colors-fg-subtle)"), border: "none" },

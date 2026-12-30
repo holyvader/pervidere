@@ -1,6 +1,6 @@
-import { Button, FormField, Input, Popover, SearchInput, SearchSelect, Select, Spinner, TagChip } from "@pervidere/design-system";
+import { Button, FilterField, FilterRow, FormField, Input, Popover, SearchSelect, Select, Spinner, TagChip } from "@pervidere/design-system";
 import { IconClose, IconFilter } from "@pervidere/design-system/icons";
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { projectFiles } from "../../lib/allChanges.ts";
 import { clearFilter, clearFilters, clearGoTo, FAVORITES_KEY, goTo, goToCommit, setFilters, useGitLog } from "../../lib/gitLog.ts";
 import { CALM, dateError, filterChips, type DatePreset, type GitLogFilters, hidesGraph, shortSha } from "../../lib/gitLogModel.ts";
@@ -11,9 +11,9 @@ import { customDatesMenu, filterChipMenu, GRAPH_HIDDEN_TEXT, gotoRowMenu, graphH
 import { branchFilterOptions, checkPath } from "./gitLogView.ts";
 
 /*
- * The log's filter bar (spec F5): Go to (a sha or its first characters, a branch, a tag), then
- * Branch · Author · Date · Path · Text, the active filters as chips (✕ each, Clear all) and the
- * "Graph hidden while filtering" note. Narrow (< 560 px) the filters fold into a "Filters ▾" popover.
+ * The log's filter row (spec F5): Go to (a sha or its first characters, a branch, a tag) with the
+ * Filter button at its end (Branch · Author · Date · Path · Text), the active filters as chips beside
+ * it (✕ each; the button's ✕ clears them all) and the "Graph hidden while filtering" note.
  * Text and author are debounced (300 ms); a newer request replaces an older one (lib/gitLog.ts).
  */
 
@@ -22,37 +22,15 @@ export function LogFilters() {
   const filtered = useGitLog((s) => s.filtered);
   // the fields start from the store's values again when a filter changed elsewhere
   const epoch = useGitLog((s) => s.epoch);
-  const [more, setMore] = useState(false);
   const chips = filterChips(filters);
   const hidden = hidesGraph(filters) || filtered;
   return (
-    <div className="pv-gitlog__filters" role="toolbar" aria-label="Log filters">
-      <GoTo />
-      <div className="pv-gitlog__wide">
-        <Fields key={epoch} />
-      </div>
-      <span className="pv-gitlog__narrow">
-        <Popover
-          open={more}
-          onOpenChange={setMore}
-          label="Filters"
-          placement="bottom-start"
-          width="320px"
-          trigger={
-            <button type="button" className="pv-gitlog__fbtn" data-on={chips.length > 0 || undefined}>
-              <IconFilter size={12} /> Filters ▾
-            </button>
-          }
-        >
-          <div className="pv-gitlog__fpop">
-            <Fields key={epoch} stacked />
-          </div>
-        </Popover>
-      </span>
+    <FilterRow className="pv-gitlog__filters" role="toolbar" aria-label="Log filters">
+      <GoTo active={chips} fields={<Fields key={epoch} />} />
       {chips.length > 0 && (
         <span className="pv-gitlog__chips" aria-label="Active filters">
           {chips.map((c) => (
-            <span key={c.key} tabIndex={0} data-menu="" data-chip={c.key} onContextMenu={(e) => openMenu(e, filterChipMenu(c.key))} style={{ display: "inline-flex", alignItems: "center" }}>
+            <span key={c.key} className="pv-gitlog__chip" tabIndex={0} data-menu="" data-chip={c.key} title={c.label} onContextMenu={(e) => openMenu(e, filterChipMenu(c.key))}>
               <TagChip color="selection.solid" mono={c.key.startsWith("ref:") || c.key === "file"}>
                 {c.label}
                 <button type="button" aria-label={`Clear ${c.label}`} onClick={() => clearFilter(c.key)} style={{ all: "unset", cursor: "pointer", display: "inline-flex" }}>
@@ -61,23 +39,21 @@ export function LogFilters() {
               </TagChip>
             </span>
           ))}
-          <Button size="2xs" variant="ghost" onClick={clearFilters}>
-            Clear all
-          </Button>
         </span>
       )}
       {hidden && (
-        <span className="pv-gitlog__graphnote" tabIndex={0} data-menu="" data-graph-note="" onContextMenu={(e) => openMenu(e, graphHiddenMenu())}>
+        <span className="pv-gitlog__graphnote" tabIndex={0} data-menu="" data-graph-note="" title={GRAPH_HIDDEN_TEXT} onContextMenu={(e) => openMenu(e, graphHiddenMenu())}>
           <IconFilter size={12} /> {GRAPH_HIDDEN_TEXT}
         </span>
       )}
-    </div>
+    </FilterRow>
   );
 }
 
 // ── Go to ───────────────────────────────────────────────────────────────────────────────────────
 
-function GoTo() {
+/** The row's field goes to a commit; the filters are in the Filter button at its end. */
+function GoTo({ active, fields }: { active: { label: string }[]; fields: ReactNode }) {
   const goto = useGitLog((s) => s.goto);
   const [text, setText] = useState("");
   const [hi, setHi] = useState(0);
@@ -107,8 +83,20 @@ function GoTo() {
   };
   return (
     <div className="pv-gitlog__goto" data-goto="">
-      <SearchInput ref={field} size="xs" value={text} placeholder="Hash, branch or tag" aria-label="Go to a commit: hash, branch or tag" onValueChange={(v) => (setText(v), goto.state !== "idle" && goto.state !== "resolving" && clearGoTo())} onKeyDown={onKey} />
-      {goto.state === "resolving" && <span className="pv-gitlog__spin"><Spinner size="xs" /></span>}
+      <FilterField
+        inputRef={field}
+        value={text}
+        placeholder="Hash, branch or tag"
+        label="Go to a commit: hash, branch or tag"
+        onValueChange={(v) => (setText(v), goto.state !== "idle" && goto.state !== "resolving" && clearGoTo())}
+        onKeyDown={onKey}
+        extra={goto.state === "resolving" && <Spinner size="xs" />}
+        active={active}
+        countOnly
+        onClearFilters={clearFilters}
+        menuWidth="320px"
+        menu={() => <div className="pv-gitlog__fpop">{fields}</div>}
+      />
       {goto.state === "none" && (
         <div className="pv-gitlog__goto-msg" role="status">
           No commit, branch or tag matches “{goto.text}”
@@ -174,7 +162,7 @@ useGitLog.subscribe((s, prev) => {
   }
 });
 
-function Fields({ stacked }: { stacked?: boolean }) {
+function Fields() {
   const refs = useGitLog((s) => s.refs);
   const dir = useGitLog((s) => s.dir);
   const filters = useGitLog((s) => s.filters);
@@ -183,12 +171,12 @@ function Fields({ stacked }: { stacked?: boolean }) {
   const [author, setAuthor] = useState(filters.author ?? "");
   const [grep, setGrep] = useState(filters.grep ?? "");
   const [custom, setCustom] = useState(false);
-  const wrap = (label: string, el: React.ReactNode) => (stacked ? <FormField label={label}>{el}</FormField> : el);
+  const wrap = (label: string, el: ReactNode) => <FormField label={label}>{el}</FormField>;
   return (
     <>
       {wrap(
         "Branch",
-        <span style={{ width: stacked ? "100%" : 150, display: "inline-block" }} data-branch-filter="">
+        <span style={{ width: "100%", display: "inline-block" }} data-branch-filter="">
           <SearchSelect
             size="xs"
             label="Branch filter"
@@ -206,10 +194,10 @@ function Fields({ stacked }: { stacked?: boolean }) {
       )}
       {wrap(
         "Author",
-        <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+        <span style={{ display: "flex", width: "100%", gap: 4, alignItems: "center" }}>
           <Input
             size="xs"
-            width={stacked ? "100%" : "130px"}
+            width="100%"
             placeholder="Author"
             aria-label="Author"
             data-author-filter=""
@@ -236,7 +224,7 @@ function Fields({ stacked }: { stacked?: boolean }) {
       )}
       {wrap(
         "Date",
-        <span style={{ display: "inline-flex" }}>
+        <span style={{ display: "inline-flex", width: "100%" }}>
           <Popover
             open={custom}
             onOpenChange={setCustom}
@@ -244,7 +232,7 @@ function Fields({ stacked }: { stacked?: boolean }) {
             placement="bottom-start"
             width="280px"
             trigger={
-              <span style={{ width: stacked ? "100%" : 120, display: "inline-block" }} data-date-filter="">
+              <span style={{ width: "100%", display: "inline-block" }} data-date-filter="">
                 <Select
                   size="xs"
                   label="Date"
@@ -259,12 +247,12 @@ function Fields({ stacked }: { stacked?: boolean }) {
           </Popover>
         </span>,
       )}
-      {wrap("Path", <PathField stacked={stacked} />)}
+      {wrap("Path", <PathField />)}
       {wrap(
         "Text",
         <Input
           size="xs"
-          width={stacked ? "100%" : "140px"}
+          width="100%"
           placeholder="Text in messages"
           aria-label="Text in commit messages"
           data-text-filter=""
@@ -324,7 +312,7 @@ function CustomDates({ onDone }: { onDone: () => void }) {
   );
 }
 
-function PathField({ stacked }: { stacked?: boolean }) {
+function PathField() {
   const file = useGitLog((s) => s.filters.file);
   const dir = useGitLog((s) => s.dir);
   const root = useGitLog((s) => s.refs?.repo?.root);
@@ -350,7 +338,7 @@ function PathField({ stacked }: { stacked?: boolean }) {
     setFilters({ file: r.path, follow: r.path ? !isDir : undefined });
   };
   return (
-    <span style={{ position: "relative", display: "inline-flex", flexDirection: "column", width: stacked ? "100%" : 150 }}>
+    <span style={{ position: "relative", display: "inline-flex", flexDirection: "column", width: "100%" }}>
       <Input
         size="xs"
         placeholder="Path"

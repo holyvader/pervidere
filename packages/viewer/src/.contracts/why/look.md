@@ -10,3 +10,19 @@ tickets: #246
 ## LOOK-R12 the call tree's line numbers take one width for the whole tree, its longest number's, whatever is folded, so the arrows and the lines of the levels stay in one column
 Bart (2026-12-29): the numbers had different widths, so a call at line 1789 was drawn further in than its own calls
 tickets: #246
+
+## LOOK-R13 every bar over a panel or an editor has the same height, the design system's, whatever it holds; a panel with several lists has the switch between them there, flat, where its title would be
+Bart (2026-12-30): filters and bars must be unified; before, bars were 26 to 40 px high, each from its own style. The top bar and the status bar keep their size. The design: https://claude.ai/artifact/Dn2CGDJf3sWxTkuCM6XXaZ
+tickets: #266
+
+## LOOK-R14 a list's search and its filters are one row under its bar, the same in every panel: a field with one Filter button in it, which names the filter that is on or counts them
+Bart (2026-12-30): one filter row everywhere. The chips took a second and a third line in narrow panels, and each panel had its own
+tickets: #266
+
+## LOOK-R15 Density in Settings, Comfortable at first or Compact, changes the height of bars, rows, fields and code lines; the text keeps its size
+Bart (2026-12-30): the app felt too dense; both are supported. The heights follow the Text size setting too, so larger text still fits its row
+tickets: #266
+
+## LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
+Bart (2026-12-30), on the design of the filter row: add colours, green and red for passed and failed
+tickets: #266

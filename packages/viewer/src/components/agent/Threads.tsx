@@ -120,7 +120,7 @@ export function ThreadStrip() {
   const close = (rec: ThreadRecord) => (!rec.flow && (rec.isolated || closingStops(key.root, rec.id)) ? setClosing(rec) : closeNow(rec));
   const menuThread = threads.find((t) => t.rec.id === menu?.id);
   return (
-    <Flex h={textPx(28)} flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
+    <Flex boxSizing="border-box" h="var(--pv-bar-h)" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
       <div ref={strip} className="pv-tabstrip pv-threadtabs" role="tablist" aria-label={`${ai} threads`} data-ai-threads="" style={{ flex: 1 }} onKeyDown={onKey}>
         {order.map((id) => threads.find((t) => t.rec.id === id)!).map(({ rec, state, seen, discarding: going }) => {
           const lost = rec.archived === "lost";

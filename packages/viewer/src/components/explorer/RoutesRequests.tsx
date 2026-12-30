@@ -1,3 +1,4 @@
+import { FilterField, FilterRow } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import { type MouseEvent, useMemo, useState } from "react";
 import { type RequestSort, routeRequestRows, summaryLine } from "../../graph/routeEndpoints.ts";
@@ -25,7 +26,9 @@ export function RoutesRequests({ snapshot }: { snapshot: Snapshot }) {
   const areaMenu = (e: MouseEvent) => openMenu(e, requestsAreaEntries(rows, sortBy, sort.by), "Requests per route");
   return (
     <div className="pv-reqs" onContextMenu={areaMenu}>
-      <input className="pv-reqs__filter" aria-label="Filter routes" placeholder="Filter routes or endpoints…" value={query} onChange={(e) => setQuery(e.target.value)} onContextMenu={(e) => e.stopPropagation()} />
+      <FilterRow>
+        <FilterField value={query} onValueChange={setQuery} placeholder="Find a route or endpoint" label="Filter routes" input={{ onContextMenu: (e) => e.stopPropagation() }} />
+      </FilterRow>
       <table className="pv-reqs__table" aria-label="Requests per route">
         <thead>
           <tr>

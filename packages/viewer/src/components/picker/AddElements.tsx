@@ -88,7 +88,7 @@ export function AddElements() {
           tickOf={(_n, under) => (under.length ? tickState(under, picked, drawn) : null)}
           inactive={(n) => (isDrawn(n) ? "on the diagram" : null)}
           inputRef={input}
-          placeholder="Search by name or path…"
+          placeholder="Find by name or path"
           onRowMenu={(node, p, under) => setMenu({ ...p, node, ids: under })}
         />
         <div className="pv-picker-foot">

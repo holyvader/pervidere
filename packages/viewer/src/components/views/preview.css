@@ -1,7 +1,7 @@
 /* Live preview (PreviewView.tsx): a bar over the app's page in a frame. The marks are drawn inside the page (scanner/src/preview/hook.ts). */
 /* its own window (PreviewWindow.tsx) */
 .pv-preview-window { position: fixed; inset: 0; background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); overflow: hidden; }
-.pv-preview__bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; overflow: hidden; font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-preview__bar { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 2px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; overflow: hidden; font-size: calc(12px * var(--pv-text-scale, 1)); }
 /* L2: the room left on the row (its right-click is the panel's menu), then the panel's close, kept in sight over the tools when the row is narrow */
 .pv-preview__fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
 .pv-preview__end { position: sticky; right: -12px; flex: none; display: flex; align-items: center; margin: -6px -12px -6px 0; padding: 6px 8px 6px 4px; background: var(--chakra-colors-panel-bg); box-shadow: -8px 0 8px -6px var(--chakra-colors-panel-bg); }
@@ -22,7 +22,7 @@
 .pv-preview__tip .pv-tip { pointer-events: none; }
 
 /* the route bar (PreviewCrumbs.tsx): the route on screen, then the breadcrumb down to the element shown */
-.pv-crumbs { display: flex; align-items: center; gap: 8px; height: calc(28px * var(--pv-text-scale, 1)); padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg); }
+.pv-crumbs { display: flex; align-items: center; gap: 8px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg); }
 .pv-crumbs__route { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 4px; flex-shrink: 1; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; cursor: pointer; color: var(--fg); }
 .pv-crumbs__route[data-none] { cursor: default; color: var(--fg-muted); }
 .pv-crumbs__route:not([data-none]):hover, .pv-crumbs__item:hover { background: var(--chakra-colors-bg-muted); }

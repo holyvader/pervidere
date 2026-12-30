@@ -24,13 +24,13 @@
 .pv-cpanel__tablewrap { overflow-x: auto; padding: 0 6px; }
 .pv-cpanel__table { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-cpanel__table th { padding: 3px 6px; text-align: left; font-weight: 600; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; }
-.pv-cpanel__table td { padding: 3px 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg); }
+.pv-cpanel__table td { height: var(--pv-row-h); padding: 0 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg); }
 .pv-cpanel__table th[data-num], .pv-cpanel__table td[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
 .pv-cpanel__table tbody tr { cursor: pointer; outline: none; }
 .pv-cpanel__table tbody tr:hover { background: var(--chakra-colors-bg-muted); }
 .pv-cpanel__table tbody tr:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
 .pv-cpanel__message { padding: 24px 12px; }
-.pv-cpanel-row { display: flex; align-items: center; gap: 6px; min-height: calc(24px * var(--pv-text-scale, 1)); padding: 0 8px 0 14px; }
+.pv-cpanel-row { display: flex; align-items: center; gap: 6px; min-height: var(--pv-row-h); padding: 0 8px 0 14px; }
 .pv-cpanel-row__main { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--chakra-colors-fg); font: inherit; font-size: calc(12.5px * var(--pv-text-scale, 1)); text-align: left; cursor: pointer; padding: 2px 0; outline: none; }
 .pv-cpanel-row:hover { background: var(--chakra-colors-bg-muted); }
 .pv-cpanel-row__main:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }

@@ -17,7 +17,7 @@
 .pv-rtree__tab[data-change="changed"] .pv-codev__tab-name { color: var(--chakra-colors-diff-changed-fg); }
 .pv-rtree__tab[data-change="removed"] .pv-codev__tab-name, .pv-rtree__tab[data-change="removed"] .pv-codev__tab-change { color: var(--chakra-colors-diff-removed-fg); }
 
-.pv-codev__path { display: flex; align-items: center; gap: 12px; height: calc(31px * var(--pv-text-scale, 1)); box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; min-width: 0; }
+.pv-codev__path { display: flex; align-items: center; gap: 12px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; min-width: 0; }
 .pv-codev__crumbs { font-family: var(--chakra-fonts-mono); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-codev__source { color: var(--fg-subtle); white-space: nowrap; }
 .pv-codev__readonly { align-self: center; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 4px; white-space: nowrap; cursor: help; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 500; color: var(--chakra-colors-orange-fg); background: var(--chakra-colors-orange-subtle); border: 1px solid var(--chakra-colors-orange-muted); }
@@ -52,11 +52,11 @@
 
 /* usages / declarations: a panel under the code */
 .pv-codev__results { display: flex; flex-direction: column; height: 38%; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; }
-.pv-codev__results-bar { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-codev__results-bar { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 0 8px 0 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
 .pv-codev__results-bar code { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-accent-fg); }
 .pv-codev__results-count { color: var(--fg-subtle); font-size: calc(12px * var(--pv-text-scale, 1)); }
 .pv-codev__results-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; }
-.pv-codev__group-file { display: flex; align-items: center; gap: 6px; padding: 6px 14px 2px; cursor: pointer; font: 600 calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-codev__group-file { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: var(--pv-row-h); padding: 0 14px; cursor: pointer; font: 600 calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-codev__group-file:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__group-name { color: var(--chakra-colors-accent-fg); flex-shrink: 0; }
 .pv-codev__group-file .pv-codev__tab-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -68,7 +68,7 @@
 .pv-ficon[data-type="style"] { color: var(--chakra-colors-kind-hook-fg); }
 .pv-ficon[data-type="json"] { color: var(--chakra-colors-syntax-literal); }
 .pv-ficon[data-type="test"] { color: var(--chakra-colors-tests-passed-fg); }
-.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 1px 14px 1px 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-code); }
+.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 0 14px 0 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/calc(var(--pv-row-h) - 6px) var(--chakra-fonts-code); }
 .pv-codev__hit:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__hit:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1.5px; }
 .pv-codev__hit:disabled { cursor: default; opacity: 0.7; }
@@ -142,11 +142,11 @@
 .pv-codev__peek-code .pv-code { white-space: pre; }
 
 /* find in files' bar */
-.pv-codev__search { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); flex-shrink: 0; }
-.pv-codev__search-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font: calc(12.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-code); color: var(--fg); }
-.pv-codev__search-input:focus { box-shadow: inset 0 0 0 1.5px var(--sel); }
-.pv-codev__search-include { flex: 0 1 200px; margin-left: 6px; font-family: var(--chakra-fonts-body); }
-.pv-codev__search-opt { all: unset; display: inline-grid; place-items: center; min-width: 26px; height: 24px; border-radius: 4px; cursor: pointer; font: 600 calc(11.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-muted); }
+.pv-codev__search > input:not(:placeholder-shown) { font-family: var(--chakra-fonts-code); }
+.pv-codev__search-paths { display: flex; flex-direction: column; gap: 6px; padding: 6px 7px 8px; color: var(--chakra-colors-fg-muted); }
+.pv-codev__search-include { all: unset; box-sizing: border-box; height: var(--pv-field-h); padding: 0 8px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
+.pv-codev__search-include:focus { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
+.pv-codev__search-opt { all: unset; flex: none; display: inline-grid; place-items: center; min-width: 22px; height: calc(var(--pv-field-h) - 8px); border-radius: 4px; cursor: pointer; font: 600 calc(11.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-muted); }
 .pv-codev__search-opt:hover { background: var(--chakra-colors-bg-muted); color: var(--fg); }
 .pv-codev__search-opt[aria-pressed="true"] { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); color: var(--fg); box-shadow: inset 0 0 0 1px var(--sel); }
 .pv-codev__search-opt:focus-visible { outline: 1.5px solid var(--sel); }

@@ -1,7 +1,9 @@
-import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconLibrary, IconStyleFile } from "@pervidere/design-system/icons";
+import { FilterChoices, FilterField, FilterRow } from "@pervidere/design-system";
+import { IconChevronDown, IconChevronRight, IconFolder, IconLibrary, IconStyleFile } from "@pervidere/design-system/icons";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
 import { type CSSProperties, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { buildTree, changesTree, countMatches, idsUnder, matcherOf, openKeys, type TreeNode, type TreeRow, treeSection, visibleRows, type FilterKind, kindsIn } from "../../graph/tree.ts";
 import { groupByName, groupMembers, rowName } from "../../graph/nameGroups.ts";
 import { useNameGroups } from "../../lib/nameGroups.ts";
@@ -44,8 +46,10 @@ export interface ElementTreeProps {
   inactive?: (node: TreeNode) => string | null;
   inputRef: RefObject<HTMLInputElement | null>;
   placeholder?: string;
-  /** Without the filter box (the file tree shows it on demand). */
+  /** Without the filter row (the Explorer's Routes and Libraries). */
   hideFilter?: boolean;
+  /** Where the filter row is drawn when it isn't over the tree (the Explorer: under its bar). Null: not there yet. */
+  filterInto?: HTMLElement | null;
   /**
    * Browse mode, one Explorer section (FileTree): the project's files only, or the Routes /
    * Libraries group's contents as their own tree. None: everything, the groups as folders.
@@ -78,7 +82,7 @@ export interface ElementTreeProps {
 
 const TICK: Record<TickState, string> = { off: "", on: "✓", partial: "–" };
 
-/** The filter's kind chips, in this order (only kinds the project has are offered). Routes have their own section in the Explorer, so only Add elements offers them. */
+/** The Filter menu's kinds, in this order (only kinds the project has are offered). Routes have their own section in the Explorer, so only Add elements offers them. */
 const KIND_FILTERS: { kind: FilterKind; label: string; toggleOnly?: boolean }[] = [
   { kind: "component", label: "Components" },
   { kind: "hook", label: "Hooks" },
@@ -116,7 +120,7 @@ function savedOpen(key: string | undefined): Set<string> {
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
  */
-export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, section, drawn, selectedId, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
+export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, filterInto, section, drawn, selectedId, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const filter = useRelationFilter({ allGroups: true });
   const index = useExplorer((s) => s.index);
@@ -134,7 +138,7 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
   const [query, setQuery] = useState("");
   // the filter's kinds: none chosen = every kind
   const [kinds, setKinds] = useState<ReadonlySet<FilterKind>>(new Set());
-  // the filter box hidden: its text and kinds no longer filter
+  // the filter row hidden: its text and kinds no longer filter
   if (hideFilter && query) setQuery("");
   if (hideFilter && kinds.size) setKinds(new Set());
   const presentKinds: ReadonlySet<FilterKind> = snapshot ? kindsIn(snapshot.nodes) : NO_KINDS;
@@ -325,74 +329,61 @@ export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef
     action();
   };
 
+  // the filter row: the name, and the kinds in its Filter menu (any number of them)
+  const offered = KIND_FILTERS.filter((k) => presentKinds.has(k.kind) && (mode === "toggle" || !k.toggleOnly));
+  const filterRow = (
+    <FilterRow>
+      <FilterField
+        inputRef={inputRef}
+        value={query}
+        onValueChange={setQuery}
+        placeholder={placeholder ?? "Find by name or path"}
+        label={mode === "browse" ? (section && section !== "files" ? `Filter ${section}` : "Filter files") : "Filter elements"}
+        extra={found !== undefined && <output className="pv-tree-found">{found} found</output>}
+        active={offered.filter((k) => kinds.has(k.kind)).map((k) => ({ label: k.label }))}
+        onClearFilters={() => setKinds(new Set())}
+        menu={
+          offered.length
+            ? () => (
+                <FilterChoices
+                  label="Filter by kind"
+                  title="Show only"
+                  several
+                  choices={offered.map((k) => {
+                    const Icon = k.kind === "style" ? IconStyleFile : KIND_META[k.kind].icon;
+                    return { value: k.kind, label: k.label, on: kinds.has(k.kind), icon: <Icon size={14} />, attrs: { "data-kind": k.kind } };
+                  })}
+                  onPick={(k) => setKinds((was) => (was.has(k as FilterKind) ? new Set([...was].filter((x) => x !== k)) : new Set([...was, k as FilterKind])))}
+                />
+              )
+            : undefined
+        }
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            focusRow(0);
+          } else if (e.key === "Escape" && mode === "browse" && (query || kinds.size)) {
+            // Esc: the filter first, then what the panel does with it
+            e.preventDefault();
+            setQuery("");
+            setKinds(new Set());
+          } else if (e.key === "Enter") {
+            // The first match that can be added (not a folder, not already drawn).
+            const q = query.trim().toLowerCase();
+            const addable = (r: (typeof rows)[number]) => (!!r.node.id || r.node.kind === "folder") && !inactive?.(r.node);
+            const first = rows.find((r) => addable(r) && r.node.name.toLowerCase().includes(q)) ?? rows.find(addable);
+            if (!first) return;
+            e.preventDefault();
+            activate(first.node);
+          }
+        }}
+      />
+    </FilterRow>
+  );
+
   return (
     <>
-      <div className="pv-tree-search" hidden={hideFilter}>
-        <input
-          ref={inputRef}
-          value={query}
-          placeholder={placeholder ?? "Filter by name or path…"}
-          aria-label={mode === "browse" ? (section && section !== "files" ? `Filter ${section}` : "Filter files") : "Filter elements"}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              focusRow(0);
-            } else if (e.key === "Enter") {
-              // The first match that can be added (not a folder, not already drawn).
-              const q = query.trim().toLowerCase();
-              const addable = (r: (typeof rows)[number]) => (!!r.node.id || r.node.kind === "folder") && !inactive?.(r.node);
-              const first = rows.find((r) => addable(r) && r.node.name.toLowerCase().includes(q)) ?? rows.find(addable);
-              if (!first) return;
-              e.preventDefault();
-              activate(first.node);
-            }
-          }}
-        />
-        {found !== undefined && <output className="pv-tree-search__found">{found} found</output>}
-        {query && (
-          <button
-            type="button"
-            className="pv-tree-search__clear"
-            aria-label="Clear the filter"
-            title="Clear the filter"
-            onClick={() => {
-              setQuery("");
-              inputRef.current?.focus();
-            }}
-          >
-            <IconClose size={13} />
-          </button>
-        )}
-      </div>
-      <div className="pv-tree-kinds" hidden={hideFilter} role="group" aria-label="Filter by kind">
-        {KIND_FILTERS.filter((k) => presentKinds.has(k.kind) && (mode === "toggle" || !k.toggleOnly)).map((k) => {
-          const Icon = k.kind === "style" ? IconStyleFile : KIND_META[k.kind].icon;
-          const on = kinds.has(k.kind);
-          return (
-            <button
-              key={k.kind}
-              type="button"
-              className="pv-tree-kind"
-              data-kind={k.kind}
-              aria-pressed={on}
-              title={on ? `Showing ${k.label.toLowerCase()} · click to stop` : `Only ${k.label.toLowerCase()} (⇧-click to add to the others chosen)`}
-              onClick={(e) => {
-                // a click picks only this kind (again: all kinds); ⇧-click adds or removes it
-                const next = new Set(e.shiftKey ? kinds : []);
-                if (e.shiftKey) {
-                  if (on) next.delete(k.kind);
-                  else next.add(k.kind);
-                } else if (!(on && kinds.size === 1)) next.add(k.kind);
-                setKinds(next);
-              }}
-            >
-              <Icon size={12} />
-              {k.label}
-            </button>
-          );
-        })}
-      </div>
+      {!hideFilter && (filterInto ? createPortal(filterRow, filterInto) : filterInto === undefined && filterRow)}
       <div className="pv-tree" role="tree" aria-label={mode === "browse" ? (section && section !== "files" ? (section === "routes" ? "Routes" : "Libraries") : "Files") : "Project elements"} ref={list}>
         {rows.length === 0 && <div className="pv-tree__empty">{!query && !kinds.size && emptyText ? emptyText : "Nothing matches."}</div>}
         {nested(rows, (r, i) => {

@@ -6,6 +6,7 @@
  * process group). Fails on any console error. KEEP=1 leaves the server and the folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/gitLog.ts [outDir]
  */
+import { closeFilter, openFilter } from "./filterMenu.ts";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -571,7 +572,11 @@ try {
   }
   await goField.press("Escape");
   // the branch filter through its field
+  // (the fields are in the Filter menu, which a click elsewhere shuts)
+  const fields = () => openFilter(page, page.locator(".pv-gitlog__filters"));
+  const clearAll = async () => (await closeFilter(page), await page.getByRole("button", { name: "Clear all filters" }).click());
   const branchField = page.locator("[data-branch-filter] input");
+  await fields();
   await branchField.click();
   await branchField.fill("feat/login");
   await page.getByRole("option", { name: /login/ }).first().click();
@@ -582,6 +587,7 @@ try {
   check(listed.join() === loginShas, `F5.8 Branch feat/login lists A, B, C, D (${listed.length})`);
   check((await gl<boolean>("s.filtered")) === false && (await page.locator('.pv-gitlog__row[data-sha] [data-c]').count()) >= 0, "F5.8 the graph stays on under a branch filter");
   await page.evaluate(() => (window as any).__pvGitLog.getState().filters);
+  await fields();
   await branchField.click();
   await branchField.fill("fix/typo");
   await page.getByRole("option", { name: /typo/ }).first().click();
@@ -590,6 +596,7 @@ try {
   listed = await gl<string[]>("s.commits.map((c) => c.sha)");
   const union = new Set(gitIn("rev-list", "feat/login", "fix/typo").split("\n"));
   check(listed.length === union.size && listed.every((x) => union.has(x)), "F5.8 adding fix/typo lists the union");
+  await closeFilter(page);
   const chip = page.locator('[data-chip^="ref:"]').first();
   await chip.click({ button: "right" });
   check(has(await menuItems(), /^Clear this filter/), "F5.14 a filter chip's menu");
@@ -610,37 +617,44 @@ try {
   check((await page.locator('[data-chip^="ref:"]').innerText()).includes(`from ${fx.shas.T!.slice(0, 7)}`), "F5.4 Show its history: the from chip and T first");
   // author, text, AND, Clear all
   await page.locator("[data-chip]").first().waitFor();
-  await page.locator(".pv-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await clearAll();
   await page.waitForFunction(() => !(window as any).__pvGitLog.getState().pageLoading);
   const authorField = page.locator("[data-author-filter]");
+  await fields();
   await authorField.fill("bob");
   await page.waitForTimeout(700);
   await page.waitForFunction(() => !(window as any).__pvGitLog.getState().pageLoading);
   const bobs = await gl<string[]>("s.commits.map((c) => c.author)");
   check(bobs.length > 0 && bobs.every((a) => /bob/i.test(a)), `F5.9 Author "bob" lists only Bob's commits (${bobs.length})`);
   check((await page.locator("[data-graph-note]").count()) === 1 && (await page.locator(".pv-gitlog__row[data-sha]").evaluateAll((els) => els.every((e) => e.getAttribute("data-col") === "0"))), "F4.7 filtered: dots only and the Graph hidden note");
+  await closeFilter(page);
   await page.locator("[data-graph-note]").click({ button: "right" });
   check(has(await menuItems(), /^Clear filters/), "A12 the Graph hidden note's menu");
+  await fields();
   await page.getByRole("button", { name: "Me", exact: true }).click();
   await page.waitForTimeout(200);
   check((await authorField.inputValue()) === (await gl<string>("s.refs.me")), "F5.9 Me fills the configured user");
-  await page.locator(".pv-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await clearAll();
   const nLog = count(/\/api\/git\/log\?.*grep=/);
   const textField = page.locator("[data-text-filter]");
+  await fields();
   await textField.pressSequentially("login", { delay: 40 });
   await page.waitForTimeout(700);
   check(count(/\/api\/git\/log\?.*grep=/) - nLog <= 1, `F5.13 fast typing sends one request per pause (${count(/\/api\/git\/log\?.*grep=/) - nLog})`);
+  await fields();
   await authorField.fill("alice");
   await page.waitForTimeout(700);
   await page.waitForFunction(() => !(window as any).__pvGitLog.getState().pageLoading);
   const both = await gl<{ author: string; subject: string }[]>("s.commits");
   const expectBoth = gitIn("log", "--all", "--author=alice", "-i", "--grep=login", "--fixed-strings", "--format=%H").split("\n").filter(Boolean);
   check(both.length === expectBoth.length, `F5.10 Text and Author combine with AND (${both.length} of ${expectBoth.length})`);
-  await page.locator(".pv-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await clearAll();
   await page.waitForFunction((n) => (window as any).__pvGitLog.getState().commits.length >= n && !(window as any).__pvGitLog.getState().filtered, all.length, { timeout: 10000 });
+  await fields();
   check((await textField.inputValue()) === "" && (await authorField.inputValue()) === "", "F5.10 Clear all restores the full log and empties the fields");
   // custom dates: from > to
   const nDates = count(/\/api\/git\/log\?.*since=/);
+  await fields();
   await page.locator("[data-date-filter] select").selectOption("custom");
   const pop = page.locator("[data-custom-dates]");
   await pop.waitFor();
@@ -653,15 +667,18 @@ try {
   await pop.getByRole("button", { name: "Cancel" }).click();
   // path
   const pathField = page.locator("[data-path-filter]");
+  await fields();
   await pathField.fill("../../../etc/passwd");
   await pathField.press("Enter");
   check((await page.locator("[data-path-error]").innerText()) === "Outside the repository", "F5.12 a path outside the repository is refused");
+  await fields();
   await pathField.fill("src/");
   const completion = page.locator('[role="listbox"][aria-label="Paths"] [role="option"]').first();
   await completion.waitFor({ timeout: 3000 });
   await completion.click({ button: "right" });
   const pathItems = await menuItems();
   check(has(pathItems, /^Filter by this path/) && has(pathItems, /^Show history/) && has(pathItems, /^Copy/), "N3 a Path completion's own menu");
+  await fields();
   await pathField.fill("README.md");
   await pathField.press("Enter");
   await page.waitForTimeout(300);
@@ -669,9 +686,11 @@ try {
   const readmeLog = gitIn("log", "--all", "--follow", "--format=%H", "--", "README.md").split("\n").filter(Boolean);
   const pathRows = await gl<string[]>("s.commits.map((c) => c.sha)");
   check(pathRows.length > 0 && pathRows.every((x) => readmeLog.includes(x) || gitIn("log", "--all", "--format=%H", "--", "README.md").includes(x)), `F5.12 Path README.md lists only commits touching it (${pathRows.length})`);
-  await page.locator(".pv-gitlog__chips").getByRole("button", { name: "Clear all" }).click();
+  await clearAll();
+  await fields();
   await textField.fill("zzz-nothing-matches");
   await page.locator("[data-no-match]").waitFor({ timeout: 10000 });
+  await closeFilter(page);
   check((await page.locator("[data-no-match]").innerText()).includes("No commits match"), "F5.15 no results: No commits match with Clear all");
   await page.locator("[data-no-match]").click({ button: "right" });
   check(has(await menuItems(), /^Clear all/), "F5 the empty log's menu");

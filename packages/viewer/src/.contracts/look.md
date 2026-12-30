@@ -16,3 +16,7 @@ LOOK-R9 the columns left of the code (line numbers, tests, coverage, folds) keep
 LOOK-R10 the side panel is built like the editor: Details and the assistant are tabs like the files, its chats under them look like Code and Render tree, flat names with a line under the current one
 LOOK-R11 a switch in the rows over an editor's file looks like the file's Code, Render tree and Call tree: flat names with a line under the current one, at the row's right end; so do the Call tree's Callees and Callers
 LOOK-R12 the call tree's line numbers take one width for the whole tree, its longest number's, whatever is folded, so the arrows and the lines of the levels stay in one column
+LOOK-R13 every bar over a panel or an editor has the same height, the design system's, whatever it holds; a panel with several lists has the switch between them there, flat, where its title would be
+LOOK-R14 a list's search and its filters are one row under its bar, the same in every panel: a field with one Filter button in it, which names the filter that is on or counts them
+LOOK-R15 Density in Settings, Comfortable at first or Compact, changes the height of bars, rows, fields and code lines; the text keeps its size
+LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on

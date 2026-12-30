@@ -41,7 +41,7 @@ const ownViews = (): ViewInfo[] => (useAssistants.getState().on.length ? BUILTIN
 
 /** Every movable view: the app's, then the plugins' views (not their workspaces), each with its home. */
 export function allViews(): ViewInfo[] {
-  return [...ownViews(), ...viewSources.plugins()];
+  return [...ownViews(), ...viewSources.plugins(), ...viewSources.panels()];
 }
 export const viewInfo = (id: ViewId) => allViews().find((v) => v.id === id);
 export const whereIs = (id: ViewId): ContainerId | undefined => {

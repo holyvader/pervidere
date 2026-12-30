@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.134
+- New: Ask an assistant for a panel of your own, such as "my open merge requests and what waits for my review"
+  Agents & flows has Panels: say what you want and Claude, Codex or Gemini writes it; it becomes a side view you can move left, right or below.
+  A panel can show merge requests, branches, changed files, test results and scripts as lists, tables and counts; rows open in the app.
+  A panel is a short recipe the app checks and draws, with no code or web addresses in it, kept in the project or for you.
+
 ## 0.8.131
 - Better: Error messages say what is wrong and what to do
   About 300 short messages like "scope must be project or user" were rewritten in plain words.

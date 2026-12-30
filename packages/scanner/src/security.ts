@@ -130,7 +130,7 @@ const restricted = (root: string): Reply => ({ status: 403, body: { code: "restr
 const run = new Set([
   "/api/threads", "/api/code/format", "/api/scripts/run", "/api/terminal/open", "/api/agent", "/api/agent/flow-draft",
   "/api/mcp/check", "/api/mcp/commands", "/api/tests/run", "/api/tests/run-changed",
-  "/api/git/commit-message", "/api/preview", "/api/debug", "/api/backends/connectors/draft",
+  "/api/git/commit-message", "/api/preview", "/api/debug", "/api/backends/connectors/draft", "/api/panels/draft",
 ]);
 
 const record = (v: unknown): [string, unknown][] => (v && typeof v === "object" ? Object.entries(v) : []);

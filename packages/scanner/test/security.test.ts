@@ -36,7 +36,7 @@ test("SEC-4 reading and saving are independent from permission to launch tools",
   const launch = () => { if (!post("code/format")) starts++; };
   launch();
   expect(starts).toBe(0);
-  for (const route of ["scripts/run","terminal/open","tests/run","tests/run-changed","debug","agent","git/commit","threads","mcp/check","preview","agent/flow-draft"])
+  for (const route of ["scripts/run","terminal/open","tests/run","tests/run-changed","debug","agent","git/commit","threads","mcp/check","preview","agent/flow-draft","panels/draft"])
     expect(post(route)?.status).toBe(403);
   expect(trust()?.status).toBe(200);
   launch();

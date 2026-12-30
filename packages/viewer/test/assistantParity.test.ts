@@ -29,6 +29,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/flowActions.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/flowDraw.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/mcp.ts": [2, "MCP servers' prompts, which only Claude Code offers as / commands"],
+  "viewer/src/lib/panels.ts": [1, "each has its own setting for the model"],
   "scanner/src/agent.ts": [13, "Claude runs through its SDK, the others through their own programs; its SDK also takes PDFs whole, free replies and the answer about a repository's MCP servers"],
   "scanner/src/agentLibrary.ts": [10, "each one's own file format and folders (only Claude Code has a field for a role's skills)"],
   "scanner/src/mcp/files.ts": [1, "only Claude Code writes its settings file while it runs, under a lock"],

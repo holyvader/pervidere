@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.139
-- New: Paste a link in Compare, and a calmer top bar
+- New: Paste a link in Compare, and a calmer top bar (#270)
   Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
   Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
   Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.

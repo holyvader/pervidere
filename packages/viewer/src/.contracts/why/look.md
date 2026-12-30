@@ -29,3 +29,4 @@ tickets: #266
 
 ## LOOK-R17 Search and Compare are icons in the top bar; what each opens is right under its icon, also when a key opens it
 Bart (2026-12-30): Search and Compare can be just an icon each, and their dropdown opens below the icon, not centered. The wide search field took most of the bar's right side
+tickets: #270

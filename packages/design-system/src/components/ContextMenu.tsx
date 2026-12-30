@@ -121,7 +121,7 @@ function Entries({ entries }: { entries: MenuEntry[] }) {
             return <Menu.Separator key={i} />;
           case "label":
             return (
-              <Text key={i} px="2" pt="1.5" pb="0.5" fontSize="2xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="wide" color="fg.subtle">
+              <Text key={i} px="2" pt="1.5" pb="0.5" fontSize="2xs" fontWeight="semibold" color="fg.subtle">
                 {e.label}
               </Text>
             );

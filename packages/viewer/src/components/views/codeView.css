@@ -12,15 +12,15 @@
 .pv-rtree__tab[data-preview] .pv-codev__tab-name { font-style: italic; }
 .pv-codev__tab-pin { margin-right: 4px; opacity: 0.7; flex-shrink: 0; vertical-align: -1px; }
 .pv-codev__tab-dir { color: var(--fg-subtle); font-weight: 400; }
-.pv-codev__tab-change { font: 600 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-diff-changed-fg); }
+.pv-codev__tab-change { font: 600 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--chakra-colors-diff-changed-fg); }
 .pv-rtree__tab[data-change="added"] .pv-codev__tab-name, .pv-rtree__tab[data-change="added"] .pv-codev__tab-change { color: var(--chakra-colors-diff-added-fg); }
 .pv-rtree__tab[data-change="changed"] .pv-codev__tab-name { color: var(--chakra-colors-diff-changed-fg); }
 .pv-rtree__tab[data-change="removed"] .pv-codev__tab-name, .pv-rtree__tab[data-change="removed"] .pv-codev__tab-change { color: var(--chakra-colors-diff-removed-fg); }
 
-.pv-codev__path { display: flex; align-items: center; gap: 12px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; min-width: 0; }
+.pv-codev__path { display: flex; align-items: center; gap: 12px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); font-size: var(--pv-text-note); flex-shrink: 0; min-width: 0; }
 .pv-codev__crumbs { font-family: var(--chakra-fonts-mono); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-codev__source { color: var(--fg-subtle); white-space: nowrap; }
-.pv-codev__readonly { align-self: center; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 4px; white-space: nowrap; cursor: help; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 500; color: var(--chakra-colors-orange-fg); background: var(--chakra-colors-orange-subtle); border: 1px solid var(--chakra-colors-orange-muted); }
+.pv-codev__readonly { align-self: center; display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 4px; white-space: nowrap; cursor: help; font-size: var(--pv-text-note); font-weight: 500; color: var(--chakra-colors-orange-fg); background: var(--chakra-colors-orange-subtle); border: 1px solid var(--chakra-colors-orange-muted); }
 .pv-codev__readonly:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
 .pv-codev__hint { color: var(--fg-subtle); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -42,28 +42,28 @@
 .pv-codev__cm .cm-editor { height: 100%; }
 /* unsaved: ● where the tab's ✕ is (the ✕ on hover), and a word in the path bar */
 .pv-rtree__tab-close.pv-codev__tab-close { position: relative; }
-.pv-codev__tab-dot { display: none; font-size: calc(10px * var(--pv-text-scale, 1)); }
+.pv-codev__tab-dot { display: none; font-size: var(--pv-text-mark); }
 .pv-codev__tab-close[data-dirty] { opacity: 1; }
 .pv-codev__tab-close[data-dirty] .pv-codev__tab-x { visibility: hidden; }
 .pv-codev__tab-close[data-dirty] .pv-codev__tab-dot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg); }
 .pv-codev__tab-close[data-dirty]:hover .pv-codev__tab-x { visibility: visible; }
 .pv-codev__tab-close[data-dirty]:hover .pv-codev__tab-dot { display: none; }
-.pv-codev__unsaved { color: var(--chakra-colors-diff-changed-fg); white-space: nowrap; font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-codev__unsaved { color: var(--chakra-colors-diff-changed-fg); white-space: nowrap; font-size: var(--pv-text-note); }
 
-.pv-codev__note { display: flex; align-items: center; gap: 8px; margin: 12px 16px; color: var(--fg-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-codev__note { display: flex; align-items: center; gap: 8px; margin: 12px 16px; color: var(--fg-muted); font-size: var(--pv-text-body); }
 .pv-codev__empty p { margin: 4px 0; }
 
 /* usages / declarations: a panel under the code */
 .pv-codev__results { display: flex; flex-direction: column; height: 38%; min-height: 140px; border-top: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; }
-.pv-codev__results-bar { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 0 8px 0 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-codev__results-bar { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 0 8px 0 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-body); flex-shrink: 0; }
 .pv-codev__results-bar code { font-family: var(--chakra-fonts-mono); color: var(--chakra-colors-accent-fg); }
-.pv-codev__results-count { color: var(--fg-subtle); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-codev__results-count { color: var(--fg-subtle); font-size: var(--pv-text-note); }
 .pv-codev__results-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; }
-.pv-codev__group-file { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: var(--pv-row-h); padding: 0 14px; cursor: pointer; font: 600 calc(12px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-codev__group-file { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: var(--pv-row-h); padding: 0 14px; cursor: pointer; font: 600 var(--pv-text-note)/1.4 var(--chakra-fonts-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-codev__group-file:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__group-name { color: var(--chakra-colors-accent-fg); flex-shrink: 0; }
 .pv-codev__group-file .pv-codev__tab-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pv-codev__group-count { flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); font: 500 calc(10.5px * var(--pv-text-scale, 1))/1.5 var(--chakra-fonts-mono); }
+.pv-codev__group-count { flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg-muted); font: 500 var(--pv-text-note)/1.5 var(--chakra-fonts-mono); }
 /* a file's icon, coloured by its type (the syntax and element colours a theme sets) */
 .pv-ficon { display: inline-flex; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); }
 .pv-ficon[data-type="script"] { color: var(--chakra-colors-kind-function-fg); }
@@ -71,7 +71,7 @@
 .pv-ficon[data-type="style"] { color: var(--chakra-colors-kind-hook-fg); }
 .pv-ficon[data-type="json"] { color: var(--chakra-colors-syntax-literal); }
 .pv-ficon[data-type="test"] { color: var(--chakra-colors-tests-passed-fg); }
-.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 0 14px 0 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/calc(var(--pv-row-h) - 6px) var(--chakra-fonts-code); }
+.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 0 14px 0 24px; cursor: pointer; font: var(--pv-text-note)/calc(var(--pv-row-h) - 6px) var(--chakra-fonts-code); }
 .pv-codev__hit:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__hit:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1.5px; }
 .pv-codev__hit:disabled { cursor: default; opacity: 0.7; }
@@ -82,11 +82,11 @@
 .pv-codev__hit[data-severity="error"] .pv-codev__hit-no { color: var(--chakra-colors-diff-removed-fg); }
 .pv-codev__hit[data-severity="warning"] .pv-codev__hit-no { color: var(--chakra-colors-diff-changed-fg); }
 .pv-codev__hit-quote { color: var(--chakra-colors-syntax-type); }
-.pv-codev__hit-role { font: 500 calc(10.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-body); color: var(--fg-subtle); padding: 2px 6px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+.pv-codev__hit-role { font: 500 var(--pv-text-note)/1 var(--chakra-fonts-body); color: var(--fg-subtle); padding: 2px 6px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 
 /* a name's hover: type and docs */
-.pv-codev__hover { max-width: 640px; max-height: 440px; overflow: auto; padding: 8px 12px 10px; font-size: calc(12px * var(--pv-text-scale, 1)); }
-.pv-codev__hover-kind { font-family: var(--chakra-fonts-body); font-size: calc(10.5px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-subtle, var(--chakra-colors-fg-subtle)); margin-bottom: 3px; }
+.pv-codev__hover { max-width: 640px; max-height: 440px; overflow: auto; padding: 8px 12px 10px; font-size: var(--pv-text-note); }
+.pv-codev__hover-kind { font-family: var(--chakra-fonts-body); font-size: var(--pv-text-note); font-weight: 600; color: var(--fg-subtle, var(--chakra-colors-fg-subtle)); margin-bottom: 3px; }
 .pv-codev__hover-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 /* a type laid out (lib/typeView.ts): a block per object type, a line per member, foldable */
 .pv-tv__name { color: var(--chakra-colors-syntax-name); }
@@ -114,19 +114,19 @@
 
 /* the quick pickers (⌘P, ⌃G, ⇧⌘O) over the code's top */
 .pv-codev__palette { position: absolute; z-index: 20; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, 90%); display: flex; flex-direction: column; border-radius: 8px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); box-shadow: var(--chakra-shadows-popover, 0 8px 30px rgba(0,0,0,.3)); overflow: hidden; text-align: left; }
-.pv-codev__palette-input { all: unset; box-sizing: border-box; padding: 9px 12px; font: calc(13px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-body); color: var(--fg); border-bottom: 1px solid var(--chakra-colors-border); }
+.pv-codev__palette-input { all: unset; box-sizing: border-box; padding: 9px 12px; font: var(--pv-text-body)/1.4 var(--chakra-fonts-body); color: var(--fg); border-bottom: 1px solid var(--chakra-colors-border); }
 .pv-codev__palette-list { max-height: 360px; overflow: auto; padding: 4px 0; }
-.pv-codev__palette-item { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-codev__palette-item { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; font-size: var(--pv-text-body); }
 .pv-codev__palette-item[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); }
 .pv-codev__palette-icon { display: inline-flex; flex-shrink: 0; color: var(--k-fg, var(--chakra-colors-fg-muted)); }
 .pv-codev__palette-icon[data-kind="module"] { color: var(--chakra-colors-fg-muted); }
 .pv-codev__palette-label { font-family: var(--chakra-fonts-mono); white-space: nowrap; }
-.pv-codev__palette-detail { color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(11.5px * var(--pv-text-scale, 1)); }
-.pv-codev__palette-empty { padding: 8px 12px; color: var(--fg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-codev__palette-detail { color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--pv-text-note); }
+.pv-codev__palette-empty { padding: 8px 12px; color: var(--fg-subtle); font-size: var(--pv-text-body); }
 .pv-codev__empty { position: relative; }
 
 /* problems: squiggles (CSS highlights), a mark on the line number, the count in the path bar */
-.pv-codev__problems { all: unset; cursor: pointer; white-space: nowrap; font-size: calc(12px * var(--pv-text-scale, 1)); padding: 0 6px; border-radius: 8px; }
+.pv-codev__problems { all: unset; cursor: pointer; white-space: nowrap; font-size: var(--pv-text-note); padding: 0 6px; border-radius: 8px; }
 .pv-codev__problems[data-severity="error"] { color: var(--chakra-colors-diff-removed-fg); }
 .pv-codev__problems[data-severity="warning"] { color: var(--chakra-colors-diff-changed-fg); }
 .pv-codev__problems:hover { background: var(--chakra-colors-bg-muted); }
@@ -137,9 +137,9 @@
 
 /* peek declaration: a box under the line, the declaration's code in it */
 .pv-codev__peek { margin: 4px 14px 6px 8px; border: 1px solid var(--sel); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); }
-.pv-codev__peek-bar { display: flex; align-items: center; gap: 10px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-codev__peek-bar { display: flex; align-items: center; gap: 10px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-note); }
 .pv-codev__peek-bar b { font-family: var(--chakra-fonts-mono); }
-.pv-codev__peek-open { all: unset; cursor: pointer; padding: 1px 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
+.pv-codev__peek-open { all: unset; cursor: pointer; padding: 1px 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font-size: var(--pv-text-note); }
 .pv-codev__peek-open:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__peek-code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-code); max-height: 22em; overflow: auto; }
 .pv-codev__peek-code .pv-code { white-space: pre; }
@@ -149,13 +149,13 @@
 .pv-codev__search-paths { display: flex; flex-direction: column; gap: 6px; padding: 6px 7px 8px; color: var(--chakra-colors-fg-muted); }
 .pv-codev__search-include { all: unset; box-sizing: border-box; height: var(--pv-field-h); padding: 0 8px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg); }
 .pv-codev__search-include:focus { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
-.pv-codev__search-opt { all: unset; flex: none; display: inline-grid; place-items: center; min-width: 22px; height: calc(var(--pv-field-h) - 8px); border-radius: 4px; cursor: pointer; font: 600 calc(11.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-muted); }
+.pv-codev__search-opt { all: unset; flex: none; display: inline-grid; place-items: center; min-width: 22px; height: calc(var(--pv-field-h) - 8px); border-radius: 4px; cursor: pointer; font: 600 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-muted); }
 .pv-codev__search-opt:hover { background: var(--chakra-colors-bg-muted); color: var(--fg); }
 .pv-codev__search-opt[aria-pressed="true"] { background: var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized)); color: var(--fg); box-shadow: inset 0 0 0 1px var(--sel); }
 .pv-codev__search-opt:focus-visible { outline: 1.5px solid var(--sel); }
 
 /* rename: the picker's box, a title over the input */
-.pv-codev__rename-title { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-muted); }
+.pv-codev__rename-title { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; font-size: var(--pv-text-note); color: var(--fg-muted); }
 .pv-codev__rename-title code { font-family: var(--chakra-fonts-mono); color: var(--fg); }
 .pv-codev__rename .pv-codev__palette-item { cursor: default; }
 /* quick open (QuickOpen.tsx): the window's, under the title bar's Search icon, in every view */
@@ -167,7 +167,7 @@
 .pv-codev__palette-label b { color: var(--chakra-colors-selection-fg, var(--sel)); font-weight: 700; }
 /* a match inside the dimmed folder path (⌘P found the file by its path): bold and back to full text colour */
 .pv-codev__palette-detail b { color: var(--fg); font-weight: 700; }
-.pv-codev__palette-hint { margin-left: auto; flex-shrink: 0; padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 calc(11px * var(--pv-text-scale, 1))/18px var(--chakra-fonts-mono); }
+.pv-codev__palette-hint { margin-left: auto; flex-shrink: 0; padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); font: 500 var(--pv-text-note)/18px var(--chakra-fonts-mono); }
 /* a YAML or JSON file's keys (KeyCrumbs): scrolled to the caret's own, the start fades where it is cut */
 .pv-codev__crumbs[data-cut] { text-overflow: clip; mask-image: linear-gradient(to right, transparent, #000 24px); }
 
@@ -180,13 +180,16 @@
 .pv-codev__sticky-text { overflow: hidden; text-overflow: ellipsis; }
 
 /* a changed file's diff against HEAD (the Changes view): the toggle, the change count, the tab's mark */
-.pv-codev__diff { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.pv-codev__diff-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); padding: 0 6px; border-radius: 8px; }
+.pv-codev__diff { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; margin-left: auto; }
+.pv-codev__diff ~ .pv-fileview-switch { margin-left: 0; }
+/* a narrow group: the tab says what the diff is against, the path needs the room */
+@container (max-width: 900px) { .pv-codev__diff-count[data-ref] { display: none; } }
+.pv-codev__diff-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); padding: 0 6px; border-radius: 8px; }
 .pv-codev__diff-toggle:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-codev__diff-toggle[data-on] { color: var(--chakra-colors-diff-added-fg); }
 .pv-codev__diff-toggle:focus-visible { outline: 1.5px solid var(--sel); }
-.pv-codev__diff-count { font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); padding: 0 4px; font-variant-numeric: tabular-nums; }
-.pv-codev__tab-diff { color: var(--chakra-colors-diff-added-fg); font-weight: 400; font-size: calc(10.5px * var(--pv-text-scale, 1)); }
+.pv-codev__diff-count { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); padding: 0 4px; font-variant-numeric: tabular-nums; }
+.pv-codev__tab-diff { color: var(--chakra-colors-diff-added-fg); font-weight: 400; font-size: var(--pv-text-note); }
 /* a Markdown or SVG file: the source, its page or picture, or both */
 .pv-codev__scroll[data-md="preview"] > .pv-codev__code { display: none; }
 .pv-codev__scroll > .pv-mdprev { flex: 1; min-width: 0; }
@@ -195,7 +198,7 @@
 /* a group's view of its file (design: per-file views): the Render tree / Call tree fill the group under its path row */
 .pv-fileview__body { position: relative; flex: 1; min-height: 0; min-width: 0; }
 /* the file lacks the remembered view: why, and a way to stay on Code */
-.pv-fileview__notice { display: flex; align-items: center; gap: 10px; padding: 5px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); color: var(--fg-muted); font-size: calc(12px * var(--pv-text-scale, 1)); flex-shrink: 0; }
+.pv-fileview__notice { display: flex; align-items: center; gap: 10px; padding: 5px 14px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); color: var(--fg-muted); font-size: var(--pv-text-note); flex-shrink: 0; }
 .pv-fileview__notice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-fileview__notice-btn { all: unset; cursor: pointer; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .pv-fileview__notice-btn:hover { color: var(--sel); }

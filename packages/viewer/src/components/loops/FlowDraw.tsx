@@ -22,7 +22,7 @@ const failedOf = (key: string | undefined) => (s: ReturnType<typeof useFlowDraw.
 
 function Failed({ why }: { why: string }) {
   return (
-    <Text role="alert" color="diff.removed.fg" fontSize={textPx(12.5)} css={{ overflowWrap: "anywhere" }}>
+    <Text role="alert" color="diff.removed.fg" fontSize="body" css={{ overflowWrap: "anywhere" }}>
       {why}
     </Text>
   );
@@ -53,7 +53,7 @@ export function FlowStart({ draft, byHand }: { draft: Draft; byHand: () => void 
     <Flex flex="1" minW="0" align="center" justify="center" p="10" bg="canvas.bg" overflowY="auto" onContextMenu={(e) => !(e.target instanceof HTMLTextAreaElement) && draft.drawing === undefined && openMenu(e, () => startEntries(byHand), "New flow")}>
       <Flex as="form" aria-label="New flow" direction="column" w="full" maxW="620px" gap="3" onSubmit={(e) => (e.preventDefault(), go())}>
         <Box>
-          <chakra.label htmlFor="pv-flow-ask" display="block" fontSize={textPx(18)} lineHeight={textPx(26)} fontWeight="semibold">
+          <chakra.label htmlFor="pv-flow-ask" display="block" fontSize="title" lineHeight={textPx(26)} fontWeight="semibold">
             What should this flow do?
           </chakra.label>
           <Text id="pv-flow-ask-hint" color="fg.muted">
@@ -168,15 +168,15 @@ export function DrawnInfo({ draft, changes }: { draft: Draft; changes: readonly 
             return (
               <chakra.button key={i} type="button" {...ROW} data-menu="" data-flow-change={c.kind} cursor={goes ? "pointer" : "default"} _hover={goes ? { bg: "bg.subtle" } : undefined} onClick={() => select(goes)} onContextMenu={(e) => openMenu(e, () => changeEntries(changes, c), c.title)}>
                 <Flex justify="space-between" gap="2">
-                  <Text fontWeight="medium" fontSize={textPx(13)} truncate>
+                  <Text fontWeight="medium" fontSize="body" truncate>
                     {c.title}
                   </Text>
-                  <Text flexShrink={0} fontSize={textPx(11.5)} color={`diff.${c.kind}.fg`}>
+                  <Text flexShrink={0} fontSize="note" color={`diff.${c.kind}.fg`}>
                     {CHANGE_WORD[c.kind]}
                   </Text>
                 </Flex>
                 {c.text.map((t, k) => (
-                  <Text key={k} fontSize={textPx(12)} color="fg.muted" css={{ overflowWrap: "anywhere" }}>
+                  <Text key={k} fontSize="note" color="fg.muted" css={{ overflowWrap: "anywhere" }}>
                     {t}
                   </Text>
                 ))}
@@ -188,13 +188,13 @@ export function DrawnInfo({ draft, changes }: { draft: Draft; changes: readonly 
       {!!d?.notes.length && (
         <Box role="group" aria-label="Check before you save">
           <PanelBar label="Check before you save" />
-          <Text px="3" pt="2" fontSize={textPx(12)} color="fg.muted">
+          <Text px="3" pt="2" fontSize="note" color="fg.muted">
             What {d.by} decided because you didn't say.
           </Text>
           {d.notes.map((n, i) => (
             <chakra.button key={i} type="button" {...ROW} data-menu="" cursor={n.step ? "pointer" : "default"} _hover={n.step ? { bg: "bg.subtle" } : undefined} title={n.step ? "Show the step" : undefined} onClick={() => select(n.step)} onContextMenu={(e) => openMenu(e, () => noteEntries(n), n.about || "Note")}>
-              {n.about && <Text fontWeight="medium" fontSize={textPx(13)}>{n.about}</Text>}
-              <Text fontSize={textPx(12)} color="fg.muted" css={{ overflowWrap: "anywhere" }}>
+              {n.about && <Text fontWeight="medium" fontSize="body">{n.about}</Text>}
+              <Text fontSize="note" color="fg.muted" css={{ overflowWrap: "anywhere" }}>
                 {n.text}
               </Text>
             </chakra.button>
@@ -206,7 +206,7 @@ export function DrawnInfo({ draft, changes }: { draft: Draft; changes: readonly 
           <Text textStyle="panelLabel" color="fg.muted">
             You asked for
           </Text>
-          <Text mt="1" fontSize={textPx(12)} lineClamp={6} whiteSpace="pre-wrap" title={d.asked} css={{ overflowWrap: "anywhere" }}>
+          <Text mt="1" fontSize="note" lineClamp={6} whiteSpace="pre-wrap" title={d.asked} css={{ overflowWrap: "anywhere" }}>
             {d.asked}
           </Text>
         </Box>

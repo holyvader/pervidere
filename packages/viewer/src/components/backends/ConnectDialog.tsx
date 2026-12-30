@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Checkbox, Flex, FormField, Modal, Spinner, Text, Textarea, textPx } from "@pervidere/design-system";
+import { Alert, Box, Button, Checkbox, Flex, FormField, Modal, Spinner, Text, Textarea } from "@pervidere/design-system";
 import { IconAgent } from "@pervidere/design-system/icons";
 import type { Connector, ConnectorsDraft, ConnectorWork } from "@pervidere/schema";
 import { useEffect, useRef, useState } from "react";
@@ -64,8 +64,8 @@ function useNewRequests() {
   }, [snapshot, index, connectors]);
 }
 
-const small = { fontSize: textPx(12), color: "fg.muted" } as const;
-const mono = { fontFamily: "mono", fontSize: textPx(12) } as const;
+const small = { fontSize: "note", color: "fg.muted" } as const;
+const mono = { fontFamily: "mono", fontSize: "note" } as const;
 const SHOWN = 8;
 
 function ConnectDialog() {

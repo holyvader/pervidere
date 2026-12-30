@@ -1,4 +1,4 @@
-import { Box, Button, Flex, HStack, Input, Modal, ProgressBar, SearchInput, SegmentedControl, Select, Spinner, Stack, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, HStack, Input, Modal, ProgressBar, SearchInput, SegmentedControl, Select, Spinner, Stack, Text } from "@pervidere/design-system";
 import { IconChevronRight, IconDownload, IconFolder, IconLock, IconParentDir, IconServer } from "@pervidere/design-system/icons";
 import type { CloneRepo } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -138,7 +138,7 @@ function CloneDialogBody() {
         <Stack w="full" gap="2">
           {job && (
             <Box data-clone-progress="" data-state={job.state} onContextMenu={areaMenu}>
-              <Flex justify="space-between" fontSize={textPx(12)} color={job.state === "error" ? "red.fg" : "fg.muted"} mb="1" gap="3">
+              <Flex justify="space-between" fontSize="note" color={job.state === "error" ? "red.fg" : "fg.muted"} mb="1" gap="3">
                 <Text truncate>{job.state === "error" ? job.error : job.state === "cancelled" ? "Cancelled: nothing was left behind" : `${job.phase}${job.percent !== undefined ? ` ${job.percent}%` : "…"}${job.detail ? ` · ${job.detail}` : ""}`}</Text>
                 {job.state === "running" && <Text flexShrink={0}>{job.overall}%</Text>}
               </Flex>
@@ -146,7 +146,7 @@ function CloneDialogBody() {
             </Box>
           )}
           <HStack w="full" gap="3">
-            <Box flex="1" minW="0" fontSize={textPx(12)} color="fg.muted">
+            <Box flex="1" minW="0" fontSize="note" color="fg.muted">
               {dest && (
                 <>
                   Will clone into{" "}
@@ -262,7 +262,7 @@ function CloneDialogBody() {
           </>
         ) : (
           <Box>
-            <Text fontSize={textPx(12)} fontWeight="medium" color="fg.muted" mb="1">
+            <Text fontSize="note" fontWeight="medium" color="fg.muted" mb="1">
               Repository URL
             </Text>
             <Input ref={urlRef} size="sm" fontFamily="mono" value={url} onChange={(e) => setPastedUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && canClone && void startCloneNow()} placeholder="https://github.com/owner/repo.git  or  git@gitlab.example.com:group/repo.git" aria-label="Repository URL" data-clone-url="" />
@@ -272,7 +272,7 @@ function CloneDialogBody() {
 
         <Flex gap="3" align="flex-end">
           <Box flex="2" minW="0">
-            <Text fontSize={textPx(12)} fontWeight="medium" color="fg.muted" mb="1">
+            <Text fontSize="note" fontWeight="medium" color="fg.muted" mb="1">
               Clone into
             </Text>
             <HStack gap="2">
@@ -283,7 +283,7 @@ function CloneDialogBody() {
             </HStack>
           </Box>
           <Box flex="1" minW="0">
-            <Text fontSize={textPx(12)} fontWeight="medium" color="fg.muted" mb="1">
+            <Text fontSize="note" fontWeight="medium" color="fg.muted" mb="1">
               Folder name
             </Text>
             <Input size="sm" fontFamily="mono" value={folderName} onChange={(e) => useClone.setState({ folderName: e.target.value, nameTouched: true })} aria-label="Folder name" data-clone-name="" />
@@ -305,7 +305,7 @@ function CloneDialogBody() {
           />
         )}
         {shownProblem && (
-          <Text fontSize={textPx(12)} color="red.fg" data-clone-problem="">
+          <Text fontSize="note" color="red.fg" data-clone-problem="">
             {shownProblem}
           </Text>
         )}
@@ -340,7 +340,7 @@ export function FolderChooser({ start, onPick, onClose, use = "Clone into this f
   return (
     <div className="pv-clone__chooser" data-clone-chooser="">
       <Flex align="center" gap="2" px="2" py="1.5" borderBottomWidth="1px" borderColor="border" bg="bg.subtle">
-        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(12)} title={listing?.path}>
+        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" title={listing?.path}>
           {listing ? tilde(listing.path) : "…"}
         </Text>
         <Button size="2xs" colorPalette="accent" disabled={!listing} onClick={() => listing && onPick(listing.path)}>

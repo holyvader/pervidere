@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, textPx, ToolGroup, Tooltip } from "@pervidere/design-system";
+import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, ToolGroup, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { LibraryScope } from "@pervidere/schema";
@@ -135,7 +135,7 @@ export function LoopEditorDialog() {
           }
         }}
       >
-        <Flex align="center" gap="2" rowGap="1" wrap="wrap" minH="40px" py="1" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize={textPx(12)}>
+        <Flex align="center" gap="2" rowGap="1" wrap="wrap" minH="40px" py="1" px="3" flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border.muted" fontSize="note">
           <Tooltip content="Add an event: the flow starts when it happens, or waits for it">
             <Button size="xs" variant="ghost" aria-haspopup="menu" onClick={(e) => openMenuBelow(e.currentTarget, eventEntries(), "Add an event")}>
               <IconEvent size={13} /> When…
@@ -225,7 +225,7 @@ export function LoopEditorDialog() {
             </Flex>
             <Flex direction="column" w="320px" flexShrink={0} bg="panel.bg" borderLeftWidth="1px" borderColor="border" minH="0">
               <PanelBar label="Steps">
-                <Text fontSize={textPx(11)} color="fg.muted">
+                <Text fontSize="note" color="fg.muted">
                   {stepsOf(graph)}
                 </Text>
               </PanelBar>

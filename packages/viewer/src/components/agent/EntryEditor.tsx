@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, Text, Textarea, textPx } from "@pervidere/design-system";
+import { Box, Button, Checkbox, Flex, FormField, Input, SegmentedControl, Select, Text, Textarea } from "@pervidere/design-system";
 import { ENGINE_NAME, type LibraryScope } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { MODEL_CHOICES } from "../../lib/agent.ts";
@@ -131,7 +131,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved, store: useStore 
       {/* not a FormField: that is one control's, and every box in it would answer to the same label */}
       {agent && (
         <Box role="group" aria-label="Skills">
-          <Text mb="1.5" fontSize={textPx(12)} fontWeight="medium" color="fg.muted">
+          <Text mb="1.5" fontSize="note" fontWeight="medium" color="fg.muted">
             Skills
           </Text>
           <Flex direction="column" gap="1" maxH="180px" overflowY="auto">
@@ -141,7 +141,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved, store: useStore 
               </Checkbox>
             ))}
           </Flex>
-          <Text mt="1.5" fontSize={textPx(11.5)} color="fg.muted">
+          <Text mt="1.5" fontSize="note" color="fg.muted">
             {form.locked.includes("skills") ? "Set in the file." : "It uses them whenever its work calls for them."}
           </Text>
         </Box>
@@ -150,7 +150,7 @@ export function EntryEditor({ form, setForm, disabled, onSaved, store: useStore 
         <Textarea size="sm" rows={10} value={form.prompt} onChange={(e) => set({ prompt: e.target.value })} />
       </FormField>
       {saveError && (
-        <Text color="diff.removed.fg" fontSize={textPx(12)} role="alert">
+        <Text color="diff.removed.fg" fontSize="note" role="alert">
           {saveError}
         </Text>
       )}

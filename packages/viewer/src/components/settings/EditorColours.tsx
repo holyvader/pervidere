@@ -1,4 +1,4 @@
-import { allThemes, Box, Button, ColorField, Flex, Text, textPx, useAppThemes } from "@pervidere/design-system";
+import { allThemes, Box, Button, ColorField, Flex, Text, useAppThemes } from "@pervidere/design-system";
 import { useEffect, useRef, useState } from "react";
 import { EDITOR_TOKENS, type EditorLanguage, type EditorThemeChoice, type EditorToken, editorThemeFor, resetEditorTokens, setEditorToken, tokenColor, tokenFace, type TokenStyle } from "../../lib/editorThemes.ts";
 
@@ -79,7 +79,7 @@ export function TokenCustomizer({ lang, label, choice }: { lang: EditorLanguage;
             const name = `${label}: ${tk.label}`;
             return (
               <Flex key={tk.id} align="center" gap="3" minH="32px">
-                <Text flex="1" minW="0" fontSize={textPx(12)} color={own[tk.id] ? "fg" : "fg.muted"}>
+                <Text flex="1" minW="0" fontSize="note" color={own[tk.id] ? "fg" : "fg.muted"}>
                   {tk.label}
                   {own[tk.id] && (
                     <Text as="span" color="fg.subtle">

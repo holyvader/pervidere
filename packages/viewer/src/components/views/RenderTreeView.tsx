@@ -28,6 +28,10 @@ import { routeOfFile } from "../../graph/routeEndpoints.ts";
 import { StartTabs } from "./StartTabs.tsx";
 import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";
+import type { GroupSide } from "../../lib/codeEditor.ts";
+import { linesElsewhere, markStacks } from "../../lib/treeDiff.ts";
+import { type DiffRow, diffRowMarks, markKind, opensFor, useFileTreeDiff, useTreeWalkOf } from "../../lib/treeDiffView.ts";
+import { clipCode, DeclarationStat, ElsewhereNote, treeDiffMenu } from "./TreeDiff.tsx";
 import { ViewStrip } from "./ViewStrip.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
 import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
@@ -118,6 +122,7 @@ type Row = ElRow | WhenRow | SectionRow | CutRow;
 /** A kid to draw: its node, its path from the top (lifted out of an own render, it keeps its own), its conditions, its badge. */
 type Item = { k: StackNode; path: (number | string)[]; conds: string[]; prop?: string };
 
+const NO_DIFF: DiffRow[] = [];
 const NONE: ReadonlySet<string> = new Set();
 const keyOf = (path: readonly (number | string)[]) => path.join(".");
 /** A child's conditions as text, the prop it's handed as left out (that's its badge: where it was written). */
@@ -140,7 +145,7 @@ const handedTo = (k: StackNode, uid: number) => !!k.handedAs?.some((h) => h.uid 
  * shows them as chips and doesn't open. A click
  * shows the element's details; the chevron (or → / ←) opens and closes a branch.
  */
-export function RenderTreeView({ file }: { file?: string } = {}) {
+export function RenderTreeView({ file, side: group = "left" }: { file?: string; side?: GroupSide } = {}) {
   const snapshot = useExplorer((s) => s.snapshot);
   const liveRenders = usePreviewDebug((s) => s.rendersByNode);
   const index = useExplorer((s) => s.index);
@@ -185,18 +190,22 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const pinnedTab = useMemo(() => (!file && snapshot && index && tab && pins.includes(tab) ? pinnedTree(snapshot, index, filter, tab) : undefined), [file, snapshot, index, filter, tab, pins]);
   // a file's view (design: per-file views): its render tree starts at what it declares (its routes,
   // then its components; the default export first)
-  const fileTrees = useMemo(() => {
+  const plainTrees = useMemo(() => {
     if (!file || !snapshot || !index) return undefined;
     return fileStarts(snapshot, file)
       .roots.map((id) => pinnedTree(snapshot, index, filter, id))
       .filter((t): t is StackNode => !!t);
   }, [file, snapshot, index, filter]);
+  // the file's diff in its trees (contract IDE-134): new, changed and gone elements where they are written
+  const diff = useFileTreeDiff(snapshot ?? undefined, file);
+  const marked = useMemo(() => (diff && plainTrees && snapshot ? markStacks(snapshot, plainTrees, diff) : undefined), [diff, plainTrees, snapshot]);
+  const fileTrees = marked?.trees ?? plainTrees;
   const pinnedList = fileTrees ?? (pinnedTab ? [pinnedTab] : undefined);
   const pinned = pinnedList && pinnedList.length > 0 ? pinnedList : undefined;
   const rootKeys = pinned ? (pinned.length === 1 ? ["p"] : pinned.map((_, i) => `p.${i}`)) : [];
   // the components whose own render is shown around what they were handed ("renders itself"), per tab
   const [ownShown, setOwnShown] = useState<ReadonlySet<string>>(new Set());
-  const tabKey = file ? `file:${file}` : pinned ? `pin:${tab}` : "all";
+  const tabKey = file ? `${marked ? "diff" : "file"}:${file}` : pinned ? `pin:${tab}` : "all";
   // one menu for the view: a row's right-click, or what a ƒ / {} / ⚓ count stands for
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title?: ReactNode }>();
 
@@ -305,6 +314,27 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
     }
     return out;
   }, [cov, elements]);
+  const diffRows = useMemo(() => {
+    if (!marked || !diff) return NO_DIFF;
+    // (a declaration with nothing marked in its tree is a change of its own, once)
+    const said = new Set<string>();
+    return all.map((r, i): DiffRow => {
+      const up = r.kind === "el" || r.kind === "when" ? r.up : [];
+      if (r.kind !== "el") return { key: r.key, up };
+      const id = r.el ? r.node.id : undefined;
+      const m = marked.marks.get(r.node);
+      if (m) return { key: r.key, up, id, mark: { kind: markKind(m), label: `${CHANGE_WORD[markKind(m)]} · ${clipCode(m.text, 60)}` } };
+      const h = id && !said.has(id) ? diff.hosts.get(id) : undefined;
+      if (!h || !id) return { key: r.key, up, id };
+      for (let j = i + 1; j < all.length && all[j]!.depth > r.depth; j++) {
+        const x = all[j]!;
+        if (x.kind === "el" && marked.marks.has(x.node)) return { key: r.key, up, id };
+      }
+      said.add(id);
+      return { key: r.key, up, id, mark: { kind: h.change, label: `${CHANGE_WORD[h.change]} · ${r.el?.name ?? id}` } };
+    });
+  }, [marked, diff, all]);
+  const diffMarked = useMemo(() => new Set(diffRows.flatMap((r) => (r.mark ? [r.key] : []))), [diffRows]);
   // what's open, per tree (a new snapshot or filter starts over); the "not reached" branch starts closed
   // (each tab keeps its own: back on a tab, it's as you left it)
   // (what the open rows belong to: the tab's tree and how it's drawn — not the row list, rebuilt on every switch)
@@ -313,15 +343,14 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const [openByTab, setOpen] = useState<Record<string, { of?: object; variant: string; keys: ReadonlySet<string> }>>({});
   const open = openByTab[tabKey];
   const openKeys = useMemo(
-    () => (open && open.of === source && open.variant === variant ? open.keys : new Set(elements.filter((r) => r.branch && (r.node.uid !== undefined || (!r.libOnly && (pinned || !r.key.startsWith("r.")) && (elements.length <= OPEN_ALL || r.key.split(".").length <= OPEN_DEPTH - 1)))).map((r) => r.key))),
-    [open, source, variant, elements, pinned],
+    () => (open && open.of === source && open.variant === variant ? open.keys : new Set(elements.filter((r) => r.branch && (r.node.uid !== undefined || (!r.libOnly && (pinned || !r.key.startsWith("r.")) && (elements.length <= OPEN_ALL || r.key.split(".").length <= OPEN_DEPTH - 1)))).map((r) => r.key).concat([...opensFor(diffRows)].filter((k) => !isPill(k))))),
+    [open, source, variant, elements, pinned, diffRows],
   );
   const setKeys = (keys: ReadonlySet<string>) => setOpen((o) => ({ ...o, [tabKey]: { of: source, variant, keys } }));
   // `when` pills start open, any that shows up later too: the ones folded are kept instead
   const [foldedByTab, setFoldedByTab] = useState<Record<string, ReadonlySet<string>>>({});
   const folded = foldedByTab[tabKey] ?? NONE;
   const setFolded = (keys: ReadonlySet<string>) => setFoldedByTab((f) => ({ ...f, [tabKey]: keys }));
-  const isPill = (key: string) => key.includes("~w");
   const isOpenKey = (key: string) => (isPill(key) ? !folded.has(key) : openKeys.has(key));
   const toggle = (key: string, to?: boolean) => {
     const open = to ?? !isOpenKey(key);
@@ -395,6 +424,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
   const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
+    if (marked) return diffRowMarks(diffRows, new Set(rows.map((r) => r.key)));
     // (a new or deleted file has none)
     if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((r): StripRow => {
@@ -403,7 +433,11 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
       return { key: r.key, depth: r.depth, id: r.node.id, name: r.el?.kind === "component" ? `<${r.node.tag ?? name} />` : name };
     });
     return rowMarks(flat, new Set(rows.map((r) => r.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, baseChanges, baseFiles, file]);
+  }, [snapshot, all, rows, baseChanges, baseFiles, file, marked, diffRows]);
+  useTreeWalkOf(group, file, !!marked, diffRows, () => scroller.current, (keys) => {
+    if (keys.some((k) => !isPill(k) && !openKeys.has(k))) setKeys(new Set([...openKeys, ...keys.filter((k) => !isPill(k))]));
+    if (keys.some((k) => folded.has(k))) setFolded(new Set([...folded].filter((k) => !keys.includes(k))));
+  });
 
   // side by side (F16): a mark picked in Code lands on the rows with a site or condition there (or the
   // element around the line); their branches open, the first scrolls into view, the selection stays
@@ -656,6 +690,33 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
               );
             }
             const el = r.el;
+            const mark = marked?.marks.get(r.node);
+            // an element the file no longer writes, where it was
+            if (mark?.sign === "-" && file)
+              return (
+                <div
+                  key={r.key}
+                  role="treeitem"
+                  aria-level={r.key.split(".").length}
+                  tabIndex={0}
+                  className="pv-rtree__row"
+                  data-tdiff="-"
+                  data-tdiff-key={r.key}
+                  data-strip={strip.has(r.key) ? r.key : undefined}
+                  data-menu=""
+                  style={{ paddingLeft: 8 + r.depth * 18 }}
+                  title={`Before: ${mark.text}`}
+                  onContextMenu={(e) => treeDiffMenu(e, { file, side: group, line: mark.line, text: mark.text })}
+                >
+                  {guides(r.depth)}
+                  <span className="pv-rtree__chev" aria-hidden />
+                  <span className="pv-rtree__line">
+                    <span className="pv-tdiff-sign" aria-label="removed">−</span>
+                    <span className="pv-tdiff-code" data-gone="">{clipCode(mark.text)}</span>
+                  </span>
+                </div>
+              );
+            const host = diff?.hosts.get(r.node.id);
             const name = nameOf(el, r.node.id, r.depth === 0);
             // a library's element written as a tag (`<Link />`), or JSX only resolved to a file
             // (`<SomeContext.Provider />`): the tag is its name, the package / file a chip
@@ -668,12 +729,24 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
             // a TanStack route by its id as written (`/_shell/wiki`), its URL beside when it differs
             const role = el?.role ?? (el?.kind === "serverAction" ? "server action" : el?.kind === "route" && el.route && el.route.url !== el.name ? el.route.url : undefined);
             const side = el && el.kind !== "external" ? boundaryOf(el) : undefined;
-            const change = changeOf(snapshot, r.node.id);
+            // (the diff's own letter, while it is on)
+            const change = host ? undefined : changeOf(snapshot, r.node.id);
+            const props = mark && /\s/.test(mark.text) ? mark.text.replace(/^<[\w.$]+\s+/, "").replace(/\s*\/?>$/, "") : "";
             const badges = snapshot && index ? badgesOf(snapshot, index, r.node.id, filter) : [];
             const uses = (["function", "type", "hook"] as const).map((k) => ({ k, ids: badges.filter((x) => x.kind === k).map((x) => x.id) })).filter((u) => u.ids.length);
             const rc = cov?.get(r.node);
             return (
               <Fragment key={r.key}>
+              {mark?.was && file && (
+                <div className="pv-rtree__row" role="presentation" data-tdiff="-" data-menu="" tabIndex={-1} style={{ paddingLeft: 8 + r.depth * 18 }} title={`Before: ${mark.was}`} onContextMenu={(e) => treeDiffMenu(e, { file, side: group, line: mark.line, text: mark.was })}>
+                  {guides(r.depth)}
+                  <span className="pv-rtree__chev" aria-hidden />
+                  <span className="pv-rtree__line">
+                    <span className="pv-tdiff-sign" aria-label="before">−</span>
+                    <span className="pv-tdiff-code" data-gone="">{clipCode(mark.was)}</span>
+                  </span>
+                </div>
+              )}
               <div
                 role="treeitem"
                 aria-level={r.key.split(".").length}
@@ -682,6 +755,8 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 tabIndex={0}
                 className="pv-rtree__row"
                 data-strip={strip.has(r.key) ? r.key : undefined}
+                data-tdiff={mark?.sign ?? (host?.change === "added" ? "+" : undefined)}
+                data-tdiff-key={diffMarked.has(r.key) ? r.key : undefined}
                 data-own={r.own || undefined}
                 data-kind={el?.kind}
                 data-change={change}
@@ -712,6 +787,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   {r.branch ? isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} /> : null}
                 </span>
                 <span className="pv-rtree__line">
+                {mark && <span className="pv-tdiff-sign" aria-label={mark.sign === "+" ? "added" : "changed"}>+</span>}
                 {rc && <CovGlyph state={rc.state} />}
                 {rc?.risk && (
                   <span className="pv-cov-risk" title="Changed and not fully run">
@@ -741,6 +817,8 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                     name
                   )}
                 </span>
+                {props && <span className="pv-tdiff-code" title={mark!.text}>{clipCode(props)}</span>}
+                {host && file && <DeclarationStat diff={host} place={{ file, side: group, line: host.line }} />}
                 {r.own && <span className="pv-rtree__own" title="Part of the own render shown above, not what it was handed">own</span>}
                 {/* a component handed JSX: its own render around it, or not */}
                 {r.ownToggle && (
@@ -812,7 +890,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                     ))}
                   </span>
                 )}
-                {!change && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
+                {!change && !host && <BaseLetter id={r.node.id} where="tree" row={r.key} />}
                 {entryCounts.get(r.key) && (
                   <span
                     className="pv-cov-entry"
@@ -841,6 +919,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
               </Fragment>
             );
           })}
+          {diff && marked && file && <ElsewhereNote count={linesElsewhere(diff, marked.shown)} none={!diffMarked.size} place={{ file, side: group, line: diff.first }} />}
         </div>
       </div>
       <TreeChangeStrip scroller={scroller} marks={strip} />
@@ -867,6 +946,9 @@ function FileChangeBadges({ by, snapshot }: { by: FileChanges; snapshot: { nodes
     </span>
   );
 }
+
+/** A condition's pill, not an element: it is open unless folded. */
+const isPill = (key: string) => key.includes("~w");
 
 const clip = (s: string) => (s.length > COND_MAX ? s.slice(0, COND_MAX - 1) + "…" : s);
 

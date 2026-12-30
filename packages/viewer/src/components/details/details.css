@@ -1,5 +1,5 @@
 /* The details header's path breadcrumb (DetailsPanel). */
-.pv-dcrumbs { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: calc(11.5px * var(--pv-text-scale, 1))/1.4 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); mask-image: linear-gradient(to left, transparent 0, #000 12px); }
+.pv-dcrumbs { display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: var(--pv-text-note)/1.4 var(--chakra-fonts-mono); color: var(--chakra-colors-fg-muted); mask-image: linear-gradient(to left, transparent 0, #000 12px); }
 .pv-dcrumbs__item { display: inline-flex; align-items: center; flex-shrink: 0; }
 .pv-dcrumbs__item:last-child { flex-shrink: 1; min-width: 0; }
 .pv-dcrumbs__sep { padding: 0 3px; color: var(--chakra-colors-fg-subtle); }
@@ -9,7 +9,7 @@
 .pv-dcrumbs__file { all: unset; color: var(--chakra-colors-fg); overflow: hidden; text-overflow: ellipsis; }
 .pv-dcrumbs__line { color: var(--chakra-colors-fg-subtle); }
 /* a route's backend requests (CT1): its headline, a click shows the endpoints */
-.pv-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
+.pv-route-reqs { display: block; margin-top: 6px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: var(--pv-text-note); color: var(--chakra-colors-fg); text-decoration: underline dotted; text-underline-offset: 3px; }
 .pv-route-reqs:hover { color: var(--chakra-colors-fg-muted); }
 
 button.pv-dcrumbs__file { cursor: pointer; }

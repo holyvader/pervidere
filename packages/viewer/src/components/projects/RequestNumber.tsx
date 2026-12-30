@@ -36,7 +36,7 @@ export function RequestNumber({ r, dir, chip }: { r: HostRequestRow; /** The pro
     >
       {chip && <IconPullRequest size={13} aria-hidden />}
       {mrMark(r)}
-      {word && <span className="pv-req__word">{word}</span>}
+      {(word || !chip) && <span className="pv-req__word">{word || "open"}</span>}
     </a>
   );
 }

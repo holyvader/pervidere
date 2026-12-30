@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Modal, ProgressBar, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, Modal, ProgressBar, Text } from "@pervidere/design-system";
 import { IconDownload } from "@pervidere/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useMemo, useState } from "react";
 import { cancelAppUpdate, checkForUpdate, closeAppUpdate, installAppUpdate, openAppUpdate, percentOf, restartToUpdate, skipAppUpdate, updateChipLabel, updateItems, useAppUpdate } from "../../lib/appUpdate.ts";
@@ -97,7 +97,7 @@ export function AppUpdateDialog() {
         </Flex>
       }
     >
-      <Box fontSize={textPx(13)} data-testid="app-update" onContextMenu={(e) => e.target === e.currentTarget && area(e)}>
+      <Box fontSize="body" data-testid="app-update" onContextMenu={(e) => e.target === e.currentTarget && area(e)}>
         {s.phase === "checking" && !r && <ProgressBar value={null} label="Checking for updates" />}
         {busy && (
           <Box mb="3" onContextMenu={area}>

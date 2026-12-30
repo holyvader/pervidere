@@ -117,6 +117,8 @@ interface CodeEditorState {
   recent: string[];
   /** Tabs shown as a diff against HEAD (or the base branch: the Changes view's choice), editable. */
   diff: Record<string, true>;
+  /** A diff just asked for: once it's drawn, the caret goes to the first change from `line` on (`inSight`: unless one is on screen). */
+  diffGo?: { file: string; line: number; inSight?: boolean };
 }
 
 export type GroupSide = "left" | "right";
@@ -279,7 +281,7 @@ function loadProject(root: string | undefined) {
   const drafts = root && ex.snapshot && checkerAnswers(ex.snapshot) ? strings(draftFiles(root)) : [];
   for (const file of drafts) if (!tabs.includes(file) && !otherTabs.includes(file)) tabs.push(file);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
-  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", levels: {}, caret: {}, picked: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", levels: {}, caret: {}, picked: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, diffGo: undefined, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
   if (root) for (const file of drafts) {
     keepTab(file);
     markBuffer(file, readDraft(root, file)!.text);
@@ -413,7 +415,14 @@ export function openCode(at: CodePos, record = true, { preview = false, keepFocu
 /** A tab shown as a diff against what the Changes view compares with (HEAD by default), or as plain code again. */
 export function setTabDiff(file: string, on: boolean) {
   const { [file]: _, ...rest } = useCodeEditor.getState().diff;
-  useCodeEditor.setState({ diff: on ? { ...rest, [file]: true } : rest });
+  useCodeEditor.setState({ diff: on ? { ...rest, [file]: true } : rest, diffGo: undefined });
+}
+
+/** The diff of the file shown in a group, in the view it is in: Code with a change on screen, or its tree with the changes in it (contract IDE-134). */
+export function showDiffHere(file: string, side: GroupSide) {
+  focusGroup(side);
+  setTabDiff(file, true);
+  useCodeEditor.setState({ diffGo: { file, line: useCodeEditor.getState().caret[file]?.line ?? 1, inSight: true } });
 }
 
 /** Shows a tab already open, where its caret was (not a history step). */

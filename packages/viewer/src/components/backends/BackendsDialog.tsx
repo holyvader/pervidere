@@ -1,6 +1,6 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, FormField, Input, Modal, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, FormField, Input, Modal, Spinner, TagChip, Text } from "@pervidere/design-system";
 import { IconAgent, IconBack, IconEdit, IconFolderOpen, IconPlus, IconServer, IconTrash } from "@pervidere/design-system/icons";
 import type { Backend, BackendElsewhere, BackendFolderInfo } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -41,7 +41,7 @@ export function BackendsHost() {
   );
 }
 
-const small = { fontSize: textPx(12), color: "fg.muted" } as const;
+const small = { fontSize: "note", color: "fg.muted" } as const;
 
 interface FormView {
   edit?: string;
@@ -170,7 +170,7 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
               <Box role="list" aria-label="Connectors to look at" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" maxH="200px" overflowY="auto">
                 {issues.map(({ c, issue }, i) => (
                   <Flex key={connectorKey(c)} role="listitem" aria-label={`${c.request.method} ${c.request.path}`} tabIndex={0} data-menu="" data-connector-issue={issue} align="center" gap="2" px="3.5" py="1.5" borderTopWidth={i ? "1px" : 0} borderColor="border.muted" onContextMenu={(e) => openMenu(e, issueEntries({ root, snapshot }, c, issue), c.from.name)}>
-                    <Text fontFamily="mono" fontSize={textPx(12)} flexShrink={0}>
+                    <Text fontFamily="mono" fontSize="note" flexShrink={0}>
                       {c.request.method} {c.request.path}
                     </Text>
                     <Text flex="1" minW="0" truncate {...small} title={`${c.from.file} ${c.from.name}`}>
@@ -274,7 +274,7 @@ function BackendLine({ root, b, first, removing, onUse, onEdit, onRemoving, onRe
             {answersWord(a)}
           </TagChip>
         ))}
-        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(11)} color="fg.muted" title={b.git}>
+        <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" color="fg.muted" title={b.git}>
           {[b.git && repoIdOf(b.git), b.folder].filter(Boolean).join(" · ")}
         </Text>
         {onUse && (
@@ -416,14 +416,14 @@ function BackendForm({ root, backend, from, fromDir, start, choose, onBack, back
           Its folder on this computer
         </Text>
         <Flex align="center" gap="2">
-          <Text flex="1" minW="0" truncate fontFamily="mono" fontSize={textPx(12)} color={at ? undefined : "fg.subtle"} title={at} data-backend-folder="">
+          <Text flex="1" minW="0" truncate fontFamily="mono" fontSize="note" color={at ? undefined : "fg.subtle"} title={at} data-backend-folder="">
             {at ? (folder.trim() ? readDirOf(at, next) : at) : "Not chosen"}
           </Text>
           <Button size="xs" variant="outline" onClick={() => setPicking(!picking)}>
             <IconFolderOpen size={12} /> Choose folder…
           </Button>
         </Flex>
-        <Text fontSize={textPx(11)} color="fg.subtle">
+        <Text fontSize="note" color="fg.subtle">
           {info && !info.git ? "It has no repository address others could use, so each person on the project chooses the folder on their own computer." : `${info?.branch ? `On ${info.branch}. ` : at ? "" : "This is enough: the rest is read from it. "}The folder is remembered on this computer only.`}
         </Text>
         {picking && (

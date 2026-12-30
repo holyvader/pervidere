@@ -1,3 +1,4 @@
+import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { Button, Modal, Spinner, Textarea } from "@pervidere/design-system";
@@ -5,7 +6,6 @@ import { IconAgent, IconCommit, IconFile, IconFiles, IconPush } from "@pervidere
 import type { GitStatusFile } from "@pervidere/schema";
 import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { filesByFolder } from "../../lib/allChanges.ts";
-import { openCode, setTabDiff } from "../../lib/codeEditor.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import {
   blocker,
@@ -24,7 +24,8 @@ import {
   useCommitDialog,
 } from "../../lib/commitDialog.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { useExplorer, showCode } from "../../store.ts";
+import { openDiff } from "../../lib/gitStatus.ts";
+import { useExplorer } from "../../store.ts";
 import { diffRowMenu } from "../gitlog/gitLogMenus.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { ChangesCode } from "./ChangesCode.tsx";
@@ -42,7 +43,6 @@ import "./git.css";
  */
 
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
-const TONE: Record<GitStatusFile["status"], "added" | "changed" | "removed"> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 const WORD: Record<GitStatusFile["status"], string> = { modified: "modified", added: "added", untracked: "new (untracked)", deleted: "deleted", renamed: "renamed" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
@@ -217,9 +217,7 @@ function fileMenuFor(f: GitStatusFile, unticked: ReadonlySet<string>, rootDir: s
     openInCode: rootDir
       ? () => {
           closeCommitDialog();
-          showCode();
-          setTabDiff(f.path, true);
-          openCode({ file: f.path, line: 1 });
+          openDiff(f.path);
         }
       : undefined,
   });

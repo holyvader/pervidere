@@ -5,7 +5,7 @@
   overflow: auto;
   max-height: calc(100dvh - 220px);
   background: var(--chakra-colors-syntax-bg);
-  font: calc(12px * var(--pv-text-scale, 1))/1.55 var(--chakra-fonts-code);
+  font: var(--pv-text-note)/1.55 var(--chakra-fonts-code);
   color: var(--chakra-colors-fg);
 }
 .pv-cdiff table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -38,7 +38,7 @@
   padding: 3px 12px;
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
-  font: calc(11.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-code);
+  font: var(--pv-text-note) var(--chakra-fonts-code);
 }
 .pv-cdiff__fold button:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-cdiff__fold button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
@@ -58,7 +58,7 @@
 .pv-diffcard__head .pv-tip__path { margin: 2px 0 0; }
 .pv-diffcard__sig {
   padding: 7px 12px;
-  font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-code);
+  font: var(--pv-text-note)/1.6 var(--chakra-fonts-code);
   background: var(--chakra-colors-bg-subtle);
   border-bottom: 1px solid var(--chakra-colors-border-muted);
   white-space: pre-wrap;
@@ -70,7 +70,7 @@
   gap: 8px;
   padding: 3px 6px 3px 12px;
   border-top: 1px solid var(--chakra-colors-border-muted);
-  font: calc(11.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
+  font: var(--pv-text-note) var(--chakra-fonts-body);
   color: var(--chakra-colors-fg-subtle);
 }
 .pv-diffcard__foot span { flex: 1; }
@@ -80,7 +80,7 @@
   gap: 8px;
   padding: 10px 8px 10px 12px;
   border-bottom: 1px solid var(--chakra-colors-border-muted);
-  font: calc(12px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
+  font: var(--pv-text-note) var(--chakra-fonts-body);
   color: var(--chakra-colors-fg-muted);
 }
 .pv-diffcard__change {
@@ -94,7 +94,7 @@
 .pv-diffcard__change[data-change="added"] { color: var(--chakra-colors-diff-added-fg); background: var(--chakra-colors-diff-added-subtle); }
 .pv-diffcard__change[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); background: var(--chakra-colors-diff-removed-subtle); }
 .pv-diffcard__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg); font-weight: 600; }
-.pv-diffcard__counts { font-family: var(--chakra-fonts-mono); font-size: calc(11px * var(--pv-text-scale, 1)); white-space: nowrap; }
+.pv-diffcard__counts { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); white-space: nowrap; }
 .pv-diffcard__counts [data-type="del"] { color: var(--chakra-colors-diff-removed-fg); }
 .pv-diffcard__counts [data-type="add"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-diffcard__open {
@@ -117,13 +117,13 @@
   white-space: nowrap;
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
-  font: 500 calc(11.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-body);
+  font: 500 var(--pv-text-note) var(--chakra-fonts-body);
 }
 .pv-diffcard__toggle:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-diffcard__toggle:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-diffcard__open:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-diffcard__open:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
-.pv-diffcard__note { padding: 10px 12px; font: calc(12px * var(--pv-text-scale, 1)) var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
+.pv-diffcard__note { padding: 10px 12px; font: var(--pv-text-note) var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
 .pv-cdiff.pv-diffcard__code { flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; cursor: text; }
 /* between two runs of changed lines: the unchanged lines left out */
 .pv-diffcard__gap td { height: 7px; padding: 0 !important; background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in oklab, var(--chakra-colors-border-muted) 60%, transparent) 5px 6px); border-block: 1px solid var(--chakra-colors-border-muted); }

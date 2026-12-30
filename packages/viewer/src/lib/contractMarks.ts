@@ -100,7 +100,7 @@ export const contractMarks = (file: string): Extension => [fileOf.of(file), fiel
 
 const theme = EditorView.baseTheme({
   // (no margins: CodeMirror doesn't measure them, and the line numbers would drift)
-  ".cm-pvContract": { display: "flex", flexWrap: "wrap", gap: "2px 10px", maxWidth: "640px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-contract-broken-fg)", background: "var(--chakra-colors-contract-broken-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "calc(12px * var(--pv-text-scale, 1))", whiteSpace: "normal" },
+  ".cm-pvContract": { display: "flex", flexWrap: "wrap", gap: "2px 10px", maxWidth: "640px", padding: "4px 10px", borderLeft: "3px solid var(--chakra-colors-contract-broken-fg)", background: "var(--chakra-colors-contract-broken-subtle)", borderRadius: "0 6px 6px 0", fontFamily: "var(--chakra-fonts-body)", fontSize: "var(--pv-text-note)", whiteSpace: "normal" },
   ".cm-pvContract__link": { all: "unset", cursor: "pointer", color: "var(--chakra-colors-fg)", textDecoration: "underline" },
   ".cm-pvContract__link:focus-visible": { outline: "2px solid var(--chakra-colors-selection-solid)", outlineOffset: "1px" },
 });

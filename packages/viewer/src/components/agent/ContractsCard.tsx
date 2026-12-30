@@ -31,7 +31,7 @@ export function SentContractsLine({ sent }: { sent: SentContracts }) {
       mt="1.5"
       maxW="82%"
       color="fg.subtle"
-      fontSize={textPx(12)}
+      fontSize="note"
       lineHeight={textPx(18)}
       textAlign="left"
       rounded="l1"
@@ -69,13 +69,13 @@ function Finding({ b }: { b: TurnFinding }) {
       onContextMenu={(e) => openMenu(e, () => findingMenu(b), b.id)}
     >
       <Text css={{ overflowWrap: "anywhere" }}>
-        <Text as="span" fontFamily="mono" fontSize={textPx(12)} color="contract.broken.fg" mr="2">
+        <Text as="span" fontFamily="mono" fontSize="note" color="contract.broken.fg" mr="2">
           {b.id}
         </Text>
         {b.text}
       </Text>
       {b.why.map((w) => (
-        <Text key={w} color="fg.muted" fontSize={textPx(12.5)} lineHeight={textPx(18)} whiteSpace="pre-wrap" lineClamp={6} css={{ overflowWrap: "anywhere" }}>
+        <Text key={w} color="fg.muted" fontSize="body" lineHeight={textPx(18)} whiteSpace="pre-wrap" lineClamp={6} css={{ overflowWrap: "anywhere" }}>
           {w}
         </Text>
       ))}
@@ -91,11 +91,11 @@ function Edit({ e, item, readOnly }: { e: ContractEdit; item: string; readOnly?:
     <Box data-contract-edit={e.state} borderTopWidth="1px" borderColor="border.muted" pt="2.5" px="2" onContextMenu={(ev) => openMenu(ev, () => editMenu(e, item, !!readOnly), e.file)}>
       <Text css={{ overflowWrap: "anywhere" }}>
         {aiName()} {what}:{" "}
-        <chakra.button type="button" data-menu="" fontFamily="mono" fontSize={textPx(12.5)} textDecoration="underline" textUnderlineOffset="2px" rounded="l1" textAlign="left" _focusVisible={FOCUS} onClick={() => showEdit(e)}>
+        <chakra.button type="button" data-menu="" fontFamily="mono" fontSize="body" textDecoration="underline" textUnderlineOffset="2px" rounded="l1" textAlign="left" _focusVisible={FOCUS} onClick={() => showEdit(e)}>
           <FitPath path={e.file} />
         </chakra.button>
       </Text>
-      <Text color="fg.muted" fontSize={textPx(12.5)} lineHeight={textPx(18)}>
+      <Text color="fg.muted" fontSize="body" lineHeight={textPx(18)}>
         {e.state === "accepted" ? "You accepted it." : e.state === "undone" ? "You put it back." : "The checks use the version from before until you accept it."}
       </Text>
       {waiting && (
@@ -143,7 +143,7 @@ export function ContractsCard({ item, readOnly, plain }: { item: ContractsItem; 
       {item.broken.map((b) => (
         <Finding key={`${b.file}#${b.id}`} b={b} />
       ))}
-      <Box px="2" color="fg.muted" fontSize={textPx(12.5)} lineHeight={textPx(19)}>
+      <Box px="2" color="fg.muted" fontSize="body" lineHeight={textPx(19)}>
         {checkNotes(item, aiName()).map((n) => (
           <Text key={n} css={{ overflowWrap: "anywhere" }}>
             {n}

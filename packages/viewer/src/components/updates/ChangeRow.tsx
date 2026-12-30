@@ -1,4 +1,4 @@
-import { Box, chakra, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Text } from "@pervidere/design-system";
 import { IconChevronRight } from "@pervidere/design-system/icons";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type { WhatsNewItem } from "../../lib/whatsNew.ts";
@@ -32,12 +32,12 @@ export function ChangeRow({ item, expanded, onToggle, flush, short }: { item: Wh
           <IconChevronRight size={12} aria-hidden />
         </Box>
         {!short && (
-          <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.muted" w="44px" flexShrink={0} pt="0.5">
+          <Text as="span" fontFamily="mono" fontSize="note" color="fg.muted" w="44px" flexShrink={0} pt="0.5">
             {item.version}
           </Text>
         )}
         {item.tag && (
-          <Text as="span" fontSize={textPx(10)} fontWeight="semibold" textTransform="uppercase" letterSpacing="0.04em" color={item.tag === "New" ? "accent.contrast" : "fg.muted"} bg={item.tag === "New" ? "accent.solid" : "bg.emphasized"} rounded="l1" w="52px" textAlign="center" py="0.5" flexShrink={0}>
+          <Text as="span" fontSize="mark" fontWeight="semibold" color={item.tag === "New" ? "accent.contrast" : "fg.muted"} bg={item.tag === "New" ? "accent.solid" : "bg.emphasized"} rounded="l1" w="52px" textAlign="center" py="0.5" flexShrink={0}>
             {item.tag}
           </Text>
         )}
@@ -57,7 +57,7 @@ export function ChangeRow({ item, expanded, onToggle, flush, short }: { item: Wh
           pr={flush ? "3.5" : "2"}
           pb={flush ? "3" : "2"}
           color="fg.muted"
-          fontSize={textPx(12.5)}
+          fontSize="body"
           whiteSpace="pre-line"
           fontFamily={item.sha ? "mono" : undefined}
           onContextMenu={menu}

@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, Button, chakra, ContextMenu, FilterField, FilterRow, Flex, Kbd, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, chakra, ContextMenu, FilterField, FilterRow, Flex, Kbd, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text } from "@pervidere/design-system";
 import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconRescan, IconSearch, IconTicket } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem } from "../../lib/pluginBridge.ts";
@@ -343,7 +343,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         </chakra.button>
       }
     >
-      <Flex align="center" gap="2" px="3.5" py="2.5" borderBottomWidth="1px" borderColor="border" fontSize={textPx(12.5)}>
+      <Flex align="center" gap="2" px="3.5" py="2.5" borderBottomWidth="1px" borderColor="border" fontSize="body">
         <Text flex="1" minW="0" truncate color="fg.muted">
           {repo.branch ? (
             <>
@@ -372,7 +372,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
         </Button>
       </Flex>
       {note && (
-        <Text px="3.5" py="2" fontSize={textPx(12)} color={note.bad ? "diff.removed.fg" : "diff.added.fg"} borderBottomWidth="1px" borderColor="border" role="status">
+        <Text px="3.5" py="2" fontSize="note" color={note.bad ? "diff.removed.fg" : "diff.added.fg"} borderBottomWidth="1px" borderColor="border" role="status">
           {note.text}
         </Text>
       )}
@@ -393,7 +393,7 @@ function BranchChip({ dir, git, shown, onRepo }: { dir: string; git: GitOverview
       </Box>
       <Flex align="center" gap="2" mx="3" my="1.5" h="30px" px="2.5" rounded="l2" borderWidth="1px" borderColor="border.emphasized" bg="bg.subtle" color="fg.subtle">
         <IconSearch size={13} />
-        <chakra.input flex="1" minW="0" bg="transparent" outline="none" color="fg" fontSize={textPx(12.5)} placeholder="Search branches…" aria-label="Search branches" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        <chakra.input flex="1" minW="0" bg="transparent" outline="none" color="fg" fontSize="body" placeholder="Search branches…" aria-label="Search branches" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
       </Flex>
       <Box
         overflowY="auto"
@@ -569,7 +569,7 @@ function KeptComparison({ dir }: { dir: string }) {
   const c = useCompareDialog((s) => s.comparison);
   if (!c || c.dir !== dir) return null;
   return (
-    <Flex align="center" gap="1.5" mx="2" mt="2" mb="1" px="2.5" py="1.5" rounded="l2" borderWidth="1px" borderColor="border" bg="bg.subtle" fontSize={textPx(12)}>
+    <Flex align="center" gap="1.5" mx="2" mt="2" mb="1" px="2.5" py="1.5" rounded="l2" borderWidth="1px" borderColor="border" bg="bg.subtle" fontSize="note">
       <IconDiff size={13} />
       <chakra.button type="button" flex="1" minW="0" textAlign="start" truncate color="fg" onClick={openKeptComparison} title={`Open ${c.label} again, as you left it`}>
         {c.label}
@@ -679,7 +679,7 @@ function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: {
           <span>{link.problem}</span>
         </div>
       )}
-      <Flex align="center" gap="3" px="3.5" py="1.5" borderBottomWidth="1px" borderColor="border" fontSize={textPx(12.5)} color="fg.muted" wrap="wrap">
+      <Flex align="center" gap="3" px="3.5" py="1.5" borderBottomWidth="1px" borderColor="border" fontSize="body" color="fg.muted" wrap="wrap">
         <Text>
           Compare with
         </Text>
@@ -687,7 +687,7 @@ function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: {
           <SearchSelect label="Base branch" value={base} onValueChange={setBase} options={branchOptions(git.branches, (n) => n)} width="full" size="xs" placeholder="Search branches…" emptyText="No branch matches" />
         </Box>
         <Switch size="xs" checked={mergeBase} onCheckedChange={setMergeBase}>
-          <Text as="span" fontSize={textPx(12)} title="What a pull request shows: later commits on the base left out">
+          <Text as="span" fontSize="note" title="What a pull request shows: later commits on the base left out">
             from the merge-base
           </Text>
         </Switch>
@@ -706,7 +706,7 @@ function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: {
           </Flex>
           {!repo.remote && <Note>No origin remote: there are no pull requests to list.</Note>}
           {loading && (
-            <Flex align="center" gap="2" px="2.5" py="2" color="fg.muted" fontSize={textPx(12)}>
+            <Flex align="center" gap="2" px="2.5" py="2" color="fg.muted" fontSize="note">
               <Spinner size="xs" /> Listing them…
             </Flex>
           )}
@@ -771,7 +771,7 @@ function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: {
         </Box>
       </Box>
 
-      <Flex align="center" gap="2" px="3.5" py="2.5" borderTopWidth="1px" borderColor="border" fontSize={textPx(12)} color="fg.muted">
+      <Flex align="center" gap="2" px="3.5" py="2.5" borderTopWidth="1px" borderColor="border" fontSize="note" color="fg.muted">
         <Text flex="1">
           Pick one: All changes opens on what it changes, against{" "}
           <Text as="span" fontFamily="mono" color="fg">
@@ -813,7 +813,7 @@ const Author = ({ name }: { name?: string }) =>
   ) : null;
 
 const Note = ({ children }: { children: React.ReactNode }) => (
-  <Text px="2.5" py="1.5" fontSize={textPx(12)} color="fg.muted">
+  <Text px="2.5" py="1.5" fontSize="note" color="fg.muted">
     {children}
   </Text>
 );

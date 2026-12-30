@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Kbd, Spinner, Text, textPx, Tooltip } from "@pervidere/design-system";
+import { Box, Button, Flex, Kbd, Spinner, Text, Tooltip } from "@pervidere/design-system";
 import { IconBack, IconBranch, IconPlay, IconStop } from "@pervidere/design-system/icons";
 import type { Snapshot } from "@pervidere/schema";
 import { type BranchRunPhase, runBranch, runnableSha, stopBranchRun, useBranchRun } from "../lib/branchRun.ts";
@@ -36,7 +36,7 @@ export function BranchBar({ commit }: { commit: NonNullable<Snapshot["commit"]> 
         )
       }
       align="center" gap="3" pl="3.5" pr="3" h="38px" flexShrink={0} minW="0" bg="diff.changed.subtle" borderBottomWidth="1px" borderColor="border" color="diff.changed.fg">
-      <Flex align="center" gap="1.5" minW="0" fontSize={textPx(12)}>
+      <Flex align="center" gap="1.5" minW="0" fontSize="note">
         <IconBranch size={13} style={{ flexShrink: 0 }} />
         <Text as="span" truncate>
           Viewing{" "}
@@ -59,7 +59,7 @@ export function BranchBar({ commit }: { commit: NonNullable<Snapshot["commit"]> 
         borderColor="diff.changed.solid"
         color="diff.changed.fg"
         _hover={{ bg: "blackAlpha.100" }}
-        fontSize={textPx(12)}
+        fontSize="note"
         gap="6px"
         data-branch-checkout=""
         title={`git switch to ${commit.ref} in your project folder (asks first; uncommitted changes can be stashed)`}
@@ -85,7 +85,7 @@ function RunBranchButton() {
   const sha = runnableSha(snapshot);
   if (!snapshot || !sha) return null;
   const mine = run.sha === sha && run.rootDir === snapshot.rootDir ? run.phase : undefined;
-  const look = { size: "xs", h: "28px", px: "10px", variant: "outline", rounded: "l2", flexShrink: 0, borderColor: "diff.changed.solid", color: "diff.changed.fg", _hover: { bg: "blackAlpha.100" }, fontSize: textPx(12), gap: "6px" } as const;
+  const look = { size: "xs", h: "28px", px: "10px", variant: "outline", rounded: "l2", flexShrink: 0, borderColor: "diff.changed.solid", color: "diff.changed.fg", _hover: { bg: "blackAlpha.100" }, fontSize: "note", gap: "6px" } as const;
   if (!mine || mine === "failed")
     return (
       <Button
@@ -118,7 +118,7 @@ function ExitButton() {
   return (
     <>
       <Tooltip content="Read from git into a folder of the app's own: your checkout, its branch and your uncommitted changes aren't touched. Exit puts the project back as you left it and deletes that folder.">
-        <Text as="span" fontSize={textPx(12)} flexShrink={0} opacity={0.85} whiteSpace="nowrap" display={{ base: "none", "2xl": "inline" }}>
+        <Text as="span" fontSize="note" flexShrink={0} opacity={0.85} whiteSpace="nowrap" display={{ base: "none", "2xl": "inline" }}>
           read only · your checkout untouched
         </Text>
       </Tooltip>
@@ -132,7 +132,7 @@ function ExitButton() {
         bg="diff.changed.solid"
         color="bg"
         _hover={{ opacity: 0.9 }}
-        fontSize={textPx(12)}
+        fontSize="note"
         gap="6px"
         title={home ? "Back to the project as you left it (Esc Esc)" : "Back to the project's working tree (Esc Esc)"}
         onClick={() => leaveWorkspace()}
@@ -147,7 +147,7 @@ function ExitButton() {
         rounded="l2"
         flexShrink={0}
         color="inherit"
-        fontSize={textPx(12)}
+        fontSize="note"
         gap="6px"
         title={`Show the project, keeping this branch view as it is (${FLIP_KEY} brings it back)`}
         onClick={() => void flipWorkspace()}

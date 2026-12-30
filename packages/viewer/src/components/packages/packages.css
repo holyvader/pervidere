@@ -1,11 +1,11 @@
 /* PackagesList.tsx: the outdated packages, in the status bar's list, the Welcome step and the Scripts tab over a failed script. */
-.pv-packages { font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-packages { font-size: var(--pv-text-note); }
 .pv-packages__folder { outline: none; }
 .pv-packages__folder + .pv-packages__folder { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--chakra-colors-border); }
 .pv-packages__folder:focus-visible, .pv-packages__failure:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; border-radius: 4px; }
 .pv-packages__head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; }
 .pv-packages__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--chakra-colors-fg); }
-.pv-packages__head code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 0.94em var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
+.pv-packages__head code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--pv-text-note) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }
 .pv-packages__list { list-style: none; margin: 0; padding: 0; }
 .pv-packages__row { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 3px 8px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
 .pv-packages__row:hover { background: var(--chakra-colors-bg-muted); }
@@ -16,9 +16,9 @@
 .pv-packages__have, .pv-packages__want { font-family: var(--chakra-fonts-mono); max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-packages__want { flex-shrink: 0; color: var(--chakra-colors-diff-changed-fg); }
 .pv-packages__others, .pv-packages__more { padding: 3px 8px; color: var(--chakra-colors-fg-subtle); }
-.pv-packages__log { margin: 2px 8px 6px; padding: 6px 8px; max-height: 160px; overflow: auto; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-error); font: calc(11.5px * var(--pv-text-scale, 1))/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.pv-packages__log { margin: 2px 8px 6px; padding: 6px 8px; max-height: 160px; overflow: auto; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-error); font: var(--pv-text-note)/1.5 var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
-.pv-packages__failure { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--chakra-colors-border); outline: none; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-packages__failure { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--chakra-colors-border); outline: none; font-size: var(--pv-text-body); }
 .pv-packages__failure > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pv-packages__failure > button { flex-shrink: 0; }
 .pv-packages__failure b { display: block; font-weight: 600; color: var(--chakra-colors-fg); }

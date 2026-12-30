@@ -27,6 +27,10 @@ import "./views.css";
 import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
 import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
 import type { DeltaRow } from "../../lib/baseDelta.ts";
+import type { GroupSide } from "../../lib/codeEditor.ts";
+import { linesElsewhere, markCalls } from "../../lib/treeDiff.ts";
+import { type DiffRow, diffRowMarks, markKind, opensFor, useFileTreeDiff, useTreeWalkOf } from "../../lib/treeDiffView.ts";
+import { clipCode, DeclarationStat, ElsewhereNote, treeDiffMenu } from "./TreeDiff.tsx";
 import { openTreeFilter, TreeTools } from "./TreeTools.tsx";
 import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
@@ -75,6 +79,7 @@ const CALL_KEYS = [
 
 /** What a call tree starts from: something that calls (not a type, a file, a library). */
 const STARTS = new Set(["component", "hook", "function", "serverAction"]);
+const NO_DIFF: DiffRow[] = [];
 /** Levels open at first. */
 const OPEN_DEPTH = 3;
 
@@ -97,7 +102,7 @@ interface Flat {
  * the project says which one answers (components/backends). Every call is shown. An invalidation lists the queries it refreshes and who reads them. Below: who
  * calls it. Selecting something outside the tree starts it there; a double-click on a row too.
  */
-export function CallTreeView({ file }: { file?: string } = {}) {
+export function CallTreeView({ file, side = "left" }: { file?: string; side?: GroupSide } = {}) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const selectedId = useExplorer((s) => s.inspectedId ?? s.selectedId);
@@ -155,7 +160,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
   // a file: each of its declarations that calls something, a group under its name (in source order),
   // its own module-level calls first; a callable: its tree; anything else (a type…): nothing to show
-  const tree = useMemo((): { rows: CallRow[]; truncated: boolean; decls?: number } | undefined => {
+  const plain = useMemo((): { rows: CallRow[]; truncated: boolean; decls?: number } | undefined => {
     const n = snapshot && index && root ? snapshot.nodes[root] : undefined;
     if (!n || !snapshot || !index) return undefined;
     const route = endpoint ? snapshot.nodes[endpoint] : undefined;
@@ -189,8 +194,17 @@ export function CallTreeView({ file }: { file?: string } = {}) {
     }
     return STARTS.has(n.kind) ? callTree(snapshot, index, n.id, undefined, connectors) : { rows: [], truncated: false };
   }, [snapshot, index, root, endpoint, connectors]);
+  // the file's diff in its tree (contract IDE-134): new, changed and gone calls on their lines
+  const diff = useFileTreeDiff(snapshot ?? undefined, file);
+  const marked = useMemo(() => {
+    if (!diff || !plain || !snapshot || !root) return undefined;
+    return markCalls(snapshot, plain.rows, diff, { id: root, module: !endpoint && snapshot.nodes[root]?.kind === "module" });
+  }, [diff, plain, snapshot, root, endpoint]);
+  const tree = useMemo(() => (plain && marked ? { ...plain, rows: marked.rows } : plain), [plain, marked]);
   // (what the open rows belong to: the same tree when a connector changed what a request is, or the project was read again)
+  // (the diff has its own: left, the tree is folded as it was)
   const treeOf = useMemo(() => ({}), [snapshot?.rootDir, root, endpoint]);
+  const inDiff = !!marked;
   // every row (folded or not), in order
   const all = useMemo(() => {
     const out: Flat[] = [];
@@ -224,10 +238,29 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   // selection outside the tab (and its call tree) goes back to All.
   const [seen, setSeen] = useState<{ sel?: string | null; tab?: string; n: number }>({ n: 0 });
   const [leave, setLeave] = useState(0);
-  const [open, setOpen] = useState<{ of?: unknown; keys: ReadonlySet<string> }>({ keys: new Set() });
+  const [opened, setOpen] = useState<Record<"plain" | "diff", { of?: unknown; keys: ReadonlySet<string> }>>({ plain: { keys: new Set() }, diff: { keys: new Set() } });
+  const open = opened[inDiff ? "diff" : "plain"];
+  const diffRows = useMemo(() => {
+    if (!marked || !diff || !snapshot) return NO_DIFF;
+    // (a declaration with nothing marked under it is a change of its own; one said once is enough)
+    const said = new Set<string>();
+    return all.map((f, i): DiffRow => {
+      const up: string[] = [];
+      for (let k = f.key.lastIndexOf("."); k > 0; k = f.key.lastIndexOf(".", k - 1)) up.push(f.key.slice(0, k));
+      const m = marked.marks.get(f.row);
+      const id = f.row.kind === "el" ? f.row.id : undefined;
+      if (m) return { key: f.key, up, id, mark: { kind: markKind(m), label: `${CHANGE_WORD[markKind(m)]} · ${clipCode(m.text, 60)}` } };
+      const h = id && !said.has(id) ? diff.hosts.get(id) : undefined;
+      if (!h || !id) return { key: f.key, up, id };
+      for (let j = i + 1; j < all.length && all[j]!.depth > f.depth; j++) if (all[j]!.depth === f.depth + 1 && marked.marks.has(all[j]!.row)) return { key: f.key, up, id };
+      said.add(id);
+      const name = snapshot.nodes[id]?.name ?? id;
+      return { key: f.key, up, id, mark: { kind: h.change, label: `${CHANGE_WORD[h.change]} · ${name}` } };
+    });
+  }, [marked, diff, all, snapshot]);
   // (a file: its declarations' groups start closed — open the ones you want)
-  const openKeys = useMemo(() => (open.of === treeOf ? open.keys : new Set(tree?.decls !== undefined ? [] : all.filter((f) => f.branch && f.depth < OPEN_DEPTH).map((f) => f.key))), [open, treeOf, tree, all]);
-  const setKeys = (keys: ReadonlySet<string>) => setOpen({ of: treeOf, keys });
+  const openKeys = useMemo(() => (open.of === treeOf ? open.keys : new Set([...(tree?.decls !== undefined ? [] : all.filter((f) => f.branch && f.depth < OPEN_DEPTH).map((f) => f.key)), ...opensFor(diffRows)])), [open, treeOf, tree, all, diffRows]);
+  const setKeys = (keys: ReadonlySet<string>) => setOpen((o) => ({ ...o, [inDiff ? "diff" : "plain"]: { of: treeOf, keys } }));
   if (selectedId !== seen.sel || activeTab !== seen.tab) {
     // started elsewhere, and something of the open file is picked: the file's tree again
     const picks = at && selectedId ? snapshot?.nodes[selectedId] : undefined;
@@ -328,6 +361,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
   const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
+    if (marked) return diffRowMarks(diffRows, new Set(rows.map((f) => f.key)));
     // (a new or deleted file has none)
     if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((f): StripRow => {
@@ -338,13 +372,16 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       return { key: f.key, depth: f.depth, name, ...(el ? { id: el } : {}) };
     });
     return rowMarks(flat, new Set(rows.map((f) => f.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, root, baseChanges, baseFiles, file]);
+  }, [snapshot, all, rows, root, baseChanges, baseFiles, file, marked, diffRows]);
+  useTreeWalkOf(side, file, !!marked, diffRows, () => scroller.current, (keys) => keys.some((k) => !openKeys.has(k)) && setKeys(new Set([...openKeys, ...keys])));
+
+  const diffMarked = useMemo(() => new Set(diffRows.flatMap((r) => (r.mark ? [r.key] : []))), [diffRows]);
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
   const endpointsRoute = file ? (whole ? routeOfFile(snapshot, whole) : undefined) : activeTab && snapshot.nodes[activeTab]?.kind === "route" ? activeTab : undefined;
   const tabs = <StartTabs snapshot={snapshot} pins={pins} active={activeTab} allLabel="Selection" />;
-  const baseCalls = rootNode && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
+  const baseCalls = rootNode && !marked && baseOpen === rootNode.id ? callsDelta(baseDelta(rootNode.id)?.rows) : undefined;
   if (!rootNode)
     return (
       <div data-strip-host="" className="pv-view pv-calls">
@@ -544,7 +581,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
           {nameEl(rootNode.id)}
           <span className="pv-calls__what">{endpoint ? `· ${servedName(snapshot.nodes[endpoint], endpoint)}` : isFile ? `· ${tree?.rows.filter((r) => r.kind === "el" && r.id !== rootNode.id).length ?? 0} of ${tree?.decls ?? 0} declarations call something` : dir === "callers" ? (byRender ? "is rendered by" : "is called by") : "calls"}</span>
         </span>
-          <BaseLetter id={rootNode.id} where="calls" />
+          {diff?.hosts.get(rootNode.id) && file ? <DeclarationStat diff={diff.hosts.get(rootNode.id)!} place={{ file, side, line: diff.hosts.get(rootNode.id)!.line }} /> : <BaseLetter id={rootNode.id} where="calls" />}
         {file && (
           <span className="pv-fileview__tools" role="toolbar" aria-label="Call tree tools">
             {callTools}
@@ -587,6 +624,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             if (line.close !== undefined) return <CloseBrace key={line.key} indent={line.close} />;
             const f = line.f!;
             const { row } = f;
+            const mark = marked?.marks.get(row);
+            const markKey = diffMarked.has(f.key) ? f.key : undefined;
             const indent = f.depth + (isFile ? 0 : 1);
             const isOpen = openKeys.has(f.key);
             const fold = (
@@ -638,12 +677,21 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 )}
               </span>
             );
+            if (row.kind === "was")
+              return (
+                <WasLine key={f.key} row={{ text: row.text }} indent={indent} level={f.depth + 1} at={f.key} onMenu={file && mark ? (e) => treeDiffMenu(e, { file, side, line: mark.line, text: row.text, id: snapshot.nodes[row.owner] && row.owner }) : undefined} />
+              );
+            const wasLine = mark?.was && file ? <WasLine row={{ text: mark.was }} indent={indent} onMenu={(e) => treeDiffMenu(e, { file, side, line: mark.line, text: mark.was })} /> : null;
             if (row.kind === "api")
-              return <RequestRow key={f.key} at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} told={row} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} />;
+              return mark ? <Fragment key={f.key}>{wasLine}<div className="pv-tdiff-host" data-base={mark.sign} data-tdiff-key={markKey} data-strip={strip.has(f.key) ? f.key : undefined}><RequestRow at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} told={row} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} /></div></Fragment> : <RequestRow key={f.key} at={{ root: snapshot.rootDir, snapshot, index, chain: [] }} call={row.call} path={row.path} owner={row.owner} told={row} level={f.depth + 1} indent={indent} number={lineNo(row.owner, row.call.line)} />;
             if (row.kind === "db")
               return (
+                <Fragment key={f.key}>
+                {wasLine}
                 <div
-                  key={f.key}
+                  data-base={mark?.sign}
+                  data-tdiff-key={markKey}
+                  data-strip={strip.has(f.key) ? f.key : undefined}
                   role="treeitem"
                   aria-level={f.depth + 1}
                   tabIndex={0}
@@ -664,10 +712,13 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                     callWords(row.call),
                   )}
                 </div>
+                </Fragment>
               );
             if (row.kind === "context")
               return (
-                <div key={f.key} role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" title={`Reads the React context ${row.name}`}>
+                <Fragment key={f.key}>
+                {wasLine}
+                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} data-base={mark?.sign} data-tdiff-key={markKey} data-strip={strip.has(f.key) ? f.key : undefined} className="pv-rtree__row pv-calls__row" title={`Reads the React context ${row.name}`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(
@@ -680,14 +731,16 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                     row.providers.length ? `provided by ${row.providers.map((p) => label(snapshot.nodes[p], p)).join(", ")}` : "no provider in the project (its default value)",
                   )}
                 </div>
+                </Fragment>
               );
             if (row.kind === "lib") {
               const pkg = row.lib ? snapshot.nodes[row.lib] : undefined;
               const libBase = !isFile && f.depth === 0 ? baseCalls?.byName.get(row.name.split(".").pop()!) : undefined;
               return (
                 <Fragment key={f.key}>
+                {wasLine}
                 {libBase?.sign === "~" && libBase.was && <WasLine row={{ ...libBase, text: libBase.was }} indent={indent} />}
-                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" data-base={libBase?.sign} onContextMenu={pkg && pkg.kind !== "external" ? (e) => rowMenu(e, pkg.id) : undefined} title={pkg && pkg.kind !== "external" ? "Its code can't be told from the source: not followed" : `A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
+                <div role="treeitem" aria-level={f.depth + 1} tabIndex={-1} className="pv-rtree__row pv-calls__row" data-base={mark?.sign ?? libBase?.sign} data-tdiff-key={markKey} data-strip={strip.has(f.key) ? f.key : undefined} onContextMenu={pkg && pkg.kind !== "external" ? (e) => rowMenu(e, pkg.id) : undefined} title={pkg && pkg.kind !== "external" ? "Its code can't be told from the source: not followed" : `A library's ${row.via === "hook" ? "hook" : "function"}: not followed`}>
                   {lineNo(row.owner, row.line)}
                   {fold}
                   {src(
@@ -735,7 +788,9 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             const n = snapshot.nodes[row.id];
             const query = n?.queries?.find((q) => q.kind === "query" && q.key);
             const mutation = n?.queries?.some((q) => q.kind === "mutation");
-            const change = changeOf(snapshot, row.id);
+            // (the diff's own letter, while it is on)
+            const host = diff?.hosts.get(row.id);
+            const change = host ? undefined : changeOf(snapshot, row.id);
             // a file's declaration (the tree's first level): written as it is declared
             const decl = isFile && f.depth === 0 && row.id !== rootNode.id;
             const note = row.id === rootNode.id ? undefined : [query?.key ? `query ${keyText(query.key)}` : mutation ? "mutation" : undefined, row.via === "action" || n?.kind === "serverAction" ? "server action" : undefined].filter(Boolean).join(" · ");
@@ -750,6 +805,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             };
             return (
               <Fragment key={f.key}>
+              {wasLine}
               {baseRow?.sign === "~" && baseRow.was && <WasLine row={{ ...baseRow, text: baseRow.was }} indent={indent} />}
               <div
                 role="treeitem"
@@ -760,7 +816,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                 className="pv-rtree__row pv-calls__row"
                 data-strip={strip.has(f.key) ? f.key : undefined}
                 data-change={change}
-                data-base={baseRow?.sign}
+                data-base={mark?.sign ?? (host?.change === "added" ? "+" : undefined) ?? baseRow?.sign}
+                data-tdiff-key={markKey}
                 data-cov={cc?.state}
                 data-cov-row={cc && cc.state !== "none" ? cc.state : undefined}
                 data-cov-focus={covMarks.has(f.key) ? covMarkValue : undefined}
@@ -793,7 +850,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                           </span>
                         )}
                         <CallName name={row.member && n ? `${displayName(n)}.${row.member}` : n ? displayName(n) : row.id} of={decl ? undefined : n} />
-                        {n ? <CallSignature owner={n} member={row.member} /> : <Tok k="punct">()</Tok>}
+                        {mark?.text.includes("(") ? <span className="pv-tdiff-code" title={mark.text}>{clipCode(mark.text.slice(mark.text.indexOf("(")))}</span> : n ? <CallSignature owner={n} member={row.member} /> : <Tok k="punct">()</Tok>}
                       </span>
                     )}
                     {change && (
@@ -801,7 +858,8 @@ export function CallTreeView({ file }: { file?: string } = {}) {
                         {CHANGE_LETTER[change]}
                       </span>
                     )}
-                    {!change && row.id !== rootNode.id && <BaseLetter id={row.id} where="calls" />}
+                    {host && file && row.id !== rootNode.id && <DeclarationStat diff={host} place={{ file, side, line: host.line }} />}
+                    {!change && !host && row.id !== rootNode.id && <BaseLetter id={row.id} where="calls" />}
                     {cc?.pills.map((p) => (
                       <span key={`${p.line}:${p.col}`} data-menu="" tabIndex={-1} onContextMenu={(e) => (e.stopPropagation(), openMenu(e, () => callPillMenu(callerFile ?? "", p.line, p.label), p.label))}>
                         <CovChip state={p.state} text={p.label} title={`${p.label} (line ${p.line})`} />
@@ -822,6 +880,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
             );
           })}
           {rows.length > 0 && !isFile && <CloseBrace indent={0} />}
+          {diff && marked && file && <ElsewhereNote count={linesElsewhere(diff, marked.shown)} none={!diffMarked.size && !diff.hosts.has(rootNode.id)} place={{ file, side, line: diff.first }} />}
         </div>
         )}
         {/* the other way: who calls it — what a change to it reaches (a file: its declarations each have theirs) */}
@@ -873,9 +932,9 @@ function callsDelta(rows: DeltaRow[] | undefined): { byName: Map<string, DeltaRo
 }
 
 /** A line the base had: struck through, in the removed colour (a call gone, or a call as it was). */
-function WasLine({ row, indent }: { row: DeltaRow; indent: number }) {
+function WasLine({ row, indent, level, at, onMenu }: { row: Pick<DeltaRow, "text">; indent: number; level?: number; at?: string; onMenu?: (e: MouseEvent) => void }) {
   return (
-    <div className="pv-calls__row pv-base-was" role="presentation" title={`On the base branch: ${row.text}`}>
+    <div className="pv-calls__row pv-base-was" role={level ? "treeitem" : "presentation"} aria-level={level} tabIndex={onMenu ? -1 : undefined} data-menu={onMenu ? "" : undefined} data-tdiff-key={at} data-strip={at} onContextMenu={onMenu} title={`${onMenu ? "Before" : "On the base branch"}: ${row.text}`}>
       <span className="pv-calls__ln" />
       <span className="pv-calls__fold" />
       <span className="pv-calls__src">
@@ -883,7 +942,7 @@ function WasLine({ row, indent }: { row: DeltaRow; indent: number }) {
         <span className="pv-base-was__sign" aria-label="removed">
           −
         </span>
-        <Tok k="fn">{row.text}</Tok>
+        <Tok k="fn">{onMenu ? clipCode(row.text) : row.text}</Tok>
         <Tok k="punct">;</Tok>
       </span>
     </div>

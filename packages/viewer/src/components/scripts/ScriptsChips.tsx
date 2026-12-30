@@ -1,4 +1,4 @@
-import { ActionIconButton, Box, chakra, Flex, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Box, chakra, Flex } from "@pervidere/design-system";
 import { IconClose, IconScripts } from "@pervidere/design-system/icons";
 import { runWords, scriptLabel, useScripts } from "../../lib/scripts.ts";
 import { RunMark } from "./ScriptsConsole.tsx";
@@ -15,7 +15,7 @@ const Chip = chakra("button", {
     px: "2",
     rounded: "l2",
     flexShrink: 0,
-    fontSize: textPx(12),
+    fontSize: "note",
     color: "fg.muted",
     cursor: "pointer",
     whiteSpace: "nowrap",

@@ -163,7 +163,7 @@ IDE-82 a file that declares no component but renders one, as an app's entry file
   tags: files
 IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
   tags: scripts
-IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
+IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row has a green dot and its address, a folded repository how many run, and a row that is only open says nothing
   tags: projects, scripts
 IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
   tags: files
@@ -221,6 +221,12 @@ IDE-130 What changed lists what others brought to the target branch: a commit ma
   tags: git
 IDE-131 a menu open on screen stays open until you pick or leave it: a file that finishes loading in Code doesn't take the focus from it
   tags: menus
+IDE-132 a file's diff shows its changes wherever it is asked for, with an assistant's changes on screen too: from Changes in Code with a change in sight, from the file's row in the view it is in; a deleted file's opens in All changes
+  tags: git, editor
+IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
+  tags: editor
+IDE-134 Show diff in a file's Call tree or Render tree shows the diff in that tree: a new or changed call or element marked on its row, a gone one where it was, a changed declaration with its lines added and removed, and how many changed lines the tree has no row for, with the way to them in Code; Show file leaves the tree as it was
+  tags: git, editor
 IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
   tags: saving, plugins
 IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
@@ -235,6 +241,7 @@ IDE-163 a program in the terminal is told of the open file or the lines you sele
   tags: assistants
 IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
   tags: assistants
+IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
 IDE-190 a panel can hold switches of the app's own settings: each is the setting itself, under the name and in the section Settings has for it, and changes only when you click it; the panel's file names which, never what one is called or set to
   tags: panels, settings
 IDE-191 only settings that change how the app looks or what it tells you can be a switch in a panel; one that lets an assistant or the project do more by itself, as Bypass or tests without asking, stays in Settings, and a panel that names it is listed with why and never drawn

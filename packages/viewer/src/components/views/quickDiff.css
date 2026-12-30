@@ -1,6 +1,6 @@
 /* The change bars' quick diff: a peek under the change (QuickDiff.tsx), the lines as they were and are. */
 .pv-qdiff { position: sticky; left: 8px; box-sizing: border-box; margin: 4px 14px 6px 8px; border: 1px solid var(--chakra-colors-border); border-top: 2px solid var(--chakra-colors-diff-changed-solid, var(--chakra-colors-diff-changed-fg)); border-radius: 6px; background: var(--chakra-colors-panel-bg); overflow: hidden; font-family: var(--chakra-fonts-body); outline: none; }
-.pv-qdiff__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-qdiff__bar { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-note); }
 .pv-qdiff__bar b[data-kind="added"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-qdiff__bar b[data-kind="changed"] { color: var(--chakra-colors-diff-changed-fg); }
 .pv-qdiff__bar b[data-kind="removed"] { color: var(--chakra-colors-diff-removed-fg); }
@@ -15,7 +15,7 @@
 .pv-qdiff__btn:focus-visible, .pv-qdiff__icon:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid, var(--chakra-colors-fg)); }
 .pv-qdiff__btn:disabled, .pv-qdiff__icon:disabled { opacity: 0.45; cursor: default; }
 .pv-qdiff__code { padding: 4px 0; background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); font-family: var(--chakra-fonts-code); max-height: 22em; overflow: auto; }
-.pv-qdiff__line { display: flex; white-space: pre; font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.55; }
+.pv-qdiff__line { display: flex; white-space: pre; font-size: var(--pv-text-note); line-height: 1.55; }
 .pv-qdiff__line[data-sign="-"] { --s: var(--chakra-colors-diff-removed-fg); background: color-mix(in srgb, var(--chakra-colors-diff-removed-fg) 12%, transparent); }
 .pv-qdiff__line[data-sign="+"] { --s: var(--chakra-colors-diff-added-fg); background: color-mix(in srgb, var(--chakra-colors-diff-added-fg) 12%, transparent); }
 .pv-qdiff__no { width: 4ch; padding-right: 1ch; text-align: right; flex-shrink: 0; color: var(--chakra-colors-fg-subtle); user-select: none; }

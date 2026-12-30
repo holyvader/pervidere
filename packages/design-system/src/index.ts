@@ -107,6 +107,7 @@ export { ActionIconButton, type ActionIconButtonProps } from "./components/Actio
 export { BoundaryChip, CodeChip, KindChip } from "./components/Chip.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./components/DataTable.tsx";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState.tsx";
+export { ItemRow, type ItemRowProps } from "./components/ItemRow.tsx";
 export { Modal, type ModalProps } from "./components/Modal.tsx";
 export { PANEL_STRIP, Panel, PanelBar, PanelHeader, PanelSection, type PanelCollapse, type PanelResize, type PanelSectionProps } from "./components/Panel.tsx";
 export { PropertyList, type PropertyItem } from "./components/PropertyList.tsx";

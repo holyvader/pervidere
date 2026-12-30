@@ -1,3 +1,5 @@
+import { FILE_TONE as TONE } from "../../lib/changesList.ts";
+import { useInsideFiles } from "../../lib/insideFiles.ts";
 import { ChangedEndpoints } from "../backends/OutsideCallers.tsx";
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
@@ -98,7 +100,6 @@ const CHANGE_VIEWS: [ViewKind, ViewMode][] = [["diagram", "diagram"], ["render",
 
 /** A / M / D, the same letters everywhere in the window (an untracked file is added: its tooltip says untracked). */
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
-const TONE: Record<GitStatusFile["status"], "added" | "changed" | "removed"> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 const STATUS_WORD: Record<GitStatusFile["status"], string> = { modified: "modified", added: "added", untracked: "added (untracked)", deleted: "deleted", renamed: "renamed" };
 const MARK: Record<ElementChange, string> = { added: "A", changed: "M" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -459,7 +460,12 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   );
   const [lastView, setLastView] = usePersistentState<ViewKind>("pervidere.allChangesView", "diagram");
   // a comparison opened at a file (the Git panel's commit file rows, F7) starts there
-  const [history, setHistory] = useState<ChangesHistory>(() => ({ stack: [{ scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 }));
+  // (so does a deleted file picked in Changes, in Code: what was in it)
+  const [history, setHistory] = useState<ChangesHistory>(() => {
+    const { source, startAt } = useCompareDialog.getState();
+    const file = source === "worktree" ? startAt : undefined;
+    return { stack: [file ? { scope: { kind: "file", path: file }, view: "code" } : { scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 };
+  });
   const { scope, view } = history.stack[history.i]!;
   useEffect(() => setLastView(view), [view, setLastView]);
   const go = useCallback((p: Partial<ChangesPlace>) => setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, ...p })), []);
@@ -848,6 +854,7 @@ function ChangedFilesTree({
   inView?: string;
   onScope: (s: Scope) => void;
 }) {
+  const inside = useInsideFiles(snapshot.rootDir);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   // unchanged files start closed (their elements shown once opened)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -904,8 +911,8 @@ function ChangedFilesTree({
                 />
               );
             const f = lf;
-            const els = byFile?.get(f.path) ?? [];
-            const gone = removed?.get(f.path) ?? [];
+            const els = (inside && byFile?.get(f.path)) || [];
+            const gone = (inside && removed?.get(f.path)) || [];
             const kids = els.length + gone.length;
             const isOpen = !closed.has(f.path) || (scope.kind !== "all" && scope.kind !== "file" && scope.path === f.path);
             const deleted = f.status === "deleted";

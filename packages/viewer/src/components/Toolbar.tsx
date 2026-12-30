@@ -1,4 +1,4 @@
-import { Box, BrandMark, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, BrandMark, Flex, Text } from "@pervidere/design-system";
 import { FolderSwitcher } from "./FolderSwitcher.tsx";
 import { FlowPill } from "./flows/FlowPill.tsx";
 import { NeedsYouChip } from "./projects/NeedsYouChip.tsx";
@@ -36,7 +36,7 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
       <Flex flex="1 1 auto" minW="0" align="center" gap="1">
         <Flex align="center" gap="8px" flexShrink={0} mr="1">
           <BrandMark />
-          <Text fontSize={textPx(12.5)} fontWeight="bold" color="fg" hideBelow="xl">
+          <Text fontSize="body" fontWeight="bold" color="fg" hideBelow="xl">
             Pervidere
           </Text>
         </Flex>

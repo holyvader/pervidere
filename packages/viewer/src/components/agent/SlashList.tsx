@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Spinner, Text } from "@pervidere/design-system";
 import { Fragment, useEffect, useRef } from "react";
 import { slashGroup, type SlashItem, slashName } from "../../lib/slashCommands.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -22,7 +22,7 @@ interface Props {
 
 function Group({ label }: { label: string }) {
   return (
-    <Text role="presentation" px="2.5" pt="1" pb="1" fontSize={textPx(10.5)} fontWeight="semibold" color="fg.subtle" textTransform="uppercase" letterSpacing="0.04em">
+    <Text role="presentation" px="2.5" pt="1" pb="1" fontSize="note" fontWeight="semibold" color="fg.subtle">
       {label}
     </Text>
   );
@@ -36,7 +36,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
     else list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
   return (
-    <Box position="absolute" left="0" right="0" bottom="calc(100% + 4px)" zIndex="2" bg="bg.panel" borderWidth="1px" borderColor="border.emphasized" rounded="l2" boxShadow="md" py="1" fontSize={textPx(12)} data-testid="slash-skills">
+    <Box position="absolute" left="0" right="0" bottom="calc(100% + 4px)" zIndex="2" bg="bg.panel" borderWidth="1px" borderColor="border.emphasized" rounded="l2" boxShadow="md" py="1" fontSize="note" data-testid="slash-skills">
       <Box ref={list} role="listbox" id="pv-slash-skills" aria-label="Commands and skills" maxH="260px" overflowY="auto">
         {items.map((it, i) => {
           const c = it.command;
@@ -76,7 +76,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                   </Text>
                 )}
                 {c?.hint && (
-                  <Text as="span" fontFamily="mono" fontSize={textPx(11)} flexShrink={0} color="fg.subtle">
+                  <Text as="span" fontFamily="mono" fontSize="note" flexShrink={0} color="fg.subtle">
                     {c.hint}
                   </Text>
                 )}
@@ -84,7 +84,7 @@ export function SlashList({ items, active, off, loading, onPick, onHover }: Prop
                   {it.skill?.title && <Text as="span" color="fg">{it.skill.title} · </Text>}
                   {description}
                 </Text>
-                <Text as="span" fontSize={textPx(10.5)} color="fg.subtle" flexShrink={0}>
+                <Text as="span" fontSize="note" color="fg.subtle" flexShrink={0}>
                   {c ? c.aliases?.map((a) => `/${a}`).join(" ") : it.mcp ? it.mcp.server : it.ask ? (it.ask === "asking" ? <Spinner size="xs" /> : null) : isOff ? "off" : it.skill.source === "user" ? "yours" : "project"}
                 </Text>
               </chakra.div>

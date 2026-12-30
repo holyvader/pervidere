@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, FormField, Input, Modal, SegmentedControl, Spinner, Text, Textarea, textPx } from "@pervidere/design-system";
+import { Alert, Button, Flex, FormField, Input, Modal, SegmentedControl, Spinner, Text, Textarea } from "@pervidere/design-system";
 import type { AgentEngine, LibraryScope } from "@pervidere/schema";
 import { PANEL_LIMITS, PANEL_SOURCES, PANEL_SWITCHES } from "@pervidere/schema/panels";
 import { sourcesOn, useCatalogue } from "../../lib/panelCatalogue.ts";
@@ -117,7 +117,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
           </FormField>
         )}
         {failed && !making && (
-          <Text role="alert" color="diff.removed.fg" fontSize={textPx(12.5)} css={{ overflowWrap: "anywhere" }}>
+          <Text role="alert" color="diff.removed.fg" fontSize="body" css={{ overflowWrap: "anywhere" }}>
             {failed}
           </Text>
         )}
@@ -191,7 +191,7 @@ function DeleteDialog({ panel }: { panel: PanelKey }) {
       }
     >
       {error && (
-        <Text role="alert" color="diff.removed.fg" fontSize={textPx(12.5)}>
+        <Text role="alert" color="diff.removed.fg" fontSize="body">
           {error}
         </Text>
       )}

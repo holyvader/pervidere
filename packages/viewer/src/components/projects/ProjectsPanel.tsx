@@ -1,7 +1,7 @@
 import { useExplorer } from "../../store.ts";
 import { FoldButton } from "../containers/ViewBar.tsx";
-import { ActionIconButton, Box, FilterChoices, FilterField, FilterRow, PanelBar, Spinner, StateDot } from "@pervidere/design-system";
-import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlay, IconPlus, IconRescan, IconStop, IconWorktree } from "@pervidere/design-system/icons";
+import { ActionIconButton, Box, FilterChoices, FilterField, FilterRow, ItemRow, PanelBar, Spinner, StateDot } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlus, IconRescan, IconStop, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
@@ -13,17 +13,19 @@ import { readAgain, refreshNow } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
 import { forget, groupActions, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
-import { runName, type RunningScript, runsLabel, stopRuns, useRunning } from "../../lib/runningScripts.ts";
+import { portOf, scriptLabel } from "../../lib/scripts.ts";
+import { openInBrowser } from "../../lib/pluginLinks.ts";
+import { ranFor, runName, type RunningScript, runsLabel, stopRuns, useRunning } from "../../lib/runningScripts.ts";
 import { ProjectTip } from "./ProjectTip.tsx";
 import { RequestNumber } from "./RequestNumber.tsx";
 import "./projects.css";
 
 /*
  * The Projects panel (activity bar: Projects; design canvas boards 1, 2, 4, 6): every folder the app
- * knows, by repository, each worktree a two-line row — ticket key + title, then branch ·
- * ahead/behind · changed · unsaved; what runs there (a solid label) and the assistant's word on the right.
+ * knows, by repository, each worktree a two-line row (ItemRow): its title, with what runs there and the
+ * assistant's word on the right, then ticket or branch, commits, changes, and the pull request on the right.
  * What runs is over the list too (RunningNow), always in sight. The list keeps to what tells rows
- * apart: the kind (its icon says it too), the repository and the folder are in the tooltips. Click /
+ * apart: the kind (its icon says it too), the repository, the folder and a ticket's branch are in the cards. Click /
  * Enter opens, every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
  */
 
@@ -235,7 +237,7 @@ export function GroupHeader({ g, collapsed, onMenu, picked }: { g: PanelGroup; c
           <div className="pv-proj__l1">
             <span className="pv-proj__name pv-proj__trunc">{g.title}</span>
             {g.version && <span className="pv-proj__muted">{g.version}</span>}
-            {running > 0 ? <span className="pv-proj__right"><RunLabel text={`${running} running`} /></span> : <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>}
+            {running > 0 ? <span className="pv-proj__right"><RunMark text={`${running} running`} /></span> : <span className="pv-proj__right pv-proj__muted">{g.rows.length > 1 ? `${g.rows.length - 1} ${g.rows.length === 2 ? "worktree" : "worktrees"}` : ""}</span>}
           </div>
           {g.hint && (
             <div className="pv-proj__l2">
@@ -249,12 +251,42 @@ export function GroupHeader({ g, collapsed, onMenu, picked }: { g: PanelGroup; c
 }
 
 
-/** A's solid label (Bart's pick, 2026-12-29): what runs, on the rows, on a folded repository and in Running now. */
-function RunLabel({ text }: { text: string }) {
+/** What runs, on a folded repository and on a row: a green dot and its words. */
+function RunMark({ text }: { text: string }) {
   return (
     <span className="pv-proj__run">
-      <IconPlay size={9} fill="currentColor" aria-hidden />
+      <span className="pv-proj__dot" aria-hidden />
       <span className="pv-proj__trunc">{text}</span>
+    </span>
+  );
+}
+
+/** A running script's address: its port, a link to the page. */
+function PortLink({ run }: { run: RunningScript }) {
+  if (!run.url) return null;
+  return (
+    <button
+      type="button"
+      className="pv-link"
+      tabIndex={-1}
+      title={`Open ${run.url} in the browser`}
+      onClick={(e) => {
+        e.stopPropagation();
+        openInBrowser(run.url!);
+      }}
+    >
+      {portOf(run.url)}
+    </button>
+  );
+}
+
+/** A row's running scripts: the one there is by its port (its name when it has none), or how many. */
+function Runs({ runs }: { runs: readonly RunningScript[] }) {
+  const one = runs.length === 1 ? runs[0]! : undefined;
+  return (
+    <span className="pv-proj__run" title={runs.map(runName).join(", ")}>
+      <span className="pv-proj__dot" aria-hidden />
+      {one?.url ? <PortLink run={one} /> : <span className="pv-proj__trunc">{runsLabel(runs)}</span>}
     </span>
   );
 }
@@ -265,62 +297,89 @@ function RunningNow({ rows }: { rows: { group?: PanelGroup; row: PanelRow }[] })
   if (!rows.length) return null;
   return (
     <section className="pv-proj__now" aria-label="Running now" data-running-now="">
-      <div className="pv-proj__now-head">
-        <IconPlay size={11} fill="currentColor" aria-hidden />
-        Running now
-        <span className="pv-proj__right">{rows.length}</span>
-      </div>
-      <div className="pv-proj__now-list">
-        {rows.map(({ group, row }) => {
-          const runs = row.runs!;
+      <div className="pv-proj__section">Running now</div>
+      <div className="pv-proj__now-list" role="list">
+        {rows.flatMap(({ group, row }) => {
           const actions = rowActions(group, row);
           const where = group ? (row.issue ? row.issue.kicker : row.title) : "";
           const name = group?.title ?? row.title;
-          const ending = runs.every((r) => stopping[r.id]);
-          const what = runs.length === 1 ? runName(runs[0]!) : `${runs.length} scripts`;
-          const label = `${ending ? "Stopping" : "Stop"} ${what} in ${[name, where].filter(Boolean).join(", ")}`;
-          return (
-            <div key={row.dir} className="pv-proj__now-row" data-run-dir={row.dir} onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, group?.title), row.title)}>
-              <ProjectTip tip={rowTip(row, group?.title)}>
-                <button type="button" className="pv-proj__now-open" data-proj-item="" data-menu="" aria-label={`${[name, where].filter(Boolean).join(", ")}: ${runs.map(runName).join(", ")}. Show the output`} onClick={() => actions.output!(newest(runs))}>
-                  <span className="pv-proj__name pv-proj__trunc">{name}</span>
-                  {(group?.hint ?? row.hint) && <span className="pv-proj__muted pv-proj__mono pv-proj__trunc">{group?.hint ?? row.hint}</span>}
-                  {where && <span className="pv-proj__now-where pv-proj__mono pv-proj__trunc">{where}</span>}
-                  <span className="pv-proj__right">
-                    <RunLabel text={runsLabel(runs)} />
-                  </span>
-                </button>
+          const place = [name, where].filter(Boolean).join(", ");
+          return row.runs!.map((run) => {
+            const label = `${stopping[run.id] ? "Stopping" : "Stop"} ${runName(run)} in ${place}`;
+            const hint = group?.hint ?? row.hint;
+            const menu = (e: ReactMouseEvent) => openMenu(e, () => rowMenuEntries(row, actions, group?.title), row.title);
+            return (
+              <ProjectTip key={run.id} tip={rowTip(row, group?.title)} onMenu={menu}>
+                <ItemRow
+                  className="pv-proj__row"
+                  role="listitem"
+                  data-run-dir={row.dir}
+                  onClick={() => actions.output!(run)}
+                  onContextMenu={menu}
+                  icon={<span className="pv-proj__dot" aria-hidden />}
+                  title={
+                    <button type="button" className="pv-proj__open pv-item__cut" data-proj-item="" data-menu="" aria-label={`${runName(run)} in ${place}. Show the output`} onClick={(e) => (e.stopPropagation(), actions.output!(run))}>
+                      {scriptLabel(run.script)}
+                    </button>
+                  }
+                  now={
+                    <>
+                      <PortLink run={run} />
+                      <button type="button" className="pv-proj__stop" aria-label={label} title={label} disabled={!!stopping[run.id]} onClick={(e) => (e.stopPropagation(), void stopRuns([run]))}>
+                        {stopping[run.id] ? <Spinner size="xs" /> : <IconStop size={10} fill="currentColor" />}
+                      </button>
+                    </>
+                  }
+                  facts={[<span className="pv-item__cut">{hint ? `${name} ${hint}` : name}</span>, where && <span className="pv-item__cut">{where}</span>, ranFor(run)]}
+                />
               </ProjectTip>
-              <button type="button" className="pv-proj__stop" aria-label={label} title={label} disabled={ending} onClick={() => void stopRuns(runs)}>
-                {ending ? <Spinner size="xs" /> : <IconStop size={10} fill="currentColor" />}
-              </button>
-            </div>
-          );
+            );
+          });
         })}
       </div>
     </section>
   );
 }
-const newest = (runs: readonly RunningScript[]) => runs[runs.length - 1]!;
 
 export function Row({ row, nested, actions, project, remote, picked }: { picked?: Picked; row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
   const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
   const request = row.state === "missing" ? undefined : requestOf(requests, row.branch, row.head);
   const word = activityWord(row);
-  const sep = <span className="pv-proj__sep">·</span>;
-  const parts: ReactNode[] = [];
-  if (row.hint) parts.push(<span key="p" className="pv-proj__mono pv-proj__trunc">{row.hint}</span>);
-  if (row.operation) parts.push(<span key="op" className="pv-proj__warn">{cap(row.operation)} in progress</span>);
-  if (row.branch && !row.titleIsBranch) parts.push(<span key="b" className="pv-proj__mono pv-proj__trunc">{row.branch}</span>);
-  else if (!row.branch && row.head && row.kind !== "folder" && !row.titleIsBranch) parts.push(<span key="h" className="pv-proj__mono">detached {row.head}</span>);
-  if (row.ahead) parts.push(<span key="a" className="pv-proj__ahead">↑{row.ahead}</span>);
-  if (row.behind) parts.push(<span key="bh" className="pv-proj__behind">↓{row.behind}</span>);
-  if (row.changed !== undefined && row.kind !== "folder") parts.push(<span key="c">{row.changed ? `${row.changed} changed` : "clean"}</span>);
-  if (row.unsaved) parts.push(<span key="u" className="pv-proj__unsaved">● {row.unsaved} unsaved</span>);
-  const line2 = parts.flatMap((p, i) => (i ? [<span key={`s${i}`}>{sep}</span>, p] : [p]));
+  const code = (text: string) => <span className="pv-proj__mono pv-item__cut">{text}</span>;
+  // the ticket first; with one, the branch is in the card
+  const facts: ReactNode[] = [
+    row.issue && (
+      <button
+        type="button"
+        className="pv-link pv-proj__ticket"
+        data-origin={row.origin}
+        tabIndex={-1}
+        title={`Open ticket ${row.badge}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.ticket(false);
+        }}
+        onContextMenu={(e) => openMenu(e, () => badgeMenuEntries(row, actions), row.badge)}
+      >
+        {row.badge}
+      </button>
+    ),
+    row.hint && code(row.hint),
+    row.operation && <span className="pv-proj__warn">{cap(row.operation)} in progress</span>,
+    !row.issue && !row.titleIsBranch && (row.branch ? code(row.branch) : row.head && row.kind !== "folder" && code(`detached ${row.head}`)),
+    (row.ahead || row.behind) && (
+      <>
+        {!!row.ahead && <span className="pv-proj__ahead">↑{row.ahead}</span>}
+        {!!row.behind && <span className="pv-proj__behind">↓{row.behind}</span>}
+      </>
+    ),
+    row.changed !== undefined && row.kind !== "folder" && (row.changed ? `${row.changed} changed` : "clean"),
+    !!row.unsaved && <span className="pv-proj__unsaved">● {row.unsaved} unsaved</span>,
+  ];
+  const menu = (e: ReactMouseEvent) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title);
   return (
-    <ProjectTip tip={rowTip(row, project)}>
-      <div
+    <ProjectTip tip={rowTip(row, project, request, () => actions.ticket(false))} still={!!picked} onMenu={menu}>
+      <ItemRow
         className="pv-proj__row"
         {...pickedProps(picked)}
         role="treeitem"
@@ -345,42 +404,40 @@ export function Row({ row, nested, actions, project, remote, picked }: { picked?
             if (!row.discarding) actions.open();
           }
         }}
-        onContextMenu={(e) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title)}
-      >
-        <span className="pv-proj__icon" data-origin={row.origin} data-kind={row.kind}>
-          <OriginIcon row={row} />
-        </span>
-        <div className="pv-proj__body">
-          <div className="pv-proj__l1">
-            {row.issue && (
-              <span className="pv-proj__badge" data-origin={row.origin} onContextMenu={(e) => openMenu(e, () => badgeMenuEntries(row, actions), row.badge)}>
-                {row.badge}
-              </span>
-            )}
+        onContextMenu={menu}
+        icon={
+          <span className="pv-proj__icon" data-origin={row.origin} data-kind={row.kind}>
+            <OriginIcon row={row} />
+          </span>
+        }
+        title={
+          <>
             {row.chat && (
               <span className="pv-proj__chat" role="img" aria-label="Asked for in a chat">
                 <IconAgent size={12} />
               </span>
             )}
-            <span className={`pv-proj__title pv-proj__trunc${row.titleIsBranch ? " pv-proj__mono" : ""}`}>{row.title}</span>
+            <span className={`pv-proj__title pv-item__cut${row.titleIsBranch ? " pv-proj__mono" : ""}`}>{row.title}</span>
             {row.version && <span className="pv-proj__muted">{row.version}</span>}
-          </div>
-          {line2.length > 0 && <div className="pv-proj__l2">{line2}</div>}
-        </div>
-        {(word || request || row.runs) && (
-          <div className="pv-proj__end">
-            {word && (
-              <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
-                {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
-                {row.discarding && <Spinner size="xs" />}
-                {word}
-              </span>
-            )}
-            {row.runs && <RunLabel text={runsLabel(row.runs)} />}
-            {request && <RequestNumber r={request} dir={row.dir} />}
-          </div>
-        )}
-      </div>
+          </>
+        }
+        now={
+          (word || row.runs) && (
+            <>
+              {row.runs && <Runs runs={row.runs} />}
+              {word && (
+                <span className="pv-proj__activity" data-activity={row.activity ?? row.state}>
+                  {(row.activity === "needs-input" || row.activity === "working" || row.activity === "done") && <StateDot state={row.activity} size={6} spin={row.activity === "working"} />}
+                  {row.discarding && <Spinner size="xs" />}
+                  {word}
+                </span>
+              )}
+            </>
+          )
+        }
+        facts={facts}
+        end={request && <RequestNumber r={request} dir={row.dir} />}
+      />
     </ProjectTip>
   );
 }

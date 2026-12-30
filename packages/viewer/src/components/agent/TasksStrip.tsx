@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Text } from "@pervidere/design-system";
 import { IconChevronDown, IconChevronRight, IconDone, IconInProgress, IconPending } from "@pervidere/design-system/icons";
 import type { AgentTodo } from "@pervidere/schema";
 import { useState } from "react";
@@ -18,7 +18,7 @@ export function TasksStrip() {
   const open = foldedOn !== todos;
   const done = todos.filter((t) => t.status === "completed").length;
   return (
-    <Box mb="2" fontSize={textPx(12)}>
+    <Box mb="2" fontSize="note">
       <chakra.button
         type="button"
         aria-expanded={open}

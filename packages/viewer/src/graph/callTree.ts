@@ -36,7 +36,9 @@ export type CallRow =
   | { kind: "query"; id: string; key: string[]; readers: string[]; line: number }
   | { kind: "context"; name: string; owner: string; providers: string[]; line?: number }
   /** A library's hook or function it calls (`useParams` from the router, `queryOptions`…); `lib`: the package's node, if known. */
-  | { kind: "lib"; name: string; lib?: string; via: "hook" | "call"; owner: string; line?: number };
+  | { kind: "lib"; name: string; lib?: string; via: "hook" | "call"; owner: string; line?: number }
+  /** A call the file no longer makes, in its diff only (lib/treeDiff.ts): as it was written. */
+  | { kind: "was"; text: string; name: string; owner: string };
 
 /** The relations a call tree follows. */
 export const CALLS: Record<string, "hook" | "call" | "action"> = { usesHook: "hook", invokes: "call", invokesAction: "action" };

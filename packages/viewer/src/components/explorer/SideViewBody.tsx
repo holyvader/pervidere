@@ -1,4 +1,4 @@
-import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text, textPx } from "@pervidere/design-system";
+import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text } from "@pervidere/design-system";
 import { IconFolderTree, IconList, IconLocate, IconNameGroups, IconPanelBottom, IconRescan } from "@pervidere/design-system/icons";
 import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
@@ -286,7 +286,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
             setMenu({ place: "picked", at: { x: e.clientX, y: e.clientY } });
           }}
           align="center" gap="2" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" bg="bg.subtle" role="toolbar" aria-label="Picked elements">
-          <Text flex="1" minW="0" fontSize={textPx(12)} fontWeight="medium" truncate>
+          <Text flex="1" minW="0" fontSize="note" fontWeight="medium" truncate>
             {pickedNow.count} selected
           </Text>
           <Button size="2xs" variant="ghost" onClick={clearPicked}>

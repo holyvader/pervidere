@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Popover, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Popover, Text } from "@pervidere/design-system";
 import { IconCost } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
@@ -76,10 +76,10 @@ export function UsageButton() {
         </chakra.button>
       }
     >
-      <Flex direction="column" gap="3" p="3" fontSize={textPx(12)} onContextMenu={(e) => openMenu(e, () => usageMenu(rows, cost), "Usage")}>
+      <Flex direction="column" gap="3" p="3" fontSize="note" onContextMenu={(e) => openMenu(e, () => usageMenu(rows, cost), "Usage")}>
         {limitGroups(rows).map(([group, meters]) => (
           <Flex key={group} direction="column" gap="2" role="group" aria-label={group}>
-            <Text fontSize={textPx(10.5)} fontWeight="semibold" color="fg.subtle" textTransform="uppercase" letterSpacing="0.04em">
+            <Text fontSize="note" fontWeight="semibold" color="fg.subtle">
               {group}
             </Text>
             {meters.map((l) => {
@@ -97,7 +97,7 @@ export function UsageButton() {
                   <Box h="5px" mt="1" rounded="full" bg="bg.emphasized" overflow="hidden">
                     <Box h="full" rounded="full" bg={fillOf(l)} style={{ width: `${filled(l)}%` }} />
                   </Box>
-                  <Text fontSize={textPx(11)} color="fg.muted" mt="1" css={{ "&::first-letter": { textTransform: "uppercase" } }}>
+                  <Text fontSize="note" color="fg.muted" mt="1" css={{ "&::first-letter": { textTransform: "uppercase" } }}>
                     {l.resetsAt ? resetText(l.resetsAt) : "No reset time reported"}
                   </Text>
                 </Box>
@@ -112,7 +112,7 @@ export function UsageButton() {
           </Flex>
         )}
         {limits && head && (
-          <Text fontSize={textPx(11)} color="fg.subtle" title={limitsText(rows)}>
+          <Text fontSize="note" color="fg.subtle" title={limitsText(rows)}>
             Updated {momentText(limits.at)}, after {ai}'s last turn{rows.some((l) => windowOver(l)) ? ". New numbers come with the next one." : ""}
           </Text>
         )}

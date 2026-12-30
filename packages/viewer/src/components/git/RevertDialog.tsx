@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Modal, Spinner, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Flex, Modal, Spinner, Text } from "@pervidere/design-system";
 import { IconCopy, IconWarning } from "@pervidere/design-system/icons";
 import type { ProjectChange } from "@pervidere/schema";
 import { useEffect, useState } from "react";
@@ -71,7 +71,7 @@ export function RevertDialog({ dir, open, onOpenChange, onReverted }: { dir: str
         )
       }
     >
-      <Box fontSize={textPx(13)}>
+      <Box fontSize="body">
         {error && (
           <Flex gap="2" color="diff.removed.fg" mb="3">
             <IconWarning size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -89,7 +89,7 @@ export function RevertDialog({ dir, open, onOpenChange, onReverted }: { dir: str
                   Everything that was reverted is saved in a backup commit. To bring it back, run this in {folder}:
                 </Text>
                 <Flex align="center" gap="2" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="1.5">
-                  <Text fontFamily="mono" fontSize={textPx(12)} flex="1" minW="0" css={{ overflowWrap: "anywhere" }}>
+                  <Text fontFamily="mono" fontSize="note" flex="1" minW="0" css={{ overflowWrap: "anywhere" }}>
                     {restore}
                   </Text>
                   <Button
@@ -116,12 +116,12 @@ export function RevertDialog({ dir, open, onOpenChange, onReverted }: { dir: str
             <Text mb="2">
               Every uncommitted change in {folder} goes: edits are undone, deleted files come back{removed ? `, and ${removed} new ${removed === 1 ? "file is" : "files are"} removed` : ""}. A backup commit is saved first.
             </Text>
-            <Text color="fg.muted" fontSize={textPx(12)} mb="2">
+            <Text color="fg.muted" fontSize="note" mb="2">
               Ignored files and the rest of the repository stay as they are.
             </Text>
             <Box as="ul" maxH="260px" overflowY="auto" borderWidth="1px" borderColor="border.muted" rounded="l2" py="1" aria-label="What gets reverted">
               {changes.slice(0, LIST_MAX).map((c) => (
-                <Flex as="li" key={`${c.status}:${c.path}`} gap="3" px="2.5" py="0.5" fontSize={textPx(12)}>
+                <Flex as="li" key={`${c.status}:${c.path}`} gap="3" px="2.5" py="0.5" fontSize="note">
                   <Text as="span" fontFamily="mono" flex="1" minW="0" truncate title={c.path}>
                     {c.path}
                   </Text>
@@ -131,7 +131,7 @@ export function RevertDialog({ dir, open, onOpenChange, onReverted }: { dir: str
                 </Flex>
               ))}
               {changes.length > LIST_MAX && (
-                <Text as="li" px="2.5" py="0.5" fontSize={textPx(12)} color="fg.subtle">
+                <Text as="li" px="2.5" py="0.5" fontSize="note" color="fg.subtle">
                   …and {changes.length - LIST_MAX} more
                 </Text>
               )}

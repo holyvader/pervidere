@@ -95,7 +95,7 @@ export function AgentPanel() {
       as="aside"
       aria-label={ai}
       data-ai-panel=""
-      fontSize={textPx(12.5)}
+      fontSize="body"
       display="flex"
       flexDirection="column"
       overflowY="hidden"
@@ -246,7 +246,7 @@ function History() {
             <Text fontWeight="medium" truncate title={record.title}>
               {record.title}
             </Text>
-            <Text fontSize={textPx(11)} color="fg.subtle">
+            <Text fontSize="note" color="fg.subtle">
               {when(record.startedAt)} · read-only
             </Text>
           </Box>
@@ -294,7 +294,7 @@ function History() {
           <Text truncate maxW="full">
             {r.title}
           </Text>
-          <Text fontSize={textPx(11)} color="fg.subtle">
+          <Text fontSize="note" color="fg.subtle">
             {when(r.startedAt)} · {r.items.filter((it) => (it as AgentItem).kind === "user").length} {r.items.filter((it) => (it as AgentItem).kind === "user").length === 1 ? "message" : "messages"}
             {r.changed?.length ? ` · ${r.changed.length} ${r.changed.length === 1 ? "file" : "files"} changed` : ""}
           </Text>
@@ -373,7 +373,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       px="4"
       pt="5"
       pb="3"
-      fontSize={textPx(14)}
+      fontSize="body"
       lineHeight={textPx(22)}
       role="log"
       aria-label={`Conversation with ${ai}`}
@@ -401,7 +401,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
           </Flex>
         )}
         {items.length > 0 && startedAt && (
-          <Text alignSelf="center" color="fg.subtle" fontSize={textPx(12)} lineHeight={textPx(16)} mb="6">
+          <Text alignSelf="center" color="fg.subtle" fontSize="note" lineHeight={textPx(16)} mb="6">
             {when(startedAt)}
           </Text>
         )}
@@ -424,7 +424,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
           const { item: it, index: i } = en;
           if (side === "between")
             return (
-              <Box key={i} data-item={i} mt="5" fontSize={textPx(12.5)} lineHeight={textPx(18)}>
+              <Box key={i} data-item={i} mt="5" fontSize="body" lineHeight={textPx(18)}>
                 {it.kind === "loop" ? <LoopDivider item={it} live={i === liveLoop} /> : it.kind === "parallel" ? <ParallelBlock item={it} lanes={lanes} renderItems={(xs, who) => <LaneItems items={xs} who={who} linkOf={linkOf} readOnly={readOnly} />} /> : <Item item={it} />}
               </Box>
             );
@@ -446,7 +446,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
         })}
         {running && !background && !draft && !waiting && items.at(-1)?.kind !== "parallel" && !liveActivity && (
           <ClaudeRow first={!afterClaude}>
-            <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize={textPx(13)} role="status">
+            <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize="body" role="status">
               {/* after Claude's last word, the diagram's final (typed) refresh still runs */}
               <Spinner size="xs" />
               <Text as="span" truncate>
@@ -506,7 +506,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       return (
         <Box className="pv-cut pv-cut--lg pv-cut--mirror" alignSelf="flex-end" maxW="82%" bg="filled.solid" color="filled.contrast" px="4" py="11px" whiteSpace="pre-wrap" title={item.at ? when(new Date(item.at).toISOString()) : undefined} css={{ overflowWrap: "anywhere" }}>
           {item.agent && (
-            <Text fontSize={textPx(12)} lineHeight={textPx(18)} opacity={0.8} title={`Sent to the ${item.agent} agent`}>
+            <Text fontSize="note" lineHeight={textPx(18)} opacity={0.8} title={`Sent to the ${item.agent} agent`}>
               To {item.agent}
             </Text>
           )}
@@ -523,7 +523,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       );
     case "note":
       return (
-        <Text fontSize={textPx(12)} lineHeight={textPx(18)} color="fg.subtle" textAlign="center">
+        <Text fontSize="note" lineHeight={textPx(18)} color="fg.subtle" textAlign="center">
           {item.text}
         </Text>
       );
@@ -537,27 +537,27 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       const folded = who && (answer === "allowed" || answer === "denied") ? `${who} · ${item.name}: ${answer}${answer === "allowed" && item.status === "failed" ? ", failed" : ""}` : undefined;
       if (folded)
         return (
-          <Flex align="baseline" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
+          <Flex align="baseline" gap="2" color={item.status === "failed" || answer === "denied" ? "diff.removed.fg" : "fg.muted"} fontSize="note" minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
             <Box flexShrink={0} display="inline-flex" alignSelf="center" color="fg.subtle">
               {TOOL_ICONS[item.name] ?? <IconAgent size={13} />}
             </Box>
             <Text as="span" flexShrink={0}>
               {folded}
             </Text>
-            <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} color="fg.subtle" truncate minW="0">
+            <Text as="span" fontFamily="mono" fontSize="note" color="fg.subtle" truncate minW="0">
               {item.name === "Bash" ? item.summary : <PathText path={item.summary} linkOf={linkOf} />}
             </Text>
           </Flex>
         );
       return (
-        <Flex align="baseline" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize={textPx(12)} minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
+        <Flex align="baseline" gap="2" color={item.status === "failed" ? "diff.removed.fg" : "fg.muted"} fontSize="note" minW="0" lineHeight={textPx(20)} title={`${item.name}: ${item.summary}`}>
           <Box flexShrink={0} display="inline-flex" alignSelf="center" color="fg.subtle">
             {item.status === "running" ? <Spinner size="xs" /> : (TOOL_ICONS[item.name] ?? <IconAgent size={13} />)}
           </Box>
           <Text as="span" flexShrink={0}>
             {verb}
           </Text>
-          <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} truncate minW="0">
+          <Text as="span" fontFamily="mono" fontSize="note" truncate minW="0">
             {item.name === "Bash" ? item.summary : <PathText path={item.summary} linkOf={linkOf} />}
           </Text>
           {(answer === "allowed" || answer === "denied" || item.status === "failed") && (
@@ -570,14 +570,14 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
     }
     case "file":
       return (
-        <Flex align="baseline" gap="2" color="fg.muted" fontSize={textPx(12)} minW="0">
+        <Flex align="baseline" gap="2" color="fg.muted" fontSize="note" minW="0">
           <Box flexShrink={0} display="inline-flex" alignSelf="center">
             <IconFile size={13} />
           </Box>
           <Text as="span" flexShrink={0}>
             Changed
           </Text>
-          <Text as="span" fontFamily="mono" fontSize={textPx(11.5)} truncate minW="0">
+          <Text as="span" fontFamily="mono" fontSize="note" truncate minW="0">
             <PathText path={item.path} linkOf={linkOf} />
           </Text>
         </Flex>
@@ -588,7 +588,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
       return <PermissionCard item={item} readOnly={readOnly} who={who} />;
     case "end":
       return (
-        <Flex align="center" gap="2" color={item.ok || item.stopped ? "fg.subtle" : "diff.removed.fg"} fontSize={textPx(11.5)} borderTopWidth="1px" borderColor="border.muted" pt="2">
+        <Flex align="center" gap="2" color={item.ok || item.stopped ? "fg.subtle" : "diff.removed.fg"} fontSize="note" borderTopWidth="1px" borderColor="border.muted" pt="2">
           {item.ok && <IconCheck size={12} />}
           <Text as="span" whiteSpace="pre-wrap">
             {item.plan ? "Plan ready" : item.stopped ? "Stopped" : item.ok ? "Done" : `Didn't finish: ${item.text ?? "unknown error"}`}
@@ -647,7 +647,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
       <Box
         as="pre"
         fontFamily="code"
-        fontSize={textPx(12.5)}
+        fontSize="body"
         lineHeight={textPx(19)}
         color={waiting ? "fg" : "fg.muted"}
         whiteSpace="pre-wrap"
@@ -671,22 +671,22 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         )}
       </Box>
       {waiting && shown.lines > 1 && (
-        <Text fontSize={textPx(11)} color="fg.subtle" mt="1">
+        <Text fontSize="note" color="fg.subtle" mt="1">
           {shown.lines} lines
         </Text>
       )}
       {waiting && shown.hidden > 0 && (
-        <Text fontSize={textPx(11)} color="diff.removed.fg" mt="1.5">
+        <Text fontSize="note" color="diff.removed.fg" mt="1.5">
           This contains {shown.hidden} hidden {shown.hidden === 1 ? "character" : "characters"} (marked) that can change how it looks from what it does. Deny unless you expected them.
         </Text>
       )}
       {item.blockedPath && waiting && (
-        <Text fontSize={textPx(11)} color="fg.subtle" mt="1.5">
+        <Text fontSize="note" color="fg.subtle" mt="1.5">
           Outside the project: {item.blockedPath}
         </Text>
       )}
       {!!item.truncated && waiting && (
-        <Text fontSize={textPx(11)} color="diff.removed.fg" mt="1.5">
+        <Text fontSize="note" color="diff.removed.fg" mt="1.5">
           {item.truncated.toLocaleString()} more characters aren't shown. Deny unless you know what this is.
         </Text>
       )}
@@ -711,7 +711,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         </Flex>
       )}
       {waiting && item.always && (
-        <Text fontSize={textPx(11)} color="fg.subtle" mt="1.5" css={{ overflowWrap: "anywhere" }}>
+        <Text fontSize="note" color="fg.subtle" mt="1.5" css={{ overflowWrap: "anywhere" }}>
           {alwaysLabel(item.always)} allows <Text as="span" fontFamily="mono">{item.always.rules.join(", ")}</Text>
         </Text>
       )}
@@ -726,7 +726,7 @@ function DenyWith({ id }: { id: string }) {
   const said = text.trim();
   return (
     <chakra.form display="flex" gap="2" mt="2.5" onSubmit={(e) => { e.preventDefault(); if (said) void useAgent.getState().answer(id, false, false, `The user said no, and: ${said}`); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest("input")) e.stopPropagation(); }}>
-      <AnswerInput aria-label="No, do this instead" placeholder="Or say what to do instead" flex="1" minW="0" py="1" fontSize={textPx(12.5)} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+      <AnswerInput aria-label="No, do this instead" placeholder="Or say what to do instead" flex="1" minW="0" py="1" fontSize="body" value={text} onChange={(e) => setText(e.currentTarget.value)} />
       {said && <Button type="submit" size="sm" variant="subtle">Deny and send</Button>}
     </chakra.form>
   );
@@ -751,7 +751,7 @@ function RefChip({ r, onRemove, linkable }: { r: AgentRef; onRemove?: () => void
       color="fg"
       borderWidth="1px"
       borderColor="border.muted"
-      fontSize={textPx(11.5)}
+      fontSize="note"
       title={`${r.kind}: ${where}`}
       // before the mention inside (its element menu): the chip's own, with Don't attach
       onContextMenuCapture={(e) => {
@@ -940,7 +940,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
       {!question && !decides && <PointedChip />}
       {isClaude && <McpAsk />}
       {!lite && (followError || !follows) && (
-        <Text fontSize={textPx(11)} color="fg.subtle" mb="2">
+        <Text fontSize="note" color="fg.subtle" mb="2">
           {followError ? `The diagram couldn't follow the last edits: ${followError}` : `The diagram follows ${ai}'s edits in the working tree; open it to watch them land.`}
         </Text>
       )}
@@ -953,12 +953,12 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
         </Flex>
       )}
       {mode === "bypass" && (
-        <Text mb="2" fontSize={textPx(11.5)} color="red.fg" role="note">
+        <Text mb="2" fontSize="note" color="red.fg" role="note">
           Bypass permissions: {ai} edits and runs commands without asking you.
         </Text>
       )}
       {armedGraph && (
-        <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize={textPx(11.5)} role="group" aria-label="Flow armed">
+        <Flex align="flex-start" gap="1.5" mb="2" pl="2" pr="0.5" py="0.5" rounded="l1" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" fontSize="note" role="group" aria-label="Flow armed">
           <Box pt="1">
             <IconFlows size={12} />
           </Box>
@@ -1060,7 +1060,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           border="0"
           outline="none"
           bg="transparent"
-          fontSize={textPx(14)}
+          fontSize="body"
           lineHeight={textPx(22)}
           _placeholder={{ color: "fg.subtle", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
           // grows with what's written, up to maxH

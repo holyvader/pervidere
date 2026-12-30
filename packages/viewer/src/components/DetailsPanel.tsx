@@ -1,5 +1,5 @@
 import type { GraphNode } from "@pervidere/schema";
-import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelHeader, Stack, TagChip, Text, textPx, Wrap } from "@pervidere/design-system";
+import { ActionIconButton, BoundaryChip, ContextMenu, Box, Button, Code, CodeChip, CodeToken, Flex, HStack, KindChip, KindTile, PanelHeader, Stack, TagChip, Text, Wrap } from "@pervidere/design-system";
 import { IconArrowDown, IconArrowUp, IconCopy, IconFocus, IconInvokes, IconPlus, IconRenderedBy, IconRenders, IconRouteChain } from "@pervidere/design-system/icons";
 import { type ReactNode, useMemo, useState } from "react";
 import { childEdges, downKinds, INVOKES, parentEdges } from "../graph/relations.ts";
@@ -301,7 +301,7 @@ export function DetailsPanel() {
               </Wrap>
             )}
             {otherHooks.length > 0 && (
-              <Text fontFamily="mono" fontSize={textPx(11.5)} color="fg.muted">
+              <Text fontFamily="mono" fontSize="note" color="fg.muted">
                 {otherHooks.join(" · ")}
               </Text>
             )}

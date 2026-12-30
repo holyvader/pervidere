@@ -1,4 +1,4 @@
-import { Box, Button, chakra, Flex, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, chakra, Flex, Text } from "@pervidere/design-system";
 import { IconPlan } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { type AgentItem, implementPlan, useAgent } from "../../lib/agent.ts";
@@ -38,7 +38,7 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
           Plan
         </Text>
         {active && (
-          <Text fontSize={textPx(11)} color="fg.subtle">
+          <Text fontSize="note" color="fg.subtle">
             Ready
           </Text>
         )}
@@ -47,7 +47,7 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
         <Markdown text={item.text} linkOf={linkOf} />
       </Box>
       {!active && (
-        <chakra.button type="button" mt="1" fontSize={textPx(11.5)} color="fg.subtle" _hover={{ color: "fg" }} onClick={() => setOpen((o) => !o)}>
+        <chakra.button type="button" mt="1" fontSize="note" color="fg.subtle" _hover={{ color: "fg" }} onClick={() => setOpen((o) => !o)}>
           {open ? "Fold plan" : "Show plan"}
         </chakra.button>
       )}

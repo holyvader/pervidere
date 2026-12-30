@@ -129,8 +129,8 @@ tickets: #247
 ## IDE-83 a script starts without a question about packages; an install is suggested only over the output of one that failed, when that output blames a package that is missing or outdated
 Bart (2026-12-29): the app asked "Install 17 packages before dev starts?" although dev would have run. Show the suggestion when we know the script failed because of that, otherwise none. The status bar and the Welcome tab still say what is outdated
 
-## IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row, or its folded repository, has the same label, and a row that is only open says nothing
-Bart (2026-12-29): "Open" was on nearly every row and looked like "Running". He picked the part on top of the list with solid labels. Scripts keep running when their project is closed, and those were in no list; an assistant's word used to take the place of the script's
+## IDE-84 what runs in any project, open or not, is over the Projects list, with its output and Stop in reach; its row has a green dot and its address, a folded repository how many run, and a row that is only open says nothing
+Bart (2026-12-29): "Open" was on nearly every row and looked like "Running". He picked the part on top of the list with solid labels. Scripts keep running when their project is closed, and those were in no list; an assistant's word used to take the place of the script's. The solid labels became a dot and the address as a link in the calmer design he took on 2026-12-30: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
 
 ## IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
 Bart (2026-12-29): a project with dozens of HoldingX components is hard to read, so group them and hide "Holding", as an option of this view only. He picked groups inside groups, sticky, closed by default. A filter, the tooltip and everything outside the list keep the whole name
@@ -227,6 +227,18 @@ tickets: #277
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278
 
+## IDE-132 a file's diff shows its changes wherever it is asked for, with an assistant's changes on screen too: from Changes in Code with a change in sight, from the file's row in the view it is in; a deleted file's opens in All changes
+Bart (2026-12-30): "show diff doesn't work or work for some files only even if I select them from the Changes panel". Three things left the row saying "Diff vs master" with no diff: an assistant's changes on screen (its marks are against "before Claude", and the diff was switched off with them), a group showing the Call tree or Render tree, and a change further down than the first screen of the file. A deleted file's row did nothing.
+tickets: #284
+
+## IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
+Bart (2026-12-30): "do not show in breadcrumb what is selected in the file, not needed and moves the button". The file's own segment still lists its declarations. The keys of a YAML or JSON file stay (IDE-55, which he asked for), so the button stands at the row's right end, where they don't move it.
+tickets: #284
+
+## IDE-134 Show diff in a file's Call tree or Render tree shows the diff in that tree: a new or changed call or element marked on its row, a gone one where it was, a changed declaration with its lines added and removed, and how many changed lines the tree has no row for, with the way to them in Code; Show file leaves the tree as it was
+Bart (2026-12-30), about Show diff with the Call tree or Render tree open: "can we add diff there". It first switched the group to Code. Both texts of the file are read by the same patterns (lib/treeDiff.ts), so a row says what really differs. A tree can't show a changed text, style or type: the declaration it is in says how many lines changed and leads to them, and lines outside any declaration in the tree are counted under it, so the diff never looks empty. A click in Changes still opens Code, the one view every kind of file has.
+tickets: #284
+
 ## IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
 Bart (2026-12-30): "I must turn on jira plugin every time". The desktop app's page starts with an empty localStorage at every launch (its server has a new port) and gets its settings back from the server. Since 0.8.105 the entry file imported a module that loads the store, so the store and the plugins read their settings before those were back. Now the entry file imports only what brings them back, and loads the rest after.
 
@@ -259,3 +271,7 @@ tickets: #285
 ## IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
 It works in the folder that goes, and nobody would see it any more.
 tickets: #285
+
+## IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
+Bart (2026-12-30): "info like 7 inside is not needed - there should be an option to disable this thing - so user won't expand a file. Keep it in project settings because it should affect other file trees"
+tickets: #286

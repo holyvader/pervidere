@@ -12,7 +12,7 @@ import { type Against, openDiff, refreshGitStatus, setAgainst, useGitStatus } fr
 import { useExplorer, showCode } from "../../store.ts";
 import { ExplorerSection } from "../explorer/ExplorerSection.tsx";
 import { NodeIcon } from "../NodeIcon.tsx";
-import { openAllChanges } from "../../lib/compareDialog.ts";
+import { openAllChanges, openChangesOf } from "../../lib/compareDialog.ts";
 import { openCommitDialog } from "../../lib/commitDialog.ts";
 import { runChangedTests } from "../../lib/testsChanged.ts";
 import { CompareSideView } from "./GitControls.tsx";
@@ -21,7 +21,8 @@ import { elementMenu, showInSubmenu } from "../menus/elementMenu.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { historyEntries } from "../menus/historyMenu.tsx";
 import { menuOn, openMenu, openMenuBelow } from "../../lib/menuHost.ts";
-import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations } from "../../lib/changesList.ts";
+import { useInsideFiles } from "../../lib/insideFiles.ts";
+import { CHANGE_GROUPS, fileExpandable, filesWithDeclarations, FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { FolderLabel } from "./FolderLabel.tsx";
 import "./git.css";
 
@@ -38,7 +39,6 @@ import "./git.css";
 type Change = "added" | "changed" | "removed";
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "U", deleted: "D", renamed: "R" };
 const WORD: Record<GitStatusFile["status"], string> = { modified: "Modified", added: "Added", untracked: "New, not yet added to git", deleted: "Deleted", renamed: "Renamed" };
-const TONE: Record<GitStatusFile["status"], Change> = { modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" };
 /** Files listed with their elements open at first (more: closed, opened by their chevron). */
 const OPEN_UP_TO = 12;
 
@@ -266,8 +266,9 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
   const [open, setOpen] = useState(initiallyOpen && f.status !== "deleted" && declares);
   const elements = useChangedElements(snapshot, f, sha, open);
   const gone = f.status === "deleted";
+  const inside = useInsideFiles(snapshot.rootDir);
   // json, styles, a spec with no changed declaration: nothing to open (AC4)
-  const expandable = fileExpandable({ gone, declares, elements });
+  const expandable = fileExpandable({ inside, gone, declares, elements });
   const first = elements?.[0]?.line;
   const { confirm, busy, click: revert } = useConfirm(() => revertSome(snapshot.rootDir, [f]));
   return (
@@ -287,8 +288,8 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
           aria-expanded={expandable ? open : undefined}
           className="pv-tree__row pv-scm__row"
           data-gone={gone || undefined}
-          title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · Revert brings it back" : " · open the diff"}`}
-          onClick={() => !gone && openDiff(f.path, first ?? 1)}
+          title={`${f.path} · ${WORD[f.status]}${f.from ? ` from ${f.from}` : ""}${gone ? " · open what was in it; Revert brings it back" : " · open the diff"}`}
+          onClick={() => (gone ? openChangesOf(f.path) : openDiff(f.path))}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight" && !open && expandable) setOpen(true);
             else if (e.key === "ArrowLeft" && open) setOpen(false);
@@ -345,7 +346,7 @@ function FileRow({ snapshot, file: f, sha, initiallyOpen, declares, picked, onPi
           )}
         </span>
       </div>
-      {open &&
+      {open && expandable &&
         expandable &&
         (elements === undefined ? (
           <div className="pv-scm__el-note">…</div>
@@ -404,9 +405,9 @@ function fileRowMenu(
   const showIn = node ? showInSubmenu(node.id) : undefined;
   return groups(
     gone
-      ? []
+      ? [{ type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: later(() => openChangesOf(f.path)) }]
       : [
-          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path, o.first ?? 1) },
+          { type: "item", value: "diff", label: "Open diff", icon: <IconCodeDiff size={I} />, onSelect: () => openDiff(f.path) },
           { type: "item", value: "file", label: "Open file", icon: <IconOpen size={I} />, onSelect: openFile },
           ...(o.expandable ? [{ type: "item" as const, value: "fold", label: o.open ? "Hide changed elements" : "Show changed elements", onSelect: () => o.setOpen(!o.open) }] : []),
         ],

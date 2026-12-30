@@ -61,8 +61,8 @@ import { BasePeek } from "../compare/BaseCompare.tsx";
 import { useBaseHunks } from "../compare/baseMenu.tsx";
 import { lexSource } from "../../lib/syntax.ts";
 import { useExplorer } from "../../store.ts";
-import { isYamlFile } from "../../lib/codeFiles.ts";
-import { yamlLevels, yamlPath } from "../../lib/yamlLevels.ts";
+import { hasKeyLevels } from "../../lib/codeFiles.ts";
+import { keyLevels, keyPathOf } from "../../lib/keyLevels.ts";
 import { StickyScroll } from "./StickyScroll.tsx";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
 
@@ -508,7 +508,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const doc = viewRef.current?.state.doc;
     const lines = sel && doc && !sel.empty ? ([doc.lineAt(sel.from).number, doc.lineAt(sel.to).number] as const) : el?.loc && el.endLine ? ([el.loc.line, el.endLine] as const) : ([pos.line, pos.line] as const);
     const abs = `${snapshot.rootDir.replace(/\/$/, "")}/${file}`;
-    const keyPath = isYamlFile(file) && viewRef.current && doc ? yamlPath(yamlLevels(viewRef.current.state, offsetOf(doc, pos.line, pos.col))) : "";
+    const keyPath = hasKeyLevels(file) && viewRef.current && doc ? keyPathOf(keyLevels(viewRef.current.state, offsetOf(doc, pos.line, pos.col))) : "";
     const copy: MenuEntry = {
       type: "submenu",
       value: "copy",

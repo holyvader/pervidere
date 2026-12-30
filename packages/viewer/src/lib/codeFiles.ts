@@ -12,6 +12,8 @@ export const isScriptFile = (file: string) => /\.(?:[mc]?[jt]sx?)$/i.test(file);
 export const isJsonFile = (file: string) => /\.jsonc?$/i.test(file);
 export const isStyleFile = (file: string) => /\.(?:css|scss|sass|less)$/i.test(file);
 export const isYamlFile = (file: string) => /\.ya?ml$/i.test(file);
+/** Files made of keys and list items: the breadcrumb and the pinned lines name the ones around a place (lib/keyLevels.ts). */
+export const hasKeyLevels = (file: string) => isYamlFile(file) || isJsonFile(file);
 export const isMarkdownFile = (file: string) => /\.(?:md|mdx|markdown)$/i.test(file);
 /** A page, a component's template (Angular's), or a file that is a component (Vue's, Svelte's). */
 export const isTemplateFile = (file: string) => /\.(?:html?|vue|svelte)$/i.test(file);

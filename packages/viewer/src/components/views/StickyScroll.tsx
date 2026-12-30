@@ -3,23 +3,23 @@ import { ContextMenu, type MenuEntry } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { elementAtLine } from "../../lib/codeEditor.ts";
-import { isYamlFile } from "../../lib/codeFiles.ts";
+import { hasKeyLevels } from "../../lib/codeFiles.ts";
 import { pinnedHeight } from "../../lib/codeMirror.ts";
-import { type YamlLevel, yamlLevels, yamlPath } from "../../lib/yamlLevels.ts";
+import { type KeyLevel, keyLevels, keyPathOf } from "../../lib/keyLevels.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
-import { yamlLevelEntries } from "../menus/yamlMenu.tsx";
+import { keyLevelEntries } from "../menus/keyMenu.tsx";
 
 /** A pinned line's height (codeView.css `.pv-codev__sticky`). */
 const ROW = 22;
 /** As many levels as VS Code pins. */
 const ROWS_MAX = 5;
 
-/** A line to pin: the element that starts there, or the YAML levels down to the one that does. */
+/** A line to pin: the element that starts there, or the YAML / JSON levels down to the one that does. */
 interface Pin {
   line: number;
   text: string;
   id?: string;
-  levels?: YamlLevel[];
+  levels?: KeyLevel[];
 }
 interface Columns {
   gutter: number;
@@ -31,12 +31,14 @@ interface Columns {
 function pinsAround(view: EditorView, snapshot: Snapshot, file: string, line: number): Pin[] {
   const { doc } = view.state;
   const pin = (n: number, more: Partial<Pin>): Pin => ({ line: n, text: doc.line(n).text, ...more });
-  if (isYamlFile(file)) {
-    const levels = yamlLevels(view.state, doc.line(line).from);
+  if (hasKeyLevels(file)) {
+    const levels = keyLevels(view.state, doc.line(line).from);
     const out: Pin[] = [];
     // (an item and its first key share a line: pinned once, as the key)
     levels.forEach((l, i) => {
       if (l.line >= line) return;
+      // (an item whose line is only its bracket says nothing)
+      if (l.item && /^\s*[{[]\s*$/.test(doc.line(l.line).text)) return;
       if (out.at(-1)?.line === l.line) out.pop();
       out.push(pin(l.line, { levels: levels.slice(0, i + 1) }));
     });
@@ -80,7 +82,7 @@ function columnsOf(view: EditorView): Columns {
 
 /**
  * Sticky scroll (VS Code's): while the top of the view is inside a declaration that starts above
- * it, its first line stays pinned over the code; in YAML the line of each key and list item around
+ * it, its first line stays pinned over the code; in YAML and JSON the line of each key and list item around
  * it, outermost first. A click scrolls back to it.
  */
 export function StickyScroll({ viewRef, snapshot, file }: { viewRef: { current: EditorView | undefined }; snapshot: Snapshot; file: string }) {
@@ -145,13 +147,13 @@ export function StickyScroll({ viewRef, snapshot, file }: { viewRef: { current: 
           type="button"
           className="pv-codev__sticky"
           data-menu=""
-          title={p.levels ? `Go to ${yamlPath(p.levels)}` : "Go to the start of this declaration"}
+          title={p.levels ? `Go to ${keyPathOf(p.levels)}` : "Go to the start of this declaration"}
           onClick={() => goTo(p.line, i)}
           onContextMenu={(e) => {
             if (p.id) return openElementMenu(e, p.id);
             e.preventDefault();
             e.stopPropagation();
-            if (p.levels) setMenu({ at: { x: e.clientX, y: e.clientY }, entries: yamlLevelEntries(file, p.levels), title: yamlPath(p.levels) });
+            if (p.levels) setMenu({ at: { x: e.clientX, y: e.clientY }, entries: keyLevelEntries(file, p.levels), title: keyPathOf(p.levels) });
           }}
         >
           <span className="pv-codev__sticky-no" style={{ width: columns.gutter, paddingRight: columns.numPad }}>

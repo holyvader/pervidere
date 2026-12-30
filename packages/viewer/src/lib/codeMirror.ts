@@ -210,7 +210,7 @@ const FOOTER = `"↵ insert  ·  ⇥ replace  ·  ${MAC ? "⌃Space" : "Ctrl+Spa
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "var(--pv-codev-text)", backgroundColor: ed("bg", v("bg")), color: ed("fg", "var(--chakra-colors-fg)") },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--pv-code-font, var(--chakra-fonts-mono))", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--chakra-fonts-code)", lineHeight: "1.6" },
   ".cm-content": { caretColor: ed("fg", "var(--chakra-colors-fg)"), padding: "10px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: ed("fg", "var(--chakra-colors-fg)"), borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: ed("bg", v("bg")), color: ed("gutter", "var(--chakra-colors-fg-subtle)"), border: "none" },
@@ -227,7 +227,7 @@ const theme = EditorView.theme({
   "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "transparent", outline: "1px solid var(--chakra-colors-diff-removed-fg)" },
   ".cm-tooltip": { border: "1px solid var(--chakra-colors-border)", backgroundColor: "var(--chakra-colors-panel-bg, var(--chakra-colors-bg))", borderRadius: "6px", boxShadow: "var(--chakra-shadows-popover, 0 6px 24px rgba(0,0,0,.25))", overflow: "hidden" },
   // (as specific as CodeMirror's own 10em, or that one wins)
-  ".cm-tooltip.cm-tooltip-autocomplete > ul": { borderRadius: "6px", fontFamily: "var(--chakra-fonts-mono)", maxHeight: "24em", minWidth: "360px", maxWidth: "min(560px, 90vw)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { borderRadius: "6px", fontFamily: "var(--chakra-fonts-code)", maxHeight: "24em", minWidth: "360px", maxWidth: "min(560px, 90vw)" },
   // (the base theme's rows are `.cm-tooltip.cm-tooltip-autocomplete > ul > li`: as specific, or it wins)
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "4px 10px 4px 8px", display: "flex", alignItems: "center", gap: "8px", lineHeight: "20px" },
   // (as specific as the base theme's, which draws a silver line under and fades the header)
@@ -273,7 +273,7 @@ const theme = EditorView.theme({
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chakra-colors-selection-row-bg, var(--chakra-colors-bg-emphasized))", color: "var(--chakra-colors-fg)" },
   ".cm-completionDetail": { color: "var(--chakra-colors-fg-subtle)", fontStyle: "normal", marginLeft: "1em" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "inherit", color: "var(--chakra-colors-selection-solid, #3b82f6)" },
-  ".cm-tooltip-lint": { fontSize: "calc(12px * var(--pv-text-scale, 1))", maxWidth: "560px", fontFamily: "var(--chakra-fonts-mono)" },
+  ".cm-tooltip-lint": { fontSize: "calc(12px * var(--pv-text-scale, 1))", maxWidth: "560px", fontFamily: "var(--chakra-fonts-code)" },
   ".cm-diagnostic": { whiteSpace: "pre-wrap", padding: "4px 8px", borderLeftWidth: "3px" },
   ".cm-diagnostic-error": { borderLeftColor: "var(--chakra-colors-diff-removed-fg)" },
   ".cm-diagnostic-warning": { borderLeftColor: "var(--chakra-colors-diff-changed-fg)" },

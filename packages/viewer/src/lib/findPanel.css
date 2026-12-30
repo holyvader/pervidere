@@ -4,7 +4,7 @@
 .pv-edfind__row[hidden], .pv-edfind__chevron[hidden] { display: none; }
 .pv-edfind__field { display: flex; align-items: center; gap: 2px; flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--pv-text-scale, 1)); padding-right: 3px; border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
 .pv-edfind__field:focus-within { border-color: var(--chakra-colors-selection-solid); }
-.pv-edfind__input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; padding: 0 7px; font-family: var(--pv-code-font, var(--chakra-fonts-mono)); color: var(--chakra-colors-fg); cursor: text; }
+.pv-edfind__input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 100%; padding: 0 7px; font-family: var(--chakra-fonts-code); color: var(--chakra-colors-fg); cursor: text; }
 .pv-edfind__input::placeholder { color: var(--chakra-colors-fg-subtle); }
 .pv-edfind__row > .pv-edfind__input { flex: 0 1 320px; min-width: 140px; height: calc(24px * var(--pv-text-scale, 1)); border: 1px solid var(--chakra-colors-border); border-radius: 5px; background: var(--chakra-colors-bg); }
 .pv-edfind__row > .pv-edfind__input:focus { border-color: var(--chakra-colors-selection-solid); }

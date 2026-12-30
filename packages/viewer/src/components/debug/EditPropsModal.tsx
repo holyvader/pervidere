@@ -142,7 +142,7 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
         />
       );
     } else if (f.edit === "json") {
-      control = <Textarea aria-label={f.name} size="sm" fontFamily="mono" fontSize="xs" rows={Math.min(8, Math.max(2, textOf(key).split("\n").length))} value={textOf(key)} onChange={(e) => setText(e.currentTarget.value)} spellCheck={false} placeholder={f.optional ? unsetText : "JSON"} />;
+      control = <Textarea aria-label={f.name} size="sm" fontFamily="code" fontSize="xs" rows={Math.min(8, Math.max(2, textOf(key).split("\n").length))} value={textOf(key)} onChange={(e) => setText(e.currentTarget.value)} spellCheck={false} placeholder={f.optional ? unsetText : "JSON"} />;
     } else {
       control = <Input aria-label={f.name} size="sm" type={f.edit === "number" ? "number" : "text"} value={textOf(key)} onChange={(e) => setText(e.currentTarget.value)} placeholder={f.optional ? unsetText : undefined} fontFamily={f.edit === "number" ? "mono" : undefined} />;
     }

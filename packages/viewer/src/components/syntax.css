@@ -1,5 +1,5 @@
 /* Code colours, shared by the details panel, tooltips and the code diff (syntax.* tokens). */
-.pv-code { font-family: var(--chakra-fonts-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-code { font-family: var(--chakra-fonts-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pv-code[data-block] { display: block; }
 .pv-tok--keyword { color: var(--chakra-colors-syntax-keyword); }
 .pv-tok--primitive { color: var(--chakra-colors-syntax-keyword); }
@@ -21,7 +21,7 @@
 .pv-tok--fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 
 /* The code view (NodeCodeView, the code dialog's Code tab): line numbers, then the line; names that lead somewhere are buttons. */
-.pv-code-view { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-syntax-bg); padding: 10px 0; line-height: 1.6; font-family: var(--chakra-fonts-mono); }
+.pv-code-view { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-syntax-bg); padding: 10px 0; line-height: 1.6; font-family: var(--chakra-fonts-code); }
 .pv-code-view__line { display: grid; grid-template-columns: 4.5em 1fr; min-width: 0; }
 /* the line asked for (a call site from the call tree): marked */
 .pv-code-view__line[data-at] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 3px 0 0 var(--sel, var(--chakra-colors-accent-solid)); }

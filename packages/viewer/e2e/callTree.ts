@@ -98,6 +98,24 @@ try {
   const lined = await columns();
   check([lined.numbers, lined.folds, lined.code].every((c) => c.length === 1), "LOOK-R12 in columns with it too", lined);
   await shot("code-font");
+  // every other place with code: what its rule gives, then two of them for real
+  const places = ["pv-code", "pv-cdiff", "pv-tip__code", "pv-qdiff__code", "pv-base-peek__code", "pv-codev__hit", "pv-codev__peek-code", "pv-log", "pv-dbg__log", "pv-term__probe", "pv-testsws__snippet", "pv-covmiss__snippet"];
+  const notCode = await page.evaluate((classes) => classes.filter((c) => {
+    const el = document.body.appendChild(Object.assign(document.createElement("div"), { className: c }));
+    const font = getComputedStyle(el).fontFamily;
+    el.remove();
+    return !font.startsWith('"DejaVu Sans Mono"');
+  }), places);
+  check(notCode.length === 0, "IDE-86 diffs, peeks, search results, output and snippets are in the code font", notCode);
+  await page.evaluate(() => {
+    const st = (window as any).__pv.getState();
+    st.select((Object.values(st.snapshot.nodes) as any[]).find((n) => n.name === "getBooking" && n.filePath.endsWith("booking.ts")).id);
+  });
+  await page.locator(".pv-code").first().waitFor({ timeout: 5000 });
+  check((await fontOf(".pv-code")).startsWith('"DejaVu Sans Mono"'), "IDE-86 a signature in Details");
+  const mono = await page.locator(".pv-dcrumbs").first().evaluate((e) => getComputedStyle(e).fontFamily);
+  check(mono.includes("JetBrains Mono") && !mono.includes("DejaVu"), "IDE-86 a path keeps the app's font", mono);
+  await shot("code-font-details");
   await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/Cart.tsx", line: 1 }));
   await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
   await page.locator(".pv-rtree__name").first().waitFor({ timeout: 8000 });

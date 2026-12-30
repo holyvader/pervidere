@@ -27,7 +27,7 @@
 .pv-theme-tile__hint { font-size: calc(10.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); }
 
 /* a language's preview, in its editor colours (lib/editorThemes.ts sets --pv-ed-* by data-pv-lang) */
-.pv-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--pv-ed-fg, var(--chakra-colors-fg)); font: calc(11.5px * var(--pv-text-scale, 1)) / 1.6 var(--chakra-fonts-mono); overflow-x: auto; white-space: pre; min-height: 5em; }
+.pv-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--pv-ed-fg, var(--chakra-colors-fg)); font: calc(11.5px * var(--pv-text-scale, 1)) / 1.6 var(--chakra-fonts-code); overflow-x: auto; white-space: pre; min-height: 5em; }
 .pv-editor-preview__line { display: flex; }
 .pv-editor-preview__no { width: 28px; padding-right: 10px; text-align: right; flex-shrink: 0; color: var(--pv-ed-gutter, var(--chakra-colors-fg-subtle)); user-select: none; }
 .pv-theme-note__close { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); padding: 0 4px; line-height: 1; font-size: calc(14px * var(--pv-text-scale, 1)); }

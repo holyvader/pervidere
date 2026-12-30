@@ -637,7 +637,7 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
       )}
       <Box
         as="pre"
-        fontFamily="mono"
+        fontFamily="code"
         fontSize={textPx(12.5)}
         lineHeight={textPx(19)}
         color={waiting ? "fg" : "fg.muted"}

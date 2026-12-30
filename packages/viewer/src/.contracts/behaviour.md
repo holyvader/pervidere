@@ -167,7 +167,7 @@ IDE-84 what runs in any project, open or not, is over the Projects list, with it
   tags: projects, scripts
 IDE-85 with Group by shared name on, three or more neighbours in Files whose names start with the same word are one group, closed at first, named without that word; its heading stays on top while it scrolls, and only this list changes
   tags: files
-IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so; Code, the Call tree and the Render tree are all shown in it
+IDE-86 the code font is picked from the fonts installed on this computer, the fixed-width ones first; one set earlier that isn't there any more stays picked, and says so; it is the font of all code the app shows and of what scripts and the console print, not of names, paths and counts around it
   tags: editor
 IDE-87 looking for requests the code doesn't tell, after a project is read, never holds the window: it goes on a bit at a time and stops when the project is read again
   tags: projects

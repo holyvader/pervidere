@@ -158,7 +158,7 @@
 .pv-covmiss__item:focus-visible { outline: 1px solid var(--chakra-colors-selection-solid); }
 .pv-covmiss__lines { padding: 2px 6px; font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg); }
 .pv-covmiss__empty { color: var(--chakra-colors-fg-muted); padding: 2px 4px; }
-.pv-covmiss__snippet { margin: 2px 0 4px 18px; padding: 4px 8px; border-radius: 4px; background: var(--chakra-colors-bg-subtle); font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); white-space: pre; overflow-x: auto; }
+.pv-covmiss__snippet { margin: 2px 0 4px 18px; padding: 4px 8px; border-radius: 4px; background: var(--chakra-colors-bg-subtle); font-family: var(--chakra-fonts-code); font-size: calc(11.5px * var(--pv-text-scale, 1)); white-space: pre; overflow-x: auto; }
 .pv-covmiss__snippet [data-hit] { background: var(--cov-tint-missed); display: block; }
 
 /* the status bar item (F10) */

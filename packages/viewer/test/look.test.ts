@@ -60,6 +60,14 @@ test("LOOK-R2 text follows the Text size setting, but on the diagrams", () => {
   expect(count(viewer, px, ["viewer/src/components/canvas.css", "viewer/src/components/loops/loops.css", "viewer/src/lib/editorPrefs.ts"])).toEqual({});
 });
 
+test("IDE-86 what stands on the code's ground is in the code's font", () => {
+  // a CSS rule, and a style object or an element's props on one line, that takes the ground and the app's `mono`
+  const rules = (text: string) => [...text.matchAll(/\{([^{}]*)\}/g)].filter((m) => /syntax-bg|--pv-ed-bg/.test(m[1]!) && m[1]!.includes("fonts-mono")).length;
+  const props = (text: string) => text.split("\n").filter((l) => /["']syntax\.bg["']/.test(l) && /fontFamily["']?\s*[:=]\s*["']mono["']/.test(l)).length;
+  expect(count(viewer, (t) => rules(t) + props(t))).toEqual({});
+  expect((system.token("fonts.code") as string).startsWith("var(--pv-code-font,")).toBe(true);
+});
+
 test("LOOK-R3 a transition takes one of the four durations", () => {
   // a variable's fallback isn't counted
   const bare = (text: string) => hits(/transition["']?\s*[:=]\s*[^;{}\n]*?(?<![\w.-])\d*\.?\d+m?s\b/g)(text.replace(/var\((--pv-[\w-]+),[^()]*\)/g, "var($1)"));

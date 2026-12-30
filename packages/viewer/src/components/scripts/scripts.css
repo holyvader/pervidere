@@ -63,7 +63,7 @@
   margin: 0;
   padding: 10px 14px;
   overflow: auto;
-  font-family: var(--chakra-fonts-mono);
+  font-family: var(--chakra-fonts-code);
   font-size: calc(12px * var(--pv-text-scale, 1));
   line-height: 1.6;
   color: var(--chakra-colors-fg);

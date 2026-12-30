@@ -68,7 +68,7 @@
 .pv-ficon[data-type="style"] { color: var(--chakra-colors-kind-hook-fg); }
 .pv-ficon[data-type="json"] { color: var(--chakra-colors-syntax-literal); }
 .pv-ficon[data-type="test"] { color: var(--chakra-colors-tests-passed-fg); }
-.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 1px 14px 1px 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono); }
+.pv-codev__hit { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 1px 14px 1px 24px; cursor: pointer; font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-code); }
 .pv-codev__hit:hover { background: var(--chakra-colors-bg-muted); }
 .pv-codev__hit:focus-visible { outline: 1.5px solid var(--sel); outline-offset: -1.5px; }
 .pv-codev__hit:disabled { cursor: default; opacity: 0.7; }
@@ -138,12 +138,12 @@
 .pv-codev__peek-bar b { font-family: var(--chakra-fonts-mono); }
 .pv-codev__peek-open { all: unset; cursor: pointer; padding: 1px 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font-size: calc(11.5px * var(--pv-text-scale, 1)); }
 .pv-codev__peek-open:hover { background: var(--chakra-colors-bg-muted); }
-.pv-codev__peek-code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-mono); max-height: 22em; overflow: auto; }
+.pv-codev__peek-code { padding: 4px 0; background: var(--chakra-colors-syntax-bg); font-family: var(--chakra-fonts-code); max-height: 22em; overflow: auto; }
 .pv-codev__peek-code .pv-code { white-space: pre; }
 
 /* find in files' bar */
 .pv-codev__search { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); flex-shrink: 0; }
-.pv-codev__search-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font: calc(12.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg); }
+.pv-codev__search-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--chakra-colors-border); font: calc(12.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-code); color: var(--fg); }
 .pv-codev__search-input:focus { box-shadow: inset 0 0 0 1.5px var(--sel); }
 .pv-codev__search-include { flex: 0 1 200px; margin-left: 6px; font-family: var(--chakra-fonts-body); }
 .pv-codev__search-opt { all: unset; display: inline-grid; place-items: center; min-width: 26px; height: 24px; border-radius: 4px; cursor: pointer; font: 600 calc(11.5px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--fg-muted); }
@@ -170,7 +170,7 @@
 
 /* sticky scroll (StickyScroll.tsx): the enclosing declaration's first line, pinned; in YAML a line per level */
 .pv-codev__stickies { position: absolute; top: 0; left: 0; right: 0; z-index: 5; background: var(--chakra-colors-syntax-bg); border-bottom: 1px solid var(--chakra-colors-border-muted); box-shadow: 0 3px 6px -4px rgba(0, 0, 0, 0.5); }
-.pv-codev__sticky { all: unset; box-sizing: border-box; display: flex; gap: 0; width: 100%; height: 22px; align-items: center; cursor: pointer; font: var(--pv-codev-text)/22px var(--pv-code-font, var(--chakra-fonts-mono)); color: var(--fg); white-space: pre; overflow: hidden; }
+.pv-codev__sticky { all: unset; box-sizing: border-box; display: flex; gap: 0; width: 100%; height: 22px; align-items: center; cursor: pointer; font: var(--pv-codev-text)/22px var(--chakra-fonts-code); color: var(--fg); white-space: pre; overflow: hidden; }
 .pv-codev__sticky:focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
 .pv-codev__sticky:hover { background: var(--chakra-colors-bg-subtle); }
 .pv-codev__sticky-no { flex-shrink: 0; width: 42px; padding-right: 14px; text-align: right; color: var(--fg-subtle); box-sizing: border-box; }

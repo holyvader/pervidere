@@ -269,7 +269,7 @@ export function DetailsPanel() {
 
       {node.kind === "type" && node.typeText && (
         <Section title="Definition">
-          <Box bg="syntax.bg" rounded="l2" px="3" py="2.5" fontFamily="mono" fontSize="xs" lineHeight="1.7" borderWidth="1px" borderColor="border.muted" overflowX="auto">
+          <Box bg="syntax.bg" rounded="l2" px="3" py="2.5" fontFamily="code" fontSize="xs" lineHeight="1.7" borderWidth="1px" borderColor="border.muted" overflowX="auto">
             <TypeText text={node.typeText} owner={node} block />
           </Box>
         </Section>

@@ -584,6 +584,6 @@ const covTheme = EditorView.baseTheme({
   ".cm-pvCovMiss": { textDecoration: "underline dotted 2px var(--cov-missed)", textUnderlineOffset: "3px" },
   ".cm-pvCovTip": { padding: "4px 8px", fontSize: "calc(12px * var(--pv-text-scale, 1))", maxWidth: "420px", fontFamily: "var(--chakra-fonts-body)" },
   ".cm-pvCovTip__title": { fontWeight: "600" },
-  ".cm-pvCovTip__title code": { fontFamily: "var(--chakra-fonts-mono)", fontWeight: "400" },
+  ".cm-pvCovTip__title code": { fontFamily: "var(--chakra-fonts-code)", fontWeight: "400" },
   ".cm-pvCovTip__sub": { color: "var(--chakra-colors-fg-muted)" },
 });

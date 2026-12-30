@@ -17,7 +17,7 @@ const drafts = new Map<string, Draft[]>();
 function Preview({ text }: { text: string }) {
   return (
     <Box mt="1" mb="2" p="2.5" bg="bg.muted" rounded="l2" overflowX="auto" maxH="260px" overflowY="auto" data-option-preview="" tabIndex={0} role="img" aria-label="Preview of this option">
-      {text.includes("```") ? <Markdown text={text} /> : <Box as="pre" fontFamily="mono" fontSize={textPx(12)} lineHeight={textPx(17)}>{text}</Box>}
+      {text.includes("```") ? <Markdown text={text} /> : <Box as="pre" fontFamily="code" fontSize={textPx(12)} lineHeight={textPx(17)}>{text}</Box>}
     </Box>
   );
 }

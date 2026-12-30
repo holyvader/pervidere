@@ -72,6 +72,8 @@ const config = defineConfig({
         body: { value: "'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, sans-serif" },
         heading: { value: "'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, sans-serif" },
         mono: { value: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace" },
+        // code to read or write: the font picked in Settings › Editor (viewer lib/editorPrefs.ts), `mono` until one is
+        code: { value: "var(--pv-code-font, var(--chakra-fonts-mono))" },
       },
       fontSizes: {
         "2xs": { value: scaled("0.625rem") },

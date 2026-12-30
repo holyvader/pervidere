@@ -276,12 +276,10 @@ body.pv-sashing iframe { pointer-events: none; }
 .pv-rtree__row[data-ai="fresh"] { background-color: var(--chakra-colors-diff-changed-subtle); transition: none; }
 .pv-rtree__row[data-ai="fresh"][data-change="added"] { background-color: var(--chakra-colors-diff-added-subtle); }
 
-/* Settings › Editor › Code font is the trees' too (contract IDE-86): in them "mono" is the code's font. Kept under
-   another name on the page's root first, as a property can't fall back to itself. */
-html { --pv-app-mono: var(--chakra-fonts-mono); }
+/* Settings › Editor › Code font is the trees' too (contract IDE-86): in them all of "mono" is the "code" font. */
 :is(.pv-rtree, .pv-calls).pv-allch__scroll,
 :is(.pv-rtree, .pv-calls) > .pv-view__scroll,
-.pv-codefont { --chakra-fonts-mono: var(--pv-code-font, var(--pv-app-mono)); }
+.pv-codefont { --chakra-fonts-mono: var(--chakra-fonts-code); }
 
 /* The call tree's callees, written as code (a line-number gutter, folds, indent guides, braces), in
    the editor's font and colours for the language: `data-pv-lang` on the list picks `--pv-ed-*`. */

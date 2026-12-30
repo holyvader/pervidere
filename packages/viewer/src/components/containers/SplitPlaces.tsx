@@ -7,7 +7,7 @@ import { sashMenu } from "./viewMenus.tsx";
 import "./containers.css";
 
 /**
- * A side panel that shows two views (contract IDE-97): the view of its top place over the view of its
+ * A side panel that shows two views (contract IDE-99): the view of its top place over the view of its
  * bottom place, a sash between them (drag, arrows, double-click resets; the heights are kept per side).
  * Each half takes a dragged view into its place.
  */

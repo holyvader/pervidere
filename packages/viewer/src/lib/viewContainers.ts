@@ -106,7 +106,7 @@ export function isViewShown(id: ViewId): boolean {
   return false;
 }
 
-/** Shows `id` in the place it lives in, unfolding its container: opening a view never moves it (contract IDE-98). */
+/** Shows `id` in the place it lives in, unfolding its container: opening a view never moves it (contract IDE-100). */
 export function revealView(id: ViewId) {
   if (id === "claude" && !useAssistants.getState().on.length) return;
   if (id === "claude") agentHooks.classic();

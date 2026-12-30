@@ -189,11 +189,11 @@ IDE-95 several rows of Files are picked with ⌘- or Ctrl-click, ⇧-click or �
   tags: menus, your project's files
 IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
   tags: your project's files, saving
-IDE-97 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+IDE-99 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
   tags: panels
-IDE-98 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+IDE-100 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
   tags: panels
-IDE-99 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+IDE-101 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
   tags: panels
-IDE-100 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+IDE-102 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
   tags: panels

@@ -36,7 +36,7 @@ export const foldEntry = (c: ContainerId, fold: (c: ContainerId) => void = foldC
 
 /**
  * Move to ▸ Left top · Left bottom · Right top · Right bottom · Bottom panel, then Reset location (contract
- * IDE-97: a side panel shows two views while one lives in its bottom place). A view that can't move: one
+ * IDE-99: a side panel shows two views while one lives in its bottom place). A view that can't move: one
  * disabled item saying why.
  */
 export function moveToEntries(view: ViewInfo, at: Place, a: Pick<ViewMenuActions, "move"> = VIEW_ACTIONS): MenuEntry {

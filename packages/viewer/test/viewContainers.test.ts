@@ -54,13 +54,13 @@ describe("the layout (lib/viewLayout.ts)", () => {
     expect(n).toEqual({ at: { search: "right" }, low: ["search"], lowShown: { right: "search" }, ratio: 0.85, leftRatio: DEFAULT_RATIO, railHidden: false });
     expect(normalizeLayout({ ratio: Number.NaN }).ratio).toBe(DEFAULT_RATIO);
   });
-  test("IDE-97 a layout from before the places: the split's lower view lives in right bottom", () => {
+  test("IDE-99 a layout from before the places: the split's lower view lives in right bottom", () => {
     const old = normalizeLayout({ at: {}, split: true, pair: ["plugin:linear/issues", "details"], ratio: 0.4 });
     expect([old.low, old.lowShown, old.right, old.ratio]).toEqual([["details"], { right: "details" }, "plugin:linear/issues", 0.4]);
     expect(normalizeLayout({ split: true }).low).toEqual(["details"]);
     expect(normalizeLayout({ split: false, pair: ["claude", "details"] }).low).toEqual([]);
   });
-  test("IDE-97 a view lives in one of five places; the bottom place of a side panel is its own", () => {
+  test("IDE-99 a view lives in one of five places; the bottom place of a side panel is its own", () => {
     const l = moveView(EMPTY_LAYOUT, view("search"), "left-low");
     expect([placeOf(l, view("search")), containerOf(l, view("search")), isLow(l, view("search")), l.at]).toEqual(["left-low", "left", true, {}]);
     expect(topViews(l, VIEWS, "left").map((v) => v.id)).toEqual(["project", "diff"]);
@@ -74,7 +74,7 @@ describe("the layout (lib/viewLayout.ts)", () => {
     expect(placeOf({ ...EMPTY_LAYOUT, at: { search: "bottom" }, low: ["search"] }, view("search"))).toBe("bottom");
     expect(resetLocations(r)).toMatchObject({ at: {}, low: [], lowShown: {} });
   });
-  test("IDE-97 a bottom place shows one view: the last shown there, else the first; none lives there: nothing", () => {
+  test("IDE-99 a bottom place shows one view: the last shown there, else the first; none lives there: nothing", () => {
     expect(lowShownIn(EMPTY_LAYOUT, VIEWS, "left")).toBeUndefined();
     const two = moveView(moveView(EMPTY_LAYOUT, view("search"), "left-low"), view("diff"), "left-low");
     expect(lowShownIn(two, VIEWS, "left")).toBe("diff");
@@ -82,7 +82,7 @@ describe("the layout (lib/viewLayout.ts)", () => {
     expect(lowShownIn({ ...two, lowShown: { left: "gone" } }, VIEWS, "left")).toBe("search");
     expect(lowShownIn(two, VIEWS, "right")).toBeUndefined();
   });
-  test("IDE-99 the rail's marks: one view shown is whole, of two the top has the upper half and the bottom the lower", () => {
+  test("IDE-101 the rail's marks: one view shown is whole, of two the top has the upper half and the bottom the lower", () => {
     expect([markOf("a", "a", undefined), markOf("b", "a", undefined)]).toEqual(["full", undefined]);
     expect([markOf("a", "a", "b"), markOf("b", "a", "b"), markOf("c", "a", "b")]).toEqual(["top", "bottom", undefined]);
     // nothing on top: the bottom place's view has the whole height
@@ -136,7 +136,7 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     select(es, "show-details");
     expect(calls).toEqual(["show details"]);
   });
-  test("IDE-97 Move to ▸: the five places, the current one ticked and off, Reset location only away from home", () => {
+  test("IDE-99 Move to ▸: the five places, the current one ticked and off, Reset location only away from home", () => {
     const m = moveToEntries(view("search"), "right-low", A);
     expect(m.type).toBe("submenu");
     const es = m.type === "submenu" ? m.entries : [];
@@ -161,7 +161,7 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     select(es, "hide-rail");
     expect(calls).toEqual(["show details", "rail true"]);
   });
-  test("IDE-100 the right panel's title has the tabs' menu, and brings a hidden rail back", () => {
+  test("IDE-102 the right panel's title has the tabs' menu, and brings a hidden rail back", () => {
     const st = { container: "right" as const, views: right, view: view("details"), place: "right" as const, shown: ["details"], moved: false };
     expect(labels(viewTabMenu(st, A))).not.toContain("Show the icon rail");
     const es = viewTabMenu({ ...st, railHidden: true }, A);
@@ -225,7 +225,7 @@ describe("the actions (lib/viewContainers.ts)", () => {
     expect(useExplorer.getState().treeOpen).toBe(false);
     expect(useAgent.getState().open).toBe(false);
   });
-  test("IDE-97 a view moved to right bottom: the sidebar shows two; moved away again, one", () => {
+  test("IDE-99 a view moved to right bottom: the sidebar shows two; moved away again, one", () => {
     expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
     moveViewTo("claude", "right-low");
     expect([isSplit("right"), rightContent(), placeOfView("claude")]).toEqual([true, { split: ["details", "claude"] }, "right-low"]);
@@ -233,12 +233,12 @@ describe("the actions (lib/viewContainers.ts)", () => {
     moveViewTo("claude", "bottom");
     expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
   });
-  test("IDE-97 nothing on top: the bottom place's view has the whole height", () => {
+  test("IDE-99 nothing on top: the bottom place's view has the whole height", () => {
     moveViewTo("details", "right-low");
     moveViewTo("claude", "left");
     expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
   });
-  test("IDE-98 a view opens in the place it lives in: the left's top changes, its bottom stays", () => {
+  test("IDE-100 a view opens in the place it lives in: the left's top changes, its bottom stays", () => {
     const ex = useExplorer.getState();
     ex.setTreeView("project");
     moveViewTo("search", "left-low");

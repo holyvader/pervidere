@@ -63,7 +63,7 @@
 /* the view shown, in this rail and the activity bar: a filled hexagon, in the plain button's place (36px there, 28px here) */
 .pv-hexview, .pv-rail__item[data-active] .pv-rail__btn { box-sizing: border-box; width: 29px; min-width: 29px; height: 33px; margin: 1.5px 0; border-radius: 50% / 25%; corner-shape: bevel; background: var(--chakra-colors-filled-solid); color: var(--chakra-colors-filled-contrast); }
 .pv-rail__item[data-active] .pv-rail__btn { width: 26px; min-width: 26px; height: 30px; margin: -1px 0; }
-/* a rail's marks (contract IDE-99): the one view shown is the filled hexagon; of two, the top view has its upper half filled and the bottom view its
+/* a rail's marks (contract IDE-101): the one view shown is the filled hexagon; of two, the top view has its upper half filled and the bottom view its
    lower half; a folded panel keeps them as outlines. The same colours as the filled hexagon: no new colour meaning. */
 .pv-hexmark { box-sizing: border-box; width: 29px; min-width: 29px; height: 33px; margin: 1.5px 0; border-radius: 50% / 25%; corner-shape: bevel; border: 1.5px solid var(--chakra-colors-filled-solid); color: var(--chakra-colors-fg); }
 .pv-hexmark[data-mark="top"] { background: linear-gradient(to bottom, color-mix(in srgb, var(--chakra-colors-filled-solid) 75%, transparent) 50%, transparent 50%); }

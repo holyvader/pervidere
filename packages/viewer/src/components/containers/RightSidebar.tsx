@@ -14,10 +14,10 @@ import { railMenu } from "./viewMenus.tsx";
 import "./containers.css";
 
 /**
- * The right sidebar, a view container (R1), built as the left one (Bart 2026-12-30, contract IDE-100):
+ * The right sidebar, a view container (R1), built as the left one (Bart 2026-12-30, contract IDE-102):
  * a title over its view, and beside it, at the window's edge, its icon rail, which stays whether the
  * sidebar is open or folded (⌥⌘B, the bar's Minimize) and switches its views. While something lives in
- * its bottom place it shows that place's view under the top one (contract IDE-97). The rail can be
+ * its bottom place it shows that place's view under the top one (contract IDE-99). The rail can be
  * hidden (its menu); the views' menus and ⌥⌘B still reach them.
  */
 export function RightSidebar() {
@@ -59,7 +59,7 @@ const View = memo(HostedView);
  * The right sidebar's icon rail (R6), the activity bar's twin at the window's right edge: one icon per
  * view, every one of them whether the sidebar is open or folded (Claude's working dot). A click opens the
  * view in the place it lives in; on the view already shown it folds the sidebar, as the activity bar does.
- * The marks (contract IDE-99): the one view shown has the whole hexagon, of two the top one its upper
+ * The marks (contract IDE-101): the one view shown has the whole hexagon, of two the top one its upper
  * half and the bottom one its lower half; outlines while the sidebar is folded.
  */
 function RightRail({ folded }: { folded: boolean }) {

@@ -10,7 +10,7 @@ import "./sidebarTabs.css";
 
 /**
  * A view's bar label: its title, in every container (Bart 2026-12-30: no tabs in the right sidebar, it
- * works as the left one does; contract IDE-100). Views are switched from the rails (the activity bar on
+ * works as the left one does; contract IDE-102). Views are switched from the rails (the activity bar on
  * the left, the right sidebar's icon rail) and the bottom panel's own tabs. The title drags to another
  * place (the drop zones) and has the view menu (the place's views · Move to ▸); a dot on an assistant's
  * while it works.

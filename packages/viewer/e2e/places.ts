@@ -1,5 +1,5 @@
 /**
- * The side panels' two places end to end (contracts IDE-97 … IDE-99): a view moved to a bottom place makes
+ * The side panels' two places end to end (contracts IDE-99 … IDE-101): a view moved to a bottom place makes
  * its panel show two views, a view opens in the place it lives in, the last view leaving the bottom place
  * makes the panel one view again, and the rails keep every icon with the half-filled marks, folded or not.
  * Own dev server on PORT (default 5652) on the Git fixture with one custom panel. KEEP=1 leaves both.
@@ -99,8 +99,8 @@ try {
   await item(PANEL).waitFor({ timeout: 15000 });
   await page.evaluate(() => (window as any).__pv.getState().setTreeView("project"));
   await left.locator('[data-view-title="project"]').waitFor({ timeout: 10000 });
-  check(!(await page.locator('[data-split="left"]').count()), "IDE-97 nothing lives in left bottom: the left panel is one view");
-  check((await marks()).join() === "project:full", `IDE-99 the one view shown has the whole hexagon (${(await marks()).join()})`);
+  check(!(await page.locator('[data-split="left"]').count()), "IDE-99 nothing lives in left bottom: the left panel is one view");
+  check((await marks()).join() === "project:full", `IDE-101 the one view shown has the whole hexagon (${(await marks()).join()})`);
   const all = await icons();
 
   // moved to the bottom place from the rail's menu
@@ -112,18 +112,18 @@ try {
   await page.getByRole("menuitem", { name: "Left bottom" }).click();
   const split = page.locator('[data-split="left"]');
   await split.waitFor({ timeout: 5000 });
-  check((await split.locator('[data-half="top"] [data-view-title="project"]').count()) === 1 && (await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-97 moved to left bottom, My day shows under the Explorer");
-  check((await marks()).sort().join() === [`${PANEL}:bottom`, "project:top"].sort().join(), `IDE-99 the top view has the upper half, the bottom view the lower half (${(await marks()).join()})`);
+  check((await split.locator('[data-half="top"] [data-view-title="project"]').count()) === 1 && (await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-99 moved to left bottom, My day shows under the Explorer");
+  check((await marks()).sort().join() === [`${PANEL}:bottom`, "project:top"].sort().join(), `IDE-101 the top view has the upper half, the bottom view the lower half (${(await marks()).join()})`);
   check((await split.locator('[data-half="top"]').getByRole("button", { name: /Hide the side panel/ }).count()) === 1 && !(await split.locator('[data-half="bottom"]').getByRole("button", { name: /Hide the side panel/ }).count()), "IDE-63 one collapse button, in the top view's bar");
   await shot("places-left");
 
   // a view opens in the place it lives in
   await item("search").locator("button").click();
   await split.locator('[data-half="top"] [data-view-title="search"]').waitFor({ timeout: 5000 });
-  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-98 opening Search changes the top; My day stays below");
+  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-100 opening Search changes the top; My day stays below");
   await bar.getByRole("tab", { name: "Projects" }).click();
   await split.locator('[data-half="top"]').getByText("fixture-react-app").first().waitFor({ timeout: 5000 });
-  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await marks()).sort().join() === ["Projects:top", `${PANEL}:bottom`].sort().join(), `IDE-98 Projects on top, My day below (${(await marks()).join()})`);
+  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await marks()).sort().join() === ["Projects:top", `${PANEL}:bottom`].sort().join(), `IDE-100 Projects on top, My day below (${(await marks()).join()})`);
   const foldButton = split.locator('[data-half="top"]').getByRole("button", { name: /^Hide the side panel/ });
   await foldButton.waitFor({ timeout: 5000 }).catch(() => {});
   const fold = await foldButton.boundingBox();
@@ -134,8 +134,8 @@ try {
   // folded: both views go, every icon stays, the marks are outlines
   await split.locator('[data-half="top"]').getByRole("button", { name: /Hide the side panel/ }).click();
   await page.waitForFunction(() => !(window as any).__pv.getState().treeOpen);
-  check((await icons()) === all, "IDE-99 folded, the rail has the same icons");
-  check((await marks()).sort().join() === ["Projects:top:folded", `${PANEL}:bottom:folded`].sort().join(), `IDE-99 folded, the two views keep their marks as outlines (${(await marks()).join()})`);
+  check((await icons()) === all, "IDE-101 folded, the rail has the same icons");
+  check((await marks()).sort().join() === ["Projects:top:folded", `${PANEL}:bottom:folded`].sort().join(), `IDE-101 folded, the two views keep their marks as outlines (${(await marks()).join()})`);
   await shot("places-folded");
   await item(PANEL).locator("button").click();
   await split.waitFor({ timeout: 5000 });
@@ -157,7 +157,7 @@ try {
   check(has(sm, /^Reset the heights/) && has(sm, /^Move My day to left top/), `the sash's menu (${sm.join(" · ")})`);
   await page.getByRole("menuitem", { name: /^Move My day to left top/ }).click();
   await split.waitFor({ state: "detached", timeout: 5000 });
-  check((await store<string>("s.treeView")) === PANEL && (await marks()).join() === `${PANEL}:full`, "IDE-97 the last view leaving left bottom: the panel is one view again, at full height");
+  check((await store<string>("s.treeView")) === PANEL && (await marks()).join() === `${PANEL}:full`, "IDE-99 the last view leaving left bottom: the panel is one view again, at full height");
 
   // the right panel: the same places, a title over each view and no tabs; its rail switches them
   await page.evaluate(async (id) => {
@@ -170,15 +170,15 @@ try {
   const rail = page.locator("[data-rail]");
   const railMarks = async () => rail.locator(".pv-rail__item").evaluateAll((els) => els.map((e) => `${e.querySelector("button")?.getAttribute("data-view")}:${(e as HTMLElement).dataset.mark ?? "-"}${(e as HTMLElement).dataset.folded === undefined ? "" : ":folded"}`));
   const titleIn = (half: string) => rsplit.locator(`[data-half="${half}"] [data-view-title]`).first().getAttribute("data-view-title");
-  check((await page.locator('[data-container="right"]').getByRole("tab").count()) === 0 && (await titleIn("top")) === "search" && (await titleIn("bottom")) === PANEL, `IDE-100 the right panel has a title over each view and no tabs (${await titleIn("top")} / ${await titleIn("bottom")})`);
-  check((await railMarks()).join() === ["details:-", "claude:-", "search:top", `${PANEL}:bottom`].join(), `IDE-100 its rail is in sight while it is open, with every view and the marks (${(await railMarks()).join()})`);
+  check((await page.locator('[data-container="right"]').getByRole("tab").count()) === 0 && (await titleIn("top")) === "search" && (await titleIn("bottom")) === PANEL, `IDE-102 the right panel has a title over each view and no tabs (${await titleIn("top")} / ${await titleIn("bottom")})`);
+  check((await railMarks()).join() === ["details:-", "claude:-", "search:top", `${PANEL}:bottom`].join(), `IDE-102 its rail is in sight while it is open, with every view and the marks (${(await railMarks()).join()})`);
   await rail.locator('[data-view="details"]').click();
   await rsplit.locator('[data-half="top"] [data-view-title="details"]').waitFor({ timeout: 5000 });
-  check((await rsplit.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await railMarks()).join() === ["details:top", "claude:-", "search:-", `${PANEL}:bottom`].join(), `IDE-98 the rail switches the top place and leaves the bottom view alone (${(await railMarks()).join()})`);
+  check((await rsplit.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await railMarks()).join() === ["details:top", "claude:-", "search:-", `${PANEL}:bottom`].join(), `IDE-100 the rail switches the top place and leaves the bottom view alone (${(await railMarks()).join()})`);
   await shot("places-right");
   await rsplit.locator('[data-half="top"]').getByRole("button", { name: /Minimize the sidebar/ }).click();
   await page.waitForTimeout(400);
-  check((await rail.isVisible()) && (await railMarks()).join() === ["details:top:folded", "claude:-:folded", "search:-:folded", `${PANEL}:bottom:folded`].join(), `IDE-99 the folded right rail lists every view with the same marks, as outlines (${(await railMarks()).join()})`);
+  check((await rail.isVisible()) && (await railMarks()).join() === ["details:top:folded", "claude:-:folded", "search:-:folded", `${PANEL}:bottom:folded`].join(), `IDE-101 the folded right rail lists every view with the same marks, as outlines (${(await railMarks()).join()})`);
   await shot("places-right-folded");
   await rail.locator(`[data-view="${PANEL}"]`).click();
   await rsplit.waitFor({ timeout: 5000 });
@@ -196,8 +196,8 @@ try {
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   await page.locator('[data-split="left"] [data-half="bottom"] .pv-cpanel').waitFor({ timeout: 15000 }).then(
-    () => ok("IDE-97 the places are kept: after a reload My day is in left bottom again"),
-    () => fail("IDE-97 the places are kept: after a reload My day is in left bottom again"),
+    () => ok("IDE-99 the places are kept: after a reload My day is in left bottom again"),
+    () => fail("IDE-99 the places are kept: after a reload My day is in left bottom again"),
   );
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).resetAllLocations());
   check(!(await page.locator("[data-split]").count()), "Reset all view locations: every panel is one view again");

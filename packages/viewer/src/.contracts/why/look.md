@@ -52,6 +52,6 @@ tickets: #276
 At the width these panels open with (440 px) Relations, Inspect, Debug, Screenshot and Outline were cut off: they were there, but nobody could see them. Bart took the design on 2026-12-30
 tickets: #276
 
-## LOOK-R23 Details start short: what changed, props and what uses it are open, the other lists are one line that says what is in them, and an opened one stays open; Show in has the names, order and look of the file's own switch
-Bart (2026-12-30): the app felt too dense, and Details had every list open at once. A line that names what is inside often answers without opening it. "Show in" had its own words (Render, Calls) and order for the same views
+## LOOK-R23 Details start short: what changed, props and what uses it are open, the other lists are one line that says what is in them, and an opened one stays open; Show in is one icon beside Copy, with the same menu as Show in on a right-click
+Bart (2026-12-30): the app felt too dense, and Details had every list open at once. A line that names what is inside often answers without opening it. "Show in" was a row of its own for something the right-click menu has: he asked for it "inside an icon", consistent with the rest
 tickets: #276

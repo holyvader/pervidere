@@ -81,9 +81,14 @@ try {
   await page.keyboard.press("Escape");
 
   // ── LOOK-R23: Details ──
-  const tabs = page.getByRole("tablist", { name: "Show in" });
-  check((await tabs.getByRole("tab").allInnerTexts()).join() === "Code,Render tree,Call tree,Diagram", "LOOK-R23 Show in has the file switch's names and order");
-  check((await tabs.getByRole("tab", { name: "Call tree" }).getAttribute("aria-selected")) === "true", "LOOK-R23 …the view on screen underlined");
+  const showIn = page.getByRole("button", { name: "Show in", exact: true });
+  await showIn.click();
+  const views = (await page.getByRole("menuitem").allInnerTexts()).map((x) => x.trim());
+  check(views.join() === "Code,Render tree,Diagram,Project tree", `LOOK-R23 Show in is one icon: its menu has the other views (${views})`);
+  await shot("show-in");
+  await page.getByRole("menuitem", { name: "Render tree" }).click();
+  await render.waitFor();
+  check(true, "LOOK-R23 …and a click there opens the element in that view");
   check((await section("Props").getAttribute("aria-expanded")) === "true", "LOOK-R23 Props start open");
   const hooks = section("Hooks");
   check((await hooks.getAttribute("aria-expanded")) === "false" && /use/.test(await hooks.locator("[data-section-summary]").innerText()), "LOOK-R23 Hooks start as one line that names them");

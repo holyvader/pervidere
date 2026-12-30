@@ -163,6 +163,7 @@ export function DetailsPanel() {
 
         <Flex mt="2.5" align="center" gap="2" minW="0">
           <PathCrumbs path={node.filePath} line={node.loc && node.kind !== "module" ? node.loc.line : undefined} fileId={node.moduleId} />
+          <DetailsViewActions id={node.id} />
           {node.absPath && (
             <ActionIconButton
               label="Copy"
@@ -178,8 +179,6 @@ export function DetailsPanel() {
           )}
           <ContextMenu at={copyAt ?? null} onClose={() => setCopyAt(undefined)} title="Copy" entries={copyAt ? (((m) => (m?.type === "submenu" ? m.entries : []))(copySubmenu([node.id]))) : []} />
         </Flex>
-
-        <DetailsViewActions id={node.id} />
 
         {change && snapshot.diff && <DiffBanner node={node} change={change} />}
 

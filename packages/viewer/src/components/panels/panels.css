@@ -21,7 +21,16 @@
 .pv-cpanel__kicker { font-family: var(--chakra-fonts-mono); font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
 .pv-cpanel__status { font-size: calc(11.5px * var(--pv-text-scale, 1)); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-cpanel__title2 { overflow: hidden; text-overflow: ellipsis; padding-left: 18px; }
-.pv-cpanel__tablewrap { overflow-x: auto; padding: 0 6px; }
+/* LOOK-R30: a table is never wider than its panel. Its box doesn't scroll sideways; PanelView stacks the rows when the columns don't fit. */
+.pv-cpanel__tablewrap { overflow: hidden; padding: 0 6px; }
+.pv-cpanel__table[data-stacked] { table-layout: fixed; }
+.pv-cpanel__table[data-stacked] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pv-cpanel__table[data-stacked] td { height: auto; max-width: none; padding: 4px 6px 5px; white-space: normal; }
+.pv-cpanel__stack-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pv-cpanel__stack-first { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cpanel__stack-second { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg-muted); }
+.pv-cpanel__stack-rest { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 1px; margin-top: 1px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); overflow-wrap: anywhere; }
+.pv-cpanel__stack-label { color: var(--chakra-colors-fg-subtle); }
 .pv-cpanel__table { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-cpanel__table th { padding: 3px 6px; text-align: left; font-weight: 600; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border); white-space: nowrap; }
 .pv-cpanel__table td { height: var(--pv-row-h); padding: 0 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg); }

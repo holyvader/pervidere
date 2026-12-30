@@ -189,6 +189,9 @@ try {
   await table.locator('tr[data-kind="plugin"]').first().waitFor({ timeout: 10000 });
   check((await table.locator("th").allInnerTexts()).join("|") === "Number|Status|Priority|Updated", "the table's columns are the plugin's declared names");
   check((await table.locator('tr[data-kind="plugin"]').count()) >= 4, "my tickets are in the table");
+  const fit = await table.locator(".pv-cpanel__tablewrap").evaluate((el) => ({ box: el.clientWidth, content: el.scrollWidth, stacked: !!el.querySelector("table[data-stacked]"), right: Math.max(...[...el.querySelectorAll("td, td span")].map((c) => c.getBoundingClientRect().right)), edge: el.getBoundingClientRect().right }));
+  check(fit.content <= fit.box && fit.right <= fit.edge + 0.5, `LOOK-R30 the table is not wider than its panel (${fit.content} in ${fit.box})`);
+  check(fit.stacked && /Priority\s+High/.test(await table.locator('tr[data-kind="plugin"]').first().innerText()), "LOOK-R30 its columns didn't fit, so each row is stacked with the columns' names");
   const count = (await p.locator(".pv-cpanel__count").first().innerText()).replace(/\s+/g, " ");
   check(/^[1-9]\d* Mine, open/.test(count), `the count says how many of mine are open (${count})`);
   check(!(await p.locator("img, iframe, a[href]").count()), "IDE-140 the panel holds no image, frame or link of the plugin's");

@@ -152,5 +152,13 @@ export function cellText(field: PanelField, value: PanelValue | undefined, now =
   if (field.type === "time") return agoWords(String(value), now);
   return String(value);
 }
+/**
+ * Whether a table's rows are stacked (LOOK-R30): it stacks once its columns are wider than its box, and
+ * remembers the width they needed, so it only goes back to columns when the box has that much again.
+ */
+export function tableStacks(now: { stacked: boolean; need: number }, box: { width: number; content: number }): { stacked: boolean; need: number } {
+  if (!now.stacked) return box.content > box.width + 1 ? { stacked: true, need: box.content } : now;
+  return box.width >= now.need ? { stacked: false, need: 0 } : now;
+}
 /** A column's fields, in the order asked (unknown ones were refused when the panel was read). */
 export const columnsOf = (source: string, ids: readonly string[], sources: readonly PanelSource[] = PANEL_SOURCES): PanelField[] => ids.flatMap((id) => panelSource(source, sources)?.fields.find((f) => f.id === id) ?? []);

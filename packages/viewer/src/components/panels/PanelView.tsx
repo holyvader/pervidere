@@ -1,10 +1,10 @@
 import { ActionIconButton, Button, EmptyState, ProgressBar } from "@pervidere/design-system";
 import { IconMore, IconRescan } from "@pervidere/design-system/icons";
 import { type PanelBlock, type PanelCount, type PanelList, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
-import { type KeyboardEvent, type MouseEvent, useEffect, useMemo } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { useCatalogue } from "../../lib/panelCatalogue.ts";
-import { cellText, columnsOf, type LiveRow, rowLook } from "../../lib/panelRows.ts";
+import { cellText, columnsOf, type LiveRow, rowLook, tableStacks } from "../../lib/panelRows.ts";
 import { openPanelDialog, type PanelKey, usePanels, panelKey } from "../../lib/panels.ts";
 import { AUTO_MS, loadPanelData, panelReads, usePanelData, useSourceRows } from "../../lib/panelSources.ts";
 import { stateOf, usePlugins } from "../../lib/pluginsStore.ts";
@@ -201,15 +201,41 @@ function Row({ source, row }: { source: string; row: LiveRow }) {
   );
 }
 
+/**
+ * A table never gets wider than its panel (LOOK-R30, Bart 2026-12-30): when the columns don't fit, each
+ * row is stacked, its first column over the others with their names. `what` is all that changes the
+ * columns' width; when it changes the table is measured as columns again.
+ */
+function useStacked(what: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState({ stacked: false, need: 0, what });
+  const now = state.what === what ? state : { stacked: false, need: 0, what };
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const next = tableStacks(now, { width: el.clientWidth, content: el.scrollWidth });
+      if (next !== now) setState({ ...next, what });
+    };
+    check();
+    const seen = new ResizeObserver(check);
+    seen.observe(el);
+    return () => seen.disconnect();
+  });
+  return { ref, stacked: now.stacked };
+}
+
 function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
   const { rows, more, note, loading } = useBlockRows(block);
   const columns = columnsOf(block.source, block.columns, useCatalogue());
+  const { ref, stacked } = useStacked(`${columns.map((c) => c.id).join()}|${rows.map((r) => r.id).join()}`);
+  const [first, second, ...rest] = columns;
   return (
     <div data-block="table" data-source={block.source}>
       <BlockTitle viewKey={viewKey} block={block} count={rows.length + more} />
       {rows.length > 0 && (
-        <div className="pv-cpanel__tablewrap">
-          <table className="pv-cpanel__table">
+        <div className="pv-cpanel__tablewrap" ref={ref}>
+          <table className="pv-cpanel__table" data-stacked={stacked || undefined}>
             <thead>
               <tr>
                 {columns.map((c) => (
@@ -220,15 +246,37 @@ function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} {...rowProps(block.source, r)}>
-                  {columns.map((c) => (
-                    <td key={c.id} data-num={c.type === "number" || undefined} title={cellText(c, r.values[c.id])}>
-                      {cellText(c, r.values[c.id])}
+              {rows.map((r) =>
+                stacked && first ? (
+                  <tr key={r.id} {...rowProps(block.source, r)}>
+                    <td colSpan={columns.length} title={columns.map((c) => `${c.label}: ${cellText(c, r.values[c.id])}`).join("\n")}>
+                      <div className="pv-cpanel__stack-top">
+                        <span className="pv-cpanel__stack-first">{cellText(first, r.values[first.id])}</span>
+                        {second && <span className="pv-cpanel__stack-second">{cellText(second, r.values[second.id])}</span>}
+                      </div>
+                      {rest.some((c) => cellText(c, r.values[c.id])) && (
+                        <div className="pv-cpanel__stack-rest">
+                          {rest.map((c) =>
+                            cellText(c, r.values[c.id]) ? (
+                              <span key={c.id} data-col={c.id}>
+                                <span className="pv-cpanel__stack-label">{c.label}</span> {cellText(c, r.values[c.id])}
+                              </span>
+                            ) : null,
+                          )}
+                        </div>
+                      )}
                     </td>
-                  ))}
-                </tr>
-              ))}
+                  </tr>
+                ) : (
+                  <tr key={r.id} {...rowProps(block.source, r)}>
+                    {columns.map((c) => (
+                      <td key={c.id} data-num={c.type === "number" || undefined} title={cellText(c, r.values[c.id])}>
+                        {cellText(c, r.values[c.id])}
+                      </td>
+                    ))}
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.132
+- New: The message box suggests what to write next
+  After an answer the empty box shows a likely next message in gray. Press Tab (or click Tab) to put it there, then change it or send it; Esc dismisses it.
+  Works with Claude, Codex and Gemini, from the second answer in a chat. For Codex and Gemini it takes a small extra request.
+  Turn it off in Settings › Assistants › Suggest the next message.
+
 ## 0.8.131
 - Better: Error messages say what is wrong and what to do
   About 300 short messages like "scope must be project or user" were rewritten in plain words.

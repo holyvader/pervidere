@@ -1,5 +1,5 @@
 /**
- * The row under the message box and what a flow asks over it (contracts IDE-72 to IDE-74), against the fake
+ * The row under the message box and what a flow asks over it (contracts IDE-72 to IDE-74, IDE-90), against the fake
  * agent: the effort, the usage, the flows you start yourself, a question answered by Approve or by typing,
  * and one of a run outside the chat. Sets up its own project and dev server (PORT, default 5239).
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/messageRow.ts [outDir]
@@ -115,6 +115,40 @@ try {
   await page.evaluate(() => (window as any).__pvAgent.getState().setEffort("xhigh"));
   await shot("extra");
   await page.evaluate(() => (window as any).__pvAgent.getState().setEffort(undefined));
+
+  // ── the suggested message (IDE-90) ──
+  await type("[[suggest run the tests]]");
+  const tab = panel.getByRole("button", { name: "Use the suggestion (Tab)" });
+  check(await seen(tab), "IDE-90 after an answer the box offers what may come next");
+  check((await box.getAttribute("placeholder")) === "run the tests" && (await box.inputValue()) === "", "IDE-90 …in the empty box, not as text");
+  await shot("suggested");
+  await tab.click({ button: "right" });
+  check(await menuHas("Stop suggesting messages"), "right-click on the suggestion");
+  await box.click();
+  await page.keyboard.type("x");
+  check(await gone(tab, 2000), "IDE-90 it gives way to what's typed");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Tab");
+  check((await box.inputValue()) === "run the tests" && (await box.evaluate((el) => el === document.activeElement)), "IDE-90 Tab writes it, and the box keeps the focus");
+  await shot("suggested-taken");
+  await page.keyboard.type(" again");
+  const before = await panel.getByRole("log").innerText();
+  check(!before.includes("run the tests again"), "IDE-90 nothing is sent by itself");
+  await page.keyboard.press("Enter");
+  check(await seen(panel.getByRole("log").getByText("run the tests again")), "IDE-90 Enter sends it, as changed");
+  await idle();
+  await type("[[suggest commit this]]");
+  await seen(tab);
+  await page.keyboard.press("Escape");
+  check(await gone(tab, 2000), "IDE-90 Escape dismisses it");
+  await page.keyboard.press("Tab");
+  check((await box.inputValue()) === "", "IDE-90 …and Tab leaves the box again");
+  await page.evaluate(() => (window as any).__pvAgent.getState().setSuggestNext(false));
+  await type("[[suggest commit this]]");
+  await idle();
+  await page.waitForTimeout(800);
+  check(!(await tab.isVisible()), "IDE-90 turned off, none is offered");
+  await page.evaluate(() => (window as any).__pvAgent.getState().setSuggestNext(true));
 
   // ── flows (IDE-73) ──
   await flows.click();

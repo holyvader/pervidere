@@ -28,7 +28,7 @@ import { upgradeIndex } from "@pervidere/scanner/snapshot-index";
 import { followProject } from "@pervidere/scanner/watch";
 import { isBranchName, removeTrees } from "@pervidere/scanner/git";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "@pervidere/scanner/review-write";
-import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "@pervidere/scanner/agent";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, suggestionFor, threadRunning } from "@pervidere/scanner/agent";
 import { attachTurn, streamTurn, turnIdOf, type TurnSink } from "@pervidere/scanner/held-turns";
 import { sweepForks } from "@pervidere/scanner/forks";
 import { resolveThread, historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "@pervidere/scanner/threads";
@@ -1039,6 +1039,14 @@ async function api(req: Request, url: URL): Promise<Response> {
           }, { signal, onLog: () => {}, refresh, snapshotsDir, threads: threadsCtx, attachmentsDir: agentAttachmentsDir }),
       }),
     )!;
+  }
+  // what the user may write next, a moment after an answer (scanner/src/suggestion.ts)
+  if (path === "/api/agent/suggestion") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
+    const b = (await parsedBody().catch(() => ({}))) as { path?: unknown; thread?: unknown } | null;
+    if (typeof b?.path !== "string" || !b.path) return json({ error: "path is required" }, 400);
+    return json({ text: await suggestionFor({ path: b.path, ...(typeof b.thread === "string" ? { thread: b.thread } : {}) }, threadsCtx) });
   }
   // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
   if (path === "/api/agent/attach") {

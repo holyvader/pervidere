@@ -175,3 +175,5 @@ IDE-88 loading a project, or reading it again, never holds the window: its data 
   tags: projects
 IDE-89 a chat closes from its tab: the tab goes and its conversations are in Main's History; it is asked first only when it still works, has messages waiting or has its own copy of the project; Main stays
   tags: assistants
+IDE-90 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
+  tags: assistants

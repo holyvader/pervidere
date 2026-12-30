@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import { startsByHand, type LoopGraph } from "@pervidere/schema";
-import { effortMenu, flowAskMenu, flowsButtonMenu, repeatMenu } from "../src/components/agent/composerMenus.tsx";
+import { effortMenu, flowAskMenu, flowsButtonMenu, repeatMenu, suggestionMenu } from "../src/components/agent/composerMenus.tsx";
 import { type AgentItem, EMPTY_CONVERSATION, effortSent, fromRecord, toRecord, useAgent } from "../src/lib/agent.ts";
 import { effortBars, effortChoices, effortsOf } from "../src/lib/effort.ts";
 import { askedInChat, flowAsk, useAskLater } from "../src/lib/flowAsk.ts";
@@ -9,6 +9,7 @@ import { type PillFlow, useFlowPill } from "../src/lib/flowPill.ts";
 import { startKinds, useFlowRuns } from "../src/lib/flowRuns.ts";
 import { loopVersion, newLoop, repeatLoop, validateLoop } from "../src/lib/loopGraph.ts";
 import { removeRepeat, savedRepeats } from "../src/lib/savedRepeats.ts";
+import { type BoxNow, suggestionShown } from "../src/lib/suggestion.ts";
 import { useExplorer } from "../src/store.ts";
 
 const labels = (l: MenuEntry[]) => l.flatMap((e) => (e.type === "item" ? [e.label] : []));
@@ -120,5 +121,31 @@ describe("a flow's question over the message box", () => {
     useAgent.setState({ items: [card] });
     useFlowPill.setState({ chat: chat("other") });
     expect(flowAsk()).toBeUndefined();
+  });
+});
+
+describe("the suggested message", () => {
+  const box: BoxNow = { text: "", engine: "claude", taken: false, attached: false, small: false };
+  const c = { suggestion: "run the tests", engine: undefined };
+  test("IDE-90 it stands in the empty box only, and gives way to whatever else the box is for", () => {
+    expect(suggestionShown(c, box)).toBe("run the tests");
+    for (const other of [{ text: "r" }, { taken: true }, { attached: true }, { small: true }]) expect(suggestionShown(c, { ...box, ...other })).toBeUndefined();
+  });
+  test("IDE-90 for each assistant, but not for one that hasn't seen the conversation", () => {
+    for (const engine of ["claude", "codex", "gemini"] as const) expect(suggestionShown({ ...c, engine }, { ...box, engine })).toBe("run the tests");
+    expect(suggestionShown(c, { ...box, engine: "codex" })).toBeUndefined();
+  });
+  test("IDE-90 it isn't kept with the conversation, and a new one has none", () => {
+    expect(JSON.stringify(toRecord({ ...EMPTY_CONVERSATION, conversationId: "c", suggestion: "run the tests" }))).not.toContain("run the tests");
+    expect("suggestion" in EMPTY_CONVERSATION).toBe(true);
+  });
+  test("IDE-90 its right-click menu; switched off, the one shown goes too", () => {
+    const m = suggestionMenu("run the tests", () => {}, () => {});
+    expect(labels(m)).toEqual(["Use the suggestion", "Copy", "Dismiss", "Stop suggesting messages"]);
+    useAgent.setState({ suggestion: "run the tests" });
+    const off = m.find((e) => e.type === "item" && e.value === "off");
+    if (off?.type === "item") off.onSelect?.();
+    expect([useAgent.getState().suggestNext, useAgent.getState().suggestion]).toEqual([false, undefined]);
+    useAgent.getState().setSuggestNext(true);
   });
 });

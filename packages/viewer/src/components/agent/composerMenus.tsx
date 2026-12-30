@@ -3,7 +3,7 @@ import { IconCheck, IconClose, IconCopy, IconFlows, IconOpen, IconPlay, IconTras
 import { goToFlow } from "../../lib/flowPill.ts";
 import type { FlowAsk } from "../../lib/flowAsk.ts";
 import type { LoopGraph } from "@pervidere/schema";
-import type { Effort } from "../../lib/agent.ts";
+import { type Effort, useAgent } from "../../lib/agent.ts";
 import { armLoop, useLoop } from "../../lib/agentLoop.ts";
 import type { EffortChoice } from "../../lib/effort.ts";
 import { useLoopEditor } from "../../lib/loopEditor.ts";
@@ -19,6 +19,17 @@ export const effortMenu = (choices: EffortChoice[], now: Effort | undefined, pic
   groups(
     choices.map((c) => ({ type: "item" as const, value: c.value ?? "default", label: c.name, ...(c.value === now ? { icon: <IconCheck size={I} /> } : {}), onSelect: () => pick(c.value) })),
     [{ type: "item", value: "settings", label: "Open AI settings", onSelect: () => useExplorer.getState().setSettingsOpen(true, "Assistants") }],
+  );
+
+/** What you may write next, in the empty box: write it there, copy it, let it go, or have none from now on. */
+export const suggestionMenu = (text: string, use: () => void, dismiss: () => void): MenuEntry[] =>
+  groups(
+    [{ type: "item", value: "use", label: "Use the suggestion", icon: <IconCheck size={I} />, onSelect: use }],
+    [{ type: "item", value: "copy", label: "Copy", icon: <IconCopy size={I} />, onSelect: () => copyText(text, "the suggestion") }],
+    [
+      { type: "item", value: "dismiss", label: "Dismiss", icon: <IconClose size={I} />, onSelect: dismiss },
+      { type: "item", value: "off", label: "Stop suggesting messages", onSelect: () => useAgent.getState().setSuggestNext(false) },
+    ],
   );
 
 export const flowsButtonMenu = (armed: LoopGraph | undefined, edit: () => void): MenuEntry[] =>

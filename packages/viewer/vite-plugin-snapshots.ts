@@ -19,7 +19,7 @@ import { checkTarget, startPreview } from "../scanner/src/preview/proxy.ts";
 import { debugRequest, followDebug } from "../scanner/src/debugger/index.ts";
 import { freePort, portListeners } from "../scanner/src/ports.ts";
 import { appUpdateRequest } from "../scanner/src/appUpdate.ts";
-import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, threadRunning } from "../scanner/src/agent.ts";
+import { agentRunning, agentStatusFor, answerPermission, engineModels, parseAgentRequest, resolveTurn, runAgent, stopAgent, suggestionFor, threadRunning } from "../scanner/src/agent.ts";
 import { sweepForks } from "../scanner/src/forks.ts";
 import { resolveThread, historyTarget, isIndexedRoot, isProjectOrThread, sweepThreads, type ThreadsCtx, threadsRootFor, worktreesRootFor } from "../scanner/src/threads.ts";
 import type { RefreshResult } from "../scanner/src/refresh.ts";
@@ -927,6 +927,11 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         if (url.pathname === "/permission") {
           if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json(res, 400, { error: "id and allow are required" });
           return answerPermission(body.id, body.allow, typeof body.message === "string" ? body.message : undefined, body.always === true) ? json(res, 200, { ok: true }) : json(res, 404, { error: "No such question is waiting" });
+        }
+        // what the user may write next, a moment after an answer (scanner/src/suggestion.ts)
+        if (url.pathname === "/suggestion") {
+          if (typeof body.path !== "string" || !body.path) return json(res, 400, { error: "path is required" });
+          return json(res, 200, { text: await suggestionFor({ path: body.path, ...(typeof body.thread === "string" ? { thread: body.thread } : {}) }, threadsCtx) });
         }
         // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
         if (url.pathname === "/attach") {

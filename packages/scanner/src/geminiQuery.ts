@@ -1,9 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice } from "./engines.ts";
+import { cacheRoot } from "./cache.ts";
+import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice, suggests } from "./engines.ts";
 import { Feed, RpcError, RpcProcess } from "./jsonRpc.ts";
+import { SUGGEST_PROMPT } from "./suggestion.ts";
 
 /*
  * One turn of Gemini CLI, through its ACP mode (`gemini --acp`, the Agent Client Protocol editors use;
@@ -139,7 +141,13 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     const t = toolOf(call);
     feed.push(voice.tool(id, t.name, t.input));
   };
+  /** What it says to the question what the user may write next. */
+  let aside: string | undefined;
   const update = (u: Obj) => {
+    if (aside !== undefined) {
+      if (u.sessionUpdate === "agent_message_chunk") aside += str(obj(u.content).text);
+      return;
+    }
     if (!live) return;
     if (u.sessionUpdate === "agent_message_chunk") {
       const piece = str(obj(u.content).text);
@@ -160,7 +168,25 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
     }
   };
 
+  /**
+   * Gemini can't copy a conversation: it's asked in a new session, with the last message and answer in the
+   * question, by its smallest model. The session is of a folder of the app's own, never among the project's.
+   */
+  const suggest = async (said: string) => {
+    const dir = join(dirname(cacheRoot()), "aside");
+    mkdirSync(dir, { recursive: true });
+    const s = await rpc!.request("session/new", { cwd: dir, mcpServers: [] });
+    const sessionId = str(s.sessionId);
+    const small = list(obj(s.models).availableModels).map((m) => str(m.modelId)).find((m) => m.includes("flash-lite"));
+    if (small) await rpc!.request("session/set_model", { sessionId, modelId: small });
+    aside = "";
+    await rpc!.request("session/prompt", { sessionId, prompt: [{ type: "text", text: `<conversation>\nUser: ${said.slice(0, 4000)}\n\nYou: ${lastText.slice(-6000)}\n</conversation>\n\n${SUGGEST_PROMPT}` }] });
+    if (aside.trim()) feed.push(voice.suggestion(aside));
+  };
+
   const ask = async (p: Obj): Promise<unknown> => {
+    // nobody is asked anything for a suggestion
+    if (aside !== undefined) return { outcome: { outcome: "cancelled" } };
     const call = obj(p.toolCall);
     show(call);
     const once = list(p.options).find((x) => x.kind === "allow_once");
@@ -186,7 +212,10 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
   let rpc: RpcProcess | undefined;
   let session = "";
   let force: ReturnType<typeof setTimeout> | undefined;
+  /** It has answered, and is only asked what may come next. */
+  let asking = false;
   const onAbort = () => {
+    if (asking) return feed.end();
     if (!live) return rpc?.close(), feed.end();
     rpc?.notify("session/cancel", { sessionId: session });
     force = setTimeout(() => feed.end(), 2000);
@@ -218,6 +247,10 @@ export async function* geminiQuery(prompt: string | AsyncIterable<unknown>, o: O
         if (r.stopReason === "end_turn") {
           if (mode === "plan" && lastText) await voice.plan(lastText);
           feed.push(voice.result(lastText, usage));
+          if (suggests(o, mode)) {
+            asking = true;
+            await suggest(input.text).catch((e: Error) => turn.log(`gemini: no suggestion: ${e.message}`));
+          }
         } else if (r.stopReason !== "cancelled") feed.push(voice.failed(r.stopReason === "max_tokens" ? "The conversation got too long for Gemini: start a new one" : r.stopReason === "refusal" ? "Gemini declined to answer" : "Gemini stopped before it finished", usage));
         feed.end();
       },

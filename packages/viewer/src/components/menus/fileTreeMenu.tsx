@@ -5,20 +5,25 @@ import { useAgent } from "../../lib/agent.ts";
 import { openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
 import {
   askDeletePath,
+  askDeletePaths,
   askNewFile,
   askNewFolder,
   askRename,
   canChangeFiles,
+  baseName,
   canPasteInto,
+  clipboardFrom,
   copyFiles,
   duplicate,
   type FileTarget,
   fileTargetOf,
   folderFor,
+  itemsName,
   pasteInto,
   useFileClipboard,
 } from "../../lib/fileOps.ts";
 import { currentRoot, newTerminal } from "../../lib/terminal.ts";
+import { labelOf } from "../../lib/projectLabels.ts";
 import { pathTaken } from "../../lib/projectFiles.ts";
 import { useExplorer } from "../../store.ts";
 import { apartFromCopy } from "./elementMenu.tsx";
@@ -56,8 +61,31 @@ export function pasteEntry(t: FileTarget): MenuEntry | undefined {
   if (!canChangeFiles()) return undefined;
   const { items, cut } = useFileClipboard.getState();
   const dir = folderFor(t);
-  const hint = items.length ? `${items.length === 1 ? items[0]!.path.split("/").pop() : `${items.length} items`} · ${FILE_KEYS.paste}` : FILE_KEYS.paste;
+  const from = clipboardFrom();
+  const hint = items.length ? `${itemsName(items)}${from ? ` from ${fromName(from)}` : ""} · ${FILE_KEYS.paste}` : FILE_KEYS.paste;
   return { type: "item", value: "paste", label: cut ? "Paste (move here)" : "Paste", icon: <IconPaste size={I} />, hint, disabled: !canPasteInto(dir), onSelect: () => void pasteInto(dir, taken) };
+}
+
+/** Where files copied in another project are from: its name, or its folder's when both are called the same (a worktree). */
+function fromName(root: string): string {
+  const here = useExplorer.getState().snapshot?.rootDir;
+  return here && labelOf(here) === labelOf(root) ? baseName(root) : labelOf(root);
+}
+
+/** Cut · Copy (· Duplicate) of files picked together. */
+export function pickedFileEntries(items: FileTarget[]): MenuEntry[] {
+  if (!canChangeFiles() || !items.length) return [];
+  return [
+    { type: "item", value: "cut", label: "Cut", icon: <IconCut size={I} />, hint: FILE_KEYS.cut, onSelect: () => copyFiles(items, true) },
+    { type: "item", value: "copy-file", label: "Copy", icon: <IconCopy size={I} />, hint: FILE_KEYS.copy, onSelect: () => copyFiles(items) },
+    { type: "item", value: "duplicate", label: "Duplicate", icon: <IconDuplicate size={I} />, hint: FILE_KEYS.duplicate, onSelect: () => void duplicate(items, taken) },
+  ];
+}
+
+/** Delete N items… */
+export function deleteEntry(items: FileTarget[]): MenuEntry[] {
+  if (!canChangeFiles() || !items.length) return [];
+  return [{ type: "item", value: "delete-path", label: `Delete ${itemsName(items)}…`, icon: <IconTrash size={I} />, hint: FILE_KEYS.delete, onSelect: later(() => askDeletePaths(items)) }];
 }
 
 /** The place's own file actions: New · Cut · Copy · Paste · Duplicate · Rename… (· Find in folder…). */
@@ -73,7 +101,7 @@ export function fileActionEntries(t: FileTarget): MenuEntry[] {
   if (paste) out.push(paste);
   if (canChangeFiles() && t.path) {
     out.push(
-      { type: "item", value: "duplicate", label: "Duplicate", icon: <IconDuplicate size={I} />, hint: FILE_KEYS.duplicate, onSelect: () => void duplicate(t, taken) },
+      { type: "item", value: "duplicate", label: "Duplicate", icon: <IconDuplicate size={I} />, hint: FILE_KEYS.duplicate, onSelect: () => void duplicate([t], taken) },
       { type: "item", value: "rename", label: "Rename…", icon: <IconEdit size={I} />, hint: FILE_KEYS.rename, onSelect: later(() => askRename(t)) },
     );
   }
@@ -138,22 +166,24 @@ function joined(...gs: (MenuEntry[] | undefined)[]): MenuEntry[] {
   return out;
 }
 
-/** The tree row's keys: ⌘X / ⌘C / ⌘V, ⌘D, F2, ⌘⌫ (Delete). True when one was handled. */
-export function fileRowKey(n: TreeNode, e: { key: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }, deleteScanned?: () => void): boolean {
-  const t = fileTargetOf(n);
+/** The tree row's keys: ⌘X / ⌘C / ⌘V, ⌘D, F2, ⌘⌫ (Delete). With files picked (`picked`) they're about all of those; Paste and F2 stay the row's. True when one was handled. */
+export function fileRowKey(n: TreeNode, e: { key: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }, deleteScanned?: () => void, picked: FileTarget[] = []): boolean {
+  const t = fileTargetOf(n) ?? (picked.length ? { path: "", folder: true } : undefined);
   if (!t || !canChangeFiles() || e.altKey) return false;
+  const all = picked.length ? picked : t.path ? [t] : [];
   const cmd = mac ? e.metaKey : e.ctrlKey;
   const k = e.key.toLowerCase();
-  if (cmd && !e.shiftKey && k === "c" && t.path) return copyFiles([t]), true;
-  if (cmd && !e.shiftKey && k === "x" && t.path) return copyFiles([t], true), true;
+  if (cmd && !e.shiftKey && k === "c" && all.length) return copyFiles(all), true;
+  if (cmd && !e.shiftKey && k === "x" && all.length) return copyFiles(all, true), true;
   if (cmd && !e.shiftKey && k === "v") {
     if (canPasteInto(folderFor(t))) void pasteInto(folderFor(t), taken);
     return true;
   }
-  if (cmd && !e.shiftKey && k === "d" && t.path) return void duplicate(t, taken), true;
+  if (cmd && !e.shiftKey && k === "d" && all.length) return void duplicate(all, taken), true;
   if (e.key === "F2" && t.path) return askRename(t), true;
-  if (t.path && ((mac && e.metaKey && e.key === "Backspace") || (!mac && e.key === "Delete"))) {
-    if (deleteScanned) deleteScanned();
+  if (all.length && ((mac && e.metaKey && e.key === "Backspace") || (!mac && e.key === "Delete"))) {
+    if (picked.length) askDeletePaths(picked);
+    else if (deleteScanned) deleteScanned();
     else askDeletePath(t);
     return true;
   }

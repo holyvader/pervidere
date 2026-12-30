@@ -27,6 +27,7 @@
     "e2e:endpoints": "bun e2e/endpoints.ts",
     "e2e:code-routes": "bun e2e/codeRoutes.ts",
     "e2e:code-gutter": "bun e2e/codeGutter.ts",
+    "e2e:file-selection": "bun e2e/fileSelection.ts",
     "e2e:name-groups": "bun e2e/nameGroups.ts",
     "e2e:density": "bun e2e/density.ts",
     "e2e:call-tree": "bun e2e/callTree.ts",

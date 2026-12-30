@@ -1,4 +1,5 @@
 import { useReview } from "../lib/review.ts";
+import { addPicked } from "../lib/addPicked.ts";
 import { TREE_DRAG_TYPE } from "../lib/treeDrag.ts";
 import { ReviewPopover } from "./review/ReviewThreads.tsx";
 import { ContextMenu, motionMs, type Shortcut, tokenVar, useColorMode } from "@pervidere/design-system";
@@ -16,13 +17,11 @@ import {
   useStoreApi,
 } from "@xyflow/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FOLDER_PREFIX } from "../graph/drawn.ts";
 import { collapseFrames } from "../graph/collapse.ts";
 import { layoutOffThread } from "../graph/layoutOffThread.ts";
 import type { PlacedElement } from "../graph/layout.ts";
 import { absoluteRect } from "../graph/placement.ts";
-import { diagramKey, relationFilterOf, useExplorer, useRelationFilter } from "../store.ts";
-import { withContents } from "../graph/folder.ts";
+import { diagramKey, useExplorer, useRelationFilter } from "../store.ts";
 import "./canvas.css";
 import { CanvasStatusBar } from "./canvas/CanvasChrome.tsx";
 import { useScripts } from "../lib/scripts.ts";
@@ -382,13 +381,7 @@ export function Canvas() {
           const raw = e.dataTransfer.getData(TREE_DRAG_TYPE);
           if (!raw) return;
           e.preventDefault();
-          const dragged = JSON.parse(raw) as string[];
-          const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-          // a folder or a file comes with everything inside it, not empty
-          const st = useExplorer.getState();
-          const ids = st.snapshot ? withContents(st.snapshot, dragged, relationFilterOf(st).libraries) : dragged;
-          if (ids.length === 1) st.addNodes(ids, { anchor: at, select: ids[0] });
-          else st.requestAdd(ids, dragged.length === 1 ? `Everything in ${dragged[0]!.replace(FOLDER_PREFIX, "")}` : `${dragged.length} elements from the tree`, at);
+          addPicked(JSON.parse(raw) as string[], flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
         }}
         // Pressing on the diagram takes focus from any field, so the diagram's shortcuts apply.
         onPointerDown={(e) => {

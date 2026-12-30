@@ -185,6 +185,10 @@ IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge
   tags: panels, menus
 IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants
+IDE-95 several rows of Files are picked with ⌘- or Ctrl-click, ⇧-click or ⇧ with the arrows, whether the diagram is open or not; dragging, the right-click menu and the keys then act on all of them
+  tags: menus, your project's files
+IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
+  tags: your project's files, saving
 IDE-97 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
   tags: panels
 IDE-98 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself

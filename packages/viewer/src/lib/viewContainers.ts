@@ -4,7 +4,7 @@ import { agentHooks, aiName, useAgent } from "./agent.ts";
 import { useAssistants } from "./assistants.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
-import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, containerOfPlace, isLow, isLowPlace, lowShownIn, lowViews, moveView, normalizeLayout, type Place, placeOf, resetLocations, rightShown, type Side, topViews, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
+import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, containerOfPlace, isLow, isLowPlace, lowShownIn, lowViews, moveView, normalizeLayout, type Place, placeOf, resetLocations, rightShown, type Side, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
 
 /**
  * View containers (R1 / R5 / R6), the state: the layout (lib/viewLayout.ts, `pervidere.viewLayout`), the

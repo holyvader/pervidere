@@ -185,3 +185,9 @@ IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge
   tags: panels, menus
 IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants
+IDE-95 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+  tags: panels
+IDE-96 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+  tags: panels
+IDE-97 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+  tags: panels

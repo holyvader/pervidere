@@ -17,16 +17,20 @@
   transition: background var(--pv-dur-hover) var(--pv-ease);
 }
 .pv-dropzone span { padding: 4px 8px; text-align: center; }
-.pv-dropzone--left { left: 44px; top: 8px; bottom: 8px; width: 132px; }
-.pv-dropzone--right { right: 8px; top: 8px; bottom: 8px; width: 132px; }
+.pv-dropzone--left { left: 44px; top: 8px; bottom: calc(45% + 4px); width: 132px; }
+.pv-dropzone--left-low { left: 44px; top: calc(55% + 4px); bottom: 8px; width: 132px; }
+.pv-dropzone--right { right: 8px; top: 8px; bottom: calc(45% + 4px); width: 132px; }
+.pv-dropzone--right-low { right: 8px; top: calc(55% + 4px); bottom: 8px; width: 132px; }
 .pv-dropzone--bottom { left: 184px; right: 148px; bottom: 8px; height: 64px; }
 .pv-dropzone[data-over] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); border-style: solid; }
 .pv-dropzone[data-here] { opacity: 0.55; }
 
-/* the split right sidebar: two views stacked, the sash between them */
+/* a side panel that shows two views (its top and its bottom place), the sash between them */
 .pv-split { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .pv-split__half { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .pv-split__half > * { flex: 1; min-height: 0; }
+.pv-split__top { display: flex; flex-direction: column; overflow: hidden; }
+.pv-split__top > * { flex: 1; min-height: 0; }
 .pv-split__sash {
   flex: 0 0 5px;
   position: relative;
@@ -58,6 +62,17 @@
 /* the view shown, in this rail and the activity bar: a filled hexagon, in the plain button's place (36px there, 28px here) */
 .pv-hexview, .pv-rail__item[data-active] .pv-rail__btn { box-sizing: border-box; width: 29px; min-width: 29px; height: 33px; margin: 1.5px 0; border-radius: 50% / 25%; corner-shape: bevel; background: var(--chakra-colors-filled-solid); color: var(--chakra-colors-filled-contrast); }
 .pv-rail__item[data-active] .pv-rail__btn { width: 26px; min-width: 26px; height: 30px; margin: -1px 0; }
+/* a rail's marks (contract IDE-97): the one view shown is the filled hexagon; of two, the top view has its upper half filled and the bottom view its
+   lower half; a folded panel keeps them as outlines. The same colours as the filled hexagon: no new colour meaning. */
+.pv-hexmark { box-sizing: border-box; width: 29px; min-width: 29px; height: 33px; margin: 1.5px 0; border-radius: 50% / 25%; corner-shape: bevel; border: 1.5px solid var(--chakra-colors-filled-solid); color: var(--chakra-colors-fg); }
+.pv-hexmark[data-mark="top"] { background: linear-gradient(to bottom, color-mix(in srgb, var(--chakra-colors-filled-solid) 75%, transparent) 50%, transparent 50%); }
+.pv-hexmark[data-mark="bottom"] { background: linear-gradient(to top, color-mix(in srgb, var(--chakra-colors-filled-solid) 75%, transparent) 50%, transparent 50%); }
+.pv-hexmark[data-folded] { border-color: var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg-muted); background: none; }
+.pv-hexmark[data-folded][data-mark="top"] { background: linear-gradient(to bottom, var(--chakra-colors-bg-muted) 50%, transparent 50%); }
+.pv-hexmark[data-folded][data-mark="bottom"] { background: linear-gradient(to top, var(--chakra-colors-bg-muted) 50%, transparent 50%); }
+.pv-rail__item[data-mark] .pv-rail__btn { box-sizing: border-box; width: 26px; min-width: 26px; height: 30px; margin: -1px 0; border-radius: 50% / 25%; corner-shape: bevel; border: 1.5px solid var(--chakra-colors-fg-subtle); color: var(--chakra-colors-fg-muted); }
+.pv-rail__item[data-mark="top"] .pv-rail__btn { background: linear-gradient(to bottom, var(--chakra-colors-bg-muted) 50%, transparent 50%); }
+.pv-rail__item[data-mark="bottom"] .pv-rail__btn { background: linear-gradient(to top, var(--chakra-colors-bg-muted) 50%, transparent 50%); }
 .pv-rail__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
 .pv-rail__dot { position: absolute; right: 7px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); pointer-events: none; }
 .pv-rail__fill { flex: 1; width: 100%; }

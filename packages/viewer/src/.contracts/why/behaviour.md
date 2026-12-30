@@ -167,3 +167,16 @@ tickets: #267
 
 ## IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
 Bart (2026-12-30): Claude and other assistants put a suggestion of what's next in the input, and Tab fills it in; he wants it here. Claude Code makes its own (nearly free, from the second answer on, never for a plan). Codex 0.180 names a call for it but answers "not implemented yet", and Gemini has none, so both are asked aside: Codex in a copy of the conversation that isn't kept, Gemini in a session of its own with its smallest model. That counts as their usage, so it can be turned off. The turn doesn't wait for it: a held turn would keep Stop in the box and put your next message in the queue
+
+## IDE-95 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+Bart (2026-12-30), after custom panels: he wants Projects on top and a panel of his choice under it, on either side, "left-top / left-bottom or just left"; "if no left-bottom panel then it means just left panel, full height". So there is no Split button and no pair to remember: a panel is split because of where a view lives, and the right sidebar's earlier Split, Swap and "show in the other half" went (a layout saved with a split keeps its lower view in right bottom).
+tickets: #268
+
+## IDE-96 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+Bart (2026-12-30): "if something is in left bottom then opening a new panel opens it in left-top, unless it is moved to the left bottom". The view kept below (his panel) must not be pushed out by ordinary work in the Explorer, Search or Changes; a bottom place shows one of its views at a time, as the top does.
+tickets: #268
+
+## IDE-97 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+Bart (2026-12-30) picked half-filled hexagons out of three drawings (canvas: https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ), and asked that the other icons don't disappear when a panel is collapsed, "so the rails stay stable". The half says which of the two is on top without adding anything to the rail, and works when the two icons aren't neighbours.
+tickets: #268
+

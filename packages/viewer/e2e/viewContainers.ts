@@ -63,34 +63,36 @@ const sidebarTabs = right.locator('[role=tablist][aria-label="Sidebar"]').first(
 await sidebarTabs.waitFor({ timeout: 5000 });
 check((await sidebarTabs.locator('[role=tab][data-view="details"]').getAttribute("aria-selected")) === "true", "R1 Details is the right sidebar's tab");
 await shot("r1-tabs");
-await expectMenu("R1 a right sidebar tab", sidebarTabs.locator('[data-view="claude"]'), ["Details", "Claude", "Split (two views stacked)", "Move to", "Minimize the sidebar"]);
-await page.getByRole("button", { name: "Split the sidebar: two views stacked" }).click();
-await page.locator("[data-split]").waitFor({ timeout: 3000 });
-check((await page.getByRole("complementary", { name: "Claude" }).isVisible()) && (await right.locator('[data-half="bottom"]').innerText()).length > 0, "R1 split: Claude on top, Details below");
+await expectMenu("R1 a right sidebar tab", sidebarTabs.locator('[data-view="claude"]'), ["Details", "Claude", "Move to", "Minimize the sidebar"]);
+// IDE-95: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
+await page.evaluate(async () => {
+  const m = await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string);
+  m.moveViewTo("details", "right-low");
+  m.revealView("claude");
+});
+await page.locator('[data-split="right"]').waitFor({ timeout: 3000 });
+check((await page.getByRole("complementary", { name: "Claude" }).isVisible()) && (await right.locator('[data-half="bottom"]').innerText()).length > 0, "R1 two places: Claude on top, Details below");
 await shot("r1-split");
 // the sash: drag it, its menu, the keyboard
-const sash = page.getByRole("separator", { name: /Resize the split views/ });
+const sash = page.getByRole("separator", { name: /Resize the two views/ });
 const box = (await sash.boundingBox())!;
 await page.mouse.move(box.x + box.width / 2, box.y + 2);
 await page.mouse.down();
 await page.mouse.move(box.x + box.width / 2, box.y - 150, { steps: 6 });
 await page.mouse.up();
-const sashAt = async () => Number(await page.getByRole("separator", { name: /Resize the split views/ }).getAttribute("aria-valuenow")) / 100;
+const sashAt = async () => Number(await page.getByRole("separator", { name: /Resize the two views/ }).getAttribute("aria-valuenow")) / 100;
 const ratio = await sashAt();
 check(ratio < 0.5, `R1 the sash drags (ratio ${ratio.toFixed(2)})`);
-await expectMenu("R1 the split's sash", sash, ["Swap top and bottom", "Reset the heights", "Unsplit"]);
-await expectMenu("R1 a split half's title", right.locator('[data-half="bottom"] [data-view-title]').first(), ["Details ✓", "Claude ✓", "Unsplit", "Swap top and bottom", "Move to"]);
+await expectMenu("R1 the sash", sash, ["Reset the heights", "Move Details to right top"]);
+await expectMenu("R1 the bottom view's tab", right.locator('[data-half="bottom"] [role=tab][data-view="details"]').first(), ["Claude ✓", "Details ✓", "Move to"]);
 // remembered over a reload
 await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
-await page.locator("[data-split]").waitFor({ timeout: 5000 }).catch(() => {});
-check(await page.locator("[data-split]").isVisible(), "R1 the split is remembered after a reload");
-check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with its heights");
-// Claude's half was never "opened": it still asks whether Claude Code is there, instead of a spinner for good
-const claudeAsked = await page.waitForFunction(() => { const s = (window as any).__pvAgent.getState(); return !!(s.status || s.statusError); }, null, { timeout: 20000 }).then(() => true, () => false);
-check(claudeAsked, "R1 …and Claude opens in its half");
-await page.getByRole("button", { name: "Unsplit the sidebar" }).click();
-check(!(await page.locator("[data-split]").isVisible()), "R1 Unsplit: tabs again");
+await page.locator('[data-split="right"]').waitFor({ timeout: 5000 }).catch(() => {});
+check(await page.locator('[data-split="right"]').isVisible(), "R1 the two places are remembered after a reload");
+check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with their heights");
+await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("details", "right"));
+check(!(await page.locator("[data-split]").isVisible()), "R1 Details back on top: tabs again");
 
 // ── R5: Move to ▸ from a tab's menu; drag a view to another container ────────────────────────────────
 await sidebarTabs.locator('[data-view="details"]').click();

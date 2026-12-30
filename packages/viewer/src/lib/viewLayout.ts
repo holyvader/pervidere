@@ -1,6 +1,6 @@
 /**
- * View containers (R1 / R5, Bart 2026-12-21), the pure part: where each view lives and how the right
- * sidebar is split. No store, no React: lib/viewContainers.ts holds the state and the actions,
+ * View containers (R1 / R5, Bart 2026-12-21), the pure part: where each view lives, and which of a side
+ * panel's two places (top, bottom) it is in. No store, no React: lib/viewContainers.ts holds the state and the actions,
  * components/containers/ draws it. Tested in test/viewLayout.test.ts.
  *
  * Three containers: the left sidebar (the activity bar's side views), the right sidebar (Details,
@@ -48,40 +48,66 @@ export const FIXED_NOTE: Record<string, string> = {
   workspace: "A workspace view replaces the main area",
 };
 
+export type Side = "left" | "right";
+/** The five places a view can live in: the top and the bottom of each side panel, and the bottom panel. */
+export type Place = "left" | "left-low" | "right" | "right-low" | "bottom";
+export const PLACES: readonly Place[] = ["left", "left-low", "right", "right-low", "bottom"];
+export const PLACE_LABEL: Record<Place, string> = { left: "Left top", "left-low": "Left bottom", right: "Right top", "right-low": "Right bottom", bottom: "Bottom panel" };
+export const placeAt = (c: ContainerId, low: boolean): Place => (c === "bottom" ? "bottom" : low ? `${c}-low` : c);
+export const containerOfPlace = (p: Place): ContainerId => (p === "bottom" ? "bottom" : p.startsWith("left") ? "left" : "right");
+export const isLowPlace = (p: Place) => p.endsWith("-low");
+
 export interface ViewLayout {
   /** Views moved away from their home: view → container. */
   at: Record<ViewId, ContainerId>;
-  /** The right sidebar shows two views stacked. */
-  split: boolean;
-  /** The split's views (top, bottom) as last chosen; filled from the sidebar's views when missing. */
-  pair?: [ViewId, ViewId];
-  /** The top view's share of the height, 0.15–0.85. */
+  /** Views that live in the bottom place of their side panel (contract IDE-95): the panel shows two views while one is there. */
+  low: ViewId[];
+  /** The view each bottom place showed last (one at a time, as on top). */
+  lowShown: Partial<Record<Side, ViewId>>;
+  /** The top view's share of the right sidebar's height, 0.15–0.85. */
   ratio: number;
-  /** The right sidebar's view shown when not split (Claude is `useAgent.open`). */
+  /** The same for the left sidebar. */
+  leftRatio: number;
+  /** The right sidebar's top view (Claude is `useAgent.open`). */
   right?: ViewId;
   /** The folded right sidebar's icon rail is hidden (the sidebar folds away entirely). */
   railHidden: boolean;
 }
 
 export const DEFAULT_RATIO = 0.55;
-export const EMPTY_LAYOUT: ViewLayout = { at: {}, split: false, ratio: DEFAULT_RATIO, railHidden: false };
+export const EMPTY_LAYOUT: ViewLayout = { at: {}, low: [], lowShown: {}, ratio: DEFAULT_RATIO, leftRatio: DEFAULT_RATIO, railHidden: false };
 
 const isContainer = (v: unknown): v is ContainerId => v === "left" || v === "right" || v === "bottom";
 export const clampRatio = (r: number) => (Number.isFinite(r) ? Math.min(0.85, Math.max(0.15, r)) : DEFAULT_RATIO);
+const isId = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length < 200;
 
-/** A stored layout made safe (an older or hand-edited value never breaks the window). */
+/**
+ * A stored layout made safe (an older or hand-edited value never breaks the window). A layout from before
+ * the places (`split` with its `pair`): the pair's lower view lives in the right sidebar's bottom place.
+ */
 export function normalizeLayout(raw: unknown): ViewLayout {
   if (!raw || typeof raw !== "object") return EMPTY_LAYOUT;
   const o = raw as Record<string, unknown>;
   const at: Record<string, ContainerId> = {};
-  if (o.at && typeof o.at === "object") for (const [k, v] of Object.entries(o.at as Record<string, unknown>)) if (typeof k === "string" && k.length < 200 && isContainer(v)) at[k] = v;
-  const pair = Array.isArray(o.pair) && o.pair.length === 2 && o.pair.every((x) => typeof x === "string") && o.pair[0] !== o.pair[1] ? (o.pair as [string, string]) : undefined;
+  if (o.at && typeof o.at === "object") for (const [k, v] of Object.entries(o.at as Record<string, unknown>)) if (isId(k) && isContainer(v)) at[k] = v;
+  const low = Array.isArray(o.low) ? [...new Set(o.low.filter(isId))].slice(0, 100) : [];
+  const shown = o.lowShown && typeof o.lowShown === "object" ? (o.lowShown as Record<string, unknown>) : {};
+  const lowShown: Partial<Record<Side, ViewId>> = { ...(isId(shown.left) ? { left: shown.left } : {}), ...(isId(shown.right) ? { right: shown.right } : {}) };
+  const pair = Array.isArray(o.pair) && o.pair.length === 2 && o.pair.every(isId) && o.pair[0] !== o.pair[1] ? (o.pair as [string, string]) : undefined;
+  let right = isId(o.right) ? o.right : undefined;
+  if (o.low === undefined && o.split === true) {
+    const [top, bottom] = pair ?? ["claude", "details"];
+    low.push(bottom);
+    lowShown.right = bottom;
+    if (top !== "claude") right = top;
+  }
   return {
     at,
-    split: o.split === true,
-    ...(pair ? { pair } : {}),
+    low,
+    lowShown,
     ratio: clampRatio(typeof o.ratio === "number" ? o.ratio : DEFAULT_RATIO),
-    ...(typeof o.right === "string" ? { right: o.right } : {}),
+    leftRatio: clampRatio(typeof o.leftRatio === "number" ? o.leftRatio : DEFAULT_RATIO),
+    ...(right ? { right } : {}),
     railHidden: o.railHidden === true,
   };
 }
@@ -97,45 +123,42 @@ export function viewsIn(layout: ViewLayout, views: readonly ViewInfo[], c: Conta
   return [...here.filter((v) => v.home === c), ...here.filter((v) => v.home !== c)];
 }
 
-/** The layout with `view` moved to `to` (its home: the exception is dropped). An unmovable view stays. */
-export function moveView(layout: ViewLayout, view: ViewInfo, to: ContainerId): ViewLayout {
+/** Whether a view lives in its side panel's bottom place. */
+export const isLow = (layout: ViewLayout, view: Pick<ViewInfo, "id" | "home" | "movable">): boolean => view.movable && layout.low.includes(view.id) && containerOf(layout, view) !== "bottom";
+export const placeOf = (layout: ViewLayout, view: Pick<ViewInfo, "id" | "home" | "movable">): Place => placeAt(containerOf(layout, view), isLow(layout, view));
+
+/** A side panel's views in its top place, and in its bottom place. */
+export const topViews = (layout: ViewLayout, views: readonly ViewInfo[], c: Side): ViewInfo[] => viewsIn(layout, views, c).filter((v) => !isLow(layout, v));
+export const lowViews = (layout: ViewLayout, views: readonly ViewInfo[], c: Side): ViewInfo[] => viewsIn(layout, views, c).filter((v) => isLow(layout, v));
+
+/** The one view a bottom place shows: the last shown there while it still lives there, else the first. Nothing lives there: none. */
+export function lowShownIn(layout: ViewLayout, views: readonly ViewInfo[], c: Side): ViewId | undefined {
+  const ids = lowViews(layout, views, c).map((v) => v.id);
+  const last = layout.lowShown[c];
+  return last && ids.includes(last) ? last : ids[0];
+}
+
+/** The layout with `view` moved to the place `to` (its home's top: the exceptions are dropped). An unmovable view stays. */
+export function moveView(layout: ViewLayout, view: ViewInfo, to: Place): ViewLayout {
   if (!view.movable) return layout;
+  const c = containerOfPlace(to);
   const { [view.id]: _, ...rest } = layout.at;
-  const at = to === view.home ? rest : { ...rest, [view.id]: to };
-  // a view leaving the right sidebar leaves its split, and its tab
-  const leaving = to !== "right";
-  return { ...layout, at, ...(leaving && layout.right === view.id ? { right: undefined } : {}) };
+  const at = c === view.home ? rest : { ...rest, [view.id]: c };
+  const others = layout.low.filter((id) => id !== view.id);
+  const low = isLowPlace(to) ? [...others, view.id] : others;
+  const lowShown = { ...layout.lowShown };
+  for (const side of ["left", "right"] as const) if (lowShown[side] === view.id) delete lowShown[side];
+  if (isLowPlace(to)) lowShown[c as Side] = view.id;
+  // a view leaving the right sidebar's top place leaves its tab
+  return { ...layout, at, low, lowShown, ...(to !== "right" && layout.right === view.id ? { right: undefined } : {}) };
 }
 
-/** Every view back home, the split and the rail kept. */
-export const resetLocations = (layout: ViewLayout): ViewLayout => ({ ...layout, at: {} });
+/** Every view back home and on top, the heights and the rail kept. */
+export const resetLocations = (layout: ViewLayout): ViewLayout => ({ ...layout, at: {}, low: [], lowShown: {} });
 
 /**
- * The two views the split right sidebar shows (top, bottom), or undefined when it can't split (fewer
- * than two views there). The remembered pair when both are still there, else Claude over Details
- * (Bart's example), else the first two.
- */
-export function splitPair(layout: ViewLayout, rightViews: readonly ViewInfo[]): [ViewId, ViewId] | undefined {
-  if (rightViews.length < 2) return undefined;
-  const ids = rightViews.map((v) => v.id);
-  if (layout.pair && ids.includes(layout.pair[0]) && ids.includes(layout.pair[1])) return layout.pair;
-  if (ids.includes("claude") && ids.includes("details")) return ["claude", "details"];
-  // one of the remembered pair still there: kept, with the first other view
-  const keep = layout.pair?.find((id) => ids.includes(id));
-  if (keep) return [keep, ids.find((id) => id !== keep)!];
-  return [ids[0]!, ids[1]!];
-}
-
-/** The pair with `view` in the half `at` (0 top, 1 bottom); taking the other half's view swaps them. */
-export function putInHalf(pair: [ViewId, ViewId], at: 0 | 1, view: ViewId): [ViewId, ViewId] {
-  if (pair[at] === view) return pair;
-  if (pair[1 - at] === view) return [pair[1], pair[0]];
-  return at === 0 ? [view, pair[1]] : [pair[0], view];
-}
-
-/**
- * The view the right sidebar shows when not split: Claude while it's open there, else the one last
- * picked, else the first there.
+ * The view the right sidebar's top place shows (of the views that live there): Claude while it's open
+ * there, else the one last picked, else the first there.
  */
 export function rightShown(layout: ViewLayout, rightViews: readonly ViewInfo[], claudeOpen: boolean): ViewId | undefined {
   const ids = rightViews.map((v) => v.id);
@@ -146,9 +169,13 @@ export function rightShown(layout: ViewLayout, rightViews: readonly ViewInfo[], 
 
 /**
  * Whether the bar over a view is its container's too, so it has the container's collapse button: in the
- * bottom panel the tabs' own bar has it, in a split sidebar the top half's (contract IDE-63).
+ * bottom panel the tabs' own bar has it, in a side panel that shows two views the top one's (contract IDE-63).
  */
 export const barFolds = (container: ContainerId, half?: 0 | 1) => container !== "bottom" && half !== 1;
 
 /** The ratio for a drag of the sash to `y` inside a box from `top` of `height` px. */
 export const ratioAt = (y: number, top: number, height: number) => clampRatio(height > 0 ? (y - top) / height : DEFAULT_RATIO);
+
+/** How a rail marks a view (contract IDE-97): the one view shown is `full`; of two, the top one `top` and the bottom one `bottom`. */
+export type RailMark = "full" | "top" | "bottom";
+export const markOf = (id: ViewId, top: ViewId | undefined, low: ViewId | undefined): RailMark | undefined => (low && top ? (id === top ? "top" : id === low ? "bottom" : undefined) : id === (top ?? low) ? "full" : undefined);

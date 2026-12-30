@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, moveView, barFolds, normalizeLayout, putInHalf, ratioAt, resetLocations, rightShown, splitPair, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
-import { isSplit, isViewShown, moveViewTo, panelTabOf, resetAllLocations, revealView, rightContent, setSplit, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
+import { BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, isLow, lowShownIn, lowViews, markOf, moveView, barFolds, normalizeLayout, placeOf, ratioAt, resetLocations, rightShown, topViews, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
+import { isSplit, isViewShown, lowShownOf, moveViewTo, panelTabOf, placeOfView, resetAllLocations, revealView, rightContent, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
 import { moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";
 import { codeBack, codeForward, openCode, useCodeEditor } from "../src/lib/codeEditor.ts";
 import { agentHooks, toggleClaude, useAgent } from "../src/lib/agent.ts";
@@ -50,20 +50,43 @@ describe("the layout (lib/viewLayout.ts)", () => {
   });
   test("a stored layout is made safe", () => {
     expect(normalizeLayout(null)).toEqual(EMPTY_LAYOUT);
-    const n = normalizeLayout({ at: { search: "right", x: "sideways", details: 3 }, split: true, pair: ["a", "a"], ratio: 4, railHidden: "yes" });
-    expect(n).toEqual({ at: { search: "right" }, split: true, ratio: 0.85, railHidden: false });
+    const n = normalizeLayout({ at: { search: "right", x: "sideways", details: 3 }, low: ["search", 4, "search"], lowShown: { right: "search", left: 7 }, ratio: 4, leftRatio: "x", railHidden: "yes" });
+    expect(n).toEqual({ at: { search: "right" }, low: ["search"], lowShown: { right: "search" }, ratio: 0.85, leftRatio: DEFAULT_RATIO, railHidden: false });
     expect(normalizeLayout({ ratio: Number.NaN }).ratio).toBe(DEFAULT_RATIO);
   });
-  test("the split: the pair remembered, else Claude over Details, else the first two", () => {
-    const right = viewsIn(EMPTY_LAYOUT, VIEWS, "right");
-    expect(splitPair(EMPTY_LAYOUT, right)).toEqual(["claude", "details"]);
-    expect(splitPair({ ...EMPTY_LAYOUT, pair: ["plugin:linear/issues", "details"] }, right)).toEqual(["plugin:linear/issues", "details"]);
-    // one of the pair gone: kept with the next other view
-    const noDetails = right.filter((v) => v.id !== "details");
-    expect(splitPair({ ...EMPTY_LAYOUT, pair: ["details", "plugin:linear/issues"] }, noDetails)).toEqual(["plugin:linear/issues", "claude"]);
-    expect(splitPair(EMPTY_LAYOUT, [view("details")])).toBeUndefined();
-    expect(putInHalf(["claude", "details"], 0, "details")).toEqual(["details", "claude"]);
-    expect(putInHalf(["claude", "details"], 1, "plugin:linear/issues")).toEqual(["claude", "plugin:linear/issues"]);
+  test("IDE-95 a layout from before the places: the split's lower view lives in right bottom", () => {
+    const old = normalizeLayout({ at: {}, split: true, pair: ["plugin:linear/issues", "details"], ratio: 0.4 });
+    expect([old.low, old.lowShown, old.right, old.ratio]).toEqual([["details"], { right: "details" }, "plugin:linear/issues", 0.4]);
+    expect(normalizeLayout({ split: true }).low).toEqual(["details"]);
+    expect(normalizeLayout({ split: false, pair: ["claude", "details"] }).low).toEqual([]);
+  });
+  test("IDE-95 a view lives in one of five places; the bottom place of a side panel is its own", () => {
+    const l = moveView(EMPTY_LAYOUT, view("search"), "left-low");
+    expect([placeOf(l, view("search")), containerOf(l, view("search")), isLow(l, view("search")), l.at]).toEqual(["left-low", "left", true, {}]);
+    expect(topViews(l, VIEWS, "left").map((v) => v.id)).toEqual(["project", "diff"]);
+    expect(lowViews(l, VIEWS, "left").map((v) => v.id)).toEqual(["search"]);
+    const r = moveView(l, view("search"), "right-low");
+    expect([placeOf(r, view("search")), r.at, r.lowShown]).toEqual(["right-low", { search: "right" }, { right: "search" }]);
+    // back on top of its home: no exception is left
+    const home = moveView(r, view("search"), "left");
+    expect([home.at, home.low, home.lowShown]).toEqual([{}, [], {}]);
+    // the bottom panel has no bottom place of its own
+    expect(placeOf({ ...EMPTY_LAYOUT, at: { search: "bottom" }, low: ["search"] }, view("search"))).toBe("bottom");
+    expect(resetLocations(r)).toMatchObject({ at: {}, low: [], lowShown: {} });
+  });
+  test("IDE-95 a bottom place shows one view: the last shown there, else the first; none lives there: nothing", () => {
+    expect(lowShownIn(EMPTY_LAYOUT, VIEWS, "left")).toBeUndefined();
+    const two = moveView(moveView(EMPTY_LAYOUT, view("search"), "left-low"), view("diff"), "left-low");
+    expect(lowShownIn(two, VIEWS, "left")).toBe("diff");
+    expect(lowShownIn({ ...two, lowShown: { left: "search" } }, VIEWS, "left")).toBe("search");
+    expect(lowShownIn({ ...two, lowShown: { left: "gone" } }, VIEWS, "left")).toBe("search");
+    expect(lowShownIn(two, VIEWS, "right")).toBeUndefined();
+  });
+  test("IDE-97 the rail's marks: one view shown is whole, of two the top has the upper half and the bottom the lower", () => {
+    expect([markOf("a", "a", undefined), markOf("b", "a", undefined)]).toEqual(["full", undefined]);
+    expect([markOf("a", "a", "b"), markOf("b", "a", "b"), markOf("c", "a", "b")]).toEqual(["top", "bottom", undefined]);
+    // nothing on top: the bottom place's view has the whole height
+    expect(markOf("b", undefined, "b")).toBe("full");
   });
   test("the right sidebar's view: Claude while open, else the last picked, else the first", () => {
     const right = viewsIn(EMPTY_LAYOUT, VIEWS, "right");
@@ -84,12 +107,9 @@ const A: ViewMenuActions = {
   show: (id) => calls.push(`show ${id}`),
   move: (id, to) => calls.push(`move ${id} ${to}`),
   resetAll: () => calls.push("resetAll"),
-  split: (on) => calls.push(`split ${on}`),
-  swap: () => calls.push("swap"),
-  half: (at, id) => calls.push(`half ${at} ${id}`),
   fold: (c) => calls.push(`fold ${c}`),
   hideRail: (h) => calls.push(`rail ${h}`),
-  resetRatio: () => calls.push("ratio"),
+  resetRatio: (side) => calls.push(`ratio ${side}`),
 };
 const select = (es: MenuEntry[], value: string) => {
   const e = byValue(es, value);
@@ -100,36 +120,30 @@ const select = (es: MenuEntry[], value: string) => {
 describe("the menus (components/containers/viewMenus.tsx)", () => {
   beforeEach(() => void (calls.length = 0));
   const right = [view("details"), view("claude")];
-  test("a right sidebar tab: its views · Split · Move to ▸ · Reset all · Minimize", () => {
-    const es = viewTabMenu({ container: "right", views: right, view: view("details"), shown: ["details"], split: false, canSplit: true, moved: false }, A);
-    expect(labels(es)).toEqual(["Details ✓", "Claude", "|", "Split (two views stacked)", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
+  test("a right sidebar tab: its views · Move to ▸ · Reset all · Minimize", () => {
+    const es = viewTabMenu({ container: "right", views: right, view: view("details"), place: "right", shown: ["details"], moved: false }, A);
+    expect(labels(es)).toEqual(["Details ✓", "Claude", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
     expect((byValue(es, "reset-all") as { disabled?: boolean }).disabled).toBe(true);
     select(es, "show-claude");
-    select(es, "split");
+    select(es, "move-right-low");
     select(es, "move-bottom");
     select(es, "fold");
-    expect(calls).toEqual(["show claude", "split true", "move details bottom", "fold right"]);
+    expect(calls).toEqual(["show claude", "move details right-low", "move details bottom", "fold right"]);
   });
-  test("Claude's tab in a split: Unsplit and Swap; a half's pick goes to that half", () => {
-    const es = viewTabMenu({ container: "right", views: right, view: view("claude"), shown: ["claude", "details"], split: true, canSplit: true, moved: true, half: 0 }, A);
-    expect(labels(es)).toEqual(["Details ✓", "Claude ✓", "|", "Unsplit", "Swap top and bottom", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
+  test("a panel that shows two views: both ticked, and nothing splits or swaps (a view is moved)", () => {
+    const es = viewTabMenu({ container: "right", views: right, view: view("claude"), place: "right-low", shown: ["claude", "details"], moved: true }, A);
+    expect(labels(es)).toEqual(["Details ✓", "Claude ✓", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
     select(es, "show-details");
-    select(es, "swap");
-    expect(calls).toEqual(["half 0 details", "swap"]);
+    expect(calls).toEqual(["show details"]);
   });
-  test("a view with only itself can't split (disabled, says why)", () => {
-    const es = viewTabMenu({ container: "right", views: [view("claude")], view: view("claude"), shown: ["claude"], split: false, canSplit: false, moved: true }, A);
-    const split = byValue(es, "split") as Extract<MenuEntry, { type: "item" }>;
-    expect(split.disabled).toBe(true);
-    expect(split.note).toContain("two views");
-  });
-  test("Move to ▸: the current container checked and off, Reset location only away from home", () => {
-    const m = moveToEntries(view("search"), "right", A);
+  test("IDE-95 Move to ▸: the five places, the current one ticked and off, Reset location only away from home", () => {
+    const m = moveToEntries(view("search"), "right-low", A);
     expect(m.type).toBe("submenu");
     const es = m.type === "submenu" ? m.entries : [];
-    expect(labels(es)).toEqual(["Left sidebar", "Right sidebar ✓", "Bottom panel", "|", "Reset location"]);
+    expect(labels(es)).toEqual(["Left top", "Left bottom", "Right top", "Right bottom ✓", "Bottom panel", "|", "Reset location"]);
+    select(es, "move-left-low");
     select(es, "move-reset");
-    expect(calls).toEqual(["move search left"]);
+    expect(calls).toEqual(["move search left-low", "move search left"]);
     const home = moveToEntries(view("search"), "left", A);
     expect(home.type === "submenu" && (byValue(home.entries, "move-reset") as { disabled?: boolean }).disabled).toBe(true);
     // an unmovable view: one disabled item with the reason
@@ -137,8 +151,8 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     expect(fixed).toMatchObject({ type: "item", disabled: true, note: "Tests is a workspace" });
   });
   test("a left / bottom tab: its container's fold", () => {
-    expect(labels(viewTabMenu({ container: "bottom", views: [view("details")], view: view("details"), shown: ["details"], split: false, canSplit: false, moved: true }, A)).at(-1)).toBe("Minimize the panel");
-    expect(labels(viewTabMenu({ container: "left", views: [view("project")], view: view("project"), shown: ["project"], split: false, canSplit: false, moved: false }, A)).at(-1)).toBe("Hide the side panel");
+    expect(labels(viewTabMenu({ container: "bottom", views: [view("details")], view: view("details"), place: "bottom", shown: ["details"], moved: true }, A)).at(-1)).toBe("Minimize the panel");
+    expect(labels(viewTabMenu({ container: "left", views: [view("project")], view: view("project"), place: "left", shown: ["project"], moved: false }, A)).at(-1)).toBe("Hide the side panel");
   });
   test("a rail icon: show each view · Move to ▸ · Hide the icon rail", () => {
     const es = railMenu(view("claude"), right, A);
@@ -147,12 +161,16 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     select(es, "hide-rail");
     expect(calls).toEqual(["show details", "rail true"]);
   });
-  test("the sash: swap · reset the heights · unsplit", () => {
-    const es = sashMenu(A);
-    expect(labels(es)).toEqual(["Swap top and bottom", "Reset the heights", "|", "Unsplit"]);
-    select(es, "unsplit");
+  test("the sash: reset the heights · the bottom view back on top", () => {
+    resetAllLocations();
+    expect(labels(sashMenu("left", A))).toEqual(["Reset the heights"]);
+    moveViewTo("search", "left-low");
+    const es = sashMenu("left", A);
+    expect(labels(es)).toEqual(["Reset the heights", "|", "Move Search to left top"]);
+    select(es, "move-up");
     select(es, "reset");
-    expect(calls).toEqual(["split false", "ratio"]);
+    expect(calls).toEqual(["move search left", "ratio left"]);
+    resetAllLocations();
   });
 });
 
@@ -197,36 +215,59 @@ describe("the actions (lib/viewContainers.ts)", () => {
     expect(useExplorer.getState().treeOpen).toBe(false);
     expect(useAgent.getState().open).toBe(false);
   });
-  test("split: both shown; closing Claude ends the split with Details", () => {
-    setSplit(true);
-    expect(isSplit()).toBe(true);
-    expect(rightContent()).toEqual({ split: ["claude", "details"] });
+  test("IDE-95 a view moved to right bottom: the sidebar shows two; moved away again, one", () => {
+    expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
+    moveViewTo("claude", "right-low");
+    expect([isSplit("right"), rightContent(), placeOfView("claude")]).toEqual([true, { split: ["details", "claude"] }, "right-low"]);
     expect(isViewShown("claude") && isViewShown("details")).toBe(true);
-    useAgent.getState().setOpen(true);
-    useAgent.getState().setOpen(false);
-    expect(isSplit()).toBe(false);
-    expect(rightContent()).toEqual({ view: "details" });
-  });
-  test("the split with only one view in the sidebar falls back to it", () => {
-    setSplit(true);
     moveViewTo("claude", "bottom");
-    expect(isSplit()).toBe(false);
-    expect(rightContent()).toEqual({ view: "details" });
+    expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
   });
-  test("Claude in the split without having been opened (a start with the split kept): ⌃⌘I puts it away", () => {
-    setSplit(true);
-    useAgent.setState({ open: false });
-    useViewLayout.setState({ layout: { ...EMPTY_LAYOUT, split: true } });
+  test("IDE-95 nothing on top: the bottom place's view has the whole height", () => {
+    moveViewTo("details", "right-low");
+    moveViewTo("claude", "left");
+    expect([isSplit("right"), rightContent()]).toEqual([false, { view: "details" }]);
+  });
+  test("IDE-96 a view opens in the place it lives in: the left's top changes, its bottom stays", () => {
+    const ex = useExplorer.getState();
+    ex.setTreeView("project");
+    moveViewTo("search", "left-low");
+    expect([useExplorer.getState().treeView, lowShownOf("left"), isSplit("left")]).toEqual(["project", "search", true]);
+    revealView("diff");
+    expect([useExplorer.getState().treeView, lowShownOf("left")]).toEqual(["diff", "search"]);
+    expect(isViewShown("diff") && isViewShown("search")).toBe(true);
+    // whatever picks the bottom view as the side view shows it below, never on top
+    useExplorer.getState().setTreeView("search");
+    expect([useExplorer.getState().treeView, lowShownOf("left")]).toEqual(["diff", "search"]);
+    // a second view there: one at a time, the one opened last
+    moveViewTo("project", "left-low");
+    expect(lowShownOf("left")).toBe("project");
+    revealView("search");
+    expect([lowShownOf("left"), isViewShown("project")]).toEqual(["search", false]);
+    // folded, opening the bottom view unfolds the panel as it was
+    useExplorer.getState().setTreeOpen(false);
+    revealView("project");
+    expect([useExplorer.getState().treeOpen, useExplorer.getState().treeView, lowShownOf("left")]).toEqual([true, "diff", "project"]);
+    // the top view moved below: the next one of the top place takes its room
+    moveViewTo("diff", "left-low");
+    expect(useExplorer.getState().treeView).not.toBe("diff");
+    resetAllLocations();
+    expect([isSplit("left"), lowShownOf("left")]).toEqual([false, undefined]);
+  });
+  test("Claude in right bottom: ⌃⌘I puts it away by folding the sidebar, and brings both views back", () => {
+    moveViewTo("claude", "right-low");
     expect(isViewShown("claude")).toBe(true);
     toggleClaude();
-    expect(isSplit()).toBe(false);
-    expect(rightContent()).toEqual({ view: "details" });
+    expect([isViewShown("claude"), isViewShown("details")]).toEqual([false, false]);
+    toggleClaude();
+    expect(rightContent()).toEqual({ split: ["details", "claude"] });
+    expect(isViewShown("claude") && isViewShown("details")).toBe(true);
   });
 });
 
 describe("IDE-63 collapsing belongs to the panel, never to the view in it", () => {
   test("IDE-63 one collapse button for each panel, wherever a view is moved", () => {
-    expect([barFolds("left"), barFolds("right"), barFolds("right", 0), barFolds("right", 1), barFolds("bottom")]).toEqual([true, true, true, false, false]);
+    expect([barFolds("left"), barFolds("left", 0), barFolds("left", 1), barFolds("right"), barFolds("right", 0), barFolds("right", 1), barFolds("bottom")]).toEqual([true, true, false, true, true, false, false]);
   });
   test("IDE-63 no movable view draws a collapse or a close of its own", () => {
     const src = join(import.meta.dir, "../src/components");
@@ -238,7 +279,7 @@ describe("IDE-63 collapsing belongs to the panel, never to the view in it", () =
   test("IDE-63 a view's menu collapses the panel it's in, and closes nothing", () => {
     const right = [view("details"), view("claude")];
     for (const container of ["left", "right", "bottom"] as const) {
-      const es = viewTabMenu({ container, views: right, view: view("claude"), shown: ["claude"], split: false, canSplit: true, moved: true }, A);
+      const es = viewTabMenu({ container, views: right, view: view("claude"), place: container, shown: ["claude"], moved: true }, A);
       calls.length = 0;
       select(es, "fold");
       expect(calls).toEqual([`fold ${container}`]);

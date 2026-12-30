@@ -19,7 +19,8 @@ import { showPlace } from "../lib/libraryPlace.ts";
 import { useRuns } from "./flows/useFlows.ts";
 import { useAssistants } from "../lib/assistants.ts";
 import { useTests } from "../lib/tests.ts";
-import { endDrag, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
+import { endDrag, lowShownOf, revealView, startDrag, useViewLayout, VIEW_DRAG_TYPE, viewsInContainer } from "../lib/viewContainers.ts";
+import type { RailMark } from "../lib/viewLayout.ts";
 import { viewDropProps } from "./containers/viewDrop.ts";
 import { tabMenuState, viewTabMenu } from "./containers/viewMenus.tsx";
 import { ViewIcon } from "./containers/viewIcon.tsx";
@@ -69,43 +70,49 @@ export function ActivityBar() {
   const claudeRunning = useAgent(isWorking);
   const leftViews = snapshot ? viewsInContainer("left") : [];
   const here = new Set(leftViews.map((v) => v.id));
+  // the left panel's two places (contract IDE-97): the view on top and, while one lives there, the view of the bottom place
+  const low = snapshot ? lowShownOf("left") : undefined;
+  const side = (id: string): Marked =>
+    low === id ? { active: open, mark: "bottom", folded: !open } : { active: !space && open && view === id, mark: !space && view === id ? (low ? "top" : "full") : undefined, folded: !open };
+  const ws = (on: boolean): Marked => ({ active: on, mark: on ? (low && open ? "top" : "full") : undefined });
+  const pick = (id: string) => (low === id ? (open ? useExplorer.getState().setTreeOpen(false) : revealView(id)) : pickSideView(id as TreeView));
   const changes = comparing && snapshot.diff ? Object.keys(snapshot.diff.nodes).length + Object.keys(snapshot.diff.removed).length : local;
   return (
     <Flex {...viewDropProps("left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border">
       {/* Projects (design board 1): every folder and worktree; the only side view with no project open */}
-      <Item label="Projects" active={!snapshot || (!space && open && view === "projects")} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
+      <Item label="Projects" {...(snapshot ? side("projects") : ws(true))} icon={<IconProjects />} badge={needsYou || undefined} badgeTone="fail" onClick={() => (snapshot ? pickSideView("projects") : undefined)} />
       {snapshot && (
         <>
-          {here.has("project") && <Item view="project" label={`Explorer (${SHIFT_MOD}E)`} active={!space && open && view === "project"} icon={<IconFiles />} onClick={() => pickSideView("project")} />}
-          {here.has("search") && <Item view="search" label={`Search (${SHIFT_MOD}F)`} active={!space && open && view === "search"} icon={<IconSearch />} onClick={() => pickSideView("search")} />}
+          {here.has("project") && <Item view="project" label={`Explorer (${SHIFT_MOD}E)`} {...side("project")} icon={<IconFiles />} onClick={() => pick("project")} />}
+          {here.has("search") && <Item view="search" label={`Search (${SHIFT_MOD}F)`} {...side("search")} icon={<IconSearch />} onClick={() => pick("search")} />}
           {here.has("diff") && <Item
             view="diff"
             label={comparing ? `Changes (${CTRL_SHIFT}G)` : `Changes: what you changed${local ? ` (${local} ${local === 1 ? "file" : "files"})` : ""}, or compare a branch (${CTRL_SHIFT}G)`}
-            active={!space && open && view === "diff"}
+            {...side("diff")}
             icon={<IconDiff />}
             badge={changes || undefined}
-            onClick={() => pickSideView("diff")}
+            onClick={() => pick("diff")}
           />}
           {/* Details / Claude moved to the left sidebar (R5) */}
           {leftViews
             .filter((v) => v.id === "details" || v.id === "claude")
             .map((v) => (
-              <Item key={v.id} view={v.id} label={v.title} active={!space && open && view === v.id} icon={<ViewIcon id={v.id} />} badge={v.id === "claude" && claudeRunning ? true : undefined} badgeTone="run" onClick={() => (open && view === v.id ? useExplorer.getState().setTreeOpen(false) : revealView(v.id))} />
+              <Item key={v.id} view={v.id} label={v.title} {...side(v.id)} icon={<ViewIcon id={v.id} />} badge={v.id === "claude" && claudeRunning ? true : undefined} badgeTone="run" onClick={() => (open && (view === v.id || low === v.id) ? useExplorer.getState().setTreeOpen(false) : revealView(v.id))} />
             ))}
           {/* the Git workspace (GT1: its log, branches, merge requests): in and out again, like Tests; no badge (D11) */}
-          <Item label={`Git (${keyHint("gitLog")})`} active={space === "git"} icon={<IconGitGraph />} onClick={toggleGitSpace} />
+          <Item label={`Git (${keyHint("gitLog")})`} {...ws(space === "git")} icon={<IconGitGraph />} onClick={toggleGitSpace} />
           {hasTests && (
             <Item
               label={testsFailed ? `Tests, ${testsFailed} failed` : testsRunning ? "Tests, running" : "Tests"}
-              active={space === "tests"}
+              {...ws(space === "tests")}
               icon={<IconTests />}
               badge={testsFailed || (testsRunning ? true : undefined)}
               badgeTone={testsRunning ? "run" : "fail"}
               onClick={() => pickSideView("tests", true)}
             />
           )}
-          <Item label={contractsBroken ? `Contracts, ${contractsBroken} broken` : "Contracts"} active={space === "contracts"} icon={<IconContracts />} badge={contractsBroken || undefined} badgeTone="contract" onClick={() => pickSideView("contracts", true)} />
-          <FlowsItem active={space === "flows"} />
+          <Item label={contractsBroken ? `Contracts, ${contractsBroken} broken` : "Contracts"} {...ws(space === "contracts")} icon={<IconContracts />} badge={contractsBroken || undefined} badgeTone="contract" onClick={() => pickSideView("contracts", true)} />
+          <FlowsItem {...ws(space === "flows")} />
           {pluginItems.some((it) => it.decl.tabs || here.has(treeViewOf(it.key))) && <Box w="16px" h="1px" bg="border" my="2" />}
           {pluginItems.filter((it) => it.decl.tabs || here.has(treeViewOf(it.key))).map((it) => {
             const tv = treeViewOf(it.key);
@@ -114,10 +121,10 @@ export function ActivityBar() {
                 key={it.key}
                 view={it.decl.tabs ? undefined : tv}
                 label={`${it.decl.title} · ${it.plugin.manifest!.name}`}
-                active={it.decl.tabs ? space === tv : !space && open && view === tv}
+                {...(it.decl.tabs ? ws(space === tv) : side(tv))}
                 icon={<PluginIcon name={it.decl.icon} tone={null} size={16} />}
                 badge={badges[it.key]?.badge}
-                onClick={() => pickSideView(tv, !!it.decl.tabs)}
+                onClick={() => (it.decl.tabs ? pickSideView(tv, true) : pick(tv))}
               />
             );
           })}
@@ -125,7 +132,7 @@ export function ActivityBar() {
           {leftViews
             .filter((v) => isPanelView(v.id))
             .map((v) => (
-              <Item key={v.id} view={v.id} label={v.title} active={!space && open && view === v.id} icon={<ViewIcon id={v.id} />} onClick={() => pickSideView(v.id as TreeView)} />
+              <Item key={v.id} view={v.id} label={v.title} {...side(v.id)} icon={<ViewIcon id={v.id} />} onClick={() => pick(v.id)} />
             ))}
         </>
       )}
@@ -138,15 +145,23 @@ export function ActivityBar() {
 }
 
 /** Agents & flows (only flows with every assistant off): the badge says a run waits for you, or a dot that one goes on. */
-function FlowsItem({ active }: { active: boolean }) {
+function FlowsItem(m: Marked) {
   const { runs, waiting } = useRuns();
   const running = runs.some((r) => r.state === "running");
   const aiOn = useAssistants((s) => s.on.length > 0);
   const name = aiOn ? "Agents & flows" : "Flows";
-  return <Item label={waiting.size ? `${name}, a flow needs you` : running ? `${name}, a flow is running` : name} active={active} icon={aiOn ? <IconBot /> : <IconFlows />} badge={waiting.size || (running ? true : undefined)} badgeTone={waiting.size ? undefined : "run"} onClick={() => (active ? pickSideView("flows", true) : showPlace())} />;
+  return <Item label={waiting.size ? `${name}, a flow needs you` : running ? `${name}, a flow is running` : name} {...m} icon={aiOn ? <IconBot /> : <IconFlows />} badge={waiting.size || (running ? true : undefined)} badgeTone={waiting.size ? undefined : "run"} onClick={() => (m.active ? pickSideView("flows", true) : showPlace())} />;
 }
 
-function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label: string; active: boolean; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail" | "contract"; onClick: () => void; view?: string }) {
+/** Whether an item's view is on screen, and how the rail marks it: the whole hexagon, or its upper or lower half; an outline while the panel is folded. */
+interface Marked {
+  active: boolean;
+  mark?: RailMark;
+  folded?: boolean;
+}
+
+function Item({ label, active, mark = active ? "full" : undefined, folded, icon, badge, badgeTone, onClick, view }: Marked & { label: string; icon: ReactNode; badge?: number | true; badgeTone?: "run" | "fail" | "contract"; onClick: () => void; view?: string }) {
+  const filled = mark === "full" && !folded;
   // a movable view's item (R5): drags to another container; its menu has Move to ▸
   const movable = view
     ? {
@@ -161,14 +176,14 @@ function Item({ label, active, icon, badge, badgeTone, onClick, view }: { label:
         onContextMenu: (e: React.MouseEvent) =>
           openMenu(e, () => {
             const ex = useExplorer.getState();
-            const st = tabMenuState("left", view, ex.treeOpen && !ex.pluginSpace ? [ex.treeView] : []);
+            const st = tabMenuState("left", view, ex.treeOpen ? [...(ex.pluginSpace ? [] : [ex.treeView]), ...(lowShownOf("left") ? [lowShownOf("left")!] : [])] : []);
             return st ? viewTabMenu(st) : [];
           }, label),
       }
     : {};
   return (
-    <Box position="relative" w="full" display="flex" justifyContent="center" {...movable}>
-      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" className={active ? "pv-hexview" : undefined} color={active ? undefined : "fg.subtle"} onClick={onClick} />
+    <Box position="relative" w="full" display="flex" justifyContent="center" data-mark={mark} data-folded={mark && folded ? "" : undefined} {...movable}>
+      <ActionIconButton role="tab" aria-selected={active} label={label} icon={icon} size="sm" className={filled ? "pv-hexview" : mark ? "pv-hexmark" : undefined} data-mark={mark} data-folded={mark && folded ? "" : undefined} color={mark ? undefined : "fg.subtle"} onClick={onClick} />
       {/* a number, or `true`: a dot in the tone (a test run in progress with nothing failed yet, design §2.1) */}
       {badge !== undefined && (
         <Box

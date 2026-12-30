@@ -186,7 +186,7 @@ try {
   // ── it moves like any view ──
   await page.locator('[data-activity-bar] [data-view="panel:project/my-day"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: /^Move to/ }).hover();
-  await page.getByRole("menuitem", { name: "Right sidebar" }).click();
+  await page.getByRole("menuitem", { name: "Right top" }).click();
   await page.waitForFunction(() => !document.querySelector('[data-activity-bar] [data-view="panel:project/my-day"]'), null, { timeout: 5000 }).catch(() => {});
   check(!(await page.locator('[data-activity-bar] [data-view="panel:project/my-day"]').count()), "IDE-90 moved to the right sidebar, it leaves the left bar");
   await page.evaluate(async () => {

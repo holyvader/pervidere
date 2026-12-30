@@ -1,3 +1,5 @@
+import { useExplorer } from "../../store.ts";
+import { FoldButton } from "../containers/ViewBar.tsx";
 import { ActionIconButton, Box, FilterChoices, FilterField, FilterRow, PanelBar, Spinner, StateDot } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlay, IconPlus, IconRescan, IconStop, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
@@ -100,6 +102,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
     }
   };
 
+  const hasProject = useExplorer((st) => !!st.snapshot);
   const empty = !!list && !model.groups.length && !model.folders.length && !model.missing.length;
   return (
     <Box display="flex" flexDirection="column" h="full" minH="0" data-projects-panel="" onContextMenu={areaMenu}>
@@ -110,6 +113,8 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}
         <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={readAgain} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
+        {/* the left panel's one collapse button (contract IDE-63), as every other view on top has; with no project open the list is the window's only content */}
+        {hasProject && <FoldButton container="left" />}
       </PanelBar>
       <FilterRow>
         <FilterField

@@ -149,6 +149,19 @@ try {
     check([web, hotfix, ticket, notes].every((d) => rows.includes(d)) && (await sw.locator(`[data-group="${web}"]`).count()) === 1, `IDE-121 the top bar's list has the repository, its worktrees and the folder without git (${rows.length} rows)`);
     check((await at(ticket).locator(".pv-proj__badge").innerText()) === "ACME-7", "IDE-121 …with the ticket on its worktree");
     await shot("switcher");
+    for (const [name, title] of [["New worktree…", /worktree/i], ["Clone repository…", /^Clone repository/]] as const) {
+      await sw.locator("button", { hasText: name }).click();
+      const dialog = page.getByRole("dialog", { name: title });
+      const came = await dialog.waitFor({ timeout: 5000 }).then(() => true, () => false);
+      await shot(name.startsWith("New") ? "switcher-worktree" : "switcher-clone");
+      check(came && !(await sw.isVisible()), `IDE-121 ${name} under the list opens its dialog, the list closes`);
+      // it stays: the list giving the focus back mustn't close it
+      await page.waitForTimeout(500);
+      check(await dialog.isVisible(), `IDE-121 …and it stays open`);
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+      await openSwitcher();
+    }
     const rowMenu = await menuText(at(hotfix));
     check(rowMenu.includes("Open") && rowMenu.includes("Copy") && rowMenu.includes("Remove worktree…"), `a row's right-click menu is the panel's (${rowMenu.slice(0, 90)})`);
     const headMenu = await menuText(sw.locator(`[data-group="${web}"]`));

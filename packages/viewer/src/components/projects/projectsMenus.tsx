@@ -179,9 +179,13 @@ export function areaMenuEntries(a: AreaMenuActions, chip: Chip, openFolderKey?: 
 }
 
 /** The empty part of the top bar's project list (FolderSwitcher.tsx). */
-export function switcherMenuEntries(a: { browse: () => void; manage: () => void; refresh: () => void; collapseAll: () => void; expandAll: () => void }): MenuEntry[] {
+export function switcherMenuEntries(a: { newWorktree?: () => void; cloneRepo: () => void; browse: () => void; manage: () => void; refresh: () => void; collapseAll: () => void; expandAll: () => void }): MenuEntry[] {
   return groups(
-    [item("browse", "Browse for a folder…", later(a.browse), { icon: <IconFolderOpen size={I} /> })],
+    [
+      ...(a.newWorktree ? [item("new-worktree", "New worktree…", later(a.newWorktree), { icon: <IconWorktree size={I} /> })] : []),
+      item("clone-repo", "Clone repository…", later(a.cloneRepo), { icon: <IconDownload size={I} /> }),
+      item("browse", "Browse for a folder…", later(a.browse), { icon: <IconFolderOpen size={I} /> }),
+    ],
     [item("collapse-all", "Collapse all", a.collapseAll), item("expand-all", "Expand all", a.expandAll), item("refresh", "Read again", a.refresh, { icon: <IconRescan size={I} /> }), item("manage", "Manage projects…", later(a.manage))],
   );
 }

@@ -1,6 +1,6 @@
 import { Box, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@pervidere/design-system";
 import { menuHooks } from "../lib/menuHooks.ts";
-import { IconChevronDown, IconBranch, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@pervidere/design-system/icons";
+import { IconChevronDown, IconBranch, IconDownload, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings, IconWorktree } from "@pervidere/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
 import { useOpenProjects, workspaceLabels } from "../lib/openProjects.ts";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";
 import { projectName } from "../lib/paths.ts";
 import { useLabels } from "../lib/projectLabels.ts";
 import { filterModel, knownFolders, type PanelGroup, panelModel, type PanelRow, reachable, startOf, toggleGroup, useProjectsPanel } from "../lib/projectsPanel.ts";
+import { openCloneDialog } from "../lib/cloneRepo.ts";
 import { useBranchRequestsOf } from "../lib/branchRequests.ts";
 import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
@@ -16,7 +17,7 @@ import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "../lib/menuHost.ts";
 import { groups as menuGroups } from "./menus/menuParts.ts";
 import { projectMenuEntries } from "./menus/projectMenu.tsx";
-import { groupActions, rowActions, usePanelContext } from "./projects/panelRows.ts";
+import { groupActions, newWorktree, rowActions, usePanelContext } from "./projects/panelRows.ts";
 import { readAgain, refreshNow } from "./projects/projectActions.ts";
 import { GroupHeader, type Picked, Row } from "./projects/ProjectsPanel.tsx";
 import { groupMenuEntries, type RowMenuActions, switcherMenuEntries } from "./projects/projectsMenus.tsx";
@@ -61,6 +62,17 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
   }, []);
 
   const close = () => setOpen(false);
+  // what opens a dialog waits until the list is gone: giving the focus back would close the dialog again
+  const next = useRef<() => void>(undefined);
+  const leave = (then: () => void) => {
+    next.current = then;
+    close();
+  };
+  const onClosed = () => {
+    const then = next.current;
+    next.current = undefined;
+    then?.();
+  };
   const labelFor = useLabels();
   const currentDir = snapshot?.rootDir;
 
@@ -127,8 +139,8 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpen} trigger={trigger} label="Switch folder" placement="bottom-start" gutter={6} width="520px" initialFocusEl={inputRef}>
-      <SwitcherList list={list} inputRef={inputRef} close={close} onRefresh={currentDir ? refresh : undefined} onScanPath={onScanPath} onBrowse={onBrowse} onManage={onManage} />
+    <Popover open={open} onOpenChange={setOpen} onClosed={onClosed} trigger={trigger} label="Switch folder" placement="bottom-start" gutter={6} width="520px" initialFocusEl={inputRef}>
+      <SwitcherList list={list} inputRef={inputRef} close={close} leave={leave} onRefresh={currentDir ? refresh : undefined} onScanPath={onScanPath} onBrowse={onBrowse} onManage={onManage} />
     </Popover>
   );
 }
@@ -141,7 +153,7 @@ const itemId = (key: string) => `pv-switch-${key}`;
  * without git), folded as they are there; a search looks into the folded ones too. ↑ ↓ and Enter
  * work from the search field, starting at the project shown before this one.
  */
-function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, onManage }: FolderSwitcherProps & { inputRef: RefObject<HTMLInputElement | null>; close: () => void; onRefresh?: () => void }) {
+function SwitcherList({ list, inputRef, close, leave, onRefresh, onScanPath, onBrowse, onManage }: FolderSwitcherProps & { inputRef: RefObject<HTMLInputElement | null>; close: () => void; /** Closes the list, then does it. */ leave: (then: () => void) => void; onRefresh?: () => void }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>();
   const read = useProjectsPanel((s) => s.list);
@@ -163,12 +175,21 @@ function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, 
   // what opens a place or a dialog leaves the list first
   const actionsOf = (g: PanelGroup | undefined, r: PanelRow): RowMenuActions => {
     const a = rowActions(g, r);
-    const leaving = <A extends unknown[]>(f: (...args: A) => void) => (...args: A) => (close(), f(...args));
-    return { ...a, open: leaving(a.open), close: leaving(a.close), ticket: leaving(a.ticket), thread: leaving(a.thread), newWorktree: leaving(a.newWorktree), remove: leaving(a.remove), attach: leaving(a.attach), output: leaving(a.output!), terminal: leaving(a.terminal!) };
+    const leaving = <A extends unknown[]>(f: (...args: A) => void) => (...args: A) => leave(() => f(...args));
+    return { ...a, open: () => (close(), a.open()), close: leaving(a.close), ticket: leaving(a.ticket), thread: leaving(a.thread), newWorktree: leaving(a.newWorktree), remove: leaving(a.remove), attach: leaving(a.attach), output: leaving(a.output!), terminal: leaving(a.terminal!) };
   };
 
+  // a new worktree is of the repository on screen; a folder without git has none
+  const repo = model.groups.find((g) => g.rows.some((r) => r.state === "screen"));
+
   // everything ↑ / ↓ / Enter reach, in order (a repository's header only while folded: Enter unfolds it)
-  const foot: Item[] = [...(onRefresh ? [{ key: "refresh", run: onRefresh }] : []), { key: "browse", run: () => (close(), onBrowse()) }, { key: "manage", run: () => (close(), onManage()) }];
+  const foot: Item[] = [
+    ...(onRefresh ? [{ key: "refresh", run: onRefresh }] : []),
+    ...(repo ? [{ key: "worktree", run: () => leave(() => newWorktree(repo.path)) }] : []),
+    { key: "clone", run: () => leave(() => openCloneDialog()) },
+    { key: "browse", run: () => leave(onBrowse) },
+    { key: "manage", run: () => leave(onManage) },
+  ];
   const items: Item[] = [
     ...(asPath ? [{ key: "path", run: () => (close(), onScanPath(asPath)) }] : []),
     ...reachable(shown, isFolded).map(({ key, group, row }) => ({ key, run: () => (row ? actionsOf(group, row).open() : toggleGroup(key, false)) })),
@@ -189,7 +210,7 @@ function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, 
   const areaMenu = (e: React.MouseEvent) =>
     openMenu(
       e,
-      switcherMenuEntries({ browse: () => (close(), onBrowse()), manage: () => (close(), onManage()), refresh: readAgain, collapseAll: () => keys.forEach((k) => toggleGroup(k, true)), expandAll: () => keys.forEach((k) => toggleGroup(k, false)) }),
+      switcherMenuEntries({ newWorktree: repo && (() => run("worktree")), cloneRepo: () => run("clone"), browse: () => run("browse"), manage: () => run("manage"), refresh: readAgain, collapseAll: () => keys.forEach((k) => toggleGroup(k, true)), expandAll: () => keys.forEach((k) => toggleGroup(k, false)) }),
       "Projects",
     );
   const none = !shown.groups.length && !shown.folders.length;
@@ -234,7 +255,7 @@ function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, 
       <Box overflowY="auto" maxH="min(56vh, 480px)" py="1" fontSize={textPx(12.5)} role="tree" aria-label="Projects and worktrees" data-switcher-list="" onContextMenu={areaMenu} /* the search field keeps the keys */ onMouseDown={(e) => e.preventDefault()} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
         {shown.groups.map((g) => (
           <div key={g.key} role="group" aria-label={g.title}>
-            <GroupHeader g={g} collapsed={isFolded(g)} picked={isFolded(g) ? at(g.key) : { ...at(g.key), on: false, onHover: () => {} }} onMenu={(e) => openMenu(e, () => switcherGroupMenu(g, isFolded(g), close), g.title)} />
+            <GroupHeader g={g} collapsed={isFolded(g)} picked={isFolded(g) ? at(g.key) : { ...at(g.key), on: false, onHover: () => {} }} onMenu={(e) => openMenu(e, () => switcherGroupMenu(g, isFolded(g), close, leave), g.title)} />
             {!isFolded(g) && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={actionsOf(g, r)} project={g.title} remote={g.remoteUrl} picked={at(r.dir)} />)}
             {!isFolded(g) && g.more ? <div className="pv-proj__note">{g.more} more worktrees aren't listed</div> : null}
           </div>
@@ -251,6 +272,8 @@ function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, 
       </Box>
       <Section>
         {onRefresh && ctx.onScreen && <ActionRow at={at("refresh")} run={() => run("refresh")} icon={<IconRescan size={14} />} name="Refresh" hint="read the project on screen again" />}
+        {repo && <ActionRow at={at("worktree")} run={() => run("worktree")} icon={<IconWorktree size={14} />} name="New worktree…" hint={`of ${repo.title}`} />}
+        <ActionRow at={at("clone")} run={() => run("clone")} icon={<IconDownload size={14} />} name="Clone repository…" />
         <ActionRow at={at("browse")} run={() => run("browse")} icon={<IconFolderOpen size={14} />} name="Browse for a folder…" />
         <ActionRow at={at("manage")} run={() => run("manage")} icon={<IconSettings size={14} />} name="Manage projects…" hint="remove the ones you no longer need" />
       </Section>
@@ -259,9 +282,9 @@ function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, 
 }
 
 /** A repository header's menu here: what opens a place or a dialog leaves the list first. */
-function switcherGroupMenu(g: PanelGroup, folded: boolean, close: () => void): MenuEntry[] {
+function switcherGroupMenu(g: PanelGroup, folded: boolean, close: () => void, leave: (then: () => void) => void): MenuEntry[] {
   const a = groupActions(g);
-  return groupMenuEntries(g, folded, { ...a, open: () => (close(), a.open()), newWorktree: () => (close(), a.newWorktree()) });
+  return groupMenuEntries(g, folded, { ...a, open: () => (close(), a.open()), newWorktree: () => leave(a.newWorktree) });
 }
 
 function Section({ children }: { children: ReactNode }) {
@@ -272,7 +295,7 @@ function Section({ children }: { children: ReactNode }) {
   );
 }
 
-/** A row that isn't a project: open the pasted path, refresh, browse, manage. */
+/** A row that isn't a project: open the pasted path, refresh, new worktree, clone, browse, manage. */
 function ActionRow({ at, run, icon, name, path, hint, meta }: { at: Picked; run: () => void; icon: ReactNode; name: string; path?: string; hint?: string; meta?: ReactNode }) {
   return (
     <Flex

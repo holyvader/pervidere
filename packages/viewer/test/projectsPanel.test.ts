@@ -302,7 +302,10 @@ describe("the top bar's project list", () => {
     expect(startOf(keys(), false, ["/w/web"], "/w/web")).toBe(keys()[1]!);
     expect(startOf(keys(filterModel(m, "hotfix", "all")), true, ["/w/web", "/w/notes"], "/w/web")).toBe("/w/web-hotfix");
   });
-  test("its empty part's right-click menu", () => {
-    expect(labels(switcherMenuEntries({ browse: noop, manage: noop, refresh: noop, collapseAll: noop, expandAll: noop }))).toEqual(["Browse for a folder…", "|", "Collapse all", "Expand all", "Read again", "Manage projects…"]);
+  test("IDE-121 its empty part's right-click menu", () => {
+    const all = { cloneRepo: noop, browse: noop, manage: noop, refresh: noop, collapseAll: noop, expandAll: noop };
+    expect(labels(switcherMenuEntries({ ...all, newWorktree: noop })).slice(0, 4)).toEqual(["New worktree…", "Clone repository…", "Browse for a folder…", "|"]);
+    // a folder without git on screen: no worktree to make
+    expect(labels(switcherMenuEntries(all))).toEqual(["Clone repository…", "Browse for a folder…", "|", "Collapse all", "Expand all", "Read again", "Manage projects…"]);
   });
 });

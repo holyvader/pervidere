@@ -1,9 +1,9 @@
-import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { spawn, execFile, type ChildProcess } from "node:child_process";
 import { statSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
+import type { ProposedEdit, TerminalEvent, TerminalInfo } from "@pervidere/schema";
+import type { EditorLink } from "./editorLink.ts";
 import type { Pty, PtyEvents, PtyOptions } from "./pty.ts";
 import { userPath, which } from "./userPath.ts";
 import type { HostCommand, HostEvent } from "./terminalHost.ts";
@@ -29,7 +29,7 @@ const FLUSH_MS = 12;
 /** …and at most this much of it at once: what scrolled past faster than anyone reads is dropped. */
 const BURST = 400_000;
 const MAX_TERMINALS = 20;
-const MAX_INPUT = 2_000_000;
+export const MAX_INPUT = 2_000_000;
 
 interface Session {
   info: TerminalInfo;
@@ -37,6 +37,11 @@ interface Session {
   output: string;
   pending: string;
   timer?: ReturnType<typeof setTimeout>;
+  /** An assistant's program (assistantTerminal.ts): its connection to the editor, and its edits waiting for an answer. */
+  link?: EditorLink;
+  /** Whether its conversation can be gone on with. */
+  kept?: () => boolean;
+  edits: Map<string, ProposedEdit>;
 }
 interface Shared {
   sessions: Map<string, Session>;
@@ -74,7 +79,7 @@ export function shellEnv(env: NodeJS.ProcessEnv, path: string): Record<string, s
   return { ...out, PATH: path, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "Pervidere", LANG: env.LANG || "en_US.UTF-8" };
 }
 
-const size = (v: unknown, fallback: number) => (Number.isInteger(v) && (v as number) >= 2 && (v as number) <= 1000 ? (v as number) : fallback);
+export const size = (v: unknown, fallback: number) => (Number.isInteger(v) && (v as number) >= 2 && (v as number) <= 1000 ? (v as number) : fallback);
 
 export async function openTerminal(o: { project: string; cwd?: string; cols?: unknown; rows?: unknown }): Promise<TerminalInfo | { error: string }> {
   const cwd = resolve(o.cwd ?? o.project);
@@ -83,7 +88,8 @@ export async function openTerminal(o: { project: string; cwd?: string; cols?: un
   } catch {
     return { error: `There's no folder ${cwd}` };
   }
-  if ([...sessions.values()].filter((s) => !s.info.script && s.info.exitCode === undefined).length >= MAX_TERMINALS) return { error: `${MAX_TERMINALS} terminals are open already: close one first` };
+  const full = fullUp();
+  if (full) return { error: full };
   const command = shellOf();
   const info: TerminalInfo = { id: `term-${++shared.nextId}`, project: resolve(o.project), cwd, shell: basename(command[0]!).replace(/\.exe$/i, ""), startedAt: Date.now() };
   const options: PtyOptions = { command, cwd, env: shellEnv(process.env, await userPath()), cols: size(o.cols, 100), rows: size(o.rows, 24) };
@@ -122,13 +128,15 @@ export async function openSession(info: TerminalInfo, options: PtyOptions, on?: 
     if (!session) return void (ended = { code });
     flush(session);
     info.exitCode = code;
+    if (info.assistant && session.kept?.()) info.assistant.kept = true;
+    session.link?.close();
     if (sessions.has(info.id)) emit({ type: "exit", terminal: info });
     on?.exit(code);
   };
   stopOnExit();
   const events: PtyEvents = { data: onData, exit: onExit, ...(on?.quiet ? { quiet: on.quiet } : {}) };
   const pty = typeof Bun === "undefined" ? await host().open(info.id, options, events) : (await import("./pty.ts")).openPty(options, events);
-  session = { info, pty, output: "", pending: "" };
+  session = { info, pty, output: "", pending: "", edits: new Map() };
   sessions.set(info.id, session);
   emit({ type: "open", terminal: info });
   if (early) onData(early);
@@ -139,6 +147,20 @@ export async function openSession(info: TerminalInfo, options: PtyOptions, on?: 
 /** A session gone from the list (a script's run dismissed or started again). */
 export function forgetSession(id: string) {
   if (sessions.delete(id)) emit({ type: "gone", id });
+}
+
+/** How many programs run in terminals now (scripts apart), and whether one more is too many. */
+export const fullUp = () => ([...sessions.values()].filter((s) => !s.info.script && s.info.exitCode === undefined).length >= MAX_TERMINALS ? `${MAX_TERMINALS} terminals are open already: close one first` : undefined);
+
+/** An assistant's program and the editor: its session is asked for by who made it (assistantTerminal.ts). */
+export const sessionOf = (id: string) => sessions.get(id);
+export const terminalsNow = () => [...sessions.values()].map((s) => s.info);
+export function putEdit(id: string, edit: ProposedEdit) {
+  sessions.get(id)?.edits.set(edit.id, edit);
+  emit({ type: "edit", id, edit });
+}
+export function dropEdit(id: string, edit: string) {
+  if (sessions.get(id)?.edits.delete(edit)) emit({ type: "edit-gone", id, edit });
 }
 
 /** What's typed (or pasted) goes to the shell. */
@@ -179,18 +201,20 @@ function runningIn(pid: number): Promise<string | undefined> {
 }
 
 /** Ends a terminal and forgets it. A program running in it: said instead (`busy`), unless `force`. */
-export async function closeTerminal(id: string, force = false): Promise<{ ok: true } | { busy: string }> {
+export async function closeTerminal(id: string, force = false): Promise<{ ok: true; kept?: boolean } | { busy: string }> {
   const s = sessions.get(id);
   // (a script's run is stopped and dismissed as a run: scripts.ts)
   if (!s || s.info.script) return { ok: true };
   if (s.info.exitCode === undefined) {
-    const busy = force ? undefined : await runningIn(s.pty.pid);
+    const busy = force || s.info.assistant ? undefined : await runningIn(s.pty.pid);
     if (busy) return { busy };
     hangUp(s.pty.pid);
   }
+  const kept = s.kept?.();
+  s.link?.close();
   sessions.delete(id);
   emit({ type: "gone", id });
-  return { ok: true };
+  return { ok: true, ...(kept ? { kept } : {}) };
 }
 
 /** What closing a terminal window does: the shell and its programs are told to end, then made to. */
@@ -222,28 +246,9 @@ function stopOnExit() {
 
 /** What's there now, then every change; returns how to stop following. */
 export function followTerminals(listener: (e: TerminalEvent) => void): () => void {
-  listener({ type: "hello", terminals: [...sessions.values()].map((s) => ({ ...s.info, output: s.output })) });
+  listener({ type: "hello", terminals: [...sessions.values()].map((s) => ({ ...s.info, output: s.output, ...(s.edits.size ? { edits: [...s.edits.values()] } : {}) })) });
   listeners.add(listener);
   return () => void listeners.delete(listener);
-}
-
-/** `/api/terminal/<op>`: the same answers from both servers. */
-export async function terminalRequest(op: string, method: string | undefined, contentType: string, readBody: () => Promise<unknown>): Promise<{ status: number; body: object }> {
-  if (!["open", "input", "resize", "clear", "close"].includes(op)) return { status: 404, body: { error: "Not found" } };
-  if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
-  const b = ((await readBody().catch(() => undefined)) ?? {}) as Record<string, unknown>;
-  const answer = (r: object) => ({ status: "error" in r ? 400 : 200, body: r });
-  if (op === "open") {
-    if (typeof b.project !== "string" || !isAbsolute(b.project)) return answer({ error: "project is required" });
-    if (b.cwd !== undefined && (typeof b.cwd !== "string" || !isAbsolute(b.cwd))) return answer({ error: appSent("cwd", "a full path") });
-    return answer(await openTerminal({ project: b.project, cwd: b.cwd as string | undefined, cols: b.cols, rows: b.rows }));
-  }
-  if (typeof b.id !== "string") return answer({ error: "id is required" });
-  if (op === "input") return answer(typeof b.data === "string" && b.data.length <= MAX_INPUT ? writeTerminal(b.id, b.data) : { error: "data is required" });
-  if (op === "resize") return answer(resizeTerminal(b.id, b.cols, b.rows));
-  if (op === "clear") return answer(clearTerminal(b.id));
-  return answer(await closeTerminal(b.id, b.force === true));
 }
 
 // ---- on Node: the shells live in a Bun process of their own (terminalHost.ts) ------------------------

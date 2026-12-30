@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.157
+- New: Claude Code, Codex or Gemini CLI itself, in the assistant's panel (#285)
+  Chat / Terminal over the conversation runs the program you installed, going on with the same chat, and back.
+  Claude's and Gemini's edits open over the editor as a diff to change, accept or reject, when they ask before editing.
+  They also know the file or lines you include, and Claude Code the errors the app sees in a file.
+
 ## 0.8.156
 - Better: On a Mac the window has no white title bar any more (#282)
   The red, yellow and green buttons are in the app's top bar, in your theme's colours; drag the window by any empty place in that bar.

@@ -10,7 +10,8 @@ import { contractsBodyMax, contractsGate, contractsRequest } from "../scanner/sr
 import { MCP_BODY_MAX, mcpRequest } from "../scanner/src/mcp/routes.ts";
 import { gitReviewRequest, REVIEW_BODY_MAX } from "../scanner/src/reviewWrite.ts";
 import { gitBranchBodyMax, GIT_BRANCH_ROUTES, GIT_WRITE_BODY_MAX, GIT_WRITE_ROUTES, GIT_COMMIT_BODY_MAX, GIT_COMMIT_ROUTES, gitBranchRequest, gitCommitRequest, gitWriteRequest, gitFetch, gitLogRequest, gitOverview, gitPull, isBranchName, gitRequests, gitReviewThreads, gitSource, gitStatus, gitTools, parseDiffRequest, refreshTools } from "../scanner/src/gitRoutes.ts";
-import { followTerminals, terminalRequest } from "../scanner/src/terminal.ts";
+import { followTerminals } from "../scanner/src/terminal.ts";
+import { terminalRequest } from "../scanner/src/terminalApi.ts";
 import { dismissRun, followRun, listRuns, listScripts, runScript, stopRun } from "../scanner/src/scripts.ts";
 import { followTestRun, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "../scanner/src/tests.ts";
 import { testsWatchStream } from "../scanner/src/testsWatch.ts";

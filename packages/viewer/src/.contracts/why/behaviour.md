@@ -214,3 +214,23 @@ tickets: #277
 ## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278
+
+## IDE-160 a chat can go on in its assistant's own program, Claude Code, Codex or Gemini CLI as you installed it, and back in Chat, in one conversation; one of the two has it at a time, and going back asks first when that would cut something off
+Bart (2026-12-30) asked for the mode he knows from the IntelliJ plugin, and picked a terminal in the panel connected to the editor over a plain one. The program is the user's own, with their sign-in and settings: the app passes it only which conversation to go on with, so its mode, model and questions are its own. It is called Terminal, not Code: Code is a view of a file here, and Anthropic doesn't let others name a feature Claude Code. Two programs writing one conversation would split it, so it changes hands. Codex names its own conversations: one begun in the terminal isn't known to Chat, and the chat says so.
+tickets: #285
+
+## IDE-161 while a chat is in the terminal the app sends nothing into its conversation: what you ask from a menu is written where you type there, for you to send, and what a flow or another place would send is refused with the reason
+What is typed into such a program can be the answer to a question it asks: an Enter from the app could allow a command. So the app never presses it, and writes nothing while an edit waits. The program isn't held by the turns chats of a folder take (IDE-64): it is yours to start and stop.
+tickets: #285
+
+## IDE-162 an edit the assistant's program asks about opens over the editor as a diff, yours to change before you accept it; it never covers a file you are typing in, and put off it waits in its chat, which says it needs you
+Accepting and changing the edit in the editor is what the link to it is for. Only programs that ask first show one: in Claude Code's auto or accept-edits mode it writes without asking, as in any editor. The program writes the file, not the app, so its own checks and undo hold. The messages are those Claude Code 2.1.358 and Gemini CLI 0.74.1 send; without the link the program works on as in any terminal.
+tickets: #285
+
+## IDE-163 a program in the terminal is told of the open file or the lines you selected only while they are included, as Chat's messages are
+The same rule and the same button as over the message box (IDE-69). A terminal is told of one place, so of several selected elements it hears of the first.
+tickets: #285
+
+## IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
+It works in the folder that goes, and nobody would see it any more.
+tickets: #285

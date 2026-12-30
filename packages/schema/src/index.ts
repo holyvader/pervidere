@@ -1983,12 +1983,38 @@ export interface TerminalInfo {
   startedAt: number;
   /** A script's own terminal, not a shell of the Terminal tab: the script's name (its screen is in the Scripts tab). */
   script?: string;
+  /** An assistant's own program (`claude`, `codex`, `gemini`), not a shell of the Terminal tab: a chat of the assistants' panel shows it. */
+  assistant?: TerminalAssistant;
   /** Set once the shell ended: its status, null when a signal ended it. */
   exitCode?: number | null;
 }
+export interface TerminalAssistant {
+  engine: AgentEngine;
+  /** The chat it is: its project and thread. */
+  root: string;
+  thread: string;
+  /** The conversation it goes on with, or began, when the program lets it be named. */
+  session?: string;
+  /** Said when it ended: that conversation is kept, so the chat can go on with it. */
+  kept?: boolean;
+  /** It's connected to the editor: its edits come as `ProposedEdit`s, what's included is sent to it. */
+  linked?: boolean;
+}
+/** An edit an assistant's own program asks about, shown as a diff to accept, change or reject (scanner/src/editorLink.ts). */
+export interface ProposedEdit {
+  id: string;
+  /** Within the project's folder, else a full path. */
+  file: string;
+  before: string;
+  after: string;
+  /** The file isn't there yet. */
+  isNew?: boolean;
+}
 /** The terminals' one stream: what's there (with each one's kept output), then what changes. */
 export type TerminalEvent =
-  | { type: "hello"; terminals: (TerminalInfo & { output: string })[] }
+  | { type: "hello"; terminals: (TerminalInfo & { output: string; edits?: ProposedEdit[] })[] }
+  | { type: "edit"; id: string; edit: ProposedEdit }
+  | { type: "edit-gone"; id: string; edit: string }
   | { type: "open"; terminal: TerminalInfo }
   | { type: "out"; id: string; text: string }
   | { type: "exit"; terminal: TerminalInfo }

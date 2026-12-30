@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { agentHooks, useAgent } from "./agent.ts";
+import { agentHooks, chatTerminalHooks, threadHooks, useAgent } from "./agent.ts";
+import { useTerminals } from "./terminal.ts";
 import { useAssistants } from "./assistants.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { useThreads } from "./threads.ts";
@@ -79,6 +80,12 @@ useAgent.subscribe((s, prev) => s.open !== prev.open && panelIsBack());
 useExplorer.subscribe((s, prev) => (s.detailsOpen !== prev.detailsOpen || s.room !== prev.room || s.treeOpen !== prev.treeOpen || s.treeView !== prev.treeView || s.pluginSpace !== prev.pluginSpace) && panelIsBack());
 
 // what only the panel has
+const terminalNeedsPanel = () => {
+  const k = useLite.getState().on ? threadHooks.key() : undefined;
+  if (k && chatTerminalHooks.holds(k.root, k.thread)) openClassic();
+};
+useTerminals.subscribe((s, prev) => s.terminals !== prev.terminals && terminalNeedsPanel());
+useExplorer.subscribe((s, prev) => s.snapshot?.rootDir !== prev.snapshot?.rootDir && terminalNeedsPanel());
 useAgent.subscribe((s, prev) => {
   if (useLite.getState().on && s.historyOpen && !prev.historyOpen) openClassic();
 });

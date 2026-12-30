@@ -3,12 +3,14 @@ import { labelOf } from "../../lib/projectLabels.ts";
 import { IconBranch, IconClose, IconNewChat, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { chatTerminalHooks, MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { cancelDraft, closeThread, closingStops, convOf, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { useTerminals } from "../../lib/terminal.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
+import { modeEntries } from "./chatTerminalMenus.tsx";
 import { AssistantSelect } from "./ComposerControls.tsx";
 import { DiscardConfirm as Shared } from "./DiscardConfirm.tsx";
 
@@ -22,6 +24,8 @@ function useScreenThreads() {
   useAgent((s) => s.running);
   // a parallel step's question makes the thread on screen need you (D12): lanes change apart from items
   useAgent((s) => laneWaiting(s.lanes));
+  // a chat's program in the terminal asks about an edit
+  useTerminals((s) => s.edits);
   const root = useExplorer((s) => s.snapshot?.rootDir);
   const key = root ? screenKey() : undefined;
   return { key, threads: key ? threadsWithState(key.root) : [] };
@@ -60,6 +64,8 @@ export function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, 
   const out: MenuEntry[] = [];
   const close: MenuEntry = { type: "item", value: "close", label: "Close", hint: "Del", icon: <IconClose size={14} />, onSelect: onClose };
   if (rec.isolated && !rec.archived) out.push({ type: "item", value: "open", label: "Open workspace", icon: <IconOpen size={14} />, onSelect: () => void openWorkspace(root, rec.id) });
+  // Chat or the assistant's own program: the switch over the chat, for this one
+  if (!rec.archived) out.push(...modeEntries(root, rec.id, state === "working"));
   if (state === "working") out.push({ type: "item", value: "stop", label: "Stop", onSelect: () => void stopAgent(root, rec.id) });
   if (rec.isolated) {
     if (out.length) out.push({ type: "separator" });
@@ -209,8 +215,8 @@ function CloseConfirm({ rec, onDone, onClose }: { rec?: ThreadRecord; onDone: ()
   if (!rec) return null;
   const act = (fn: () => void) => () => (onDone(), fn());
   const lost = rec.archived === "lost";
-  // the server refuses to end a copy an assistant works in
-  const busy = rec.isolated && closingStops(rec.rootDir, rec.id);
+  // the server refuses to end a copy an assistant works in (its program in a terminal is ended first)
+  const busy = rec.isolated && closingStops(rec.rootDir, rec.id) && !chatTerminalHooks.holds(rec.rootDir, rec.id);
   return (
     <Modal
       open

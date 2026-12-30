@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -60,10 +62,40 @@ export function listPanels(path: string, home: string = homedir(), sources: read
   const project = panelsDir(root, "project", home, false);
   if (typeof project !== "string" && project.status !== 404) return project;
   const user = panelsDir(root, "user", home, false);
-  if (typeof project === "string" && readPanels(project, "project", panels, sources)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
+  const full = typeof project === "string" && readPanels(project, "project", panels, sources);
+  if (typeof project === "string") lastCommits(root, panels);
+  if (full) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
   // the project's own folder when the project is the home folder: listed once
   if (typeof user === "string" && user !== project && readPanels(user, "user", panels, sources)) return { status: 200, body: { panels, truncated: true } satisfies PanelFiles };
   return { status: 200, body: { panels } satisfies PanelFiles };
+}
+
+const NAME_MAX = 60;
+/**
+ * Who committed each of the project's panels last, and when: one `git log` over `.claude/panels`, so a
+ * teammate's panel says whose it is. Nothing is added outside a repository, for an uncommitted file, or
+ * when git doesn't answer in time. The name is plain text, cut short.
+ */
+export function lastCommits(root: string, panels: PanelEntry[]): void {
+  let out: string;
+  try {
+    out = execFileSync("git", ["-C", root, "log", "-n", "200", "--format=%x01%an%x00%aI", "--name-only", "--", ".claude/panels"], { encoding: "utf8", timeout: 3000, maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" } });
+  } catch {
+    return;
+  }
+  const seen = new Map<string, { by: string; when: string }>();
+  for (const part of out.split("\x01").slice(1)) {
+    const [head = "", ...files] = part.split("\n");
+    const [by = "", when = ""] = head.split("\x00");
+    for (const f of files) {
+      const name = /(?:^|\/)\.claude\/panels\/([^/]+)\.json$/.exec(f.trim())?.[1];
+      if (name && !seen.has(name)) seen.set(name, { by: by.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, NAME_MAX), when: when.trim() });
+    }
+  }
+  for (const e of panels) {
+    const c = e.scope === "project" ? seen.get(e.name) : undefined;
+    if (c?.by && !Number.isNaN(Date.parse(c.when))) Object.assign(e, { by: c.by, when: c.when });
+  }
 }
 
 /** Adds a folder's panels to `panels`; true when the list is full. */
@@ -97,7 +129,8 @@ function readPanels(dir: string, scope: Scope, panels: PanelEntry[], sources: re
       continue;
     }
     const p = readPanel(text, name, sources);
-    panels.push(typeof p === "string" ? { name, scope, invalid: `${p}. Correct it in ${scopeLabel(scope)}/panels/${f}, or delete the panel.` } : { name, scope, panel: p });
+    const digest = createHash("sha256").update(text).digest("hex").slice(0, 16);
+    panels.push(typeof p === "string" ? { name, scope, digest, invalid: `${p}. Correct it in ${scopeLabel(scope)}/panels/${f}, or delete the panel.` } : { name, scope, digest, panel: p });
   }
   return false;
 }
@@ -199,6 +232,9 @@ export function fakePanel(ask: string, from?: Panel, sources: readonly PanelSour
   // [[tickets]]: a list per plugin source it was told about, narrowed to the status the ask names in quotes
   const status = /status "([^"]{1,60})"/.exec(ask)?.[1];
   const tickets = ask.includes("[[tickets]]") ? sources.filter((s) => s.plugin).map((s) => ({ type: "list", source: s.id, title: s.title, ...(status && s.fields.some((f) => f.id === "status") ? { where: { status } } : {}), empty: "No tickets" })) : [];
+  // [[buttons]]: three of the app's commands (one runs tests); [[commit]] asks for one that is never a button
+  if (ask.includes("[[commit]]")) return { title: "Push it", blocks: [{ type: "buttons", items: ["side.changes", "git.commitPush"] }] };
+  if (ask.includes("[[buttons]]")) return { title: words.slice(0, 40) || "Buttons", icon: "list", blocks: [{ type: "buttons", title: "Do next", items: ["side.changes", "tests.runAll", "coverage.next"] }] };
   // [[switches]]: two of the app's switches; [[held]] asks for one a panel never shows
   if (ask.includes("[[held]]")) return { title: "Held", blocks: [{ type: "switches", items: ["code-wrap", "allow-bypass"] }] };
   if (ask.includes("[[switches]]")) return { title: words.slice(0, 40) || "Switches", icon: "list", blocks: [{ type: "switches", title: "Editor", items: ["code-wrap", "code-sticky"] }, { type: "switches", items: ["animate"] }] };

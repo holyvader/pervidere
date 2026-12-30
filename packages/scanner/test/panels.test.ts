@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -138,6 +139,43 @@ describe("the panels' files", () => {
     expect((await panelDraftRequest("GET", "", undefined, ctx())).status).toBe(405);
     expect((await panelDraftRequest("POST", "text/plain", {}, ctx())).status).toBe(415);
     for (const bad of [{ ask: "" }, { ask: "x".repeat(PANEL_LIMITS.ask + 1) }, { engine: "other" }, { model: "--x" }, { panel: { name: "x" } }]) expect((await panelDraftRequest("POST", "application/json", { path: dir, ask: "x", ...bad }, ctx())).status).toBe(400);
+  });
+
+  test("IDE-195 a listed panel says what its file holds now, and a project's who changed it last and when, from the repository", () => {
+    const git = (...args: string[]) => execFileSync("git", ["-C", dir, "-c", "commit.gpgsign=false", ...args], { stdio: "ignore", env: { ...process.env, GIT_AUTHOR_NAME: "Ann\u0007 Lee", GIT_AUTHOR_EMAIL: "ann@example.com", GIT_COMMITTER_NAME: "Ann Lee", GIT_COMMITTER_EMAIL: "ann@example.com" } });
+    savePanel({ path: dir, scope: "project", create: true, panel: { ...good, name: "shared" } }, ctx());
+    savePanel({ path: dir, scope: "user", create: true, panel: { ...good, name: "own" } }, ctx());
+    type Row = { name: string; scope: string; digest?: string; by?: string; when?: string };
+    const rows = () => (listPanels(dir, home).body as { panels: Row[] }).panels;
+    const before = rows().find((p) => p.name === "shared")!;
+    expect(before.digest).toMatch(/^[0-9a-f]{16}$/);
+    expect(before.by).toBeUndefined();
+    git("init", "-q");
+    git("add", ".claude/panels/shared.json");
+    git("commit", "-q", "-m", "panel");
+    const after = rows().find((p) => p.name === "shared")!;
+    // the author's name is text: control characters never reach the list
+    expect(after.by).toBe("Ann  Lee");
+    expect(Number.isNaN(Date.parse(after.when!))).toBe(false);
+    expect(after.digest).toBe(before.digest!);
+    // the file changed: another digest; a user's panel has no author
+    savePanel({ path: dir, scope: "project", create: false, panel: { ...good, name: "shared", title: "Shared, changed" } }, ctx());
+    expect(rows().find((p) => p.name === "shared")!.digest).not.toBe(before.digest!);
+    expect(rows().find((p) => p.name === "own")!.by).toBeUndefined();
+    deletePanel({ path: dir, scope: "project", name: "shared" }, ctx());
+    deletePanel({ path: dir, scope: "user", name: "own" }, ctx());
+    rmSync(join(dir, ".git"), { recursive: true, force: true });
+  });
+
+  test("IDE-193 an answer with a button that commits and pushes goes back, and is refused when it stays; buttons for commands that look and run are taken", async () => {
+    const ask = (words: string) => panelDraftRequest("POST", "application/json", { path: dir, ask: words }, ctx());
+    const made = await ask("[[buttons]] Do next");
+    expect(made.status).toBe(200);
+    expect((made.body as { panel: Panel }).panel.blocks.find((b) => b.type === "buttons")).toMatchObject({ items: ["side.changes", "tests.runAll", "coverage.next"] });
+    const never = await ask("[[commit]] Push it");
+    expect(never.status).toBe(502);
+    expect((never.body as { error: string }).error).toContain("git.commitPush");
+    expect(existsSync(file("push-it"))).toBe(false);
   });
 
   test("IDE-91 an answer with a script and an HTML block goes back once; one that never is a panel is refused; nothing is saved", async () => {

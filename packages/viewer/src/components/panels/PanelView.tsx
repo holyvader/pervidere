@@ -1,18 +1,20 @@
 import { ActionIconButton, Button, EmptyState, ProgressBar, SwitchField } from "@pervidere/design-system";
 import { IconMore, IconRescan } from "@pervidere/design-system/icons";
-import { type PanelBlock, type PanelCount, type PanelList, type PanelSwitches, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
+import { type PanelBlock, type PanelCount, type PanelButtons, type PanelList, type PanelSwitches, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
 import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { useCatalogue } from "../../lib/panelCatalogue.ts";
 import { cellText, columnsOf, type LiveRow, rowLook, tableStacks } from "../../lib/panelRows.ts";
 import { openPanelDialog, type PanelKey, usePanels, panelKey } from "../../lib/panels.ts";
 import { AUTO_MS, loadPanelData, panelReads, usePanelData, useSourceRows } from "../../lib/panelSources.ts";
+import { type LiveButton, liveButtons } from "../../lib/panelCommands.ts";
 import { type LiveSwitch, liveSwitch } from "../../lib/panelSwitches.ts";
+import { useTrust } from "../../lib/workspaceTrust.ts";
 import { stateOf, usePlugins } from "../../lib/pluginsStore.ts";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
 import { TONE_COLOR } from "../plugins/toneColor.ts";
-import { blockMenu, openRow, panelMenu, rowMenu, rowTitle, switchMenu } from "./panelMenus.tsx";
+import { blockMenu, openRow, panelMenu, rowMenu, rowTitle, buttonMenu, switchMenu } from "./panelMenus.tsx";
 import "../plugins/pluginView.css";
 import "./panels.css";
 
@@ -91,6 +93,7 @@ function Block({ viewKey, block }: { viewKey: PanelKey; block: PanelBlock }) {
     );
   if (block.type === "count") return <Counts viewKey={viewKey} block={block} />;
   if (block.type === "switches") return <Switches viewKey={viewKey} block={block} />;
+  if (block.type === "buttons") return <Buttons viewKey={viewKey} block={block} />;
   return block.type === "list" ? <List viewKey={viewKey} block={block} /> : <Table viewKey={viewKey} block={block} />;
 }
 
@@ -313,6 +316,48 @@ function SwitchRow({ viewKey, item }: { viewKey: PanelKey; item: LiveSwitch }) {
   return (
     <div className="pv-cpanel__switch" data-switch={item.id} data-on={on || undefined} data-menu="" tabIndex={-1} onContextMenu={stopAnd((e) => openMenu(e, () => switchMenu(viewKey, item, on), item.label))}>
       <SwitchField size="xs" px="12px" minH="var(--pv-row-h)" ariaLabel={item.label} label={item.label} hint={`Settings › ${item.section}`} checked={on} onCheckedChange={item.set} />
+    </div>
+  );
+}
+
+/** How often a block of buttons looks again at what the palette offers (a test run ends, a file opens). */
+const BUTTONS_MS = 1500;
+/**
+ * Buttons for some of the app's commands (IDE-192 to IDE-194): each runs what the command palette runs,
+ * under the palette's own name. One the palette doesn't offer now, or that runs something in a project you
+ * haven't trusted, is dimmed and says why. Nothing runs but by your click.
+ */
+function Buttons({ viewKey, block }: { viewKey: PanelKey; block: PanelButtons }) {
+  const [, look] = useState(0);
+  useTrust((s) => s.trusted);
+  useEffect(() => {
+    const t = setInterval(() => look((n) => n + 1), BUTTONS_MS);
+    return () => clearInterval(t);
+  }, []);
+  const items = liveButtons(block.items);
+  const title = block.title ?? "Commands";
+  return (
+    <div data-block="buttons" role="group" aria-label={title}>
+      <div className="pv-cpanel__title" role="heading" aria-level={3} onContextMenu={stopAnd((e) => openMenu(e, () => blockMenu(viewKey, undefined), title))}>
+        <span>{title}</span>
+      </div>
+      <div className="pv-cpanel__buttons">
+        {items.map((b) => (
+          <PanelButton key={b.decl.id} viewKey={viewKey} item={b} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PanelButton({ viewKey, item }: { viewKey: PanelKey; item: LiveButton }) {
+  return (
+    <div className="pv-cpanel__button-row" data-button={item.decl.id} data-blocked={item.blocked ? "" : undefined} onContextMenu={stopAnd((e) => openMenu(e, () => buttonMenu(viewKey, item), item.label))}>
+      <button type="button" className="pv-cut pv-cut--sm pv-cpanel__button" data-menu="" aria-disabled={item.blocked ? true : undefined} title={item.blocked ?? item.label} onClick={() => !item.blocked && item.run()}>
+        <span className="pv-cpanel__button-label">{item.label}</span>
+        {item.keys && <span className="pv-cpanel__button-keys">{item.keys}</span>}
+      </button>
+      {item.blocked && <div className="pv-cpanel__button-why">{item.blocked}</div>}
     </div>
   );
 }

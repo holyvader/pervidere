@@ -50,3 +50,28 @@
 .pv-cpanel__switch { outline: none; padding: 2px 0; font-size: var(--pv-text-body); overflow-wrap: anywhere; }
 .pv-cpanel__switch:hover { background: var(--chakra-colors-bg-muted); }
 .pv-cpanel__switch:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: -1.5px; }
+/* Buttons for the app's commands in a panel: one per line, the command's name and its key; dimmed with why when it can't run. */
+.pv-cpanel__buttons { display: flex; flex-direction: column; gap: 4px; padding: 2px 12px 6px; }
+.pv-cpanel__button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--pv-row-h); padding: 0 10px; border: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg); font: inherit; font-size: var(--pv-text-body); text-align: left; cursor: pointer; outline: none; }
+.pv-cpanel__button:hover { background: var(--chakra-colors-bg-muted); }
+.pv-cpanel__button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+.pv-cpanel__button[aria-disabled="true"] { color: var(--chakra-colors-fg-subtle); cursor: default; }
+.pv-cpanel__button[aria-disabled="true"]:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-cpanel__button-label { min-width: 0; overflow-wrap: anywhere; }
+.pv-cpanel__button-keys { flex-shrink: 0; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+.pv-cpanel__button-why { padding: 1px 2px 2px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); overflow-wrap: anywhere; }
+/* Panels in Agents & flows: Mine and From this project; a project's panel says when it is new or changed, and by whom. */
+.pv-cpanel-row__group { padding: 6px 14px 2px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-cpanel-row__note { margin-left: auto; padding-left: 8px; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-cpanel-row__note[data-mark] { color: var(--chakra-colors-fg-muted); }
+/* Ready-made panels: cards in New panel (pick one) and in the empty Panels section (click adds it). */
+.pv-cpanel-ready { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.pv-cpanel-ready__card { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); background: transparent; color: var(--chakra-colors-fg); font: inherit; text-align: left; cursor: pointer; outline: none; min-width: 0; }
+.pv-cpanel-ready__card:hover { background: var(--chakra-colors-bg-muted); }
+.pv-cpanel-ready__card:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-ring); outline-offset: 1px; }
+.pv-cpanel-ready__card[aria-checked="true"] { border-color: var(--chakra-colors-accent-solid); background: var(--chakra-colors-bg-muted); }
+.pv-cpanel-ready__card[aria-disabled="true"] { cursor: default; color: var(--chakra-colors-fg-subtle); }
+.pv-cpanel-ready__card[aria-disabled="true"]:hover { background: transparent; }
+.pv-cpanel-ready__title { font-size: var(--pv-text-body); font-weight: 600; overflow-wrap: anywhere; }
+.pv-cpanel-ready__says { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); overflow-wrap: anywhere; }
+.pv-cpanel-ready__card[aria-disabled="true"] .pv-cpanel-ready__says { color: var(--chakra-colors-fg-subtle); }

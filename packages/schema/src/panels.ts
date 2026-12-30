@@ -31,6 +31,8 @@ export const PANEL_LIMITS = {
   counts: 6,
   /** Switches one block shows. */
   switches: 12,
+  /** Buttons one block shows. */
+  buttons: 8,
   countLabel: 40,
   /** Fields one `where` tests. */
   where: 6,
@@ -216,8 +218,14 @@ export interface PanelSwitches {
   title?: string;
   items: string[];
 }
-export type PanelBlock = PanelHeading | PanelList | PanelTable | PanelCount | PanelSwitches;
-export const PANEL_BLOCKS: readonly PanelBlock["type"][] = ["heading", "list", "table", "count", "switches"];
+/** Buttons for some of the app's own commands: the recipe only names which; the app has their names and what they run. */
+export interface PanelButtons {
+  type: "buttons";
+  title?: string;
+  items: string[];
+}
+export type PanelBlock = PanelHeading | PanelList | PanelTable | PanelCount | PanelSwitches | PanelButtons;
+export const PANEL_BLOCKS: readonly PanelBlock["type"][] = ["heading", "list", "table", "count", "switches", "buttons"];
 
 /**
  * The settings a panel may show as a switch (Bart, 2026-12-30: "switches from the settings … without
@@ -266,6 +274,157 @@ export const PANEL_SWITCHES_HELD: Readonly<Record<string, string>> = {
   // not a risk: it is kept for each project, and a panel's switch has no project of its own yet
   "inside-files": "it is set for each project",
 };
+/**
+ * The commands a panel may show as a button (Bart, 2026-12-30, the canvas "Custom panels: buttons, sharing,
+ * ready-made panels", pick B). Each is a command of the command palette, run exactly as the palette runs it,
+ * under the app's own name. `look` shows a view, opens a dialog that still asks, or moves you: it changes
+ * nothing in the project. `run` starts something the project defines (its tests, its formatter) or reaches
+ * its remote: only in a project you trust. The viewer finds each in the palette's list
+ * (lib/panelCommands.ts); a test keeps every command of the palette in this list or in the held-back one.
+ */
+export interface PanelCommand {
+  id: string;
+  group: "look" | "run";
+  /** Its name in the command palette: shown while the palette doesn't offer it (then it is dimmed). */
+  label: string;
+  /** When the palette doesn't offer it: what it waits for. */
+  needs?: string;
+}
+const look = (id: string, label: string, needs?: string): PanelCommand => ({ id, group: "look", label, ...(needs ? { needs } : {}) });
+const runs = (id: string, label: string, needs?: string): PanelCommand => ({ id, group: "run", label, ...(needs ? { needs } : {}) });
+const A_FILE = "a file open in Code";
+const A_REPO = "a Git repository";
+const TESTS = "a project with tests";
+const COVERAGE = "a coverage run";
+export const PANEL_COMMANDS: readonly PanelCommand[] = [
+  look("side.explorer", "View: Explorer"),
+  look("side.search", "Search: Find in Files"),
+  look("side.changes", "View: Changes"),
+  look("side.toggle", "View: Toggle Side Panel"),
+  look("details.toggle", "View: Toggle the Right Sidebar"),
+  look("panel.toggle", "View: Toggle Panel"),
+  look("panel.problems", "View: Problems"),
+  look("panel.usages", "View: Usages"),
+  look("panel.git", "View: Git Log", A_REPO),
+  look("panel.scripts", "View: Scripts"),
+  look("panel.terminal", "View: Terminal"),
+  look("view.appRoot", "View: Open App Root in the Render Tree"),
+  look("beside.code", "View: Open Code to the Side", "an element picked in a view"),
+  look("tests.show", "Tests: Show", TESTS),
+  look("contracts.show", "Contracts: Show"),
+  look("flows.show", "Flows: Show"),
+  look("agents.show", "Agents: Show"),
+  look("skills.show", "Skills: Show"),
+  look("git.allChanges", "Git: Show All Changes", "changed files"),
+  look("git.whatChanged", "Git: What Changed in the Last Sync", "a sync that brought commits"),
+  look("git.requests", "Git: Show Pull Requests", "a repository on GitHub or GitLab"),
+  look("git.goTo", "Git: Go to Commit…", A_REPO),
+  look("git.blame", "Git: Annotate with Blame", A_FILE),
+  look("compare.open", "Compare: Branch or Pull Request…", A_REPO),
+  look("compare.flip", "Compare: Switch to the Comparison", "a comparison"),
+  look("go.file", "Go: File…"),
+  look("go.recent", "Go: Recent Files…"),
+  look("go.symbol", "Go: Symbol in the Project…"),
+  look("go.symbolInFile", "Go: Symbol in This File…", A_FILE),
+  look("go.line", "Go: Line…", A_FILE),
+  look("go.back", "Go: Back", "somewhere to go back to"),
+  look("go.forward", "Go: Forward", "somewhere to go forward to"),
+  look("code.find", "Code: Find in This File", A_FILE),
+  look("code.usages", "Code: Find Usages", A_FILE),
+  look("code.declaration", "Go: Declaration", A_FILE),
+  look("code.typeDefinition", "Go: Type Definition", A_FILE),
+  look("code.implementation", "Go: Implementation", A_FILE),
+  look("code.foldAll", "Code: Fold All", A_FILE),
+  look("code.unfoldAll", "Code: Unfold All", A_FILE),
+  look("code.split", "Code: Split Editor", A_FILE),
+  look("code.reopen", "Tab: Reopen Closed", "a closed tab"),
+  look("tab.next", "Tab: Next", "two open tabs"),
+  look("tab.previous", "Tab: Previous", "two open tabs"),
+  look("tab.keep", "Tab: Keep Open", "a preview tab"),
+  look("tab.pin", "Tab: Pin", A_FILE),
+  look("coverage.toggle", "Coverage: Toggle the lens", COVERAGE),
+  look("coverage.all", "Coverage: Show all code", COVERAGE),
+  look("coverage.changed", "Coverage: Show changed lines only", COVERAGE),
+  look("coverage.next", "Coverage: Next uncovered", COVERAGE),
+  look("coverage.splitTree", "Coverage: Side by side with the Render tree", COVERAGE),
+  look("coverage.splitCalls", "Coverage: Side by side with the Call tree", COVERAGE),
+  look("coverage.comparePrevious", "Coverage: Compare with the previous run", "two coverage runs"),
+  look("coverage.compareChoose", "Coverage: Compare runs…", "two coverage runs"),
+  look("diagram.add", "Diagram: Add Elements…"),
+  look("preview.window", "Live preview: Move to a New Window", "the Live preview"),
+  look("help.welcome", "Help: Welcome"),
+  look("help.whatsNew", "Help: What's New"),
+  look("help.tour", "Help: Tour of Pervidere"),
+  look("help.viewKeys", "Help: Keys for This View", "a view with keys of its own"),
+  look("settings", "Preferences: Open Settings"),
+  runs("tests.runAll", "Tests: Run all", TESTS),
+  runs("tests.runAllCoverage", "Tests: Run all with coverage", TESTS),
+  runs("tests.runFailed", "Tests: Run failed", "a failed test"),
+  runs("tests.runChanged", "Tests: Run tests for my changes", "changed files with tests"),
+  runs("tests.runFile", "Tests: Run tests for this file", "a file with tests open in Code"),
+  runs("tests.stop", "Tests: Stop", "a test run"),
+  runs("tests.refresh", "Tests: Refresh tests", TESTS),
+  runs("tests.toggleWatch", "Tests: Toggle watch", TESTS),
+  runs("tests.toggleWatchCoverage", "Tests: Toggle watch with coverage", TESTS),
+  runs("contracts.checkAll", "Contracts: Check all", "a project with contracts"),
+  runs("git.fetch", "Git: Fetch", "a repository with a remote"),
+  runs("file.save", "File: Save", "unsaved changes"),
+  runs("file.saveAll", "File: Save All", "unsaved changes"),
+  runs("code.format", "Code: Format Document", A_FILE),
+  runs("code.imports", "Code: Organize Imports", A_FILE),
+];
+/** Why a command is never a button, by what it does; a recipe that names one is refused in these words. */
+export const PANEL_COMMANDS_WHY = {
+  history: "it changes the repository's history or sends your work out: use the Changes panel or the Git menu",
+  closes: "it closes what you have open",
+  starts: "it starts a program of its own",
+  assistant: "it starts or changes an assistant",
+  reach: "it changes what the app may reach or install",
+  code: "it rewrites code",
+  setting: "it is a setting: a panel shows it as a switch",
+} as const;
+export const PANEL_COMMANDS_HELD: Readonly<Record<string, keyof typeof PANEL_COMMANDS_WHY>> = {
+  "git.commit": "history",
+  "git.commitPush": "history",
+  "git.pull": "history",
+  "git.switch": "history",
+  "git.newBranch": "history",
+  "git.init": "history",
+  "git.clone": "history",
+  "git.attachTicket": "history",
+  "project.close": "closes",
+  "tab.close": "closes",
+  "tab.closeAll": "closes",
+  "tab.closeOthers": "closes",
+  "tab.closeSaved": "closes",
+  "terminal.new": "starts",
+  "tests.debugFile": "starts",
+  "coverage.keep": "starts",
+  claude: "assistant",
+  "claude.thread": "assistant",
+  "claude.follow": "assistant",
+  "claude.lite": "assistant",
+  "contracts.write": "assistant",
+  "project.connect": "assistant",
+  "mcp.manage": "reach",
+  "plugins.manage": "reach",
+  "project.trust": "reach",
+  "project.backends": "reach",
+  "app.checkUpdates": "reach",
+  "code.rename": "code",
+  "code.replace": "code",
+  "code.wrap": "setting",
+};
+export const panelCommand = (id: string): PanelCommand | undefined => PANEL_COMMANDS.find((c) => c.id === id);
+/** Why `id` can't be a button, or nothing when it can. Scripts, plugins' commands and anything unknown: never. */
+export function panelCommandRefusal(id: string): string | undefined {
+  if (panelCommand(id)) return undefined;
+  const held = Object.hasOwn(PANEL_COMMANDS_HELD, id) ? PANEL_COMMANDS_HELD[id] : undefined;
+  if (held) return `"${id}" is never a button because ${PANEL_COMMANDS_WHY[held]}`;
+  if (/^script\./.test(id)) return `"${id.slice(0, 40)}" is never a button because it runs a script: use the Scripts panel`;
+  return `"${id.slice(0, 40)}" isn't a command a button can run`;
+}
+
 export const panelSwitch = (id: string): PanelSwitch | undefined => PANEL_SWITCHES.find((s) => s.id === id);
 /** The icons a panel can have in the side bar: the plugins' set. */
 export const PANEL_ICONS: readonly PluginIcon[] = PLUGIN_ICONS;
@@ -280,7 +439,15 @@ export interface Panel {
 }
 
 /** A saved panel as the servers list it (GET /api/panels): the recipe, or why its file can't be used. */
-export type PanelEntry = { name: string; scope: "project" | "user" } & ({ panel: Panel } | { invalid: string });
+export type PanelEntry = {
+  name: string;
+  scope: "project" | "user";
+  /** A short mark of the file's text: another one means the file changed (a pull, a teammate, your own change). */
+  digest?: string;
+  /** A project's panel in a Git repository: who committed its file last, and when (ISO). Not there while it is uncommitted. */
+  by?: string;
+  when?: string;
+} & ({ panel: Panel } | { invalid: string });
 export interface PanelFiles {
   panels: PanelEntry[];
   truncated?: true;
@@ -396,6 +563,21 @@ export function parsePanel(v: unknown, sources: readonly PanelSource[] = PANEL_S
           items.push(it);
         });
         blocks.push({ type: "switches", ...(heading ? { title: heading } : {}), items });
+      } else if (b.type === "buttons") {
+        keys(b, ["type", "title", "items"], where);
+        const heading = line(b, "title", PANEL_LIMITS.blockTitle, `${where}'s`);
+        if (!Array.isArray(b.items) || !b.items.length || b.items.length > PANEL_LIMITS.buttons) return bad(`${where}'s "items"`, `a list of 1 to ${PANEL_LIMITS.buttons} of the app's commands, by name`);
+        const items: string[] = [];
+        b.items.forEach((it, k) => {
+          const w = `${where}, button ${k + 1}`;
+          // the recipe names a command and nothing else: no label, no arguments, no chain
+          if (typeof it !== "string") return bad(w, "the name of one of the app's commands, as text");
+          const refused = panelCommandRefusal(it);
+          if (refused) return void problems.push(`${w}: ${refused}`);
+          if (items.includes(it)) return void problems.push(`${w} is "${it}" again: a command is one button in a block`);
+          items.push(it);
+        });
+        blocks.push({ type: "buttons", ...(heading ? { title: heading } : {}), items });
       } else {
         keys(b, ["type", "items"], where);
         if (!Array.isArray(b.items) || !b.items.length || b.items.length > PANEL_LIMITS.counts) return bad(`${where}'s "items"`, `a list of 1 to ${PANEL_LIMITS.counts} counts`);
@@ -542,7 +724,7 @@ export function panelGroups(rows: readonly PanelRow[], group: string | undefined
 }
 
 /** The sources a panel reads, each once. */
-export const panelSourcesOf = (p: Panel): string[] => [...new Set(p.blocks.flatMap((b) => (b.type === "heading" || b.type === "switches" ? [] : b.type === "count" ? b.items.map((i) => i.source) : [b.source])))];
+export const panelSourcesOf = (p: Panel): string[] => [...new Set(p.blocks.flatMap((b) => (b.type === "heading" || b.type === "switches" || b.type === "buttons" ? [] : b.type === "count" ? b.items.map((i) => i.source) : [b.source])))];
 
 // ── what an assistant is told ──────────────────────────────────────────────────────────────────
 
@@ -590,6 +772,7 @@ export const panelFormat = (sources: readonly PanelSource[] = PANEL_SOURCES, hin
   `- {"type": "table", "source": "…", "columns": ["<field>", …], "title": "…", "where": {…}, "sort": {…}, "limit": 20, "empty": "…"}: the same rows in 1 to ${PANEL_LIMITS.columns} columns.`,
   `- {"type": "count", "items": [{"label": "…", "source": "…", "where": {…}}]}: 1 to ${PANEL_LIMITS.counts} numbers side by side, each how many rows of a source pass its "where".`,
   `- {"type": "switches", "title": "…", "items": ["<switch>", …]}: 1 to ${PANEL_LIMITS.switches} of the app's own settings as switches, by name only; the app shows each under its own name and you can't set one, add one or name it.`,
+  `- {"type": "buttons", "title": "…", "items": ["<command>", …]}: 1 to ${PANEL_LIMITS.buttons} buttons, each one of the app's own commands by name; the app shows its own name for it and you can't name it, give it arguments or chain commands.`,
   `"where" keeps the rows whose fields pass: {"<field>": value} (text ignores capitals), {"<field>": [any of these]}, {"<field>": {"not": value}}, text also {"contains": "…"}, a number also {"over": n} or {"under": n}, a time only {"newer": "7d"} or {"older": "2w"} (a number, then h, d or w). Every field named must pass.`,
   `"limit": at most ${PANEL_LIMITS.rows} rows (${PANEL_LIMITS.rowsDefault} when left out). "empty": what the block says with no rows.`,
   "There is nothing else: no code, no HTML, no addresses, no other keys. Links come from the rows themselves. What the user asks for that these can't show, leave out, and say so in \"description\".",
@@ -597,5 +780,105 @@ export const panelFormat = (sources: readonly PanelSource[] = PANEL_SOURCES, hin
   ...sources.map((s) => `- ${s.id}: ${s.says}. Fields: ${s.fields.map((f) => fieldLine(f, hints[s.id]?.[f.id])).join(", ")}.`),
   "The switches (no other setting can be in a panel):",
   ...PANEL_SWITCHES.map((x) => `- ${x.id}: "${x.label}" in Settings › ${x.section}; ${x.says}.`),
+  "The commands a button can run (no other command, no script; those marked (runs) work only in a project the user trusts):",
+  ...PANEL_COMMANDS.map((c) => `- ${c.id}: "${c.label}"${c.group === "run" ? " (runs)" : ""}`),
 ].join("\n");
 export const PANEL_FORMAT = panelFormat();
+
+// ── ready-made panels ────────────────────────────────────────────────────────
+
+/**
+ * The panels that come with the app (Bart, 2026-12-30, the canvas's board 4): New panel offers them, and
+ * one click adds one as an ordinary panel of yours, with no assistant. Each is written in the panel format
+ * and goes through `parsePanel` like an assistant's answer; a test reads every one.
+ */
+export interface ReadyPanel {
+  id: string;
+  title: string;
+  icon: PluginIcon;
+  /** On its card: what it shows. */
+  says: string;
+  /** It lists tickets: it needs a plugin with a ticket source turned on (Jira, Linear). */
+  tickets?: true;
+  /** Its blocks, as a recipe has them (checked when the panel is made); `tickets` are the ticket sources that are on. */
+  blocks: (tickets: readonly PanelSource[]) => unknown[];
+}
+export const READY_PANELS: readonly ReadyPanel[] = [
+  {
+    id: "my-day",
+    title: "My day",
+    icon: "list",
+    says: "My merge requests, what waits for my review, changed files, failing tests",
+    blocks: () => [
+      { type: "count", items: [{ label: "Changed files", source: "git.changes" }, { label: "Failing tests", source: "tests.results", where: { status: "failed" } }] },
+      { type: "list", source: "git.requests", title: "My merge requests", where: { mine: true }, empty: "None of yours are open" },
+      { type: "list", source: "git.requests", title: "Waiting for my review", where: { review: true }, empty: "Nothing waits for you" },
+      { type: "table", source: "git.changes", title: "What I changed", columns: ["path", "status", "additions"], sort: { by: "additions", desc: true }, limit: 20, empty: "No changed files" },
+    ],
+  },
+  {
+    id: "review-queue",
+    title: "Review queue",
+    icon: "list",
+    says: "Requests waiting for me, newest first, with their branches",
+    blocks: () => [
+      { type: "count", items: [{ label: "Waiting for me", source: "git.requests", where: { review: true } }, { label: "With failed CI", source: "git.requests", where: { review: true, ci: "failed" } }] },
+      { type: "table", source: "git.requests", title: "Waiting for my review", columns: ["number", "title", "author", "branch", "updated"], where: { review: true }, sort: { by: "updated", desc: true }, empty: "Nothing waits for you" },
+    ],
+  },
+  {
+    id: "before-i-push",
+    title: "Before I push",
+    icon: "list",
+    says: "Changed files, failing tests, and buttons to run the tests and the contracts",
+    blocks: () => [
+      { type: "count", items: [{ label: "Changed files", source: "git.changes" }, { label: "Failing tests", source: "tests.results", where: { status: "failed" } }] },
+      { type: "buttons", title: "Check", items: ["tests.runChanged", "tests.runFailed", "contracts.checkAll", "git.allChanges"] },
+      { type: "list", source: "tests.results", title: "Failing tests", where: { status: "failed" }, empty: "No test fails" },
+      { type: "table", source: "git.changes", title: "Changed files", columns: ["path", "status", "additions", "deletions"], empty: "No changed files" },
+    ],
+  },
+  {
+    id: "my-tickets",
+    title: "My tickets",
+    icon: "ticket",
+    says: "Mine and open, grouped by status",
+    tickets: true,
+    blocks: (tickets) =>
+      tickets
+        .filter((s) => ["mine", "open", "status"].every((f) => s.fields.some((x) => x.id === f)))
+        .slice(0, 4)
+        .map((s) => ({ type: "list", source: s.id, title: s.plugin ? `${s.plugin.name}: mine, open` : s.title, where: { mine: true, open: true }, group: "status", empty: "No open ticket is yours" })),
+  },
+  {
+    id: "branches-to-tidy",
+    title: "Branches to tidy",
+    icon: "list",
+    says: "My local branches with no commit for two weeks, and those whose upstream is gone",
+    blocks: () => [
+      { type: "table", source: "git.branches", title: "Mine, quiet for two weeks", columns: ["name", "date", "ahead", "behind"], where: { mine: true, remote: false, current: false, date: { older: "2w" } }, sort: { by: "date" }, empty: "None" },
+      { type: "list", source: "git.branches", title: "Upstream gone", where: { gone: true }, empty: "None" },
+    ],
+  },
+  {
+    id: "quick-switches",
+    title: "Quick switches",
+    icon: "list",
+    says: "Wrap long lines, sticky scroll, follow the open file, animate relations",
+    blocks: () => [
+      { type: "switches", title: "Editor", items: ["code-wrap", "code-sticky", "follow-file", "preview-tabs"] },
+      { type: "switches", title: "Diagram", items: ["animate", "assets"] },
+    ],
+  },
+];
+/**
+ * A ready-made panel as a recipe named `name`, checked like any other; or what is wrong (one that lists
+ * tickets while no ticket source is on). `sources` is the catalogue: the app's and the plugins' that are on.
+ */
+export function readyPanel(id: string, name: string, sources: readonly PanelSource[] = PANEL_SOURCES): Panel | string[] {
+  const ready = READY_PANELS.find((r) => r.id === id);
+  if (!ready) return [`The app has no ready-made panel "${id.slice(0, 40)}"`];
+  const blocks = ready.blocks(sources.filter((s) => s.plugin));
+  if (!blocks.length) return [`${ready.title} lists tickets: turn on Jira or Linear in Settings › Plugins first`];
+  return parsePanel({ name, title: ready.title, icon: ready.icon, description: ready.says, blocks }, sources);
+}

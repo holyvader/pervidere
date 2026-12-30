@@ -247,3 +247,15 @@ IDE-190 a panel can hold switches of the app's own settings: each is the setting
   tags: panels, settings
 IDE-191 only settings that change how the app looks or what it tells you can be a switch in a panel; one that lets an assistant or the project do more by itself, as Bypass or tests without asking, stays in Settings, and a panel that names it is listed with why and never drawn
   tags: panels, settings, security
+IDE-192 a panel can hold buttons for the app's own commands: each is a command of the command palette, under the name and with the key it has there, and runs only when you click it; the panel's file names which, never what one is called, what it is given or what follows it
+  tags: panels, commands
+IDE-193 only commands that look, move or check can be a button in a panel; one that commits, pushes, pulls, switches branch, deletes, closes, runs a script, or starts a terminal, a flow or an assistant stays where it is, and a panel that names it is listed with why and never drawn
+  tags: panels, commands, security
+IDE-194 a button that runs something in your project, as the tests, the contracts or a fetch, works only in a project you trust; in Restricted mode it is dimmed, says so and does nothing
+  tags: panels, commands, security
+IDE-195 a panel that came with the project is listed under From this project, with who changed it last and whether it is new or changed since you looked, and gets its place in the side bar only when you show it; the app tells of a project's panels once; a panel you made, shared or pasted here is shown at once
+  tags: panels, sharing
+IDE-196 New panel offers the app's ready-made panels: one is added as it is, with no assistant, as an ordinary panel you can change; each passes the check an assistant's answer passes, and the one that lists tickets needs Jira or Linear turned on
+  tags: panels
+IDE-197 a panel can be copied as text and pasted in another project: what is pasted is checked as strictly as an assistant's answer and saved for you only, under a name that is free
+  tags: panels, sharing, security

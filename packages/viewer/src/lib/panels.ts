@@ -1,10 +1,11 @@
 import type { AgentEngine, LibraryScope } from "@pervidere/schema";
-import { type Panel, type PanelEntry, type PanelFiles, PANEL_LIMITS, panelNameOf } from "@pervidere/schema/panels";
+import { type Panel, type PanelEntry, type PanelFiles, PANEL_LIMITS, panelAnswer, panelNameOf, panelText, READY_PANELS, type ReadyPanel, readyPanel } from "@pervidere/schema/panels";
 import { create } from "zustand";
 import { useExplorer, type TreeView } from "../store.ts";
 import { threadHooks } from "./agent.ts";
 import { nameOf, useAssistants } from "./assistants.ts";
-import { sourcesOn } from "./panelCatalogue.ts";
+import { catalogue, sourcesOn } from "./panelCatalogue.ts";
+import { forgetPanel, isShown, markSeen, setShown, toTell } from "./panelPlaces.ts";
 import { askSource } from "./pluginSources.ts";
 import { revealView, touchViews } from "./viewContainers.ts";
 import { viewSources } from "./viewLayout.ts";
@@ -50,8 +51,10 @@ export const panelOf = (key: PanelKey | undefined): Panel | undefined => {
 export const usablePanels = (list: readonly PanelEntry[] | undefined) => (list ?? []).flatMap((e) => ("panel" in e ? [{ key: panelKey(e), scope: e.scope, panel: e.panel }] : []));
 
 // the view containers learn the panels from here (no import of this file there)
+/** The panels with a place in the side bar: yours, and the project's you chose to show (IDE-195). */
+export const shownPanels = (list: readonly PanelEntry[] | undefined, root: string | undefined) => usablePanels((list ?? []).filter((e) => isShown(root, e)));
 viewSources.panels = () =>
-  usablePanels(get().list)
+  shownPanels(get().list, get().root)
     .slice(0, BAR_PANELS)
     .map((p) => ({ id: panelViewId(p.key), title: p.panel.title, home: "left" as const, movable: true }));
 
@@ -90,6 +93,46 @@ export async function loadPanels(root: string | undefined): Promise<void> {
   }
   if (mine !== seq) return;
   set({ ...(list ? { list } : {}), error, loading: false });
+  touchViews();
+  if (list) tellOnce(root, list);
+}
+
+const titles = (es: readonly PanelEntry[]) => es.map((e) => ("panel" in e ? e.panel.title : e.name));
+/** Once per project: its panels wait in Agents & flows until you show them. */
+function tellOnce(root: string, list: readonly PanelEntry[]) {
+  const waiting = toTell(root, list);
+  if (!waiting.length) return;
+  const names = titles(waiting);
+  const words = waiting.length === 1 ? `This project has a panel: ${names[0]}.` : `This project has ${waiting.length} panels: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}.`;
+  useExplorer.getState().notify(`${words} They are listed in Agents & flows.`, { label: waiting.length === 1 ? "Show it" : "Show them", run: () => showProjectPanels(waiting.map(panelKey)) });
+}
+
+/** Gives the project's panels their place in the side bar and brings the first on screen. */
+export function showProjectPanels(keys: readonly PanelKey[]) {
+  const root = get().root;
+  const es = keys.map(entryOf).filter((e): e is PanelEntry => !!e && e.scope === "project" && "panel" in e);
+  if (!root || !es.length) return;
+  setShown(root, es.map((e) => e.name), true);
+  markSeen(root, es);
+  touchViews();
+  showPanelView(panelKey(es[0]!));
+}
+/** Takes a project's panel off the side bar; it stays listed. */
+export function hidePanel(key: PanelKey) {
+  const root = get().root;
+  const e = entryOf(key);
+  if (!root || !e || e.scope !== "project") return;
+  setShown(root, [e.name], false);
+  touchViews();
+}
+
+/** After this computer made or changed a panel: a project's one is shown, and counts as seen. */
+function mine(root: string, scope: LibraryScope, name: string, show = true) {
+  if (scope !== "project") return;
+  const e = entryOf(panelKey({ scope, name }));
+  if (!e) return;
+  if (show) setShown(root, [name], true);
+  markSeen(root, [e]);
   touchViews();
 }
 
@@ -133,16 +176,23 @@ async function draft(root: string, ask: string, engine: AgentEngine, panel?: Pan
 }
 
 /** A new panel as asked, saved and shown. True when it's there. */
-export async function makePanel(ask: string, scope: LibraryScope, engine: AgentEngine): Promise<boolean> {
+export async function makePanel(ask: string, scope: LibraryScope, engine: AgentEngine, ready?: string): Promise<boolean> {
   const root = get().root;
   const words = ask.trim().slice(0, PANEL_LIMITS.ask);
   if (!root || !words || get().making) return false;
+  // a ready-made panel was picked too: the assistant starts from it
+  const from = ready ? readyPanel(ready, "panel", readySources()) : undefined;
+  if (Array.isArray(from)) {
+    set({ failed: `${from[0]}.` });
+    return false;
+  }
   set({ making: { ask: words, by: nameOf(engine) }, failed: undefined });
   try {
-    const got = await draft(root, words, engine);
+    const got = await draft(root, words, engine, from);
     const panel: Panel = { ...got, name: freeName(got.title, takenIn(scope)) };
     await post("save", { path: root, scope, create: true, panel });
     await loadPanels(root);
+    mine(root, scope, panel.name);
     set({ dialog: undefined });
     showPanelView(panelKey({ scope, name: panel.name }));
     return true;
@@ -151,6 +201,30 @@ export async function makePanel(ask: string, scope: LibraryScope, engine: AgentE
     return false;
   } finally {
     set({ making: undefined });
+  }
+}
+
+/** What a ready-made panel is made from: the app's sources and the trackers that are on (one that is off lists nothing). */
+const readySources = () => [...catalogue().filter((x) => !x.plugin), ...sourcesOn()];
+/** Whether a ready-made panel can be added now: one that lists tickets needs a ticket source that is on. */
+export const readyUsable = (r: ReadyPanel): boolean => !r.tickets || !Array.isArray(readyPanel(r.id, "panel", readySources()));
+export const readyPanels = (): readonly ReadyPanel[] => READY_PANELS;
+/** Adds a ready-made panel as an ordinary panel, with no assistant; it is shown at once. Says what is wrong when it can't. */
+export async function addReady(id: string, scope: LibraryScope): Promise<string | undefined> {
+  const root = get().root;
+  const ready = READY_PANELS.find((r) => r.id === id);
+  if (!root || !ready) return "Open a project first.";
+  const panel = readyPanel(id, freeName(ready.title, takenIn(scope)), readySources());
+  if (Array.isArray(panel)) return `${panel[0]}.`;
+  try {
+    await post("save", { path: root, scope, create: true, panel });
+    await loadPanels(root);
+    mine(root, scope, panel.name);
+    set({ dialog: undefined });
+    showPanelView(panelKey({ scope, name: panel.name }));
+    return undefined;
+  } catch (e) {
+    return (e as Error).message;
   }
 }
 
@@ -165,6 +239,7 @@ export async function changePanel(key: PanelKey, ask: string, engine: AgentEngin
     const got = await draft(root, words, engine, e.panel);
     await post("save", { path: root, scope: e.scope, create: false, panel: { ...got, name: e.name } });
     await loadPanels(root);
+    mine(root, e.scope, e.name, false);
     set({ dialog: undefined });
     return true;
   } catch (err) {
@@ -185,6 +260,7 @@ export async function renamePanel(key: PanelKey, title: string): Promise<string 
   try {
     await post("save", { path: root, scope: e.scope, create: false, panel: { ...e.panel, title: title.trim() } });
     await loadPanels(root);
+    mine(root, e.scope, e.name, false);
     set({ dialog: undefined });
     return undefined;
   } catch (err) {
@@ -201,6 +277,7 @@ export async function duplicatePanel(key: PanelKey): Promise<void> {
   try {
     await post("save", { path: root, scope: e.scope, create: true, panel: { ...e.panel, name, title } });
     await loadPanels(root);
+    mine(root, e.scope, name);
     showPanelView(panelKey({ scope: e.scope, name }));
   } catch (err) {
     notify((err as Error).message);
@@ -213,6 +290,7 @@ export async function deletePanel(key: PanelKey): Promise<string | undefined> {
   if (!root || !e) return undefined;
   try {
     await post("delete", { path: root, scope: e.scope, name: e.name });
+    if (e.scope === "project") forgetPanel(root, e.name);
     await loadPanels(root);
     set({ dialog: undefined });
     return undefined;
@@ -224,8 +302,68 @@ export async function deletePanel(key: PanelKey): Promise<string | undefined> {
 /** Brings a panel on screen, wherever it lives. One past the side bar's room has no view: its place in Agents & flows says so. */
 export function showPanelView(key: PanelKey) {
   const id = panelViewId(key);
+  const root = get().root;
+  const e = entryOf(key);
+  // a project's panel takes its place in the side bar the first time you show it
+  if (root && e?.scope === "project" && "panel" in e) {
+    if (!isShown(root, e)) setShown(root, [e.name], true);
+    markSeen(root, [e]);
+    touchViews();
+  }
   if (viewSources.panels().some((v) => v.id === id)) revealView(id);
   else notify(`Only the first ${BAR_PANELS} panels have a place in the side bar. Delete one you don't use to show this one.`);
+}
+
+/**
+ * Puts a copy of a panel in the other place: the project's (`.claude/panels`, shared with the repository)
+ * or yours. `move` takes the original away after the copy is saved, so nothing is lost if saving fails.
+ */
+async function copyTo(key: PanelKey, scope: LibraryScope, move: boolean): Promise<void> {
+  const root = get().root;
+  const e = entryOf(key);
+  if (!root || !e || !("panel" in e) || e.scope === scope) return;
+  const name = freeName(e.panel.title, takenIn(scope));
+  try {
+    await post("save", { path: root, scope, create: true, panel: { ...e.panel, name } });
+    if (move) {
+      await post("delete", { path: root, scope: e.scope, name: e.name });
+      if (e.scope === "project") forgetPanel(root, e.name);
+    }
+    await loadPanels(root);
+    mine(root, scope, name);
+    showPanelView(panelKey({ scope, name }));
+    notify(scope === "project" ? `${e.panel.title} is now in the project, in .claude/panels/${name}.json. Commit that file to share it.` : move ? `${e.panel.title} is now yours only. Commit the removed file to stop sharing it.` : `You have your own copy of ${e.panel.title}.`);
+  } catch (err) {
+    notify((err as Error).message);
+  }
+}
+export const sharePanel = (key: PanelKey) => copyTo(key, "project", true);
+export const keepCopy = (key: PanelKey) => copyTo(key, "user", false);
+export const stopSharing = (key: PanelKey) => copyTo(key, "user", true);
+
+/** A panel as text, to paste into another project or a chat. */
+export const panelClip = (key: PanelKey): string | undefined => {
+  const p = panelOf(key);
+  return p ? panelText(p) : undefined;
+};
+/** A pasted panel, saved for you after the server checked it as strictly as an assistant's answer. Says what is wrong when it can't. */
+export async function pastePanel(text: string, scope: LibraryScope = "user"): Promise<string | undefined> {
+  const root = get().root;
+  if (!root) return "Open a project first.";
+  const v = panelAnswer(text.slice(0, PANEL_LIMITS.file));
+  if (!v || typeof v !== "object" || Array.isArray(v)) return "What you copied isn't a panel. Copy one with Copy ▸ Panel, then paste again.";
+  const o = v as Record<string, unknown>;
+  const title = typeof o.title === "string" ? o.title : "Panel";
+  const name = freeName(title, takenIn(scope));
+  try {
+    await post("save", { path: root, scope, create: true, panel: { ...o, name } });
+    await loadPanels(root);
+    mine(root, scope, name);
+    showPanelView(panelKey({ scope, name }));
+    return undefined;
+  } catch (err) {
+    return (err as Error).message;
+  }
 }
 
 export const openPanelDialog = (dialog: PanelDialog | undefined) => set({ dialog, failed: undefined });

@@ -5,7 +5,7 @@
  *
  * Three containers: the left sidebar (the activity bar's side views), the right sidebar (Details,
  * Claude) and the bottom panel. A view's id is the side view's own (`project`, `search`, `diff`,
- * `plugin:<plugin>/<view>`) or `details` / `claude`, so the left sidebar keeps `treeView` as its
+ * `plugin:<plugin>/<view>`, a custom panel's `panel:<scope>/<name>`) or `details` / `claude`, so the left sidebar keeps `treeView` as its
  * active view. Each view has a home container; the user's moves are kept as exceptions to it.
  */
 
@@ -35,10 +35,10 @@ export const BUILTIN_VIEWS: readonly ViewInfo[] = [
 ];
 
 /**
- * Where the plugins' views come from (lib/pluginBridge.ts fills it once loaded): a hook rather than an
+ * Where the plugins' views and the custom panels come from (lib/pluginBridge.ts and lib/panels.ts fill it): a hook rather than an
  * import, so the low-level modules that ask where a view is never pull the plugin runtime in.
  */
-export const viewSources: { plugins: () => ViewInfo[] } = { plugins: () => [] };
+export const viewSources: { plugins: () => ViewInfo[]; panels: () => ViewInfo[] } = { plugins: () => [], panels: () => [] };
 
 /** Views that stay where they are (shown in menus with the reason). */
 export const FIXED_NOTE: Record<string, string> = {

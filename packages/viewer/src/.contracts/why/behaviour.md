@@ -148,3 +148,20 @@ tickets: #260
 
 ## IDE-89 a chat closes from its tab: the tab goes and its conversations are in Main's History; it is asked first only when it still works, has messages waiting or has its own copy of the project; Main stays
 Bart (2026-12-30): there was no way to close a chat; once dismissed it should disappear and only be available in the main history. Its conversations move there instead of staying in a history of its own, which nothing opens once its tab is gone; the same goes for a thread whose copy is applied, kept or discarded. A flow's run keeps its place in the Flows view, so closing its tab only puts it back there. Main has no close: New conversation does that
+
+## IDE-90 a panel you ask an assistant for is a side view like the app's own: it moves left, right and below, and is kept in the project or for you
+Bart (2026-12-30) asked for panels a user builds by asking an assistant ("list my open MRs with links") and wanted to know what can be given without giving up security. Of three ways (a recipe the app draws, code in the plugin sandbox, free HTML) he chose the first alone. A panel sits with agents and flows (`.claude/panels`, the project's or the user's) and is a view like any other, so nothing new has to be learned to place it.
+tickets: #267
+
+## IDE-91 a panel holds no code, no HTML and no address, only which of the app's data to show and how; one that has anything else is listed with what is wrong and never drawn
+An assistant's answer, and a panel file that came with a cloned repository, are text nobody checked. If a panel could hold code, HTML or an address, opening a project could run something or send what the panel shows somewhere. So the recipe is read strictly (an unknown key refuses the whole file rather than being skipped), a row's link is only the one its source gave, and a panel from a cloned project can open at once because there is nothing in it to run.
+tickets: #267
+
+## IDE-92 a panel shows only data the app reads itself; the assistant that writes it is given the list of what there is and what you asked, never the data
+The assistant only has to know which sources and fields exist to write a recipe. Not sending rows keeps titles, branch names and test names out of a request made for a panel, and a panel keeps working with every assistant off. The sources follow what the app may do anyway: in Restricted mode a panel can be shown, and asking for a new one waits for trust like every other ask.
+tickets: #267
+
+## IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test or a script
+A recipe can't say what a click does, so it can't be made to do something else: the app opens a row by its kind, with the same menu that kind has in its own view (IDE-2, IDE-3).
+tickets: #267
+

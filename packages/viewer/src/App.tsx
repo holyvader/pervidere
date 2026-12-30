@@ -46,6 +46,7 @@ import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startPackages } from "./lib/packages.ts";
 import { startGitStatus } from "./lib/gitStatus.ts";
+import { startPanels } from "./lib/panels.ts";
 import { startFlowSignals } from "./lib/flowSignals.ts";
 import { startFlowTriggers } from "./lib/flowTriggers.ts";
 import { startSyncNews } from "./lib/syncNews.ts";
@@ -83,6 +84,7 @@ import { PluginDialogs } from "./components/plugins/PluginDialogs.tsx";
 import { LibrariesModal } from "./components/LibrariesModal.tsx";
 import { ScanModal } from "./components/ScanModal.tsx";
 import { CloneDialog } from "./components/clone/CloneDialog.tsx";
+import { PanelDialogs } from "./components/panels/PanelDialogs.tsx";
 import { BackendsHost } from "./components/backends/BackendsDialog.tsx";
 import { ConnectorHost } from "./components/backends/ConnectorDialog.tsx";
 import { ConnectHost } from "./components/backends/ConnectDialog.tsx";
@@ -302,6 +304,7 @@ export function App() {
   useEffect(() => startPackages(), []);
   // the Changes view's list (and the editor's gutter marks against HEAD) kept up to date
   useEffect(() => startGitStatus(), []);
+  useEffect(() => startPanels(), []);
   useEffect(() => startSyncNews(), []);
   // flows you turned on run by themselves
   useEffect(() => {
@@ -661,6 +664,7 @@ export function App() {
       <ConnectorHost />
       <ConnectHost />
       <CloneDialog />
+      <PanelDialogs />
       <ProjectDialogs />
       <TicketPicker />
       <ScanModal open={scanOpen} onOpenChange={setScanOpen} onScanned={(file) => void refreshList(file)} />

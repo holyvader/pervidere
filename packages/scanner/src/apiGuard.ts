@@ -10,6 +10,7 @@ import { CLONE_BODY_MAX } from "./clone.ts";
 import { LOOPS_BODY_MAX } from "./agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX } from "./flowDraft.ts";
 import { FLOW_FILES_BODY_MAX } from "./flowFiles.ts";
+import { PANELS_BODY_MAX } from "./panels.ts";
 
 /** Check protocol errors before reading. Apply each route's smaller budget before decoding JSON. */
 export function requestBudget(path: string, method: string | undefined, type: string) {
@@ -22,6 +23,7 @@ export function requestBudget(path: string, method: string | undefined, type: st
   if (area === "mcp") return MCP_BODY_MAX;
   if (area === "threads") return THREADS_BODY_MAX;
   if (area === "clone") return CLONE_BODY_MAX;
+  if (area === "panels") return PANELS_BODY_MAX;
   if (area === "git" && method === "POST") {
     if (!type.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
     if (GIT_BRANCH_ROUTES.has(sub)) return gitBranchBodyMax(sub);

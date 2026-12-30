@@ -79,7 +79,7 @@ await addFromTree("HomePage", "app/page.tsx#HomePage");
 // One element dropped is selected: the details panel opens.
 await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();
 // (its Render tree section, not the editor's view of that name)
-const detailsSection = page.locator(':text-is("Render tree"):not([role=radio] *)');
+const detailsSection = page.locator(':text-is("Render tree"):not([role=radio] *, [role=tab] *)');
 await detailsSection.first().waitFor({ timeout: 5000 }).catch(() => {});
 if ((await detailsSection.count()) === 0) fail("details panel did not open");
 // A declaration comes with its file (Settings → "Add with their file"): drawn as the file's row.

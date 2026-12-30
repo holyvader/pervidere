@@ -37,6 +37,8 @@ src/tokens.ts         tokenVar(token) → CSS variable of any colour token
 - The shell is docked and flush: a 44px toolbar (`panel.bg`, bottom border), then file tree | canvas | details with hairlines between, no gaps, radii or shadows. `Panel` draws a side panel that way (its resize handle sits on the hairline, highlighted in `selection.solid`). `PanelBar` is a panel's top bar (`--pv-bar-h`; uppercase label + icon actions; `tabs`: a flat switch between the panel's lists in place of the label), `PanelHeader` the title block, `PanelSection` a collapsible row (32px at 1× text; height, chevron, `sectionLabel` 12.5 and the mono count on the right all follow the text size). `collapse={{ collapsed, strip }}` folds a panel to a `PANEL_STRIP` (40px) strip: the width animates (200ms, `cubic-bezier(0.22, 1, 0.36, 1)`; never while dragging), the content keeps its full width and fades out, the strip fades in; the hidden side is `inert`.
 - Motion: nodes instant, re-layout glide 320ms (JS, canvas/useGlide.ts), panels 200ms, popovers/menus/tooltips 140ms (tooltip delay 600ms), dialogs 180ms.
 
+- `button.pv-cut` keeps the cut corners over a class with `all: unset` (LOOK-R19): put `pv-cut pv-cut--sm` on every named button.
+- `PanelSection` `summary`: one line of what is inside, shown while it's closed.
 - `PanelSection` `storageKey`: remembers open / closed in localStorage (`defaultOpen` until the user chooses);
   the viewer's `Section` (components/Section.tsx) keys it by title (`pervidere.section:<title>` or `id`), so a
   section collapsed for one element is collapsed for all.

@@ -51,6 +51,9 @@ await page.waitForTimeout(1500);
 
 const menu = page.locator("[role=menu]").last();
 /** Right-clicks `target` and checks the menu that opens holds `items` (by their text). */
+/** After a start the code editor takes the focus once it has loaded, which closes a menu that is already open. */
+const editorReady = () => page.waitForFunction(() => document.activeElement?.matches(".cm-content"), null, { timeout: 4000 }).catch(() => {});
+
 async function expectMenu(what: string, target: Locator, items: (string | RegExp)[], opts: { inDialog?: boolean; position?: { x: number; y: number } } = {}) {
   if (await menu.isVisible()) await page.keyboard.press("Escape");
   try {
@@ -86,10 +89,13 @@ await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor
 await page.locator('input[aria-label="Filter files"]').fill("");
 
 // details panel: anywhere in it is the element's menu
-await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
+await expectMenu("details panel (a section)", page.locator(':text-is("Render tree"):not([role=radio] *, [role=tab] *)').first(), ["Show code", "Copy", "Ask Claude about this"]);
 // the diagram's breadcrumb
 await expectMenu("diagram breadcrumb element", page.locator(`nav[aria-label="Where the element shown is"] button.pv-crumbs__seg`), ["Show details", "Copy"]);
-await expectMenu("diagram breadcrumb folder", page.locator(".pv-crumbs span.pv-crumbs__seg").nth(1), ["Copy"]);
+// (its folders show while there is room: over the whole editor)
+await page.evaluate(() => (window as any).__pv.getState().setDockMax(true));
+await expectMenu("diagram breadcrumb folder", page.locator('nav[aria-label="Where the element shown is"] span.pv-crumbs__seg').nth(1), ["Copy"]);
+await page.evaluate(() => (window as any).__pv.getState().setDockMax(false));
 // the Projects panel (activity bar: Projects): a row, a repository's header, the empty area; then back to the files
 await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
 await page.locator('[data-projects-panel] [data-proj-item][data-state="screen"]').waitFor({ timeout: 15000 }).catch(() => {});
@@ -222,11 +228,14 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+await editorReady();
 await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
 await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
 await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Logins", "Copy", "Clear cookies and storage"]);
 await expectMenu("live preview: saved logins key", page.getByRole("button", { name: "Save a login for this address" }), ["Save a login…"]);
 await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
+await expectMenu("live preview: tools row", page.locator(".pv-preview__toolrow"), ["Reload"], { position: { x: 200, y: 3 } });
+await expectMenu("live preview: Outline", page.getByRole("toolbar", { name: "Live preview tools" }).getByRole("button", { name: /^Outline/ }), [/Changed components/, "All components", "None"]);
 await expectMenu("live preview: frame size", page.locator('[aria-label="Frame size"] [role=radio]').nth(1), ["Fit the pane", "Phone", /Responsive \(\d+ × \d+\)/, "Turn to landscape"]);
 // phone: the picker (popular phones by brand) · turn · copy the size; responsive: widths · fill/swap · copy · fit
 await page.locator('[aria-label="Frame size"] [role=radio]').nth(1).click().catch(() => {});
@@ -350,6 +359,7 @@ await page.keyboard.press("Escape");
   await page.route(/\/api\/app-update/, (route) => route.fulfill({ json: { supported: true, phase: "available", version: "0.8.0", release, checkedAt: Date.now() } }));
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
   const chip = page.locator('[data-testid="update-chip"]');
   await chip.waitFor({ timeout: 10000 }).catch(() => fail("update: no status bar chip"));
   await expectMenu("status bar: update chip", chip, ["Show the update", "Check again", "Open release page", "Update settings…", "Skip this version"]);
@@ -365,6 +375,7 @@ await page.keyboard.press("Escape");
   await page.unroute(/\/api\/app-update/);
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
 }
 
 // Settings › Updates, the What changed chip and dialog
@@ -408,6 +419,7 @@ await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, 
   );
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
   const chip = page.locator('[data-testid="sync-chip"]');
   await chip.waitFor({ timeout: 15000 }).catch(() => fail("What changed: no status bar chip for the kept sync"));
   await expectMenu("status bar: What changed chip", chip, ["Show what changed", "Show all 2 on diagram", "Open in Git log", "Dismiss"]);

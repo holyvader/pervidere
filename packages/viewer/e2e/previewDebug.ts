@@ -250,6 +250,10 @@ if (await page.locator(".pv-live").count()) await fail("Live values still shown 
 step("Debug off");
 
 // L1: Debug off, Badge (still shown in the details) on the page: a row offers Debug, with its menu
+const offSection = page.getByRole("button", { name: /^Live values/ });
+await offSection.waitFor({ timeout: 5000 }).catch(() => fail("no Live values line in the details with Debug off"));
+if (!/Debug is off/.test(await offSection.innerText())) await fail("the closed Live values say that Debug is off");
+await offSection.click();
 const offRow = page.locator(".pv-live__off");
 await offRow.waitFor({ timeout: 5000 }).catch(() => fail("no 'Turn on Debug' row in the details with Debug off"));
 if (!/Turn on Debug in Live preview to see and edit live props/.test(await offRow.innerText())) await fail("the Debug-off row's text");

@@ -98,7 +98,29 @@ try {
   await page.evaluate(() => (window as any).__pv.getState().setTreeView("diff"));
   const commitBtn = page.locator('[data-action="scm-commit"]');
   await commitBtn.waitFor({ timeout: 15000 });
-  check((await page.locator('[data-action="scm-commit-push"]').count()) === 1, "the Changes panel has Commit and Commit and push");
+  const more = page.locator('[data-action="scm-commit-more"]');
+  /** Commit and push…, from the arrow beside Commit. */
+  const openWithPush = async () => {
+    await more.click();
+    await page.getByRole("menuitem", { name: /^Commit.* and push…/ }).click();
+  };
+  check((await more.count()) === 1 && (await page.locator(".pv-scm__showall").innerText()).trim() === "All changes", "LOOK-R20 one line of buttons: Commit with its arrow, All changes");
+  const order = await page.evaluate(() => [".pv-scm__against", ".pv-scm__acts-row", ".pv-scm__bar", ".pv-scm__group"].map((s) => document.querySelector(s)!.getBoundingClientRect().top));
+  check(order.every((y, i) => !i || y > order[i - 1]!), "LOOK-R20 the buttons are above the changed files");
+  check(await page.locator(".pv-scm__commit, .pv-scm__showall").evaluateAll((els) => els.every((e) => /bevel|superellipse\(0\)/.test(getComputedStyle(e).getPropertyValue("corner-shape")))), "the buttons have the app's cut corners");
+  check((await page.locator(".pv-scm__n").innerText()) === "3", "the count is beside the panel's title");
+  // one Revert, named after what it puts back
+  const revert = page.locator('[data-action="scm-revert"]');
+  check((await revert.innerText()).trim() === "Revert all", "with nothing ticked: Revert all");
+  await page.locator(".pv-scm__row-check").first().check();
+  check((await revert.innerText()).trim() === "Revert 1 file" && (await commitBtn.innerText()).trim() === "Commit 1 file", "ticked: Revert 1 file, Commit 1 file");
+  await revert.click();
+  check((await revert.innerText()).trim() === "Revert 1 file?", "Revert asks first");
+  await page.locator(".pv-scm__row-check").first().uncheck();
+  check((await revert.innerText()).trim() === "Revert all", "other files ticked: it no longer asks");
+  await page.locator(".pv-scm__against-label").click({ button: "right" });
+  const panel = await menuItems();
+  check(has(panel, /^Show all changes/) && has(panel, /^Commit and push…/) && has(panel, /^Run tests for my changes/) && has(panel, /^Refresh/), `the panel's own menu (${panel.join(" · ")})`);
   await shot("1-changes-panel");
 
   // right-click on the buttons' row
@@ -107,7 +129,7 @@ try {
   check(has(btnMenu, /^Commit…/) && has(btnMenu, /^Commit and push…/) && has(btnMenu, /^Show all changes/), `the buttons' row has a menu (${btnMenu.join(" · ")})`);
 
   // ── open from Commit and push: that button is the main one ──
-  await page.locator('[data-action="scm-commit-push"]').click();
+  await openWithPush();
   await dialog.waitFor({ timeout: 5000 });
   await page.locator("[data-commit-file]").first().waitFor({ timeout: 10000 });
   const rows = await page.locator("[data-commit-file]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.commitFile));

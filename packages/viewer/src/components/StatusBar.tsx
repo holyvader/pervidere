@@ -66,6 +66,19 @@ export function ToolIcon({ pressed, ...props }: { label: string; icon: ReactNode
   );
 }
 
+/** A tool with its name beside the icon (`pv-tool`); in a row too narrow for the names, the icon alone. */
+export function ToolButton({ label, name, icon, end, ...rest }: { /** What the tooltip and a screen reader say. */ label: string; name: string; icon?: ReactNode; /** After the name: a dropdown's arrow. */ end?: ReactNode } & Omit<React.ComponentProps<"button">, "name">) {
+  return (
+    <button type="button" aria-label={label} title={label} {...rest} className="pv-tool">
+      {icon}
+      <span className="pv-tool__name">{name}</span>
+      {end}
+    </button>
+  );
+}
+/** Between a bar's groups of tools. */
+export const ToolDivider = () => <span className="pv-tool-divider" aria-hidden />;
+
 export function StatusBar() {
   const aiOn = useAssistants((s) => s.on.length > 0);
   // in a plugin workspace (design D54) the hidden view's items go: its slots stay mounted, not shown

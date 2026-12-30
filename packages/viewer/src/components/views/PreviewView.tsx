@@ -1,6 +1,6 @@
 import { NO_PAGES, onlyServes } from "../../graph/served.ts";
-import { ActionIconButton, Button, ContextMenu, type MenuEntry, Select, Spinner, useOwnWindow } from "@pervidere/design-system";
-import { IconBack, IconMoveBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
+import { ActionIconButton, Button, ContextMenu, type MenuEntry, Spinner, useOwnWindow } from "@pervidere/design-system";
+import { IconBack, IconChevronDown, IconMoveBack, IconClose, IconDebug, IconDownload, IconForward, IconInspect, IconPlay, IconStop, IconDiff, IconSplit, IconRestart, IconResume, IconStepOver, IconScreenshot, IconViewPreview } from "@pervidere/design-system/icons";
 import { motionMs } from "@pervidere/design-system/motion";
 import type { GraphIndex } from "../../graph/relations.ts";
 import type { LiveValue, PreviewFromPage, PreviewItem, PreviewMark, PreviewShotStep, PreviewToPage, Snapshot } from "@pervidere/schema";
@@ -28,7 +28,9 @@ import { readSetting, usePersistentState, writeSetting } from "../../lib/setting
 import { useExplorer } from "../../store.ts";
 import { introDid } from "../../lib/intro.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
-import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
+import { outlineMenu, OUTLINES } from "../menus/panelMenus.tsx";
+import { FrameSizeControls } from "./PreviewFrameSize.tsx";
+import { StatusKeys, StatusSlot, StatusText, ToolButton, ToolDivider } from "../StatusBar.tsx";
 import { PanelEnd } from "./RightDock.tsx";
 import { dockPanelMenu } from "../../lib/dockMenu.ts";
 import { usePanel } from "../../lib/pane.ts";
@@ -49,7 +51,7 @@ const INSPECT_KEY = isMac ? "⇧⌘C" : "Ctrl+Shift+C";
 import { ReadOnlyBadge } from "./ReadOnlyBadge.tsx";
 import { DEV_SCRIPTS, runnableSha, useBranchRun } from "../../lib/branchRun.ts";
 import { allChangesSinceBase, runBase, setPreviewPath, setPreviewSide, stopBase, useBaseCompare } from "../../lib/baseCompare.ts";
-import { openMenu } from "../../lib/menuHost.ts";
+import { menuOn, openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { NodeTooltip, type TipState } from "../NodeTooltip.tsx";
 import { revealInTree } from "../../lib/treeReveal.ts";
 import { showDetails } from "../../lib/showDetails.ts";
@@ -798,6 +800,11 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
   const devScript = info ? DEV_SCRIPTS.find((s) => info.scripts[s]) : undefined;
   const scripts = info ? [...(devScript ? [devScript] : []), ...Object.keys(info.scripts).filter((n) => n !== devScript && !isInstall(n))].slice(0, 5) : [];
 
+  // off the buttons of its two bars
+  const barMenu = (e: React.MouseEvent) => {
+    if (e.defaultPrevented || embed) return;
+    openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ pv: "preview", type: "history", go: by }), reload: () => go(path), panel: detached ? previewOutEntries().slice(1) : panel ? dockPanelMenu(panel) : [] }), "Live preview");
+  };
   return (
     <div className="pv-view pv-preview" style={active ? undefined : { display: "none" }} inert={!active} aria-hidden={!active || undefined}>
       {/* the view's part of the status bar: what's on screen, and its changes */}
@@ -825,10 +832,7 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
         className="pv-preview__bar"
         data-menu=""
         tabIndex={-1}
-        onContextMenu={(e) => {
-          if (e.defaultPrevented || embed) return;
-          openMenu(e, () => previewBarEntries({ connected: !!proxyUrl, go: (by) => send({ pv: "preview", type: "history", go: by }), reload: () => go(path), panel: detached ? previewOutEntries().slice(1) : panel ? dockPanelMenu(panel) : [] }), "Live preview");
-        }}
+        onContextMenu={barMenu}
       >
         {/* a browser's: back, forward, reload, then one address field (origin chip + path) */}
         <ActionIconButton label="Back" icon={<IconBack />} size="2xs" disabled={!proxyUrl} onClick={() => send({ pv: "preview", type: "history", go: -1 })} />
@@ -852,8 +856,6 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
             recent={recent}
             setRecent={setRecent}
             frame={frameCtl}
-            scale={frameScale}
-            dims={proxyUrl ? (device ?? dims) : undefined}
             onGo={goTo_}
             reload={() => go(path)}
             hardReload={hardReload}
@@ -869,30 +871,38 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
             }
           />
         )}
-        <span className="pv-preview__sep" />
-        {!embed && baseName && (
-          <ActionIconButton
-            label={baseSide ? `Close ${baseName} beside (${keyHint("compareBase")})` : `Compare with ${baseName}: run it beside this branch, on the same page (${keyHint("compareBase")})`}
-            icon={<IconSplit />}
-            size="2xs"
-            variant={baseSide ? "subtle" : "ghost"}
-            aria-pressed={baseSide}
-            onClick={() => setPreviewSide(!baseSide)}
-          />
+        {/* the panel's close (L2: it had a strip of its own above; master beside's close the same), in
+            sight when the row is too narrow */}
+        {embed?.close ? (
+          <span className="pv-preview__end">
+            <ActionIconButton label={embed.close.label} icon={<IconClose />} size="2xs" onClick={embed.close.run} />
+          </span>
+        ) : detached ? (
+          <span className="pv-preview__end">
+            <ActionIconButton label="Bring it back into the main window" icon={<IconMoveBack />} size="2xs" onClick={bringPreviewBack} />
+          </span>
+        ) : (
+          !embed && panel && (
+            <span className="pv-preview__end">
+              <PanelEnd />
+            </span>
+          )
         )}
-        <ActionIconButton
+      </div>
+      {/* the page's tools, in a row of their own so none is cut off at the panel's default width (LOOK-R22) */}
+      <div className="pv-preview__tools" role="toolbar" aria-label="Live preview tools" data-menu="" tabIndex={-1} onContextMenu={barMenu}>
+      <div className="pv-preview__toolrow">
+        <ToolButton
+          name="Inspect"
           label={inspect ? `Inspect (${INSPECT_KEY}): on — click a component to select it (then it turns off; ⌥-click picks any time)` : `Inspect (${INSPECT_KEY}): pick a component to see its details (or ⌥-click one any time)`}
           icon={<IconInspect />}
-          size="2xs"
-          variant={inspect ? "subtle" : "ghost"}
           aria-pressed={inspect}
           onClick={() => setInspect(!inspect)}
         />
-        {!embed && <ActionIconButton
+        {!embed && <ToolButton
+          name="Debug"
           label={debugOn ? "Debug: on. Select a component to see its live props, hooks and renders in the details, and edit its props. Breakpoints and logpoints from the Code view's gutter stop or log this page (Debug tab, ⌘J)" : "Debug: see the live props, hooks and render counts of the component you select, and stop at breakpoints set in the Code view's gutter"}
           icon={<IconDebug />}
-          size="2xs"
-          variant={debugOn ? "subtle" : "ghost"}
           aria-pressed={debugOn}
           disabled={!proxyUrl}
           onClick={() => {
@@ -911,18 +921,16 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
             setMenu({ at: { x: b.left, y: b.bottom + 4 } });
           }}
         />
-        <Select
-          label="Outline: which components are named on the page"
-          size="xs"
-          width={embed ? "122px" : "170px"}
-          value={labels}
-          onValueChange={(v) => setLabels(v as "changed" | "all" | "none")}
-          options={[
-            { value: "changed", label: embed ? "Changed" : "Outline: Changed" },
-            { value: "all", label: embed ? "All names" : "Outline: All components" },
-            { value: "none", label: embed ? "No outline" : "Outline: None" },
-          ]}
-        />
+        {!embed && baseName && (
+          <ActionIconButton
+            label={baseSide ? `Close ${baseName} beside (${keyHint("compareBase")})` : `Compare with ${baseName}: run it beside this branch, on the same page (${keyHint("compareBase")})`}
+            icon={<IconSplit />}
+            size="2xs"
+            variant={baseSide ? "subtle" : "ghost"}
+            aria-pressed={baseSide}
+            onClick={() => setPreviewSide(!baseSide)}
+          />
+        )}
         {build && build !== "dev" && (
           <ReadOnlyBadge
             text={build === "prod" ? "production build" : "no React"}
@@ -947,24 +955,23 @@ function Preview({ snapshot, active, embed, detached }: { snapshot: Snapshot; ac
             }}
           />
         )}
-        {/* the panel's close (L2: it had a strip of its own above; master beside's close the same), after a
-            gap that takes the room left (right-click there: the panel's menu); it stays in sight when the row is too narrow */}
-        <span className="pv-preview__fill" />
-        {embed?.close ? (
-          <span className="pv-preview__end">
-            <ActionIconButton label={embed.close.label} icon={<IconClose />} size="2xs" onClick={embed.close.run} />
-          </span>
-        ) : detached ? (
-          <span className="pv-preview__end">
-            <ActionIconButton label="Bring it back into the main window" icon={<IconMoveBack />} size="2xs" onClick={bringPreviewBack} />
-          </span>
-        ) : (
-          !embed && panel && (
-            <span className="pv-preview__end">
-              <PanelEnd />
-            </span>
-          )
-        )}
+          <ToolButton
+            name="Outline"
+            label={`Outline, which components are named on the page: ${OUTLINES.find((o) => o.value === labels)!.label}`}
+            end={<IconChevronDown />}
+            aria-haspopup="menu"
+            data-menu=""
+            onClick={(e) => openMenuBelow(e.currentTarget, outlineMenu(labels, setLabels), "Outline")}
+            onContextMenu={menuOn(() => outlineMenu(labels, setLabels), "Outline")}
+            style={{ marginLeft: "auto" }}
+          />
+          {!embed && (
+            <>
+              <ToolDivider />
+              <FrameSizeControls frame={{ ...frameCtl, copy: copyText }} dims={proxyUrl ? (device ?? dims) : undefined} scale={frameScale} />
+            </>
+          )}
+      </div>
       </div>
       {proxyUrl && page.href && <PreviewCrumbs snapshot={snapshot} pathname={pathname} crumbs={crumbs} shown={shown ?? undefined} onOpen={pick} ctx={routeCtx} onHidden={setHidden} pageUrl={pageUrlOf(target, path)} />}
       {!target && embed ? (

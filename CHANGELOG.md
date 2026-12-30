@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.152
+- Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
+  Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
+  The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
+  Details start short: closed lists say in one line what is in them, and the ones you open stay open. Show in is one icon beside Copy.
+
 ## 0.8.151
 - Better: Switching projects keeps the view you are in, and the top bar lists worktrees
   In Code you stay in Code, in the call tree you stay there, with the same side view and the same panels on the right, whether you switch from the top bar, the Projects panel or the keyboard.

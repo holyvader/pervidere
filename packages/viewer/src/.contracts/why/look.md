@@ -35,3 +35,23 @@ tickets: #270
 ## LOOK-R18 change marks have a strip of their own beside the scrollbar, in the colours of added, changed and removed; the scrollbar never covers one, and with nothing changed there is no strip
 Bart (2026-12-30) picked it over marks drawn on the scrollbar itself, which took no width but covered the scrollbar where they met. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
 tickets: #272
+
+## LOOK-R19 a named button has the app's cut corners, top right and bottom left, also where its own style takes the browser's away
+Bart (2026-12-30), on the picture of the Changes panel: "the wrong shape of the button". `all: unset` in a button's own class also resets `corner-shape`, so those buttons came out rounded
+tickets: #276
+
+## LOOK-R20 in Changes the buttons are above the changed files, in one line: Commit, with Commit and push under its arrow, and All changes; under them one Revert, which says what it puts back; how many files changed is beside the panel's title
+Bart (2026-12-30): "buttons must be above changes". Five buttons in three rows, two of them for Revert, took the top of a narrow panel. The design: https://claude.ai/artifact/3VXxfmi7CUm5SsN77x8Yzg
+tickets: #276
+
+## LOOK-R21 the Render tree and the Call tree have the same tools in the same order: Filter, then Expand all and Collapse all with their names; in a narrow editor the names go, never a tool
+Bart (2026-12-30) missed Expand all, Collapse all, Callees and Callers in an earlier design, so none of them may hide in a menu. The Call tree could be filtered with a key only
+tickets: #276
+
+## LOOK-R22 the Diagram and the Live preview show every tool at any width of their panel: names go first; zoom and the minimap's switch are in the diagram's bottom left corner, and the page's tools have a row of their own under its address
+At the width these panels open with (440 px) Relations, Inspect, Debug, Screenshot and Outline were cut off: they were there, but nobody could see them. Bart took the design on 2026-12-30
+tickets: #276
+
+## LOOK-R23 Details start short: what changed, props and what uses it are open, the other lists are one line that says what is in them, and an opened one stays open; Show in is one icon beside Copy, with the same menu as Show in on a right-click
+Bart (2026-12-30): the app felt too dense, and Details had every list open at once. A line that names what is inside often answers without opening it. "Show in" was a row of its own for something the right-click menu has: he asked for it "inside an icon", consistent with the rest
+tickets: #276

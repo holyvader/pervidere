@@ -14,7 +14,7 @@ import { FolderDetails } from "./FolderDetails.tsx";
 import { EmptyDetails } from "./details/EmptyDetails.tsx";
 import { routeOf } from "../graph/drawn.ts";
 import { RenderTree } from "./RenderTree.tsx";
-import { countElements } from "../lib/renderTree.ts";
+import { countElements, elementNames } from "../lib/renderTree.ts";
 import { TypeText } from "./TypeText.tsx";
 import { Section } from "./Section.tsx";
 import { CodeRow, Params } from "./details/CodeRows.tsx";
@@ -32,12 +32,13 @@ import { contextsProvided, contextsRead, contextUses } from "../lib/contexts.ts"
 import { openElementMenu } from "./menus/elementMenuHost.ts";
 import { copySubmenu } from "./menus/elementMenu.tsx";
 import { LiveValuesSection } from "./debug/LiveValues.tsx";
-import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
+import { showDetails } from "../lib/showDetails.ts";
 import { openMenu } from "../lib/menuHost.ts";
+import { pathFileMenu } from "./menus/panelMenus.tsx";
 import { groups } from "./menus/menuParts.ts";
 import { isEditable, selectedTextAt, selectionGroup } from "./menus/textMenu.tsx";
 import { elementMenu } from "./menus/elementMenu.tsx";
-import { BaseDetailsSection, BaseHeaderChip } from "./compare/BaseCompare.tsx";
+import { BaseDetailsSection } from "./compare/BaseCompare.tsx";
 import { DetailsCoverage } from "./coverage/DetailsCoverage.tsx";
 
 /**
@@ -99,7 +100,7 @@ export function DetailsPanel() {
   const tags = [fileNote(node), node.isAsync ? "async" : undefined].filter((t): t is string => !!t);
   const renders = [...new Set((index.out.get(node.id) ?? []).filter((e) => e.kind === "renders").map((e) => e.to))];
   // Uses / Used by leave out what another section already lists: declarations (Declares, and the
-  // "in <file>" chip), renders (Render tree), the project's hooks (Custom hooks), a route's files and its
+  // file in the path), renders (Render tree), the project's hooks (Custom hooks), a route's files and its
   // middleware (Route)
   const customHookIds = new Set(customHooks.map((h) => h.id));
   const uses = relations.children.filter(
@@ -124,6 +125,8 @@ export function DetailsPanel() {
     snapshot.diff && !change && "not changed in this diff",
   ].filter((t): t is string => !!t);
   const declared = node.kind === "module" ? (index.out.get(node.id) ?? []).filter((e) => e.kind === "declares").map((e) => snapshot.nodes[e.to]).filter((d): d is GraphNode => !!d) : [];
+
+  const nameOf = (id: string) => (snapshot.nodes[id] ? displayName(snapshot.nodes[id]) : id);
 
   return (
     <ViewBody
@@ -156,11 +159,11 @@ export function DetailsPanel() {
               &apos;{d}&apos;
             </TagChip>
           ))}
-          <BaseHeaderChip id={node.id} />
         </Wrap>
 
         <Flex mt="2.5" align="center" gap="2" minW="0">
-          <PathCrumbs path={node.filePath} line={node.loc && node.kind !== "module" ? node.loc.line : undefined} />
+          <PathCrumbs path={node.filePath} line={node.loc && node.kind !== "module" ? node.loc.line : undefined} fileId={node.moduleId} />
+          <DetailsViewActions id={node.id} />
           {node.absPath && (
             <ActionIconButton
               label="Copy"
@@ -177,8 +180,6 @@ export function DetailsPanel() {
           <ContextMenu at={copyAt ?? null} onClose={() => setCopyAt(undefined)} title="Copy" entries={copyAt ? (((m) => (m?.type === "submenu" ? m.entries : []))(copySubmenu([node.id]))) : []} />
         </Flex>
 
-        <DetailsViewActions id={node.id} />
-
         {change && snapshot.diff && <DiffBanner node={node} change={change} />}
 
         {node.missing && (
@@ -186,14 +187,6 @@ export function DetailsPanel() {
             Not found on disk. Imported as <Code fontSize="2xs">{node.specifier ?? node.filePath}</Code>, but no such file exists: a generated file
             that isn't built yet, or a broken path or alias.
           </Text>
-        )}
-        {node.moduleId && (
-          <Wrap gap="1.5" mt="2.5" align="center">
-            <Text fontSize={textPx(11.5)} color="fg.subtle">
-              in
-            </Text>
-            <NodeChip id={node.moduleId} anchor={node.id} />
-          </Wrap>
         )}
 
         {/* the add / center / expand actions are the diagram's: the render stack and tree have none of them */}
@@ -297,7 +290,7 @@ export function DetailsPanel() {
       )}
 
       {customHooks.length + otherHooks.length > 0 && (
-        <Section title="Hooks" count={customHooks.length + otherHooks.length}>
+        <Section title="Hooks" defaultOpen={false} summary={[...customHooks.map((h) => nameOf(h.id)), ...otherHooks].join(", ")} count={customHooks.length + otherHooks.length}>
           {/* just names: the details (arguments, types) are on the hook itself — click to go there */}
           <Stack gap="1.5">
             {customHooks.length > 0 && (
@@ -317,7 +310,7 @@ export function DetailsPanel() {
       )}
 
       {contexts && (
-        <Section title="Context" count={reads.length + provides.length}>
+        <Section title="Context" defaultOpen={false} summary={[provides.length && `provides ${provides.join(", ")}`, reads.length && `reads ${reads.map((c) => c.name).join(", ")}`].filter(Boolean).join(" · ")} count={reads.length + provides.length}>
           <Stack gap="1.5">
             {provides.map((name) => (
               <ContextRow key={`p:${name}`} label="Provides" name={name}>
@@ -389,13 +382,13 @@ export function DetailsPanel() {
       )}
 
       {node.renderTree && node.renderTree.length > 0 && (
-        <Section title="Render tree" count={countElements(node.renderTree)}>
+        <Section title="Render tree" defaultOpen={false} summary={elementNames(node.renderTree).join(", ")} count={countElements(node.renderTree)}>
           <RenderTree nodes={node.renderTree} file={node.filePath} />
         </Section>
       )}
 
       {uses.length > 0 && (
-        <Section title="Uses" count={uses.length} defaultOpen={uses.length <= 30}>
+        <Section title="Uses" defaultOpen={false} summary={[...new Set(uses.map((e) => nameOf(e.to)))].join(", ")} count={uses.length}>
           <RelationList edges={uses} side="to" />
         </Section>
       )}
@@ -477,21 +470,35 @@ function ReadBy({ ids }: { ids: string[] }) {
   );
 }
 
-/** The path as a breadcrumb (folders › file:line): a folder shows its own details. */
-function PathCrumbs({ path, line }: { path: string; line?: number }) {
+/**
+ * The path as a breadcrumb (folders › file:line): a folder or the file shows its own details
+ * (`fileId`: the file's element, when the details are of something in it).
+ */
+function PathCrumbs({ path, line, fileId }: { path: string; line?: number; fileId?: string }) {
   const parts = path.split("/");
   return (
     <nav className="pv-dcrumbs" aria-label="Path" title={path}>
       {parts.map((p, i) => {
         const last = i === parts.length - 1;
+        const file = (
+          <>
+            {p}
+            {line !== undefined && <span className="pv-dcrumbs__line">:{line}</span>}
+          </>
+        );
         return (
           <span key={i} className="pv-dcrumbs__item">
             {i > 0 && <span className="pv-dcrumbs__sep">›</span>}
             {last ? (
-              <span className="pv-dcrumbs__file" onContextMenu={(e) => openMenu(e, [pathCopySubmenu(path, { line }), ...revealEntries(path)], p)}>
-                {p}
-                {line !== undefined && <span className="pv-dcrumbs__line">:{line}</span>}
-              </span>
+              fileId ? (
+                <button type="button" className="pv-dcrumbs__file" title={`${path}: the file's details`} onClick={() => showDetails(fileId)} onContextMenu={(e) => openMenu(e, () => pathFileMenu(path, line, () => showDetails(fileId)), p)}>
+                  {file}
+                </button>
+              ) : (
+                <span className="pv-dcrumbs__file" onContextMenu={(e) => openMenu(e, () => pathFileMenu(path, line), p)}>
+                  {file}
+                </span>
+              )
             ) : (
               <button type="button" className="pv-dcrumbs__seg" onContextMenu={(e) => openElementMenu(e, `dir:${parts.slice(0, i + 1).join("/")}`)} title={`${parts.slice(0, i + 1).join("/")}: its details`} onClick={() => (useExplorer.getState().select(undefined), useExplorer.getState().inspect(`dir:${parts.slice(0, i + 1).join("/")}`))}>
                 {p}

@@ -11,8 +11,8 @@ import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 
 /**
- * The diagram's strip and breadcrumb (its right panel, App.tsx): the panel's name, the diagram's
- * tools on the right (zoom, fit, re-layout, minimap,
+ * The diagram's strip and breadcrumb (its right panel, App.tsx): the panel's name, Add, then the diagram's
+ * other tools on the right (undo, fit, re-layout,
  * relations: portalled in by `CanvasStatusBar` through `ToolsSlot`); under it where the element
  * shown sits (project › folders › file › element), or how many are selected, and the Outline picker.
  */
@@ -22,7 +22,6 @@ export function DiagramHeader() {
     <>
       <div className="pv-rtree__tabs">
         <PanelLead />
-        <span className="pv-rtree__tools-gap" />
         <ToolsBox />
         <PanelEnd wrap />
       </div>
@@ -48,13 +47,14 @@ function DiagramCrumbs() {
     return ids.size;
   });
   return (
-    <nav className="pv-crumbs" aria-label="Where the element shown is">
-      <span className="pv-crumbs__seg" onContextMenu={(e) => { const dir = useExplorer.getState().snapshot?.rootDir; if (dir) openMenu(e, [pathCopySubmenu(dir), ...revealEntries(dir)], root); }}>{root}</span>
+    <nav className="pv-crumbs" aria-label="Where the element shown is" title={node?.filePath}>
+      <span className="pv-crumbs__seg" data-folder={parts.length ? "" : undefined} onContextMenu={(e) => { const dir = useExplorer.getState().snapshot?.rootDir; if (dir) openMenu(e, [pathCopySubmenu(dir), ...revealEntries(dir)], root); }}>{root}</span>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          <span className="pv-crumbs__sep">›</span>
+          <span className="pv-crumbs__sep" data-folder="">›</span>
           <span
             className="pv-crumbs__seg"
+            data-folder={i < parts.length - 1 ? "" : undefined}
             data-last={(node?.kind === "module" && i === parts.length - 1) || undefined}
             onContextMenu={(e) => {
               const file = i === parts.length - 1 ? (node?.kind === "module" ? node.id : node?.moduleId) : `dir:${parts.slice(0, i + 1).join("/")}`;

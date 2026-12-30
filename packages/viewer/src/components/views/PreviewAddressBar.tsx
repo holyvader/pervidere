@@ -10,7 +10,6 @@ import { loginMenu } from "../menus/previewLoginMenu.tsx";
 import { deleteLogin, type Filled, filledNotice, loginTicket, onlyLogin, useLogins } from "../../lib/previewLogins.ts";
 import { useExplorer } from "../../store.ts";
 import { PreviewLoginDialog } from "./PreviewLoginDialog.tsx";
-import { FrameSizeControls } from "./PreviewFrameSize.tsx";
 import {
   displayParts,
   nameFor,
@@ -27,8 +26,8 @@ import {
 /*
  * Live preview's address bar (design D, lib/previewAddress.ts): the named address's chip, one
  * address field (host greyed, then the path; focused: the whole URL and suggestions — the project's
- * addresses, the app's pages, recent pages, running dev servers), the connection dot, the frame size
- * and the ⋯ menu. Every part has a right-click menu (menus/previewAddressMenu.tsx). Colours: the
+ * addresses, the app's pages, recent pages, running dev servers), the connection dot, the
+ * saved logins and the ⋯ menu. Every part has a right-click menu (menus/previewAddressMenu.tsx). Colours: the
  * theme's Live preview group (`preview.*` tokens), preview.css.
  */
 
@@ -52,10 +51,6 @@ export interface AddressBarProps {
   setRecent: (r: RecentPage[]) => void;
   /** The frame's size: fit, a phone, responsive (PreviewFrameSize.tsx). */
   frame: Omit<FrameMenuContext, "copy">;
-  /** The frame drawn smaller to fit the pane (1: actual size). */
-  scale?: number;
-  /** The frame's size in CSS px (shown beside the switch). */
-  dims?: { width: number; height: number };
   /** Go: another origin (typed, a dev server; `address` when it's a named one) and/or a path. */
   onGo: (to: { origin?: string; path?: string; address?: PreviewAddress }) => void;
   reload: () => void;
@@ -297,7 +292,6 @@ export function PreviewAddressBar(p: AddressBarProps) {
           />
         </span>
       )}
-      <FrameSizeControls frame={ctx} dims={p.dims} scale={p.scale} />
       <ActionIconButton
         label="More: hard reload, clear cookies and storage, frame size, copy address"
         icon={<IconMore />}

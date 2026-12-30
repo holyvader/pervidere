@@ -1,14 +1,16 @@
 import { countNodes } from "../../graph/packages.ts";
 import { keyHint } from "../../lib/keymap.ts";
-import { Box, Flex, motionMs, Popover, SegmentedToggles, type Shortcut, Text, textPx, tokenVar, type ToggleItem } from "@pervidere/design-system";
+import { Flex, motionMs, Popover, SegmentedToggles, type Shortcut, textPx, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
 import { useEffect, useState } from "react";
+import { menuOn } from "../../lib/menuHost.ts";
+import { zoomMenu } from "../menus/panelMenus.tsx";
 import { menuHooks } from "../../lib/menuHooks.ts";
 import { EDGE_GROUPS, type EdgeGroup } from "../../graph/relations.ts";
 import { goBack, goForward, useSelectionHistory } from "../../lib/selectionHistory.ts";
 import { useExplorer } from "../../store.ts";
-import { StatusKeys, StatusSlot, StatusText, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
+import { StatusKeys, StatusSlot, StatusText, ToolButton, ToolDivider, ToolIcon, ToolsSlot } from "../StatusBar.tsx";
 import { StatusIcon } from "../StatusIcon.tsx";
 
 /* The diagram's own controls, in the window's status bar (StatusBar.tsx) while it's the view: what's drawn, undo / redo, Back / Forward, zoom, minimap, keys, relation filters. */
@@ -28,8 +30,6 @@ const GROUP_LOOK: Record<EdgeGroup, Pick<ToggleItem, "color" | "shape">> = {
 
 export interface StatusBarProps {
   shortcuts: Shortcut[];
-  minimap: boolean;
-  onMinimap: (on: boolean) => void;
   /** Padding the canvas fits with (FIT_PADDING). */
   fitPadding: FitViewOptions["padding"];
 }
@@ -63,12 +63,29 @@ function ZoomPercent() {
   );
 }
 
+/** Zoom and the minimap's switch, over the diagram's bottom left corner: what's about the view, not the drawing. */
+export function ZoomBox({ minimap, onMinimap, fitPadding }: { minimap: boolean; onMinimap: (on: boolean) => void; fitPadding: StatusBarProps["fitPadding"] }) {
+  const flow = useReactFlow();
+  const duration = motionMs("relayout");
+  const zoom = (by: 1 | -1) => void (by > 0 ? flow.zoomIn({ duration }) : flow.zoomOut({ duration }));
+  const menu = () => zoomMenu({ zoom, reset: () => void flow.zoomTo(1, { duration }), fit: () => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration }), minimap, setMinimap: onMinimap });
+  return (
+    <div className="pv-zoombox nodrag nopan nowheel" role="toolbar" aria-label="Zoom" onContextMenu={menuOn(menu, "Zoom")} data-menu="">
+      <ToolIcon label="Zoom out" icon={<IconMinus />} onClick={() => zoom(-1)} />
+      <ZoomPercent />
+      <ToolIcon label="Zoom in" icon={<IconPlus />} onClick={() => zoom(1)} />
+      <ToolDivider />
+      <ToolIcon label={minimap ? "Hide the minimap" : "Show the minimap"} icon={<IconMinimap />} onClick={() => onMinimap(!minimap)} pressed={minimap} />
+    </div>
+  );
+}
+
 /**
  * The diagram's tools, in its editor tab strip (App.tsx `DiagramHeader`, through `ToolsSlot`), and
  * its part of the status bar: what's drawn, Back / Forward, its keys (rendered only while the
- * diagram is the view). Only the minimap floats over the diagram.
+ * diagram is the view). Zoom and the minimap float over the diagram (`ZoomBox`).
  */
-export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: StatusBarProps) {
+export function CanvasStatusBar({ shortcuts, fitPadding }: StatusBarProps) {
   const { canBack, canForward } = useSelectionHistory();
   const drawn = useExplorer((s) => s.visible.length);
   const total = useExplorer((s) => countNodes(s.snapshot?.nodes));
@@ -76,7 +93,6 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
   const canRedo = useExplorer((s) => s.future.length > 0);
   const { undo, redo } = useExplorer.getState();
   const flow = useReactFlow();
-  const glide = () => motionMs("relayout");
   // the menu bar's View → Zoom In / Zoom Out / Fit Everything: these buttons' calls, while drawn
   useEffect(() => {
     menuHooks.zoom = {
@@ -90,9 +106,8 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
       menuHooks.changed();
     };
   }, [flow, fitPadding]);
-  // the diagram's parts of the window's status bar: what's drawn on the left; undo / redo (they
-  // undo the diagram's changes only), Back / Forward, zoom, fit, re-layout, the minimap, the keys
-  // (how to add is there too), then the relation filters on the right
+  // the diagram's parts of the window's status bar: what's drawn on the left; Back / Forward and the keys
+  // on the right (how to add is there too); its tools go to the panel's strip
   return (
     <>
       <StatusSlot side="left">
@@ -101,19 +116,14 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
         </StatusText>
       </StatusSlot>
       <ToolsSlot>
-        <ToolIcon label="Add elements (Space)" icon={<IconPlus />} onClick={() => useExplorer.getState().setSearchOpen(true)} />
-        <Divider />
+        <ToolButton name="Add" label="Add elements (Space)" icon={<IconPlus />} onClick={() => useExplorer.getState().setSearchOpen(true)} />
+        <span className="pv-rtree__tools-gap" />
         <ToolIcon label={`Undo a diagram change (${keyHint("undo")})`} icon={<IconUndo />} onClick={undo} disabled={!canUndo} />
         <ToolIcon label={`Redo a diagram change (${keyHint("redo")})`} icon={<IconRedo />} onClick={redo} disabled={!canRedo} />
-        <Divider />
-        <ToolIcon label="Zoom out" icon={<IconMinus />} onClick={() => void flow.zoomOut({ duration: glide() })} />
-        <ZoomPercent />
-        <ToolIcon label="Zoom in" icon={<IconPlus />} onClick={() => void flow.zoomIn({ duration: glide() })} />
-        <ToolIcon label="Fit everything" icon={<IconFit />} onClick={() => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration: glide() })} />
+        <ToolDivider />
+        <ToolIcon label="Fit everything" icon={<IconFit />} onClick={() => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration: motionMs("relayout") })} />
         {/* the diagram's own: laying it out anew */}
         <ToolIcon label="Re-layout everything" icon={<IconLayout />} onClick={() => useExplorer.getState().relayout()} disabled={!drawn} />
-        <ToolIcon label={minimap ? "Hide the minimap" : "Show the minimap"} icon={<IconMinimap />} onClick={() => onMinimap(!minimap)} pressed={minimap} />
-        <Divider />
         <RelationFilters />
       </ToolsSlot>
       <StatusSlot side="right">
@@ -131,8 +141,8 @@ export function CanvasStatusBar({ shortcuts, minimap, onMinimap, fitPadding }: S
 }
 
 /**
- * Which relations the diagram draws, at its tab strip's right end: one compact button (the swatches of
- * the shown ones, "5 of 8") that opens the list of toggles under it.
+ * Which relations the diagram draws, at its tab strip's right end: one button (with "5/8" while some
+ * are off) that opens the list of toggles under it.
  */
 export function RelationFilters() {
   const enabled = useExplorer((s) => s.enabled);
@@ -146,33 +156,19 @@ export function RelationFilters() {
       placement="bottom-end"
       width="190px"
       trigger={
-        <Flex
-          as="button"
-          align="center"
-          gap="2"
-          h="24px"
-          px="2"
-          rounded="l2"
-          flexShrink={0}
-          color="fg.muted"
-          fontSize={textPx(12)}
-          cursor="pointer"
-          bg={open ? "bg.muted" : undefined}
-          _hover={{ color: "fg", bg: "bg.muted" }}
+        <ToolButton
+          name="Relations"
+          label={`Relations: ${shown.length} of ${EDGE_GROUPS.length} shown`}
+          icon={<IconFilter />}
           aria-haspopup="dialog"
-          aria-label={`Relations: ${shown.length} of ${EDGE_GROUPS.length} shown`}
-        >
-          <IconFilter size={14} />
-          <Flex as="span" gap="3px" align="center" className="pv-narrow-hide">
-            {shown.map(({ group }) => (
-              <Dot key={group} {...GROUP_LOOK[group]} />
-            ))}
-          </Flex>
-          <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" className="pv-narrow-hide">
-            {shown.length === EDGE_GROUPS.length ? "all" : `${shown.length} of ${EDGE_GROUPS.length}`}
-          </Text>
-          <IconChevronDown size={13} />
-        </Flex>
+          aria-expanded={open}
+          end={
+            <>
+              {shown.length < EDGE_GROUPS.length && <span className="pv-tool__n">{shown.length}/{EDGE_GROUPS.length}</span>}
+              <IconChevronDown />
+            </>
+          }
+        />
       }
     >
       <SegmentedToggles
@@ -184,20 +180,3 @@ export function RelationFilters() {
     </Popover>
   );
 }
-
-/** A shown relation's swatch on the closed button. */
-function Dot({ color, shape }: Pick<ToggleItem, "color" | "shape">) {
-  return (
-    <Box
-      as="span"
-      w="7px"
-      h="7px"
-      flexShrink={0}
-      rounded={shape === "circle" ? "full" : "2px"}
-      transform={shape === "diamond" ? "rotate(45deg) scale(0.85)" : undefined}
-      style={{ background: tokenVar(color!) }}
-    />
-  );
-}
-
-const Divider = () => <Box w="1px" h="16px" bg="card.border" mx="1" flexShrink={0} />;

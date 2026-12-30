@@ -23,7 +23,7 @@ import type { PlacedElement } from "../graph/layout.ts";
 import { absoluteRect } from "../graph/placement.ts";
 import { diagramKey, useExplorer, useRelationFilter } from "../store.ts";
 import "./canvas.css";
-import { CanvasStatusBar } from "./canvas/CanvasChrome.tsx";
+import { CanvasStatusBar, ZoomBox } from "./canvas/CanvasChrome.tsx";
 import { useScripts } from "../lib/scripts.ts";
 import { useCanvasEdges } from "./canvas/edges.ts";
 import { EdgeLabelLayer } from "./canvas/edgeLabelLayer.ts";
@@ -454,6 +454,9 @@ export function Canvas() {
             onlyRenderVisibleElements
           >
             <Background variant={BackgroundVariant.Dots} gap={16} size={1.4} color={tokenVar("canvas.dot")} />
+            <Panel position="bottom-left">
+              <ZoomBox minimap={minimap} onMinimap={setMinimap} fitPadding={FIT_PADDING} />
+            </Panel>
             {minimap && (
               <Panel position="bottom-right">
                 <Minimap placed={placed} />
@@ -477,7 +480,7 @@ export function Canvas() {
           title={menu?.mode === "node" ? <ElementMenuTitle id={menu.id} count={menuSelection} /> : undefined}
         />
       </div>
-      {open && <CanvasStatusBar shortcuts={SHORTCUTS} minimap={minimap} onMinimap={setMinimap} fitPadding={FIT_PADDING} />}
+      {open && <CanvasStatusBar shortcuts={SHORTCUTS} fitPadding={FIT_PADDING} />}
     </div>
     </DiagramCovProvider>
   );

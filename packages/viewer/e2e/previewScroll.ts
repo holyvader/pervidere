@@ -140,7 +140,10 @@ await page.evaluate(() => (window as unknown as Tour).__pvIntro.setState((s) => 
 const ticked = () => page.evaluate(() => (window as unknown as Tour).__pvIntro.getState().record.done.includes("preview"));
 await page.locator('[role="treeitem"]').filter({ hasText: "src" }).first().click();
 check(!(await ticked()), "a row clicked in the Explorer doesn't tick the tour's step");
-const m = await middle();
+// (on a row, not in the space between two of them)
+const inFrame = (await page.locator("iframe.pv-preview__frame").boundingBox())!;
+const rowAt = await frame.evaluate(() => { const r = [...document.querySelectorAll("p")].find((e) => e.getBoundingClientRect().top > innerHeight / 2)!.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; });
+const m = { x: inFrame.x + rowAt.x, y: inFrame.y + rowAt.y };
 await page.keyboard.down("Alt");
 await page.mouse.click(m.x, m.y);
 await page.keyboard.up("Alt");

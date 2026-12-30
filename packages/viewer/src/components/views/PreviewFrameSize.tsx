@@ -28,13 +28,13 @@ export function FrameSizeControls({ frame, dims, scale = 1 }: { frame: FrameMenu
         onValueChange={(v) => frame.setSize(v as FrameSize)}
         onSegmentContextMenu={(_v, e) => openMenu(e, () => sizeEntries(frame), "Size")}
         options={[
-          { value: "fit", label: "", icon: <IconMonitor size={13} />, title: "Fit the pane" },
+          { value: "fit", label: "", icon: <IconMonitor size={13} />, title: `Fit the pane${frame.size === "fit" && dims ? ` (${Math.round(dims.width)} × ${Math.round(dims.height)})` : ""}` },
           { value: "phone", label: "", icon: <IconPhone size={13} />, title: `Phone (${phone.name}, ${phone.width} × ${phone.height})` },
           { value: "responsive", label: "", icon: <IconResponsive size={13} />, title: "Responsive: drag the frame's edges or type a size" },
         ]}
       />
       {frame.size === "phone" && (
-        <>
+        <span className="pv-framesize">
           <button
             type="button"
             className="pv-addr__device"
@@ -53,14 +53,14 @@ export function FrameSizeControls({ frame, dims, scale = 1 }: { frame: FrameMenu
           </button>
           {zoom}
           <ActionIconButton label={frame.landscape ? "Turn upright" : "Turn to landscape"} icon={<IconRotate />} size="2xs" onClick={frame.rotate} />
-        </>
+        </span>
       )}
       {frame.size === "responsive" && (
-        <>
+        <span className="pv-framesize">
           <ResponsiveFields frame={frame} />
           {zoom}
           <ActionIconButton label="Swap width and height" icon={<IconRotate />} size="2xs" onClick={frame.rotate} />
-        </>
+        </span>
       )}
       {frame.size === "fit" && dims && (
         <span className="pv-addr__dims" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => sizeEntries(frame), "Size")}>

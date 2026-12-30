@@ -2,9 +2,14 @@
 /* its own window (PreviewWindow.tsx) */
 .pv-preview-window { position: fixed; inset: 0; background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); overflow: hidden; }
 .pv-preview__bar { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 2px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-panel-bg); flex-shrink: 0; min-width: 0; overflow: hidden; font-size: calc(12px * var(--pv-text-scale, 1)); }
-/* L2: the room left on the row (its right-click is the panel's menu), then the panel's close, kept in sight over the tools when the row is narrow */
-.pv-preview__fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
+/* L2: the panel's close, kept in sight over the tools when the row is narrow */
 .pv-preview__end { position: sticky; right: -12px; flex: none; display: flex; align-items: center; margin: -6px -12px -6px 0; padding: 6px 8px 6px 4px; background: var(--chakra-colors-panel-bg); box-shadow: -8px 0 8px -6px var(--chakra-colors-panel-bg); }
+/* the page's tools, in a row of their own under it: names while they fit, a second line rather than a tool out of sight */
+.pv-preview__tools { container-type: inline-size; display: block; flex: none; box-sizing: border-box; min-height: var(--pv-bar-h); border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); }
+.pv-preview__toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; box-sizing: border-box; min-height: calc(var(--pv-bar-h) - 1px); padding: 3px 8px 3px 6px; }
+@container (max-width: 640px) { .pv-preview__toolrow > .pv-addr__dims { display: none; } }
+/* a phone's or a free size's own controls: beside the switch, or on a line under the tools in a narrow panel */
+.pv-framesize { display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(var(--pv-bar-h) - 8px); padding: 0 6px; }
 /* one address field, as a browser's omnibox: the origin as a chip, then the path */
 .pv-preview__omni { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 120px; max-width: 560px; height: 26px; padding: 0 3px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg); }
 .pv-preview__omni:focus-within { border-color: var(--sel); }
@@ -31,7 +36,11 @@
 .pv-crumbs__param, .pv-crumbs__note { font-family: var(--chakra-fonts-mono); font-size: calc(11px * var(--pv-text-scale, 1)); padding: 1px 5px; border-radius: 3px; background: var(--chakra-colors-bg-muted); color: var(--fg-muted); }
 .pv-crumbs__list { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-crumbs__list > li { display: flex; flex-shrink: 0; }
-.pv-crumbs__chevron { color: var(--fg-muted); opacity: .7; }
+.pv-crumbs__chevron { flex: none; color: var(--fg-muted); opacity: .7; }
+/* (its start scrolled out: the chevron before it leads nowhere) */
+.pv-crumbs__chain:has(> [data-cut]) > .pv-crumbs__chevron { visibility: hidden; }
+/* the component path after the route: it scrolls, the route keeps at least half the row */
+.pv-crumbs__chain { display: flex; align-items: center; gap: 2px; flex: 1 1 0; min-width: 45%; }
 .pv-crumbs__item { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: 4px; white-space: nowrap; cursor: pointer; color: var(--fg-muted); }
 .pv-crumbs__item[data-kind="route"] { font-family: var(--chakra-fonts-mono); }
 .pv-crumbs__item[data-kind="element"] { color: var(--fg); }
@@ -66,7 +75,7 @@ button.pv-crumbs__param:focus-visible { outline: 2px solid var(--sel); outline-o
 .pv-preview__shot-text span { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the address bar (PreviewAddressBar.tsx, design D): chip · one address field · connection dot; colours from the theme's Live preview group */
-.pv-addr { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 160px; max-width: 640px; height: 28px; padding: 0 8px 0 4px; border: 1px solid var(--chakra-colors-border); border-radius: 7px; background: var(--chakra-colors-bg); font: calc(12px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
+.pv-addr { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 72px; max-width: 640px; height: 28px; padding: 0 8px 0 4px; border: 1px solid var(--chakra-colors-border); border-radius: 7px; background: var(--chakra-colors-bg); font: calc(12px * var(--pv-text-scale, 1))/1 var(--chakra-fonts-mono); color: var(--chakra-colors-fg); }
 .pv-addr[data-focus] { border-color: var(--sel, var(--chakra-colors-selection-solid)); box-shadow: 0 0 0 2px var(--chakra-colors-accent-focus-ring); }
 .pv-addr__show { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 22px; padding: 0 4px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: text; border-radius: 4px; }
 .pv-addr__show:focus-visible { outline: 2px solid var(--chakra-colors-accent-focus-ring); }

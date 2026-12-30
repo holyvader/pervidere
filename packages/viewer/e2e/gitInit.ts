@@ -131,7 +131,7 @@ try {
   // ── review #3: the first commit, from the Changes view ─────────────────────────────────────
   const onDisk = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: project, encoding: "utf8" }).stdout.split("\n").filter((l) => l && !l.startsWith(".explorer/")).length; // (the scanner's cache is never listed)
   const section = page.locator(".pv-xsections");
-  await section.getByText(`Changes · ${onDisk}`).first().waitFor({ timeout: 15000 }).then(() => ok(`no commit yet: the Changes view lists every file as new (${onDisk})`), async () => fail(`the Changes view should list the ${onDisk} new files (${(await section.innerText().catch(() => "")).slice(0, 200)})`));
+  await page.locator(".pv-scm__n").getByText(String(onDisk), { exact: true }).waitFor({ timeout: 15000 }).then(() => ok(`no commit yet: the Changes view lists every file as new (${onDisk})`), async () => fail(`the Changes view should list the ${onDisk} new files (${(await section.innerText().catch(() => "")).slice(0, 200)})`));
   const untracked = await page.locator('.pv-tree[aria-label="Changed files"] [role=treeitem]').count();
   if (untracked > 0) ok(`the Changes view shows the files (${untracked} rows)`);
   else fail("the Changes view should show the new files' rows");

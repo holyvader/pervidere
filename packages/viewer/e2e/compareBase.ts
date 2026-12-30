@@ -152,14 +152,13 @@ try {
   await expectMenu("code peek", peek, ["Revert these lines to master", "File diff with master", "Close"]);
   await page.keyboard.press("Escape");
 
-  // ── Details: the section and the header chip ──
+  // ── Details: the section ──
   await act("s.setViewMode('diagram'); s.setDetailsOpen(true); s.select(undefined); s.select(id)");
   const section = page.locator(".pv-base-section");
   check(await until(() => section.isVisible(), 5000), "details: Changed since master section");
-  check((await page.locator(".pv-base-hchip").count()) === 1, "details: the header's M vs master chip");
+  check((await page.locator(".pv-base-dsection .pv-base-stat").count()) === 1, "details: the lines added and removed are in the section's heading");
   await shot("details");
   await expectMenu("details section", section, ["Diff in Code", "All changes since master"]);
-  await expectMenu("details header chip", page.locator(".pv-base-hchip"), ["Diff in Code"]);
 
   // ── Live preview: master beside ──
   await act("s.setViewMode('preview')");

@@ -1,7 +1,7 @@
 # Why: How the app looks
 
 ## LOOK-R10 the side panel is built like the left one: a title over each view and no tabs; an assistant's chats under it look like Code and Render tree, flat names with a line under the current one
-Bart (2026-12-29): two rows of cut tabs on top of each other in the side panel; he asked for the main view's style for the chats, and then for Details and Claude to stay tabs. Bart (2026-12-30), once both side panels had a top and a bottom place: "tabs must gone - we follow how the left panel works". So the tabs went: the view has a title, and the panel's rail switches views (IDE-102).
+Bart (2026-12-29): two rows of cut tabs on top of each other in the side panel; he asked for the main view's style for the chats, and then for Details and Claude to stay tabs. Bart (2026-12-30), once both side panels had a top and a bottom place: "tabs must gone - we follow how the left panel works". So the tabs went: the view has a title, and the panel's rail switches views (IDE-113).
 tickets: #238, #269
 
 ## LOOK-R11 a switch in the rows over an editor's file looks like the file's Code, Render tree and Call tree: flat names with a line under the current one, at the row's right end; so do the Call tree's Callees and Callers

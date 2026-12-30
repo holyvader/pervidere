@@ -191,11 +191,11 @@ IDE-96 files cut or copied in Files paste into any project or worktree of the ap
   tags: your project's files, saving
 IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
   tags: git
-IDE-99 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
   tags: panels
-IDE-100 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+IDE-111 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
   tags: panels
-IDE-101 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+IDE-112 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
   tags: panels
-IDE-102 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
   tags: panels

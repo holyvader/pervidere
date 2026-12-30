@@ -25,7 +25,7 @@ const PROJECTS_WIDTH = 340;
  * side list, a plugin workspace's list, or one of the movable views that live here now (Explorer,
  * Search, Changes, plugin views, and Details or Claude when moved here; components/explorer/SideViewBody
  * draws the first three), and under it, while a view lives in the bottom place, that view with a sash
- * between them (contract IDE-99). Collapsible (folded away entirely, both views together) and resizable,
+ * between them (contract IDE-110). Collapsible (folded away entirely, both views together) and resizable,
  * both kept.
  */
 export function FileTree() {
@@ -47,7 +47,7 @@ export function FileTree() {
   const here = snapshot ? topViewsOf("left") : [];
   const workspaceItem = isPluginTreeView(view) ? sideViewItem(view.slice("plugin:".length)) : undefined;
   const shown = here.some((v) => v.id === view) ? view : here[0]?.id;
-  // the view of the bottom place, under whatever is on top, while something lives there (contract IDE-99)
+  // the view of the bottom place, under whatever is on top, while something lives there (contract IDE-110)
   const low = snapshot ? lowShownOf("left") : undefined;
   const wide = { width: Math.max(width, 300), onWidthChange: setTreeWidth, min: 300, max: 560, defaultWidth: PROJECTS_WIDTH, side: "left" as const };
 

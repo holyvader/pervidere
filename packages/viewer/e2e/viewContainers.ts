@@ -57,17 +57,17 @@ async function expectMenu(what: string, target: Locator, items: string[]) {
   await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
 }
 const right = page.locator('[data-container="right"]');
-// the right sidebar's icon rail, in sight whether the sidebar is open or folded (IDE-102), and the title over its view
+// the right sidebar's icon rail, in sight whether the sidebar is open or folded (IDE-113), and the title over its view
 const sidebarTabs = page.locator("[data-rail]");
 const titleOf = (view: string) => right.locator(`[data-view-title="${view}"]`).first();
 
 // ── R1: Details and Claude are two views of the right sidebar, switched from its rail ─────────────
 await sidebarTabs.waitFor({ timeout: 5000 });
 check((await sidebarTabs.locator('[role=tab][data-view="details"]').getAttribute("aria-selected")) === "true", "R1 Details is the right sidebar's view, marked on its rail");
-check((await right.getByRole("tab").count()) === 0 && (await titleOf("details").isVisible()), "IDE-102 the right sidebar has a title, no tabs");
+check((await right.getByRole("tab").count()) === 0 && (await titleOf("details").isVisible()), "IDE-113 the right sidebar has a title, no tabs");
 await shot("r1-tabs");
 await expectMenu("R1 the right sidebar's title", titleOf("details"), ["Details", "Claude", "Move to", "Minimize the sidebar"]);
-// IDE-99: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
+// IDE-110: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
 await page.evaluate(async () => {
   const m = await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string);
   m.moveViewTo("details", "right-low");
@@ -150,10 +150,10 @@ await page.waitForTimeout(400);
 check(await page.getByRole("complementary", { name: "Claude" }).isVisible(), "R6 a rail icon opens that view");
 await sidebarTabs.locator('[data-view="details"]').click();
 await titleOf("details").waitFor({ timeout: 3000 }).catch(() => {});
-check((await titleOf("details").isVisible()) && !(await folded()), "IDE-102 the rail switches the open sidebar's view");
+check((await titleOf("details").isVisible()) && !(await folded()), "IDE-113 the rail switches the open sidebar's view");
 await sidebarTabs.locator('[data-view="details"]').click();
 await page.waitForTimeout(400);
-check((await folded()) && (await rail.isVisible()), "IDE-102 a click on the shown view's icon folds the sidebar, as the activity bar does");
+check((await folded()) && (await rail.isVisible()), "IDE-113 a click on the shown view's icon folds the sidebar, as the activity bar does");
 await sidebarTabs.locator('[data-view="details"]').click();
 await titleOf("details").waitFor({ timeout: 3000 }).catch(() => {});
 

@@ -178,18 +178,18 @@ Bart (2026-12-30): copy and paste should work with several files, also from one 
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
 
-## IDE-99 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+## IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
 Bart (2026-12-30), after custom panels: he wants Projects on top and a panel of his choice under it, on either side, "left-top / left-bottom or just left"; "if no left-bottom panel then it means just left panel, full height". So there is no Split button and no pair to remember: a panel is split because of where a view lives, and the right sidebar's earlier Split, Swap and "show in the other half" went (a layout saved with a split keeps its lower view in right bottom).
 tickets: #269
 
-## IDE-100 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+## IDE-111 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
 Bart (2026-12-30): "if something is in left bottom then opening a new panel opens it in left-top, unless it is moved to the left bottom". The view kept below (his panel) must not be pushed out by ordinary work in the Explorer, Search or Changes; a bottom place shows one of its views at a time, as the top does.
 tickets: #269
 
-## IDE-101 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+## IDE-112 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
 Bart (2026-12-30) picked half-filled hexagons out of three drawings (canvas: https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ), and asked that the other icons don't disappear when a panel is collapsed, "so the rails stay stable". The half says which of the two is on top without adding anything to the rail, and works when the two icons aren't neighbours.
 tickets: #269
 
-## IDE-102 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+## IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
 Bart (2026-12-30), on the first build of the places: "tabs must gone - we follow how the left panel works". With a top and a bottom place, tabs over each half were a second way to switch beside the rail; the left panel has one way, its activity bar. A click on the icon of the view already shown folds the panel, as on the left. The rail can still be hidden from its menu; a view's title menu brings it back.
 tickets: #269

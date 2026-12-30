@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { diffSnapshots } from "./diff.ts";
-import { changedFiles, commitInfo, exportCommit, fetchRequest, GitError, mergeBase, readOnlyGit, repoOf, resolveRef } from "./git.ts";
+import { changedFiles, commitInfo, exportCommit, fetchBranch, fetchRequest, GitError, mergeBase, readOnlyGit, repoOf, resolveRef } from "./git.ts";
 import { addTypes, type ScanOptions, scanStructure } from "./scan.ts";
 
 export interface DiffScanOptions extends ScanOptions {
@@ -18,6 +18,8 @@ export interface DiffScanOptions extends ScanOptions {
   request?: string;
   /** Compare against the merge-base of base and head (default, what a pull / merge request shows), or the base's tip. */
   against?: SnapshotDiff["against"];
+  /** Read the base from origin first, and `head` too (a branch there): their newest commits, not the copies in this repository. No `base`: origin's default branch. */
+  latest?: boolean;
   /** Where exported commits are kept (default: the OS temp folder). */
   treesDir?: string;
   /** Called with the diff snapshot before the head's type pass (UIs show it right away); the typed one is returned. */
@@ -40,14 +42,17 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   const dir = realpathSync(input);
   const repo = await repoOf(dir);
   if (!repo) throw new GitError(`Not in a git repository: ${dir}`);
-  const baseRef = opts.base ?? repo.defaultBranch;
+  const onOrigin = (name: string) => name.replace(/^origin\//, "");
+  const named = opts.base ?? repo.defaultBranch;
+  const baseRef = opts.latest && named ? `origin/${onOrigin(named)}` : named;
   if (!baseRef) throw new GitError("No base branch: pass one (no origin/HEAD, main or master)");
   // the checkout is named by its branch (when it's on one)
   const asked = opts.worktree ? "HEAD" : (opts.request ?? opts.head ?? "HEAD");
   const headRef = asked === "HEAD" && repo.branch ? repo.branch : asked;
   opts.onProgress?.(opts.request ? `fetching ${opts.request}` : `resolving ${headRef}`);
-  const headSha = opts.request ? await fetchRequest(repo.root, { ref: opts.request }) : await resolveRef(repo.root, asked);
-  const baseTip = await resolveRef(repo.root, baseRef);
+  const headSha = opts.request ? await fetchRequest(repo.root, { ref: opts.request }) : opts.latest && opts.head ? await fetchBranch(repo.root, onOrigin(opts.head)) : await resolveRef(repo.root, asked);
+  if (opts.latest) opts.onProgress?.(`fetching ${baseRef}`);
+  const baseTip = opts.latest ? await fetchBranch(repo.root, onOrigin(baseRef)) : await resolveRef(repo.root, baseRef);
   const against = opts.against ?? "merge-base";
   const compared = against === "merge-base" ? await mergeBase(repo.root, baseTip, headSha) : baseTip;
   opts.onProgress?.(`diff ${baseRef} (${compared.slice(0, 8)}) → ${headRef} (${headSha.slice(0, 8)})`);
@@ -66,7 +71,7 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   ]);
   opts.signal?.throwIfAborted();
 
-  const { base: _b, head: _h, request: _r, requestInfo, worktree: _w, against: _a, treesDir: _t, onStructure, ...scanOpts } = opts;
+  const { base: _b, head: _h, request: _r, requestInfo, worktree: _w, against: _a, latest: _l, treesDir: _t, onStructure, ...scanOpts } = opts;
   // progress counts follow the head's scan (the one the UI waits on)
   const base = await scanStructure(at(baseTree), { ...scanOpts, analysisRoot: baseTree, types: false, onCount: undefined });
   const head = await scanStructure(at(headTree), { ...scanOpts, analysisRoot: opts.worktree ? opts.analysisRoot : headTree, types: false });

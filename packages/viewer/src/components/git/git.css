@@ -1,6 +1,5 @@
-/* Git in the top bar (GitControls.tsx): the branch chip, the Compare button and its panel's rows. */
-.pv-git-chip,
-.pv-git-compare {
+/* Git in the top bar (GitControls.tsx): the branch chip, the Compare panel's rows. */
+.pv-git-chip {
   all: unset;
   box-sizing: border-box;
   height: 26px;
@@ -15,10 +14,8 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
-.pv-git-chip:hover,
-.pv-git-compare:hover { background: var(--chakra-colors-bg-muted); }
+.pv-git-chip:hover { background: var(--chakra-colors-bg-muted); }
 .pv-git-chip:focus-visible,
-.pv-git-compare:focus-visible,
 .pv-git-pr:focus-visible,
 .pv-git-branch:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 /* keeps its size in the title bar: the project tabs scroll instead (D8) */
@@ -27,11 +24,6 @@
 .pv-git-chip__name { font-family: var(--chakra-fonts-mono); max-width: 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-git-chip__tag { font-size: calc(11px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); padding: 0 5px; border-radius: 4px; background: var(--chakra-colors-bg-muted); }
 .pv-git-chip__dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--chakra-colors-diff-changed-solid); flex-shrink: 0; }
-.pv-git-compare { border: 1px solid var(--chakra-colors-border-emphasized); padding: 0 10px; }
-.pv-git-compare > svg { color: var(--chakra-colors-fg-subtle); }
-/* comparing now: the Git bar's colour */
-.pv-git-compare[data-on] { background: var(--chakra-colors-diff-changed-subtle); border-color: var(--chakra-colors-diff-changed-solid); color: var(--chakra-colors-diff-changed-fg); }
-.pv-git-compare[data-on] > svg { color: inherit; }
 
 .pv-git-pr {
   all: unset;
@@ -345,3 +337,11 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-commit__empty { padding: 24px; color: var(--chakra-colors-fg-muted); }
 .pv-commit__title { display: inline-flex; align-items: center; gap: 6px; }
 .pv-commit__branch { font-family: var(--chakra-fonts-mono); }
+
+/* a link in Compare's field: what it compares, or why it can't */
+.pv-cmplink { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: calc(100% - 16px); min-height: var(--pv-row-h); margin: 8px 8px 0; padding: 4px 10px; border-radius: var(--chakra-radii-l2); background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+button.pv-cmplink { cursor: pointer; }
+button.pv-cmplink:hover { background: var(--chakra-colors-bg-emphasized); }
+button.pv-cmplink:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-cmplink > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pv-cmplink[role="alert"] { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }

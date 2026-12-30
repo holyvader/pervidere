@@ -54,6 +54,8 @@ interface CompareDialogState {
 const opening = (): { returnFocus?: HTMLElement | null } => (useCompareDialog.getState().open ? {} : { returnFocus: focusOrigin() });
 
 export const useCompareDialog = create<CompareDialogState>(() => ({ open: false, source: "worktree" }));
+// e2e scripts wait for a comparison to be read
+if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __pvCompare?: typeof useCompareDialog }).__pvCompare = useCompareDialog;
 
 /** Opens the dialog on the working tree's changes (the Changes view's "Show all changes"). */
 export function openAllChanges() {

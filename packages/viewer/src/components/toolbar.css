@@ -1,0 +1,6 @@
+/* The title bar's icons (Toolbar.tsx): Search and Compare. What they open is right under them, its right edge on theirs. */
+.pv-topicon { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border-radius: var(--chakra-radii-l2); color: var(--chakra-colors-fg-muted); cursor: pointer; transition: background-color var(--pv-dur-hover) ease, color var(--pv-dur-hover) ease; }
+.pv-topicon:hover, .pv-topicon:is([data-open], [aria-expanded="true"]) { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-topicon:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+/* a comparison is on screen */
+.pv-topicon[data-on] { color: var(--chakra-colors-diff-changed-fg); background: var(--chakra-colors-diff-changed-subtle); }

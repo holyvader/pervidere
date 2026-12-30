@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.143
+- New: Paste a link in Compare, and a calmer top bar (#270)
+  Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
+  Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
+  Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.
+
 ## 0.8.142
 - New: JSON files show where you are in them, as YAML files do (#271)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.

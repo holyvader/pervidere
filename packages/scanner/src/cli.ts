@@ -26,6 +26,7 @@ const { values, positionals } = parseArgs({
     latest: { type: "boolean", default: false },
     branch: { type: "string" },
     "against-tip": { type: "boolean", default: false },
+    "diff-latest": { type: "boolean", default: false },
     workers: { type: "string" },
     stats: { type: "boolean", default: false },
     stdout: { type: "boolean", default: false },
@@ -56,6 +57,7 @@ Options:
   --latest            scan the newest commit of origin's default branch (fetched; the checkout isn't touched)
   --branch <name>     the same for this branch (origin's, else the local one)
   --against-tip       diff mode: compare with the base's tip instead of the merge-base
+  --diff-latest       diff mode: read the base (and --head, a branch) from origin first
   --workers <n>       max parser workers (default: cpus - 1)
   --stats             print phase timings
   --stdout            print the snapshot JSON to stdout instead of writing a file
@@ -114,6 +116,7 @@ if (values.events) {
               request: values.request,
               requestInfo: values["request-info"] ? JSON.parse(values["request-info"]) : undefined,
               worktree: values.worktree,
+              latest: values["diff-latest"],
               against: values["against-tip"] ? "base" : "merge-base",
             }) ?? undefined)
           : undefined,
@@ -127,7 +130,7 @@ const warnings: string[] = [];
 const diffMode = !!(values.base || values.head || values.request || values.worktree);
 // --latest: the newest commit of origin's default branch, exported (the checkout isn't touched)
 const latest = (values.latest || values.branch) && !diffMode ? await latestTree(input, { branch: values.branch, onProgress: (m) => console.error(m) }) : undefined;
-const scanned = await (diffMode ? (o: Parameters<typeof scan>[1]) => scanDiff(input, { ...o, base: values.base, head: values.head, request: values.request, worktree: values.worktree, against: values["against-tip"] ? "base" : "merge-base" }) : (o: Parameters<typeof scan>[1]) => scan(latest?.path ?? input, o))({
+const scanned = await (diffMode ? (o: Parameters<typeof scan>[1]) => scanDiff(input, { ...o, base: values.base, head: values.head, request: values.request, worktree: values.worktree, latest: values["diff-latest"], against: values["against-tip"] ? "base" : "merge-base" }) : (o: Parameters<typeof scan>[1]) => scan(latest?.path ?? input, o))({
   tsconfig: values.tsconfig,
   include: values.include,
   exclude: values.exclude,

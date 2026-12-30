@@ -30,6 +30,7 @@ import { BACKENDS_BODY_MAX, backendsRequest, readAsBackend } from "../scanner/sr
 import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "../scanner/src/agentAttachments.ts";
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
+import { PANELS_BODY_MAX, panelsRequest } from "../scanner/src/panels.ts";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "../scanner/src/flowFiles.ts";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
@@ -137,6 +138,7 @@ export function guarded<Req extends IncomingMessage, Res extends ServerResponse>
  *   GET /api/agent/loops?path= → LoopList; POST /api/agent/loops/save | delete (agentLoops.ts; 413 over LOOPS_BODY_MAX)
  *   POST /api/agent/flow-files/preview, /range: a flow's file events (flowFiles.ts)
  *   POST /api/agent/flow-draft {path, ask, graph, …} → {text}: a flow drawn by an assistant (flowDraft.ts)
+ *   GET /api/panels?path= → PanelFiles; POST /api/panels/save | delete | draft: custom panels (panels.ts)
  *   GET /api/agent/history?path=&thread= / PUT {path, history, thread?}: the Claude panel's conversations, per project and thread
  *   GET /api/threads?path= → {threads, limit, self?}; POST /api/threads {path, title, isolated} / finish {path, id, action}
  *                    (scanner/src/threads.ts; bodies capped at 64 KB); POST /api/threads/fork, /fork/finish, GET /forks?path=
@@ -968,6 +970,23 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
       });
       // the project's backends in other repositories (scanner/src/backends.ts): list, check a folder, save, read one
+      // custom panels (scanner/src/panels.ts): listed, saved, deleted, and one asked of an assistant
+      server.middlewares.use("/api/panels", async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        let body: unknown;
+        if (req.method === "POST") {
+          try {
+            body = JSON.parse(await readBody(req, PANELS_BODY_MAX));
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+            body = undefined;
+          }
+        }
+        const gone = new AbortController();
+        res.on("close", () => gone.abort());
+        const r = await panelsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, gone.signal);
+        return json(res, r.status, r.body);
+      });
       server.middlewares.use("/api/backends", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         let body: unknown;

@@ -17,6 +17,7 @@ import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { SOURCE_NAME, shownName } from "../../lib/shownName.ts";
 import { useExplorer } from "../../store.ts";
 import { SourceBadge } from "../agent/SourceBadge.tsx";
+import { PanelsSection } from "../panels/PanelsSection.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { entryEntries, pinEntry } from "./entryMenu.tsx";
 import { editFlow, flipFlow, flowEntries } from "./flowsMenu.tsx";
@@ -219,6 +220,7 @@ export function FlowsSidePanel() {
             </Text>
           )}
         </div>
+        <PanelsSection />
       </div>
     </>
   );

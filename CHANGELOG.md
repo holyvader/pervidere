@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.133
+## 0.8.136
 - New: One filter row in every panel, bars of one height, and Comfortable or Compact (#266)
   A panel's filters are in the Filter button inside its search field. It names the filter that is on, or counts them, and × puts them off.
   Choose Comfortable (the default) or Compact in Settings › Appearance › Density. It changes the height of bars, rows and code lines; the text keeps its size.
   Flows / Agents / Skills, Folders / Tags and the pull request lists are flat tabs in the bar, and Tests counts passed in green and failed in red.
+
+## 0.8.134
+- New: Ask an assistant for a panel of your own, such as "my open merge requests and what waits for my review"
+  Agents & flows has Panels: say what you want and Claude, Codex or Gemini writes it; it becomes a side view you can move left, right or below.
+  A panel can show merge requests, branches, changed files, test results and scripts as lists, tables and counts; rows open in the app.
+  A panel is a short recipe the app checks and draws, with no code or web addresses in it, kept in the project or for you.
 
 ## 0.8.131
 - Better: Error messages say what is wrong and what to do

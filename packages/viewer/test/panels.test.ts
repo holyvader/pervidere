@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import type { MenuEntry } from "@pervidere/design-system";
+import type { Panel, PanelEntry } from "@pervidere/schema/panels";
+import { blockMenu, browserEntry, newPanelMenu, panelMenu, rowMenu, rowTitle } from "../src/components/panels/panelMenus.tsx";
+import { branchRows, cellText, changeRows, columnsOf, requestRows, scriptRows, testRows, type LiveRow } from "../src/lib/panelRows.ts";
+import { BAR_PANELS, isPanelView, keyOfView, panelViewId, usablePanels, usePanels } from "../src/lib/panels.ts";
+import { allViews } from "../src/lib/viewContainers.ts";
+
+const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
+const inner = (es: MenuEntry[], value: string) => {
+  const e = es.find((x) => "value" in x && x.value === value);
+  return e?.type === "submenu" ? labels(e.entries) : [];
+};
+const panel = (name: string, title = name): Panel => ({ version: 1, name, title, blocks: [{ type: "list", source: "git.requests" }] });
+const entries = (...es: PanelEntry[]) => usePanels.setState({ root: "/p", list: es });
+
+const request = { number: 15, title: "Fix the typo", author: "Eve", headBranch: "fix/typo", baseBranch: "main", state: "open", sha: "abc", url: "https://github.com/acme/demo/pull/15", reviewers: ["bob"], ci: "passed", updatedAt: "2026-01-11T09:00:00Z" };
+const rows = {
+  request: requestRows({ requests: [request, { ...request, number: 16, author: "bob", reviewers: ["EVE"], url: "javascript:alert(1)" }] as never, me: "eve" }),
+  branch: branchRows({ local: [{ ref: "refs/heads/main", name: "main", current: true, author: "eve", subject: "init", date: "2026-01-01T00:00:00Z" }], remote: [], me: "Eve" } as never),
+  file: changeRows([{ path: "src/a.ts", status: "modified", additions: 3, deletions: 1 }, { path: "old.ts", status: "deleted" }] as never),
+  test: testRows({ "a.test.ts::adds": { id: "a.test.ts::adds", file: "a.test.ts", titles: ["math", "adds"], status: "failed", durationMs: 12 } } as never),
+  script: scriptRows({ build: "vite build" }, {}),
+};
+
+beforeEach(() => usePanels.setState({ root: "/p", list: [], dialog: undefined }));
+
+describe("rows from the app's data", () => {
+  test("IDE-92 a merge request row has the list's fields, and says whether it is mine or mine to review whatever the letters' case", () => {
+    const [mine, review] = rows.request as [LiveRow, LiveRow];
+    expect([mine.values.mine, mine.values.review, review.values.mine, review.values.review]).toEqual([true, false, false, true]);
+    expect([mine.kind, mine.values.number, mine.values.branch, mine.values.target]).toEqual(["request", 15, "fix/typo", "main"]);
+    expect(rowTitle(mine)).toContain("Fix the typo");
+  });
+
+  test("IDE-91 a row's link is the source's own web address, and nothing else is a link", () => {
+    expect(rows.request[0]!.url).toBe("https://github.com/acme/demo/pull/15");
+    expect(rows.request[1]!.url).toBeUndefined();
+    for (const r of [...rows.branch, ...rows.file, ...rows.test, ...rows.script]) expect(r.url).toBeUndefined();
+    expect(browserEntry(rows.file[0]!)).toEqual([]);
+  });
+
+  test("each kind of row carries what it opens", () => {
+    expect(rows.branch[0]!.branch?.name).toBe("main");
+    expect(rows.branch[0]!.values.mine).toBe(true);
+    expect(rows.file.map((r) => [r.file?.path, r.values.status])).toEqual([["src/a.ts", "modified"], ["old.ts", "deleted"]]);
+    expect([rows.test[0]!.test?.file, rows.test[0]!.values.status]).toEqual(["a.test.ts", "failed"]);
+    expect([rows.script[0]!.script?.name, rows.script[0]!.values.state]).toEqual(["build", "idle"]);
+  });
+
+  test("a table's columns are the catalogue's fields; what it doesn't have is left out", () => {
+    const cols = columnsOf("git.changes", ["path", "nope", "additions"]);
+    expect(cols.map((c) => c.label)).toEqual(["File", "Added lines"]);
+    expect(cellText(cols[1]!, 3)).toBe("3");
+    expect(cellText(cols[1]!, undefined)).toBe("");
+  });
+});
+
+describe("menus", () => {
+  test("IDE-93 a row has the menu of what it is, in the shared order", () => {
+    const mr = labels(rowMenu("git.requests", rows.request[0]!));
+    expect(mr[0]).toBe("Open in Compare");
+    expect(mr).toContain("Open in browser");
+    expect(mr.at(-1)).toBe("Ask Claude to review");
+    expect(labels(rowMenu("git.branches", rows.branch[0]!))).toEqual(["Show its history", "|", "Copy", "|", "Ask Claude about this branch"]);
+    const file = labels(rowMenu("git.changes", rows.file[0]!));
+    expect(file.slice(0, 3)).toEqual(["Show changes", "Open file", "|"]);
+    expect(file.at(-1)).toBe("Ask Claude about this file");
+    expect(labels(rowMenu("git.changes", rows.file[1]!))).toEqual(["Copy"]);
+    expect(labels(rowMenu("tests.results", rows.test[0]!))).toEqual(["Open the test", "Show in Tests", "|", "Copy", "|", "Ask Claude about this file"]);
+    expect(labels(rowMenu("scripts", rows.script[0]!))).toEqual(["Show its output", "|", "Copy"]);
+    expect(inner(rowMenu("scripts", rows.script[0]!), "copy")).toEqual(["Script", "Command", "State"]);
+  });
+
+  test("IDE-93 nothing in a row's menu opens another editor", () => {
+    for (const [source, r] of [["git.requests", rows.request[0]!], ["git.branches", rows.branch[0]!], ["git.changes", rows.file[0]!], ["tests.results", rows.test[0]!], ["scripts", rows.script[0]!]] as const)
+      expect(JSON.stringify(labels(rowMenu(source, r)))).not.toMatch(/editor|VS Code|Finder only/i);
+  });
+
+  test("the panel's own menu: show, refresh, new │ rename, duplicate, move │ copy, file │ change │ delete last", () => {
+    entries({ name: "my-day", scope: "project", panel: panel("my-day", "My day") }, { name: "mine", scope: "user", panel: panel("mine") }, { name: "evil", scope: "project", invalid: 'The panel has a key it doesn\'t know: "script"' });
+    expect(labels(panelMenu("project/my-day", { show: () => {} }))).toEqual(["Show panel", "Refresh", "New panel…", "|", "Rename…", "Duplicate", "Move to", "|", "Copy", "Show its file", "|", "Change with an assistant…", "|", "Delete…"]);
+    expect(labels(panelMenu("project/my-day"))[0]).toBe("Refresh");
+    expect(inner(panelMenu("project/my-day"), "copy")).toEqual(["Title", "File path", "Recipe (JSON)"]);
+    // a user's panel is outside the project: no file to show in Code
+    expect(labels(panelMenu("user/mine"))).not.toContain("Show its file");
+    // one that can't be used is never drawn, changed or renamed: it can be read and deleted
+    expect(labels(panelMenu("project/evil", { show: () => {} }))).toEqual(["New panel…", "|", "Copy", "Show its file", "|", "Delete…"]);
+    expect(labels(panelMenu("project/gone"))).toEqual(["New panel…"]);
+    expect(labels(newPanelMenu())).toEqual(["New panel…"]);
+  });
+
+  test("a block's menu: refresh, what it reads, change", () => {
+    entries({ name: "my-day", scope: "project", panel: panel("my-day") });
+    expect(labels(blockMenu("project/my-day", "git.requests"))).toEqual(["Refresh", "|", "Copy what it reads (Merge requests)", "|", "Change with an assistant…"]);
+    expect(labels(blockMenu("project/my-day", undefined))).toEqual(["Refresh", "|", "Change with an assistant…"]);
+  });
+});
+
+describe("panels as views", () => {
+  test("IDE-90 a usable panel is a side view that starts on the left and can move; an unusable one is none", () => {
+    entries({ name: "my-day", scope: "project", panel: panel("my-day", "My day") }, { name: "evil", scope: "project", invalid: "no" });
+    const views = allViews().filter((v) => isPanelView(v.id));
+    expect(views).toEqual([{ id: "panel:project/my-day", title: "My day", home: "left", movable: true }] as never);
+    expect(keyOfView(panelViewId("user/mine"))).toBe("user/mine");
+    expect(isPanelView("git")).toBe(false);
+  });
+
+  test("the side bar takes the first few; the rest stay listed in Agents & flows", () => {
+    const many = Array.from({ length: BAR_PANELS + 3 }, (_, i): PanelEntry => ({ name: `p${i}`, scope: "project", panel: panel(`p${i}`) }));
+    entries(...many);
+    expect(allViews().filter((v) => isPanelView(v.id)).length).toBe(BAR_PANELS);
+    expect(usablePanels(many).length).toBe(BAR_PANELS + 3);
+  });
+});

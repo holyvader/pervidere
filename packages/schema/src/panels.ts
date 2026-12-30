@@ -1,0 +1,464 @@
+import { PLUGIN_ICONS, type PluginIcon } from "./plugins.ts";
+
+/*
+ * Custom panels (Bart, 2026-12-30): a side view the user asks an assistant for. The assistant writes a
+ * recipe, never a program: which of the app's data to show (a source of the catalogue below), how to
+ * narrow, order and lay it out, in a fixed set of blocks. The app checks the recipe (`parsePanel`: anything
+ * outside the format is refused, unknown keys too) and draws it with its own components, so a panel holds
+ * no code, no address and no text drawn as a page. A row's link is the source's own, never the recipe's.
+ * Pure: the servers, the viewer and the words told to an assistant (`PANEL_FORMAT`) all read this file.
+ */
+
+export const PANEL_VERSION = 1;
+export const PANEL_LIMITS = {
+  /** A panel's file, in bytes. */
+  file: 32 * 1024,
+  blocks: 12,
+  title: 60,
+  description: 200,
+  heading: 120,
+  note: 300,
+  blockTitle: 80,
+  empty: 120,
+  /** Rows one block shows. */
+  rows: 200,
+  rowsDefault: 50,
+  columns: 6,
+  counts: 6,
+  countLabel: 40,
+  /** Fields one `where` tests. */
+  where: 6,
+  /** Values one test lists. */
+  values: 20,
+  value: 200,
+  /** Panels listed (the project's, then the user's). */
+  list: 100,
+  /** What the user asks for, in characters. */
+  ask: 4000,
+} as const;
+
+/** A panel's name is its file's: `<name>.json`. */
+export const PANEL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+export type PanelValue = string | number | boolean;
+export type PanelFieldType = "text" | "number" | "boolean" | "time" | "choice";
+export interface PanelField {
+  id: string;
+  label: string;
+  type: PanelFieldType;
+  /** A `choice` field's values. */
+  choices?: readonly string[];
+  /** What it is, when the label doesn't say. */
+  says?: string;
+}
+/** What a row is: it decides how the row is drawn, what a click opens and which right-click menu it has. */
+export type PanelRowKind = "request" | "branch" | "file" | "test" | "script";
+export interface PanelSource {
+  id: string;
+  title: string;
+  /** What it lists, told to the assistant and shown when a block has no rows. */
+  says: string;
+  row: PanelRowKind;
+  fields: readonly PanelField[];
+  /** The order its rows come in when a block names none. */
+  sort: PanelSort;
+}
+
+const text = (id: string, label: string, says?: string): PanelField => ({ id, label, type: "text", ...(says ? { says } : {}) });
+const num = (id: string, label: string, says?: string): PanelField => ({ id, label, type: "number", ...(says ? { says } : {}) });
+const bool = (id: string, label: string, says?: string): PanelField => ({ id, label, type: "boolean", ...(says ? { says } : {}) });
+const time = (id: string, label: string): PanelField => ({ id, label, type: "time" });
+const choice = (id: string, label: string, choices: readonly string[]): PanelField => ({ id, label, type: "choice", choices });
+
+/** The catalogue: every source a panel can read. A new one is one more entry here and its reader in the viewer (lib/panelSources.ts). */
+export const PANEL_SOURCES: readonly PanelSource[] = [
+  {
+    id: "git.requests",
+    title: "Merge requests",
+    says: "the open pull requests (GitHub) or merge requests (GitLab) of the project's repository",
+    row: "request",
+    sort: { by: "updated", desc: true },
+    fields: [
+      num("number", "Number"),
+      text("title", "Title"),
+      text("author", "Author"),
+      text("branch", "Branch", "the branch it comes from"),
+      text("target", "Into", "the branch it merges into"),
+      bool("draft", "Draft"),
+      choice("ci", "CI", ["passed", "failed", "running", "pending", "canceled", "skipped"]),
+      num("comments", "Comments"),
+      time("updated", "Updated"),
+      time("created", "Opened"),
+      bool("mine", "Mine", "the user opened it"),
+      bool("review", "Review asked", "the user is asked to review it"),
+    ],
+  },
+  {
+    id: "git.branches",
+    title: "Branches",
+    says: "the repository's branches, local and remote",
+    row: "branch",
+    sort: { by: "date", desc: true },
+    fields: [
+      text("name", "Branch"),
+      bool("current", "Checked out"),
+      bool("remote", "Remote", "a remote's branch, not a local one"),
+      text("author", "Author", "who wrote its newest commit"),
+      text("subject", "Last commit"),
+      time("date", "Last commit at"),
+      text("upstream", "Upstream"),
+      num("ahead", "Ahead", "commits ahead of its upstream"),
+      num("behind", "Behind", "commits behind its upstream"),
+      bool("gone", "Upstream gone", "its upstream was deleted"),
+      bool("mine", "Mine", "the user wrote its newest commit"),
+    ],
+  },
+  {
+    id: "git.changes",
+    title: "Changed files",
+    says: "the files changed in the working tree, as the Changes view lists them",
+    row: "file",
+    sort: { by: "path" },
+    fields: [text("path", "File"), text("folder", "Folder"), choice("status", "Change", ["added", "modified", "deleted", "renamed", "untracked"]), num("additions", "Added lines"), num("deletions", "Removed lines")],
+  },
+  {
+    id: "tests.results",
+    title: "Tests",
+    says: "the results of the tests run in the app, one row per test",
+    row: "test",
+    sort: { by: "file" },
+    fields: [text("name", "Test"), text("file", "File"), choice("status", "Result", ["passed", "failed", "skipped", "todo"]), num("duration", "Milliseconds"), bool("flaky", "Flaky", "it failed, then passed when tried again")],
+  },
+  {
+    id: "scripts",
+    title: "Scripts",
+    says: "the scripts of the project's package.json, and how each one's last run in the app went",
+    row: "script",
+    sort: { by: "name" },
+    fields: [text("name", "Script"), text("command", "Command"), choice("state", "State", ["idle", "running", "exited", "failed", "stopped"]), text("address", "Address", "the local address it printed, a dev server's")],
+  },
+];
+export const panelSource = (id: string): PanelSource | undefined => PANEL_SOURCES.find((s) => s.id === id);
+const fieldOf = (s: PanelSource, id: string) => s.fields.find((f) => f.id === id);
+
+/** One field's test: a value (or any of several), or one of the words below. */
+export type PanelTest = PanelValue | PanelValue[] | { not: PanelValue | PanelValue[] } | { contains: string } | { over: number } | { under: number } | { newer: string } | { older: string };
+export type PanelWhere = Record<string, PanelTest>;
+export interface PanelSort {
+  by: string;
+  desc?: boolean;
+}
+interface Query {
+  source: string;
+  where?: PanelWhere;
+}
+export interface PanelHeading {
+  type: "heading";
+  text: string;
+  note?: string;
+}
+export interface PanelList extends Query {
+  type: "list";
+  title?: string;
+  sort?: PanelSort;
+  limit?: number;
+  /** A field: rows with the same value sit under one heading. */
+  group?: string;
+  /** What it says with no rows. */
+  empty?: string;
+}
+export interface PanelTable extends Query {
+  type: "table";
+  title?: string;
+  columns: string[];
+  sort?: PanelSort;
+  limit?: number;
+  empty?: string;
+}
+export interface PanelCount {
+  type: "count";
+  items: (Query & { label: string })[];
+}
+export type PanelBlock = PanelHeading | PanelList | PanelTable | PanelCount;
+export const PANEL_BLOCKS: readonly PanelBlock["type"][] = ["heading", "list", "table", "count"];
+/** The icons a panel can have in the side bar: the plugins' set. */
+export const PANEL_ICONS: readonly PluginIcon[] = PLUGIN_ICONS;
+
+export interface Panel {
+  version: typeof PANEL_VERSION;
+  name: string;
+  title: string;
+  icon?: PluginIcon;
+  description?: string;
+  blocks: PanelBlock[];
+}
+
+/** A saved panel as the servers list it (GET /api/panels): the recipe, or why its file can't be used. */
+export type PanelEntry = { name: string; scope: "project" | "user" } & ({ panel: Panel } | { invalid: string });
+export interface PanelFiles {
+  panels: PanelEntry[];
+  truncated?: true;
+}
+
+/** One row of a source: its fields' values, and the address the source itself gave for it. */
+export interface PanelRow {
+  id: string;
+  values: Record<string, PanelValue | undefined>;
+  url?: string;
+}
+
+// ── checking a recipe ───────────────────────────────────────────────────────────────────────────
+
+// eslint-disable-next-line no-control-regex -- a text with control characters is refused
+const CONTROL = /[\0-\x1f\x7f]/;
+const AGE = /^(\d{1,4})([hdw])$/;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isValue = (v: unknown): v is PanelValue => (typeof v === "string" && v.length <= PANEL_LIMITS.value && !CONTROL.test(v)) || (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean";
+const list = (names: readonly string[]) => names.join(", ");
+
+/** A panel's file name from its title: "My day!" → "my-day". */
+export function panelNameOf(title: string): string {
+  const name = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+  return name || "panel";
+}
+
+/**
+ * A recipe made safe, or everything wrong with it, each in words that say where and what it should be.
+ * Strict on purpose: a key the format doesn't have is a problem, never ignored, so nothing rides along.
+ */
+export function parsePanel(v: unknown): Panel | string[] {
+  const problems: string[] = [];
+  const bad = (what: string, wants: string) => void problems.push(`${what} should be ${wants}`);
+  if (!isObj(v)) return ["The panel should be one JSON object"];
+  const keys = (o: Record<string, unknown>, known: readonly string[], where: string) => {
+    for (const k of Object.keys(o)) if (!known.includes(k)) problems.push(`${where} has "${k.slice(0, 40)}", which a panel doesn't have: only ${list(known)}`);
+  };
+  const line = (o: Record<string, unknown>, key: string, max: number, where: string, need = false): string | undefined => {
+    const s = o[key];
+    if (s === undefined && !need) return undefined;
+    if (typeof s !== "string" || !s.trim() || s.length > max || CONTROL.test(s)) return void bad(`${where} "${key}"`, `one line of text, up to ${max} characters`);
+    return s.trim();
+  };
+  keys(v, ["version", "name", "title", "icon", "description", "blocks"], "The panel");
+  if (v.version !== undefined && v.version !== PANEL_VERSION) bad('"version"', String(PANEL_VERSION));
+  if (typeof v.name !== "string" || !PANEL_NAME.test(v.name)) bad('"name"', "lowercase letters, digits and dashes, starting with a letter or digit");
+  const title = line(v, "title", PANEL_LIMITS.title, "The panel's", true);
+  const description = line(v, "description", PANEL_LIMITS.description, "The panel's");
+  if (v.icon !== undefined && !PANEL_ICONS.includes(v.icon as PluginIcon)) bad('"icon"', `one of ${list(PANEL_ICONS)}`);
+  const blocks: PanelBlock[] = [];
+  if (!Array.isArray(v.blocks) || !v.blocks.length || v.blocks.length > PANEL_LIMITS.blocks) bad('"blocks"', `a list of 1 to ${PANEL_LIMITS.blocks} blocks`);
+  else
+    v.blocks.forEach((b, i) => {
+      const at = `Block ${i + 1}`;
+      if (!isObj(b) || !PANEL_BLOCKS.includes(b.type as PanelBlock["type"])) return bad(`${at}'s "type"`, `one of ${list(PANEL_BLOCKS)}`);
+      const where = `${at} (${String(b.type)})`;
+      const query = (o: Record<string, unknown>, w: string): Query | undefined => {
+        const source = typeof o.source === "string" ? panelSource(o.source) : undefined;
+        if (!source) return void bad(`${w}'s "source"`, `one of ${list(PANEL_SOURCES.map((s) => s.id))}`);
+        const tests = whereOf(o.where, source, w, problems);
+        return { source: source.id, ...(tests ? { where: tests } : {}) };
+      };
+      const shape = (o: Record<string, unknown>, source: PanelSource) => {
+        const sort = sortOf(o.sort, source, where, problems);
+        const limit = o.limit;
+        if (limit !== undefined && !(typeof limit === "number" && Number.isInteger(limit) && limit >= 1 && limit <= PANEL_LIMITS.rows)) bad(`${where}'s "limit"`, `a whole number from 1 to ${PANEL_LIMITS.rows}`);
+        const empty = line(o, "empty", PANEL_LIMITS.empty, `${where}'s`);
+        const heading = line(o, "title", PANEL_LIMITS.blockTitle, `${where}'s`);
+        return { ...(heading ? { title: heading } : {}), ...(sort ? { sort } : {}), ...(typeof limit === "number" ? { limit } : {}), ...(empty ? { empty } : {}) };
+      };
+      if (b.type === "heading") {
+        keys(b, ["type", "text", "note"], where);
+        const words = line(b, "text", PANEL_LIMITS.heading, `${where}'s`, true);
+        const note = line(b, "note", PANEL_LIMITS.note, `${where}'s`);
+        if (words) blocks.push({ type: "heading", text: words, ...(note ? { note } : {}) });
+      } else if (b.type === "list") {
+        keys(b, ["type", "source", "title", "where", "sort", "limit", "group", "empty"], where);
+        const q = query(b, where);
+        if (!q) return;
+        const source = panelSource(q.source)!;
+        if (b.group !== undefined && !(typeof b.group === "string" && fieldOf(source, b.group))) bad(`${where}'s "group"`, `a field of ${source.id}: ${list(source.fields.map((f) => f.id))}`);
+        blocks.push({ type: "list", ...q, ...shape(b, source), ...(typeof b.group === "string" && fieldOf(source, b.group) ? { group: b.group } : {}) });
+      } else if (b.type === "table") {
+        keys(b, ["type", "source", "title", "where", "sort", "limit", "columns", "empty"], where);
+        const q = query(b, where);
+        if (!q) return;
+        const source = panelSource(q.source)!;
+        const columns = Array.isArray(b.columns) ? b.columns.filter((c): c is string => typeof c === "string" && !!fieldOf(source, c)) : [];
+        if (!Array.isArray(b.columns) || !b.columns.length || b.columns.length > PANEL_LIMITS.columns || columns.length !== b.columns.length || new Set(columns).size !== columns.length)
+          bad(`${where}'s "columns"`, `1 to ${PANEL_LIMITS.columns} different fields of ${source.id}: ${list(source.fields.map((f) => f.id))}`);
+        blocks.push({ type: "table", ...q, columns, ...shape(b, source) });
+      } else {
+        keys(b, ["type", "items"], where);
+        if (!Array.isArray(b.items) || !b.items.length || b.items.length > PANEL_LIMITS.counts) return bad(`${where}'s "items"`, `a list of 1 to ${PANEL_LIMITS.counts} counts`);
+        const items: PanelCount["items"] = [];
+        b.items.forEach((it, k) => {
+          const w = `${where}, count ${k + 1}`;
+          if (!isObj(it)) return bad(w, 'an object with "label" and "source"');
+          keys(it, ["label", "source", "where"], w);
+          const label = line(it, "label", PANEL_LIMITS.countLabel, `${w}'s`, true);
+          const q = query(it, w);
+          if (label && q) items.push({ label, ...q });
+        });
+        blocks.push({ type: "count", items });
+      }
+    });
+  if (problems.length) return problems.slice(0, 20);
+  return { version: PANEL_VERSION, name: v.name as string, title: title!, ...(v.icon ? { icon: v.icon as PluginIcon } : {}), ...(description ? { description } : {}), blocks };
+}
+
+function sortOf(v: unknown, source: PanelSource, where: string, problems: string[]): PanelSort | undefined {
+  if (v === undefined) return undefined;
+  const fields = list(source.fields.map((f) => f.id));
+  if (!isObj(v) || typeof v.by !== "string" || !fieldOf(source, v.by) || (v.desc !== undefined && typeof v.desc !== "boolean") || Object.keys(v).some((k) => k !== "by" && k !== "desc")) {
+    problems.push(`${where}'s "sort" should be {"by": a field of ${source.id}, "desc": true or false}; the fields are ${fields}`);
+    return undefined;
+  }
+  return { by: v.by, ...(v.desc ? { desc: true } : {}) };
+}
+
+function whereOf(v: unknown, source: PanelSource, where: string, problems: string[]): PanelWhere | undefined {
+  if (v === undefined) return undefined;
+  const bad = (what: string, wants: string) => void problems.push(`${what} should be ${wants}`);
+  if (!isObj(v) || Object.keys(v).length > PANEL_LIMITS.where) return void bad(`${where}'s "where"`, `an object of up to ${PANEL_LIMITS.where} fields and what each must be`);
+  const out: PanelWhere = {};
+  for (const [id, t] of Object.entries(v)) {
+    const f = fieldOf(source, id);
+    const at = `${where}'s "where"."${id.slice(0, 40)}"`;
+    if (!f) {
+      bad(`${where}'s "where"`, `about fields of ${source.id} only (${list(source.fields.map((x) => x.id))}); it has "${id.slice(0, 40)}"`);
+      continue;
+    }
+    const fits = (x: unknown): x is PanelValue =>
+      isValue(x) && (f.type === "number" ? typeof x === "number" : f.type === "boolean" ? typeof x === "boolean" : f.type === "choice" ? typeof x === "string" && f.choices!.includes(x) : typeof x === "string");
+    const kind = f.type === "number" ? "a number" : f.type === "boolean" ? "true or false" : f.type === "choice" ? `one of ${list(f.choices!)}` : "text";
+    const many = (x: unknown): x is PanelValue[] => Array.isArray(x) && x.length > 0 && x.length <= PANEL_LIMITS.values && x.every(fits);
+    if (fits(t) || many(t)) {
+      if (f.type === "time") bad(at, '{"newer": "7d"} or {"older": "2w"} (a number, then h, d or w)');
+      else out[id] = t;
+      continue;
+    }
+    const word = isObj(t) && Object.keys(t).length === 1 ? Object.keys(t)[0]! : "";
+    const val = isObj(t) ? t[word] : undefined;
+    if (word === "not" && f.type !== "time" && (fits(val) || many(val))) out[id] = { not: val };
+    else if (word === "contains" && f.type === "text" && typeof val === "string" && !!val && isValue(val)) out[id] = { contains: val };
+    else if ((word === "over" || word === "under") && f.type === "number" && typeof val === "number" && Number.isFinite(val)) out[id] = word === "over" ? { over: val } : { under: val };
+    else if ((word === "newer" || word === "older") && f.type === "time" && typeof val === "string" && AGE.test(val)) out[id] = word === "newer" ? { newer: val } : { older: val };
+    else
+      bad(
+        at,
+        f.type === "time"
+          ? '{"newer": "7d"} or {"older": "2w"} (a number, then h, d or w)'
+          : f.type === "number"
+            ? 'a number, a list of numbers, {"not": …}, {"over": n} or {"under": n}'
+            : f.type === "text"
+              ? 'text, a list of texts, {"not": …} or {"contains": "…"}'
+              : `${kind}, a list of them, or {"not": …}`,
+      );
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A panel's file, as the app writes it. */
+export const panelText = (p: Panel) => `${JSON.stringify(p, null, 2)}\n`;
+
+/** The JSON in an assistant's answer: the whole answer, or what a code fence or the outermost braces hold. Undefined: none. */
+export function panelAnswer(answer: string): unknown {
+  const tries = [answer.trim(), /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(answer)?.[1] ?? "", answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)];
+  for (const t of tries) {
+    if (!t.startsWith("{")) continue;
+    try {
+      return JSON.parse(t);
+    } catch {
+      // the next way
+    }
+  }
+  return undefined;
+}
+
+// ── reading rows the way a block asks ──────────────────────────────────────────────────────────
+
+const same = (a: PanelValue | undefined, b: PanelValue) => (typeof a === "string" && typeof b === "string" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const ageMs = (age: string) => {
+  const m = AGE.exec(age);
+  return m ? Number(m[1]) * { h: 3_600_000, d: 86_400_000, w: 604_800_000 }[m[2] as "h" | "d" | "w"] : 0;
+};
+
+/** Whether a row passes every test (a field the row doesn't have fails all but `not`). */
+export function passes(row: PanelRow, where: PanelWhere | undefined, now = Date.now()): boolean {
+  if (!where) return true;
+  return Object.entries(where).every(([id, t]) => {
+    const v = row.values[id];
+    const any = (x: PanelValue | PanelValue[]) => (Array.isArray(x) ? x : [x]).some((one) => same(v, one));
+    if (!isObj(t)) return any(t as PanelValue | PanelValue[]);
+    if ("not" in t) return !any(t.not);
+    if ("contains" in t) return typeof v === "string" && v.toLowerCase().includes(t.contains.toLowerCase());
+    if ("over" in t) return typeof v === "number" && v > t.over;
+    if ("under" in t) return typeof v === "number" && v < t.under;
+    const at = typeof v === "string" ? Date.parse(v) : Number.NaN;
+    if (Number.isNaN(at)) return false;
+    return "newer" in t ? now - at <= ageMs(t.newer) : now - at > ageMs(t.older);
+  });
+}
+
+function order(a: PanelValue | undefined, b: PanelValue | undefined): number {
+  // what has no value goes last, whichever way the rest goes
+  if (a === undefined || b === undefined) return 0;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(b) - Number(a);
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+}
+
+/** The rows a block shows: those that pass, in its order (else the source's), up to its limit. `more`: how many the limit left out. */
+export function panelRows(rows: readonly PanelRow[], q: { source: string; where?: PanelWhere; sort?: PanelSort; limit?: number }, now = Date.now()): { rows: PanelRow[]; more: number } {
+  const sort = q.sort ?? panelSource(q.source)?.sort;
+  const kept = rows.filter((r) => passes(r, q.where, now));
+  if (sort) {
+    const have = kept.filter((r) => r.values[sort.by] !== undefined).sort((a, b) => order(a.values[sort.by], b.values[sort.by]) * (sort.desc ? -1 : 1));
+    kept.splice(0, kept.length, ...have, ...kept.filter((r) => r.values[sort.by] === undefined));
+  }
+  const limit = Math.min(q.limit ?? PANEL_LIMITS.rowsDefault, PANEL_LIMITS.rows);
+  return { rows: kept.slice(0, limit), more: Math.max(0, kept.length - limit) };
+}
+
+/** A list's rows under their group's heading, in the order the groups first appear. */
+export function panelGroups(rows: readonly PanelRow[], group: string | undefined): { label?: string; rows: PanelRow[] }[] {
+  if (!group) return rows.length ? [{ rows: [...rows] }] : [];
+  const out = new Map<string, PanelRow[]>();
+  for (const r of rows) {
+    const v = r.values[group];
+    const label = v === undefined || v === "" ? "None" : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
+    out.set(label, [...(out.get(label) ?? []), r]);
+  }
+  return [...out].map(([label, rs]) => ({ label, rows: rs }));
+}
+
+/** The sources a panel reads, each once. */
+export const panelSourcesOf = (p: Panel): string[] => [...new Set(p.blocks.flatMap((b) => (b.type === "heading" ? [] : b.type === "count" ? b.items.map((i) => i.source) : [b.source])))];
+
+// ── what an assistant is told ──────────────────────────────────────────────────────────────────
+
+const fieldLine = (f: PanelField) => `${f.id} (${f.type === "choice" ? f.choices!.join(" | ") : f.type}${f.says ? `: ${f.says}` : ""})`;
+
+/** The recipe's format and the catalogue, in words: written from the lists above, so it never says something the check refuses. */
+export const PANEL_FORMAT = [
+  "A panel is one JSON object:",
+  `{"title": "…", "icon": "…", "description": "…", "blocks": [ … ]}`,
+  `"title": up to ${PANEL_LIMITS.title} characters, what the panel is called. "icon" (optional): one of ${list(PANEL_ICONS)}. "description" (optional): one line on what it shows.`,
+  `"blocks": 1 to ${PANEL_LIMITS.blocks} of these, drawn top to bottom:`,
+  `- {"type": "heading", "text": "…", "note": "…"}: a title for the blocks under it; "note" is an optional line of plain text.`,
+  `- {"type": "list", "source": "…", "title": "…", "where": {…}, "sort": {"by": "<field>", "desc": true}, "limit": 20, "group": "<field>", "empty": "…"}: one row per item; the app decides how a row of that source looks and what a click opens. Only "source" is needed.`,
+  `- {"type": "table", "source": "…", "columns": ["<field>", …], "title": "…", "where": {…}, "sort": {…}, "limit": 20, "empty": "…"}: the same rows in 1 to ${PANEL_LIMITS.columns} columns.`,
+  `- {"type": "count", "items": [{"label": "…", "source": "…", "where": {…}}]}: 1 to ${PANEL_LIMITS.counts} numbers side by side, each how many rows of a source pass its "where".`,
+  `"where" keeps the rows whose fields pass: {"<field>": value} (text ignores capitals), {"<field>": [any of these]}, {"<field>": {"not": value}}, text also {"contains": "…"}, a number also {"over": n} or {"under": n}, a time only {"newer": "7d"} or {"older": "2w"} (a number, then h, d or w). Every field named must pass.`,
+  `"limit": at most ${PANEL_LIMITS.rows} rows (${PANEL_LIMITS.rowsDefault} when left out). "empty": what the block says with no rows.`,
+  "There is nothing else: no code, no HTML, no addresses, no other keys. Links come from the rows themselves. What the user asks for that these can't show, leave out, and say so in \"description\".",
+  "The sources and their fields:",
+  ...PANEL_SOURCES.map((s) => `- ${s.id}: ${s.says}. Fields: ${s.fields.map(fieldLine).join(", ")}.`),
+].join("\n");

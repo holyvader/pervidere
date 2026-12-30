@@ -2316,7 +2316,8 @@ export interface ThreadRecord {
   base?: string;
   /** The branch's tip as the app last set it (compare-and-swap for Keep / Discard). */
   tip?: string;
-  archived?: "applied" | "kept" | "discarded" | "lost";
+  /** `closed`: a chat in the project's folder put away; its conversation is in Main's History. */
+  archived?: "applied" | "kept" | "discarded" | "lost" | "closed";
   /** A flow's run outside the chat: shown in the Flows view, not among the threads, with a limit of its own. */
   flow?: true;
 }

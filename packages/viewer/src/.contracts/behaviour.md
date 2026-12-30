@@ -173,3 +173,5 @@ IDE-87 looking for requests the code doesn't tell, after a project is read, neve
   tags: projects
 IDE-88 loading a project, or reading it again, never holds the window: its data is read apart and arrives in pieces, and what the panels ask of all of it is worked out a bit at a time, before it's shown
   tags: projects
+IDE-89 a chat closes from its tab: the tab goes and its conversations are in Main's History; it is asked first only when it still works, has messages waiting or has its own copy of the project; Main stays
+  tags: assistants

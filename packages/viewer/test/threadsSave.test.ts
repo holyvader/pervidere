@@ -6,7 +6,7 @@ import { repeatLoop } from "../src/lib/loopGraph.ts";
 import { claudeWorking } from "../src/lib/watch.ts";
 import { threadMenu } from "../src/components/agent/Threads.tsx";
 import { switchTo } from "../src/lib/openProjects.ts";
-import { discardThreadsOf, finishThread, isDiscarding, selectThread, threadsOfProjects, threadsWithState, useThreads } from "../src/lib/threads.ts";
+import { closeThread, closingStops, convOf, discardThreadsOf, finishThread, isDiscarding, selectThread, threadsOfProjects, threadsWithState, useThreads } from "../src/lib/threads.ts";
 import { useExplorer } from "../src/store.ts";
 
 /*
@@ -232,5 +232,74 @@ describe("conversations are saved in every path (B1)", () => {
     selectThread(iso.id);
     expect(useThreads.getState().byProject["/p"]!.active).toBe(iso.id);
     selectThread("main");
+  });
+
+  test("IDE-89 a closed chat leaves the strip, what it did is stopped, and its conversations are in Main's History; Main stays", async () => {
+    historyDelay = 10;
+    turnDelay = 5000;
+    finishes.length = 0;
+    // the server: a closed chat is archived in its list, a stop ends the turn
+    const rec: ThreadRecord = { id: "gggg7777", rootDir: "/p", title: "Header work", createdAt: "", isolated: false };
+    threads.push(rec);
+    finishAnswer = async () => (threads.splice(threads.indexOf(rec), 1, { ...rec, archived: "closed" }), new Response(JSON.stringify({ ok: true })));
+    useThreads.setState((s) => ({ byProject: { ...s.byProject, "/p": { ...s.byProject["/p"]!, list: [...threads] } } }));
+    selectThread(rec.id);
+    await wait(50);
+    // its own ids: the server of this test answers every thread the same history
+    useAgent.setState({ conversationId: "mine", items: [{ kind: "user", text: "tidy the header" }], past: [{ ...OLD, id: "mine-before" }] });
+    expect(closingStops("/p", rec.id)).toBe(false);
+    useAgent.setState({ queue: [{ id: "q", text: "then the footer" }] });
+    expect(closingStops("/p", rec.id)).toBe(true);
+    puts.length = 0;
+    expect(await closeThread("/p", rec.id)).toBe(true);
+    expect(finishes).toEqual([{ path: "/p", id: rec.id, action: "close" }]);
+    expect(threadsWithState("/p").some((t) => t.rec.id === rec.id)).toBe(false);
+    expect(convOf("/p", rec.id)?.queue).toBeUndefined();
+    expect(useThreads.getState().byProject["/p"]!.active).toBe("main");
+    // on top, under the chat's name, with the ones before it
+    expect(useAgent.getState().past[0]).toMatchObject({ id: "mine", title: "Header work", items: [{ text: "tidy the header" }] });
+    expect(useAgent.getState().past.map((r) => r.id)).toContain("mine-before");
+    await wait(700);
+    expect((lastPut("main")!.history.past as { id: string }[])[0]!.id).toBe("mine");
+    // nothing that still names it opens it, and it isn't closed twice
+    selectThread(rec.id);
+    expect(useThreads.getState().byProject["/p"]!.active).toBe("main");
+    expect(await closeThread("/p", rec.id)).toBe(false);
+    expect(await closeThread("/p", "main")).toBe(false);
+  });
+
+  test("IDE-89 closed in the background, Main's History is saved even when Main's conversation is empty; refused, the chat stays", async () => {
+    const rec: ThreadRecord = { id: "hhhh8888", rootDir: "/p", title: "Footer", createdAt: "", isolated: false };
+    threads.push(rec); // the server lists it too
+    useThreads.setState((s) => ({ byProject: { ...s.byProject, "/p": { ...s.byProject["/p"]!, list: [...threads] } } }));
+    selectThread("main");
+    useAgent.setState({ items: [], past: [] });
+    selectThread("abcd1234");
+    await wait(50);
+    const notices: string[] = [];
+    const notify = useExplorer.getState().notify;
+    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as typeof notify });
+    finishAnswer = async () => new Response(JSON.stringify({ error: "no" }), { status: 409 });
+    expect(await closeThread("/p", rec.id)).toBe(false);
+    useExplorer.setState({ notify });
+    expect(notices).toEqual(["The chat wasn't closed: no"]);
+    puts.length = 0;
+    finishAnswer = async () => new Response(JSON.stringify({ ok: true }));
+    expect(await closeThread("/p", rec.id)).toBe(true);
+    expect(useThreads.getState().byProject["/p"]!.active).toBe("abcd1234");
+    await wait(700);
+    expect((lastPut("main")!.history.past as { title: string }[]).map((r) => r.title)).toContain("Footer");
+  });
+
+  test("IDE-89 the tab's menu closes a chat; Main has New conversation instead", () => {
+    let closed = 0;
+    const chat = { id: "abcd1234", rootDir: "/p", title: "T", createdAt: "", isolated: false };
+    const menu = threadMenu("/p", chat, "idle", () => {}, false, () => void closed++);
+    expect(menu).toMatchObject([{ value: "close", label: "Close" }]);
+    (menu[0] as { onSelect: () => void }).onSelect();
+    expect(closed).toBe(1);
+    expect(threadMenu("/p", chat, "working", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["stop", "close"]);
+    expect(threadMenu("/p", { ...chat, isolated: true }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["open", "apply", "keep", "close", "discard"]);
+    expect(threadMenu("/p", { ...chat, id: "main" }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["new"]);
   });
 });

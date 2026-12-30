@@ -58,6 +58,8 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         flow's step waits (`folderFree`). A worktree is made only when asked for: the assistant ends its answer with a
                         ```pervidere-worktree block (scanner/src/worktreeRule.ts), lib/chatWorktree.ts makes it with `createWorktree`, opens it
                         and sends the task there; WorktreeCard draws the block. Threads with their own copy: a flow's, and those from before.
+                        **Closing a chat** (Bart, 2026-12-30; IDE-89): `closeThread` (lib/threads.ts) stops it, archives its record (`closed`) and puts
+                        its conversations in Main's History (`toMainHistory`, also after Apply / Keep / Discard); a flow's run only leaves the strip.
                         **MR / PR links**: only full URLs; a bare `!12` / `#12` is text (it may be another repository's), and APPEND_PROMPT asks for full URLs.
                         **The row under the message box** (messageRow.css; IDE-72, IDE-73): Mode, assistant, Agent, Effort (EffortPicker.tsx,
                         lib/effort.ts: `Conversation.effort`, unset = the AI settings'; `effortSent` at the turn), flows (FlowsMenu.tsx:

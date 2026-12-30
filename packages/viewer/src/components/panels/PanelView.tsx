@@ -1,17 +1,18 @@
-import { ActionIconButton, Button, EmptyState, ProgressBar } from "@pervidere/design-system";
+import { ActionIconButton, Button, EmptyState, ProgressBar, SwitchField } from "@pervidere/design-system";
 import { IconMore, IconRescan } from "@pervidere/design-system/icons";
-import { type PanelBlock, type PanelCount, type PanelList, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
+import { type PanelBlock, type PanelCount, type PanelList, type PanelSwitches, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
 import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
 import { useCatalogue } from "../../lib/panelCatalogue.ts";
 import { cellText, columnsOf, type LiveRow, rowLook, tableStacks } from "../../lib/panelRows.ts";
 import { openPanelDialog, type PanelKey, usePanels, panelKey } from "../../lib/panels.ts";
 import { AUTO_MS, loadPanelData, panelReads, usePanelData, useSourceRows } from "../../lib/panelSources.ts";
+import { type LiveSwitch, liveSwitch } from "../../lib/panelSwitches.ts";
 import { stateOf, usePlugins } from "../../lib/pluginsStore.ts";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
 import { TONE_COLOR } from "../plugins/toneColor.ts";
-import { blockMenu, openRow, panelMenu, rowMenu, rowTitle } from "./panelMenus.tsx";
+import { blockMenu, openRow, panelMenu, rowMenu, rowTitle, switchMenu } from "./panelMenus.tsx";
 import "../plugins/pluginView.css";
 import "./panels.css";
 
@@ -89,6 +90,7 @@ function Block({ viewKey, block }: { viewKey: PanelKey; block: PanelBlock }) {
       </div>
     );
   if (block.type === "count") return <Counts viewKey={viewKey} block={block} />;
+  if (block.type === "switches") return <Switches viewKey={viewKey} block={block} />;
   return block.type === "list" ? <List viewKey={viewKey} block={block} /> : <Table viewKey={viewKey} block={block} />;
 }
 
@@ -282,6 +284,35 @@ function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
         </div>
       )}
       {(!rows.length || more > 0) && <Quiet block={block} note={note} loading={loading} more={rows.length ? more : 0} />}
+    </div>
+  );
+}
+
+/**
+ * Some of the app's switches (IDE-190, IDE-191): each is the setting itself, under the name Settings has
+ * for it, so the panel and Settings always agree. The recipe only chose which; one the app doesn't offer
+ * in panels was refused when the panel was read, and isn't drawn here either.
+ */
+function Switches({ viewKey, block }: { viewKey: PanelKey; block: PanelSwitches }) {
+  const items = block.items.flatMap((id) => liveSwitch(id) ?? []);
+  const title = block.title ?? "Settings";
+  return (
+    <div data-block="switches" role="group" aria-label={title}>
+      <div className="pv-cpanel__title" role="heading" aria-level={3} onContextMenu={stopAnd((e) => openMenu(e, () => blockMenu(viewKey, undefined), title))}>
+        <span>{title}</span>
+      </div>
+      {items.map((s) => (
+        <SwitchRow key={s.id} viewKey={viewKey} item={s} />
+      ))}
+    </div>
+  );
+}
+
+function SwitchRow({ viewKey, item }: { viewKey: PanelKey; item: LiveSwitch }) {
+  const on = item.use();
+  return (
+    <div className="pv-cpanel__switch" data-switch={item.id} data-on={on || undefined} data-menu="" tabIndex={-1} onContextMenu={stopAnd((e) => openMenu(e, () => switchMenu(viewKey, item, on), item.label))}>
+      <SwitchField size="xs" px="12px" minH="var(--pv-row-h)" ariaLabel={item.label} label={item.label} hint={`Settings › ${item.section}`} checked={on} onCheckedChange={item.set} />
     </div>
   );
 }

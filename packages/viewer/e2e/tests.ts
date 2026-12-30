@@ -350,6 +350,8 @@ try {
   await bar.waitFor({ timeout: 10000 });
   const barText = (await bar.innerText()).replace(/\s+/g, " ");
   check(barText.includes("4 passed 1 failed 2 not run"), `the bar: the file's last result, the template's cases counted (7: m5, F5.5: ${barText})`);
+  // (the bar is there before the editor has drawn the file)
+  await page.locator(".cm-pvTestFail").first().waitFor({ timeout: 8000 }).catch(() => {});
   check(await page.locator('.cm-pvTest[data-line="4"][data-st="passed"]').isVisible(), "gutter: ▶ on a passed test (line 4)");
   check(await page.locator('.cm-pvTest[data-line="8"][data-st="failed"]').isVisible(), "gutter: ✗ on the failed test (line 8)");
   check(await page.locator(".cm-pvTestFail").first().isVisible(), "the failure shows under its line");
@@ -517,6 +519,7 @@ try {
     await copyCmd.click({ button: "right" });
     check(has(await labelsOr(), "Copy command line"), "R3: the Copy the command line button's menu");
     check(has(await shiftF10(copyCmd), "Copy command line"), "R3: ⇧F10 on the Copy button opens its menu");
+    await strip.getByRole("tab", { name: "Result" }).click();
 
     // R1: ⌃⇧R on the diagram with an element of price.ts selected runs price.test.ts
     await rail.click();

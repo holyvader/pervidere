@@ -31,7 +31,7 @@
     "e2e:name-groups": "bun e2e/nameGroups.ts",
     "e2e:density": "bun e2e/density.ts",
     "e2e:call-tree": "bun e2e/callTree.ts",
-    "e2e:yaml": "bun e2e/yaml.ts",
+    "e2e:keys": "bun e2e/keyCrumbs.ts",
     "e2e:markdown": "bun e2e/markdown.ts",
     "e2e:database": "bun e2e/database.ts",
     "e2e:backends": "bun e2e/backends.ts",

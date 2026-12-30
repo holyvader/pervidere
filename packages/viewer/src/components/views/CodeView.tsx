@@ -9,6 +9,7 @@ import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCode
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { useDiffChanges } from "../../lib/diffChanges.ts";
+import { useTreeWalk } from "../../lib/treeDiffView.ts";
 import { type Keymap, keyHint, useKeymap } from "../../lib/keymap.ts";
 import { canRevealFiles, REVEAL_LABEL, revealFile } from "../../lib/revealFile.ts";
 import { copySubmenu, showInSubmenu } from "../menus/elementMenu.tsx";
@@ -401,11 +402,11 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
           )}
           {view === "tree" ? (
             <div className="pv-fileview__body">
-              <RenderTreeView file={active} />
+              <RenderTreeView file={active} side={side} />
             </div>
           ) : view === "calls" ? (
             <div className="pv-fileview__body">
-              <CallTreeView file={active} />
+              <CallTreeView file={active} side={side} />
             </div>
           ) : (
           <>
@@ -620,15 +621,19 @@ function ProblemsCount({ file }: { file: string }) {
  * A changed file's diff against HEAD (or the base branch: the Changes view's choice): the toggle,
  * and while it's on, which change the caret is in with the previous / next arrows (F7 / ⇧F7).
  * It stands at the row's right end, the toggle last, so nothing on the row moves it (contract IDE-133).
- * The diff is in the code (`inCode`): from a tree the toggle opens it there.
+ * In a tree (not `inCode`) the diff is in the tree, and the arrows walk its changes (contract IDE-134).
  */
 function DiffTools({ snapshot, file, side, inCode }: { snapshot: Snapshot; file: string; side: GroupSide; inCode: boolean }) {
   const listed = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files.some((f) => f.path === file) : false));
   const ref = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.ref : undefined));
-  const on = useCodeEditor((s) => !!s.diff[file]) && inCode;
-  const changes = useDiffChanges((s) => (s.file === file ? s : undefined));
+  const on = useCodeEditor((s) => !!s.diff[file]);
+  // (in a tree: its own changes, and its own walk between them: lib/treeDiffView.ts)
+  const inText = useDiffChanges((s) => (s.file === file ? s : undefined));
+  const walk = useTreeWalk((s) => (s[side]?.file === file ? s[side] : undefined));
+  const changes = inCode ? inText : walk;
   if (isComparison(snapshot) || (!listed && !on)) return null;
   const step = (next: boolean) => {
+    if (!inCode) return walk?.go(next ? 1 : -1);
     const view = session.current?.view;
     if (!view) return;
     (next ? goToNextChunk : goToPreviousChunk)(view);
@@ -645,7 +650,7 @@ function DiffTools({ snapshot, file, side, inCode }: { snapshot: Snapshot; file:
       )}
       {on && <span className="pv-codev__diff-count" data-ref="">Diff vs {ref ?? "HEAD"}</span>}
       {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
-      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => (on ? setTabDiff(file, false) : showDiffHere(file, side))}>
+      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? (inCode ? "Leave the diff: the file's current code (Esc)" : "Leave the diff: the tree as the file is now (Esc)") : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => (on ? setTabDiff(file, false) : showDiffHere(file, side))}>
         <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
       </button>
     </span>

@@ -227,12 +227,16 @@ tickets: #277
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278
 
-## IDE-132 a file's diff shows its changes wherever it is asked for, in Changes, on the file's row or from a tree, with an assistant's changes on screen too: in Code, with a change in sight; a deleted file's opens in All changes
+## IDE-132 a file's diff shows its changes wherever it is asked for, with an assistant's changes on screen too: from Changes in Code with a change in sight, from the file's row in the view it is in; a deleted file's opens in All changes
 Bart (2026-12-30): "show diff doesn't work or work for some files only even if I select them from the Changes panel". Three things left the row saying "Diff vs master" with no diff: an assistant's changes on screen (its marks are against "before Claude", and the diff was switched off with them), a group showing the Call tree or Render tree, and a change further down than the first screen of the file. A deleted file's row did nothing.
 tickets: #284
 
 ## IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
 Bart (2026-12-30): "do not show in breadcrumb what is selected in the file, not needed and moves the button". The file's own segment still lists its declarations. The keys of a YAML or JSON file stay (IDE-55, which he asked for), so the button stands at the row's right end, where they don't move it.
+tickets: #284
+
+## IDE-134 Show diff in a file's Call tree or Render tree shows the diff in that tree: a new or changed call or element marked on its row, a gone one where it was, a changed declaration with its lines added and removed, and how many changed lines the tree has no row for, with the way to them in Code; Show file leaves the tree as it was
+Bart (2026-12-30), about Show diff with the Call tree or Render tree open: "can we add diff there". It first switched the group to Code. Both texts of the file are read by the same patterns (lib/treeDiff.ts), so a row says what really differs. A tree can't show a changed text, style or type: the declaration it is in says how many lines changed and leads to them, and lines outside any declaration in the tree are counted under it, so the diff never looks empty. A click in Changes still opens Code, the one view every kind of file has.
 tickets: #284
 
 ## IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update

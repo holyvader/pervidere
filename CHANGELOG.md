@@ -13,9 +13,9 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 ## 0.8.159
 - Fixed: Show diff shows the changes of every file (#284)
-  The diff stayed empty while an assistant's changes were on screen, and in the Call tree and Render tree. It now opens in Code, at a change, also one far down a long file.
-  A click on a deleted file in Changes shows what was in it.
-  The row over a file names only its path, and Show diff keeps its place at the right.
+  In the Call tree and Render tree it shows the diff in the tree: calls and elements that are new, changed or gone.
+  The diff no longer stays empty while an assistant's changes are on screen, and opens at a change far down a long file too.
+  A click on a deleted file in Changes shows what was in it. The row over a file names only its path, so Show diff keeps its place.
 
 ## 0.8.158
 - Fixed: Plugins you turned on, Jira too, and your other settings stay after a restart or an update (#283)

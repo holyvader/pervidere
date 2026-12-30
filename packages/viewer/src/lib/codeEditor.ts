@@ -418,10 +418,9 @@ export function setTabDiff(file: string, on: boolean) {
   useCodeEditor.setState({ diff: on ? { ...rest, [file]: true } : rest, diffGo: undefined });
 }
 
-/** The diff of the file shown in a group: always in its Code (a tree has none), with a change on screen. */
+/** The diff of the file shown in a group, in the view it is in: Code with a change on screen, or its tree with the changes in it (contract IDE-134). */
 export function showDiffHere(file: string, side: GroupSide) {
   focusGroup(side);
-  useExplorer.getState().setFileView("code", side);
   setTabDiff(file, true);
   useCodeEditor.setState({ diffGo: { file, line: useCodeEditor.getState().caret[file]?.line ?? 1, inSight: true } });
 }

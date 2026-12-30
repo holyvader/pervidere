@@ -26,10 +26,11 @@ describe("a file's diff", () => {
     expect(changeFrom(EditorState.create({ doc: "", extensions: diffAgainst("a\nb") }), 1)).toBe(0);
   });
 
-  test("IDE-132 from a tree, and from Changes, it is shown in Code", () => {
-    for (const open of [() => showDiffHere("a.ts", "left"), () => openDiff("a.ts")]) {
+  test("IDE-132 from Changes, and in Code, it is shown in Code", () => {
+    const fromChanges = () => openDiff("a.ts");
+    for (const open of [() => showDiffHere("a.ts", "left"), fromChanges]) {
       setTabDiff("a.ts", false);
-      useExplorer.getState().setFileView("calls", "left");
+      useExplorer.getState().setFileView(open === fromChanges ? "calls" : "code", "left");
       open();
       expect(useExplorer.getState().groupViews.left).toBe("code");
       expect(useCodeEditor.getState().diff["a.ts"]).toBe(true);

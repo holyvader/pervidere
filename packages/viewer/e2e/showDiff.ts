@@ -1,7 +1,7 @@
 /**
  * Show diff in Code, end to end, in Chromium against the Vite dev server (PORT, default 5653): every kind of
- * changed file picked in Changes shows its changes, one after another, from a tree and with an assistant's
- * changes on screen too; and the path row names only the file (contracts IDE-132, IDE-133).
+ * changed file picked in Changes shows its changes, one after another, with an assistant's changes on screen
+ * too; a tree shows them in itself; and the path row names only the file (contracts IDE-132 to IDE-134).
  * Self-contained: a small repository on a branch, with committed, staged, unstaged, renamed and new files.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/showDiff.ts [outDir]
  */
@@ -46,6 +46,7 @@ function Note${name}() {
 const PAGE = "src/app/[appBasePath]/[locale]/(public)/payment/[id]/status/page.tsx";
 const FAILED = "src/app/[appBasePath]/[locale]/(public)/payment/[id]/failed/page.tsx";
 const CRLF = "src/windows.ts";
+const CART = "src/cart/Cart.tsx";
 const MOVED = "src/lib/moved.ts";
 const lib = (n: number) => Array.from({ length: 12 }, (_, i) => `export const value${i} = ${i === 5 ? n : i};`).join("\n") + "\n";
 write("package.json", `{ "name": "shop", "version": "1.0.0", "dependencies": { "react": "19.0.0", "next": "16.0.0" } }\n`);
@@ -56,6 +57,29 @@ write("src/lib/old.ts", lib(5));
 write("src/lib/staged.ts", lib(5));
 write("src/lib/fetch.mjs", lib(5));
 write("src/same.ts", lib(5));
+write("src/cart/lib.ts", `export function useCart(of: string) { return of; }\nexport function track(x: string) { return x; }\nexport function load(n: number) { return n; }\nexport function save(f: () => void) { f(); }\n`);
+write("src/cart/ui.tsx", `export function Card({ children }: any) { return <section>{children}</section>; }\nexport function Row({ name }: any) { return <p>{name}</p>; }\nexport function Badge({ tone }: any) { return <b>{tone}</b>; }\nexport function Total() { return <i />; }\n`);
+write(CART, `import { useCart, track, load } from "./lib";
+import { Card, Row, Badge } from "./ui";
+
+export function Cart() {
+  const cart = useCart("all");
+  track("open");
+  load(1);
+  return (
+    <Card>
+      <Badge tone="old" />
+      <Row name="a" />
+    </Card>
+  );
+}
+function old() {
+  return track("x");
+}
+export function quiet() {
+  return track("q");
+}
+`);
 write(CRLF, lib(5).replace(/\n/g, "\r\n"));
 write("src/styles.css", "a { color: red; }\nb { color: blue; }\n");
 write("src/data.json", `{\n  "a": 1,\n  "b": { "c": 2 }\n}\n`);
@@ -79,6 +103,25 @@ write("src/styles.css", "a { color: green; }\nb { color: blue; }\n");
 write("src/data.json", `{\n  "a": 1,\n  "b": { "c": 3 }\n}\n`);
 write("README.md", "# Shop\n\nnew\n");
 write("src/new.ts", lib(54));
+write(CART, `import { useCart, load, save } from "./lib";
+import { Card, Row, Total } from "./ui";
+
+export function Cart() {
+  const cart = useCart("mine");
+  load(1);
+  save(() => load(2));
+  return (
+    <Card>
+      <Row name="b" />
+      <Total />
+    </Card>
+  );
+}
+export function quiet() {
+  return 1;
+}
+export const LIMIT = 3;
+`);
 rmSync(join(proj, "src/gone.ts"));
 /** Changed since master, each with one change. */
 const CHANGED = [PAGE, FAILED, MOVED, "src/lib/staged.ts", "src/lib/fetch.mjs", CRLF, "src/styles.css", "src/data.json", "README.md", "src/new.ts"];
@@ -151,20 +194,67 @@ try {
   const quick = await shows();
   check(quick.ok, "IDE-132 rows picked quickly: the last one shows its changes", quick.s);
 
-  // from a tree: the diff is in the code
+  // in a tree: the diff is in the tree (contract IDE-134)
+  const setView = async (v: string) => (await pg.evaluate((x) => (window as any).__pv.getState().setFileView(x), v), await pg.waitForTimeout(300));
+  const said = () => pg.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pv-fileview__body [data-tdiff-key], .pv-fileview__body .pv-base-was, .pv-fileview__body [data-tdiff]')].map((e) => `${e.dataset.base ?? e.dataset.tdiff ?? (e.classList.contains("pv-base-was") ? "-" : "M")} ${(e.querySelector(".pv-calls__src, .pv-rtree__line") as HTMLElement).innerText.replace(/\s+/g, " ").trim()}`));
+  const inTree = async () => {
+    await pg.locator(".pv-fileview__body [data-tdiff-key]").first().waitFor({ timeout: 4000 }).catch(() => undefined);
+    await pg.waitForTimeout(200);
+    return said();
+  };
+  await row(CART).click();
+  await shows();
+  await toggle.click();
+  await setView("calls");
+  const plainRows = await pg.locator(".pv-fileview__body [role=treeitem]").count();
+  await toggle.click();
+  const calls = await inTree();
+  await shot("calls");
+  const has = (list: string[], sign: string, text: string) => list.some((x) => x.startsWith(`${sign} `) && x.includes(text));
+  check(has(calls, "-", 'track("open")') && has(calls, "+", "save") && has(calls, "~", 'useCart("mine")') && has(calls, "-", 'useCart("all")') && has(calls, "-", "function old()"), "IDE-134 the Call tree shows the calls that are new, changed and gone", calls);
+  check(/Show file/.test(await toggle.innerText()) && /\d+ changes?/.test(await pathRow.innerText()) && (await pg.locator(".cm-editor").count()) === 0, "IDE-134 the tree stays, and the row says how many changes it has", await pathRow.innerText());
+  await shot("calls");
+  const order = await pg.locator(".pv-fileview__body [role=treeitem]").allInnerTexts();
+  const spot = (t: string) => order.findIndex((x) => x.includes(t));
+  check(spot("track(") > spot("useCart(") && spot("track(") < spot("load("), "IDE-134 a call that is gone stands where it was", order);
+  await pg.keyboard.press("F7");
+  await pg.waitForTimeout(150);
+  const one = await pathRow.innerText();
+  await pg.keyboard.press("F7");
+  await pg.waitForTimeout(150);
+  check(/change 1 of/.test(one) && /change 2 of/.test(await pathRow.innerText()), "IDE-134 F7 goes from change to change", [one, await pathRow.innerText()]);
+  await pg.locator(".pv-base-was", { hasText: 'track("open")' }).click({ button: "right" });
+  const items = await pg.getByRole("menuitem").allInnerTexts();
+  check(["Show this diff in Code", "Next change", "Leave the diff", "Copy this code"].every((t) => items.some((i) => i.includes(t))), "a gone call has its menu", items);
+  await pg.getByRole("menuitem", { name: "Show this diff in Code" }).click();
+  const fromTree = await shows();
+  check(fromTree.ok, "and leads to the same change in Code", fromTree.s);
+  await setView("tree");
+  const tree = await inTree();
+  await shot("tree");
+  check(has(tree, "-", '<Badge tone="old" />') && has(tree, "+", "Total") && has(tree, "~", "Row") && has(tree, "-", '<Row name="a" />'), "IDE-134 the Render tree shows the elements that are new, changed and gone", tree);
+  await pg.locator('[data-tdiff="-"]', { hasText: "Badge" }).click({ button: "right" });
+  check((await pg.getByRole("menuitem", { name: "Leave the diff" }).count()) === 1, "a gone element has its menu");
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(150);
+  await setView("calls");
+  await inTree();
+  await toggle.click();
+  await pg.waitForTimeout(200);
+  check((await said()).length === 0 && (await pg.locator(".pv-fileview__body [role=treeitem]").count()) === plainRows, "IDE-134 Show file: the tree as it was", await said());
+
+  // a change no row can say (a text): its declaration is marked, and leads to Code
+  await toggle.click();
+  await row(PAGE).click();
+  await shows();
   for (const view of ["calls", "tree"] as const) {
-    await row(PAGE).click();
-    await shows();
-    await toggle.click();
-    await pg.evaluate((v) => (window as any).__pv.getState().setFileView(v), view);
-    await pg.waitForTimeout(300);
-    await toggle.click();
+    await setView(view);
+    await inTree();
+    const stat = pg.locator(".pv-fileview__body .pv-tdiff-stat").first();
+    check(/\+1 −1/.test(await stat.innerText()), `IDE-134 the declaration a text changed in says so (${view})`, await stat.innerText());
+    await stat.click();
     const r = await shows();
-    check(r.ok, `IDE-132 Show diff in the ${view === "calls" ? "Call tree" : "Render tree"} shows the diff in Code`, r.s);
-    // a diff tab met while the group is in a tree
-    await pg.evaluate((v) => (window as any).__pv.getState().setFileView(v), view);
-    await pg.waitForTimeout(300);
-    check(/Show diff/.test(await toggle.innerText()), "IDE-132 a tree never says it shows a diff", await toggle.innerText());
+    check(r.ok, `IDE-134 and its lines open in Code (${view})`, r.s);
   }
 
   // with an assistant's changes on screen (the snapshot's own diff)

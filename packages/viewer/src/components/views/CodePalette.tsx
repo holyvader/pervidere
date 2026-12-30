@@ -12,6 +12,8 @@ import { useExplorer, editorShown, showEditor } from "../../store.ts";
 import { openElementMenu } from "../menus/elementMenuHost.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { paletteAreaEntries, paletteRowEntries } from "../menus/paletteMenu.tsx";
+import { sourceOf } from "../../lib/diff.ts";
+import { fetchIgnoredFiles, isIgnored } from "../../lib/projectFiles.ts";
 import { useProjectFiles } from "../../lib/useProjectFiles.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 
@@ -51,7 +53,7 @@ interface Item {
   kind?: GraphNode["kind"];
   /** At the row's right: a command's key. */
   hint?: string;
-  /** At the row's right, quieter: why a file isn't in the tree ("not imported", A16). */
+  /** At the row's right, quieter: why a file isn't in the tree ("not imported", A16; "ignored"). */
   note?: string;
   /** The letters to bold in the label and in the dimmed detail (a file found by its folders); else the label's fuzzy match. */
   marks?: { name: number[]; dir: number[] };
@@ -97,9 +99,23 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
   const files = useMemo(() => (snapshot && languages >= 0 ? Object.values(snapshot.nodes).filter((n) => n.kind === "module" && opensInCode(n) && insideProject(n.filePath)) : []), [snapshot, languages]);
   // files of plugin languages the project doesn't import (A16): not in the snapshot, listed after its files
   const [extra, setExtra] = useState<string[]>([]);
-  // and every other file of the project the tree lists (package.json, a README, configs; ignored ones left out)
-  const project = useProjectFiles(snapshot)?.files;
+  // and every other file of the project the tree lists (package.json, a README, configs)
+  const listing = useProjectFiles(snapshot);
+  const project = listing?.files;
   const root = snapshot?.rootDir;
+  // and what .gitignore ignores (.env.local, generated code): the working tree's, a commit has none
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const worktree = snapshot ? sourceOf(snapshot).sha === "worktree" : false;
+  useEffect(() => {
+    if (!root || !worktree || opened !== "files") return;
+    let live = true;
+    void fetchIgnoredFiles(root)
+      .then((found) => live && setIgnored(found))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [root, worktree, opened]);
   useEffect(() => {
     const exts = [...new Set(pluginLanguages().flatMap((l) => l.extensions))].slice(0, 20);
     if (!root || opened !== "files" || !exts.length || languages < 0) return;
@@ -151,7 +167,7 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
       // ⌘E: the files shown lately, the last first; the one on screen isn't somewhere to go
       if (palette === "recent") {
         const q = name;
-        const there = recent.filter((f) => f !== shown && (!project || project.includes(f) || fileIds.has(f)));
+        const there = recent.filter((f) => f !== shown && (!listing || listing.files.includes(f) || fileIds.has(f) || isIgnored(listing, f)));
         const found = q ? there.map((f) => ({ f, s: Math.max(fuzzyScore(baseName(f), q) * 2, fuzzyScore(f, q)) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.f) : there;
         return found.slice(0, LIMIT).map((f) => row(f, tabs.includes(f) ? "open" : undefined));
       }
@@ -162,6 +178,7 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
         pluginLanguages().length ? extra : [],
         name,
         project,
+        ignored,
       )
         .slice(0, LIMIT)
         .map((r) => row(r.file, r.note));
@@ -233,7 +250,7 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
       return [{ key: "line", label, run, menu: (e) => openMenu(e, paletteRowEntries({ kind: "line", label, run })) }];
     }
     return [];
-  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra, project, recent, shown]);
+  }, [palette, query, files, fileIds, tabs, symbols, declarations, file, commands, routes, extra, listing, project, ignored, recent, shown]);
 
   const pick = Math.min(at, Math.max(items.length - 1, 0));
   const placeholder = opened === "files" ? "Go to file or file:line…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";

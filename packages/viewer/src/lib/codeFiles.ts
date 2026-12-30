@@ -99,33 +99,43 @@ function pathBonus(file: string, q: string): number {
   return f === path ? 2000 : f.endsWith(path) ? 1000 : 0;
 }
 
+/** How far an ignored file goes back: past a project file of about the same match (`dist/page.js`), not past one matched by its folders only. */
+const IGNORED_BEHIND = 4;
+
 /**
  * Quick open's file rows, in order: with no query the open tabs (latest first), then the project's
  * files, A-Z; with one, best match first. `others` are the project's files the scan didn't model
  * (package.json, a README, a config): found like the rest, just after a modelled file that matches
- * as well. Then the plugin-language files the project doesn't import (A16, `extra`), noted so.
+ * as well. Then the plugin-language files the project doesn't import (A16, `extra`), noted so. The
+ * files .gitignore ignores (`ignored`) are found too, noted, after the project's own that match as well.
  */
-export function quickOpenFiles(modelled: string[], tabs: string[], extra: string[], query: string, others: string[] = []): { file: string; note?: "not imported" }[] {
+export type QuickOpenNote = "not imported" | "ignored";
+export function quickOpenFiles(modelled: string[], tabs: string[], extra: string[], query: string, others: string[] = [], ignored: string[] = []): { file: string; note?: QuickOpenNote }[] {
   const q = query.trim();
   const scanned = new Set(modelled);
   const plugin = new Set(extra);
   const rest = others.filter((f) => !scanned.has(f) && !plugin.has(f));
-  const files = [...modelled, ...rest];
+  const known = new Set([...modelled, ...rest]);
+  // (the scan reads ignored code too: it's still ignored)
+  const out = new Set(ignored);
+  const files = [...new Set([...known, ...ignored])];
+  const behind = (f: string) => (out.has(f) ? IGNORED_BEHIND : scanned.has(f) ? 0 : 0.5);
   const scored = q
     ? files
         .map((f) => {
           // a match in the name beats one spread over the path
           const inName = fuzzyScore(baseName(f), q);
-          return { f, s: (inName >= 0 ? inName + 5 : fuzzyScore(f, q)) + pathBonus(f, q) - (scanned.has(f) ? 0 : 0.5) };
+          const s = inName >= 0 ? inName + 5 : fuzzyScore(f, q);
+          return { f, hit: s >= 0, s: s + pathBonus(f, q) - behind(f) };
         })
-        .filter((x) => x.s >= (scanned.has(x.f) ? 0 : -0.5))
+        .filter((x) => x.hit)
         .sort((a, b) => b.s - a.s)
         .map((x) => x.f)
-    : [...tabs.slice().reverse(), ...modelled.filter((f) => !tabs.includes(f)).sort(), ...rest.filter((f) => !tabs.includes(f)).sort()];
-  const known = new Set(files);
-  const notImported = new Set(extra.filter((f) => !known.has(f)));
+    : [...tabs.slice().reverse(), ...[modelled.filter((f) => !out.has(f)), rest.filter((f) => !out.has(f)), ignored].flatMap((list) => list.filter((f) => !tabs.includes(f)).sort())];
+  const notImported = new Set(extra.filter((f) => !known.has(f) && !out.has(f)));
   // a not-imported file open in a tab is already among the tabs: list it once, there
   const listed = new Set(scored);
   const unlisted = [...notImported].filter((f) => !listed.has(f) && (!q || fuzzyScore(f, q) >= 0));
-  return [...scored.map((file) => (notImported.has(file) ? { file, note: "not imported" as const } : { file })), ...unlisted.map((file) => ({ file, note: "not imported" as const }))];
+  const noted = (file: string, note?: QuickOpenNote) => (note ? { file, note } : { file });
+  return [...scored.map((f) => noted(f, notImported.has(f) ? "not imported" : out.has(f) ? "ignored" : undefined)), ...unlisted.map((f) => noted(f, "not imported"))];
 }

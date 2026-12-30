@@ -5,15 +5,16 @@ import { useExplorer } from "../store.ts";
 import { flushBuffers, markBuffer, setTabsPersisted, useCodeEditor } from "./codeEditor.ts";
 import { liveRoots } from "./codeEditorSession.ts";
 import { type FileBase, type FileState, session } from "./editorSession.ts";
+import { keepView } from "./keepView.ts";
 import { refreshProjectLabel } from "./projectLabels.ts";
 import { readSetting, writeSetting } from "./settings.ts";
 import { exportPair, importPair, isAway, LAST_SNAPSHOT_KEY, onLeaveProject, type Pair, pairSnapshots, restore, type Stash, stash } from "./workspace.ts";
 
 /*
  * Several projects in one window (F1.1): one slot per open project, kept in memory while another is
- * on screen — its diagram, undo history, selection, views, Code tabs with their unsaved texts
+ * on screen — its diagram, undo history, selection, Code tabs with their unsaved texts
  * (CodeMirror states), and its comparison pair (lib/workspace.ts). A switch is a memory swap: no
- * fetch, no loading screen. The Projects panel (components/projects/ProjectsPanel.tsx) marks `order` open; `pervidere.openProjects`
+ * fetch, no loading screen, and the view shown stays (lib/keepView.ts). The Projects panel (components/projects/ProjectsPanel.tsx) marks `order` open; `pervidere.openProjects`
  * keeps them over a reload (only the active one loads; the others come back from the cache on their
  * first visit). Not kept: selection history, the live preview page (it remounts).
  */
@@ -130,15 +131,17 @@ function evict() {
   else if (list.reduce((n, s) => n + (s.heavy ? 2 : 1), 0) > MAX_LIVE_SLOTS) useExplorer.getState().notify("Too many projects in memory: save or close one");
 }
 
-/** A kept project back on screen exactly as it was left (code state first, then the explorer's). */
+/** A kept project back on screen as it was left (code state first, then the explorer's), in the view the window shows now. */
 export function enter(rootDir: string): boolean {
   const slot = slots.get(rootDir);
   if (!slot) return false;
   slots.delete(rootDir);
   for (const [k, f] of slot.editors.files) session.files.set(k, f);
   for (const [k, b] of slot.editors.bases) session.bases.set(k, b);
-  importPair(slot.pair);
-  restore(slot.shown);
+  keepView(rootDir, () => {
+    importPair(slot.pair);
+    restore(slot.shown);
+  });
   if (!slot.pair?.home) setTabsPersisted(true);
   // the checker's session may have closed while away: the unsaved texts go to it again
   for (const file of Object.keys(slot.shown.code.dirty ?? {})) {

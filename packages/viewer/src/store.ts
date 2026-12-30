@@ -595,8 +595,6 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       }
       // a project's diagram starts empty; the last one is one Undo (or "Bring back last diagram") away
       if (saved) set({ lastDiagram: saved, past: [saved] });
-      // another project opens with the Diagram closed, as a start does
-      if (before.snapshot && before.snapshot.rootDir !== snapshot.rootDir && before.panels.diagram) get().setPanel("diagram", false);
     },
 
     bringBackDiagram: () => {

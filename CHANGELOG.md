@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.151
+- Better: Switching projects keeps the view you are in, and the top bar lists worktrees
+  In Code you stay in Code, in the call tree you stay there, with the same side view and the same panels on the right, whether you switch from the top bar, the Projects panel or the keyboard.
+  The project button in the top bar opens the Projects list: repositories with their worktrees, tickets and pull requests, with search, New worktree and Clone repository. ⌘O then Enter goes back to the project before this one.
+  A project you closed no longer comes back by itself when its reading in the background ends.
+
 ## 0.8.150
 
 - Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)

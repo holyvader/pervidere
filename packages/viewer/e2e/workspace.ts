@@ -189,7 +189,7 @@ try {
   await sw.waitFor();
   await until(async () => (await sw.getByText("fixture-react-app", { exact: true }).count()) > 0, 5000);
   check((await sw.getByText("fixture-react-app", { exact: true }).count()) > 0, "P1 the recent folder is named from its package.json");
-  await sw.getByText("fixture-react-app", { exact: true }).first().click();
+  await sw.locator(`[data-dir="${react}"]`).click();
   await until(async () => (await root()) === react, 15000);
   await settle();
   check((await root()) === react, "F1.1 react-app opened from the folder switcher");
@@ -520,11 +520,11 @@ try {
   await page.waitForTimeout(500);
   const own = await page.evaluate(() => (window as any).__pvScripts.getState().runs["pv-serve"]?.summary.status);
   check(own !== "running", `F2.5.e.4 the project's own tab has no pv-serve run (${own})`);
-  // F2.5.b the worktree isn't under Recent
+  // F2.5.b the thread's worktree is under its project
   await page.keyboard.press("Control+o");
   const sw2 = page.getByRole("dialog", { name: "Switch folder" });
   await sw2.waitFor();
-  check((await sw2.getByText(fix!.dir!.split("/").at(-1)!, { exact: true }).count()) === 0 && (await sw2.getByText(/pv-ws-e2e.*threads/).count()) === 0, "F2.5.b the thread's folder isn't under Recent");
+  check((await sw2.locator(`[data-dir="${fix!.dir}"][data-origin="claude"]`).count()) === 1, "F2.5.b the thread's copy is a row of its project, not a project of its own");
   await page.keyboard.press("Escape");
   // F2.4.b Discard: confirm, archived, the tree and the workspace tab gone (F2.5.c)
   await openPanel();

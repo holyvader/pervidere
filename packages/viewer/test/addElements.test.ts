@@ -126,7 +126,7 @@ describe("the diagram at the start (Bart, 2026-12-23)", () => {
     st().setSnapshot(snap(), "a.json");
     expect(labels(paneMenuEntries({ add: () => {}, fit: () => {}, minimap: false, setMinimap: () => {} }))[0]).toBe("Add elements…");
   });
-  test("the same project read again keeps what's on it; another project closes the Diagram", () => {
+  test("the same project read again keeps what's on it; another project comes with nothing on it", () => {
     st().setSnapshot(snap(), "a.json");
     st().setPanel("diagram", true);
     st().addNodes(["src/price/tax.ts"]);
@@ -135,7 +135,7 @@ describe("the diagram at the start (Bart, 2026-12-23)", () => {
     expect(st().panels.diagram).toBe(true);
     st().setSnapshot(snap("/other"), "c.json");
     expect(st().visible).toEqual([]);
-    expect(st().panels.diagram).toBe(false);
+    expect(st().panels.diagram).toBe(true);
   });
 });
 

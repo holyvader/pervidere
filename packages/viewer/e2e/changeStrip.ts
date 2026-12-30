@@ -58,7 +58,7 @@ const place = (sel: string) =>
     const r = s.getBoundingClientRect();
     return { gap: Math.round(r.left + s.clientWidth - strip.right), width: Math.round(strip.width), tops: Math.round(strip.top - r.top), high: Math.round(strip.height - s.clientHeight), scrolls: s.scrollHeight > s.clientHeight, bar: (s as HTMLElement).offsetWidth - s.clientWidth };
   });
-const beside = (p: Awaited<ReturnType<typeof place>>) => p.gap === 0 && p.width === 6 && p.tops === 0 && Math.abs(p.high) <= 1;
+const beside = (p: Awaited<ReturnType<typeof place>>) => p.gap === 0 && p.width === 3 && p.tops === 0 && Math.abs(p.high) <= 1;
 /** Is what's lit in the middle part of the view? */
 const litSeen = (scroller: string, lit: string) =>
   page.waitForFunction(([s, l]) => {

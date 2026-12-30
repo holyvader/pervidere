@@ -120,5 +120,5 @@ test("LOOK-R18 a strip of its own left of the scrollbar, in the diff colours; no
   expect(html.match(/data-inside/g)).toHaveLength(1);
   const css = await Bun.file(new URL("../src/components/views/changeStrip.css", import.meta.url)).text();
   for (const kind of ["added", "changed", "removed"]) expect(css).toContain(`--d: var(--chakra-colors-diff-${kind}-solid)`);
-  expect(css).toMatch(/\.pv-changes-strip \{[^}]*width: 6px;/);
+  expect(css).toMatch(/\.pv-changes-strip \{[^}]*width: 3px;/);
 });

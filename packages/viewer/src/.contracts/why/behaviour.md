@@ -202,6 +202,14 @@ tickets: #269
 Bart (2026-12-30), on the first build: "inactive icons do not bring information to which panel (bottom/top) they are attached to". Of three drawings (canvas https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ, board "Rail marks, redesigned") he picked A, two groups, over a half outline on every icon and a small mark on bottom views only. He also asked there that the half a shown view does not own is dimmed blue, not empty, and that the hexagon's border has one width (IDE-112).
 tickets: #269
 
+## IDE-120 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+Bart (2026-12-30): "keeping existing view - if main view is code it stays here. The same rule when switching from project panel". A kept project used to bring back the view, the side view and the Welcome tab it was left with, so going between worktrees of one repository kept moving you. The Diagram stays open for the same reason (it used to close for a project opened for the first time); it is still empty then (IDE-5)
+tickets: #277
+
+## IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one; New worktree and Clone repository are under the list
+Bart (2026-12-30) asked for the Projects panel to be reflected in the top bar's dropdown. That was a flat list of recent folders, where four checkouts of one repository had the same name and only their paths told them apart. He then missed the panel's New worktree and Clone repository there; New worktree is of the repository on screen, so it is away while a folder without git is
+tickets: #277
+
 ## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278

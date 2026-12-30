@@ -548,7 +548,7 @@ html[data-palette="tinted"] .pv-card:where(:not([data-kind="type"], [data-kind="
   border-radius: 6px;
   box-shadow: 0 10px 22px -8px rgb(0 0 0 / 0.45);
   padding: 8px 10px;
-  font: 11.5px/18px var(--chakra-fonts-mono);
+  font: 11.5px/18px var(--chakra-fonts-code);
 }
 .pv-typecard__head { font: 11px/16px var(--chakra-fonts-body); color: var(--chakra-colors-fg-subtle); margin-bottom: 4px; }
 .pv-tip .pv-tok--link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -574,7 +574,7 @@ html[data-palette="tinted"] .pv-card:where(:not([data-kind="type"], [data-kind="
 .pv-tip__section { margin-top: 9px; }
 .pv-tip__label { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--chakra-colors-kind-module-fg); margin-bottom: 4px; }
 .pv-tip__code {
-  font: 12.5px/20px var(--chakra-fonts-mono);
+  font: 12.5px/20px var(--chakra-fonts-code);
   background: var(--chakra-colors-syntax-bg);
   border: 1px solid var(--chakra-colors-border-muted);
   border-radius: 6px;

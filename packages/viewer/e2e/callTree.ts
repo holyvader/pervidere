@@ -21,6 +21,7 @@ const proj = join(tmp, "shop");
 const blank = (n: number) => "//\n".repeat(n);
 const FILES: Record<string, string> = {
   "package.json": `{ "name": "shop", "dependencies": { "next": "16.0.0" } }`,
+  "src/Cart.tsx": `const Row = () => <li>one</li>;\nexport function Cart() {\n  return <ul><Row /></ul>;\n}\n`,
   "src/hooks/useBooking.ts": `import { getBooking } from "../server/booking";\nimport { revalidate } from "../server/revalidate";\n\nexport function useBooking(id: string) {\n  revalidate();\n  return getBooking(id, "EUR");\n}\n`,
   "src/server/revalidate.ts": `import { revalidatePath } from "next/cache";\n\nexport function revalidate() {\n  revalidatePath("/cart");\n}\n`,
   "src/server/booking.ts": `import { AccountService } from "./client";\nimport { logger } from "./logger";\n${blank(38)}export function getBooking(id: string, currency?: string) {\n  logger.info("booking");\n  return AccountService.getBooking({ id, currency });\n}\n`,
@@ -86,6 +87,49 @@ try {
   check(new Set(lines.map((l) => l.trim().length)).size >= 3, "the tree has numbers of one to four digits", lines);
   check([all.numbers, all.folds, all.code].every((c) => c.length === 1), "LOOK-R12 numbers, arrows and code each in one column", all);
   check(JSON.stringify(folded) === JSON.stringify(all), "LOOK-R12 opening the folds moves nothing", { folded, all });
+
+  // Settings › Editor › Code font: the trees' too, and back to the app's
+  const fontOf = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).fontFamily);
+  const setFont = (font: string) => page.evaluate(async (fontFamily) => (await import("/src/lib/editorPrefs.ts" as string)).setEditorPrefs({ fontFamily }), font);
+  const appFont = await fontOf(".pv-calls__src");
+  await setFont("DejaVu Sans Mono");
+  const callFonts = [await fontOf(".pv-calls__src"), await fontOf(".pv-calls__ln"), await fontOf(".pv-calls__place")];
+  check(callFonts.every((f) => f.startsWith('"DejaVu Sans Mono"')), "IDE-86 the Call tree is in the code font", callFonts);
+  const lined = await columns();
+  check([lined.numbers, lined.folds, lined.code].every((c) => c.length === 1), "LOOK-R12 in columns with it too", lined);
+  await shot("code-font");
+  // every other place with code: what its rule gives, then two of them for real
+  const places = ["pv-code", "pv-cdiff", "pv-tip__code", "pv-qdiff__code", "pv-base-peek__code", "pv-codev__hit", "pv-codev__peek-code", "pv-log", "pv-dbg__log", "pv-term__probe", "pv-testsws__snippet", "pv-covmiss__snippet"];
+  const notCode = await page.evaluate((classes) => classes.filter((c) => {
+    const el = document.body.appendChild(Object.assign(document.createElement("div"), { className: c }));
+    const font = getComputedStyle(el).fontFamily;
+    el.remove();
+    return !font.startsWith('"DejaVu Sans Mono"');
+  }), places);
+  check(notCode.length === 0, "IDE-86 diffs, peeks, search results, output and snippets are in the code font", notCode);
+  await page.evaluate(() => {
+    const st = (window as any).__pv.getState();
+    st.select((Object.values(st.snapshot.nodes) as any[]).find((n) => n.name === "getBooking" && n.filePath.endsWith("booking.ts")).id);
+  });
+  await page.locator(".pv-code").first().waitFor({ timeout: 5000 });
+  check((await fontOf(".pv-code")).startsWith('"DejaVu Sans Mono"'), "IDE-86 a signature in Details");
+  const mono = await page.locator(".pv-dcrumbs").first().evaluate((e) => getComputedStyle(e).fontFamily);
+  check(mono.includes("JetBrains Mono") && !mono.includes("DejaVu"), "IDE-86 a path keeps the app's font", mono);
+  await shot("code-font-details");
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/Cart.tsx", line: 1 }));
+  await page.evaluate(() => (window as any).__pv.getState().setFileView("tree"));
+  await page.locator(".pv-rtree__name").first().waitFor({ timeout: 8000 });
+  const renderFont = await fontOf(".pv-rtree__name");
+  check(renderFont.startsWith('"DejaVu Sans Mono"'), "IDE-86 and the Render tree", renderFont);
+  await page.locator(".pv-rtree__name", { hasText: "Cart" }).first().click();
+  await page.locator(".pv-codefont").waitFor({ timeout: 5000 });
+  check((await fontOf(".pv-codefont span")).startsWith('"DejaVu Sans Mono"'), "IDE-86 and the one in Details");
+  await shot("code-font-render");
+  await setFont("");
+  check(!(await fontOf(".pv-rtree__name")).includes("DejaVu"), "IDE-86 the app's font again in the Render tree");
+  await open("src/hooks/useBooking.ts");
+  check((await fontOf(".pv-calls__src")) === appFont && appFont.includes("JetBrains Mono"), "IDE-86 and in the Call tree", appFont);
+  await page.waitForTimeout(400); // the switches' colours fade in
 
   // the two switches
   const look = (name: string) =>

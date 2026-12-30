@@ -6,7 +6,7 @@
 .pv-term__space { flex: 1; }
 .pv-term__box { flex: 1; min-height: 0; position: relative; margin: 6px 4px 4px 12px; overflow: hidden; }
 .pv-term__screen { position: absolute; inset: 0; }
-.pv-term__probe { font-family: var(--pv-code-font, var(--chakra-fonts-mono)); font-size: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); }
+.pv-term__probe { font-family: var(--chakra-fonts-code); font-size: calc(var(--pv-code-size, 12.5px) * var(--pv-text-scale, 1)); }
 .pv-term__none { flex: 1; display: grid; place-items: center; }
 .pv-term__ask { display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-term__ask > span { flex: 1; min-width: 0; }

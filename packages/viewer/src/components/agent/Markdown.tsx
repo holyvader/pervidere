@@ -83,7 +83,7 @@ function inline(text: string, linkOf?: LinkOf, remote?: ChatRemote): ReactNode[]
       const said = part.slice(1, -1);
       const id = linkOf?.(said);
       const code = (
-        <chakra.code key={i} fontFamily="mono" fontSize="0.92em" bg="bg.muted" px="1" py="0.5" rounded="l1">
+        <chakra.code key={i} fontFamily="code" fontSize="0.92em" bg="bg.muted" px="1" py="0.5" rounded="l1">
           <FitPath path={said} plain={!!id} />
         </chakra.code>
       );
@@ -157,7 +157,7 @@ export function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; link
         if (b.kind === "code" && b.lang === WORKTREE_FENCE) return <WorktreeCard key={i} text={`${b.text}\n`} />;
         if (b.kind === "code")
           return (
-            <chakra.pre key={i} fontFamily="mono" fontSize={textPx(11.5)} lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">
+            <chakra.pre key={i} fontFamily="code" fontSize={textPx(11.5)} lineHeight="1.5" bg="bg.subtle" borderWidth="1px" borderColor="border.muted" rounded="l2" px="2.5" py="2" overflowX="auto" whiteSpace="pre">
               {b.text}
             </chakra.pre>
           );

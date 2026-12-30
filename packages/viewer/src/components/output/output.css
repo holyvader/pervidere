@@ -4,7 +4,7 @@
   min-height: 0;
   overflow: auto;
   padding: 4px 0 10px;
-  font-family: var(--chakra-fonts-mono);
+  font-family: var(--chakra-fonts-code);
   font-size: calc(12px * var(--pv-text-scale, 1));
   line-height: 1.6;
   color: var(--chakra-colors-fg);
@@ -27,7 +27,7 @@
 .pv-log__lvl--req { background: var(--chakra-colors-accent-subtle); color: var(--chakra-colors-accent-fg); }
 .pv-log__lvl--browser { background: var(--chakra-colors-boundary-client-subtle); color: var(--chakra-colors-boundary-client-fg); }
 .pv-log__msg { font-family: var(--chakra-fonts-body); font-size: calc(12.5px * var(--pv-text-scale, 1)); flex: 0 1 auto; min-width: min(100%, 22ch); overflow-wrap: anywhere; }
-.pv-log__path { font-family: var(--chakra-fonts-mono); font-size: inherit; font-weight: 500; }
+.pv-log__path { font-family: var(--chakra-fonts-code); font-size: inherit; font-weight: 500; }
 .pv-log__etype { color: var(--chakra-colors-diff-removed-fg); flex-shrink: 0; }
 .pv-log__ev--warn .pv-log__etype { color: var(--chakra-colors-diff-changed-fg); }
 .pv-log__emsg { color: var(--chakra-colors-fg-muted); flex: 1 1 14ch; min-width: 14ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

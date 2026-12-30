@@ -5,7 +5,7 @@
   overflow: auto;
   max-height: calc(100dvh - 220px);
   background: var(--chakra-colors-syntax-bg);
-  font: calc(12px * var(--pv-text-scale, 1))/1.55 var(--chakra-fonts-mono);
+  font: calc(12px * var(--pv-text-scale, 1))/1.55 var(--chakra-fonts-code);
   color: var(--chakra-colors-fg);
 }
 .pv-cdiff table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -38,7 +38,7 @@
   padding: 3px 12px;
   cursor: pointer;
   color: var(--chakra-colors-fg-muted);
-  font: calc(11.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono);
+  font: calc(11.5px * var(--pv-text-scale, 1)) var(--chakra-fonts-code);
 }
 .pv-cdiff__fold button:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-cdiff__fold button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
@@ -58,7 +58,7 @@
 .pv-diffcard__head .pv-tip__path { margin: 2px 0 0; }
 .pv-diffcard__sig {
   padding: 7px 12px;
-  font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-mono);
+  font: calc(12px * var(--pv-text-scale, 1))/1.6 var(--chakra-fonts-code);
   background: var(--chakra-colors-bg-subtle);
   border-bottom: 1px solid var(--chakra-colors-border-muted);
   white-space: pre-wrap;

@@ -1,5 +1,6 @@
 import { useTextSize } from "@pervidere/design-system";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { useEditorPrefs } from "./editorPrefs.ts";
 
 const charWidths = new Map<string, number>();
 /** The width of one character in an element's (monospace) font, measured once per font. */
@@ -19,11 +20,12 @@ function charWidth(el: Element): number {
 
 /**
  * How many characters fit from where `ref` starts to its container's right edge (its row in the
- * details panel), kept up to date as the panel is resized or the text size changes. `fallback` until it's measured.
+ * details panel), kept up to date as the panel is resized or the text size or the code font changes. `fallback` until it's measured.
  */
 export function useColumns(ref: RefObject<HTMLElement | null>, fallback = 60): number {
   const [cols, setCols] = useState(fallback);
   const textSize = useTextSize();
+  const codeFont = useEditorPrefs((s) => s.fontFamily);
   useLayoutEffect(() => {
     const el = ref.current;
     const box = el?.parentElement;
@@ -53,7 +55,7 @@ export function useColumns(ref: RefObject<HTMLElement | null>, fallback = 60): n
       live = false;
       ro.disconnect();
     };
-  }, [ref, textSize]);
+  }, [ref, textSize, codeFont]);
   return cols;
 }
 

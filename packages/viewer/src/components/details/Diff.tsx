@@ -37,7 +37,7 @@ export function DiffLines({ node }: { node: GraphNode }) {
 /** One side of a change, like a diff line: − on red, + on green; `~` on amber for modified in place. */
 function ChangeRow({ sign, change, title, children }: { sign: string; change: "added" | "removed" | "changed"; title?: string; children: ReactNode }) {
   return (
-    <Flex align="baseline" gap="2" px="2" py="0.5" mb="1px" rounded="l1" bg={`diff.${change}.subtle`} fontFamily="mono" fontSize={textPx(11.5)} lineHeight="1.6" minW="0" title={title}>
+    <Flex align="baseline" gap="2" px="2" py="0.5" mb="1px" rounded="l1" bg={`diff.${change}.subtle`} fontFamily="code" fontSize={textPx(11.5)} lineHeight="1.6" minW="0" title={title}>
       <Text as="span" color={`diff.${change}.fg`} flexShrink={0} userSelect="none">
         {sign}
       </Text>

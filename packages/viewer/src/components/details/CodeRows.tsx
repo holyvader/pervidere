@@ -13,7 +13,7 @@ export function CodeRow({ children, aside, indent }: { children: ReactNode; asid
     <Flex
       align="baseline"
       gap="2"
-      fontFamily="mono"
+      fontFamily="code"
       fontSize="xs"
       lineHeight="1.6"
       px="2"

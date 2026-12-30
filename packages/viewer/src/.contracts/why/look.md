@@ -55,3 +55,7 @@ tickets: #276
 ## LOOK-R23 Details start short: what changed, props and what uses it are open, the other lists are one line that says what is in them, and an opened one stays open; Show in is one icon beside Copy, with the same menu as Show in on a right-click
 Bart (2026-12-30): the app felt too dense, and Details had every list open at once. A line that names what is inside often answers without opening it. "Show in" was a row of its own for something the right-click menu has: he asked for it "inside an icon", consistent with the rest
 tickets: #276
+
+## LOOK-R30 a table in a panel is never wider than the panel and never scrolls sideways: when its columns don't fit, each row is stacked, its first column over the others with their names, and it goes back to columns when there is room
+Bart (2026-12-30), on a tickets panel whose Priority column was cut by the panel's edge: "the content cannot be wider than wrapper". A side panel is narrow and its table's columns are chosen by a recipe, so they often won't fit; scrolling sideways hides columns without saying so, and squeezing every column cuts every value. Stacked rows keep every value in sight at any width.
+tickets: #280

@@ -22,7 +22,7 @@ describe("validateManifest v4: views[].search", () => {
 
 describe("validateManifest v3: views[].container", () => {
   test("a v2 plugin with views is still compatible", () => {
-    expect(PLUGIN_API_VERSION).toBe(4);
+    expect(PLUGIN_API_VERSION).toBe(5);
     const r = m(2, {});
     expect(r.errors).toEqual([]);
     expect(r.incompatible).toBeUndefined();

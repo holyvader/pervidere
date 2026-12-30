@@ -1,8 +1,8 @@
 {
   "id": "jira",
   "name": "Jira",
-  "version": "0.2.1",
-  "apiVersion": 4,
+  "version": "0.3.0",
+  "apiVersion": 5,
   "description": "Your Jira Cloud issues: read one, create a branch or start an assistant thread from it.",
   "main": "main.js",
   "permissions": ["network", "secrets", "git:branch", "threads:create"],
@@ -41,6 +41,32 @@
       { "id": "branch", "title": "Create Branch", "icon": "branch" },
       { "id": "thread", "title": "Start Assistant Thread", "icon": "agent" }
     ],
-    "views": [{ "id": "issues", "title": "Jira", "icon": "ticket", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }]
+    "views": [{ "id": "issues", "title": "Jira", "icon": "ticket", "toolbar": ["refresh"], "tabs": true, "search": "Search by number or text" }],
+    "sources": [
+      {
+        "id": "issues",
+        "title": "Tickets",
+        "says": "Jira tickets, the most recently updated first (everyone's, unless mine is asked for)",
+        "view": "issues",
+        "row": { "label": "title", "kicker": "key", "status": "status", "tail": "updated" },
+        "sort": { "by": "updated", "desc": true },
+        "fields": [
+          { "id": "key", "label": "Number", "type": "text", "says": "like ACME-101" },
+          { "id": "title", "label": "Title", "type": "text" },
+          { "id": "status", "label": "Status", "type": "text", "says": "the status's name in its project" },
+          { "id": "category", "label": "Stage", "type": "choice", "choices": ["to do", "in progress", "done"] },
+          { "id": "open", "label": "Open", "type": "boolean", "says": "not done yet" },
+          { "id": "project", "label": "Project", "type": "text", "says": "the project's key" },
+          { "id": "projectName", "label": "Project name", "type": "text" },
+          { "id": "type", "label": "Type", "type": "text", "says": "Bug, Story, Task and the like" },
+          { "id": "priority", "label": "Priority", "type": "text" },
+          { "id": "assignee", "label": "Assignee", "type": "text" },
+          { "id": "reporter", "label": "Reporter", "type": "text" },
+          { "id": "mine", "label": "Mine", "type": "boolean", "says": "assigned to the user" },
+          { "id": "reported", "label": "Reported by me", "type": "boolean", "says": "the user reported it" },
+          { "id": "updated", "label": "Updated", "type": "time" }
+        ]
+      }
+    ]
   }
 }

@@ -1,4 +1,4 @@
-// Jira Cloud for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one
+// Jira Cloud for Pervidere (host API v5). Lists issues in a side view with filters and a search, opens one
 // in a ticket tab, and creates a branch or starts an assistant thread from it. The site, the email and the
 // API token are typed in the app's own dialog; this code never sees the email or the token: requests
 // name the secret ("api-token") and the app's server adds the Basic header, only for the saved site.
@@ -982,6 +982,115 @@ pervidere.views.onSearch(VIEW, (q) => {
   void refresh(false);
 });
 pervidere.views.onOpen(VIEW, (row) => open(row));
+
+// ── Tickets for the user's custom panels (host API v5) ─────────────────────────────────────────────
+
+const SOURCE = "issues";
+const SOURCE_FIELDS = LIST_FIELDS + ",updated";
+const CAT_WORD = { new: "to do", indeterminate: "in progress", done: "done" };
+/** A status name a panel asks for, before it goes into JQL inside quotes: letters, digits and plain marks only. */
+const NAME_RE = /^[\p{L}\p{N} _.:/&'()+-]{1,80}$/u;
+const PROJECT_KEY_RE = /^[A-Z][A-Z0-9_]{1,19}$/;
+/** Every status the plugin knows on this site, each name once. */
+function knownStatuses() {
+  const all = [];
+  for (const [k, c] of statusCache) if (k.startsWith(site + "|") && c.list) all.push(...c.list);
+  for (const list of seenStatuses.values()) all.push(...list);
+  return mergedOf(all);
+}
+/** The JQL for what a panel's block wants equal (`where`: field → values), or `{ note }` when it names something Jira can't search. */
+function sourceJql(where) {
+  const c = [];
+  const texts = (k) => (Array.isArray(where[k]) ? where[k].filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : []);
+  const wants = (k, v) => Array.isArray(where[k]) && where[k].length === 1 && where[k][0] === v;
+  const statuses = texts("status");
+  if (statuses.length) {
+    const all = knownStatuses();
+    const parts = [];
+    for (const name of statuses) {
+      const hit = all.filter((s) => s.name.toLowerCase() === name.toLowerCase()).flatMap((s) => s.ids);
+      if (hit.length) parts.push(...hit);
+      else if (NAME_RE.test(name)) parts.push(`"${name}"`);
+      else return { note: `Jira can't search for the status "${cut(name, 40)}". Ask for the panel again with a status your projects have.` };
+    }
+    c.push(`status in (${[...new Set(parts)].join(", ")})`);
+  }
+  const wanted = texts("project");
+  if (wanted.length) {
+    const parts = [];
+    for (const name of wanted) {
+      const p = projects.find((x) => x.key.toLowerCase() === name.toLowerCase() || x.name.toLowerCase() === name.toLowerCase());
+      if (p) parts.push(p.id);
+      else if (PROJECT_KEY_RE.test(name.toUpperCase())) parts.push(`"${name.toUpperCase()}"`);
+      else return { note: `Jira can't search for the project "${cut(name, 40)}". Ask for the panel again with the project's key, like ACME.` };
+    }
+    c.push(`project in (${[...new Set(parts)].join(", ")})`);
+  }
+  const cats = texts("category")
+    .map((w) => Object.keys(CAT_WORD).find((k) => CAT_WORD[k] === w.toLowerCase()))
+    .filter(Boolean);
+  if (cats.length) c.push(`statusCategory in (${cats.map((k) => CATS[k].id).join(", ")})`);
+  if (wants("mine", true)) c.push("assignee = currentUser()");
+  if (wants("reported", true)) c.push("reporter = currentUser()");
+  if (wants("open", true)) c.push(`statusCategory != ${CATS.done.id}`);
+  // an unbounded JQL is refused by Jira with a 400
+  if (!c.length) c.push("updated >= -365d");
+  return { jql: `${c.join(" AND ")} ORDER BY updated DESC` };
+}
+const who = (u) => (isObj(u) && typeof u.displayName === "string" ? u.displayName : undefined);
+const isMe = (u) => !!me && isObj(u) && u.accountId === me.accountId;
+function sourceRow(i) {
+  const f = i.fields;
+  const l = look(f.status);
+  const cat = catOf(f.status);
+  return {
+    id: i.key,
+    url: browse(i.key),
+    icon: l.icon,
+    tone: l.tone,
+    values: {
+      key: i.key,
+      title: f.summary || i.key,
+      status: (f.status && f.status.name) || l.name,
+      category: CAT_WORD[cat],
+      open: cat !== "done",
+      project: isObj(f.project) && typeof f.project.key === "string" ? f.project.key : undefined,
+      projectName: isObj(f.project) && typeof f.project.name === "string" ? f.project.name : undefined,
+      type: isObj(f.issuetype) && typeof f.issuetype.name === "string" ? f.issuetype.name : undefined,
+      priority: isObj(f.priority) && typeof f.priority.name === "string" ? f.priority.name : undefined,
+      assignee: who(f.assignee),
+      reporter: who(f.reporter),
+      mine: isMe(f.assignee),
+      reported: isMe(f.reporter),
+      updated: typeof f.updated === "string" ? f.updated : undefined,
+    },
+  };
+}
+/** One line for a panel's block from a view message. */
+const noteOf = (m) => (m.description ? `${m.title}. ${m.description}` : m.title);
+/**
+ * A panel asks: the 100 most recently updated tickets that match what its block wants equal (status,
+ * project, category, mine, reported, open), in one search; `hints`: only the names a panel can ask for.
+ */
+pervidere.sources.provide(SOURCE, async (ask) => {
+  await readSite();
+  if (!site || !(await pervidere.secrets.has(SECRET))) return { rows: [], note: "Jira isn't connected. Open Jira in the activity bar and connect it." };
+  const hints = () => ({ status: knownStatuses().map((s) => s.name), project: projects.map((p) => p.key).filter(Boolean) });
+  if (isObj(ask) && ask.hints) return { rows: [], hints: hints() };
+  const q = sourceJql(isObj(ask) && isObj(ask.where) ? ask.where : {});
+  if (q.note) return { rows: [], note: q.note };
+  if (!me) {
+    const mine = await get("/rest/api/3/myself");
+    if (ok2xx(mine) && typeof mine.body.accountId === "string") me = { accountId: mine.body.accountId, displayName: mine.body.displayName };
+  }
+  const r = await get(`/rest/api/3/search/jql?jql=${encodeURIComponent(q.jql)}&maxResults=100&fields=${SOURCE_FIELDS}`);
+  const m = messageOf(r, "search");
+  if (m) return { rows: [], note: noteOf(m) };
+  const issues = (Array.isArray(r.body.issues) ? r.body.issues : []).filter(usable);
+  remember(issues);
+  const more = typeof r.body.nextPageToken === "string" && !!r.body.nextPageToken;
+  return { rows: issues.map(sourceRow), hints: hints(), ...(more ? { note: "Showing the 100 most recently updated" } : {}) };
+});
 
 (async () => {
   const saved = await pervidere.views.filters(VIEW);

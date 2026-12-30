@@ -1,5 +1,5 @@
 import type { GitRefBranch, GitRefs, GitStatusFile, HostRequestRow, HostRequestRows, RunSummary } from "@pervidere/schema";
-import { type PanelField, type PanelRow, type PanelRowKind, type PanelValue, panelSource } from "@pervidere/schema/panels";
+import { PANEL_SOURCES, type PanelField, type PanelRow, type PanelRowKind, type PanelSource, type PanelValue, panelSource } from "@pervidere/schema/panels";
 import type { TestResult } from "@pervidere/schema/tests";
 import type { Icon, Tone } from "./pluginViews.ts";
 
@@ -18,6 +18,8 @@ export interface LiveRow extends PanelRow {
   file?: GitStatusFile;
   test?: TestResult;
   script?: { name: string; command: string; run?: RunSummary };
+  /** A plugin's row: whose it is, what a click opens, and the fields it is drawn from. */
+  item?: { plugin: string; name: string; view?: string; row: NonNullable<PanelSource["plugin"]>["row"]; times: readonly string[]; icon?: Icon; tone?: Tone };
 }
 
 const same = (a: string | undefined, b: string | undefined) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -74,6 +76,14 @@ export function scriptRows(scripts: Record<string, string> | undefined, runs: Re
   });
 }
 
+/** A plugin source's checked rows (lib/pluginSources.ts) as a panel's: the source says which fields draw a row. */
+export function pluginRows(source: PanelSource, rows: readonly { id: string; values: PanelRow["values"]; url?: string; icon?: Icon; tone?: Tone }[]): LiveRow[] {
+  const p = source.plugin;
+  if (!p) return [];
+  const times = source.fields.filter((f) => f.type === "time").map((f) => f.id);
+  return rows.map((r) => ({ kind: "plugin", id: r.id, values: r.values, ...(r.url ? { url: r.url } : {}), item: { plugin: p.id, name: p.name, ...(p.view ? { view: p.view } : {}), row: p.row, times, ...(r.icon ? { icon: r.icon } : {}), ...(r.tone ? { tone: r.tone } : {}) } }));
+}
+
 // ── how a row is drawn ─────────────────────────────────────────────────────────────────────────
 
 export interface RowLook {
@@ -125,6 +135,11 @@ export function rowLook(r: LiveRow, now = Date.now()): RowLook {
     }
     case "test":
       return { icon: v.status === "passed" ? "check" : v.status === "failed" ? "error" : "circle", tone: TEST_TONE[s("status")] ?? "default", label: s("name"), status: s("status"), tail: s("file") };
+    case "plugin": {
+      const it = r.item;
+      const say = (k: string | undefined) => (!k || v[k] === undefined || v[k] === "" ? "" : it?.times.includes(k) ? agoWords(String(v[k]), now) : typeof v[k] === "boolean" ? (v[k] ? "yes" : "no") : String(v[k]));
+      return { icon: it?.icon ?? "ticket", tone: it?.tone ?? "default", ...(say(it?.row.kicker) ? { kicker: say(it?.row.kicker) } : {}), label: say(it?.row.label) || r.id, status: say(it?.row.status), tail: say(it?.row.tail) };
+    }
     case "script":
       return { icon: v.state === "running" ? "dot" : "circle", tone: RUN_TONE[s("state")] ?? "muted", label: s("name"), status: RUN_WORD[s("state")] ?? "", tail: s("address") || s("command") };
   }
@@ -137,5 +152,13 @@ export function cellText(field: PanelField, value: PanelValue | undefined, now =
   if (field.type === "time") return agoWords(String(value), now);
   return String(value);
 }
+/**
+ * Whether a table's rows are stacked (LOOK-R30): it stacks once its columns are wider than its box, and
+ * remembers the width they needed, so it only goes back to columns when the box has that much again.
+ */
+export function tableStacks(now: { stacked: boolean; need: number }, box: { width: number; content: number }): { stacked: boolean; need: number } {
+  if (!now.stacked) return box.content > box.width + 1 ? { stacked: true, need: box.content } : now;
+  return box.width >= now.need ? { stacked: false, need: 0 } : now;
+}
 /** A column's fields, in the order asked (unknown ones were refused when the panel was read). */
-export const columnsOf = (source: string, ids: readonly string[]): PanelField[] => ids.flatMap((id) => panelSource(source)?.fields.find((f) => f.id === id) ?? []);
+export const columnsOf = (source: string, ids: readonly string[], sources: readonly PanelSource[] = PANEL_SOURCES): PanelField[] => ids.flatMap((id) => panelSource(source, sources)?.fields.find((f) => f.id === id) ?? []);

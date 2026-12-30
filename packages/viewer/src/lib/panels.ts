@@ -4,6 +4,8 @@ import { create } from "zustand";
 import { useExplorer, type TreeView } from "../store.ts";
 import { threadHooks } from "./agent.ts";
 import { nameOf, useAssistants } from "./assistants.ts";
+import { sourcesOn } from "./panelCatalogue.ts";
+import { askSource } from "./pluginSources.ts";
 import { revealView, touchViews } from "./viewContainers.ts";
 import { viewSources } from "./viewLayout.ts";
 
@@ -103,10 +105,30 @@ let asking: AbortController | undefined;
 /** Stops the assistant; nothing is saved. */
 export const stopMaking = () => asking?.abort();
 
+/** How long a plugin has to say what its fields hold now before the assistant is asked without it. */
+const HINTS_MS = 4000;
+/**
+ * What the assistant is told about the plugins that are on: their sources, and what some text fields hold
+ * now (a tracker's statuses and projects), so "tickets in review" names the user's own status. Names only:
+ * no ticket leaves the plugin for this.
+ */
+export async function pluginsTold(): Promise<{ sources: string[]; hints: Record<string, Record<string, string[]>> }> {
+  const on = sourcesOn();
+  const hints: Record<string, Record<string, string[]>> = {};
+  await Promise.all(
+    on.map(async (s) => {
+      const got = await Promise.race([askSource(s.plugin!.id, s.plugin!.source, { where: {}, hints: true }), new Promise<undefined>((done) => setTimeout(() => done(undefined), HINTS_MS))]);
+      if (got?.hints) hints[s.id] = got.hints;
+    }),
+  );
+  return { sources: on.map((s) => s.id), hints };
+}
+
 async function draft(root: string, ask: string, engine: AgentEngine, panel?: Panel): Promise<Panel> {
   const model = engine === "claude" ? threadHooks.settings(root).model : useAssistants.getState().model[engine] || undefined;
   asking = new AbortController();
-  const data = await post("draft", { path: root, ask, engine, ...(model ? { model } : {}), ...(panel ? { panel } : {}) }, asking.signal);
+  const told = await pluginsTold();
+  const data = await post("draft", { path: root, ask, engine, ...(model ? { model } : {}), ...(panel ? { panel } : {}), ...(told.sources.length ? told : {}) }, asking.signal);
   return data.panel as Panel;
 }
 

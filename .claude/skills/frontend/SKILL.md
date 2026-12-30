@@ -41,14 +41,14 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         14px / 22px text, 10px inside a group, 24px between groups. `Markdown` is the plain text (cards, lanes),
                         `Answer` the bubbles; both are memoized, so only the answer being written draws again. `at` on user and
                         end items is stamped in the store, not in `reduceAgent` (pure).
-                        **Lite mode** (Bart, 2026-12-22; ClaudeLite.tsx, lib/claudeLite.ts, lib/liteBubbles.ts, liteMenu.tsx): instead of the
+                        **Dock mode** (Bart, 2026-12-22, called Lite until 2026-12-30, as the code still says; ClaudeLite.tsx, lib/claudeLite.ts, lib/liteBubbles.ts, liteMenu.tsx): instead of the
                         panel, only the message box (the same `Composer`, with `lite`) floating 16px above the main area's bottom edge or the
                         bottom panel. Full size (600 × 54) while the focus is in it or in anything over it, while Claude works and while it waits for you; a 324 × 42 pill
                         otherwise. What's said shows in bubbles that fade; `feedBubbles` decides which: at most three with the question,
                         keyed by conversation + item index (never by place in the list, or they blink); steps are one chip. A question stays
                         until it's answered or closed, Claude's last message (an error, a plan) until you write again, Claude says something new,
                         or it's closed (Bart, 2026-12-23). Everything over the box comes and goes the same way: put it in a `Row` (bubbles)
-                        or a `Slot` (what depends on state: a chip, a question, the queue), never straight in the log. The panel and lite mode never show together (contract IDE-62: the panel coming on screen, `isViewShown("claude")`, ends lite mode):
+                        or a `Slot` (what depends on state: a chip, a question, the queue), never straight in the log. The panel and dock mode never show together (contract IDE-62: the panel coming on screen, `isViewShown("claude")`, ends dock mode):
                         `openLite` / `openClassic`; `agentHooks.shown/hide/instead` send "show Claude" to whichever is on.
                         **Answered, but the turn is open** (Bart, 2026-12-23): Claude Code ends with its background work, not with the
                         answer. `background` events name that work; `onlyBackground` (answered + some left) shows `BackgroundLine`
@@ -65,7 +65,7 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         lib/effort.ts: `Conversation.effort`, unset = the AI settings'; `effortSent` at the turn), flows (FlowsMenu.tsx:
                         `startsByHand`; saved repeats of old, lib/savedRepeats.ts), usage, "…". `Select fit` is as wide as its words.
                         **A flow's question** docks over the box (FlowAsk.tsx, lib/flowAsk.ts; IDE-74): the chat's own flow or a run
-                        outside the chats; the box's text is the answer. Not in lite mode (its bubble has it).
+                        outside the chats; the box's text is the answer. Not in dock mode (its bubble has it).
                         **Usage** (UsageButton.tsx, lib/planLimits.ts): a ring without a number; the plan's meters with
                         when each resets and the conversation's cost are in its dropdown (only the cost, behind a coin, without
                         plan limits). A meter whose window ended since the last turn (`windowOver`) reads "was 15%", empty.
@@ -174,7 +174,7 @@ e2e/previewScroll.ts    the live preview's page keeps its scroll and its keys (r
                         5426 / 5427; `bun run e2e:preview-scroll`). Rule: only a newly shown element scrolls the page, once
 e2e/agent.ts            the Claude panel end to end against the fake agent (sets up its own fixture copy and dev
                         server with PERVIDERE_FAKE_AGENT=1; `PW_CHROMIUM_PATH=… bun packages/viewer/e2e/agent.ts [outDir]`)
-e2e/claudeLite.ts       Claude's lite mode against the fake agent (own server on 5401; `bun run e2e:lite`)
+e2e/claudeLite.ts       Claude's dock mode against the fake agent (own server on 5401; `bun run e2e:lite`)
 e2e/diskChanges.ts     what is open follows the disk, whoever writes (own server on 5429; `bun run e2e:disk`)
 e2e/questions.ts        answering what Claude asks, always allow, MCP forms (own server on 5423; `bun run e2e:questions`)
 e2e/assistants.ts       the assistants as plugins: on / off, switching, all off (own server on 5402; `bun run e2e:assistants`)

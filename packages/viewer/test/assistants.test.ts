@@ -70,7 +70,7 @@ describe("what the app says", () => {
     expect(labels(menuFor(menu, "codex"))).toEqual(["Open", "-", "Ask Codex about this", "-", "Copy", ["More", ["Ask Codex to fix"]], "-", "Write the message with Codex"]);
     expect(labels(menuFor(menu, undefined))).toEqual(["Open", "-", "Copy"]);
   });
-  test("the lite box's menu picks the assistant once there are two", () => {
+  test("the dock box's menu picks the assistant once there are two", () => {
     const at = () => liteMenu({ busy: false, looping: false }).find((e) => e.type === "submenu" && e.value === "assistant");
     expect(at()).toBeUndefined();
     setAssistants(["claude", "codex"]);

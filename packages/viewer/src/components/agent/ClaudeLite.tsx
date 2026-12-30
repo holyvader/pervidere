@@ -26,7 +26,7 @@ import { PlanCard } from "./PlanCard.tsx";
 import "./claudeLite.css";
 
 /*
- * Claude's lite mode (Bart, 2026-12-22): only the message box, floating at the bottom of the main area,
+ * Claude's dock mode (Bart, 2026-12-22): only the message box, floating at the bottom of the main area,
  * always the same distance from its edge. What's said shows in bubbles above it that go by themselves;
  * a question stays until it's answered, Claude's last message until you write again (or close them). The whole conversation is in the panel.
  */
@@ -40,7 +40,7 @@ export function ClaudeLite() {
   const above = usePanel((s) => (s.open ? s.height : 0));
   const space = useExplorer((s) => !!s.pluginSpace);
   return (
-    <div className="pv-lite" role="region" aria-label={`${ai}, lite mode`} style={{ bottom: GAP + (space ? 0 : above) }}>
+    <div className="pv-lite" role="region" aria-label={`${ai}, dock mode`} style={{ bottom: GAP + (space ? 0 : above) }}>
       <Lite />
     </div>
   );

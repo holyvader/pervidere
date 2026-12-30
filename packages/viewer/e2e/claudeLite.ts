@@ -1,5 +1,5 @@
 /**
- * Claude's lite mode end to end, against the fake agent: the switch, the box's sizes, the bubbles (at
+ * Claude's dock mode end to end, against the fake agent: the switch, the box's sizes, the bubbles (at
  * most three, fading, none drawn twice), the question, the last message, the menus.
  * Sets up its own fixture copy and dev server on PORT (default 5401), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/claudeLite.ts [screenshots dir]
@@ -83,7 +83,7 @@ await page.addInitScript(() => {
   if (!localStorage.getItem("pervidere.scanMerge")) localStorage.setItem("pervidere.scanMerge", "false");
 });
 const panel = () => page.getByRole("complementary", { name: "Claude" });
-const lite = () => page.getByRole("region", { name: "Claude, lite mode" });
+const lite = () => page.getByRole("region", { name: "Claude, dock mode" });
 const box = () => page.getByRole("textbox", { name: "Message to Claude" });
 const bar = () => lite().locator("[data-claude-lite]");
 const bubbles = () => lite().locator(".pv-lite__row:not([data-leaving]) [data-lite-bubble]");
@@ -140,8 +140,8 @@ try {
   check((await panel().getByRole("button", { name: /^(Minimize|Close|Hide)/ }).count()) === 1, "L0 the panel's bar has one collapse button and no close");
   await box().click();
   await pickers("the panel", "picker-panel");
-  await panel().getByRole("button", { name: "Lite", exact: true }).click();
-  check((await seen(lite())) && !(await panel().isVisible()), "L1 Lite puts the panel away and shows the floating box");
+  await panel().getByRole("button", { name: "Dock", exact: true }).click();
+  check((await seen(lite())) && !(await panel().isVisible()), "L1 Dock puts the panel away and shows the floating box");
   check((await box().inputValue()) === "half a thought", "L1 …with what was written");
   await pickers("lite", "picker-lite");
   await box().fill("");
@@ -164,6 +164,9 @@ try {
   await pickOne(true);
   await box().click();
   check((await seen(chosen)) && /^Include\b/.test(await chosen.innerText()) && (await chosen.getAttribute("aria-pressed")) === "false", "IDE-69 L2 the selection is offered over the box, not included");
+  const frame = await lite().locator(".pv-lite__extras").evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.backgroundColor]; });
+  const own = await chosen.evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(frame[0] === "0px" && frame[1] === "rgba(0, 0, 0, 0)" && own !== "rgba(0, 0, 0, 0)", `L2 …with no box around it, on a background of its own (${frame.join(", ")}; ${own})`);
   await shot("offered");
   await chosen.click();
   check((await chosen.getAttribute("aria-pressed")) === "true" && /^Included/.test(await chosen.innerText()), "L2 …a press includes it");
@@ -285,7 +288,7 @@ try {
   check((await measure()).w === 324, "L10 …and again puts it to rest");
   await page.waitForTimeout(800);
   await page.reload();
-  check((await seen(lite(), 30000)) && (await bubbles().count()) === 0 && !(await panel().isVisible()), "L11 lite mode is kept after a reload, with no old bubbles");
+  check((await seen(lite(), 30000)) && (await bubbles().count()) === 0 && !(await panel().isVisible()), "L11 dock mode is kept after a reload, with no old bubbles");
   await page.waitForTimeout(1500);
   await box().click();
   await bar().getByRole("button", { name: "Open the full conversation" }).click();
@@ -322,13 +325,13 @@ try {
   await add({ kind: "user", text: "no motion" });
   check((await faded()).length === 0, "L14 with reduced motion nothing fades");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await panel().getByRole("button", { name: "Lite", exact: true }).click();
+  await panel().getByRole("button", { name: "Dock", exact: true }).click();
   await seen(lite());
   await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(true));
   check(await seen(panel()), "L13 History opens in the panel");
   await page.evaluate(() => (window as any).__pvAgent.getState().showHistory(false));
 
-  // Lite works wherever the panel is, again and again: beside nothing else, moved, split (it did nothing there)
+  // Dock works wherever the panel is, again and again: beside nothing else, moved, split (it did nothing there)
   const right = page.locator('[data-container="right"]');
   const move = async (tab: ReturnType<typeof item>, to: string) => {
     await tab.click({ button: "right" });
@@ -337,10 +340,10 @@ try {
   };
   const claudeTab = () => page.locator('[data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
   const toLite = async (where: string) => {
-    await panel().getByRole("button", { name: "Lite", exact: true }).click();
+    await panel().getByRole("button", { name: "Dock", exact: true }).click();
     const on = (await seen(bar())) && (await gone(panel()));
     await box().click();
-    check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Lite puts the panel away and shows the box`);
+    check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Dock puts the panel away and shows the box`);
   };
   await move(right.locator('[role=tab][data-view="details"]').first(), "Bottom panel");
   await seen(page.locator('.pv-bpanel [role=tab][data-view="details"]'));

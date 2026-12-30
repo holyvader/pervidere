@@ -4,7 +4,7 @@
  * card from the palette with its menus (mouse and ⇧F10); the six steps, each by what you do (⌘P, Add
  * elements, a file's Ask…, the views), one skipped; a reload that ticks nothing; the end; fold, the chip,
  * ✕ and back; every assistant off; a dialog over it; where the card stands (assistant panel, bottom panel,
- * lite mode, a low and a 420 px window); no project; the first start's question; Welcome's row. A pick on a
+ * dock mode, a low and a 420 px window); no project; the first start's question; Welcome's row. A pick on a
  * running page is in previewScroll.ts. No message may leave for an assistant. Stops the server it started.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun run e2e:intro [outDir]   (in packages/viewer)
  */
@@ -393,16 +393,16 @@ try {
     await page.waitForTimeout(300);
   }
 
-  // ── lite mode ────────────────────────────────────────────────────────────────────────────────
+  // ── dock mode ────────────────────────────────────────────────────────────────────────────────
   await pv(`s.setPanel("diagram", true)`);
-  await palette("Claude: Lite Mode");
+  await palette("Claude: Dock Mode");
   await page.locator(".pv-lite textarea").first().focus();
   await page.waitForTimeout(600);
-  await place("top", "lite mode with the diagram open");
+  await place("top", "dock mode with the diagram open");
   await shot("16-lite");
   await page.setViewportSize({ width: 1000, height: 640 });
   await write(long);
-  await place("top", "lite mode, 1000 × 640, a long message");
+  await place("top", "dock mode, 1000 × 640, a long message");
   check(await button("Skip").isVisible() && (await page.evaluate(() => { const b = [...document.querySelectorAll("[data-intro] button")].at(-1)!.getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("[data-intro]"); })), "…with its buttons in reach");
   await shot("16a-lite-long");
   await write("");
@@ -410,7 +410,7 @@ try {
   await page.locator("[data-ai-box]").first().focus();
   // (the message box keeps the palette's keys for itself: Esc leaves it)
   await page.keyboard.press("Escape");
-  await palette("Claude: Lite Mode");
+  await palette("Claude: Dock Mode");
   await pv(`s.setPanel("diagram", false)`);
 
   // ── every assistant off ──────────────────────────────────────────────────────────────────────

@@ -165,8 +165,8 @@ function AgentBody() {
     <>
       <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Lite mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
-          Lite
+        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Dock mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
+          Dock
         </Button>
         <ActionIconButton
           label={historyOpen ? "Back to the conversation" : `History${pastCount ? ` (${pastCount})` : ""}`}
@@ -822,7 +822,7 @@ function ChatCheckpoint({ item, readOnly }: { item: Extract<AgentItem, { kind: "
   return <CheckpointCard item={item} readOnly={readOnly} below={!aside} />;
 }
 
-/** What's written and not sent, while the box moves between the panel and lite mode. */
+/** What's written and not sent, while the box moves between the panel and dock mode. */
 let unsent = "";
 
 /**
@@ -852,7 +852,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const reading = useAgent((s) => s.filesReading);
   // Claude asks something and waits: a message typed now answers it
   const question = useAgent((s) => (s.running ? replyable(s.items) : undefined));
-  // a flow waits for a decision: what's written answers it (lite mode has the question in a bubble)
+  // a flow waits for a decision: what's written answers it (dock mode has the question in a bubble)
   const flowAsk = useFlowAsk();
   const ask = lite ? undefined : flowAsk;
   const decides = ask?.item.kind === "checkpoint" ? ask.item.id : undefined;

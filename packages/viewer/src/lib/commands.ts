@@ -421,7 +421,7 @@ export function aiCommands(): Command[] {
   const name = aiName();
   return [
     { id: "claude", label: `${name}: Open Chat`, keys: keyHint("claude"), run: toggleClaude },
-    { id: "claude.lite", label: `${name}: Lite Mode`, detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
+    { id: "claude.lite", label: `${name}: Dock Mode`, detail: useLite.getState().on ? "on" : "off", run: () => (useLite.getState().on ? openClassic() : openLite()) },
     {
       id: "claude.thread",
       label: `${name}: New Thread`,

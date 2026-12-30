@@ -54,7 +54,7 @@ describe("IDE-11 a check that can't start", () => {
     expect(guard).toBeUndefined();
     expect(items).toMatchObject([{ kind: "contracts", failed: { when: "before", why: expect.stringContaining("disk on fire") } }]);
   });
-  test("in lite mode the warning stays through the reply, until you write again", () => {
+  test("in dock mode the warning stays through the reply, until you write again", () => {
     const say = (text: string): AgentItem => ({ kind: "text", text });
     const items: AgentItem[] = [{ kind: "user", text: "hi" }, failedCheck("before", "disk on fire"), say("Working on it"), say("All done"), { kind: "end", ok: true }];
     const kept = (list: AgentItem[]) => feedBubbles({ conv: "c", seen: 0, bubbles: [] }, "c", list).bubbles.filter((b) => b.sticky && !b.leaving).map((b) => b.index);

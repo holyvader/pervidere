@@ -1,7 +1,7 @@
 /**
  * Headless end-to-end test of contracts in the AI chat (lib/contractsGuard.ts), with the fake agent and
  * the sample shop's real tests (packages/fixtures/contracts-app): what goes with a message, the check
- * after a turn, failures sent back, the limit of rounds, a contract the AI edits, Stop, Codex, lite mode.
+ * after a turn, failures sent back, the limit of rounds, a contract the AI edits, Stop, Codex, dock mode.
  * Self-contained: a copy of the fixture in a temp folder and its own dev server on PORT (default 5255).
  * It has two parts that don't need each other: PART=1 or PART=2 runs one, so both can run at once on two PORTs.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/contractsChat.ts [outDir]
@@ -214,9 +214,9 @@ try {
   check(c.length === 2 && c[0]!.broken.length === 2 && !c[1]!.broken.length && (await card.first().innerText()).includes("Sent back to Codex"), "Codex gets the same check");
 
   await fresh();
-  await page.getByRole("button", { name: "Lite", exact: true }).click();
+  await page.getByRole("button", { name: "Dock", exact: true }).click();
   await send(`Faster payments ${breakIt}`);
-  check(await page.locator(".pv-lite [data-contracts=broken]").isVisible(), "lite mode keeps what is still broken on screen");
+  check(await page.locator(".pv-lite [data-contracts=broken]").isVisible(), "dock mode keeps what is still broken on screen");
   await page.waitForTimeout(500);
   await shot("08-lite");
   // its title: a broken line inside has a menu of its own
@@ -244,7 +244,7 @@ try {
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
   await page.route("**/api/contracts/check", (r) => r.fulfill({ status: 200, contentType: "text/plain", body: "not json" }));
   await send("Explain the payments once more");
-  // longer than a passing message stays in lite mode
+  // longer than a passing message stays in dock mode
   await page.waitForTimeout(9000);
   check(!prompts[0]!.includes("PAY-11") && (await page.locator("[data-contracts=failed]").getByText("Contracts not checked").count()) === 1, "a check that can't start: the message goes, and the conversation says nobody watches the contracts");
   await shot("09-not-checked");
@@ -274,7 +274,7 @@ try {
   if (!part || part === "3") {
     await fresh();
     await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
-    // the part before left lite mode on
+    // the part before left dock mode on
     if (!part) await page.getByRole("button", { name: "Open the full conversation" }).click();
     if (!part) await page.getByRole("combobox", { name: "Assistant" }).selectOption({ label: "Claude" });
     const ai = page.locator("[data-ai-panel]");

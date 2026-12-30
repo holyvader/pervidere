@@ -628,9 +628,9 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
  * screen, how to put it away, and how to bring its container out when it opens.
  */
 export const agentHooks = {
-  /** Lite mode (lib/claudeLite.ts): true when its message box took the focus instead of the panel opening. */
+  /** Dock mode (lib/claudeLite.ts): true when its message box took the focus instead of the panel opening. */
   instead: () => false,
-  /** The panel is asked for by name (its tab, the rail): lite mode ends. */
+  /** The panel is asked for by name (its tab, the rail): dock mode ends. */
   classic: () => {},
   shown: () => useAgent.getState().open && detailsShown(useExplorer.getState()),
   hide: () => useAgent.getState().setOpen(false),

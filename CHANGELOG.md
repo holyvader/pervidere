@@ -11,11 +11,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.145
+## 0.8.146
 - New: claude.ai designs open in a window of the app, and Claude can build from them
   A link to a design in the chat opens in its own window, where you view, edit and comment on it. You sign in to claude.ai there once.
   Right-click the link for "Build this with Claude": it reads the artboards themselves, not a picture of them. It needs a claude.ai sign-in in Claude Code, not an API key.
   Claude only reads designs from the app; it publishes and changes nothing there.
+
+## 0.8.145
+- Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
+  The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.
+  What goes along with your message (the file you point at, attachments) sits straight over the editor.
 
 ## 0.8.144
 - New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)

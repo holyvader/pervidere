@@ -151,7 +151,7 @@ export function Bubble({ children, tone }: { children: ReactNode; tone?: "error"
   );
 }
 
-/** An answer's blocks (Markdown, a bubble, a lite bubble's start of one). */
+/** An answer's blocks (Markdown, a bubble, a dock bubble's start of one). */
 export function Blocks({ blocks, linkOf, remote, airy }: { blocks: Block[]; linkOf?: LinkOf; remote?: ChatRemote; /** More room between things (a bubble). */ airy?: boolean }) {
   return (
     <Box display="flex" flexDirection="column" gap={airy ? "2.5" : "2"} css={{ overflowWrap: "anywhere" }}>

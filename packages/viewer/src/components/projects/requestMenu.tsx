@@ -1,8 +1,9 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconAgent, IconCopy, IconExternal, IconPullRequest } from "@pervidere/design-system/icons";
+import { IconAgent, IconCopy, IconDiff, IconExternal, IconPullRequest } from "@pervidere/design-system/icons";
 import { currentEngine } from "../../lib/agent.ts";
 import type { HostRequestRow } from "@pervidere/schema";
 import { openGitWorkspace } from "../../lib/gitWorkspace.ts";
+import { openChatRequest } from "../../lib/chatRemote.ts";
 import { loadMergeRequests, mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { useExplorer } from "../../store.ts";
@@ -21,6 +22,7 @@ async function inProject(dir: string, then: () => Promise<void>) {
 /** Opening a branch's request: in the browser, and in the app (only the open ones are listed there). */
 export function openRequestEntries(r: HostRequestRow, dir: string): MenuEntry[] {
   return [
+    ...(r.state === "open" && r.url ? [item("request-compare", `Open ${mrMark(r)} in Compare`, later(() => void inProject(dir, () => openChatRequest({ provider: r.provider, number: r.number, url: r.url! }))), { icon: <IconDiff size={I} /> })] : []),
     ...(r.url ? [item("request-browser", `Open ${mrMark(r)} in the browser`, () => openInBrowser(r.url!), { icon: <IconExternal size={I} /> })] : []),
     ...(r.state === "open" ? [item("request-show", `Show ${mrMark(r)} in ${mrNoun(r.provider) === "merge request" ? "Merge" : "Pull"} requests`, later(() => void inProject(dir, () => openGitWorkspace({ request: r.number }))), { icon: <IconPullRequest size={I} /> })] : []),
   ];

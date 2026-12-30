@@ -147,7 +147,7 @@
 .pv-scm__showall > span, .pv-scm__commit-btn > span { overflow: hidden; text-overflow: ellipsis; }
 .pv-scm__commit-btn[data-primary]:hover { background: color-mix(in oklab, var(--chakra-colors-accent-solid) 88%, var(--chakra-colors-fg)); }
 
-.pv-allch { display: flex; flex: 1; min-height: 0; width: 100%; border-top: 1px solid var(--chakra-colors-border); }
+.pv-allch { display: flex; flex: 1; min-height: 0; width: 100%; }
 .pv-allch__side { flex-shrink: 0; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-right: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); }
 .pv-allch__side .pv-allch__tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
 /* the list's right edge: drag to resize */
@@ -155,9 +155,11 @@
 .pv-allch__sash:hover, .pv-allch__sash:active { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 45%, transparent); }
 .pv-allch__main { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 /* a narrow window: the legend keeps its letters (their tooltips say what they mean), the crumbs get the room */
-@container (max-width: 1100px) { .pv-allch__word, .pv-allch__bar .pv-allch__n { display: none; } }
-.pv-allch__bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--chakra-colors-border); }
-.pv-allch__n { font: var(--pv-text-note) var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
+@container (max-width: 1100px) { .pv-allch__word { display: none; } }
+@container (max-width: 860px) { .pv-allch__bar .pv-allch__n { visibility: hidden; } }
+.pv-allch__bar { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; height: var(--pv-bar-h); padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-allch__bar > [role="radiogroup"], .pv-allch__side-head > [role="radiogroup"] { align-self: stretch; flex: none; }
+.pv-allch__n { flex: 1; font: var(--pv-text-note) var(--chakra-fonts-body); color: var(--chakra-colors-fg-muted); }
 .pv-allch__legend { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .pv-allch__legend .pv-stack__change:not(:first-child) { margin-left: 8px; }
 .pv-allch__nav { display: inline-flex; gap: 2px; flex-shrink: 0; }
@@ -178,7 +180,10 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-allch__scroll { flex: 1; min-width: 0; overflow: auto; }
 .pv-allch__lead { margin: 10px 14px 6px; }
 .pv-allch__dim { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); white-space: nowrap; }
-.pv-allch__folder { display: flex; min-width: 0; padding: 8px 10px 2px 12px; font-family: var(--chakra-fonts-mono); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+/* a folder over its files: a row like any other, its path in the middle colour */
+.pv-tree :is(.pv-allch__folder, .pv-allch__row) { width: 100%; margin: 0; border-radius: 0; }
+.pv-tree .pv-allch__folder { padding: 0 12px; color: var(--chakra-colors-fg-muted); white-space: nowrap; gap: 6px; }
+.pv-allch__folder .pv-allch__folder-head { margin-right: -6px; }
 /* a long folder path gives way at its start: the last folder always shows */
 .pv-allch__folder-head { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .pv-allch__folder-tail { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -187,15 +192,18 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 /* the file the Code view is scrolled to */
 .pv-tree .pv-allch__row[data-inview] { box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
 .pv-allch__row[data-gone] .pv-tree__name { color: var(--chakra-colors-diff-removed-fg); }
-.pv-tree .pv-allch__row { padding-left: 10px; padding-right: 10px; }
-.pv-tree .pv-allch__row.pv-scm__el { padding-left: 34px; }
-.pv-tree .pv-allch__row[data-on] { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 18%, transparent); }
+.pv-tree .pv-allch__folder ~ .pv-allch__row:not(.pv-scm__el) { padding-left: 28px; }
+.pv-tree .pv-allch__row { padding-left: 12px; padding-right: 12px; }
+.pv-tree .pv-allch__row.pv-scm__el { padding-left: 62px; }
+.pv-tree .pv-allch__row[data-on] { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
 .pv-allch__row[data-gone] .pv-tree__name { text-decoration: line-through; }
 .pv-allch__tree .pv-scm__counts { margin-left: auto; display: inline-flex; gap: 6px; }
 
 .pv-allch__diagram { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; }
 .pv-allch__diagram .react-flow { flex: 1; }
-.pv-allch__tools { position: absolute; z-index: 5; top: 8px; left: 10px; display: flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: 6px; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); border: 1px solid var(--chakra-colors-border); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+/* what the diagram draws: a bar of its own over it, never on it */
+.pv-allch__tools { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 16px; height: var(--pv-bar-h); padding: 0 12px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-body); color: var(--chakra-colors-fg-muted); }
+.pv-allch__tools > .pv-allch__dim { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .pv-allch__check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 /* read only: the cards' own buttons (add relations, open code…) act on the main diagram, so they're off here */
 .pv-allch__diagram .react-flow__node * { pointer-events: none !important; }
@@ -210,7 +218,7 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-allch__section { padding: 14px 12px 4px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-subtle); }
 /* what the change removed: under the trees, in a corner of the diagram */
 .pv-allch__removed { margin: 14px; padding: 6px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); }
-.pv-allch__removed[data-compact] { position: absolute; z-index: 5; right: 10px; top: 8px; margin: 0; padding: 4px 0; max-width: min(520px, 60%); max-height: 40%; overflow: auto; }
+.pv-allch__removed[data-compact] { position: absolute; z-index: 5; right: 10px; top: calc(var(--pv-bar-h) + 8px); margin: 0; padding: 4px 0; max-width: min(520px, 60%); max-height: 40%; overflow: auto; }
 .pv-allch__removed[data-compact] > summary { cursor: pointer; padding: 2px 10px; list-style-position: inside; }
 .pv-allch__removed[data-compact][open] > summary { padding-bottom: 4px; }
 .pv-allch__removed-head { padding: 2px 10px 4px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-subtle); }
@@ -255,12 +263,15 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-rtree__row[data-change="removed"] .pv-rtree__name { font-weight: 400; }
 .pv-allch .pv-calls__row[data-root]:not(:first-child)::before { content: ""; position: absolute; left: 8px; right: 8px; top: -16px; border-top: 1px solid var(--chakra-colors-border-subtle, var(--chakra-colors-border)); }
 /* the All changes window's title when it shows a comparison (a PR / MR or branch) */
-.pv-allch__title { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-.pv-allch__title svg { flex-shrink: 0; color: var(--chakra-colors-fg-muted); }
-.pv-allch__title-n { color: var(--chakra-colors-fg-muted); font-weight: 500; }
+.pv-allch__title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.pv-allch__title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-allch__title-n { flex: none; font-size: var(--pv-text-body); font-weight: 600; color: var(--chakra-colors-fg-muted); }
+button.pv-allch__title-n { all: unset; flex: none; font: 600 var(--pv-text-body) var(--chakra-fonts-body); color: var(--chakra-colors-selection-fg, var(--chakra-colors-selection-solid)); cursor: pointer; }
+button.pv-allch__title-n:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.pv-allch__title-n:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
 .pv-allch__run { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the list's header: Changed / All files */
-.pv-allch__side-head { flex-shrink: 0; padding: 8px 10px 6px; border-bottom: 1px solid var(--chakra-colors-border); }
+.pv-allch__side-head { box-sizing: border-box; flex: none; display: flex; height: var(--pv-bar-h); padding: 0 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
 /* All files: the unchanged ones, plain and quieter than the changes */
 .pv-allch__row[data-unchanged] .pv-tree__name { color: var(--chakra-colors-fg-muted); }
 .pv-allch__row[data-unchanged][data-on] .pv-tree__name { color: var(--chakra-colors-fg); }
@@ -300,7 +311,7 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-cpreview .pv-preview__branch { display: inline-block; line-height: 22px; }
 
 /* the Coverage switch (F17): its patch figure, its run buttons, ⚠ per file and the trees' patch marks */
-.pv-allch__cov { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--pv-text-note); }
+.pv-allch__cov { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--pv-text-note); }
 .pv-allch__covrun { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 2px 8px; background: transparent; color: var(--chakra-colors-fg); font-size: var(--pv-text-note); cursor: pointer; white-space: nowrap; }
 .pv-allch__covrun:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .pv-allch__covrun:disabled { opacity: 0.55; cursor: default; }
@@ -310,21 +321,26 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-allch__tcov .pv-cov-risk { font-weight: 600; }
 
 /* ---- Commit dialog (CommitDialog.tsx): files + message on the left, the picked file's diff on the right */
-.pv-commit { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); font-size: var(--pv-text-body); color: var(--chakra-colors-fg); border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-commit { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); font-size: var(--pv-text-body); color: var(--chakra-colors-fg); }
 .pv-commit__side { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--chakra-colors-border-muted); }
 .pv-commit__files { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pv-commit__loading { flex-direction: row; align-items: center; gap: 8px; padding: 12px; color: var(--chakra-colors-fg-muted); }
-.pv-commit__bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-commit__bar { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: var(--pv-bar-h); padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
 .pv-commit__all { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; }
-.pv-commit__all-label { font-weight: 500; }
-.pv-commit__bar .pv-scm__counts { margin-left: auto; }
+.pv-commit__all-label { font-weight: 600; white-space: nowrap; }
+.pv-commit__bar .pv-scm__counts { margin-left: 0; }
+.pv-commit__switch { margin-left: auto; align-self: stretch; display: flex; }
+.pv-commit__dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); }
 .pv-commit__tree { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
-.pv-commit__row { display: flex; align-items: center; padding-left: 12px; }
-.pv-commit__row .pv-tree__row { flex: 1; min-width: 0; }
-.pv-commit__row:not([data-ticked]) .pv-tree__name { color: var(--chakra-colors-fg-muted); }
-.pv-commit__form { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-top: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-bg-subtle); }
+.pv-commit__row { display: flex; align-items: center; padding-left: 28px; }
+.pv-commit__row:has([data-on]) { background: var(--chakra-colors-selection-tree-row); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-commit__tree[data-flat] .pv-commit__row { padding-left: 12px; }
+.pv-tree .pv-commit__row .pv-allch__row { flex: 1; min-width: 0; margin: 0; border-radius: 0; background: none; box-shadow: none; }
+/* not ticked: the colour stays, fainter */
+.pv-commit__row:not([data-ticked]) .pv-tree__name { opacity: 0.6; }
+.pv-commit__form { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--chakra-colors-border-muted); }
 .pv-commit__msg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pv-commit__label { font-weight: 500; color: var(--chakra-colors-fg-muted); }
+.pv-commit__label { font-weight: 600; }
 .pv-commit__message { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); resize: vertical; min-height: 96px; }
 .pv-commit__hooks { display: flex; align-items: center; gap: 6px; color: var(--chakra-colors-fg-muted); cursor: pointer; width: fit-content; }
 /* contracts that are broken or not checked, over the buttons */
@@ -334,15 +350,14 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-commit__contracts:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
 .pv-commit__contracts svg { flex-shrink: 0; }
 .pv-commit__contracts-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.pv-commit__foot { display: flex; flex-direction: column; gap: 8px; }
-.pv-commit__status { display: flex; align-items: flex-start; gap: 6px; min-height: 18px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
+.pv-commit__foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-commit__status { flex: 1 1 120px; display: flex; align-items: center; gap: 6px; min-height: 18px; color: var(--chakra-colors-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
 .pv-commit__error { color: var(--chakra-colors-fg-error); }
 .pv-commit__hint { color: var(--chakra-colors-fg-subtle); }
-.pv-commit__buttons { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.pv-commit__buttons { margin-left: auto; display: flex; gap: 8px; justify-content: flex-end; }
 .pv-commit__buttons button { gap: 6px; }
 .pv-commit__diff { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; outline: none; }
 .pv-commit__empty { padding: 24px; color: var(--chakra-colors-fg-muted); }
-.pv-commit__title { display: inline-flex; align-items: center; gap: 6px; }
 .pv-commit__branch { font-family: var(--chakra-fonts-mono); }
 
 /* a link in Compare's field: what it compares, or why it can't */

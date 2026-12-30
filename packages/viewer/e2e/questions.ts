@@ -148,7 +148,7 @@ try {
   await card().getByPlaceholder("Add another answer").fill("Colour");
   await shot("question");
   check(/Send answers\|Skip\|Copy questions/.test(await menuOf(card().getByText("Where should the filters go?"))), "Q2 its right-click menu");
-  await panel().getByRole("button", { name: "Dock", exact: true }).click();
+  await panel().getByRole("button", { name: /^Dock:/ }).click();
   await card().waitFor();
   check((await card().locator('[aria-pressed="true"]').count()) === 3 && (await card().getByPlaceholder("Add another answer").inputValue()) === "Colour", "Q3 dock mode shows it too, with what was picked");
   await shot("question-lite");

@@ -1,5 +1,6 @@
 import { TicketPicker } from "./components/tickets/TicketPicker.tsx";
 import { TrustDialog } from "./components/WorkspaceTrust.tsx";
+import { ViewKeysDialog } from "./components/ViewKeys.tsx";
 import { ProjectDialogs } from "./components/projects/ProjectDialogs.tsx";
 import { seedKnown, startWelcome } from "./lib/welcome.ts";
 import { DocumentDialogs } from "./components/views/DocumentDialogs.tsx";
@@ -694,6 +695,7 @@ export function App() {
       <GitWriteDialogs />
       <PluginDialogs />
       <TrustDialog />
+      <ViewKeysDialog />
     </ReactFlowProvider>
   );
 }

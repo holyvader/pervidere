@@ -2,7 +2,7 @@ import type { MenuEntry } from "@pervidere/design-system";
 import { IconClear, IconClose, IconDebug, IconPlay, IconRestart, IconStop } from "@pervidere/design-system/icons";
 import { keyHint } from "../../lib/keymap.ts";
 import type { RunView } from "../../lib/scripts.ts";
-import { copyText, groups } from "../menus/menuParts.ts";
+import { copyText, groups, later } from "../menus/menuParts.ts";
 
 /** What a script row's menu acts with (the Scripts console passes the store's actions). */
 export interface ScriptRowActions {
@@ -13,13 +13,14 @@ export interface ScriptRowActions {
   dismiss: (name: string) => void;
   clearLog: (name: string) => void;
   openPackageJson?: () => void;
+  freePort?: (port: number) => void;
 }
 
 /**
  * A script row's right-click menu (CLAUDE.md order): Show output · run / restart / stop · Copy command,
  * Copy URL, Open package.json · Clear output, Dismiss this run.
  */
-export function scriptRowMenu(name: string, o: { command?: string; run?: RunView; install: boolean }, a: ScriptRowActions): MenuEntry[] {
+export function scriptRowMenu(name: string, o: { command?: string; run?: RunView; install: boolean; /** The port it serves on: its bar's menu frees it. */ port?: number }, a: ScriptRowActions): MenuEntry[] {
   const r = o.run;
   const going = r?.summary.status === "running";
   const I = 14;
@@ -40,6 +41,7 @@ export function scriptRowMenu(name: string, o: { command?: string; run?: RunView
       ...(r?.summary.url ? [{ type: "item" as const, value: "copy-url", label: "Copy URL", onSelect: () => copyText(r.summary.url!, "the URL") }] : []),
       ...(a.openPackageJson ? [{ type: "item" as const, value: "pkg", label: "Open package.json", onSelect: a.openPackageJson }] : []),
     ],
+    o.port !== undefined && a.freePort ? [{ type: "item", value: "free-port", label: `Free port ${o.port}…`, onSelect: later(() => a.freePort!(o.port!)) }] : [],
     // destructive last
     r
       ? [

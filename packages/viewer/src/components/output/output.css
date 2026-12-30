@@ -85,18 +85,9 @@
 .pv-log__fetches { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; column-gap: 12px; font-size: var(--pv-text-note); border-left: 1px solid var(--chakra-colors-border-emphasized); padding-left: 12px; margin-left: 6px; }
 .pv-log__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* the toolbar over it (Scripts: OutputToolbar) */
-.pv-logbar { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; box-sizing: border-box; min-height: var(--pv-bar-h); padding: 2px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: var(--pv-text-note); flex-shrink: 0; }
-.pv-logbar__search { display: flex; align-items: center; gap: 6px; width: 240px; max-width: 40%; height: 24px; padding: 0 8px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 6px; background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg-subtle); }
-.pv-logbar__search input { all: unset; flex: 1; min-width: 0; color: var(--chakra-colors-fg); font-size: inherit; }
-.pv-logbar__chip { all: unset; cursor: pointer; padding: 1px 9px; border-radius: 999px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
-.pv-logbar__chip:hover { color: var(--chakra-colors-fg); }
-.pv-logbar__chip[aria-pressed="true"] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); box-shadow: inset 0 0 0 1px var(--chakra-colors-selection-solid); }
-.pv-logbar__chip--error:not([aria-pressed="true"])[data-some] { background: var(--chakra-colors-diff-removed-subtle); color: var(--chakra-colors-diff-removed-fg); }
-.pv-logbar__chip:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
-.pv-logbar__spacer { flex: 1; }
-.pv-logbar__toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--chakra-colors-fg-subtle); cursor: pointer; white-space: nowrap; }
-.pv-logbar__toggle input { margin: 0; accent-color: var(--chakra-colors-selection-solid); }
-.pv-logbar__hidden { color: var(--chakra-colors-fg-subtle); }
-.pv-logbar__asks { color: var(--chakra-colors-diff-changed-fg); }
-.pv-logbar__answer { background: color-mix(in srgb, var(--chakra-colors-diff-changed-fg) 14%, transparent); color: var(--chakra-colors-diff-changed-fg); }
+/* the row over it (Scripts: OutputToolbar) */
+.pv-logbar__hint, .pv-logbar__asks { flex: 1; min-width: 0; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-logbar__asks, .pv-logbar__more.pv-logbar__asks { color: var(--chakra-colors-diff-changed-fg); }
+.pv-logbar__more { all: unset; flex: none; padding: 0 6px; height: 20px; line-height: 20px; border-radius: 4px; cursor: pointer; white-space: nowrap; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+.pv-logbar__more:hover { background: var(--chakra-colors-bg-muted); }
+.pv-logbar__more:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }

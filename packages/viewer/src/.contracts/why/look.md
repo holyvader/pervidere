@@ -83,3 +83,23 @@ tickets: #288
 ## LOOK-R32 what can be done with the test, commit or run on screen is a row of named buttons beside its name or over its details, never at the end of them
 Bart (2026-12-30): "buttons must be above changes". Under a long failure or a long file list they were off the screen
 tickets: #288
+
+## LOOK-R33 the status bar shows only what changes or needs you: a problem, a failed test and a broken contract in words, nothing for a project that is trusted; a right-click on it picks what it shows, and the keys of the view on screen are in Help
+Bart (2026-12-30) asked for a UI that is less dense. Over ten items stood in the bar all the time, most of them never changing (Trusted, working tree, LF, the count of files), so a failure was one more of them. Nothing is lost: each can be ticked, and trust and the counts are in the project's menu. The design: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #289
+
+## LOOK-R34 the list of scripts and the output have the one filter row, and the script on screen has one bar: its state, name and time, its address, then what can be done with it; a port it could not have is freed there
+Bart (2026-12-30): "lets focus on unifying filters (one row) and bars". Scripts had a header, a second bar and a row of filters over the output, so a low panel showed a few lines of it. The design: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #289
+
+## LOOK-R35 in a conversation only what you write is in a bubble; an answer is plain text as wide as the panel, a changed file is one row, and the message box is one frame with its tools in it
+Bubbles, avatars and cards inside each other took a third of a narrow panel's width from the answer, which is what is read. Bart took the design on 2026-12-30: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #289
+
+## LOOK-R36 every dialog has the one frame: its title with what it is about beside it, its tools and Close at the right, a line under them; its buttons are at the end, the main one last; nothing floats over what it shows
+Settings, Commit and Compare each had a head, bars and buttons of their own, and the tools of Compare's diagram covered the cards. Bart took the design on 2026-12-30: https://claude.ai/artifact/ANy4dX2AGxWDXEDwZ2HGr6
+tickets: #289
+
+## LOOK-R37 the branch's ticket and pull request stand after it in the top bar as links, the state in a word; an open one is compared in the app, with ⌥ it opens in the browser
+Bart (2026-12-30): the ticket and the pull request must stay in sight and "links should be clickable". The app is the IDE, so a pull request opens in it first
+tickets: #289

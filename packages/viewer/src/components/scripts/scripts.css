@@ -21,24 +21,21 @@
 @media (prefers-reduced-motion: reduce) {
   .pv-scripts { animation: none; }
 }
-.pv-scripts__list {
-  width: 230px;
-  flex-shrink: 0;
-  padding: 8px 6px;
-  border-right: 1px solid var(--chakra-colors-border);
-  overflow-y: auto;
-}
-.pv-scripts__row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  border-radius: 6px;
-  padding-right: 4px;
-}
+.pv-scripts__list { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--chakra-colors-border); }
+.pv-scripts__rows { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0; }
+.pv-scripts__row { display: flex; align-items: center; height: var(--pv-row-h); padding: 0 4px 0 10px; }
+.pv-scripts__mark { display: grid; place-items: center; width: 20px; flex-shrink: 0; }
+/* the one script's bar over its output */
+.pv-scripts__bar { display: flex; align-items: center; gap: 6px; height: var(--pv-bar-h); box-sizing: border-box; padding: 0 8px 0 12px; flex-shrink: 0; min-width: 0; border-bottom: 1px solid var(--chakra-colors-border); font-size: var(--pv-text-body); }
+.pv-scripts__title { font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.pv-scripts__state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chakra-colors-fg-muted); font-variant-numeric: tabular-nums; }
+.pv-scripts__state[data-status="failed"] { color: var(--chakra-colors-diff-removed-fg); }
+.pv-scripts__command { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-scripts__url { white-space: nowrap; flex-shrink: 0; }
 .pv-scripts__row:hover { background: var(--chakra-colors-bg-muted); }
-.pv-scripts__row[data-on] { background: var(--chakra-colors-bg-emphasized); }
-.pv-scripts__row:not(:hover):not([data-on]) > button:last-child { visibility: hidden; }
-.pv-scripts__row > button:last-child:focus-visible { visibility: visible; }
+.pv-scripts__row[data-on] { background: var(--chakra-colors-selection-row-bg); box-shadow: inset 2px 0 0 var(--chakra-colors-selection-solid); }
+.pv-scripts__row > .pv-scripts__pick + button { visibility: hidden; }
+.pv-scripts__row:is(:hover, [data-on]) > .pv-scripts__pick + button, .pv-scripts__row > .pv-scripts__pick + button:focus-visible { visibility: visible; }
 .pv-scripts__pick {
   all: unset;
   box-sizing: border-box;
@@ -47,16 +44,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  padding-left: 10px;
+  height: 100%;
+  padding: 0 6px;
   cursor: pointer;
   font-size: var(--pv-text-body);
   color: var(--chakra-colors-fg);
 }
 .pv-scripts__pick:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; border-radius: 6px; }
-.pv-scripts__row[data-on] .pv-scripts__name { color: var(--chakra-colors-accent-fg); }
 .pv-scripts__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv-scripts__port { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-diff-added-fg); }
+.pv-scripts__port { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
 .pv-scripts__log {
   flex: 1;
   min-height: 0;

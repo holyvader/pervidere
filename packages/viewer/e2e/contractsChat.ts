@@ -214,7 +214,7 @@ try {
   check(c.length === 2 && c[0]!.broken.length === 2 && !c[1]!.broken.length && (await card.first().innerText()).includes("Sent back to Codex"), "Codex gets the same check");
 
   await fresh();
-  await page.getByRole("button", { name: "Dock", exact: true }).click();
+  await page.getByRole("button", { name: /^Dock:/ }).click();
   await send(`Faster payments ${breakIt}`);
   check(await page.locator(".pv-lite [data-contracts=broken]").isVisible(), "dock mode keeps what is still broken on screen");
   await page.waitForTimeout(500);

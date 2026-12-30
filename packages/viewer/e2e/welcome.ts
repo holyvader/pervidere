@@ -129,7 +129,7 @@ try {
   await page.locator("[data-worktree-ok]").click();
   // a new worktree is a folder of its own: nothing runs in it before it is trusted
   await page.getByRole("dialog").getByRole("button", { name: "Trust project" }).click();
-  await page.getByRole("button", { name: "Trusted", exact: true }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Restricted", exact: true }).waitFor({ state: "detached", timeout: 10000 });
   await page.locator(".pv-welcome h1", { hasText: "fix-login" }).waitFor({ timeout: 30000 });
   await step("install").waitFor({ timeout: 10000 });
   const text = await welcome.innerText();

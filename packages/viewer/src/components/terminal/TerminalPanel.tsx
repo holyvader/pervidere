@@ -58,7 +58,7 @@ export function TerminalPanel() {
   return (
     <div className="pv-term">
       <div className="pv-term__bar" onContextMenu={(e) => openMenu(e, terminalAreaMenu(actions(), hidePanel), "Terminal")}>
-        <div role="tablist" aria-label="Terminals" className="pv-tabstrip pv-term__tabs">
+        <div role="tablist" aria-label="Terminals" className="pv-tabstrip pv-threadtabs pv-term__tabs">
           {own.map((t) => {
             const name = names.get(t.id)!;
             const on = t.id === shown?.id;
@@ -68,7 +68,7 @@ export function TerminalPanel() {
                 role="tab"
                 tabIndex={on ? 0 : -1}
                 aria-selected={on}
-                className="pv-ttab"
+                className="pv-line"
                 data-terminal={t.id}
                 title={`${t.cwd}${t.exitCode === undefined ? "" : `\n${endedText(t.exitCode)}`}`}
                 onClick={() => pickTerminal(t)}
@@ -88,10 +88,10 @@ export function TerminalPanel() {
                 }}
                 onContextMenu={(e) => openMenu(e, terminalTabMenu(t, own, actions()), name)}
               >
-                <span className={t.exitCode === undefined ? "pv-ttab__name" : "pv-ttab__name pv-term__ended"}>{name}</span>
+                <span className={t.exitCode === undefined ? undefined : "pv-term__ended"}>{name}</span>
                 <button
                   type="button"
-                  className="pv-ttab__end"
+                  className="pv-threadtabs__x"
                   tabIndex={-1}
                   aria-label={`Close ${name}`}
                   onClick={(e) => {

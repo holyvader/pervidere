@@ -299,10 +299,10 @@ try {
   await until(async () => !(await store("s.scan && s.scan.phase !== 'typed'")), 60000);
   const seen = (await page.evaluate(() => (window as any).__scanSeen)) as string[];
   check(seen.some((s) => /files|types/i.test(s)), `the status bar said what was read (${[...new Set(seen.map((s) => s.split(/[·…]/)[0]!.trim()))].join(", ")})`);
-  check((await page.locator(".pv-status").innerText()).includes("elements"), "…and gave the place back to the project's numbers");
+  check((await page.locator(".pv-status").innerText()).includes("Types ready"), "…and gave the place back to the types");
   const chip = page.locator("[data-request].pv-req--chip");
   await until(async () => (await chip.count()) === 1, 10000);
-  check((await chip.innerText()) === "#482", "the top bar's chip: #482");
+  check((await chip.innerText()).replace(/\s+/g, " ").trim() === "#482 open", "the top bar's link: #482 open");
   await chip.focus();
   await page.keyboard.press("Shift+F10");
   check(await until(() => menu.isVisible(), 2000), "⇧F10 on the chip opens its menu");

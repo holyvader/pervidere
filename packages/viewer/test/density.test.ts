@@ -26,8 +26,8 @@ test("LOOK-R13 every bar has the design system's height", async () => {
     "gitlog/gitlog.css": [".pv-gitlog__head", ".pv-mrs__bar"],
     "tests/tests.css": [".pv-testbar", ".pv-testsws__tabs", ".pv-tests__toolbar"],
     "flows/flows.css": [".pv-flw__head"],
-    "output/output.css": [".pv-logbar"],
-    "debug/debug.css": [".pv-dbg__toolbar"],
+    "scripts/scripts.css": [".pv-scripts__bar"],
+    "debug/debug.css": [".pv-dbg__toolbar", ".pv-dbg__ctools"],
     "plugins/pluginView.css": [".pv-pdoc__toolbar", ".pv-pspace__strip"],
     "coverage/coverage.css": [".pv-covtab__head"],
     "intro/intro.css": [".pv-intro__head"],
@@ -47,8 +47,8 @@ test("LOOK-R14 a list's search and filters are the one filter row", async () => 
   // the search box without it is for forms and dialogs
   const plain: string[] = [];
   for (const file of viewer) if ((await read(file)).includes("<SearchInput")) plain.push(file.replace("viewer/src/components/", ""));
-  expect(plain).toEqual(["clone/CloneDialog.tsx", "settings/SettingsModal.tsx", "tickets/TicketPicker.tsx"]);
-  for (const file of ["picker/ElementTree", "views/CodeView", "projects/ProjectsPanel", "tests/TestsSidePanel", "flows/FlowsSidePanel", "contracts/ContractsSidePanel", "gitlog/LogFilters", "gitlog/BranchesPane", "explorer/RoutesRequests", "coverage/CoverageTab", "plugins/PluginView"])
+  expect(plain).toEqual(["clone/CloneDialog.tsx", "tickets/TicketPicker.tsx"]);
+  for (const file of ["picker/ElementTree", "views/CodeView", "projects/ProjectsPanel", "tests/TestsSidePanel", "flows/FlowsSidePanel", "contracts/ContractsSidePanel", "gitlog/LogFilters", "gitlog/BranchesPane", "explorer/RoutesRequests", "coverage/CoverageTab", "plugins/PluginView", "scripts/ScriptsConsole", "output/StructuredLog", "settings/SettingsModal"])
     expect(await read(`viewer/src/components/${file}.tsx`), file).toContain("<FilterRow");
   expect(await read("design-system/src/components/filterRow.css")).toMatch(/\.pv-filterrow \{[^}]*height: var\(--pv-bar-h\)/);
   // what its button says

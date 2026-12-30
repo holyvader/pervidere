@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { RunSummary } from "@pervidere/schema";
 import type { MenuEntry } from "@pervidere/design-system";
-import { onScreen, runWords, scriptLinkFile, scriptPort, useScripts, type RunView } from "../src/lib/scripts.ts";
+import { onScreen, runWords, scriptLinkFile, portTaken, runFor, scriptPort, useScripts, type RunView } from "../src/lib/scripts.ts";
 import { linkPieces } from "../src/lib/testsView.ts";
 import { scriptRowMenu } from "../src/components/scripts/scriptsMenu.tsx";
 import { isClearKey, runLogMenu } from "../src/components/scripts/runLogMenu.tsx";
@@ -35,6 +35,11 @@ describe("scripts", () => {
     expect(scriptPort("PORT=8080 node server.js")).toBe(8080);
     expect(scriptPort("tsc -w")).toBeUndefined();
   });
+  test("LOOK-R34 how long it runs, and the port it couldn't have", () => {
+    const at = (secs: number) => runFor(summary({ startedAt: 1_000_000 }), 1_000_000 + secs * 1000);
+    expect([at(0), at(42), at(59 * 60 + 59), at(2 * 3600 + 59 * 60 + 59)]).toEqual(["1 s", "42 s", "59 min", "2 h 59 min"]);
+    expect([portTaken("Error: Port 5173 is in use"), portTaken("listening on port 5173")]).toEqual([5173, undefined]);
+  });
   test("Clear output empties the shown output but keeps reading from where it was", () => {
     useScripts.setState({ runs: { dev: { summary: summary({ id: "r1" }), log: "a\nb\n", next: 7 } } });
     useScripts.getState().clearLog("dev");
@@ -48,6 +53,8 @@ describe("scripts", () => {
     ]);
     const done = scriptRowMenu("dev", { command: "vite", install: false, run: view({ status: "exited" }) }, acts);
     expect(labels(done).slice(-3)).toEqual(["|", "Clear output", "Dismiss this run"]);
+    // a port it couldn't have
+    expect(labels(scriptRowMenu("dev", { command: "vite", install: false, port: 5173, run: view({ status: "failed" }, "Port 5173 is in use") }, { ...acts, freePort: noop }))).toContain("Free port 5173…");
     // nothing to clear: there but off
     expect(done.find((e) => e.type === "item" && e.value === "clear")).toMatchObject({ disabled: true });
   });

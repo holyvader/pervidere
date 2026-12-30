@@ -17,8 +17,11 @@
 .pv-status__count[data-tone="error"] { color: var(--chakra-colors-diff-removed-fg); }
 .pv-status__problems { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); }
 .pv-status__problems:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
-.pv-status__problems svg:first-child { color: var(--chakra-colors-diff-removed-fg); }
-.pv-status__problems svg:nth-of-type(2) { margin-left: 4px; color: var(--chakra-colors-diff-changed-fg); }
+.pv-status__problems[data-tone="error"], .pv-status__problems[data-tone="error"]:hover { color: var(--chakra-colors-diff-removed-fg); }
+.pv-status__problems[data-tone="warning"], .pv-status__problems[data-tone="warning"]:hover { color: var(--chakra-colors-diff-changed-fg); }
+.pv-status__line { all: unset; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pv-status__line:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-status__line:focus-visible, .pv-status__problems:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 /* The Claude pill (agent/ClaudeActivity.tsx): what Claude is doing, and the Follow Claude toggle */
 .pv-status__ai { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex-shrink: 1; }
 .pv-status__ai-text { all: unset; display: inline-flex; align-items: center; gap: 6px; max-width: 260px; min-width: 0; height: 20px; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg-muted); white-space: nowrap; }

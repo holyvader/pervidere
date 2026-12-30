@@ -24,8 +24,8 @@ describe("a branch's pull / merge request", () => {
   test("the word beside the number", () => {
     expect([r(1, "a"), r(1, "a", { draft: true }), r(1, "a", { state: "merged" })].map(requestWord)).toEqual(["", "draft", "merged"]);
   });
-  test("its menu: open, copy, review; a merged one has no place in the app's list", () => {
-    expect(labels(requestNumberMenu(r(482, "a"), "/w/web"))).toEqual(["Open !482 in the browser", "Show !482 in Merge requests", "|", "Copy", "|", "Ask Claude to review"]);
+  test("LOOK-R37 its menu: open, copy, review; a merged one has no place in the app's list", () => {
+    expect(labels(requestNumberMenu(r(482, "a"), "/w/web"))).toEqual(["Open !482 in Compare", "Open !482 in the browser", "Show !482 in Merge requests", "|", "Copy", "|", "Ask Claude to review"]);
     expect(labels(requestNumberMenu(r(151, "a", { provider: "github", state: "merged" }), "/w/web"))).toEqual(["Open #151 in the browser", "|", "Copy"]);
   });
 });

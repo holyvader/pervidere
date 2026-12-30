@@ -130,9 +130,9 @@ try {
   const deep = "packages/core/offers/src/containers/ProductDetails/containers/shared/requests/deep.ts";
   await send(`[[shput ${deep} export {}]] [[say The logic is in \`${long}\` (legacy), ${long} and \`components/Header.tsx\`.]]`);
   const paths = log().locator("[data-path-cut]", { hasText: "ProductCustomerRequest" });
-  const bubble = log().locator(".pv-ai-bubble", { hasText: "(legacy)" }).last();
+  const bubble = log().locator(".pv-ai-answer", { hasText: "(legacy)" }).last();
   check(await until(async () => (await paths.count()) === 2), `IDE-61 a long path is cut, as code and in prose (${await paths.count()})`);
-  const fitted = async () => (await paths.evaluateAll((els) => els.map((el) => ({ lines: new Set([...el.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.bottom / 8))).size, right: el.getBoundingClientRect().right, room: el.closest(".pv-ai-bubble")!.getBoundingClientRect().right, gone: el.querySelector(".pv-path__gone")!.textContent!.length }))));
+  const fitted = async () => (await paths.evaluateAll((els) => els.map((el) => ({ lines: new Set([...el.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.bottom / 8))).size, right: el.getBoundingClientRect().right, room: el.closest(".pv-ai-answer")!.getBoundingClientRect().right, gone: el.querySelector(".pv-path__gone")!.textContent!.length }))));
   const narrow = await fitted();
   check(narrow.every((p) => p.lines === 1 && p.right <= p.room), `IDE-61 …on one line inside its bubble (${JSON.stringify(narrow)})`);
   check((await paths.first().getAttribute("title")) === long, "IDE-61 …with the whole path as its tooltip");

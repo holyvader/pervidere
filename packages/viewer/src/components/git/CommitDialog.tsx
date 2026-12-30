@@ -1,10 +1,10 @@
 import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
-import { Button, Modal, Spinner, Textarea } from "@pervidere/design-system";
-import { IconAgent, IconCommit, IconFile, IconFiles, IconPush } from "@pervidere/design-system/icons";
+import { Button, Modal, SegmentedControl, Spinner, Textarea } from "@pervidere/design-system";
+import { IconAgent, IconCommit, IconPush } from "@pervidere/design-system/icons";
 import type { GitStatusFile } from "@pervidere/schema";
-import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { filesByFolder } from "../../lib/allChanges.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import {
@@ -28,16 +28,19 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { useExplorer } from "../../store.ts";
 import { diffRowMenu } from "../gitlog/gitLogMenus.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
+import { usePersistentState } from "../../lib/settings.ts";
+import { FileIcon } from "../views/HitCode.tsx";
 import { ChangesCode } from "./ChangesCode.tsx";
 import { CommitContractsLine } from "./CommitContracts.tsx";
 import { type CommitMenuActions, commitFileMenu, commitFolderMenu, commitWindowMenu } from "./commitMenus.tsx";
+import { FolderRow } from "./FolderLabel.tsx";
 import "./git.css";
 
 /*
  * Commit / Commit and push (the Changes panel's buttons, Bart 2026-12-18): the changed files as the All
- * changes window lists them (by folder, A / M / D, + / −; no "All files"), each with a tick box, and
+ * changes window lists them (by folder or in one flat list, A / M / D, + / −; no "All files"), each with a tick box, and
  * the picked file's diff beside them. Under the list: the message (typed, or "Write with Claude"),
- * Run git hooks, and the two buttons with one short status line while it runs. Done → the dialog
+ * Run git hooks; then a footer with one short status line and the two buttons. Done → the dialog
  * closes and a notice says what went in (lib/commitDialog.ts). Every place has a right-click menu
  * inside the dialog (commitMenus.tsx); text fields keep the browser's.
  */
@@ -94,7 +97,6 @@ function CommitWindow() {
     if (s.phase === "idle" && s.files.length && !s.message) message.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list first arrives
   }, [s.files.length > 0]);
-  const primary = s.push;
   const commitLabel = pushAgain ? "Close" : ticked.length && ticked.length !== s.files.length ? `Commit ${ticked.length === 1 ? "1 file" : `${ticked.length} files`}` : "Commit";
 
   return (
@@ -104,13 +106,12 @@ function CommitWindow() {
       size="cover"
       height="min(820px, calc(100dvh - 80px))"
       flush
-      compactHeader
       title={
-        <span className="pv-commit__title">
-          <IconCommit size={15} /> Commit{s.branch ? <> to <span className="pv-commit__branch">{s.branch}</span></> : null}
+        <span>
+          Commit{s.branch ? <> to <span className="pv-commit__branch">{s.branch}</span></> : null}
         </span>
       }
-      description={s.files.length ? `${ticked.length} of ${s.files.length} changed files ticked · ${s.first ? "the first commit" : "against HEAD"}` : undefined}
+      description={s.files.length ? `${ticked.length} of ${s.files.length} ${s.files.length === 1 ? "file" : "files"} · ${s.first ? "the first commit" : "compared with the last commit"}` : undefined}
       onContextMenu={ownMenu}
     >
       <div className="pv-commit" data-commit-dialog="" onKeyDown={onKeyDown} onContextMenu={ownMenu}>
@@ -119,9 +120,9 @@ function CommitWindow() {
           <div className="pv-commit__form" onContextMenu={ownMenu}>
             <div className="pv-commit__msg-head">
               <label htmlFor="pv-commit-message" className="pv-commit__label">
-                Commit message
+                Message
               </label>
-              {engine && <Button size="2xs" variant="ghost" data-action="commit-generate" disabled={busy || !ticked.length} onClick={() => void generateMessage()} title={`${nameOf(engine)} reads the ticked files' changes and writes the message (it replaces what's typed)`}>
+              {engine && <Button size="xs" variant="outline" data-action="commit-generate" disabled={busy || !ticked.length} onClick={() => void generateMessage()} title={`${nameOf(engine)} reads the ticked files' changes and writes the message (it replaces what's typed)`}>
                 {s.phase === "generating" ? <Spinner size="xs" /> : <IconAgent size={13} />} Write with {nameOf(engine)}
               </Button>}
             </div>
@@ -140,7 +141,8 @@ function CommitWindow() {
               <input type="checkbox" className="pv-scm__check" checked={s.hooks} onChange={(e) => setHooks(e.target.checked)} /> Run git hooks
             </label>
             <CommitContractsLine />
-            <div className="pv-commit__foot">
+          </div>
+          <div className="pv-commit__foot" onContextMenu={ownMenu}>
               <div className="pv-commit__status" role="status" aria-live="polite" data-commit-status={s.phase}>
                 {busy ? (
                   <>
@@ -157,8 +159,7 @@ function CommitWindow() {
               <div className="pv-commit__buttons">
                 <Button
                   size="sm"
-                  variant={primary ? "outline" : "solid"}
-                  colorPalette={primary ? undefined : "accent"}
+                  variant="outline"
                   data-action="commit"
                   disabled={busy || (!pushAgain && !!why)}
                   title={pushAgain ? "Close: the commit is in, not pushed" : `Commit the ticked files (${keyHint("commit")})`}
@@ -168,8 +169,8 @@ function CommitWindow() {
                 </Button>
                 <Button
                   size="sm"
-                  variant={primary ? "solid" : "outline"}
-                  colorPalette={primary ? "accent" : undefined}
+                  variant="solid"
+                  colorPalette="accent"
                   data-action="commit-push"
                   disabled={busy || (!pushAgain && !!why)}
                   title={pushAgain ? "Push the commit again" : `Commit, then push the branch (${keyHint("commitPush")})`}
@@ -178,7 +179,6 @@ function CommitWindow() {
                   <IconPush size={14} /> {pushAgain ? "Push again" : "Commit and push"}
                 </Button>
               </div>
-            </div>
           </div>
         </div>
         <div
@@ -223,9 +223,13 @@ function fileMenuFor(f: GitStatusFile, unticked: ReadonlySet<string>, rootDir: s
   });
 }
 
-/** The changed files by folder, each with its tick box (as All changes lists them, without All files). */
+/** The changed files, by folder or in one flat list, each with its tick box (as All changes lists them, without All files). */
 function FileList({ files, unticked, picked, loading, busy, rootDir }: { files: GitStatusFile[]; unticked: ReadonlySet<string>; picked?: string; loading: boolean; busy: boolean; rootDir?: string }) {
-  const folders = useMemo(() => filesByFolder(files), [files]);
+  const [flat, setFlat] = usePersistentState("pervidere.commitFlat", false);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const folders = useMemo<[string, GitStatusFile[]][]>(() => (flat ? [["", [...files].sort((a, b) => a.path.localeCompare(b.path))]] : filesByFolder(files)), [files, flat]);
+  const listing = { flat, setFlat, expandAll: () => setClosed(new Set()), collapseAll: () => setClosed(new Set(folders.map(([dir]) => dir))) };
+  const flip = (dir: string) => setClosed((c) => (c.has(dir) ? new Set([...c].filter((x) => x !== dir)) : new Set([...c, dir])));
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLInputElement>(null);
   const count = files.length - files.filter((f) => unticked.has(f.path)).length;
@@ -259,27 +263,24 @@ function FileList({ files, unticked, picked, loading, busy, rootDir }: { files: 
     );
   return (
     <div className="pv-commit__files">
-      <div className="pv-commit__bar" onContextMenu={(e) => openMenu(e, commitFolderMenu("", files.map((f) => f.path), { tickAll }), "Changed files")}>
+      <div className="pv-commit__bar" onContextMenu={(e) => openMenu(e, commitFolderMenu("", files.map((f) => f.path), { tickAll, listing }), "Changed files")}>
         <label className="pv-commit__all" title={state === "all" ? "Untick all" : "Tick every file"}>
           <input ref={all} type="checkbox" className="pv-scm__check" checked={state === "all"} disabled={busy || !files.length} onChange={() => tickAll(state !== "all")} aria-label="Tick every changed file" data-menu="" />
-          <IconFiles size={14} />
-          <span className="pv-commit__all-label">Changes</span>
+          <span className="pv-commit__all-label">{count === files.length ? files.length : `${count} of ${files.length}`} {files.length === 1 ? "file" : "files"}</span>
         </label>
         <span className="pv-scm__counts">
-          <span className="pv-allch__dim">
-            {count}/{files.length}
-          </span>
           {totals.add > 0 && <span className="pv-scm__add">+{totals.add}</span>}
           {totals.del > 0 && <span className="pv-scm__del">−{totals.del}</span>}
         </span>
+        <span className="pv-commit__switch">
+          <SegmentedControl look="line" label="Files as" value={flat ? "flat" : "tree"} options={[{ value: "tree", label: "Tree" }, { value: "flat", label: "Flat" }]} onValueChange={(v) => setFlat(v === "flat")} />
+        </span>
       </div>
-      <div className="pv-tree pv-allch__tree pv-commit__tree" role="tree" aria-label="Changed files to commit" ref={list} onKeyDown={onKeyDown}>
+      <div className="pv-tree pv-allch__tree pv-commit__tree" data-flat={flat || undefined} role="tree" aria-label="Changed files to commit" ref={list} onKeyDown={onKeyDown}>
         {folders.map(([dir, of]) => (
-          <div key={dir} role="group" aria-label={dir || "project root"}>
-            <div className="pv-scm__group pv-allch__folder" title={dir || "The project's root folder"} onContextMenu={(e) => openMenu(e, commitFolderMenu(dir, of.map((f) => f.path), { tickAll }), dir || "/")}>
-              <span className="pv-allch__folder-tail">{dir || "/"}</span>
-            </div>
-            {of.map((f) => {
+          <div key={dir} role="group" aria-label={flat ? "every folder" : dir || "project root"}>
+            {!flat && <FolderRow dir={dir} open={!closed.has(dir)} onFlip={() => flip(dir)} onContextMenu={(e) => openMenu(e, commitFolderMenu(dir, of.map((f) => f.path), { tickAll, listing }), dir || "/")} />}
+            {(flat || !closed.has(dir)) && of.map((f) => {
               const on = picked === f.path;
               const isTicked = !unticked.has(f.path);
               return (
@@ -297,12 +298,11 @@ function FileList({ files, unticked, picked, loading, busy, rootDir }: { files: 
                     title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · ${WORD[f.status]} · Space ticks it`}
                     onClick={() => pickFile(f.path)}
                   >
-                    <span className="pv-tree__icon">
-                      <IconFile size={14} />
-                    </span>
+                    <FileIcon file={f.path} />
                     <span className="pv-tree__name" data-change={TONE[f.status]}>
                       {baseName(f.path)}
                     </span>
+                    {flat && f.path.includes("/") && <span className="pv-commit__dir">{f.path.slice(0, f.path.lastIndexOf("/"))}</span>}
                     <span className="pv-scm__counts">
                       {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
                       {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}

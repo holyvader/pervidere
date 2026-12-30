@@ -122,6 +122,52 @@ test("LOOK-R32 what can be done stands over the details", () => {
   before("flows/FlowsWorkspace.tsx", "Open flow", "pv-fl__cols");
 });
 
+test("LOOK-R33 the status bar shows what is picked, in words", async () => {
+  const { STATUS_ITEMS, statusItemShown, toggleStatusItem, problemWords, failedWords, brokenWords, keysFor } = await import("../src/lib/statusItems.ts");
+  const { statusBarMenu } = await import("../src/components/statusMenu.tsx");
+  expect(STATUS_ITEMS.filter((i) => !i.on).map((i) => i.id)).toEqual(["format"]);
+  const shown = () => statusBarMenu().flatMap((e) => (e.type === "item" && e.hint === "shown" ? [e.label] : []));
+  expect(shown()).toEqual(["Scripts", "Problems", "Tests", "Contracts", "Assistants", "Line and column", "Language"]);
+  toggleStatusItem("tests");
+  toggleStatusItem("format");
+  expect([statusItemShown("tests"), statusItemShown("format")]).toEqual([false, true]);
+  toggleStatusItem("tests");
+  toggleStatusItem("format");
+  expect([problemWords(2, 1), problemWords(1, 0), failedWords(1), brokenWords(2)]).toEqual(["3 problems", "1 problem", "1 test failed", "2 contracts broken"]);
+  // the keys of the part worked in, else the first on screen
+  const parts = [{ area: "editor" as const, title: "Code keys", shortcuts: [] }, { area: "diagram" as const, title: "Diagram keys", shortcuts: [] }];
+  expect([keysFor(parts, "diagram")?.title, keysFor(parts, undefined)?.title, keysFor([], "editor")]).toEqual(["Diagram keys", "Code keys", undefined]);
+});
+
+test("LOOK-R34 scripts: one filter row over the list and the output, one bar for the script on screen", () => {
+  const src = (f: string) => sources.find((s) => s.file.endsWith(`components/${f}`))!.text;
+  expect(hits(/<FilterRow/g)(src("scripts/ScriptsConsole.tsx"))).toBe(1);
+  // the output's: one or the other, while its script runs in a terminal or not
+  expect(hits(/<FilterRow/g)(src("output/StructuredLog.tsx"))).toBe(2);
+  expect(hits(/className="pv-scripts__bar"/g)(src("scripts/ScriptsConsole.tsx"))).toBe(1);
+  expect(src("scripts/ScriptsConsole.tsx")).toContain("portTaken(");
+});
+
+test("LOOK-R35 only what you write is in a bubble, and the message box is one frame", () => {
+  const src = (f: string) => sources.find((s) => s.file.endsWith(`components/agent/${f}`))!.text;
+  const answer = src("Markdown.tsx").match(/export const Answer[\s\S]*?\n}\);\n/)![0];
+  expect(answer).toContain('className="pv-ai-answer"');
+  expect(src("ConversationParts.tsx")).not.toMatch(/Avatar/);
+});
+
+test("LOOK-R36 every dialog has the one frame, and nothing floats over what it shows", () => {
+  const modal = sources.find((s) => s.file.endsWith("components/Modal.tsx"))!.text;
+  expect(modal.indexOf("<Dialog.Title")).toBeLessThan(modal.indexOf("<Dialog.Description"));
+  expect(modal.indexOf("<Dialog.Description")).toBeLessThan(modal.indexOf("{headerActions}"));
+  expect(modal).toContain('borderBottomWidth="1px"');
+  // the frame is the design system's alone
+  expect(count(viewer, hits(/Dialog\.(?:Header|Content)\b/g))).toEqual({});
+  const css = sources.find((s) => s.file.endsWith("git/git.css"))!.text;
+  expect(css.match(/\.pv-allch__tools \{[^}]*\}/)![0]).not.toMatch(/position/);
+  const commit = sources.find((s) => s.file.endsWith("git/CommitDialog.tsx"))!.text;
+  expect(commit.indexOf('data-action="commit"')).toBeLessThan(commit.indexOf('data-action="commit-push"'));
+});
+
 test("IDE-86 what stands on the code's ground is in the code's font", () => {
   // a CSS rule, and a style object or an element's props on one line, that takes the ground and the app's `mono`
   const rules = (text: string) => [...text.matchAll(/\{([^{}]*)\}/g)].filter((m) => /syntax-bg|--pv-ed-bg/.test(m[1]!) && m[1]!.includes("fonts-mono")).length;

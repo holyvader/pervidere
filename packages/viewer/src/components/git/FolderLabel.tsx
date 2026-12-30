@@ -1,3 +1,6 @@
+import { IconChevronDown, IconChevronRight, IconFolder } from "@pervidere/design-system/icons";
+import type { MouseEvent } from "react";
+
 /**
  * A folder's path cut in the middle: the last folder always shows, the start gives way (an ellipsis).
  * Its parent lays it out as a row (`display: flex; min-width: 0`). The All changes window's folder
@@ -11,5 +14,20 @@ export function FolderLabel({ dir }: { dir: string }) {
       {cut > 0 && <span className="pv-allch__folder-head">{dir.slice(0, cut + 1)}</span>}
       <span className="pv-allch__folder-tail">{dir.slice(cut + 1)}</span>
     </>
+  );
+}
+
+/** A folder over its files in a list of changes: a click folds it. `data-m-dir` is what the All changes window's menu reads. */
+export function FolderRow({ dir, open, onFlip, onContextMenu }: { dir: string; open: boolean; onFlip: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+  return (
+    <button type="button" className="pv-tree__row pv-allch__folder" data-m-dir={dir} data-menu="" aria-expanded={open} title={dir || "The project's root folder"} onClick={onFlip} onContextMenu={onContextMenu}>
+      <span className="pv-tree__chev" aria-hidden>
+        {open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
+      </span>
+      <span className="pv-tree__icon" aria-hidden>
+        <IconFolder size={14} />
+      </span>
+      <FolderLabel dir={dir} />
+    </button>
   );
 }

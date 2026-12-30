@@ -10,7 +10,8 @@ import {
   Input,
   type MenuEntry,
   Modal,
-  SearchInput,
+  FilterField,
+  FilterRow,
   SegmentedControl,
   Select,
   setDensity,
@@ -86,7 +87,10 @@ interface Setting {
   /** A heading over the rows that share it. */
   group?: string;
   label: string;
+  /** One short sentence under the name. */
   hint?: string;
+  /** The whole story, in the row's tooltip (searched too). */
+  more?: string;
   keywords?: string;
   /** Switches render their own row (the label toggles them); everything else sits on the right. */
   switch?: { checked: boolean; onChange: (on: boolean) => void };
@@ -319,7 +323,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "ai-model",
       section: "Assistants",
       label: "Claude's model",
-      hint: "The model a new conversation starts with (the composer's picker changes it for the conversation). Codex and Gemini keep the one picked in their \"…\" menu",
+      hint: "The model a new conversation starts with",
+      more: "The model a new conversation starts with (the composer's picker changes it for the conversation). Codex and Gemini keep the one picked in their \"…\" menu",
       keywords: "claude ai model opus sonnet haiku fable",
       control: <Select value={ai.model ?? ""} onValueChange={(v) => setAi({ model: v || undefined })} options={[aiFirst(mine.model, (v) => v), ...MODEL_CHOICES.map((m) => ({ value: m, label: m }))]} width="210px" size="xs" label="Model" />,
     },
@@ -346,7 +351,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "ai-effort",
             section: "Assistants" as const,
             label: "Effort",
-            hint: "How long an assistant thinks in a new conversation (the picker under the message box changes it for the conversation). Codex goes up to Extra high; Gemini has no such setting",
+            hint: "How long an assistant thinks in a new conversation",
+            more: "How long an assistant thinks in a new conversation (the picker under the message box changes it for the conversation). Codex goes up to Extra high; Gemini has no such setting",
             keywords: "claude codex ai effort thinking reasoning low medium high max",
             control: <Select value={ai.effort ?? ""} onValueChange={(v) => setAi({ effort: (v || undefined) as Effort | undefined })} options={[{ value: "", label: scope === "user" ? "The assistant's own" : `Use my default (${mine.effort ? EFFORT_NAME[mine.effort] : "the assistant's own"})` }, ...EFFORTS.map((e) => ({ value: e, label: EFFORT_NAME[e] }))]} width="210px" size="xs" label="Effort" />,
           },
@@ -356,7 +362,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "suggest-next",
       section: "Assistants",
       label: "Suggest the next message",
-      hint: "After an answer the empty message box offers what you may write next; Tab writes it there. Codex and Gemini are asked with a small extra request, which counts as usage",
+      hint: "The empty message box offers what you may write next; Tab takes it",
+      more: "After an answer the empty message box offers what you may write next; Tab writes it there. Codex and Gemini are asked with a small extra request, which counts as usage",
       keywords: "claude codex gemini ai suggestion predict prompt placeholder tab autocomplete next message",
       switch: { checked: suggestNext, onChange: (on: boolean) => useAgent.getState().setSuggestNext(on) },
     },
@@ -364,7 +371,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "contracts-after-turn",
       section: "Assistants",
       label: "Check contracts after each turn",
-      hint: "Folders' contracts go with your message, and what a turn breaks goes back to the assistant, up to 3 times. Needs a .contracts folder",
+      hint: "What a turn breaks goes back to the assistant, up to 3 times",
+      more: "Folders' contracts go with your message, and what a turn breaks goes back to the assistant, up to 3 times. Needs a .contracts folder",
       keywords: "claude codex gemini agent contracts rules scenarios check send back rounds",
       switch: { checked: guardOn, onChange: setGuardOn },
     },
@@ -374,7 +382,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "contracts-run-tests",
             section: "Assistants" as const,
             label: "Run a contract's tests without asking",
-            hint: "In this project, after a turn. Tests are code the assistant may just have changed",
+            hint: "In this project, after a turn",
+            more: "In this project, after a turn. Tests are code the assistant may just have changed",
             keywords: "claude codex gemini agent contracts tests permission always allow run",
             switch: { checked: !!guardTests[aiRoot], onChange: (on: boolean) => setRunTests(aiRoot, on) },
           },
@@ -387,7 +396,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "notify-waiting",
             section: "Assistants" as const,
             label: "Notify me when an assistant waits",
-            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "A system notification for a question, an approval or a finished plan while Pervidere is in the background",
+            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "For a question, an approval or a finished plan, while Pervidere is in the background",
             keywords: "claude codex gemini agent notification system alert background waiting question permission dock",
             switch: { checked: notify.on && notify.permission === "granted", onChange: (on: boolean) => void setNotifyWaiting(on) },
           },
@@ -398,7 +407,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "close-with-flows",
             section: "Assistants" as const,
             label: "When I close the window and a flow is on",
-            hint: "Kept running, Pervidere stays in the menu bar and flows go on. Quit (⌘Q) always ends them",
+            hint: "Kept running, Pervidere stays in the menu bar and flows go on",
+            more: "Kept running, Pervidere stays in the menu bar and flows go on. Quit (⌘Q) always ends them",
             keywords: "flows background close window quit tray menu bar schedule keep running",
             control: <Select value={closeChoice} onValueChange={(v) => setCloseChoice(v as CloseChoice)} options={[{ value: "ask", label: "Ask me" }, { value: "keep", label: "Keep flows running" }, { value: "quit", label: "Quit" }]} width="180px" size="xs" label="When I close the window and a flow is on" />,
           },
@@ -408,7 +418,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "allow-bypass",
       section: "Assistants",
       label: "Offer Bypass permissions mode",
-      hint: `Adds it to the panel's modes: ${aiOn.map(nameOf).join(", ")} then ${aiOn.length > 1 ? "run" : "runs"} commands and edits without asking you. Off by default`,
+      hint: "Commands and edits then run without asking you",
+      more: `Adds it to the panel's modes: ${aiOn.map(nameOf).join(", ")} then ${aiOn.length > 1 ? "run" : "runs"} commands and edits without asking you. Off by default`,
       keywords: "claude agent mode permissions bypass dangerously skip yolo auto approve",
       switch: { checked: allowBypass, onChange: (on: boolean) => useAgent.getState().setAllowBypass(on) },
     },
@@ -530,31 +541,37 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         ...(showWhatsNew ? [{ type: "item" as const, value: "whats-new", label: showWhatsNew.label, onSelect: showWhatsNew.run }] : []),
       ],
     },
-    {
-      id: "watch",
-      section: "Project",
-      label: "Follow file changes",
-      hint: "Saved changes re-read the project in the background: only the files that changed (the working tree, or a comparison with uncommitted changes)",
-      keywords: "watch watcher rescan refresh reload live auto files changes",
-      switch: { checked: watchFiles, onChange: (on: boolean) => useExplorer.getState().setWatchFiles(on) },
-    },
     ...(shownRoot
       ? [
           {
             id: "inside-files",
             section: "Project" as const,
+            group: "Files",
             label: "Show what's inside files",
-            hint: `The components, hooks and functions under each file, in Files, Changes and the Changes dialog. Off, a file is one row. For ${labelOf(shownRoot)} only`,
+            hint: "Components, hooks and functions under each file, in every file tree of this project",
+            more: `The components, hooks and functions under each file, in Files, Changes and the Changes dialog. Off, a file is one row. For ${labelOf(shownRoot)} only`,
             keywords: "files tree declarations components functions expand arrow children calm explorer",
             switch: { checked: showInside, onChange: (on: boolean) => setInsideFiles(shownRoot, on) },
           },
         ]
       : []),
     {
+      id: "watch",
+      section: "Project",
+      group: "Files",
+      label: "Follow file changes",
+      hint: "Saved files are read again in the background",
+      more: "Saved changes re-read the project in the background: only the files that changed (the working tree, or a comparison with uncommitted changes)",
+      keywords: "watch watcher rescan refresh reload live auto files changes",
+      switch: { checked: watchFiles, onChange: (on: boolean) => useExplorer.getState().setWatchFiles(on) },
+    },
+    {
       id: "clone-parent",
       section: "Project",
+      group: "Git and tickets",
       label: "Clone into",
-      hint: "Where Clone repository… puts new clones (an absolute path). Empty: ~/Projects, or your home folder",
+      hint: "The folder new clones go to",
+      more: "Where Clone repository… puts new clones (an absolute path). Empty: ~/Projects, or your home folder",
       keywords: "clone git github gitlab repository folder destination projects",
       control: <CloneParentSetting value={cloneParent} onChange={setCloneParent} />,
       menu: () => [
@@ -565,8 +582,10 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
     {
       id: "ticket-links",
       section: "Project",
+      group: "Git and tickets",
       label: "Ticket links",
-      hint: "Paste one ticket link per project, with spaces between them. Numbers like ACME-101 in the chat then open in your browser. Not needed for Jira and Linear once their plugin has connected",
+      hint: "Where numbers like ACME-101 open",
+      more: "Paste one ticket link per project, with spaces between them. Numbers like ACME-101 in the chat then open in your browser. Not needed for Jira and Linear once their plugin has connected",
       keywords: "jira linear issue ticket number key chat browser tracker youtrack",
       control: <TicketLinksSetting value={ticketLinks} onChange={changeTicketLinks} />,
       menu: () => (ticketLinks ? [{ type: "item" as const, value: "copy", label: "Copy links", onSelect: () => copyText(ticketLinks, "the links") }, { type: "item" as const, value: "reset", label: "Clear", onSelect: () => changeTicketLinks("") }] : [{ type: "item" as const, value: "plugins", label: "Open plugins", onSelect: () => setSection("Plugins") }]),
@@ -576,7 +595,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       section: "Project",
       group: "Packages",
       label: "Tell me when packages are outdated",
-      hint: "When package.json or the lockfile asks for something else than what is installed: in the status bar and on the Welcome tab",
+      hint: "In the status bar and on the Welcome tab",
+      more: "When package.json or the lockfile asks for something else than what is installed: in the status bar and on the Welcome tab",
       keywords: "packages dependencies outdated install npm pnpm yarn bun lockfile node_modules status bar",
       switch: { checked: packages.on, onChange: (on: boolean) => setPackagesSetting("on", on) },
       menu: () => [
@@ -591,7 +611,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             section: "Project" as const,
             group: "Packages",
             label: "Look in subfolders",
-            hint: "Folders with a lockfile of their own; a workspace's packages are always looked at",
+            hint: "Folders with a lockfile of their own",
+            more: "Folders with a lockfile of their own; a workspace's packages are always looked at",
             keywords: "packages dependencies outdated subfolder monorepo workspace",
             switch: { checked: packages.subfolders, onChange: (on: boolean) => setPackagesSetting("subfolders", on) },
             menu: () => [{ type: "item" as const, value: "check", label: "Check now", onSelect: () => void checkPackages() }],
@@ -631,7 +652,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             id: "update-check",
             section: "Updates" as const,
             label: "Check for updates automatically",
-            hint: "At start and once a day, from the project's GitHub releases; nothing is installed until you say so",
+            hint: "At start and once a day; nothing is installed until you say so",
+            more: "At start and once a day, from the project's GitHub releases; nothing is installed until you say so",
             keywords: "update upgrade version download new release auto",
             switch: { checked: updates.updateCheck, onChange: (on: boolean) => setUpdatesSetting("updateCheck", on) },
             menu: updatesMenu("Check for updates automatically", updates.updateCheck ? undefined : () => setUpdatesSetting("updateCheck", true), showUpdate),
@@ -655,7 +677,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "what-changed",
       section: "Updates",
       label: "Show What changed after syncing",
-      hint: "After a pull, merge, rebase or fast-forward brings in new commits from the target branch",
+      hint: "After a sync brings in new commits from the target branch",
+      more: "After a pull, merge, rebase or fast-forward brings in new commits from the target branch",
       keywords: "sync pull merge rebase master main commits target branch what changed",
       switch: { checked: updates.whatChanged, onChange: (on: boolean) => setUpdatesSetting("whatChanged", on) },
       menu: updatesMenu("Show What changed after syncing", updates.whatChanged ? undefined : () => setUpdatesSetting("whatChanged", true), showLastSync),
@@ -759,7 +782,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "keymap",
       section: "Editor",
       label: "Shortcuts shown in menus",
-      hint: isMac ? "The editing keys and ⌘B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work" : "The editing keys and Ctrl+B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work",
+      hint: isMac ? "The editing keys and ⌘B follow it" : "The editing keys and Ctrl+B follow it",
+      more: isMac ? "The editing keys and ⌘B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work" : "The editing keys and Ctrl+B follow it (JetBrains: go to declaration, VS Code: the side panel); the other keys of both work",
       keywords: "keymap keyboard shortcuts keys bindings vscode jetbrains intellij webstorm hints menu",
       control: <SegmentedControl label="Shortcuts shown in menus" value={keymap} onValueChange={(v) => setKeymap(v as Keymap)} options={KEYMAPS} />,
     },
@@ -767,7 +791,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "format-on-save",
       section: "Editor",
       label: "Format on save",
-      hint: `As the project does it: its linter's safe fixes (Biome, ESLint), then its formatter (oxfmt, Biome, Prettier or dprint). ${keyHint("format")} any time`,
+      hint: `With the project's own linter and formatter; ${keyHint("format")} any time`,
+      more: `As the project does it: its linter's safe fixes (Biome, ESLint), then its formatter (oxfmt, Biome, Prettier or dprint). ${keyHint("format")} any time`,
       keywords: "format formatter prettier biome oxfmt dprint eslint lint linter fix save reformat indent",
       switch: { checked: formatSaves, onChange: setFormatSaves },
     },
@@ -775,7 +800,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "auto-save",
       section: "Editor",
       label: "Auto save",
-      hint: "A file that changed on disk meanwhile is never overwritten. Leaving the editor formats too, when Format on save is on",
+      hint: "A file that changed on disk meanwhile is never overwritten",
+      more: "A file that changed on disk meanwhile is never overwritten. Leaving the editor formats too, when Format on save is on",
       keywords: "auto save autosave write delay focus unsaved",
       control: (
         <Select
@@ -824,7 +850,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "code-sticky",
       section: "Editor",
       label: "Sticky scroll",
-      hint: "Keeps the first line of the function or component you are in, or the keys around you in YAML and JSON, on top while you scroll",
+      hint: "Keeps the function or component you are in on top while you scroll",
+      more: "Keeps the first line of the function or component you are in, or the keys around you in YAML and JSON, on top while you scroll",
       keywords: "sticky scroll header pinned context yaml json keys",
       switch: { checked: code.stickyScroll, onChange: (stickyScroll) => setEditorPrefs({ stickyScroll }) },
     },
@@ -832,7 +859,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "preview-tabs",
       section: "Editor",
       label: "Preview tabs",
-      hint: "A click in the tree or a search opens the file in one tab the next click reuses. Double-click or edit to keep it",
+      hint: "A click opens the file in one tab the next click reuses",
+      more: "A click in the tree or a search opens the file in one tab the next click reuses. Double-click or edit to keep it",
       keywords: "preview tab single click double click open files italic",
       switch: { checked: code.previewTabs, onChange: (previewTabs) => setEditorPrefs({ previewTabs }) },
     },
@@ -889,7 +917,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "editor-reset",
       section: "Editor colours",
       label: "Reset editor colours",
-      hint: "Every language back to the editor default, that to the app theme, and every token colour to its theme's",
+      hint: "Every language and every token colour back to its theme's",
+      more: "Every language back to the editor default, that to the app theme, and every token colour to its theme's",
       keywords: "editor theme colours reset default",
       control: (
         <Button size="2xs" variant="outline" rounded="l2" disabled={editorThemes.default === "app" && !Object.keys(editorThemes.languages).length && !editorThemes.tokens} onClick={resetEditorThemes}>
@@ -901,7 +930,8 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
       id: "mcp-servers",
       section: "MCP servers",
       label: "MCP servers",
-      hint: "Tools your assistants can use. They're read from Claude Code's, Codex's and Gemini CLI's own settings and saved there, so they work the same without Pervidere",
+      hint: "Tools your assistants can use, kept in the assistants' own settings",
+      more: "Tools your assistants can use. They're read from Claude Code's, Codex's and Gemini CLI's own settings and saved there, so they work the same without Pervidere",
       keywords: "mcp servers model context protocol tools connectors claude codex gemini add edit remove",
       block: <McpSettings />,
     },
@@ -933,19 +963,19 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   ];
 
   const q = query.trim().toLowerCase();
-  const shown = q ? settings.filter((s) => `${s.label} ${s.hint ?? ""} ${s.keywords ?? ""} ${s.section}`.toLowerCase().includes(q)) : settings;
+  const shown = q ? settings.filter((s) => `${s.label} ${s.hint ?? ""} ${s.more ?? ""} ${s.keywords ?? ""} ${s.section}`.toLowerCase().includes(q)) : settings;
 
   // searching: every section's matches; else the chosen section alone
   const listed = q ? SECTIONS.filter((x) => shown.some((s) => s.section === x)) : [section];
 
   return (
-    <Modal open={open} onOpenChange={setSettingsOpen} title="Settings" size="xl" height="min(620px, 82vh)" flush initialFocusEl={searchRef}>
+    <Modal open={open} onOpenChange={setSettingsOpen} title="Settings" description={!q && section === "Project" && shownRoot ? `Project: ${labelOf(shownRoot)}` : undefined} size="xl" height="min(620px, 82vh)" flush initialFocusEl={searchRef}>
       {/* the menu: search, then the sections (a section's count of matches while searching) */}
       <Flex direction="column" w="210px" flexShrink={0} borderRightWidth="1px" borderColor="border" bg="bg.subtle" fontSize="body">
-        <Box p="3">
-          <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder="Search settings" size="sm" aria-label="Search settings" />
-        </Box>
-        <Flex as="nav" direction="column" gap="0.5" px="2" pb="3" overflowY="auto" aria-label="Settings sections">
+        <FilterRow>
+          <FilterField inputRef={searchRef} value={query} onValueChange={setQuery} placeholder="Find a setting" label="Find a setting" />
+        </FilterRow>
+        <Flex as="nav" direction="column" py="1.5" overflowY="auto" aria-label="Settings sections">
           {SECTIONS.filter((x) => x !== "Assistants" || aiOn.length > 0).map((x) => {
             const matches = q ? shown.filter((s) => s.section === x).length : undefined;
             const active = !q && x === section;
@@ -957,15 +987,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                 alignItems="center"
                 gap="2"
                 textAlign="left"
-                h="32px"
-                px="3"
-                rounded="l2"
+                h="var(--pv-row-h)"
+                flexShrink={0}
+                px="4"
                 cursor="pointer"
-                fontWeight={active ? "semibold" : "normal"}
-                color={active ? "fg" : matches === 0 ? "fg.disabled" : "fg.muted"}
-                bg={active ? "bg.emphasized" : undefined}
-                _hover={{ bg: active ? "bg.emphasized" : "bg.muted", color: "fg" }}
-                _focusVisible={{ outline: "1.5px solid", outlineColor: "selection.solid" }}
+                color={matches === 0 ? "fg.disabled" : "fg"}
+                css={active ? { background: "var(--chakra-colors-selection-tree-row)", boxShadow: "inset 2px 0 0 var(--chakra-colors-selection-solid)" } : undefined}
+                _hover={active ? undefined : { bg: "bg.muted" }}
+                _focusVisible={{ outline: "1.5px solid", outlineColor: "selection.solid", outlineOffset: "-1.5px" }}
                 aria-current={active ? "page" : undefined}
                 onClick={() => {
                   setQuery("");
@@ -984,12 +1013,6 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
             );
           })}
         </Flex>
-        <Text mt="auto" px="4" pb="3" fontSize="note" color="fg.subtle">
-          <Text as="span" fontFamily="mono" borderWidth="1px" borderColor="border" rounded="4px" px="1.5" mr="1.5">
-            {isMac ? "⌘," : "Ctrl+,"}
-          </Text>
-          opens and closes
-        </Text>
       </Flex>
 
       {/* the pane: the chosen section's settings, or every match */}
@@ -1019,22 +1042,24 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           const rows = shown.filter((s) => s.section === x);
           return (
             <Box key={x} borderTopWidth={i ? "1px" : undefined} borderColor="border.muted" pt="3" pb="1">
-              <Text textStyle="panelLabel" color="fg.subtle" px="5" pt="1" pb="2">
-                {x}
-              </Text>
+              {q && (
+                <Text as="h3" fontWeight="semibold" color="fg.muted" px="6" pt="1" pb="1">
+                  {x}
+                </Text>
+              )}
               {rows.map((s, n) => (
                 <Fragment key={s.id}>
-                  {s.group && s.group !== rows[n - 1]?.group && (
-                    <Text as="h3" fontSize="note" fontWeight="semibold" color="fg.muted" px="5" pt={n ? "3" : "0"}>
+                  {!q && s.group && s.group !== rows[n - 1]?.group && (
+                    <Text as="h3" fontWeight="semibold" color="fg.muted" px="6" pt={n ? "4" : "1"} pb="1">
                       {s.group}
                     </Text>
                   )}
                   {s.switch ? (
-                    <Box py="2" data-setting={s.id} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
+                    <Box data-setting={s.id} title={s.more} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
                       <SwitchField
                         size="xs"
-                        px="5"
-                        minH="40px"
+                        px="6"
+                        minH="56px"
                         ariaLabel={s.label}
                         label={<Marked text={s.label} query={q} />}
                         hint={s.hint && <Marked text={s.hint} query={q} />}
@@ -1043,7 +1068,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                       />
                     </Box>
                   ) : (
-                    <Flex align="center" gap="4" px="5" py="2" minH="56px" data-setting={s.id} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
+                    <Flex align="center" gap="4" px="6" py="1.5" minH="56px" data-setting={s.id} title={s.more} onContextMenu={s.menu ? (e) => openMenu(e, s.menu!, s.label) : undefined}>
                       <Box flex="1" minW="0" display="flex" flexDirection="column" gap="0.5">
                         <Text>
                           <Marked text={s.label} query={q} />

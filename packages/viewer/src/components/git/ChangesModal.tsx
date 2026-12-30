@@ -2,7 +2,7 @@ import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { useInsideFiles } from "../../lib/insideFiles.ts";
 import { ChangedEndpoints } from "../backends/OutsideCallers.tsx";
 import { ActionIconButton, Button, ContextMenu, type MenuEntry, Modal, SegmentedControl, Spinner, Switch, useColorMode } from "@pervidere/design-system";
-import { IconBack, IconChevronDown, IconChevronRight, IconDiff, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
+import { IconBack, IconChevronDown, IconChevronRight, IconFile, IconFiles, IconForward, IconOpen, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
 import type { GitStatus, GitStatusFile, GraphNode, ReviewThread, Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { applyNodeChanges, Background, BackgroundVariant, type Edge, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import { type CSSProperties, Fragment, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +38,8 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { closeCompareDialog, type Comparison, openRunsCompare, refreshComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { runBranch, runnableSha, stopBranchRun, useBranchRun } from "../../lib/branchRun.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
+import { copyText } from "../menus/menuParts.ts";
+import { FileIcon } from "../views/HitCode.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
 import { useExplorer, useRelationFilter, type ViewMode } from "../../store.ts";
 import { VIEWS } from "../../lib/views.tsx";
@@ -66,7 +68,7 @@ import "../canvas.css";
 import { CodeFind } from "../CodeFind.tsx";
 import "../picker/picker.css";
 import "../views/views.css";
-import { FolderLabel } from "./FolderLabel.tsx";
+import { FolderRow } from "./FolderLabel.tsx";
 import "./git.css";
 
 /*
@@ -265,7 +267,6 @@ export function ChangesModal() {
       size="cover"
       height="calc(100dvh - 80px)"
       flush
-      compactHeader
       headerActions={comparing ? <CompareActions comparison={comparison} /> : undefined}
     >
       {runs && snapshot && index ? (
@@ -299,12 +300,19 @@ function useGitStatusSnapshot(): GitStatus | undefined {
 function CompareTitle({ comparison: c }: { comparison: Comparison }) {
   const d = c.snapshot?.diff;
   const req = d?.head.request;
+  const number = req ? `${req.provider === "gitlab" ? "!" : "#"}${req.number}` : "";
   return (
     <span className="pv-allch__title">
-      <IconDiff size={15} />
       {req ? (
         <>
-          <span className="pv-allch__title-n">{`${req.provider === "gitlab" ? "!" : "#"}${req.number}`}</span> {req.title ?? d?.head.ref}
+          <span className="pv-allch__title-text" title={req.title}>{req.title ?? d?.head.ref}</span>
+          {req.url ? (
+            <button type="button" className="pv-allch__title-n" data-menu="" title={`Open on ${req.provider === "gitlab" ? "GitLab" : "GitHub"}`} onClick={() => openInBrowser(req.url!)} onContextMenu={(e) => openMenu(e, [{ type: "item", value: "open", label: `Open on ${req.provider === "gitlab" ? "GitLab" : "GitHub"}`, onSelect: () => openInBrowser(req.url!) }, { type: "separator" }, { type: "item", value: "copy", label: "Copy link", onSelect: () => copyText(req.url!, "the link") }, { type: "item", value: "copy-n", label: "Copy number", onSelect: () => copyText(number, "the number") }], number)}>
+              {number}
+            </button>
+          ) : (
+            <span className="pv-allch__title-n">{number}</span>
+          )}
         </>
       ) : (
         c.label
@@ -642,6 +650,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
       <aside className="pv-allch__side" aria-label="Changed files" style={{ width: side }}>
         <div className="pv-allch__side-head">
           <SegmentedControl
+            look="line"
             label="Files listed"
             value={allFiles ? "all" : "changed"}
             onValueChange={(v) => setAllFiles(v === "all")}
@@ -677,15 +686,16 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             <ActionIconButton label="Forward (⌘ ] · Alt+→)" icon={<IconForward size={14} />} size="2xs" onClick={forward} disabled={history.i >= history.stack.length - 1} />
           </span>
           <SegmentedControl
+            look="line"
             label="View"
             value={view}
             onValueChange={(v) => go({ view: v as ViewKind })}
             options={CHANGE_VIEWS.filter(([value]) => value !== "preview" || !!comparison).map(([value, of]) => {
               const v = VIEWS.find((x) => x.value === of)!;
-              return { value, label: v.label, icon: v.icon };
+              return { value, label: v.label };
             })}
           />
-          <Crumbs snapshot={snapshot} scope={scope} element={element} onScope={setScope} />
+          {scope.kind === "all" ? <span className="pv-allch__n">{changedCount === 0 ? "no element changed" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span> : <Crumbs snapshot={snapshot} scope={scope} element={element} onScope={setScope} />}
           <span className="pv-allch__cov" title={covReason ?? "Coverage of the changed lines: the lens's marks in this window (the app's lens is not changed)"}>
             {/* a plain switch (exempt from the menu rule: the window's menu covers it), said in the PR */}
             <Switch checked={covOn} disabled={!!covReason} onCheckedChange={setCovWanted} label="Coverage">
@@ -698,12 +708,6 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             )}
           </span>
           {(!comparison || covReason === "Run coverage first") && <RunMenu busy={busy} onChanged={comparison ? undefined : runChangedNow} container={root} />}
-          <span className="pv-allch__n">{scope.kind === "gone" ? "removed" : changedCount === 0 && scope.kind !== "all" ? "unchanged" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span>
-          <span className="pv-allch__legend">
-            <span className="pv-stack__change" data-change="added" title="added">A</span> <span className="pv-allch__word">added</span>
-            <span className="pv-stack__change" data-change="changed" title="changed">M</span> <span className="pv-allch__word">changed</span>
-            <span className="pv-stack__change" data-change="removed" title="removed">D</span> <span className="pv-allch__word">removed</span>
-          </span>
         </div>
         <CodeReviewContext.Provider value={review}>
         <ChangesCovContext.Provider value={cov}>
@@ -886,17 +890,15 @@ function ChangedFilesTree({
         </span>
         <span className="pv-tree__name">All changes</span>
         <span className="pv-scm__counts">
-          <span className="pv-allch__dim">{files.length} files</span>
+          <span className="pv-allch__dim">{files.length} {files.length === 1 ? "file" : "files"}</span>
           {totals.add > 0 && <span className="pv-scm__add">+{totals.add}</span>}
           {totals.del > 0 && <span className="pv-scm__del">−{totals.del}</span>}
         </span>
       </button>
       {folders.map(([dir, of]) => (
         <div key={dir} role="group" aria-label={dir || "project root"}>
-          <div className="pv-scm__group pv-allch__folder" data-m-dir={dir} title={dir || "The project's root folder"}>
-            <FolderLabel dir={dir} />
-          </div>
-          {of.map((lf) => {
+          <FolderRow dir={dir} open={!closed.has(`dir:${dir}`)} onFlip={() => flip(`dir:${dir}`)} />
+          {!closed.has(`dir:${dir}`) && of.map((lf) => {
             if (lf.status === "unchanged")
               return (
                 <UnchangedFile
@@ -948,7 +950,7 @@ function ChangedFilesTree({
                     {kids ? isOpen ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
                   </span>
                   <span className="pv-tree__icon" data-unscanned={unscanned || undefined}>
-                    <IconFile size={14} />
+                    <FileIcon file={f.path} />
                   </span>
                   <span className="pv-tree__name" data-change={TONE[f.status]}>
                     {baseName(f.path)}
@@ -1066,7 +1068,7 @@ function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }:
           {els.length ? open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
         </span>
         <span className="pv-tree__icon">
-          <IconFile size={14} />
+          <FileIcon file={path} />
         </span>
         <span className="pv-tree__name">{baseName(path)}</span>
       </button>
@@ -2206,7 +2208,7 @@ function CoverageRunsLoaded({ root, sums, snapshot, index }: { root: RefObject<H
             <ActionIconButton label="Back (⌘ [ · Alt+←)" icon={<IconBack size={14} />} size="2xs" onClick={back} disabled={history.i === 0} />
             <ActionIconButton label="Forward (⌘ ] · Alt+→)" icon={<IconForward size={14} />} size="2xs" onClick={forward} disabled={history.i >= history.stack.length - 1} />
           </span>
-          <SegmentedControl label="View" value={view} onValueChange={(v) => go({ view: v as ViewKind })} options={views} />
+          <SegmentedControl look="line" label="View" value={view} onValueChange={(v) => go({ view: v as ViewKind })} options={views} />
           <Crumbs snapshot={snapshot} scope={scope} element={scope.kind === "el" ? snapshot.nodes[scope.id] : undefined} onScope={(s) => go({ scope: s })} />
           <span className="pv-allch__legend">
             <span className="pv-cdelta" data-delta="gained">▲</span> <span className="pv-allch__word">gained</span>

@@ -1,5 +1,5 @@
 import { ActionIconButton, Box, Button, chakra, ContextMenu, FilterField, FilterRow, Flex, Kbd, type MenuEntry, Popover, SearchSelect, Select, Spinner, Switch, Text } from "@pervidere/design-system";
-import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconRescan, IconSearch, IconTicket } from "@pervidere/design-system/icons";
+import { IconArrowDown, IconBranch, IconChevronDown, IconClose, IconDiff, IconRescan, IconSearch } from "@pervidere/design-system/icons";
 import type { BranchIssue } from "@pervidere/schema/plugins";
 import { branchIssue, issueUrl, openTicket, setGitOverview, sideViewItem } from "../../lib/pluginBridge.ts";
 import { usePluginUi } from "../../lib/pluginUi.ts";
@@ -176,7 +176,6 @@ function TicketChip({ dir, branch, issue }: { dir: string; branch: string; issue
           }
         }}
       >
-        <IconTicket size={13} aria-hidden />
         {issue.kicker}
       </button>
       <ContextMenu at={menu ?? null} onClose={() => setMenu(undefined)} entries={entries} title={`${issue.kicker} ${issue.title}`} />

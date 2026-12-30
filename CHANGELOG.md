@@ -11,6 +11,19 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.164
+- Better: Every dialog has one look, and Settings, Commit and Compare are calmer (#289)
+  Settings has one short sentence per setting, the rest in its tooltip, and "Find a setting".
+  Commit lists the files as a tree or flat, and its folders fold.
+  Compare's options are in a bar over the diagram, no longer on it.
+- Better: The status bar shows only what changes or needs you (#289)
+  Right-click it to pick what it shows. The keys of a view are in Help › Keys for This View.
+- Better: Scripts and their output have one bar and one filter row (#289)
+  When a port is taken, "Free port" is right there.
+- Better: More room for answers in the chat, and one message box with its tools in it (#289)
+- New: A click on your pull request in the top bar opens it in Compare (#289)
+  With ⌥ it opens in the browser.
+
 ## 0.8.163
 - Better: A calmer Git log, Tests, Contracts and Agents & flows (#288)
   What is fine is a green icon; only what is wrong, isn't proven or waits for you has a word, in its colour.

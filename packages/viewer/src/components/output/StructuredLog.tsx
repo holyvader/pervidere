@@ -1,5 +1,5 @@
+import { FilterButton, FilterChoices, FilterField, FilterRow } from "@pervidere/design-system";
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconSearch } from "@pervidere/design-system/icons";
 import { type ReactNode, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { eventKeys, filterEvents, type LogEvent, type LogKindFilter, logCounts, parseLog, signature } from "../../lib/logParse.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -28,65 +28,83 @@ export interface OutputScreen {
   set: (on: boolean) => void;
 }
 
-/** The Scripts output's toolbar: filter box, kind chips with counts, Group repeats, Raw, Terminal (the run's own screen, where none of the others apply). */
+const KINDS: { value: Exclude<LogKindFilter, "all">; label: string; color?: string }[] = [
+  { value: "errors", label: "Errors", color: "diff.removed.fg" },
+  { value: "warnings", label: "Warnings", color: "diff.changed.fg" },
+  { value: "requests", label: "Requests" },
+  { value: "browser", label: "Browser" },
+];
+
+/**
+ * The Scripts output's one row (LOOK-R3): a field to find in it, and in its Filter menu what to show
+ * alone with how many there are, and how to show it: Group repeats, Raw, Terminal (the run's own
+ * screen, where none of the others apply).
+ */
 export function OutputToolbar({ log, view, onView, raw, onRaw, screen }: { log: string; view: OutputView; onView: (v: Partial<OutputView>) => void; raw: boolean; onRaw: (raw: boolean) => void; screen?: OutputScreen }) {
   const deferred = useDeferredValue(log);
   const counts = useMemo(() => logCounts(parseLog(deferred, { group: false })), [deferred]);
-  const chip = (kind: LogKindFilter, label: string, n: number, cls = "") => (
-    <button type="button" className={`pv-logbar__chip ${cls}`} aria-pressed={view.kind === kind} data-some={n > 0 || undefined} onClick={() => onView({ kind: view.kind === kind ? "all" : kind })}>
-      {label} {n}
-    </button>
-  );
-  const terminal = screen && (
-    <label className="pv-logbar__toggle" title="The script's own screen: what you type there goes to the script">
-      <input type="checkbox" checked={screen.on} onChange={(e) => screen.set(e.target.checked)} /> Terminal
-    </label>
-  );
-  if (screen?.on)
+  const onScreen = !!screen?.on;
+  const kinds = KINDS.filter((k) => k.value !== "browser" || counts.browser > 0 || view.kind === "browser");
+  const kind = KINDS.find((k) => k.value === view.kind);
+  const active = onScreen ? [{ label: "Terminal" }] : raw ? [{ label: "Raw" }] : kind ? [{ label: kind.label, color: kind.color }] : [];
+  const filter = {
+    active,
+    onClearFilters: () => {
+      if (onScreen) screen!.set(false);
+      else if (raw) onRaw(false);
+      else onView({ kind: "all" });
+    },
+    menu: () => (
+      <>
+        {!raw && !onScreen && <FilterChoices several title="Show only" label="Show only" choices={kinds.map((k) => ({ value: k.value, label: k.label, on: view.kind === k.value, count: counts[k.value], ...(k.color && counts[k.value] ? { color: k.color } : {}) }))} onPick={(v) => onView({ kind: view.kind === v ? "all" : (v as LogKindFilter) })} />}
+        <FilterChoices
+          several
+          title="Output"
+          label="Output"
+          choices={[
+            ...(raw || onScreen ? [] : [{ value: "group", label: "Group repeats", on: view.group }]),
+            ...(onScreen ? [] : [{ value: "raw", label: "Raw", on: raw, title: "The output exactly as printed" }]),
+            ...(screen ? [{ value: "terminal", label: "Terminal", on: onScreen, title: "The script's own screen: what you type there goes to the script" }] : []),
+          ]}
+          onPick={(v) => (v === "group" ? onView({ group: !view.group }) : v === "raw" ? onRaw(!raw) : screen?.set(!onScreen))}
+        />
+      </>
+    ),
+  };
+  if (onScreen)
     return (
-      <div className="pv-logbar" role="toolbar" aria-label="Output">
-        <span className={screen.asks ? "pv-logbar__asks" : "pv-logbar__hidden"} role="status">
-          {screen.asks ? "Waiting for your answer: type it here" : "What you type here goes to the script"}
+      <FilterRow role="toolbar" aria-label="Output">
+        <span className={screen!.asks ? "pv-logbar__asks" : "pv-logbar__hint"} role="status">
+          {screen!.asks ? "Waiting for your answer: type it here" : "What you type here goes to the script"}
         </span>
-        <span className="pv-logbar__spacer" />
-        {terminal}
-      </div>
+        <FilterButton {...filter} />
+      </FilterRow>
     );
   return (
-    <div className="pv-logbar" role="toolbar" aria-label="Output filters">
-      {screen?.asks && (
-        <button type="button" className="pv-logbar__chip pv-logbar__answer" onClick={() => screen.set(true)}>
-          Waiting for your answer
-        </button>
-      )}
-      <label className="pv-logbar__search">
-        <IconSearch size={12} />
-        <input aria-label="Filter output" placeholder="Filter · tenant:shop-pl · status:5xx · -word" value={view.query} disabled={raw} onChange={(e) => onView({ query: e.target.value })} />
-      </label>
-      {!raw && (
-        <>
-          {chip("errors", "Errors", counts.errors, "pv-logbar__chip--error")}
-          {chip("warnings", "Warnings", counts.warnings)}
-          {chip("requests", "Requests", counts.requests)}
-          {counts.browser > 0 && chip("browser", "Browser", counts.browser)}
-          {view.hidden.size > 0 && (
-            <button type="button" className="pv-logbar__chip" onClick={() => onView({ hidden: new Set() })} title="Show the lines hidden with Hide lines like this">
-              {view.hidden.size} hidden · show
-            </button>
-          )}
-        </>
-      )}
-      <span className="pv-logbar__spacer" />
-      {!raw && (
-        <label className="pv-logbar__toggle">
-          <input type="checkbox" checked={view.group} onChange={(e) => onView({ group: e.target.checked })} /> Group repeats
-        </label>
-      )}
-      <label className="pv-logbar__toggle" title="The output exactly as printed">
-        <input type="checkbox" checked={raw} onChange={(e) => onRaw(e.target.checked)} /> Raw
-      </label>
-      {terminal}
-    </div>
+    <FilterRow role="toolbar" aria-label="Output filters">
+      <FilterField
+        label="Filter output"
+        placeholder="Find in the output"
+        value={view.query}
+        onValueChange={(query) => onView({ query })}
+        input={{ disabled: raw, title: raw ? "Raw output isn't filtered" : "Also tenant:shop-pl, status:5xx, and -word to leave out" }}
+        extra={
+          <>
+            {!raw && view.hidden.size > 0 && (
+              <button type="button" className="pv-logbar__more" onClick={() => onView({ hidden: new Set() })} title="Show the lines hidden with Hide lines like this">
+                {view.hidden.size} hidden, show
+              </button>
+            )}
+            {screen?.asks && (
+              <button type="button" className="pv-logbar__more pv-logbar__asks" onClick={() => screen.set(true)}>
+                Waiting for your answer
+              </button>
+            )}
+          </>
+        }
+        {...filter}
+      />
+    </FilterRow>
   );
 }
 

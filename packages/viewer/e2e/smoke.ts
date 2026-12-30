@@ -267,9 +267,9 @@ await page.keyboard.press("Escape");
 // Esc closed only the libraries: the settings, under it, show the new count
 if ((await settings.getByText("All shown", { exact: true }).count()) !== 1) fail("settings should count only the hidden libraries the project has");
 // searching lists matches from every section
-await settings.getByRole("textbox", { name: "Search settings" }).fill("editor");
+await settings.getByRole("textbox", { name: "Find a setting" }).fill("editor");
 if ((await settings.getByText("Format on save", { exact: true }).count()) !== 1) fail("search should find the editor setting");
-await settings.getByRole("textbox", { name: "Search settings" }).fill("");
+await settings.getByRole("textbox", { name: "Find a setting" }).fill("");
 // themes: a tile applies a theme; a language picks its own editor colours (its preview shows them)
 const rootVar = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toLowerCase(), name);
 await settings.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();

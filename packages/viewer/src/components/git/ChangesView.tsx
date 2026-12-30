@@ -254,7 +254,7 @@ function RevertBar({ files, chosen, onAll, onDone }: { files: GitStatusFile[]; c
         <span>{chosen.length ? `${chosen.length} of ${plural(files.length)}` : plural(files.length)}</span>
       </label>
       {busy && <Spinner size="xs" />}
-      <button type="button" className="pv-scm__bar-btn" data-action="scm-revert" data-confirm={confirm || undefined} disabled={busy} title={title} onClick={() => void click()}>
+      <button type="button" className="pv-scm__bar-btn pv-cut pv-cut--sm" data-action="scm-revert" data-confirm={confirm || undefined} disabled={busy} title={title} onClick={() => void click()}>
         <IconUndo size={13} /> {confirm ? `${label}?` : label}
       </button>
     </div>

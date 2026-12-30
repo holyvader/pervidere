@@ -21,7 +21,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/agent.ts": [10, "Claude Code's own / commands, its setting for the model, and requests that name no assistant mean Claude"],
   "viewer/src/lib/agentLibrary.ts": [1, "a request that names no assistant means Claude"],
   "viewer/src/lib/api.ts": [1, "a request that names no assistant means Claude"],
-  "viewer/src/lib/assistantMenus.ts": [1, "the menus are written with Claude's name, and renamed for the others"],
+  "viewer/src/lib/assistantMenus.ts": [2, "the menus are written with Claude's name, and renamed for the others; Build this with Claude stays Claude's: a claude.ai design is read with your claude.ai sign-in, which Codex and Gemini don't have"],
   "viewer/src/lib/assistants.ts": [3, "names, and where Claude's tool and models are listed"],
   "viewer/src/lib/chatWorktree.ts": [2, "each has its own setting for the model"],
   "viewer/src/lib/commitDialog.ts": [1, "each has its own setting for the model"],
@@ -30,7 +30,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/flowDraw.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/mcp.ts": [2, "MCP servers' prompts, which only Claude Code offers as / commands"],
   "viewer/src/lib/panels.ts": [1, "each has its own setting for the model"],
-  "scanner/src/agent.ts": [13, "Claude runs through its SDK, the others through their own programs; its SDK also takes PDFs whole, free replies and the answer about a repository's MCP servers"],
+  "scanner/src/agent.ts": [14, "claude.ai designs are read with your claude.ai sign-in, which only Claude Code has; Claude runs through its SDK, the others through their own programs; its SDK also takes PDFs whole, free replies and the answer about a repository's MCP servers"],
   "scanner/src/agentLibrary.ts": [10, "each one's own file format and folders (only Claude Code has a field for a role's skills)"],
   "scanner/src/mcp/files.ts": [1, "only Claude Code writes its settings file while it runs, under a lock"],
   "scanner/src/mcp/format.ts": [3, "each one's own file format"],
@@ -119,6 +119,19 @@ describe("AI-2 what can be asked of one assistant can be asked of each that is o
     ]);
     // alone, nothing is added
     expect(shape(menuFor(menu, "claude", { on: ["claude"], busy: false, askAs: none }))).toEqual(shape(menu));
+  });
+  test("AI-1 building from a claude.ai design is Claude's alone: asked of it whichever is in use, and not there when it is off", () => {
+    const asked: string[] = [];
+    const o = (on: readonly ("claude" | "codex" | "gemini")[], busy = false) => ({ on, busy, askAs: (e: string) => void asked.push(e) });
+    const menu = [item("copy", "Copy"), item("build-design", "Build this with Claude")];
+    expect(shape(menuFor(menu, "claude", o(AGENT_ENGINES)))).toEqual(["Copy", "Build this with Claude"]);
+    const other = menuFor(menu, "codex", o(AGENT_ENGINES));
+    expect(shape(other)).toEqual(["Copy", "Build this with Claude"]);
+    if (other[1]!.type === "item") other[1]!.onSelect();
+    expect(asked).toEqual(["claude"]);
+    expect(shape(menuFor(menu, "codex", o(AGENT_ENGINES, true)))).toEqual(["Copy", "Build this with Claude (off)"]);
+    expect(shape(menuFor(menu, "codex", o(["codex", "gemini"])))).toEqual(["Copy"]);
+    expect(shape(menuFor(menu, undefined, o([])))).toEqual(["Copy"]);
   });
   test("AI-2 while one answers, its message box can't be handed over, but a review of its own can start", () => {
     const menu = [item("ask", "Ask Claude about this"), item("ask-review", "Ask Claude to review")];

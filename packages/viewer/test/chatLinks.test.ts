@@ -74,4 +74,9 @@ describe("a chat link's right-click menu", () => {
     const es = chatLinkMenu(r.url, r);
     expect(es.map((e) => (e.type === "separator" ? "|" : String((e as { label: unknown }).label)))).toEqual(["Open !7 in Compare", "Open in browser", "|", "Copy link", "Copy number", "|", "Ask Claude about this merge request"]);
   });
+  test("IDE-100 a claude.ai design: Open in its own window · Open in browser │ Copy link │ Build this with Claude", async () => {
+    const { chatLinkMenu } = await import("../src/components/agent/chatLinkMenu.tsx");
+    const es = chatLinkMenu("https://claude.ai/artifact/W811Jbk5oEZNTxXqzwkcnN#artboard-Main");
+    expect(es.map((e) => (e.type === "separator" ? "|" : String((e as { label: unknown }).label)))).toEqual(["Open in its own window", "Open in browser", "|", "Copy link", "|", "Build this with Claude"]);
+  });
 });

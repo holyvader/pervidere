@@ -13,4 +13,5 @@ ENG-1 every assistant takes on a role with its instructions, model and limits; o
 ENG-2 a skill you name with / is handed to the assistant in use, and one you switched off isn't used
 ENG-3 a flow's parallel step edits only the file it may write, or only its own copy of the project, whichever assistant runs it
 ENG-4 a role works with the skills you gave it, whichever assistant takes it on, and they are kept in that assistant's own file
+ENG-6 Claude reads a claude.ai design only in a conversation that links to one, and never publishes or changes one from the app, whatever the mode
 ENG-5 a flow's step that names a skill starts with it, with every assistant, also where the skill is switched off

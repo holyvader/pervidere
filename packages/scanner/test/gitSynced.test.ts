@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitSynced } from "@pervidere/schema";
-import { gitLogRequest, parseSynced } from "../src/gitLog.ts";
+import { gitLogRequest, madeHere, parseSynced } from "../src/gitLog.ts";
 import { CLEAN_ENV } from "./gitFixture.ts";
 
 /* What changed (GET /api/git/synced): the commits a sync brought in from the target branch. */
@@ -71,6 +71,36 @@ describe("/synced", () => {
     expect((await synced({ from: before, to: after, target: "nope" })).body.error).toBe("No branch nope");
     expect((await synced({ from: "x", to: after })).status).toBe(400);
     expect((await synced({ from: before, to: after, target: "--output=/tmp/x" })).status).toBe(400);
+  });
+
+  test("IDE-130 your own commit, pushed from the target branch itself, is not news; what a pull brought beside it is", async () => {
+    const origin = join(tmp, "origin.git");
+    const mate = join(tmp, "mate");
+    git("init", "-q", "--bare", "-b", "master", origin);
+    git("checkout", "-q", "master");
+    git("remote", "add", "origin", origin);
+    git("push", "-q", "-u", "origin", "master");
+    const start = git("rev-parse", "HEAD");
+    const own = commit("own.ts", "export const own = 1;\n", "My own");
+    git("push", "-q", "origin", "master");
+    expect((await synced({ from: start, to: own, target: "master" })).body).toMatchObject({ target: "origin/master", commits: [] });
+
+    // someone else pushes; another commit of yours is replayed on theirs by the pull, then pushed
+    git("clone", "-q", origin, mate);
+    writeFileSync(join(mate, "theirs.ts"), "export const t = 1;\n");
+    git("-C", mate, "add", "-A");
+    git("-C", mate, "commit", "-q", "-m", "Theirs");
+    git("-C", mate, "push", "-q", "origin", "master");
+    commit("own2.ts", "export const own2 = 1;\n", "My second");
+    git("pull", "-q", "--rebase", "origin", "master");
+    git("push", "-q", "origin", "master");
+    const r = await synced({ from: own, to: git("rev-parse", "HEAD"), target: "master" });
+    expect(r.body.commits.map((c) => c.subject)).toEqual(["Theirs"]);
+  });
+
+  test("madeHere: only since HEAD was at `from`, and only what was made here", () => {
+    const log = ["a\0commit: Mine", "b\0pull: Fast-forward", "c\0rebase (pick): Mine too", "d\0rebase (start): checkout origin/main", "e\0merge x: Merge made by the 'ort' strategy.", "f\0checkout: moving from x to main", "g\0commit: Before"].join("\n");
+    expect([...madeHere(log, "f")]).toEqual(["a", "c", "e"]);
   });
 
   test("parseSynced: records with numstat, binary files count zero", () => {

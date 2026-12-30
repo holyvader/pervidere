@@ -52,6 +52,7 @@ import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
 import { useDiskVersion } from "../../lib/diskFiles.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
+import { focusUnlessMenu } from "../../lib/focusReturn.ts";
 import { DEFAULT_FORMATTER, formatterKnown, loadFormatter } from "../../lib/formatter.ts";
 import { isComparison, sourceOf } from "../../lib/diff.ts";
 import { type DiffLine, diffLines } from "../../lib/lineDiff.ts";
@@ -334,8 +335,11 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     if (useCodeEditor.getState().quietReveal === reveal) return;
     // the keys act on the code: focus it — unless typing elsewhere, or in the Live preview's page (clicked
     // while the file was still loading: its keys, scrolling too, stay there)
-    const active = document.activeElement as HTMLElement | null;
-    if (!active?.closest("input, textarea, iframe, [role=dialog]") || active.closest(".cm-editor")) view.focus();
+    // (and unless a menu opened while the file was loading: it would close under the pointer)
+    focusUnlessMenu(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (shown() && (!active?.closest("input, textarea, iframe, [role=dialog]") || active.closest(".cm-editor"))) view.focus();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a jump, the tab shown or its text arriving
   }, [reveal, loaded, skey, file]);
 

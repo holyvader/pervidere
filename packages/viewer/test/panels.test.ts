@@ -4,8 +4,12 @@ import type { Panel, PanelEntry } from "@pervidere/schema/panels";
 import { blockMenu, browserEntry, newPanelMenu, panelMenu, rowMenu, rowTitle } from "../src/components/panels/panelMenus.tsx";
 import { branchRows, cellText, changeRows, columnsOf, requestRows, scriptRows, testRows, type LiveRow } from "../src/lib/panelRows.ts";
 import { BAR_PANELS, isPanelView, keyOfView, panelViewId, usablePanels, usePanels } from "../src/lib/panels.ts";
+import { setShown } from "../src/lib/panelPlaces.ts";
 import { allViews } from "../src/lib/viewContainers.ts";
 
+// what the app remembers per computer (lib/settings.ts) needs a store to write to
+const kept = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage ??= { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
 const labels = (es: MenuEntry[]) => es.map((e) => (e.type === "separator" ? "|" : String(e.label)));
 const inner = (es: MenuEntry[], value: string) => {
   const e = es.find((x) => "value" in x && x.value === value);
@@ -79,15 +83,15 @@ describe("menus", () => {
 
   test("the panel's own menu: show, refresh, new │ rename, duplicate, move │ copy, file │ change │ delete last", () => {
     entries({ name: "my-day", scope: "project", panel: panel("my-day", "My day") }, { name: "mine", scope: "user", panel: panel("mine") }, { name: "evil", scope: "project", invalid: 'The panel has a key it doesn\'t know: "script"' });
-    expect(labels(panelMenu("project/my-day", { show: () => {} }))).toEqual(["Show panel", "Refresh", "New panel…", "|", "Rename…", "Duplicate", "Move to", "|", "Copy", "Show its file", "|", "Change with an assistant…", "|", "Delete…"]);
+    expect(labels(panelMenu("project/my-day", { show: () => {} }))).toEqual(["Show panel", "Refresh", "New panel…", "|", "Rename…", "Duplicate", "|", "Keep a copy for me", "Stop sharing (keep for me only)", "|", "Copy", "Show its file", "|", "Change with an assistant…", "|", "Delete…"]);
     expect(labels(panelMenu("project/my-day"))[0]).toBe("Refresh");
-    expect(inner(panelMenu("project/my-day"), "copy")).toEqual(["Title", "File path", "Recipe (JSON)"]);
+    expect(inner(panelMenu("project/my-day"), "copy")).toEqual(["Title", "File path", "Panel, to paste elsewhere"]);
     // a user's panel is outside the project: no file to show in Code
     expect(labels(panelMenu("user/mine"))).not.toContain("Show its file");
     // one that can't be used is never drawn, changed or renamed: it can be read and deleted
     expect(labels(panelMenu("project/evil", { show: () => {} }))).toEqual(["New panel…", "|", "Copy", "Show its file", "|", "Delete…"]);
-    expect(labels(panelMenu("project/gone"))).toEqual(["New panel…"]);
-    expect(labels(newPanelMenu())).toEqual(["New panel…"]);
+    expect(labels(panelMenu("project/gone"))).toEqual(["New panel…", "Paste panel"]);
+    expect(labels(newPanelMenu())).toEqual(["New panel…", "Paste panel"]);
   });
 
   test("a block's menu: refresh, what it reads, change", () => {
@@ -100,6 +104,7 @@ describe("menus", () => {
 describe("panels as views", () => {
   test("IDE-90 a usable panel is a side view that starts on the left and can move; an unusable one is none", () => {
     entries({ name: "my-day", scope: "project", panel: panel("my-day", "My day") }, { name: "evil", scope: "project", invalid: "no" });
+    setShown("/p", ["my-day", "evil"], true);
     const views = allViews().filter((v) => isPanelView(v.id));
     expect(views).toEqual([{ id: "panel:project/my-day", title: "My day", home: "left", movable: true }] as never);
     expect(keyOfView(panelViewId("user/mine"))).toBe("user/mine");
@@ -109,6 +114,7 @@ describe("panels as views", () => {
   test("the side bar takes the first few; the rest stay listed in Agents & flows", () => {
     const many = Array.from({ length: BAR_PANELS + 3 }, (_, i): PanelEntry => ({ name: `p${i}`, scope: "project", panel: panel(`p${i}`) }));
     entries(...many);
+    setShown("/p", many.map((e) => e.name), true);
     expect(allViews().filter((v) => isPanelView(v.id)).length).toBe(BAR_PANELS);
     expect(usablePanels(many).length).toBe(BAR_PANELS + 3);
   });

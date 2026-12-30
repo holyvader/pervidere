@@ -9,8 +9,10 @@ import { openDiff } from "../../lib/gitStatus.ts";
 import { showPanel } from "../../lib/panel.ts";
 import { sourceOf } from "../../lib/panelCatalogue.ts";
 import { cellText, type LiveRow, rowLook } from "../../lib/panelRows.ts";
-import { duplicatePanel, entryOf, openPanelDialog, type PanelKey, panelOf, panelViewId, usePanels } from "../../lib/panels.ts";
+import { isShown } from "../../lib/panelPlaces.ts";
+import { duplicatePanel, entryOf, hidePanel, keepCopy, openPanelDialog, type PanelKey, panelClip, panelOf, panelViewId, pastePanel, sharePanel, stopSharing, usePanels } from "../../lib/panels.ts";
 import { loadPanelData } from "../../lib/panelSources.ts";
+import { type LiveButton, showPalette, trustProject } from "../../lib/panelCommands.ts";
 import { type LiveSwitch, showInSettings } from "../../lib/panelSwitches.ts";
 import { openTicket, viewKeyOf } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
@@ -22,6 +24,7 @@ import { moveToEntries } from "../containers/viewMenus.tsx";
 import { openMr } from "../gitlog/mrActions.ts";
 import { mrMenu } from "../gitlog/mrMenus.tsx";
 import { pathCopySubmenu, revealEntries } from "../menus/fileMenu.tsx";
+import { historyEntries } from "../menus/historyMenu.tsx";
 import { askClaudePath } from "../menus/fileTreeMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
 
@@ -124,6 +127,16 @@ export function blockMenu(key: PanelKey, source: string | undefined): MenuEntry[
   return groups([refreshEntry(key)], s ? [item("copy:source", `Copy what it reads (${s.title})`, () => copyText(s.id, "the source"), { icon: <IconCopy size={I} /> })] : [], [changeEntry(key)]);
 }
 
+/** A button of a panel: Run │ Trust the project… (when that is what it waits for) · Show the command palette │ Copy ▸ │ Change with an assistant… */
+export function buttonMenu(key: PanelKey, b: LiveButton): MenuEntry[] {
+  return groups(
+    [item("run", "Run", later(b.run), { disabled: !!b.blocked, ...(b.keys ? { hint: b.keys } : {}) })],
+    [...(b.untrusted ? [item("trust", "Trust the project…", later(trustProject))] : []), item("palette", "Show the command palette", later(showPalette))],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:name", "Name", () => copyText(b.label, "the name")), ...(b.keys ? [item("copy:keys", "Shortcut", () => copyText(b.keys!, "the shortcut"))] : []), ...(b.blocked ? [item("copy:why", "Why it can't run", () => copyText(b.blocked!, "the reason"))] : [])] }],
+    [changeEntry(key)],
+  );
+}
+
 /** A switch of a panel: Show in Settings │ Turn on / off │ Copy ▸ │ Change with an assistant… */
 export function switchMenu(key: PanelKey, s: LiveSwitch, on: boolean): MenuEntry[] {
   return groups(
@@ -155,9 +168,15 @@ export function panelMenu(key: PanelKey, o: { show?: () => void } = {}): MenuEnt
   return groups(
     [...(o.show && usable ? [item("show", "Show panel", later(o.show), { icon: <IconOpen size={I} /> })] : []), ...(usable ? [refreshEntry(key)] : []), newPanelEntry()],
     usable ? [item("rename", "Rename…", later(() => openPanelDialog({ mode: "rename", key })), { icon: <IconEdit size={I} /> }), item("duplicate", "Duplicate", () => void duplicatePanel(key), { icon: <IconCopy size={I} /> }), ...(view && at ? [moveToEntries(view, at)] : [])] : [],
+    // sharing (IDE-195): yours goes to the project; the project's can be copied or taken back
+    usable
+      ? e.scope === "user"
+        ? [item("share", "Share with the project", () => void sharePanel(key))]
+        : [item("keep", "Keep a copy for me", () => void keepCopy(key)), item("unshare", "Stop sharing (keep for me only)", () => void stopSharing(key)), ...(isShown(usePanels.getState().root, e) ? [item("hide", "Hide from the side bar", () => hidePanel(key))] : [])]
+      : [],
     [
-      { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:title", "Title", () => copyText("panel" in e ? e.panel.title : e.name, "the title")), item("copy:file", "File path", () => copyText(file, "the path")), ...(usable ? [item("copy:recipe", "Recipe (JSON)", () => copyText(JSON.stringify(e.panel, null, 2), "the recipe"))] : [])] },
-      ...(e.scope === "project" ? [item("file", "Show its file", later(() => openCode({ file: `.claude/panels/${e.name}.json`, line: 1 })), { icon: <IconCode size={I} /> })] : []),
+      { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [item("copy:title", "Title", () => copyText("panel" in e ? e.panel.title : e.name, "the title")), item("copy:file", "File path", () => copyText(file, "the path")), ...(usable ? [item("copy:recipe", "Panel, to paste elsewhere", () => copyText(panelClip(key) ?? "", "the panel"))] : [])] },
+      ...(e.scope === "project" ? [item("file", "Show its file", later(() => openCode({ file: `.claude/panels/${e.name}.json`, line: 1 })), { icon: <IconCode size={I} /> }), ...historyEntries(`.claude/panels/${e.name}.json`)] : []),
     ],
     usable ? [changeEntry(key)] : [],
     [item("delete", "Delete…", later(() => openPanelDialog({ mode: "delete", key })), { icon: <IconTrash size={I} /> })],
@@ -166,7 +185,25 @@ export function panelMenu(key: PanelKey, o: { show?: () => void } = {}): MenuEnt
 
 const newPanelEntry = () => item("new", "New panel…", later(() => openPanelDialog({ mode: "new" })), { icon: <IconPlus size={I} />, disabled: !usePanels.getState().root });
 /** Where there is no panel yet (the Panels section's heading and empty space). */
-export const newPanelMenu = (): MenuEntry[] => [newPanelEntry()];
+export const newPanelMenu = (): MenuEntry[] => [newPanelEntry(), pasteEntry()];
+/** Paste panel: what Copy ▸ Panel gave, checked by the server as strictly as an assistant's answer, saved for you. */
+const pasteEntry = () =>
+  item(
+    "paste",
+    "Paste panel",
+    () =>
+      void (async () => {
+        let text = "";
+        try {
+          text = await navigator.clipboard.readText();
+        } catch {
+          return useExplorer.getState().notify("The app couldn't read the clipboard. Allow it for this window, then paste again.");
+        }
+        const wrong = await pastePanel(text);
+        if (wrong) useExplorer.getState().notify(wrong);
+      })(),
+    { disabled: !usePanels.getState().root },
+  );
 
 /** Read by the tests: what a row of each kind says first. */
 export const rowTitle = (r: LiveRow) => [rowLook(r).kicker, rowLook(r).label].filter(Boolean).join(" ");

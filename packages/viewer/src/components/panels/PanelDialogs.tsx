@@ -8,9 +8,10 @@ import { useEngine } from "../../lib/agent.ts";
 import { SCOPE_HINT, SCOPE_OPTIONS } from "../../lib/agentLibrary.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { openMenu } from "../../lib/menuHost.ts";
-import { changePanel, deletePanel, entryOf, makePanel, openPanelDialog, type PanelKey, renamePanel, stopMaking, usePanels } from "../../lib/panels.ts";
+import { addReady, readyPanels, changePanel, deletePanel, entryOf, makePanel, openPanelDialog, type PanelKey, renamePanel, stopMaking, usePanels } from "../../lib/panels.ts";
 import { AssistantSelect } from "../agent/ComposerControls.tsx";
 import { copyText } from "../menus/menuParts.ts";
+import { ReadyPanels } from "./ReadyPanels.tsx";
 
 /*
  * The dialogs of custom panels, one host in App: New panel… and Change… (what you ask an assistant for, who
@@ -44,10 +45,17 @@ function AskDialog({ change }: { change?: PanelKey }) {
   const by = engine && on.includes(engine) ? engine : on[0];
   const [ask, setAsk] = useState("");
   const [scope, setScope] = useState<LibraryScope>("project");
+  // a ready-made panel picked on its card: alone it is added as it is, with words the assistant starts from it
+  const [picked, setPicked] = useState<string>();
+  const [wrong, setWrong] = useState<string>();
+  const pickedTitle = readyPanels().find((r) => r.id === picked)?.title;
+  const adds = !change && !!picked && !ask.trim();
   const field = useRef<HTMLTextAreaElement>(null);
   const go = () => {
+    if (adds) return void addReady(picked!, scope).then(setWrong);
     if (!by || !ask.trim() || making) return;
-    void (change ? changePanel(change, ask, by) : makePanel(ask, scope, by));
+    setWrong(undefined);
+    void (change ? changePanel(change, ask, by) : makePanel(ask, scope, by, picked));
   };
   // the app's own sources, then those of the plugins that are on (the same list the assistant is told)
   useCatalogue();
@@ -88,16 +96,16 @@ function AskDialog({ change }: { change?: PanelKey }) {
             <Button size="sm" variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button size="sm" colorPalette="accent" disabled={!by || !ask.trim()} onClick={go}>
-              {change ? "Change panel" : "Make panel"}
+            <Button size="sm" colorPalette="accent" disabled={!adds && (!by || !ask.trim())} onClick={go}>
+              {change ? "Change panel" : adds ? `Add “${pickedTitle}”` : "Make panel"}
             </Button>
           </Flex>
         )
       }
     >
       <Flex as="form" direction="column" gap="3" aria-label={change ? "Change panel" : "New panel"} onSubmit={(e) => (e.preventDefault(), go())}>
-        {!by && <Alert status="info" title="No assistant is on">Turn one on in Settings, under Plugins, to make a panel.</Alert>}
-        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}, and switches from Settings. Turn on Jira or Linear in Settings › Plugins to list their tickets.`}>
+        {!by && <Alert status="info" title="No assistant is on">{change ? "Turn one on in Settings, under Plugins, to change a panel." : "Turn one on in Settings, under Plugins, to ask for a panel. The ready-made ones below need none."}</Alert>}
+        <FormField label={change ? "What should change?" : "What should it show?"} hint={`It can show ${sources}, switches from Settings and buttons for the app's commands. Turn on Jira or Linear in Settings › Plugins to list their tickets.`}>
           <Textarea
             ref={field}
             rows={4}
@@ -110,15 +118,20 @@ function AskDialog({ change }: { change?: PanelKey }) {
           />
         </FormField>
         {!change && (
+          <FormField label="Or start from one" hint={picked ? (ask.trim() ? `The assistant starts from ${pickedTitle} and changes it as you wrote.` : `${pickedTitle} is added as it is. Write above what should differ and an assistant changes it.`) : "A ready-made panel is added as it is, with no assistant; you can change it afterwards."}>
+            <ReadyPanels picked={picked} onPick={(id) => (setPicked(id), setWrong(undefined))} />
+          </FormField>
+        )}
+        {!change && (
           <FormField label="Save in" hint={SCOPE_HINT[scope]}>
             <Flex>
               <SegmentedControl label="Save in" value={scope} onValueChange={(v) => setScope(v as LibraryScope)} options={SCOPE_OPTIONS} />
             </Flex>
           </FormField>
         )}
-        {failed && !making && (
+        {(wrong ?? failed) && !making && (
           <Text role="alert" color="diff.removed.fg" fontSize="body" css={{ overflowWrap: "anywhere" }}>
-            {failed}
+            {wrong ?? failed}
           </Text>
         )}
       </Flex>

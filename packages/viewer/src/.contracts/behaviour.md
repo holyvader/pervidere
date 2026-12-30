@@ -205,3 +205,5 @@ IDE-113 the right panel works as the left one: a title over its view and no tabs
   tags: panels
 IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
   tags: panels
+IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
+  tags: your project's files

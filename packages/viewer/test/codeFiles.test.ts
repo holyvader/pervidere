@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fileQuery, insideProject, projectFile, quickOpenFiles, quickOpenMarks } from "../src/lib/codeFiles.ts";
+import { isIgnored } from "../src/lib/projectFiles.ts";
 
 describe("projectFile: the Code view's tabs are files inside the project, relative", () => {
   const root = "/work/app";
@@ -52,6 +53,33 @@ describe("quickOpenFiles: quick open's file rows", () => {
   test("with a query: matching project files, then matching not-imported files, each once", () => {
     expect(quickOpenFiles(files, ["app/notes.gql"], extra, "notes")).toEqual([{ file: "app/notes.gql", note: "not imported" }]);
     expect(quickOpenFiles(files, ["app/notes.gql"], extra, "page")).toEqual([{ file: "app/page.tsx" }]);
+  });
+});
+
+describe("IDE-123 quick open finds what .gitignore ignores", () => {
+  const modelled = ["src/page.tsx", "src/env/local.ts"];
+  const others = ["package.json"];
+  const ignored = [".env.local", "dist/page.js", "dist/index.js"];
+  const found = (q: string, tabs: string[] = []) => quickOpenFiles(modelled, tabs, [], q, others, ignored);
+
+  test("IDE-123 by name and by folder, with a note", () => {
+    expect(found(".env.local")).toEqual([{ file: ".env.local", note: "ignored" }]);
+    expect(found("dist/ind")[0]).toEqual({ file: "dist/index.js", note: "ignored" });
+  });
+  test("IDE-123 the project's own file first when both match as well", () => {
+    expect(found("page").map((r) => r.file).slice(0, 2)).toEqual(["src/page.tsx", "dist/page.js"]);
+    expect(found("envlocal").map((r) => r.file)[0]).toBe(".env.local");
+  });
+  test("IDE-123 nothing typed: after every other file, an open one among the tabs, each once", () => {
+    expect(found("", [".env.local"]).map((r) => r.file)).toEqual([".env.local", "src/env/local.ts", "src/page.tsx", "package.json", "dist/index.js", "dist/page.js"]);
+  });
+  test("IDE-123 one the scan read is listed once, still noted", () => {
+    expect(quickOpenFiles(["gen/a.ts"], [], [], "a.ts", [], ["gen/a.ts"])).toEqual([{ file: "gen/a.ts", note: "ignored" }]);
+    expect(quickOpenFiles(["gen/a.ts", "src/b.ts"], [], [], "", [], ["gen/a.ts"]).map((r) => r.file)).toEqual(["src/b.ts", "gen/a.ts"]);
+  });
+  test("IDE-123 a recent file is known as ignored, alone or inside an ignored folder", () => {
+    const list = { files: [], ignoredFiles: [".env.local"], ignoredDirs: ["dist"] };
+    expect([".env.local", "dist/a/b.js", "distant.ts", "gone.ts"].map((f) => isIgnored(list, f))).toEqual([true, true, false, false]);
   });
 });
 

@@ -201,3 +201,7 @@ tickets: #269
 ## IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
 Bart (2026-12-30), on the first build: "inactive icons do not bring information to which panel (bottom/top) they are attached to". Of three drawings (canvas https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ, board "Rail marks, redesigned") he picked A, two groups, over a half outline on every icon and a small mark on bottom views only. He also asked there that the half a shown view does not own is dimmed blue, not empty, and that the hexagon's border has one width (IDE-112).
 tickets: #269
+
+## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
+Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
+tickets: #278

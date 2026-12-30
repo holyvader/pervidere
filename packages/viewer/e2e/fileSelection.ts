@@ -21,7 +21,10 @@ const web = join(tmp, "web");
 const hotfix = join(tmp, "web-hotfix");
 const snapshots = join(tmp, "snapshots");
 cpSync(join(repo, "packages/fixtures/next-app"), web, { recursive: true, filter: (src) => !src.includes(".explorer") });
-writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n");
+writeFileSync(join(web, ".gitignore"), ".explorer/\nnode_modules/\n.env.local\ngenerated/\n");
+writeFileSync(join(web, ".env.local"), "TOKEN_NAME=local\n");
+mkdirSync(join(web, "generated/api"), { recursive: true });
+writeFileSync(join(web, "generated/api/zebraTypes.ts"), "export type Zebra = string;\n");
 for (const f of ["one.md", "two.md", "three.md"]) writeFileSync(join(web, f), `${f} from web\n`);
 const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: web, encoding: "utf8" });
 git("init", "-q", "-b", "main");
@@ -178,6 +181,29 @@ check(await until(() => read(hotfix, "lib/three.md") === "three.md from web\n" &
 check(!existsSync(join(web, "three.md")) && !existsSync(join(web, "one.md")), "IDE-96 …and are gone from the first");
 await open(web);
 check(await until(async () => (await row("file:two.md").count()) === 1 && (await row("file:three.md").count()) === 0, 15000), "the first worktree's tree shows it");
+
+// ── what .gitignore ignores, in quick open ───────────────────────────────────────────────────────
+const quick = page.locator(".pv-quickopen");
+const quickRow = (name: string) => quick.getByRole("option").filter({ hasText: name }).first();
+for (const [typed, name, inside] of [[".env.local", ".env.local", "TOKEN_NAME=local"], ["zebra", "zebraTypes.ts", "Zebra = string"]] as const) {
+  await page.keyboard.press(`${cmd}+p`);
+  await quick.locator("input").fill(typed);
+  check(await until(async () => /ignored/.test(await quickRow(name).innerText())), `IDE-123 ⌘P finds ${name}, noted as ignored`);
+  await shot(`quick-open-${name}`);
+  await quickRow(name).click({ button: "right" });
+  check(await until(async () => (await menu.innerText()).includes("Open")), "…with its menu");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press(`${cmd}+p`);
+  await quick.locator("input").fill(typed);
+  await quickRow(name).waitFor();
+  await page.keyboard.press("Enter");
+  check(await until(async () => (await page.locator(".cm-content").first().innerText()).includes(inside)), `IDE-123 …and Enter opens it`);
+}
+await page.keyboard.press(`${cmd}+e`);
+check(await until(async () => (await quickRow(".env.local").count()) === 1), "IDE-123 Recent files has it too");
+await page.keyboard.press("Escape");
+await row("file:two.md").waitFor();
 
 // ── deleted together ────────────────────────────────────────────────────────────────────────────
 await row("file:two.md").click();

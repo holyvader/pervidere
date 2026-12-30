@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.150
+
+- Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)
+  - They say "ignored" and come after your project's own files that match as well. Recent files (⌘E) keeps them too.
+  - Left out: node_modules, tool caches such as .next, and worktrees kept inside the project.
+
 ## 0.8.148
 
 - New: each side panel has a top and a bottom place, so you can keep, say, Projects on top and your own panel under it (#269)

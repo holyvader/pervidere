@@ -6,7 +6,7 @@ import type { ConnectorBackendWork, ConnectorsDraft, ConnectorWork, Snapshot } f
 import type { Question } from "../src/askOnce.ts";
 import { type BackendsContext, backendsRequest } from "../src/backends.ts";
 import { CONNECTORS_FILE } from "../src/connectors.ts";
-import { answeredConnectors, connectPrompt, connectSkill, foundProof, judge, WAYS_MAX, workProblem } from "../src/connectorsDraft.ts";
+import { answeredConnectors, connectPrompt, connectSkill, foundProof, judge, toldNone, WAYS_MAX, workProblem } from "../src/connectorsDraft.ts";
 import { CONNECT_SKILL_NAME } from "../src/connectSkill.ts";
 import { WorkspacePolicy } from "../src/security.ts";
 
@@ -66,6 +66,36 @@ beforeEach(async () => {
   rmSync(join(web, ".pervidere"), { recursive: true, force: true });
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+test("CFILE-11 when asking can't start or the assistant tells nothing, the message says in plain words what is wrong and what to do", () => {
+  const way = [place("getBooking"), client];
+  const said = [
+    workProblem([], backends),
+    workProblem(Array.from({ length: 401 }, () => work[0]), backends),
+    workProblem([{ ...work[0], line: "x" }], backends),
+    workProblem([{ ...work[0], ways: [[{ file: "../x.ts", name: "x" }]] }], backends),
+    workProblem([{ ...work[0], ways: Array.from({ length: WAYS_MAX + 1 }, () => way) }], backends),
+    workProblem(work, "x"),
+    workProblem(work, Array.from({ length: 51 }, () => backends[0])),
+    workProblem(work, [{ name: "" }]),
+    workProblem(work, [{ name: "shop-api", endpoints: [{ key: 1 }] }]),
+    workProblem(work, [{ name: "shop-api", endpoints: Array.from({ length: 3001 }, () => ({ key: "GET /a" })) }]),
+    toldNone("codex", ""),
+    toldNone("gemini", "The addresses come from the server."),
+  ];
+  for (const m of said) {
+    expect(m).toBeString();
+    // no field names of the request, whole sentences, and something to do
+    expect(m).not.toMatch(/^(work|backends)\b|must be/);
+    expect(m!.split(/[.:?] /).length).toBeGreaterThan(1);
+    expect(m).toMatch(/Nothing more to do|Ask about fewer|try once more|try again|ask again/);
+  }
+  expect(said[3]).toContain('the functions that lead to "GET {input}"');
+  expect(said[3]).toContain("a mistake in the app, not in your project");
+  expect(said[4]).toContain('Too many functions lead to "GET {input}"');
+  expect(said[10]).toStartWith("Codex read the code and couldn't tell what any of these requests is.");
+  expect(said[11]).toContain('It said: "The addresses come from the server."');
+});
 
 describe("connectors proposed by an assistant", () => {
   test("the question lists the requests, their ways and the backends' endpoints; the answer is one block", () => {
@@ -181,7 +211,7 @@ describe("connectors proposed by an assistant", () => {
     answers = ["The addresses come from the server at run time."];
     await post("/forget");
     await post("", { work, backends });
-    expect(await done()).toMatchObject({ state: "failed", error: "The addresses come from the server at run time." });
+    expect(await done()).toMatchObject({ state: "failed", error: toldNone("claude", "The addresses come from the server at run time.") });
     expect(asked).toHaveLength(3);
   });
 
@@ -209,7 +239,7 @@ describe("connectors proposed by an assistant", () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => [place(`op${i}`), client]);
     expect(workProblem([{ ...work[0], ways: many(93) }], backends)).toBeUndefined();
     expect(workProblem([{ ...work[0], ways: many(WAYS_MAX) }], backends)).toBeUndefined();
-    expect(workProblem([{ ...work[0], ways: many(WAYS_MAX + 1) }], backends)).toContain("ask about fewer requests");
+    expect(workProblem([{ ...work[0], ways: many(WAYS_MAX + 1) }], backends)).toContain("Ask about fewer requests at once");
     const asked = connectPrompt({ work: [{ ...work[0], ways: many(93) }], backends });
     expect(asked).toContain("op59 (");
     expect(asked).not.toContain("op60 (");

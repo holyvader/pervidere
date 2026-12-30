@@ -15,7 +15,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Better: "Connect requests" is where the requests are, and proposals wait for you
   The call tree's bar, the Endpoints head, a request's menu and the command list offer to connect all untold requests at once.
   What an assistant proposed is kept until you review it, also after another project was opened or the app was closed.
-  Fixed: asking failed when very many functions led to one request; {…} on a backend's row opens the row, not its code.
+  Fixed: asking failed when very many functions led to one request, and its messages now say what is wrong and what to do; {…} on a backend's row opens the row.
 
 ## 0.8.127
 - Better: The code font applies everywhere the app shows code

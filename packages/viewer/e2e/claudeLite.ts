@@ -335,14 +335,15 @@ try {
     await page.getByRole("menu").last().getByText("Move to", { exact: true }).hover();
     await item(to).click();
   };
-  const claudeTab = () => page.locator('[data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
+  const claudeTab = () => page.locator('[data-view-title="claude"]:visible, .pv-bpanel [data-view="claude"][role=tab]:visible, [data-activity-bar] [data-view="claude"]').first();
   const toLite = async (where: string) => {
     await panel().getByRole("button", { name: "Lite", exact: true }).click();
     const on = (await seen(bar())) && (await gone(panel()));
     await box().click();
     check(on && (await box().evaluate((el) => el === document.activeElement)), `L18 ${where}: Lite puts the panel away and shows the box`);
   };
-  await move(right.locator('[role=tab][data-view="details"]').first(), "Bottom panel");
+  await page.evaluate(async () => (await import("/src/lib/viewContainers.ts" as string)).revealView("details"));
+  await move(right.locator('[data-view-title="details"]').first(), "Bottom panel");
   await seen(page.locator('.pv-bpanel [role=tab][data-view="details"]'));
   const folds = page.locator(".pv-bpanel").getByRole("button", { name: /^(Minimize|Close|Hide)/ });
   check((await folds.count()) === 1 && /^Minimize the panel/.test((await folds.getAttribute("aria-label")) ?? ""), "L18 the Details beside Scripts: one collapse button, the panel's");

@@ -638,7 +638,7 @@ export function App() {
             <IntroCard loading={loading} />
           </ErrorBoundary>
           </Box>
-          {/* the right sidebar, a view container: Details · Claude · plugin views, tabbed or split; folded, its icon rail (R1 / R6) */}
+          {/* the right sidebar, a view container: Details · Claude · plugin views, one or two of them, and its icon rail at the edge (R1 / R6, IDE-100) */}
           <RightSidebar />
         </Flex>
         {/* the window's foot, whatever the view: scripts, then the view's information and tools */}

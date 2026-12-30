@@ -64,6 +64,8 @@ export interface TabMenuState {
   shown: ViewId[];
   /** Some view is away from home (Reset all view locations). */
   moved: boolean;
+  /** The right sidebar's icon rail was hidden: its views' menu brings it back. */
+  railHidden?: boolean;
 }
 
 /** A view's tab or title: the container's views · Move to ▸ · fold. */
@@ -76,17 +78,17 @@ export function viewTabMenu(s: TabMenuState, a: ViewMenuActions = VIEW_ACTIONS):
     onSelect: () => a.show(v.id),
   }));
   const move: MenuEntry[] = [moveToEntries(s.view, s.place, a), { type: "item", value: "reset-all", label: "Reset all view locations", disabled: !s.moved, onSelect: a.resetAll }];
-  return [...nav, sep, ...move, sep, foldEntry(s.container, a.fold)];
+  return [...nav, sep, ...move, sep, ...(s.container === "right" && s.railHidden ? [railShownEntry(a)] : []), foldEntry(s.container, a.fold)];
 }
 
-/** A folded right sidebar's rail icon: show each view · Move to ▸ · hide the rail. */
+/** A rail icon of the right sidebar: show each view · Move to ▸ · hide the rail. */
 export function railMenu(view: ViewInfo, views: ViewInfo[], a: ViewMenuActions = VIEW_ACTIONS): MenuEntry[] {
   return [
     ...views.map((v): MenuEntry => ({ type: "item", value: `show-${v.id}`, label: `Show ${v.title}`, ...(v.id === "claude" ? { hint: keyHint("claude") } : {}), onSelect: () => a.show(v.id) })),
     sep,
     moveToEntries(view, placeOfView(view.id) ?? "right", a),
     sep,
-    { type: "item", value: "hide-rail", label: "Hide the icon rail", note: `${keyHint("detailsToggle")} shows the sidebar again`, onSelect: () => a.hideRail(true) },
+    { type: "item", value: "hide-rail", label: "Hide the icon rail", note: "A view's title menu shows it again", onSelect: () => a.hideRail(true) },
   ];
 }
 
@@ -106,10 +108,12 @@ export function tabMenuState(container: ContainerId, viewId: ViewId, shown: View
   if (!view) return undefined;
   const l = useViewLayout.getState().layout;
   const views = viewsInContainer(container);
-  return { container, views: [...views.filter((v) => !l.low.includes(v.id)), ...views.filter((v) => l.low.includes(v.id))], view, place: placeOfView(viewId) ?? container, shown, moved: Object.keys(l.at).length > 0 || l.low.length > 0 };
+  return { container, views: [...views.filter((v) => !l.low.includes(v.id)), ...views.filter((v) => l.low.includes(v.id))], view, place: placeOfView(viewId) ?? container, shown, railHidden: l.railHidden, moved: Object.keys(l.at).length > 0 || l.low.length > 0 };
 }
 
-/** "Show the icon rail" when it was hidden (the tab menu's extra). */
-export const railShownEntry = (a: ViewMenuActions = VIEW_ACTIONS): MenuEntry => ({ type: "item", value: "show-rail", label: "Show the icon rail when folded", onSelect: () => a.hideRail(false) });
+/** "Show the icon rail" when it was hidden (the view title menu's extra). */
+export function railShownEntry(a: ViewMenuActions = VIEW_ACTIONS): MenuEntry {
+  return { type: "item", value: "show-rail", label: "Show the icon rail", onSelect: () => a.hideRail(false) };
+}
 
 export { whereIs };

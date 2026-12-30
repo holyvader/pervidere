@@ -159,7 +159,7 @@ try {
   await split.waitFor({ state: "detached", timeout: 5000 });
   check((await store<string>("s.treeView")) === PANEL && (await marks()).join() === `${PANEL}:full`, "IDE-97 the last view leaving left bottom: the panel is one view again, at full height");
 
-  // the right panel: the same places, each with its own tabs
+  // the right panel: the same places, a title over each view and no tabs; its rail switches them
   await page.evaluate(async (id) => {
     const m = await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string);
     m.moveViewTo("search", "right");
@@ -167,16 +167,18 @@ try {
   }, PANEL);
   const rsplit = page.locator('[data-split="right"]');
   await rsplit.waitFor({ timeout: 5000 });
-  const tabsOf = (half: string) => rsplit.locator(`[data-half="${half}"] [role="tab"]`).allInnerTexts();
-  check((await tabsOf("top")).join("|").toLowerCase() === "details|claude|search" && (await tabsOf("bottom")).join("|").toLowerCase() === "my day", `IDE-97 the right panel's top and bottom each have their own tabs (${(await tabsOf("top")).join("|")} / ${(await tabsOf("bottom")).join("|")})`);
-  await rsplit.locator('[data-half="top"]').getByRole("tab", { name: /details/i }).click();
-  check((await rsplit.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-98 a tab of the top place leaves the bottom view alone");
+  const rail = page.locator("[data-rail]");
+  const railMarks = async () => rail.locator(".pv-rail__item").evaluateAll((els) => els.map((e) => `${e.querySelector("button")?.getAttribute("data-view")}:${(e as HTMLElement).dataset.mark ?? "-"}${(e as HTMLElement).dataset.folded === undefined ? "" : ":folded"}`));
+  const titleIn = (half: string) => rsplit.locator(`[data-half="${half}"] [data-view-title]`).first().getAttribute("data-view-title");
+  check((await page.locator('[data-container="right"]').getByRole("tab").count()) === 0 && (await titleIn("top")) === "search" && (await titleIn("bottom")) === PANEL, `IDE-100 the right panel has a title over each view and no tabs (${await titleIn("top")} / ${await titleIn("bottom")})`);
+  check((await railMarks()).join() === ["details:-", "claude:-", "search:top", `${PANEL}:bottom`].join(), `IDE-100 its rail is in sight while it is open, with every view and the marks (${(await railMarks()).join()})`);
+  await rail.locator('[data-view="details"]').click();
+  await rsplit.locator('[data-half="top"] [data-view-title="details"]').waitFor({ timeout: 5000 });
+  check((await rsplit.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await railMarks()).join() === ["details:top", "claude:-", "search:-", `${PANEL}:bottom`].join(), `IDE-98 the rail switches the top place and leaves the bottom view alone (${(await railMarks()).join()})`);
   await shot("places-right");
   await rsplit.locator('[data-half="top"]').getByRole("button", { name: /Minimize the sidebar/ }).click();
-  const rail = page.locator("[data-rail]");
-  await rail.waitFor({ timeout: 5000 });
-  const rmarks = await rail.locator(".pv-rail__item").evaluateAll((els) => els.map((e) => `${e.querySelector("button")?.getAttribute("data-view")}:${(e as HTMLElement).dataset.mark ?? "-"}`));
-  check(rmarks.join() === ["details:top", "claude:-", "search:-", `${PANEL}:bottom`].join(), `IDE-99 the folded right rail lists every view with the same marks (${rmarks.join()})`);
+  await page.waitForTimeout(400);
+  check((await rail.isVisible()) && (await railMarks()).join() === ["details:top:folded", "claude:-:folded", "search:-:folded", `${PANEL}:bottom:folded`].join(), `IDE-99 the folded right rail lists every view with the same marks, as outlines (${(await railMarks()).join()})`);
   await shot("places-right-folded");
   await rail.locator(`[data-view="${PANEL}"]`).click();
   await rsplit.waitFor({ timeout: 5000 });

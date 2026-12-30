@@ -57,13 +57,16 @@ async function expectMenu(what: string, target: Locator, items: string[]) {
   await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
 }
 const right = page.locator('[data-container="right"]');
-const sidebarTabs = right.locator('[role=tablist][aria-label="Sidebar"]').first();
+// the right sidebar's icon rail, in sight whether the sidebar is open or folded (IDE-100), and the title over its view
+const sidebarTabs = page.locator("[data-rail]");
+const titleOf = (view: string) => right.locator(`[data-view-title="${view}"]`).first();
 
-// ── R1: Details and Claude are two views of the right sidebar, as tabs; Split stacks them ─────────────
+// ── R1: Details and Claude are two views of the right sidebar, switched from its rail ─────────────
 await sidebarTabs.waitFor({ timeout: 5000 });
-check((await sidebarTabs.locator('[role=tab][data-view="details"]').getAttribute("aria-selected")) === "true", "R1 Details is the right sidebar's tab");
+check((await sidebarTabs.locator('[role=tab][data-view="details"]').getAttribute("aria-selected")) === "true", "R1 Details is the right sidebar's view, marked on its rail");
+check((await right.getByRole("tab").count()) === 0 && (await titleOf("details").isVisible()), "IDE-100 the right sidebar has a title, no tabs");
 await shot("r1-tabs");
-await expectMenu("R1 a right sidebar tab", sidebarTabs.locator('[data-view="claude"]'), ["Details", "Claude", "Move to", "Minimize the sidebar"]);
+await expectMenu("R1 the right sidebar's title", titleOf("details"), ["Details", "Claude", "Move to", "Minimize the sidebar"]);
 // IDE-97: Details moved to the sidebar's bottom place: Claude on top, Details below, each with its own tabs
 await page.evaluate(async () => {
   const m = await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string);
@@ -84,7 +87,7 @@ const sashAt = async () => Number(await page.getByRole("separator", { name: /Res
 const ratio = await sashAt();
 check(ratio < 0.5, `R1 the sash drags (ratio ${ratio.toFixed(2)})`);
 await expectMenu("R1 the sash", sash, ["Reset the heights", "Move Details to right top"]);
-await expectMenu("R1 the bottom view's tab", right.locator('[data-half="bottom"] [role=tab][data-view="details"]').first(), ["Claude ✓", "Details ✓", "Move to"]);
+await expectMenu("R1 the bottom view's title", right.locator('[data-half="bottom"] [data-view-title="details"]').first(), ["Claude ✓", "Details ✓", "Move to"]);
 // remembered over a reload
 await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
@@ -92,11 +95,11 @@ await page.locator('[data-split="right"]').waitFor({ timeout: 5000 }).catch(() =
 check(await page.locator('[data-split="right"]').isVisible(), "R1 the two places are remembered after a reload");
 check(Math.abs((await sashAt()) - ratio) < 0.011, "R1 …with their heights");
 await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("details", "right"));
-check(!(await page.locator("[data-split]").isVisible()), "R1 Details back on top: tabs again");
+check(!(await page.locator("[data-split]").isVisible()), "R1 Details back on top: one view again");
 
 // ── R5: Move to ▸ from a tab's menu; drag a view to another container ────────────────────────────────
-await sidebarTabs.locator('[data-view="details"]').click();
-await sidebarTabs.locator('[data-view="details"]').click({ button: "right" });
+await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).revealView("details"));
+await titleOf("details").click({ button: "right" });
 await menu.getByText("Move to", { exact: true }).hover();
 await page.getByRole("menuitem", { name: "Bottom panel" }).click();
 const bottomTab = page.locator('.pv-bpanel [role=tab][data-view="details"]');
@@ -120,13 +123,13 @@ await page.mouse.move(z.x + z.width / 2, z.y + z.height / 2, { steps: 8 });
 await shot("r5-drop-zones");
 await page.mouse.up();
 await page.waitForTimeout(300);
-check((await sidebarTabs.locator('[data-view="project"]').count()) === 1, "R5 the Explorer dropped on the right sidebar is its tab");
+check((await sidebarTabs.locator('[data-view="project"]').count()) === 1, "R5 the Explorer dropped on the right sidebar is on its rail");
 check(await right.locator(".pv-xsections").isVisible().catch(() => false), "R5 …and shows its tree there");
 check((await page.locator('[data-activity-bar] [data-view="project"]').count()) === 0, "R5 …and its activity item left");
 await shot("r5-explorer-right");
 await expectMenu("R5 an activity item of a movable view", page.locator('[data-activity-bar] [data-view="search"]'), ["Move to", "Hide the side panel"]);
 // Reset all view locations
-await sidebarTabs.locator('[data-view="project"]').click({ button: "right" });
+await titleOf("project").click({ button: "right" });
 await page.getByRole("menuitem", { name: "Reset all view locations" }).click();
 await page.waitForTimeout(300);
 check((await page.locator('[data-activity-bar] [data-view="project"]').count()) === 1 && (await sidebarTabs.locator('[data-view="details"]').count()) === 1 && (await sidebarTabs.locator('[data-view="project"]').count()) === 0, "R5 Reset all view locations: every view back home");
@@ -136,7 +139,8 @@ await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()
 await page.keyboard.press("Control+Alt+KeyB");
 const rail = page.locator("[data-rail]");
 await page.waitForTimeout(400);
-check(await rail.isVisible(), "R6 ⌥⌘B folds the right sidebar to the icon rail");
+const folded = async () => (await page.locator('[data-collapsed]:has(> * > [data-container="right"])').count()) === 1;
+check((await rail.isVisible()) && (await folded()), "R6 ⌥⌘B folds the right sidebar, its icon rail stays");
 const railIcons = await rail.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 check(railIcons.join(",") === "Show Details,Show Claude", `R6 one icon per view (${railIcons.join(", ")})`);
 await shot("r6-rail");
@@ -145,6 +149,13 @@ await rail.getByRole("tab", { name: "Show Claude" }).click();
 await page.waitForTimeout(400);
 check(await page.getByRole("complementary", { name: "Claude" }).isVisible(), "R6 a rail icon opens that view");
 await sidebarTabs.locator('[data-view="details"]').click();
+await titleOf("details").waitFor({ timeout: 3000 }).catch(() => {});
+check((await titleOf("details").isVisible()) && !(await folded()), "IDE-100 the rail switches the open sidebar's view");
+await sidebarTabs.locator('[data-view="details"]').click();
+await page.waitForTimeout(400);
+check((await folded()) && (await rail.isVisible()), "IDE-100 a click on the shown view's icon folds the sidebar, as the activity bar does");
+await sidebarTabs.locator('[data-view="details"]').click();
+await titleOf("details").waitFor({ timeout: 3000 }).catch(() => {});
 
 // ── R2: Back in the Code view shows the previous file's details again ────────────────────────────────
 await page.evaluate(async () => {

@@ -1,4 +1,4 @@
-import { Panel, PANEL_STRIP } from "@pervidere/design-system";
+import { Panel } from "@pervidere/design-system";
 import { memo } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
@@ -14,10 +14,11 @@ import { railMenu } from "./viewMenus.tsx";
 import "./containers.css";
 
 /**
- * The right sidebar, a view container (R1): the views of its top place as tabs (Details, Claude, plugin
- * views, views moved here), and under them, while something lives in its bottom place, that place's
- * view with its own tabs (contract IDE-97). Folded (⌥⌘B, a view's Minimize) it becomes the icon rail
- * (R6), unless the rail is hidden.
+ * The right sidebar, a view container (R1), built as the left one (Bart 2026-12-30, contract IDE-100):
+ * a title over its view, and beside it, at the window's edge, its icon rail, which stays whether the
+ * sidebar is open or folded (⌥⌘B, the bar's Minimize) and switches its views. While something lives in
+ * its bottom place it shows that place's view under the top one (contract IDE-97). The rail can be
+ * hidden (its menu); the views' menus and ⌥⌘B still reach them.
  */
 export function RightSidebar() {
   const width = useExplorer((s) => s.sidebarWidth);
@@ -30,21 +31,24 @@ export function RightSidebar() {
   const content = rightContent();
   if (!content) return null;
   return (
-    <Panel
-      resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-      collapse={{ collapsed: !unfolded, strip: <RightRail />, width: layout.railHidden ? 0 : PANEL_STRIP }}
-      display="flex"
-      flexDirection="column"
-      overflowY="hidden"
-      data-container="right"
-      {...viewDropProps("right")}
-    >
-      {"split" in content ? (
-        <SplitPlaces side="right" top={<View key={content.split[0]} id={content.split[0]} container="right" half={0} />} bottom={<View key={content.split[1]} id={content.split[1]} container="right" half={1} />} />
-      ) : (
-        <View key={content.view} id={content.view} container="right" />
-      )}
-    </Panel>
+    <>
+      <Panel
+        resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
+        collapse={{ collapsed: !unfolded, strip: null, width: 0 }}
+        display="flex"
+        flexDirection="column"
+        overflowY="hidden"
+        data-container="right"
+        {...viewDropProps("right")}
+      >
+        {"split" in content ? (
+          <SplitPlaces side="right" top={<View key={content.split[0]} id={content.split[0]} container="right" half={0} />} bottom={<View key={content.split[1]} id={content.split[1]} container="right" half={1} />} />
+        ) : (
+          <View key={content.view} id={content.view} container="right" />
+        )}
+      </Panel>
+      {!layout.railHidden && <RightRail folded={!unfolded} />}
+    </>
   );
 }
 
@@ -52,11 +56,13 @@ export function RightSidebar() {
 const View = memo(HostedView);
 
 /**
- * The folded right sidebar (R6): one icon per view, every one of them whatever is shown (Claude's working
- * dot), a click opens it in the place it lives in. The views that come back keep their marks as outlines:
- * a whole hexagon, or its upper and lower half for the top and the bottom view (contract IDE-99).
+ * The right sidebar's icon rail (R6), the activity bar's twin at the window's right edge: one icon per
+ * view, every one of them whether the sidebar is open or folded (Claude's working dot). A click opens the
+ * view in the place it lives in; on the view already shown it folds the sidebar, as the activity bar does.
+ * The marks (contract IDE-99): the one view shown has the whole hexagon, of two the top one its upper
+ * half and the bottom one its lower half; outlines while the sidebar is folded.
  */
-function RightRail() {
+function RightRail({ folded }: { folded: boolean }) {
   const running = useAgent(isWorking);
   useAgent((s) => s.open);
   useViewLayout((s) => s.layout);
@@ -66,7 +72,7 @@ function RightRail() {
   const mark = (id: string) => markOf(id, pair ? pair[0] : content && "view" in content ? content.view : undefined, pair?.[1]);
   return (
     <div
-      className="pv-rail"
+      className="pv-rail pv-rail--edge"
       role="tablist"
       aria-orientation="vertical"
       aria-label="Right sidebar"
@@ -75,7 +81,7 @@ function RightRail() {
       {...viewDropProps("right")}
     >
       {views.map((v) => (
-        <div key={v.id} className="pv-rail__item" data-mark={mark(v.id)} data-folded="">
+        <div key={v.id} className="pv-rail__item" data-mark={mark(v.id)} data-folded={folded ? "" : undefined}>
           <button
             type="button"
             role="tab"
@@ -86,7 +92,7 @@ function RightRail() {
             data-menu=""
             data-view={v.id}
             draggable={v.movable}
-            onClick={() => revealView(v.id)}
+            onClick={() => (!folded && mark(v.id) ? useExplorer.getState().setDetailsOpen(false) : revealView(v.id))}
             onContextMenu={(e) => openMenu(e, railMenu(v, views), v.title)}
             onDragStart={(e) => {
               e.dataTransfer.setData(VIEW_DRAG_TYPE, v.id);
@@ -100,8 +106,8 @@ function RightRail() {
           {v.id === "claude" && running && <span className="pv-rail__dot" aria-label="working" />}
         </div>
       ))}
-      {/* the rest of the rail: a click unfolds the sidebar as it was */}
-      <div className="pv-rail__fill" onClick={() => useExplorer.getState().setDetailsOpen(true)} />
+      {/* the rest of the rail: a click unfolds a folded sidebar as it was */}
+      <div className="pv-rail__fill" onClick={() => folded && useExplorer.getState().setDetailsOpen(true)} />
     </div>
   );
 }

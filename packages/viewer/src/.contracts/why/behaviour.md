@@ -186,3 +186,6 @@ tickets: #269
 Bart (2026-12-30) picked half-filled hexagons out of three drawings (canvas: https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ), and asked that the other icons don't disappear when a panel is collapsed, "so the rails stay stable". The half says which of the two is on top without adding anything to the rail, and works when the two icons aren't neighbours.
 tickets: #269
 
+## IDE-100 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+Bart (2026-12-30), on the first build of the places: "tabs must gone - we follow how the left panel works". With a top and a bottom place, tabs over each half were a second way to switch beside the rail; the left panel has one way, its activity bar. A click on the icon of the view already shown folds the panel, as on the left. The rail can still be hidden from its menu; a view's title menu brings it back.
+tickets: #269

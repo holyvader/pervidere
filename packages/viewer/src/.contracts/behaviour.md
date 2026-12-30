@@ -195,3 +195,5 @@ IDE-98 a view opens in the place it lives in: opening one changes the top of its
   tags: panels
 IDE-99 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
   tags: panels
+IDE-100 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+  tags: panels

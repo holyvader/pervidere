@@ -120,7 +120,7 @@ const select = (es: MenuEntry[], value: string) => {
 describe("the menus (components/containers/viewMenus.tsx)", () => {
   beforeEach(() => void (calls.length = 0));
   const right = [view("details"), view("claude")];
-  test("a right sidebar tab: its views · Move to ▸ · Reset all · Minimize", () => {
+  test("a right sidebar view's title: its views · Move to ▸ · Reset all · Minimize", () => {
     const es = viewTabMenu({ container: "right", views: right, view: view("details"), place: "right", shown: ["details"], moved: false }, A);
     expect(labels(es)).toEqual(["Details ✓", "Claude", "|", "Move to ▸", "Reset all view locations", "|", "Minimize the sidebar"]);
     expect((byValue(es, "reset-all") as { disabled?: boolean }).disabled).toBe(true);
@@ -160,6 +160,16 @@ describe("the menus (components/containers/viewMenus.tsx)", () => {
     select(es, "show-details");
     select(es, "hide-rail");
     expect(calls).toEqual(["show details", "rail true"]);
+  });
+  test("IDE-100 the right panel's title has the tabs' menu, and brings a hidden rail back", () => {
+    const st = { container: "right" as const, views: right, view: view("details"), place: "right" as const, shown: ["details"], moved: false };
+    expect(labels(viewTabMenu(st, A))).not.toContain("Show the icon rail");
+    const es = viewTabMenu({ ...st, railHidden: true }, A);
+    expect(labels(es)).toEqual(["Details ✓", "Claude", "|", "Move to ▸", "Reset all view locations", "|", "Show the icon rail", "Minimize the sidebar"]);
+    select(es, "show-rail");
+    expect(calls).toEqual(["rail false"]);
+    // the left panel's title never offers it: its rail is the activity bar
+    expect(labels(viewTabMenu({ container: "left", views: [view("project")], view: view("project"), place: "left", shown: ["project"], moved: false, railHidden: true }, A))).not.toContain("Show the icon rail");
   });
   test("the sash: reset the heights · the bottom view back on top", () => {
     resetAllLocations();

@@ -254,22 +254,22 @@ The same ask. Settings that widen what runs without you (Bypass mode, a contract
 tickets: #287
 ## IDE-192 a panel can hold buttons for the app's own commands: each is a command of the command palette, under the name and with the key it has there, and runs only when you click it; the panel's file names which, never what one is called, what it is given or what follows it
 Bart (2026-12-30) asked for all that was left of the panels plan and tapped "Build as suggested" on the canvas (https://claude.ai/artifact/PE7FUgkT3fJgDRvKu6wknH). A button is the palette's command and nothing more, for the reason a switch is the setting itself (IDE-190): a file that could name its own label could call Commit and Push "Refresh", and one that could give arguments or chain commands would be a script. The app finds the command in the palette's list at the click, so a button never does what the palette wouldn't do then. Nothing runs when a panel opens or refreshes.
-tickets: #PRNUM
+tickets: #290
 ## IDE-193 only commands that look, move or check can be a button in a panel; one that commits, pushes, pulls, switches branch, deletes, closes, runs a script, or starts a terminal, a flow or an assistant stays where it is, and a panel that names it is listed with why and never drawn
 The same pick. A panel can come from an assistant or from a project you cloned, so its buttons hold only what is safe one slip away: what changes history or sends work out, closes what you have open, rewrites code, or starts a program or an assistant of its own keeps its own place, where the app asks what it asks. The two lists are in the schema (`PANEL_COMMANDS`, `PANEL_COMMANDS_HELD` with each reason), and test/panelCommands.test.ts fails when the palette gets a command that is in neither.
-tickets: #PRNUM
+tickets: #290
 ## IDE-194 a button that runs something in your project, as the tests, the contracts or a fetch, works only in a project you trust; in Restricted mode it is dimmed, says so and does nothing
 Bart's pick 1 on the canvas (B: yes in a trusted project). Running tests, contracts or a fetch runs the project's own programs and configuration, which is what Restricted mode holds back everywhere else; a shared panel must not be a way around it. The button stays visible and says why, with Trust the project… in its menu.
-tickets: #PRNUM
+tickets: #290
 ## IDE-195 a panel that came with the project is listed under From this project, with who changed it last and whether it is new or changed since you looked, and gets its place in the side bar only when you show it; the app tells of a project's panels once; a panel you made, shared or pasted here is shown at once
 Bart's pick 2 (A: listed, with one notice, until you click Show). A panel in `.claude/panels` arrives with a clone or a pull, written by someone else: it reads only what the app already shows you, but a view appearing in your side bar by itself would be the project deciding how your window looks. Which panels you show, and what each file held when you last looked, are kept on this computer per project folder (lib/panelPlaces.ts), never in the project.
-tickets: #PRNUM
+tickets: #290
 ## IDE-196 New panel offers the app's ready-made panels: one is added as it is, with no assistant, as an ordinary panel you can change; each passes the check an assistant's answer passes, and the one that lists tickets needs Jira or Linear turned on
 Bart's pick 4 (the six: My day, Review queue, Before I push, My tickets, Branches to tidy, Quick switches). They are written in the panel format and go through `parsePanel`, so a ready-made panel can do nothing an assistant's couldn't, and once added it is a file like any other. They need no assistant, so the first panel costs one click.
-tickets: #PRNUM
+tickets: #290
 ## IDE-197 a panel can be copied as text and pasted in another project: what is pasted is checked as strictly as an assistant's answer and saved for you only, under a name that is free
 Bart's pick 3 (A: yes). The clipboard is outside text like an assistant's answer, so the server checks it the same way (IDE-91) and nothing in it is trusted: the name is made again, and it is saved for you, not into the project, so pasting never changes what others get.
-tickets: #PRNUM
+tickets: #290
 ## IDE-160 a chat can go on in its assistant's own program, Claude Code, Codex or Gemini CLI as you installed it, and back in Chat, in one conversation; one of the two has it at a time, and going back asks first when that would cut something off
 Bart (2026-12-30) asked for the mode he knows from the IntelliJ plugin, and picked a terminal in the panel connected to the editor over a plain one. The program is the user's own, with their sign-in and settings: the app passes it only which conversation to go on with, so its mode, model and questions are its own. It is called Terminal, not Code: Code is a view of a file here, and Anthropic doesn't let others name a feature Claude Code. Two programs writing one conversation would split it, so it changes hands. Codex names its own conversations: one begun in the terminal isn't known to Chat, and the chat says so.
 tickets: #285

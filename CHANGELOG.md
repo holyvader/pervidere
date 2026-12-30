@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.164
-- New: Custom panels get buttons for the app's commands, sharing in a project, and six ready-made panels (#PRNUM)
+- New: Custom panels get buttons for the app's commands, sharing in a project, and six ready-made panels (#290)
   A button runs a command of the command palette (never commit, push or delete); running tests or contracts needs a trusted project.
   A project's panels are listed under From this project until you show them; copy a panel and paste it in another project.
   New panel offers My day, Review queue, Before I push, My tickets, Branches to tidy and Quick switches, added with one click.

@@ -6,7 +6,7 @@
 .pv-preview__end { position: sticky; right: -12px; flex: none; display: flex; align-items: center; margin: -6px -12px -6px 0; padding: 6px 8px 6px 4px; background: var(--chakra-colors-panel-bg); box-shadow: -8px 0 8px -6px var(--chakra-colors-panel-bg); }
 /* the page's tools, in a row of their own under it: names while they fit, a second line rather than a tool out of sight */
 .pv-preview__tools { container-type: inline-size; display: block; flex: none; box-sizing: border-box; min-height: var(--pv-bar-h); border-bottom: 1px solid var(--chakra-colors-border-muted); background: var(--chakra-colors-panel-bg); font-size: calc(12px * var(--pv-text-scale, 1)); }
-.pv-preview__toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; box-sizing: border-box; min-height: calc(var(--pv-bar-h) - 1px); padding: 0 8px 0 6px; }
+.pv-preview__toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; box-sizing: border-box; min-height: calc(var(--pv-bar-h) - 1px); padding: 3px 8px 3px 6px; }
 @container (max-width: 640px) { .pv-preview__toolrow > .pv-addr__dims { display: none; } }
 /* a phone's or a free size's own controls: beside the switch, or on a line under the tools in a narrow panel */
 .pv-framesize { display: flex; align-items: center; gap: 6px; min-width: 0; height: calc(var(--pv-bar-h) - 8px); padding: 0 6px; }

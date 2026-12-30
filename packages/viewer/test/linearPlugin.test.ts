@@ -272,7 +272,7 @@ describe("Linear: search (Bart 2026-12-23)", () => {
 });
 
 describe("Linear: tickets for custom panels (API v5)", () => {
-  test("IDE-121 what a block wants equal becomes Linear's filter, as variables: status by name, stage, team, mine", async () => {
+  test("IDE-141 what a block wants equal becomes Linear's filter, as variables: status by name, stage, team, mine", async () => {
     const p = run({});
     await settle();
     const a = await p.source({ where: { status: ["In Review", 'x" } evil'], stage: ["in progress", "canceled"], team: ["eng"], mine: [true], authored: [false], title: ["no"] } });
@@ -293,14 +293,14 @@ describe("Linear: tickets for custom panels (API v5)", () => {
     expect(p.panelAsks.at(-1)).toEqual({});
   });
 
-  test("IDE-122 asked for hints, it gives the names of the statuses and teams, each once, and no ticket", async () => {
+  test("IDE-142 asked for hints, it gives the names of the statuses and teams, each once, and no ticket", async () => {
     const p = run({});
     await settle();
     expect(await p.source({ where: {}, hints: true })).toEqual({ rows: [], hints: { status: ["Todo", "In Review"], team: ["ENG", "OPS"] } });
     expect(p.panelAsks).toEqual([]);
   });
 
-  test("IDE-121 with no key it says to connect Linear, and asks nothing", async () => {
+  test("IDE-141 with no key it says to connect Linear, and asks nothing", async () => {
     const p = run({});
     await settle();
     p.setKey(false);

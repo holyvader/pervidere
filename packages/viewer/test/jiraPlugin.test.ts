@@ -922,7 +922,7 @@ describe("Jira: tickets for custom panels (API v5)", () => {
   const asked = (p: ReturnType<typeof run>, n: number) => jqls(p.calls.slice(n)).at(-1);
   const keys = (a: Record<string, any>) => a.rows.map((r: { id: string }) => r.id);
 
-  test("IDE-121 a status is searched for in Jira by the ids of that name, so the ticket is found whatever else is newer", async () => {
+  test("IDE-141 a status is searched for in Jira by the ids of that name, so the ticket is found whatever else is newer", async () => {
     const p = await start();
     let n = p.calls.length;
     const a = await p.source({ where: { status: ["in review"], mine: [true] } });
@@ -942,7 +942,7 @@ describe("Jira: tickets for custom panels (API v5)", () => {
     expect(p.refused).toEqual([]);
   });
 
-  test("IDE-121 a name that could break out of the search is never sent; one Jira doesn't have says so", async () => {
+  test("IDE-141 a name that could break out of the search is never sent; one Jira doesn't have says so", async () => {
     const p = await start();
     const n = p.calls.length;
     const bad = await p.source({ where: { status: ['Done") OR project = "SECRET'] } });
@@ -956,7 +956,7 @@ describe("Jira: tickets for custom panels (API v5)", () => {
     expect(none.note).toContain("Ready for QA");
   });
 
-  test("IDE-122 asked for hints, it gives the names of the statuses and the projects' keys it knows, and asks Jira nothing", async () => {
+  test("IDE-142 asked for hints, it gives the names of the statuses and the projects' keys it knows, and asks Jira nothing", async () => {
     const p = await start();
     const n = p.calls.length;
     const a = await p.source({ where: {}, hints: true });
@@ -967,7 +967,7 @@ describe("Jira: tickets for custom panels (API v5)", () => {
     expect(p.calls.length).toBe(n);
   });
 
-  test("IDE-121 with no site it says to connect Jira; Jira's refusals come back as the block's note", async () => {
+  test("IDE-141 with no site it says to connect Jira; Jira's refusals come back as the block's note", async () => {
     const off = await start({ site: null });
     expect(await off.source({ where: {} })).toEqual({ rows: [], note: "Jira isn't connected. Open Jira in the activity bar and connect it." });
     const limited = await start({ token: "jira_tok_limited" });

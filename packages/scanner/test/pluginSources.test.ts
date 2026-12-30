@@ -6,7 +6,7 @@ import { pluginSourcesOf, validateManifest } from "../src/plugins.ts";
 
 /*
  * Plugin data sources (API v5) on the servers' side: the manifest's `contributes.sources`, the catalogue a
- * recipe may name, and what an assistant is told (contracts IDE-120 … IDE-122).
+ * recipe may name, and what an assistant is told (contracts IDE-140 … IDE-142).
  */
 const source = {
   id: "issues",
@@ -38,7 +38,7 @@ describe("plugin.json: contributes.sources", () => {
     expect(r.manifest!.contributes!.sources![0]!.fields.map((f) => f.id)).toEqual(["key", "title", "status", "stage", "mine", "updated"]);
   });
 
-  test("IDE-120 a source names its fields, their types and the fields a row is drawn from; anything else is an error", () => {
+  test("IDE-140 a source names its fields, their types and the fields a row is drawn from; anything else is an error", () => {
     expect(errors({ ...source, fields: [] })).toContain("fields");
     expect(errors({ ...source, fields: [...source.fields, { id: "Bad Id", label: "x", type: "text" }] })).toContain("field id");
     expect(errors({ ...source, fields: [...source.fields, { id: "key", label: "x", type: "text" }] })).toContain("field id");
@@ -74,7 +74,7 @@ describe("plugin.json: contributes.sources", () => {
 describe("a recipe that names a plugin's source", () => {
   const recipe = { version: 1, name: "tickets", title: "Tickets", blocks: [{ type: "list", source: SRC, where: { status: "In Review", mine: true }, group: "status" }] };
 
-  test("IDE-120 it is a panel only where that plugin is installed, with the plugin's fields and no others", () => {
+  test("IDE-140 it is a panel only where that plugin is installed, with the plugin's fields and no others", () => {
     expect(Array.isArray(parsePanel(recipe, catalogue()))).toBe(false);
     expect((parsePanel(recipe) as string[]).join(" ")).toContain('"source"');
     expect((parsePanel({ ...recipe, blocks: [{ type: "list", source: SRC, where: { token: "x" } }] }, catalogue()) as string[]).join(" ")).toContain("token");
@@ -84,14 +84,14 @@ describe("a recipe that names a plugin's source", () => {
     expect(typeof readPanel(JSON.stringify(recipe), "tickets", catalogue())).toBe("object");
   });
 
-  test("IDE-121 only what must equal a value is the tracker's to search for; the rest is the app's to test", () => {
+  test("IDE-141 only what must equal a value is the tracker's to search for; the rest is the app's to test", () => {
     expect(pushedWhere({ status: "In Review", mine: true, project: ["ACME", "MOB"], title: { contains: "x" }, stage: { not: "done" }, updated: { newer: "7d" } })).toEqual({ status: ["In Review"], mine: [true], project: ["ACME", "MOB"] });
     expect(pushedWhere(undefined)).toEqual({});
   });
 });
 
 describe("what an assistant is told", () => {
-  test("IDE-122 the names a tracker has now are told as names: one line each, text fields of plugin sources only, capped", () => {
+  test("IDE-142 the names a tracker has now are told as names: one line each, text fields of plugin sources only, capped", () => {
     const hints = panelHints(
       { [SRC]: { status: ["In Review", "QA", "QA", 'Say "hi"', "two\nlines", "x".repeat(61), 7], stage: ["later"], nope: ["x"] }, "git.requests": { title: ["a secret title"] }, "plugin:other/issues": { status: ["x"] } },
       catalogue().filter((s) => s.plugin),
@@ -105,7 +105,7 @@ describe("what an assistant is told", () => {
     expect(Object.keys(panelHints({ [SRC]: { status: Array.from({ length: 90 }, (_, i) => `S${i}`) } }, catalogue())[SRC]!.status!).length).toBe(40);
   });
 
-  test("IDE-122 the prompt has the sources and names it was given and no row; the answer is checked against the same list", () => {
+  test("IDE-142 the prompt has the sources and names it was given and no row; the answer is checked against the same list", () => {
     const p = panelPrompt({ ask: "tickets in review", sources: catalogue(), hints: { [SRC]: { status: ["In Review"] } } });
     for (const has of ["tickets in review", SRC, '"In Review"', "git.requests"]) expect(p).toContain(has);
     expect(Object.keys({ ask: "", panel: undefined, again: undefined, sources: undefined, hints: undefined } satisfies Parameters<typeof panelPrompt>[0]).sort()).toEqual(["again", "ask", "hints", "panel", "sources"]);
@@ -114,7 +114,7 @@ describe("what an assistant is told", () => {
     expect(Array.isArray(panelFromAnswer(answer))).toBe(true);
   });
 
-  test("IDE-122 a draft tells of the plugin sources the app says are on, and of no other", async () => {
+  test("IDE-142 a draft tells of the plugin sources the app says are on, and of no other", async () => {
     process.env.PERVIDERE_FAKE_AGENT = "1";
     try {
       const ctx = { pluginSources: () => catalogue().filter((s) => s.plugin) };

@@ -1,5 +1,5 @@
 /**
- * Jira and Linear tickets in a custom panel, end to end (contracts IDE-120 … IDE-122, IDE-93): a panel that
+ * Jira and Linear tickets in a custom panel, end to end (contracts IDE-140 … IDE-142, IDE-93): a panel that
  * names a plugin's source while the plugin is off, turned on, searched by status in the fake Jira and Linear
  * (PERVIDERE_FAKE_NET=1 behind the real proxy, PERVIDERE_FAKE_KEYCHAIN=1), a ticket row's click and menu, and
  * what the fake assistant (PERVIDERE_FAKE_AGENT=1) is told. Own dev server on PORT (default 5653), an empty
@@ -164,13 +164,13 @@ try {
   await showPanel("project/in-review");
   const p = view("project/in-review");
   await p.waitFor({ timeout: 10000 });
-  check(await until(async () => (await p.locator('[data-block="list"]').innerText()).includes("Jira is off. Turn it on in Settings › Plugins")), "IDE-121 with Jira off the block says so and where to turn it on");
+  check(await until(async () => (await p.locator('[data-block="list"]').innerText()).includes("Jira is off. Turn it on in Settings › Plugins")), "IDE-141 with Jira off the block says so and where to turn it on");
   check(!(await p.locator('[data-kind="plugin"]').count()) && !(await netLog()).length, "… and nothing was asked of Jira");
-  check(!(await page.locator('[data-activity-bar] [data-view="panel:project/bad-ticket"]').count()), "IDE-120 a recipe naming a field the plugin's source doesn't have is not a panel");
+  check(!(await page.locator('[data-activity-bar] [data-view="panel:project/bad-ticket"]').count()), "IDE-140 a recipe naming a field the plugin's source doesn't have is not a panel");
   const before = await ask("[[never]] x");
   check(!before.includes("Jira: Tickets") && before.includes("Turn on Jira or Linear"), "the New panel dialog doesn't offer tickets while no tracker is on, and says how to get them");
   await page.getByRole("dialog").getByRole("alert").waitFor({ timeout: 10000 });
-  check(drafts.length === 1 && !drafts[0]!.includes("plugin:"), "IDE-122 the assistant isn't told of a plugin that is off");
+  check(drafts.length === 1 && !drafts[0]!.includes("plugin:"), "IDE-142 the assistant isn't told of a plugin that is off");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
 
@@ -178,12 +178,12 @@ try {
   check((await save("jira", { name: "api-token", value: "jira_tok_test", host: "acme.atlassian.net", username: "bart@acme.test" })) === 200, "the fake Jira's site and token are saved");
   await turn("Jira", true);
   const list = p.locator('[data-block="list"]');
-  check(await until(async () => (await list.locator('[data-kind="plugin"]').count()) === 1), "IDE-121 turning Jira on fills the panel without a Refresh");
+  check(await until(async () => (await list.locator('[data-kind="plugin"]').count()) === 1), "IDE-141 turning Jira on fills the panel without a Refresh");
   const row = list.locator('[data-kind="plugin"]').first();
   const rowText = (await row.innerText()).replace(/\s+/g, " ");
-  check((await row.getAttribute("data-row")) === "ACME-101" && rowText.includes("ACME-101") && rowText.includes("In Review") && rowText.includes("Fix login redirect"), `IDE-120 the row is drawn by the app: number, status, title (${rowText})`);
+  check((await row.getAttribute("data-row")) === "ACME-101" && rowText.includes("ACME-101") && rowText.includes("In Review") && rowText.includes("Fix login redirect"), `IDE-140 the row is drawn by the app: number, status, title (${rowText})`);
   const jqls = (await netLog()).map((e) => e.jql ?? "");
-  check(jqls.some((j) => /^status in \((10002|"In Review")\) ORDER BY updated DESC$/.test(j)), `IDE-121 the status was searched for in Jira itself (${jqls.filter((j) => j.startsWith("status in")).join(" | ")})`);
+  check(jqls.some((j) => /^status in \((10002|"In Review")\) ORDER BY updated DESC$/.test(j)), `IDE-141 the status was searched for in Jira itself (${jqls.filter((j) => j.startsWith("status in")).join(" | ")})`);
   check(jqls.includes("assignee = currentUser() AND statusCategory != 3 ORDER BY updated DESC") && jqls.includes("assignee = currentUser() ORDER BY updated DESC"), "… and so were my open tickets and my tickets, each block's own ask");
   const table = p.locator('[data-block="table"]');
   await table.locator('tr[data-kind="plugin"]').first().waitFor({ timeout: 10000 });
@@ -191,7 +191,7 @@ try {
   check((await table.locator('tr[data-kind="plugin"]').count()) >= 4, "my tickets are in the table");
   const count = (await p.locator(".pv-cpanel__count").first().innerText()).replace(/\s+/g, " ");
   check(/^[1-9]\d* Mine, open/.test(count), `the count says how many of mine are open (${count})`);
-  check(!(await p.locator("img, iframe, a[href]").count()), "IDE-120 the panel holds no image, frame or link of the plugin's");
+  check(!(await p.locator("img, iframe, a[href]").count()), "IDE-140 the panel holds no image, frame or link of the plugin's");
   await shot("tickets-panel");
 
   // ── a ticket row: its menu, the keyboard, a click ──
@@ -216,12 +216,12 @@ try {
   check(hint.includes("Jira: Tickets"), "the New panel dialog lists Jira's tickets once Jira is on");
   await view("project/code-review").waitFor({ timeout: 15000 });
   const sent = JSON.parse(drafts.at(-1)!) as { sources?: string[]; hints?: Record<string, Record<string, string[]>> };
-  check(sent.sources?.join() === SRC && ["In Review", "Code Review", "QA"].every((n) => sent.hints?.[SRC]?.status?.includes(n)) && sent.hints?.[SRC]?.project?.includes("ACME"), `IDE-122 the assistant is told Jira's source and the names of its statuses and projects (${JSON.stringify(sent.hints?.[SRC]?.status)})`);
-  check(!/ACME-1\d\d|Fix login redirect|Cache the session list|bart@acme\.test|jira_tok/.test(drafts.at(-1)!), "IDE-122 … and no ticket, title, email or token");
+  check(sent.sources?.join() === SRC && ["In Review", "Code Review", "QA"].every((n) => sent.hints?.[SRC]?.status?.includes(n)) && sent.hints?.[SRC]?.project?.includes("ACME"), `IDE-142 the assistant is told Jira's source and the names of its statuses and projects (${JSON.stringify(sent.hints?.[SRC]?.status)})`);
+  check(!/ACME-1\d\d|Fix login redirect|Cache the session list|bart@acme\.test|jira_tok/.test(drafts.at(-1)!), "IDE-142 … and no ticket, title, email or token");
   const made = JSON.parse(readFileSync(panelFile("code-review"), "utf8"));
   check(made.blocks.length === 1 && made.blocks[0].source === SRC && made.blocks[0].where.status === "Code Review", "the saved recipe names the plugin's source and the status asked for");
   const cr = view("project/code-review");
-  check(await until(async () => (await cr.locator('[data-kind="plugin"]').count()) === 1 && (await cr.locator('[data-kind="plugin"]').getAttribute("data-row")) === "ACME-107"), "IDE-121 the new panel lists the ticket in Code Review");
+  check(await until(async () => (await cr.locator('[data-kind="plugin"]').count()) === 1 && (await cr.locator('[data-kind="plugin"]').getAttribute("data-row")) === "ACME-107"), "IDE-141 the new panel lists the ticket in Code Review");
 
   // ── Linear the same way ──
   check((await save("linear", { name: "api-key", value: "lin_api_test" })) === 200, "the fake Linear's key is saved");
@@ -231,12 +231,12 @@ try {
   await view("project/all").waitFor({ timeout: 15000 });
   const all = view("project/all");
   const lin = all.locator('[data-block="list"][data-source="plugin:linear/issues"]');
-  check(await until(async () => (await lin.locator('[data-kind="plugin"]').count()) === 2), "IDE-121 Linear's tickets In Progress are listed (ENG-101, ENG-107)");
+  check(await until(async () => (await lin.locator('[data-kind="plugin"]').count()) === 2), "IDE-141 Linear's tickets In Progress are listed (ENG-101, ENG-107)");
   check((await lin.locator('[data-kind="plugin"]').first().innerText()).replace(/\s+/g, " ").includes("ENG-1"), "… drawn the same way: number, status, title");
   const told = JSON.parse(drafts.at(-1)!) as { sources?: string[]; hints?: Record<string, Record<string, string[]>> };
-  check(told.sources?.join() === `${SRC},plugin:linear/issues` && told.hints?.["plugin:linear/issues"]?.status?.includes("In Progress"), "IDE-122 the assistant was told both sources and Linear's status names");
+  check(told.sources?.join() === `${SRC},plugin:linear/issues` && told.hints?.["plugin:linear/issues"]?.status?.includes("In Progress"), "IDE-142 the assistant was told both sources and Linear's status names");
   const asked = (await netLog()).filter((e) => e.host === "api.linear.app" && e.query === "issues" && e.variables?.filter?.state?.name);
-  check(asked.some((e) => JSON.stringify(e.variables!.filter.state.name) === '{"in":["In Progress"]}'), "IDE-121 Linear was asked for that status by name, as a variable");
+  check(asked.some((e) => JSON.stringify(e.variables!.filter.state.name) === '{"in":["In Progress"]}'), "IDE-141 Linear was asked for that status by name, as a variable");
   await lin.locator('[data-kind="plugin"]').first().click();
   check(await until(async () => (await page.getByRole("tab", { name: /ENG-10[17]/ }).count()) > 0), "IDE-93 a Linear row opens its tab in Linear's workspace");
   await shot("tickets-both");
@@ -245,7 +245,7 @@ try {
   await turn("Jira", false);
   await showPanel("project/all");
   await all.waitFor({ timeout: 10000 });
-  check(await until(async () => (await all.locator(`[data-block="list"][data-source="${SRC}"]`).innerText({ timeout: 1000 })).includes("Jira is off")), "IDE-121 turning Jira off empties its block, with the reason; Linear's stays");
+  check(await until(async () => (await all.locator(`[data-block="list"][data-source="${SRC}"]`).innerText({ timeout: 1000 })).includes("Jira is off")), "IDE-141 turning Jira off empties its block, with the reason; Linear's stays");
   check((await lin.locator('[data-kind="plugin"]').count()) === 2, "… Linear's rows are still there");
   check(outward.length === 0, `the page itself asked nothing outside the app${outward.length ? `: ${outward.slice(0, 3).join(" ")}` : ""}`);
 } catch (e) {

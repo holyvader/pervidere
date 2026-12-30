@@ -4,7 +4,7 @@ import { type Panel, panelRows, pluginPanelSources } from "@pervidere/schema/pan
 import type { PluginInfo, PluginManifest, PluginSourceDecl } from "@pervidere/schema/plugins";
 
 /*
- * A plugin's data sources in a custom panel (API v5; contracts IDE-120 … IDE-122 and IDE-93): what the app
+ * A plugin's data sources in a custom panel (API v5; contracts IDE-140 … IDE-142 and IDE-93): what the app
  * keeps of a plugin's answer, what it asks, where the rows are kept and what a row does. The worker sends
  * are recorded (there is no sandbox under bun), with a fake localStorage as in pluginBridge.test.ts.
  */
@@ -80,7 +80,7 @@ const hostile = {
 };
 
 describe("what the app keeps of a plugin's answer", () => {
-  test("IDE-120 a row keeps the declared fields of the declared type, a link to the plugin's own sites, and nothing else", () => {
+  test("IDE-140 a row keeps the declared fields of the declared type, a link to the plugin's own sites, and nothing else", () => {
     const a = readAnswer(hostile, decl, LINKS);
     if (typeof a === "string") throw new Error(a);
     expect(a.rows.map((r) => r.id)).toEqual(["T-1", "T-2"]);
@@ -94,14 +94,14 @@ describe("what the app keeps of a plugin's answer", () => {
     expect(a.hints).toEqual({ status: ["In Review", "x".repeat(60), "Done now"] });
   });
 
-  test("IDE-120 at most 200 rows are kept, and an answer that isn't rows is refused with why", () => {
+  test("IDE-140 at most 200 rows are kept, and an answer that isn't rows is refused with why", () => {
     const many = readAnswer({ rows: Array.from({ length: 500 }, (_, i) => ({ id: `T-${i}`, values: { title: "t" } })) }, decl, LINKS);
     expect(typeof many === "string" ? 0 : many.rows.length).toBe(200);
     expect(readAnswer("<html>", decl, LINKS)).toContain("object");
     expect(readAnswer({ rows: "all" }, decl, LINKS)).toContain("list");
   });
 
-  test("IDE-120 a plugin's row is drawn by the app from the fields its source names: number, status, title, age", () => {
+  test("IDE-140 a plugin's row is drawn by the app from the fields its source names: number, status, title, age", () => {
     const a = readAnswer(hostile, decl, LINKS);
     const source = catalogue().find((s) => s.id === SRC)!;
     const [row] = pluginRows(source, typeof a === "string" ? [] : a.rows);
@@ -114,7 +114,7 @@ describe("what the app keeps of a plugin's answer", () => {
 });
 
 describe("asking a plugin", () => {
-  test("IDE-120 the plugin's code may only answer for a source it declared, and only its own request", async () => {
+  test("IDE-140 the plugin's code may only answer for a source it declared, and only its own request", async () => {
     const ctx = { plugin: { id: "trk", name: "Tracker", permissions: [], commands: new Set<string>(), statusItems: new Set<string>() }, userAction: () => false, ...v2Ctx(TRK) } as never;
     expect(await hostCall(ctx, "sources.provide", ["issues"])).toEqual({ ok: true, value: null });
     expect(((await hostCall(ctx, "sources.provide", ["files"])) as { ok: boolean }).ok).toBe(false);
@@ -128,7 +128,7 @@ describe("asking a plugin", () => {
     expect(((await hostCall(ctx, "sources.answer", [n, hostile])) as { ok: boolean }).ok).toBe(false);
   });
 
-  test("IDE-121 what a block wants equal goes to the plugin, declared fields only; each different ask is read and kept apart", async () => {
+  test("IDE-141 what a block wants equal goes to the plugin, declared fields only; each different ask is read and kept apart", async () => {
     const panel: Panel = {
       version: 1,
       name: "t",
@@ -155,7 +155,7 @@ describe("asking a plugin", () => {
     expect(panelRows(got.rows, { source: SRC, where: { status: "in review" } }, undefined, catalogue()).rows.map((r) => r.id)).toEqual(["T-1"]);
   });
 
-  test("IDE-121 a plugin that is off, missing, stopped or silent gives no rows and says how to put it right", async () => {
+  test("IDE-141 a plugin that is off, missing, stopped or silent gives no rows and says how to put it right", async () => {
     usePlugins.setState({ consents: { trk: consent(TRK, false) } as never });
     expect(sourceBlocked("trk", "issues")).toBe("Tracker is off. Turn it on in Settings › Plugins to see its rows here.");
     expect((await askSource("trk", "issues", { where: {} })).note).toContain("Settings › Plugins");
@@ -171,7 +171,7 @@ describe("asking a plugin", () => {
     expect(await asked).toEqual({ rows: [], note: "Tracker gave no rows. Try Refresh." });
   });
 
-  test("IDE-122 the assistant is told about the sources of the plugins that are on, by their own names", () => {
+  test("IDE-142 the assistant is told about the sources of the plugins that are on, by their own names", () => {
     expect(sourcesOn().map((s) => s.id)).toEqual([SRC, "plugin:other/issues"]);
     usePlugins.setState({ consents: { trk: consent(TRK), other: consent(OTHER, false) } as never });
     expect(sourcesOn().map((s) => [s.id, s.title])).toEqual([[SRC, "Tracker: Tickets"]]);

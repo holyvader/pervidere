@@ -205,9 +205,9 @@ IDE-113 the right panel works as the left one: a title over its view and no tabs
   tags: panels
 IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
   tags: panels
-IDE-120 a plugin's tickets come into a panel as rows and nothing else: of the plugin's answer the app keeps the fields the plugin declared, each of its declared type, and a link only to the plugin's own sites, and draws the rows itself
+IDE-140 a plugin's tickets come into a panel as rows and nothing else: of the plugin's answer the app keeps the fields the plugin declared, each of its declared type, and a link only to the plugin's own sites, and draws the rows itself
   tags: panels, plugins, security
-IDE-121 a block that wants a status, a project or your own tickets is searched for in the tracker itself, so a ticket is found however old it is; a panel whose plugin is off, not connected or silent says so and how to put it right
+IDE-141 a block that wants a status, a project or your own tickets is searched for in the tracker itself, so a ticket is found however old it is; a panel whose plugin is off, not connected or silent says so and how to put it right
   tags: panels, plugins
-IDE-122 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
+IDE-142 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
   tags: panels, plugins, assistants, security

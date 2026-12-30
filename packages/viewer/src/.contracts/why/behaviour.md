@@ -178,6 +178,10 @@ Bart (2026-12-30): copy and paste should work with several files, also from one 
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
 
+## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
+tickets: #272
+
 ## IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
 Bart (2026-12-30), after custom panels: he wants Projects on top and a panel of his choice under it, on either side, "left-top / left-bottom or just left"; "if no left-bottom panel then it means just left panel, full height". So there is no Split button and no pair to remember: a panel is split because of where a view lives, and the right sidebar's earlier Split, Swap and "show in the other half" went (a layout saved with a split keeps its lower view in right bottom).
 tickets: #269

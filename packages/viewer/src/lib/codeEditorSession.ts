@@ -445,6 +445,7 @@ export const editorHooks: CodeHooks = {
     return list;
   },
   keys: KEYS,
+  layout: (view) => session.views.get(view)?.layout?.(),
   changeBar: (view, line, e, menu) => session.views.get(view)?.changeBar?.(line, { x: e.clientX, y: e.clientY }, menu) ?? false,
   dom: {
     blur(_e, view) {

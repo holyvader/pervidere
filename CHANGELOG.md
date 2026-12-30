@@ -18,6 +18,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   - A view opens where it lives, so the one you keep below stays while you switch the top. The rails keep every icon when a panel is folded; a half-filled hexagon says which view is on top and which below.
   - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
+## 0.8.144
+- New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
+  Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
+  A hollow mark in a tree is a closed branch with a change inside.
+  Right-click a mark for the previous and next change, and for what you can do with this one.
+
 ## 0.8.143
 - New: Paste a link in Compare, and a calmer top bar (#270)
   Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.

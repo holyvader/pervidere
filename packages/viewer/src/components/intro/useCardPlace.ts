@@ -60,7 +60,7 @@ export function useCardPlace(card: RefObject<HTMLElement | null>, { shows, page,
         card: { w: el.offsetWidth, h: wholeHeight(el) },
         boxes: rects(boxes),
         pages: pageRects,
-        // (lite mode turned on or off: from its usual place)
+        // (dock mode turned on or off: from its usual place)
         current: wasLite === lite ? now?.spot : undefined,
       });
       wasLite = lite;

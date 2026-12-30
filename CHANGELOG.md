@@ -17,6 +17,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
   Details start short: closed lists say in one line what is in them, and the ones you open stay open.
 
+## 0.8.145
+- Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
+  The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.
+  What goes along with your message (the file you point at, attachments) sits straight over the editor.
+
 ## 0.8.144
 - New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
   Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.

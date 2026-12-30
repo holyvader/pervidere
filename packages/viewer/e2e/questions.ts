@@ -1,7 +1,7 @@
 /**
  * Answering what Claude asks, end to end against the fake agent: its questions (one choice, several, an own
  * answer, previews, a typed message, Skip), "always allow", a refusal with words, an MCP server's form and
- * page; the menus; lite mode. Its own fixture copy and dev server on PORT (default 5423), stopped at the end.
+ * page; the menus; dock mode. Its own fixture copy and dev server on PORT (default 5423), stopped at the end.
  * Run: PW_CHROMIUM_PATH=<chromium> bun packages/viewer/e2e/questions.ts [screenshots dir]
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
@@ -148,9 +148,9 @@ try {
   await card().getByPlaceholder("Add another answer").fill("Colour");
   await shot("question");
   check(/Send answers\|Skip\|Copy questions/.test(await menuOf(card().getByText("Where should the filters go?"))), "Q2 its right-click menu");
-  await panel().getByRole("button", { name: "Lite", exact: true }).click();
+  await panel().getByRole("button", { name: "Dock", exact: true }).click();
   await card().waitFor();
-  check((await card().locator('[aria-pressed="true"]').count()) === 3 && (await card().getByPlaceholder("Add another answer").inputValue()) === "Colour", "Q3 lite mode shows it too, with what was picked");
+  check((await card().locator('[aria-pressed="true"]').count()) === 3 && (await card().getByPlaceholder("Add another answer").inputValue()) === "Colour", "Q3 dock mode shows it too, with what was picked");
   await shot("question-lite");
   await go.click();
   await idle();

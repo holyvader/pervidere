@@ -56,7 +56,8 @@ const check = (cond: boolean, msg: string, detail?: unknown) => (cond ? ok(msg) 
 const menu = page.locator("[role=menu]").last();
 const shot = async (name: string) => outDir && (await page.screenshot({ path: join(outDir, `${name}.png`) }));
 async function menuOf(target: Locator, how: "mouse" | "keyboard" = "mouse"): Promise<string[]> {
-  if (await menu.isVisible()) await page.keyboard.press("Escape");
+  // a menu still closing: wait for it, since another Escape would close the dialog under it
+  if (await menu.isVisible()) await menu.waitFor({ state: "hidden", timeout: 1500 }).catch(async () => (await page.keyboard.press("Escape"), await menu.waitFor({ state: "hidden", timeout: 3000 })));
   if (how === "mouse") await target.click({ button: "right" });
   else {
     await target.focus();
@@ -169,8 +170,9 @@ try {
   const propMenu = await menuOf(proposal.first(), "keyboard");
   check(has(propMenu, ["Open the quoted line", "Leave this one out", "Copy"]), "a proposal's menu (⇧F10)", propMenu);
   await menu.getByRole("menuitem", { name: "Leave this one out" }).click();
-  check(await ask.locator("[data-connect-accept]").isDisabled(), "with none ticked there's nothing to accept");
+  // (a menu's action runs once the menu has closed)
   await menu.waitFor({ state: "hidden" });
+  check(await ask.locator("[data-connect-accept]:disabled").waitFor({ timeout: 3000 }).then(() => true, () => false), "with none ticked there's nothing to accept");
   const dlgMenu = await menuOf(ask.locator("[data-connect-accept]").locator("xpath=.."));
   check(has(dlgMenu, ["Accept", "Close", "Discard all"]) && dlgMenu.at(-1) === "Discard all", "the dialog's own menu, Discard last", dlgMenu);
   await page.keyboard.press("Escape");

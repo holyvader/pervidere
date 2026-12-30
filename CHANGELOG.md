@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.155
+- Fixed: Plugins you turned on, Jira too, and your other settings stay after a restart or an update
+  The app read them before they were loaded, so each start began with the defaults.
+  Jira and Linear also stay on when an update changes them, and ask again only when they want more access.
+
 ## 0.8.153
 - Better: New and deleted files have no change marks beside the scrollbar (#279)
   Everything in them changed, so the marks said nothing. Files you modified keep theirs, in Code, Call tree and Render tree.

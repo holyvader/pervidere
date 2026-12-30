@@ -128,3 +128,27 @@ describe("consent records what the dialog showed (review S7)", () => {
     P.setOn("word-count", false);
   });
 });
+
+describe("a built-in plugin after an app update", () => {
+  const allowed = { on: true, integrity: "w2", permissions: ["editor:read" as const], hosts: [] };
+  const loadWith = async (info: PluginInfo) => {
+    P.usePlugins.setState({ consents: { "word-count": allowed } });
+    list = [info];
+    await P.load();
+    const s = P.usePlugins.getState();
+    return { state: P.stateOf(s.list!.plugins[0]!).state, kept: JSON.parse(store.get("pervidere.plugins") ?? "{}")["word-count"]?.integrity };
+  };
+  test("IDE-131 its new files go on without a review, and are the ones allowed from then on", async () => {
+    const r = await loadWith({ ...wordCount("w3", ["editor:read"]), builtin: true });
+    expect(r.state).not.toBe("needs-review");
+    expect(r.kept).toBe("w3");
+  });
+  test("IDE-131 one that asks for more waits for the review", async () => {
+    expect((await loadWith({ ...wordCount("w4", ["editor:read", "editor:write"]), builtin: true })).state).toBe("needs-review");
+    expect(P.usePlugins.getState().consents["word-count"]!.integrity).toBe("w2");
+  });
+  test("IDE-8 one you added, changed, waits for the review", async () => {
+    expect((await loadWith(wordCount("w5", ["editor:read"]))).state).toBe("needs-review");
+    expect(P.usePlugins.getState().consents["word-count"]!.integrity).toBe("w2");
+  });
+});

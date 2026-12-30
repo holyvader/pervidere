@@ -221,6 +221,12 @@ IDE-130 What changed lists what others brought to the target branch: a commit ma
   tags: git
 IDE-131 a menu open on screen stays open until you pick or leave it: a file that finishes loading in Code doesn't take the focus from it
   tags: menus
+IDE-132 a file's diff shows its changes wherever it is asked for, with an assistant's changes on screen too: from Changes in Code with a change in sight, from the file's row in the view it is in; a deleted file's opens in All changes
+  tags: git, editor
+IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
+  tags: editor
+IDE-134 Show diff in a file's Call tree or Render tree shows the diff in that tree: a new or changed call or element marked on its row, a gone one where it was, a changed declaration with its lines added and removed, and how many changed lines the tree has no row for, with the way to them in Code; Show file leaves the tree as it was
+  tags: git, editor
 IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
   tags: saving, plugins
 IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed

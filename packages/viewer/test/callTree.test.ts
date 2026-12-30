@@ -81,6 +81,7 @@ const text = (rows: CallRow[], depth = 0): string[] =>
     if (r.kind === "invalidates") return [`${pad}invalidates ${r.key.join("/")}`, ...text(r.kids, depth + 1)];
     if (r.kind === "lib") return [`${pad}lib ${r.name}`];
     if (r.kind === "context") return [`${pad}context ${r.name} from ${r.providers.map((x) => s.nodes[x]!.name).join(",")}`];
+    if (r.kind === "was") return [];
     return [`${pad}query ${s.nodes[r.id]!.name} read by ${r.readers.map((x) => s.nodes[x]!.name).join(",")}`];
   });
 

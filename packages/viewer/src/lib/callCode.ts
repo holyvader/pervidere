@@ -60,7 +60,7 @@ export const isClass = (n: GraphNode): boolean => n.kind === "function" && (!!n.
 export function rowLine(row: CallRow): number | undefined {
   if (row.kind === "el") return row.site?.line;
   if (row.kind === "api" || row.kind === "db") return row.call.line;
-  return row.kind === "invalidates" ? undefined : row.line;
+  return row.kind === "invalidates" || row.kind === "was" ? undefined : row.line;
 }
 
 /**

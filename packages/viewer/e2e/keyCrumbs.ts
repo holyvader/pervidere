@@ -281,7 +281,7 @@ try {
 
   // scripts still pin one line, and no keys follow their name
   await open("src/App.tsx", 2);
-  check((await page.locator("[data-key-level]").count()) === 0 && /App$/.test(await page.locator(".pv-codev__crumbs").innerText()), "a script's breadcrumb is as before");
+  check((await page.locator("[data-key-level]").count()) === 0 && /App\.tsx$/.test(await page.locator(".pv-codev__crumbs").innerText()), "IDE-133 a script's breadcrumb ends with the file");
 } catch (e) {
   fail(String(e));
   await shot("yaml-failure");

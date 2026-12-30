@@ -53,8 +53,8 @@ const [appDir] = await packager({
   asar: true,
   overwrite: true,
   prune: false,
-  // only main.cjs, menu.cjs (the menu bar), background.cjs (flows with the window closed), previewWindow.cjs (the live preview's own window), designWindow.cjs (a claude.ai design's), legacy.cjs (the old app's data), update.cjs (replacing the app) and package.json go into the app
-  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/(menu|background|previewWindow|designWindow)\.d\.cts$/, /^\/tray/, /^\/package\.ts$/, /^\/icon\.svg$/],
+  // only main.cjs, menu.cjs (the menu bar), background.cjs (flows with the window closed), previewWindow.cjs (the live preview's own window), designWindow.cjs (a claude.ai design's), titleBar.cjs (the Mac's window buttons in the app's bar), legacy.cjs (the old app's data), update.cjs (replacing the app) and package.json go into the app
+  ignore: [/^\/node_modules/, /^\/out/, /^\/binaries/, /^\/icons/, /^\/dmg/, /^\/loading/, /^\/test/, /^\/e2e/, /^\/(menu|background|previewWindow|designWindow|titleBar)\.d\.cts$/, /^\/tray/, /^\/package\.ts$/, /^\/icon\.svg$/],
   extraResource: [join(stage, "pervidere-server"), join(stage, "tsgo"), join(stage, "grammars"), join(stage, "builtin-plugins"), join(stage, "loading"), join(stage, "tray")],
 });
 const app = join(appDir!, `${name}.app`);

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.156
+- Better: On a Mac the window has no white title bar any more (#282)
+  The red, yellow and green buttons are in the app's top bar, in your theme's colours; drag the window by any empty place in that bar.
+  The Live preview's own window has a thin bar with its name, in the same colours.
+
 ## 0.8.155
 - Fixed: Your own commit is no longer announced as news from main, and menus stay open while a file loads (#281)
   After Commit and push on main, What changed could say "main brought 1 new commit" about the commit you just made. It now lists only what others brought.

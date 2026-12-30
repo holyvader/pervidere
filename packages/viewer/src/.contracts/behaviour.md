@@ -189,3 +189,5 @@ IDE-95 several rows of Files are picked with ⌘- or Ctrl-click, ⇧-click or �
   tags: menus, your project's files
 IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
   tags: your project's files, saving
+IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+  tags: git, menus

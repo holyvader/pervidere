@@ -5,7 +5,7 @@ import { ActionIconButton, ContextMenu, type MenuEntry, Spinner } from "@pervide
 import { IconAgent, IconCallHierarchy, IconClose, IconCopy, IconCut, IconFormat, IconPaste, IconPlugin, IconRelations, IconSearch, IconType } from "@pervidere/design-system/icons";
 import { historyField, selectAll } from "@codemirror/commands";
 import type { Snapshot } from "@pervidere/schema";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchSource } from "../../lib/api.ts";
 import {
@@ -44,7 +44,7 @@ import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { editorPrefs, useEditorPrefs } from "../../lib/editorPrefs.ts";
-import { codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
+import { changedLinesIn, codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLitLines, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
 import { copyText, groups } from "../menus/menuParts.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
@@ -63,6 +63,10 @@ import { lexSource } from "../../lib/syntax.ts";
 import { useExplorer } from "../../store.ts";
 import { hasKeyLevels } from "../../lib/codeFiles.ts";
 import { keyLevels, keyPathOf } from "../../lib/keyLevels.ts";
+import { ChangeStrip, keepItems, LIT_MS, useStripBox } from "./ChangeStrip.tsx";
+import { changeStepEntries } from "./changeStripMenu.tsx";
+import { type LineChange, lineLabel, type StripItem } from "../../lib/changeStrip.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { StickyScroll } from "./StickyScroll.tsx";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
 
@@ -162,6 +166,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const [quick, setQuick] = useState<{ skey: string; at: number }>();
   const [barMenu, setBarMenu] = useState<{ at: { x: number; y: number }; index: number }>();
   const barPress = useRef<(line: number, at: { x: number; y: number }, menu: boolean) => boolean>(() => false);
+  const layoutChanged = useRef<() => void>(() => undefined);
   const reveal = useCodeEditor((s) => s.reveal);
   const handled = useRef<number | undefined>(undefined);
   const peek = useCodeEditor((s) => (s.peek?.file === file ? s.peek : undefined));
@@ -179,7 +184,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   useEffect(() => {
     const view = new EditorView({ parent: host.current! });
     viewRef.current = view;
-    session.views.set(view, { side, menu: (at, pos) => setMenu({ at, pos }), changeBar: (line, at, menu) => barPress.current(line, at, menu) });
+    session.views.set(view, { side, menu: (at, pos) => setMenu({ at, pos }), changeBar: (line, at, menu) => barPress.current(line, at, menu), layout: () => layoutChanged.current() });
     return () => {
       if (session.current?.view === view) session.current = undefined;
       session.views.delete(view);
@@ -446,6 +451,69 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     },
   };
 
+  const note = !(editable && useCodeEditor.getState().dirty[file]) && !session.files.has(skey) && !session.files.has(stateKey(side === "left" ? "right" : "left", key))
+    ? !loaded
+      ? <><Spinner size="xs" /> Reading {file}…</>
+      : loaded.error
+        ? `Couldn't read ${file}: ${loaded.error}`
+        : loaded.missing
+          ? `${file} isn't there in the ${sourceOf(snapshot).label}.`
+          : loaded.binary
+            ? `${file} is a binary file (${formatBytes(loaded.size ?? 0)}): it can't be shown as text.`
+            : undefined
+    : undefined;
+  // the change marks beside the scrollbar (contract IDE-101): where each change is in the whole file
+  const [stripItems, setStripItems] = useState<(StripItem & LineChange)[]>([]);
+  const strip = useStripBox(
+    () => viewRef.current?.scrollDOM,
+    !note,
+    () => {
+      const view = viewRef.current;
+      const next = view && shown()
+        ? changedLinesIn(view.state).map((c) => {
+            const a = view.lineBlockAt(view.state.doc.line(c.from).from);
+            const b = view.lineBlockAt(view.state.doc.line(c.to).from);
+            return { ...c, key: `${c.kind}:${c.from}`, label: lineLabel(c), top: a.top + view.documentPadding.top, height: c.kind === "removed" && !diffShown ? 0 : b.bottom - a.top };
+          })
+        : [];
+      setStripItems((old) => keepItems(next)(old) as (StripItem & LineChange)[]);
+    },
+  );
+  // (once a frame, after the editor's own update: it can't be asked where its lines are during one)
+  const frame = useRef(0);
+  useLayoutEffect(() => {
+    layoutChanged.current = () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(strip.measure);
+    };
+  });
+  useEffect(() => {
+    layoutChanged.current();
+    return () => cancelAnimationFrame(frame.current);
+  }, [skey, loaded, live, marks, diffShown]);
+  const unlight = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(unlight.current), []);
+  const goToMark = (i: number) => {
+    const view = viewRef.current;
+    const c = stripItems[i];
+    if (!view || !c || !shown() || c.to > view.state.doc.lines) return;
+    const line = view.state.doc.line(c.from);
+    // a change higher than the view: from its top
+    const tall = c.height > view.scrollDOM.clientHeight * 0.8;
+    const middle = view.state.doc.line(Math.floor((c.from + c.to) / 2));
+    view.dispatch({ effects: [setLitLines.of(c), EditorView.scrollIntoView(tall ? line.from : middle.from, tall ? { y: "start", yMargin: 60 } : { y: "center" })] });
+    clearTimeout(unlight.current);
+    unlight.current = setTimeout(() => view.dom.isConnected && view.dispatch({ effects: setLitLines.of(null) }), LIT_MS);
+  };
+  const markMenu = (i: number, e: ReactMouseEvent) => {
+    const hunk = hunksNow()?.hunks[i];
+    const steps = changeStepEntries(i, stripItems.length, goToMark);
+    const c = stripItems[i];
+    // a change against HEAD has the change bar's own actions too (its steps go by the strip)
+    const own = hunk && c && !marks?.size && !diffShown ? quickDiffEntries(hunk, stripItems.length, quickActions(i, true)).filter((x) => x.type !== "item" || !["qd-prev", "qd-next", "qd-close"].includes(x.value)) : [];
+    openMenu(e, own.length ? [...steps, ...own] : steps, c?.label);
+  };
+
   /** The live changes against HEAD as the quick diff shows them, now. */
   const hunksNow = () => {
     const view = viewRef.current;
@@ -571,21 +639,11 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     );
   };
 
-  const note = !(editable && useCodeEditor.getState().dirty[file]) && !session.files.has(skey) && !session.files.has(stateKey(side === "left" ? "right" : "left", key))
-    ? !loaded
-      ? <><Spinner size="xs" /> Reading {file}…</>
-      : loaded.error
-        ? `Couldn't read ${file}: ${loaded.error}`
-        : loaded.missing
-          ? `${file} isn't there in the ${sourceOf(snapshot).label}.`
-          : loaded.binary
-            ? `${file} is a binary file (${formatBytes(loaded.size ?? 0)}): it can't be shown as text.`
-            : undefined
-    : undefined;
   return (
-    <div className="pv-codev__code" data-pv-lang={editorLanguage(file)} data-readonly={!editable || undefined} aria-label={`Code of ${file}`}>
+    <div className="pv-codev__code" data-pv-lang={editorLanguage(file)} data-readonly={!editable || undefined} data-strip-host="" aria-label={`Code of ${file}`}>
       <div ref={host} className="pv-codev__cm" hidden={!!note} />
       {!note && sticky && <StickyScroll viewRef={viewRef} snapshot={snapshot} file={file} />}
+      {!note && <ChangeStrip box={strip.box} items={stripItems} go={goToMark} menu={markMenu} />}
       {note && <div className="pv-codev__note">{note}</div>}
       {loaded?.truncated && (
         <div className="pv-codev__note">

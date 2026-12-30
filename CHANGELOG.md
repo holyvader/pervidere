@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.143
+- New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
+  Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
+  A hollow mark in a tree is a closed branch with a change inside.
+  Right-click a mark for the previous and next change, and for what you can do with this one.
+
 ## 0.8.142
 - New: JSON files show where you are in them, as YAML files do (#271)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.

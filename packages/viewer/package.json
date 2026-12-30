@@ -28,6 +28,7 @@
     "e2e:code-gutter": "bun e2e/codeGutter.ts",
     "e2e:file-selection": "bun e2e/fileSelection.ts",
     "e2e:name-groups": "bun e2e/nameGroups.ts",
+    "e2e:change-strip": "bun e2e/changeStrip.ts",
     "e2e:density": "bun e2e/density.ts",
     "e2e:call-tree": "bun e2e/callTree.ts",
     "e2e:keys": "bun e2e/keyCrumbs.ts",

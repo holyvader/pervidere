@@ -26,3 +26,7 @@ tickets: #266
 ## LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
 Bart (2026-12-30), on the design of the filter row: add colours, green and red for passed and failed
 tickets: #266
+
+## LOOK-R18 change marks have a strip of their own beside the scrollbar, in the colours of added, changed and removed; the scrollbar never covers one, and with nothing changed there is no strip
+Bart (2026-12-30) picked it over marks drawn on the scrollbar itself, which took no width but covered the scrollbar where they met. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
+tickets: #272

@@ -173,3 +173,7 @@ Bart (2026-12-30): Ctrl / Shift with a click should select several files, to mov
 
 ## IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
 Bart (2026-12-30): copy and paste should work with several files, also from one worktree into another. The clipboard kept only paths inside the project, so after a switch it looked for them in the wrong folder. It now remembers which project they are from, and the server copies between the two. Moving a file on disk would leave its unsaved text without a file, so that is refused with what to do.
+
+## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
+tickets: #272

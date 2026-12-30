@@ -20,3 +20,4 @@ LOOK-R13 every bar over a panel or an editor has the same height, the design sys
 LOOK-R14 a list's search and its filters are one row under its bar, the same in every panel: a field with one Filter button in it, which names the filter that is on or counts them
 LOOK-R15 Density in Settings, Comfortable at first or Compact, changes the height of bars, rows, fields and code lines; the text keeps its size
 LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
+LOOK-R18 change marks have a strip of their own beside the scrollbar, in the colours of added, changed and removed; the scrollbar never covers one, and with nothing changed there is no strip

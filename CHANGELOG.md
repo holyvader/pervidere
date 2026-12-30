@@ -11,11 +11,18 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.148
+## 0.8.149
 - Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
   Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
   The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
   Details start short: closed lists say in one line what is in them, and the ones you open stay open.
+
+## 0.8.148
+
+- New: each side panel has a top and a bottom place, so you can keep, say, Projects on top and your own panel under it (#269)
+  - Right-click a view's tab or icon, Move to: Left top, Left bottom, Right top, Right bottom or the bottom panel; or drag it there. With nothing in a bottom place the panel is one view at full height.
+  - A view opens where it lives, so the one you keep below stays while you switch the top. On the rails the views of the top place come first, then a line and the views of the bottom place, so an icon's position says where it opens; a half-filled hexagon marks the two on screen. The rails keep every icon when a panel is folded.
+  - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
 ## 0.8.147
 - Fixed: The Live preview moves to its own window again in the desktop app

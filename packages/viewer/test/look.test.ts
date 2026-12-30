@@ -121,7 +121,7 @@ test("LOOK-R9 the columns left of the code keep their width while a file scrolls
   expect(folds).toMatch(/"\.cm-pvFold": \{[^}]*\bwidth: "1\.4em"/);
 });
 
-test("LOOK-R10 the side panel is built like the editor: tabs, and the chats like a file's views", () => {
+test("LOOK-R10 the side panel has a title like the left one, and the chats look like a file's views", () => {
   const text = (file: string) => sources.find((s) => s.file === file)!.text;
   // the chats wear the file views' style, the design system's, and nothing of the cut tabs
   const chats = text("viewer/src/components/agent/Threads.tsx");
@@ -129,9 +129,9 @@ test("LOOK-R10 the side panel is built like the editor: tabs, and the chats like
   expect(text("design-system/src/components/Toggles.tsx")).toContain('"pv-line"');
   expect(chats).toContain('className="pv-line"');
   expect(chats).not.toContain("pv-ttab");
-  // Details and the assistant have the files' cut tab
-  expect(text("viewer/src/components/SidebarTabs.tsx")).toContain('className="pv-sidetabs__tab"');
-  expect(text("viewer/src/components/tabs.css")).toMatch(/:is\([^)]*\.pv-sidetabs__tab[^)]*\.pv-rtree__tab[^)]*\)\[aria-selected="true"\] \{[^}]*corner-shape: bevel/);
+  // a title over the view, as in the left panel: no tabs (Bart 2026-12-30)
+  expect(text("viewer/src/components/SidebarTabs.tsx")).not.toContain('role="tab"');
+  expect(text("viewer/src/components/SidebarTabs.tsx")).toContain("data-view-title");
 });
 
 test("LOOK-R11 the Call tree's switch looks like the file's views", () => {

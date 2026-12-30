@@ -124,9 +124,11 @@ try {
   await bar.getByRole("tab", { name: "Projects" }).click();
   await split.locator('[data-half="top"]').getByText("fixture-react-app").first().waitFor({ timeout: 5000 });
   check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await marks()).sort().join() === ["Projects:top", `${PANEL}:bottom`].sort().join(), `IDE-96 Projects on top, My day below (${(await marks()).join()})`);
-  const fold = await split.locator('[data-half="top"]').getByRole("button", { name: /^Hide the side panel/ }).boundingBox();
+  const foldButton = split.locator('[data-half="top"]').getByRole("button", { name: /^Hide the side panel/ });
+  await foldButton.waitFor({ timeout: 5000 }).catch(() => {});
+  const fold = await foldButton.boundingBox();
   const leftBox = await page.locator('[data-container="left"]').boundingBox();
-  check(!!fold && !!leftBox && fold.x + fold.width <= leftBox.x + leftBox.width, "IDE-63 the Projects list has the panel's collapse button, inside the panel");
+  check(!!fold && !!leftBox && fold.x + fold.width <= leftBox.x + leftBox.width, `IDE-63 the Projects list has the panel's collapse button, inside the panel`);
   await shot("places-projects");
 
   // folded: both views go, every icon stays, the marks are outlines

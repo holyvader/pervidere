@@ -181,3 +181,9 @@ tickets: #270
 ## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
 Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
 tickets: #272
+
+## IDE-110 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+Bart (2026-12-30): "keeping existing view - if main view is code it stays here. The same rule when switching from project panel". A kept project used to bring back the view, the side view and the Welcome tab it was left with, so going between worktrees of one repository kept moving you. The Diagram stays open for the same reason (it used to close for a project opened for the first time); it is still empty then (IDE-5)
+
+## IDE-111 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one
+Bart (2026-12-30) asked for the Projects panel to be reflected in the top bar's dropdown. That was a flat list of recent folders, where four checkouts of one repository had the same name and only their paths told them apart

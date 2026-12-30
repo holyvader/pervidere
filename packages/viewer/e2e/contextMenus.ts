@@ -108,7 +108,7 @@ await expectMenu("project switcher", page.locator('[aria-haspopup="dialog"][aria
 await page.keyboard.press(process.platform === "darwin" ? "Meta+o" : "Control+o");
 const switcher = page.getByRole("dialog", { name: "Switch folder" });
 await switcher.waitFor({ timeout: 5000 }).catch(() => {});
-await expectMenu("folder switcher: current project", switcher.getByText("fixture-next-app", { exact: true }), ["Refresh", "Open package.json", "Copy"], { inDialog: true });
+await expectMenu("folder switcher: current project", switcher.locator('[data-proj-item][data-state="screen"]'), ["Shown", "Read again", "Copy"], { inDialog: true });
 await switcher.getByText("Manage projects…").click().catch(() => {});
 const manage = page.getByRole("dialog", { name: "Projects" });
 await manage.waitFor({ timeout: 5000 }).catch(() => {});

@@ -58,6 +58,7 @@ import { WhatChangedDialog } from "./components/updates/WhatChangedDialog.tsx";
 import { startChangedLines } from "./lib/coverageChanged.ts";
 import { startBaseCompare, toggleBaseCompare } from "./lib/baseCompare.ts";
 import { BaseCompareHost } from "./components/compare/BaseCompare.tsx";
+import { keepView } from "./lib/keepView.ts";
 import { beforeLoad, flipWorkspace, homeSnapshot, isAway, LAST_SNAPSHOT_KEY, markHomeStale, parkedSnapshot, useWorkspace } from "./lib/workspace.ts";
 import { acceptBackground, followReturnRead, isLive, keptSnapshots, nextProject, switchTo, useOpenProjects } from "./lib/openProjects.ts";
 import { watchAway } from "./lib/awayCleanup.ts";
@@ -208,6 +209,8 @@ export function App() {
         if (isComparison(snap)) return void showComparison(snap, file);
         // a quiet read of a project kept in the background: kept in its slot, not shown (lib/openProjects.ts)
         if (quiet && acceptBackground(snap, file)) return;
+        // …and one of a project closed, or left, while it was read: a quiet read never changes the project on screen
+        if (quiet && had && useExplorer.getState().snapshot?.rootDir !== snap.rootDir) return;
         // a quiet read of the project that lands while its comparison is shown: the project is marked stale, the comparison stays (as watch.ts does)
         const cur = useExplorer.getState().snapshot;
         if (quiet && cur && isAway(cur) && !isAway(snap) && cur.rootDir === snap.rootDir) return void markHomeStale();
@@ -217,8 +220,14 @@ export function App() {
         if (!quiet && isLive(snap.rootDir) && !isAway(snap) && useExplorer.getState().snapshot?.rootDir !== snap.rootDir) return void switchTo(snap.rootDir);
         // a comparison opens in a workspace of its own (the project kept as it is); the project's
         // working tree again while comparing: back to it as it was (lib/workspace.ts)
-        if (beforeLoad(snap, file)) return;
-        setSnapshot(snap, file);
+        const show = () => {
+          if (beforeLoad(snap, file)) return false;
+          setSnapshot(snap, file);
+          return true;
+        };
+        // another project: in the view the window shows now (lib/keepView.ts)
+        const from = useExplorer.getState().snapshot?.rootDir;
+        if (!(from && from !== snap.rootDir ? keepView(snap.rootDir, show) : show())) return;
         rememberProject(labelOf(snap.rootDir));
         // what opens next time: the project, never a comparison or a branch view over it
         if (!isAway(snap)) writeSetting(LAST_SNAPSHOT_KEY, file);

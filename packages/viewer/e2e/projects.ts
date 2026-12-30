@@ -127,6 +127,70 @@ try {
   check((await page.getByRole("tablist", { name: "Open projects" }).count()) === 0, "the top bar has no project tabs");
   check((await page.getByRole("button", { name: /^Folder: / }).innerText()).includes("web-app"), "the top bar's folder button names the project");
 
+  // ── the top bar's list: the Projects panel's own rows (IDE-111), and the view kept (IDE-110) ──────
+  {
+    const sw = page.getByRole("dialog", { name: "Switch folder" });
+    const at = (dir: string) => sw.locator(`[data-proj-item][data-dir="${dir}"]`);
+    const openSwitcher = async () => {
+      await page.keyboard.press("Control+o");
+      await sw.waitFor({ timeout: 5000 });
+      await until(async () => (await at(ticket).count()) > 0, 15000);
+    };
+    const viewNow = () => store<string>("JSON.stringify([s.viewMode, s.groupViews[s.focusedSide], s.treeView, s.area, s.panels.preview])");
+    const go = async (dir: string) => {
+      await at(dir).click();
+      const there = await until(async () => (await root()) === dir, 30000);
+      await sw.waitFor({ state: "hidden", timeout: 3000 }).catch(() => fail("the list stays open after a pick"));
+      await page.waitForTimeout(400);
+      return there;
+    };
+    await openSwitcher();
+    const rows = await sw.locator("[data-proj-item][data-dir]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.dir));
+    check([web, hotfix, ticket, notes].every((d) => rows.includes(d)) && (await sw.locator(`[data-group="${web}"]`).count()) === 1, `IDE-111 the top bar's list has the repository, its worktrees and the folder without git (${rows.length} rows)`);
+    check((await at(ticket).locator(".pv-proj__badge").innerText()) === "ACME-7", "IDE-111 …with the ticket on its worktree");
+    await shot("switcher");
+    const rowMenu = await menuText(at(hotfix));
+    check(rowMenu.includes("Open") && rowMenu.includes("Copy") && rowMenu.includes("Remove worktree…"), `a row's right-click menu is the panel's (${rowMenu.slice(0, 90)})`);
+    const headMenu = await menuText(sw.locator(`[data-group="${web}"]`));
+    check(headMenu.includes("New worktree…"), `a repository's too (${headMenu.slice(0, 90)})`);
+    if (!(await sw.isVisible())) await openSwitcher();
+    await sw.locator("input").fill("hotfix");
+    check(await until(async () => (await sw.locator("[data-proj-item][data-dir]").count()) === 1 && (await at(hotfix).getAttribute("data-picked")) === "", 3000), "IDE-111 the search leaves the worktree, picked for Enter");
+    await sw.locator("input").fill("");
+    // folded: the arrows reach the header, Enter unfolds it, and the search field keeps the keys
+    await sw.locator(`[data-group="${web}"]`).click();
+    check((await at(hotfix).count()) === 0 && (await page.evaluate(() => document.activeElement?.tagName)) === "INPUT", "a click folds a repository, the keys stay in the search");
+    await sw.locator(`[data-group="${web}"]`).click();
+    // Code on screen, a file open in the project; the call tree picked in the other one
+    await page.evaluate(() => (window as any).__pv.getState().setFileView("code"));
+    const code = await viewNow();
+    check((await go(notes)) && (await viewNow()) === code, `IDE-110 Code stays when the top bar's list opens another project (${code} → ${await viewNow()})`);
+    await page.evaluate(() => (window as any).__pv.getState().setFileView("calls"));
+    const calls = await viewNow();
+    await openSwitcher();
+    check((await at(web).getAttribute("data-picked")) === "", "IDE-111 the project before this one is picked at first");
+    await page.keyboard.press("Enter");
+    await until(async () => (await root()) === web, 10000);
+    await page.waitForTimeout(400);
+    check((await root()) === web && (await viewNow()) === calls, `IDE-110 Enter goes back to it, in the call tree now (${await viewNow()})`);
+    // from the Projects panel: the same
+    await page.evaluate(() => (window as any).__pv.getState().setFileView("code"));
+    await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
+    await until(async () => (await row(notes).count()) > 0, 15000);
+    const fromPanel = await viewNow();
+    await row(notes).click();
+    await until(async () => (await root()) === notes, 10000);
+    await page.waitForTimeout(400);
+    check((await root()) === notes && (await viewNow()) === fromPanel, `IDE-110 a switch from the Projects panel keeps Code and the panel (${await viewNow()})`);
+    await row(web).click();
+    await until(async () => (await root()) === web, 10000);
+    // closed again, as what follows expects it
+    await row(notes).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Close", exact: true }).click();
+    await until(async () => (await row(notes).getAttribute("data-state")) === "closed", 5000);
+    await page.locator("[data-activity-bar]").getByRole("tab", { name: /^Explorer/ }).click();
+  }
+
   // ── the panel: groups, rows, marks ───────────────────────────────────────────────────────────
   await page.locator("[data-activity-bar]").getByRole("tab", { name: "Projects" }).click();
   await panel.waitFor({ timeout: 5000 });

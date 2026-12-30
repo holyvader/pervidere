@@ -195,3 +195,7 @@ IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every c
   tags: git, menus
 IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
   tags: assistants, designs
+IDE-110 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+  tags: projects
+IDE-111 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one
+  tags: projects

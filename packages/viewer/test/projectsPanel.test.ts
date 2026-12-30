@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { WorktreeList } from "@pervidere/schema";
-import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, remoteLabel, runningRows, tellApart } from "../src/lib/projectsPanel.ts";
-import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "../src/components/projects/projectsMenus.tsx";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart } from "../src/lib/projectsPanel.ts";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries } from "../src/components/projects/projectsMenus.tsx";
 import { groupTip, missingTip, rowTip, type Tip } from "../src/components/projects/panelRows.ts";
 import { byFolder, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
@@ -281,5 +281,28 @@ describe("what runs", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+describe("the top bar's project list", () => {
+  const m = panelModel(LIST, ctx());
+  const keys = (x = m, folded = false) => reachable(x, () => folded).map((i) => i.key);
+  test("IDE-111 it has the panel's rows: a repository's worktrees, then the folders; what can't open is passed over", () => {
+    expect(keys()).toEqual([...m.groups[0]!.rows.filter((r) => r.state !== "missing").map((r) => r.dir), "/w/notes"]);
+    expect(keys()).not.toContain("/w/web-gone");
+    expect(keys()).not.toContain("/w/lost");
+  });
+  test("IDE-111 a folded repository is reached by its header", () => {
+    expect(keys(m, true)).toEqual([m.groups[0]!.key, "/w/notes"]);
+  });
+  test("IDE-111 it starts at the project before this one, a search at the first thing found", () => {
+    expect(startOf(keys(), false, ["/w/web", "/w/web-hotfix", "/w/notes"], "/w/web")).toBe("/w/web-hotfix");
+    // that one closed or folded away: the next one it can reach; none: the first other project
+    expect(startOf(keys(), false, ["/w/web", "/w/elsewhere", "/w/notes"], "/w/web")).toBe("/w/notes");
+    expect(startOf(keys(), false, ["/w/web"], "/w/web")).toBe(keys()[1]!);
+    expect(startOf(keys(filterModel(m, "hotfix", "all")), true, ["/w/web", "/w/notes"], "/w/web")).toBe("/w/web-hotfix");
+  });
+  test("its empty part's right-click menu", () => {
+    expect(labels(switcherMenuEntries({ browse: noop, manage: noop, refresh: noop, collapseAll: noop, expandAll: noop }))).toEqual(["Browse for a folder…", "|", "Collapse all", "Expand all", "Read again", "Manage projects…"]);
   });
 });

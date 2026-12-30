@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { EditorState } from "@codemirror/state";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { watchAway } from "../src/lib/awayCleanup.ts";
 import { useCodeEditor } from "../src/lib/codeEditor.ts";
 import { session } from "../src/lib/editorSession.ts";
+import { keepView } from "../src/lib/keepView.ts";
 import { acceptBackground, enter, followReturnRead, isLive, RETURN_READ_MS, keptSnapshots, nextProject, pickEviction, slotOf, switchTo, useOpenProjects } from "../src/lib/openProjects.ts";
 import { beforeLoad, flipWorkspace, parkedSnapshot, useWorkspace } from "../src/lib/workspace.ts";
 import { useExplorer } from "../src/store.ts";
@@ -164,5 +165,52 @@ describe("F1.1.h comparisons a background slot keeps", () => {
     } finally {
       globalThis.fetch = orig;
     }
+  });
+});
+
+describe("the view stays when the project changes", () => {
+  // the stores are shared with the other test files: back to one group in Code, nothing beside it
+  afterAll(() => {
+    useCodeEditor.setState({ tabs: [], active: undefined, other: undefined, side: "left" });
+    useExplorer.getState().setFileView("code");
+    useExplorer.setState({ groupViews: { left: "code", right: "code" }, panels: { diagram: false, preview: false }, area: "editor", treeView: "project" });
+  });
+  const view = () => {
+    const { viewMode, groupViews, focusedSide, treeView, area, panels, pluginSpace } = useExplorer.getState();
+    return { viewMode, shown: groupViews[focusedSide], treeView, area, panels, pluginSpace };
+  };
+  const open = (s: Snapshot, name: string) => keepView(s.rootDir, () => load(s, name));
+
+  test("IDE-110 a kept project comes back in the view shown now, not in the one it was left in", async () => {
+    useExplorer.setState({ viewMode: "code", groupViews: { left: "code", right: "code" }, panels: { diagram: false, preview: false }, area: "editor", pluginSpace: null, treeView: "project" });
+    load(snap("/v1", ["src/A.tsx"]), "v1.json");
+    // left in the call tree, in its right group, with the search beside it
+    useCodeEditor.setState({ tabs: ["src/A.tsx"], active: "src/A.tsx", other: { tabs: ["src/A.tsx"], active: "src/A.tsx" }, side: "right" });
+    useExplorer.getState().setFileView("calls");
+    useExplorer.getState().setTreeView("search");
+    open(snap("/v2", ["src/B.tsx"]), "v2.json");
+    expect(view()).toMatchObject({ viewMode: "calls", shown: "calls", treeView: "search" });
+
+    useExplorer.getState().setFileView("code");
+    useExplorer.getState().setTreeView("project");
+    useExplorer.getState().setPanel("preview", true);
+    useExplorer.getState().setArea("editor");
+    const before = view();
+    await switchTo("/v1");
+    expect(useExplorer.getState().snapshot?.rootDir).toBe("/v1");
+    expect(useCodeEditor.getState().side).toBe("right");
+    expect(view()).toEqual(before);
+  });
+
+  test("IDE-110 a workspace over the editor (Tests, Git) and the open Diagram stay too", async () => {
+    useExplorer.getState().setPanel("diagram", true);
+    useExplorer.getState().enterPluginSpace("tests");
+    const before = view();
+    await switchTo("/v2");
+    expect(view()).toEqual(before);
+    open(snap("/v3", ["src/C.tsx"]), "v3.json");
+    expect(view()).toEqual(before);
+    expect(useExplorer.getState().visible).toEqual([]);
+    useExplorer.getState().leavePluginSpace();
   });
 });

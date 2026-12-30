@@ -308,6 +308,9 @@ const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");
 const root = await store<string>("s.snapshot.rootDir");
 if (!root.endsWith("react-app")) fail(`expected scanned react-app snapshot to be loaded, got "${root}"`);
+// the Diagram was open: the other project comes with it, empty (IDE-110, IDE-5); closed here, for the editor to have the room
+if (!(await store<boolean>("s.panels.diagram && !s.visible.length"))) fail("the Diagram should stay open and be empty for the other project");
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", false));
 // The toolbar's View menu: the call tree (kept), then the render tree, then back.
 const pickView = async (name: string) => {
   // the main view switch, or in the editor the open file's (Code · Render tree · Call tree)

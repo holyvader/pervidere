@@ -1,22 +1,25 @@
-import { Box, Button, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@pervidere/design-system";
+import { Box, chakra, Flex, Kbd, type MenuEntry, Popover, Text, textPx } from "@pervidere/design-system";
 import { menuHooks } from "../lib/menuHooks.ts";
 import { IconChevronDown, IconBranch, IconFolder, IconFolderOpen, IconRescan, IconSearch, IconSettings } from "@pervidere/design-system/icons";
 import { diffRequestOf, read } from "../lib/projects.ts";
-import { switchTo, workspaceLabels } from "../lib/openProjects.ts";
-import { frameworkName, type Framework } from "@pervidere/schema";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useOpenProjects, workspaceLabels } from "../lib/openProjects.ts";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { SnapshotList } from "../lib/api.ts";
 import { expandHome, looksLikePath, scannedFolders } from "../lib/folders.ts";
-import { projectName, shortPath } from "../lib/paths.ts";
-import { ensureProjectLabels, useLabels } from "../lib/projectLabels.ts";
+import { projectName } from "../lib/paths.ts";
+import { useLabels } from "../lib/projectLabels.ts";
+import { filterModel, knownFolders, type PanelGroup, panelModel, type PanelRow, reachable, startOf, toggleGroup, useProjectsPanel } from "../lib/projectsPanel.ts";
+import { useBranchRequestsOf } from "../lib/branchRequests.ts";
 import { useExplorer } from "../store.ts";
 import { isComparison } from "../lib/diff.ts";
 import { pathCopySubmenu, revealEntries } from "./menus/fileMenu.tsx";
 import { openMenu } from "../lib/menuHost.ts";
 import { groups as menuGroups } from "./menus/menuParts.ts";
 import { projectMenuEntries } from "./menus/projectMenu.tsx";
-
-/** "today 14:02", else "3 Nov 14:02": a snapshot's moment, short. */
+import { groupActions, rowActions, usePanelContext } from "./projects/panelRows.ts";
+import { readAgain, refreshNow } from "./projects/projectActions.ts";
+import { GroupHeader, type Picked, Row } from "./projects/ProjectsPanel.tsx";
+import { groupMenuEntries, type RowMenuActions, switcherMenuEntries } from "./projects/projectsMenus.tsx";
 
 const MOD = typeof navigator !== "undefined" && /Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
@@ -30,18 +33,14 @@ export interface FolderSwitcherProps {
   onManage: () => void;
 }
 
-type Item = { key: string; run: () => void };
-
 /**
- * The folder being explored, in the middle of the bar, like an editor's project switcher. Opens
- * (click or ⌘O) a search over the recently scanned folders: pick one to open its newest snapshot,
- * paste a path and press Enter to scan it, rescan the current one, browse, or manage projects.
+ * The project on screen, in the top bar, like an editor's project switcher. Opens (click or ⌘O) the
+ * Projects panel's list with a search over it (SwitcherList): pick a project or a worktree to switch
+ * to it, paste a path and press Enter to open it, read the current one again, browse, or manage projects.
  */
 export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderSwitcherProps) {
   const snapshot = useExplorer((s) => s.snapshot);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // ⌘O / Ctrl+O from anywhere (instead of the browser's "open file")
@@ -61,43 +60,9 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
     };
   }, []);
 
-  const setOpenAndReset = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      setQuery("");
-      setActive(0);
-    }
-  };
-  const close = () => setOpenAndReset(false);
-
-  const folders = scannedFolders(list);
+  const close = () => setOpen(false);
   const labelFor = useLabels();
   const currentDir = snapshot?.rootDir;
-  const current = currentDir ? folders.find((f) => f.dir === currentDir) : undefined;
-  const q = query.trim().toLowerCase();
-  const asPath = looksLikePath(query) ? expandHome(query, folders.map((f) => f.dir)) : undefined;
-  const recent = folders.filter((f) => f.dir !== currentDir && (!q || asPath || f.dir.toLowerCase().includes(q) || labelFor(f.dir).toLowerCase().includes(q)));
-  // the recent folders' names from their package.json, read once each the first time the list opens
-  const folderKey = folders.map((f) => f.dir).join("\n");
-  useEffect(() => {
-    if (open) ensureProjectLabels(folderKey.split("\n").filter(Boolean));
-  }, [open, folderKey]);
-
-  // everything ↑ / ↓ / Enter reach, in order
-  const items: Item[] = [
-    ...(asPath ? [{ key: "path", run: () => onScanPath(asPath) }] : []),
-    // a recent project: what was last read of it at once, refreshed behind it
-    ...recent.map((f) => ({ key: f.dir, run: () => void switchTo(f.dir) })),
-    { key: "browse", run: onBrowse },
-    { key: "manage", run: onManage },
-  ];
-  const activeKey = items[Math.min(active, items.length - 1)]?.key;
-  const run = (key: string) => {
-    const item = items.find((i) => i.key === key);
-    close();
-    item?.run();
-  };
-  const hover = (key: string) => setActive(Math.max(0, items.findIndex((i) => i.key === key)));
 
   // a thread's copy shows its project and title (the Projects panel lists every open one)
   const ws = currentDir ? workspaceLabels.of(currentDir) : undefined;
@@ -162,7 +127,74 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpenAndReset} trigger={trigger} label="Switch folder" placement="bottom-start" gutter={6} width="520px" initialFocusEl={inputRef}>
+    <Popover open={open} onOpenChange={setOpen} trigger={trigger} label="Switch folder" placement="bottom-start" gutter={6} width="520px" initialFocusEl={inputRef}>
+      <SwitcherList list={list} inputRef={inputRef} close={close} onRefresh={currentDir ? refresh : undefined} onScanPath={onScanPath} onBrowse={onBrowse} onManage={onManage} />
+    </Popover>
+  );
+}
+
+type Item = { key: string; run: () => void };
+const itemId = (key: string) => `pv-switch-${key}`;
+
+/**
+ * What the switcher shows: the Projects panel's own rows (repositories with their worktrees, folders
+ * without git), folded as they are there; a search looks into the folded ones too. ↑ ↓ and Enter
+ * work from the search field, starting at the project shown before this one.
+ */
+function SwitcherList({ list, inputRef, close, onRefresh, onScanPath, onBrowse, onManage }: FolderSwitcherProps & { inputRef: RefObject<HTMLInputElement | null>; close: () => void; onRefresh?: () => void }) {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string>();
+  const read = useProjectsPanel((s) => s.list);
+  const collapsed = useProjectsPanel((s) => s.collapsed);
+  const mru = useOpenProjects((s) => s.mru);
+  const order = useOpenProjects((s) => s.order);
+  const ctx = usePanelContext();
+  const folders = useMemo(() => scannedFolders(list), [list]);
+  // not read yet, or git can't be asked: the folders alone
+  const model = useMemo(() => panelModel(read ?? { repos: [], folders: knownFolders(list, order).map((path) => ({ path })) }, ctx), [read, list, order, ctx]);
+  useEffect(() => refreshNow(), []);
+
+  const q = query.trim();
+  const asPath = looksLikePath(query) ? expandHome(query, folders.map((f) => f.dir)) : undefined;
+  const shown = useMemo(() => filterModel(model, asPath ?? q, "all"), [model, asPath, q]);
+  const isFolded = (g: PanelGroup) => !!collapsed[g.key] && !q;
+  useBranchRequestsOf(model.groups.filter((g) => g.remoteUrl && !collapsed[g.key]).map((g) => ({ remote: g.remoteUrl!, dir: g.path })));
+
+  // what opens a place or a dialog leaves the list first
+  const actionsOf = (g: PanelGroup | undefined, r: PanelRow): RowMenuActions => {
+    const a = rowActions(g, r);
+    const leaving = <A extends unknown[]>(f: (...args: A) => void) => (...args: A) => (close(), f(...args));
+    return { ...a, open: leaving(a.open), close: leaving(a.close), ticket: leaving(a.ticket), thread: leaving(a.thread), newWorktree: leaving(a.newWorktree), remove: leaving(a.remove), attach: leaving(a.attach), output: leaving(a.output!), terminal: leaving(a.terminal!) };
+  };
+
+  // everything ↑ / ↓ / Enter reach, in order (a repository's header only while folded: Enter unfolds it)
+  const foot: Item[] = [...(onRefresh ? [{ key: "refresh", run: onRefresh }] : []), { key: "browse", run: () => (close(), onBrowse()) }, { key: "manage", run: () => (close(), onManage()) }];
+  const items: Item[] = [
+    ...(asPath ? [{ key: "path", run: () => (close(), onScanPath(asPath)) }] : []),
+    ...reachable(shown, isFolded).map(({ key, group, row }) => ({ key, run: () => (row ? actionsOf(group, row).open() : toggleGroup(key, false)) })),
+    ...foot,
+  ];
+  const has = (key: string | undefined) => !!key && items.some((i) => i.key === key);
+  const first = startOf(items.map((i) => i.key), !!q, mru, ctx.onScreen);
+  const activeKey = has(picked) ? picked! : first;
+  const run = (key: string) => items.find((i) => i.key === key)?.run();
+  const at = (key: string): Picked => ({ id: itemId(key), on: key === activeKey, onHover: () => setPicked(key) });
+  const step = (by: number) => {
+    const to = items[(items.findIndex((i) => i.key === activeKey) + by + items.length) % items.length]!.key;
+    setPicked(to);
+    document.getElementById(itemId(to))?.scrollIntoView({ block: "nearest" });
+  };
+
+  const keys = model.groups.map((g) => g.key);
+  const areaMenu = (e: React.MouseEvent) =>
+    openMenu(
+      e,
+      switcherMenuEntries({ browse: () => (close(), onBrowse()), manage: () => (close(), onManage()), refresh: readAgain, collapseAll: () => keys.forEach((k) => toggleGroup(k, true)), expandAll: () => keys.forEach((k) => toggleGroup(k, false)) }),
+      "Projects",
+    );
+  const none = !shown.groups.length && !shown.folders.length;
+  return (
+    <>
       <Flex align="center" gap="2" px="3" h="44px" flexShrink={0} borderBottomWidth="1px" borderColor="border" color="fg.subtle">
         <IconSearch size={15} />
         <chakra.input
@@ -173,185 +205,114 @@ export function FolderSwitcher({ list, onScanPath, onBrowse, onManage }: FolderS
           outline="none"
           color="fg"
           fontSize={textPx(13)}
-          placeholder={folders.length ? "Search recent folders or paste a path…" : "Paste a folder path…"}
-          aria-label="Search recent folders or paste a path"
+          placeholder={folders.length ? "Find a project, branch or ticket, or paste a path…" : "Paste a folder path…"}
+          aria-label="Find a project, or paste a path"
+          aria-activedescendant={itemId(activeKey)}
           autoComplete="off"
           spellCheck={false}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setActive(0);
+            setPicked(undefined);
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              setActive((a) => (Math.min(a, items.length - 1) + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length);
-            } else if (e.key === "Enter" && activeKey) {
+              step(e.key === "ArrowDown" ? 1 : -1);
+            } else if (e.key === "Enter") {
               e.preventDefault();
               run(activeKey);
             }
           }}
         />
       </Flex>
-      <Box overflowY="auto" maxH="min(60vh, 520px)" fontSize={textPx(12.5)}>
-        {asPath && (
-          <Section>
-            <Row k="path" active={activeKey} onRun={run} onHover={hover} icon={<IconRescan size={14} />} name={`Open ${projectName(asPath)}`} path={asPath} meta={<Kbd size="sm">Enter</Kbd>} />
-          </Section>
-        )}
-        {currentDir && !asPath && !q && (
-          <Section label="Current">
-            <Flex align="center" gap="2.5" px="2" py="1.5" rounded="l2" bg="selection.rowBg" title={currentDir} onContextMenu={(e) => openMenu(e, projectMenuEntries(currentDir, { own: [{ type: "item", value: "refresh", label: "Refresh", onSelect: refresh }] }), name)}>
-              <FolderTile current />
-              <FolderText name={labelFor(currentDir)} path={shortPath(currentDir)} framework={current?.framework ?? snapshot?.framework} />
-              <Button
-                size="xs"
-                variant="outline"
-                rounded="l2"
-                bg="bg.panel"
-                flexShrink={0}
-                onClick={refresh}
-              >
-                <IconRescan size={13} /> Refresh
-              </Button>
-            </Flex>
-          </Section>
-        )}
-        {recent.length > 0 && (
-          <Section label="Recent" count={q && !asPath ? undefined : recent.length}>
-            {recent.map((f) => (
-              <Row
-                key={f.dir}
-                k={f.dir}
-                active={activeKey}
-                onRun={run}
-                onHover={hover}
-                icon={<IconFolder size={14} />}
-                name={labelFor(f.dir)}
-                path={shortPath(f.dir)}
-                title={f.dir}
-                framework={f.framework}
-                menu={() => projectMenuEntries(f.dir, { navigate: [{ type: "item", value: "open", label: "Open", onSelect: () => run(f.dir) }] })}
-              />
-            ))}
-          </Section>
-        )}
-        {q && !asPath && recent.length === 0 && (
-          <Text px="4" py="3" color="fg.subtle">
-            No recent folder matches “{query.trim()}”. Paste a full path to open another.
-          </Text>
-        )}
+      {asPath && (
         <Section>
-          <Row k="browse" active={activeKey} onRun={run} onHover={hover} icon={<IconFolderOpen size={14} />} name="Browse for a folder…" />
-          <Row k="manage" active={activeKey} onRun={run} onHover={hover} icon={<IconSettings size={14} />} name="Manage projects…" hint="remove the ones you no longer need" />
+          <ActionRow at={at("path")} run={() => run("path")} icon={<IconRescan size={14} />} name={`Open ${projectName(asPath)}`} path={asPath} meta={<Kbd size="sm">Enter</Kbd>} />
         </Section>
+      )}
+      <Box overflowY="auto" maxH="min(56vh, 480px)" py="1" fontSize={textPx(12.5)} role="tree" aria-label="Projects and worktrees" data-switcher-list="" onContextMenu={areaMenu} /* the search field keeps the keys */ onMouseDown={(e) => e.preventDefault()} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
+        {shown.groups.map((g) => (
+          <div key={g.key} role="group" aria-label={g.title}>
+            <GroupHeader g={g} collapsed={isFolded(g)} picked={isFolded(g) ? at(g.key) : { ...at(g.key), on: false, onHover: () => {} }} onMenu={(e) => openMenu(e, () => switcherGroupMenu(g, isFolded(g), close), g.title)} />
+            {!isFolded(g) && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={actionsOf(g, r)} project={g.title} remote={g.remoteUrl} picked={at(r.dir)} />)}
+            {!isFolded(g) && g.more ? <div className="pv-proj__note">{g.more} more worktrees aren't listed</div> : null}
+          </div>
+        ))}
+        {shown.folders.length > 0 && (
+          <div role="group" aria-label={read ? "Folders without git" : "Folders"}>
+            {read && <div className="pv-proj__section">Folders without git</div>}
+            {shown.folders.map((r) => (
+              <Row key={r.dir} row={r} actions={actionsOf(undefined, r)} picked={at(r.dir)} />
+            ))}
+          </div>
+        )}
+        {none && !asPath && <div className="pv-proj__note">{q ? `Nothing matches “${q}”. Paste a full path to open another folder.` : "No projects yet."}</div>}
       </Box>
-    </Popover>
+      <Section>
+        {onRefresh && ctx.onScreen && <ActionRow at={at("refresh")} run={() => run("refresh")} icon={<IconRescan size={14} />} name="Refresh" hint="read the project on screen again" />}
+        <ActionRow at={at("browse")} run={() => run("browse")} icon={<IconFolderOpen size={14} />} name="Browse for a folder…" />
+        <ActionRow at={at("manage")} run={() => run("manage")} icon={<IconSettings size={14} />} name="Manage projects…" hint="remove the ones you no longer need" />
+      </Section>
+    </>
   );
 }
 
-function Section({ label, count, children }: { label?: string; count?: number; children: ReactNode }) {
+/** A repository header's menu here: what opens a place or a dialog leaves the list first. */
+function switcherGroupMenu(g: PanelGroup, folded: boolean, close: () => void): MenuEntry[] {
+  const a = groupActions(g);
+  return groupMenuEntries(g, folded, { ...a, open: () => (close(), a.open()), newWorktree: () => (close(), a.newWorktree()) });
+}
+
+function Section({ children }: { children: ReactNode }) {
   return (
-    <Box p="1.5" _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
-      {label && (
-        <Flex justify="space-between" px="2" pt="1.5" pb="1">
-          <Text textStyle="panelLabel" color="fg.subtle">
-            {label}
-          </Text>
-          {count !== undefined && (
-            <Text fontSize={textPx(11)} color="fg.subtle">
-              {count}
-            </Text>
-          )}
-        </Flex>
-      )}
+    <Box p="1.5" flexShrink={0} fontSize={textPx(12.5)} _notFirst={{ borderTopWidth: "1px", borderColor: "border" }}>
       {children}
     </Box>
   );
 }
 
-function FolderTile({ current, children }: { current?: boolean; children?: ReactNode }) {
-  return (
-    <Flex
-      align="center"
-      justify="center"
-      w="28px"
-      h="28px"
-      flexShrink={0}
-      rounded="l2"
-      borderWidth={current ? 0 : "1px"}
-      borderColor="border"
-      bg={current ? "selection.solid" : "bg.subtle"}
-      color={current ? "accent.contrast" : "fg.subtle"}
-    >
-      {children ?? <IconFolderOpen size={15} />}
-    </Flex>
-  );
-}
-
-function FolderText({ name, path, framework, hint }: { name: string; path?: string; framework?: Framework; hint?: string }) {
-  return (
-    <Box flex="1" minW="0" textAlign="start">
-      <Flex align="center" gap="1.5" fontWeight="semibold" whiteSpace="nowrap">
-        <Text as="span" truncate>
-          {name}
-        </Text>
-        {framework && (
-          <Text as="span" fontSize={textPx(10.5)} fontWeight="medium" color="fg.muted" px="1" rounded="sm" borderWidth="1px" borderColor="border.emphasized" flexShrink={0}>
-            {frameworkName(framework)}
-          </Text>
-        )}
-        {hint && (
-          <Text as="span" fontWeight="normal" color="fg.subtle" truncate>
-            {hint}
-          </Text>
-        )}
-      </Flex>
-      {path && (
-        <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" truncate title={path}>
-          {path}
-        </Text>
-      )}
-    </Box>
-  );
-}
-
-function Row(props: { k: string; active?: string; onRun: (k: string) => void; onHover: (k: string) => void; icon: ReactNode; name: string; path?: string; title?: string; framework?: Framework; hint?: string; meta?: ReactNode; menu?: () => MenuEntry[] }) {
-  const { k, active, onRun, onHover, icon, meta } = props;
+/** A row that isn't a project: open the pasted path, refresh, browse, manage. */
+function ActionRow({ at, run, icon, name, path, hint, meta }: { at: Picked; run: () => void; icon: ReactNode; name: string; path?: string; hint?: string; meta?: ReactNode }) {
   return (
     <Flex
       as="button"
+      id={at.id}
       w="full"
       align="center"
       gap="2.5"
       px="2"
-      py="1.5"
+      py="1"
       rounded="l2"
       cursor="pointer"
-      bg={k === active ? "bg.muted" : undefined}
+      bg={at.on ? "bg.muted" : undefined}
       tabIndex={-1}
-      onMouseMove={() => k !== active && onHover(k)}
-      onClick={() => onRun(k)}
-      title={props.title}
-      onContextMenu={(e: React.MouseEvent) =>
-        openMenu(
-          e,
-          props.menu?.() ??
-          menuGroups(
-            [{ type: "item", value: "open", label: props.path ? "Open" : props.name, onSelect: () => onRun(k) }],
-            props.path ? [pathCopySubmenu(props.path, { root: props.path }), ...revealEntries(props.path, props.path)] : [],
-          ),
-          props.path ? props.name : undefined,
-        )
-      }
+      onMouseMove={() => !at.on && at.onHover()}
+      onClick={run}
+      title={path}
+      onContextMenu={(e: React.MouseEvent) => openMenu(e, menuGroups([{ type: "item", value: "open", label: name, onSelect: run }], path ? [pathCopySubmenu(path, { root: path }), ...revealEntries(path, path)] : []), path ? name : undefined)}
     >
-      <FolderTile>{icon}</FolderTile>
-      <FolderText name={props.name} path={props.path} framework={props.framework} hint={props.hint} />
-      {meta && (
-        <Text as="span" fontSize={textPx(11.5)} color="fg.subtle" textAlign="end" whiteSpace="nowrap" flexShrink={0} css={{ fontVariantNumeric: "tabular-nums" }}>
-          {meta}
-        </Text>
-      )}
+      <Box as="span" display="inline-flex" color="fg.subtle" flexShrink={0}>
+        {icon}
+      </Box>
+      <Box flex="1" minW="0" textAlign="start">
+        <Flex gap="1.5" whiteSpace="nowrap">
+          <Text as="span" truncate>
+            {name}
+          </Text>
+          {hint && (
+            <Text as="span" color="fg.subtle" truncate>
+              {hint}
+            </Text>
+          )}
+        </Flex>
+        {path && (
+          <Text fontFamily="mono" fontSize={textPx(11)} color="fg.subtle" truncate>
+            {path}
+          </Text>
+        )}
+      </Box>
+      {meta}
     </Flex>
   );
 }

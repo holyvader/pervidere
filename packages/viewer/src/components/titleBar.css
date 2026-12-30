@@ -1,0 +1,22 @@
+/*
+ * The Mac app's windows have no title bar of the system's: the red, yellow and green buttons stand in the
+ * app's own bar, which moves the window (packages/desktop/titleBar.cjs marks <body> while they are there:
+ * not in full screen, never in a browser). The heights are that file's BAR.
+ */
+body[data-window-buttons] { --pv-window-buttons: 84px; }
+/* the first thing in the page, so whatever says no-drag after it wins; there on any screen, an error's too */
+body[data-window-buttons]::before { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 38px; pointer-events: none; -webkit-app-region: drag; }
+[data-topbar] { padding-left: 12px; }
+body[data-window-buttons] [data-topbar] { padding-left: var(--pv-window-buttons); }
+/* what is used in the bar, or opens over it */
+body[data-window-buttons] :is([data-topbar] :is(button, a, input, [role="button"], [tabindex]), [role="dialog"], [role="alertdialog"], [role="menu"], .pv-error[data-kind="app"] button) { -webkit-app-region: no-drag; }
+
+/* the live preview's own window: its tools fill its bar, so a strip with its name over them */
+.pv-window-title { display: none; }
+body[data-window-buttons="preview"]::before { height: 32px; }
+body[data-window-buttons] .pv-preview-window { top: 32px; }
+body[data-window-buttons] .pv-window-title {
+  position: fixed; top: 0; left: 0; right: 0; height: 32px; box-sizing: border-box; padding: 0 var(--pv-window-buttons);
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; user-select: none;
+  font-size: calc(12.5px * var(--pv-text-scale, 1)); font-weight: 600; line-height: 32px; color: var(--chakra-colors-fg-muted); background: var(--chakra-colors-panel-bg);
+}

@@ -9,6 +9,7 @@ import { MOD } from "../lib/views.tsx";
 import type { SnapshotList } from "../lib/api.ts";
 import { useExplorer } from "../store.ts";
 import "./toolbar.css";
+import "./titleBar.css";
 
 export interface ToolbarProps {
   list?: SnapshotList;
@@ -28,7 +29,7 @@ export function Toolbar({ list, onScan, onScanPath, onManageSnapshots }: Toolbar
   const hasProject = useExplorer((s) => !!s.snapshot);
 
   return (
-    <Flex align="center" gap="2" pl="3" pr="2" h="38px" flexShrink={0} minW="0" bg="panel.bg" borderBottomWidth="1px" borderColor="border">
+    <Flex align="center" gap="2" pr="2" h="38px" data-topbar="" flexShrink={0} minW="0" bg="panel.bg" borderBottomWidth="1px" borderColor="border">
       {/* the project (switch, refresh, open another), then git (branch, compare); a comparison's controls are on the Git bar under this one */}
       {/* the open projects are in the Projects panel (activity bar), not tabs here; the flow's
           words give way first */}

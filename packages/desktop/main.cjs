@@ -12,6 +12,10 @@ const update = require("./update.cjs");
 const background = require("./background.cjs");
 const preview = require("./previewWindow.cjs");
 const design = require("./designWindow.cjs");
+const titleBar = require("./titleBar.cjs");
+
+// (from source only, tests: the Mac's bar on another system)
+const barPlatform = (!app.isPackaged && process.env.PERVIDERE_TITLE_BAR) || process.platform;
 
 const URL_PREFIX = "PERVIDERE_SERVER_URL=";
 // packaged: the sidecar and tsgo are resources; from source: what `bun run sidecar` built into binaries/
@@ -279,11 +283,13 @@ function createWindow() {
     height: 1000,
     minWidth: 1000,
     minHeight: 640, title: "Pervidere",
+    ...titleBar.titleBarOptions("app", barPlatform),
     backgroundColor: "#111214",
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
   mainWindow = win;
+  titleBar.followTitleBar(win, "app", barPlatform, isOwnPage);
   // the live preview's window is a part of this one: it never stays alone
   win.on("closed", () => {
     mainWindow = null;
@@ -353,6 +359,7 @@ function previewWindowOptions(win) {
     minWidth: preview.MIN.width,
     minHeight: preview.MIN.height,
     title: "Live preview",
+    ...titleBar.titleBarOptions("preview", barPlatform),
     backgroundColor: "#111214",
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged },
@@ -361,6 +368,7 @@ function previewWindowOptions(win) {
 
 function watchPreviewWindow(win, child) {
   previewWin = child;
+  titleBar.followTitleBar(child, "preview", barPlatform, isOwnPage);
   debugPreviewIn(child);
   const wc = child.webContents;
   wc.on("context-menu", (_e, params) => nativeContextMenu(child, params));

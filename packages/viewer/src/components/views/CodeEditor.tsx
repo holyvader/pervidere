@@ -44,7 +44,7 @@ import { editorLanguage } from "../../lib/editorThemes.ts";
 import { useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { pluginMenuEntries } from "../../lib/plugins.ts";
 import { editorPrefs, useEditorPrefs } from "../../lib/editorPrefs.ts";
-import { changedLinesIn, codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLitLines, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
+import { changedLinesIn, changeFrom, changeInSight, codeExtensions, type DiffMark, diffAgainst, emptyPage, indentConf, indentExtensions, liveChanges, liveOriginal, mergeConf, offsetOf, setDiffMarks, setLitLines, setLiveOriginal, setPeek, withTabSize } from "../../lib/codeMirror.ts";
 import { hunkAtLine, quickHunks, revertChange, stepHunk } from "../../lib/quickDiff.ts";
 import { copyText, groups } from "../menus/menuParts.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
@@ -159,6 +159,8 @@ const TOO_LONG: ReadOnlyWhy = {
 export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snapshot; file: string; rev: string | undefined; side: GroupSide; focused: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(undefined);
+  /** Where the file on screen was scrolled to last. */
+  const scrolled = useRef<ReturnType<EditorView["scrollSnapshot"]>>(undefined);
   const loaded = useSource(snapshot, file, rev);
   const sha = sourceOf(snapshot).sha;
   const key = keyOf(snapshot.rootDir, sha, file);
@@ -172,7 +174,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
   const handled = useRef<number | undefined>(undefined);
   const peek = useCodeEditor((s) => (s.peek?.file === file ? s.peek : undefined));
   const diffOn = useCodeEditor((s) => !!s.diff[file]) && !isComparison(snapshot);
-  const original = useOriginal(snapshot, file, loaded?.text);
+  const original = useOriginal(snapshot, file, loaded?.text, diffOn);
   const marks = useDiffMarks(snapshot, file, loaded?.text);
   const sticky = useEditorPrefs((p) => p.stickyScroll);
   const followScroll = useCodeFollow((s) => s.scrollTo === file);
@@ -186,7 +188,10 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const view = new EditorView({ parent: host.current! });
     viewRef.current = view;
     session.views.set(view, { side, menu: (at, pos) => setMenu({ at, pos }), changeBar: (line, at, menu) => barPress.current(line, at, menu), layout: () => layoutChanged.current() });
+    const onScroll = () => void (view.scrollDOM.clientHeight && (scrolled.current = view.scrollSnapshot()));
+    view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      view.scrollDOM.removeEventListener("scroll", onScroll);
       if (session.current?.view === view) session.current = undefined;
       session.views.delete(view);
       view.destroy();
@@ -201,7 +206,9 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     const entry = session.views.get(view)!;
     if (entry.skey && entry.skey !== skey) {
       const previous = session.files.get(entry.skey);
-      if (previous && previous.state === view.state) previous.scroll = view.scrollSnapshot();
+      // (while the next file is read the editor is hidden and says 0: where it was last seen, then)
+      if (previous && previous.state === view.state) previous.scroll = view.scrollDOM.clientHeight ? view.scrollSnapshot() : (scrolled.current ?? previous.scroll);
+      scrolled.current = undefined;
     }
     let f = session.files.get(skey);
     const text = loaded?.text;
@@ -342,6 +349,19 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a jump, the tab shown or its text arriving
   }, [reveal, loaded, skey, file]);
+
+  // a diff just asked for: its change on screen (one near the end of a long file looked like no diff at all).
+  // After the jump above, which goes to the line asked for
+  const diffGo = useCodeEditor((s) => (s.diffGo?.file === file ? s.diffGo : undefined));
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !focused || !shown() || !diffGo || !diffShown) return;
+    useCodeEditor.setState({ diffGo: undefined });
+    if (diffGo.inSight && changeInSight(view)) return;
+    const pos = changeFrom(view.state, diffGo.line);
+    if (pos !== undefined) view.dispatch({ selection: EditorSelection.cursor(pos), effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads the session
+  }, [diffGo, diffShown, original, loaded, skey, focused]);
 
   // peek declaration: a block under the line, filled by React (in the focused group)
   const peekHere = focused ? peek : undefined;
@@ -690,16 +710,19 @@ const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(
 /** Which original each file's editor state is diffed against (undefined: not a diff). */
 const merged = new WeakMap<object, string | undefined>();
 const focusedView = () => session.current?.view;
+/** The originals read lately (useOriginal's key → text): a tab picked again has its diff at once, at the place it was left. */
+const originals = new Map<string, { key: string; text?: string; missing?: boolean }>();
 
 /**
  * The text a project file is compared with outside a comparison: at HEAD, or at the merge-base with
  * the base branch (the Changes view's choice). Asked of git only for a file it lists as changed;
  * any other file is as committed. `missing`: a file new since then (all of it added).
  */
-function useOriginal(snapshot: Snapshot, file: string, text: string | undefined): { key: string; text?: string; missing?: boolean } | undefined {
+function useOriginal(snapshot: Snapshot, file: string, text: string | undefined, diffOn: boolean): { key: string; text?: string; missing?: boolean } | undefined {
   const comparing = isComparison(snapshot);
-  // Claude's changes on screen: the bars are against "before Claude" (useDiffMarks), not HEAD
-  const session = !!snapshot.diff?.session;
+  // Claude's changes on screen: the bars are against "before Claude" (useDiffMarks), not HEAD;
+  // a diff asked for is against HEAD all the same (contract IDE-132)
+  const session = !!snapshot.diff?.session && !diffOn;
   const sha = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.sha : undefined));
   const listed = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files.find((f) => f.path === file) : undefined));
   const ask = !comparing && !session && !!sha && !!listed;
@@ -707,21 +730,30 @@ function useOriginal(snapshot: Snapshot, file: string, text: string | undefined)
   const key = `${snapshot.rootDir}|${sha}|${file}|${listed ? `${listed.status}${listed.additions}/${listed.deletions}` : ""}`;
   const [base, setBase] = useState<{ key: string; text?: string; missing?: boolean }>();
   useEffect(() => {
-    if (!ask || !sha) return;
+    if (!ask || !sha || originals.has(key)) return;
     let live = true;
     fetchSource(snapshot.rootDir, sha, listed?.from ?? file)
-      .then((r) => live && setBase({ key, text: r.missing ? "" : r.text, missing: r.missing }))
-      .catch(() => live && setBase({ key, text: "", missing: true }));
+      .then((r) => {
+        const read = { key, text: r.missing ? "" : r.text, missing: r.missing };
+        if ((read.text?.length ?? 0) <= READ_CACHE_FILE_MAX) originals.set(key, read);
+        if (originals.size > READ_CACHE_MAX) originals.delete(originals.keys().next().value!);
+        if (live) setBase(read);
+      })
+      .catch((e: Error) => {
+        if (!live) return;
+        setBase({ key });
+        if (diffOn) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`);
+      });
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything asked
-  }, [ask, key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything asked (a diff turned on again asks again: a read that failed)
+  }, [ask, key, diffOn]);
   // a file git doesn't list is as committed (or ignored): its text on disk is the original, so the
   // bars show what you type before it's saved
   if (comparing || session || !sha) return undefined;
   if (!listed) return text === undefined ? undefined : { key, text };
-  return base?.key === key ? base : undefined;
+  return originals.get(key) ?? (base?.key === key ? base : undefined);
 }
 
 /**

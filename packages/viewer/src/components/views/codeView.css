@@ -180,7 +180,10 @@
 .pv-codev__sticky-text { overflow: hidden; text-overflow: ellipsis; }
 
 /* a changed file's diff against HEAD (the Changes view): the toggle, the change count, the tab's mark */
-.pv-codev__diff { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.pv-codev__diff { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; margin-left: auto; }
+.pv-codev__diff ~ .pv-fileview-switch { margin-left: 0; }
+/* a narrow group: the tab says what the diff is against, the path needs the room */
+@container (max-width: 900px) { .pv-codev__diff-count[data-ref] { display: none; } }
 .pv-codev__diff-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: calc(11.5px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); padding: 0 6px; border-radius: 8px; }
 .pv-codev__diff-toggle:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
 .pv-codev__diff-toggle[data-on] { color: var(--chakra-colors-diff-added-fg); }

@@ -215,3 +215,7 @@ IDE-130 What changed lists what others brought to the target branch: a commit ma
   tags: git
 IDE-131 a menu open on screen stays open until you pick or leave it: a file that finishes loading in Code doesn't take the focus from it
   tags: menus
+IDE-132 a file's diff shows its changes wherever it is asked for, in Changes, on the file's row or from a tree, with an assistant's changes on screen too: in Code, with a change in sight; a deleted file's opens in All changes
+  tags: git, editor
+IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
+  tags: editor

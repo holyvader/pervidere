@@ -66,7 +66,7 @@ describe("menus", () => {
     const file = labels(rowMenu("git.changes", rows.file[0]!));
     expect(file.slice(0, 3)).toEqual(["Show changes", "Open file", "|"]);
     expect(file.at(-1)).toBe("Ask Claude about this file");
-    expect(labels(rowMenu("git.changes", rows.file[1]!))).toEqual(["Copy"]);
+    expect(labels(rowMenu("git.changes", rows.file[1]!))).toEqual(["Show changes", "|", "Copy"]);
     expect(labels(rowMenu("tests.results", rows.test[0]!))).toEqual(["Open the test", "Show in Tests", "|", "Copy", "|", "Ask Claude about this file"]);
     expect(labels(rowMenu("scripts", rows.script[0]!))).toEqual(["Show its output", "|", "Copy"]);
     expect(inner(rowMenu("scripts", rows.script[0]!), "copy")).toEqual(["Script", "Command", "State"]);

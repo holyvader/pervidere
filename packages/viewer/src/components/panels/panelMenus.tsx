@@ -4,6 +4,7 @@ import type { HostRequestRow } from "@pervidere/schema";
 import { panelSource } from "@pervidere/schema/panels";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
+import { openChangesOf } from "../../lib/compareDialog.ts";
 import { openGitLog, showRefHistory, useGitLog } from "../../lib/gitLog.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
 import { showPanel } from "../../lib/panel.ts";
@@ -50,7 +51,7 @@ export async function openRequest(r: HostRequestRow) {
 export function openRow(r: LiveRow) {
   if (r.request) return void openRequest(r.request);
   if (r.branch) return showRefHistory(r.branch.ref, root());
-  if (r.file) return r.file.status === "deleted" ? undefined : openDiff(r.file.path);
+  if (r.file) return r.file.status === "deleted" ? openChangesOf(r.file.path) : openDiff(r.file.path);
   if (r.test) return openCode({ file: r.test.file, line: r.test.line ?? 1 });
   if (r.script) {
     useScripts.getState().show(r.script.name);
@@ -77,7 +78,7 @@ export function rowMenu(source: string, r: LiveRow): MenuEntry[] {
   if (r.file) {
     const gone = r.file.status === "deleted";
     return groups(
-      gone ? [] : [item("diff", "Show changes", open, { icon: <IconDiff size={I} /> }), item("code", "Open file", later(() => openCode({ file: r.file!.path, line: 1 })), { icon: <IconCode size={I} /> })],
+      [item("diff", "Show changes", gone ? later(open) : open, { icon: <IconDiff size={I} /> }), ...(gone ? [] : [item("code", "Open file", later(() => openCode({ file: r.file!.path, line: 1 })), { icon: <IconCode size={I} /> })])],
       [pathCopySubmenu(r.file.path), ...(gone ? [] : revealEntries(r.file.path))],
       gone ? [] : [askClaudePath({ path: r.file.path, folder: false })],
     );

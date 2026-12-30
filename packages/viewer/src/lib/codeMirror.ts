@@ -447,6 +447,26 @@ export function changeCount(state: EditorState): { count: number; at: number } |
   return { count: chunks.length, at };
 }
 
+/** Where the first change at or after `line` starts in a diffed editor (the last one when none is); undefined without one. */
+export function changeFrom(state: EditorState, line: number): number | undefined {
+  const chunks = getChunks(state)?.chunks;
+  if (!chunks?.length) return undefined;
+  const from = state.doc.line(Math.max(1, Math.min(line, state.doc.lines))).from;
+  // (`toB` is past the change's last line break, so a change that ends right before the line isn't it)
+  const at = chunks.find((c) => c.fromB >= from || c.toB > from) ?? chunks[chunks.length - 1]!;
+  return Math.min(Math.max(at.fromB, at.toB > from ? Math.min(from, state.doc.length) : 0), state.doc.length);
+}
+
+/** Whether a change of a diffed editor is on screen. */
+export function changeInSight(view: EditorView): boolean {
+  const box = view.scrollDOM.getBoundingClientRect();
+  return (getChunks(view.state)?.chunks ?? []).some((c) => {
+    const top = view.coordsAtPos(Math.min(c.fromB, view.state.doc.length));
+    const end = view.coordsAtPos(Math.min(Math.max(c.fromB, c.toB - 1), view.state.doc.length));
+    return !!(top && top.top >= box.top && top.bottom <= box.bottom) || !!(end && end.top >= box.top && end.bottom <= box.bottom) || !!(top && end && top.top < box.top && end.bottom > box.bottom);
+  });
+}
+
 export { goToNextChunk, goToPreviousChunk };
 
 /* ——— the ⌘ / Ctrl link: the name under the mouse underlined while the key is held ——— */

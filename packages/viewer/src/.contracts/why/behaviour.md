@@ -214,3 +214,11 @@ tickets: #277
 ## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
 Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
 tickets: #278
+
+## IDE-132 a file's diff shows its changes wherever it is asked for, in Changes, on the file's row or from a tree, with an assistant's changes on screen too: in Code, with a change in sight; a deleted file's opens in All changes
+Bart (2026-12-30): "show diff doesn't work or work for some files only even if I select them from the Changes panel". Three things left the row saying "Diff vs master" with no diff: an assistant's changes on screen (its marks are against "before Claude", and the diff was switched off with them), a group showing the Call tree or Render tree, and a change further down than the first screen of the file. A deleted file's row did nothing.
+tickets: #284
+
+## IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
+Bart (2026-12-30): "do not show in breadcrumb what is selected in the file, not needed and moves the button". The file's own segment still lists its declarations. The keys of a YAML or JSON file stay (IDE-55, which he asked for), so the button stands at the row's right end, where they don't move it.
+tickets: #284

@@ -27,7 +27,6 @@ import {
   closeTab,
   closeTabsToTheRight,
   closeSavedTabs,
-  elementAtLine,
   togglePinTab,
   type CodeResults,
   codeBack,
@@ -42,6 +41,7 @@ import {
   reopenClosedTab,
   runSearch,
   setTabDiff,
+  showDiffHere,
   showTab,
   keepTab,
   splitEditor,
@@ -382,8 +382,8 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
             {!exact && <ReadOnlyBadge why={readOnlyWhy(snapshot, source.label)} />}
             <ProblemsCount file={active} />
             {exact && <FileContracts key={`contracts:${active}`} file={active} />}
-            {!picture && <DiffTools snapshot={snapshot} file={active} />}
             {dirty[active] && <span className="pv-codev__unsaved">unsaved · {MOD}S</span>}
+            {!picture && <DiffTools snapshot={snapshot} file={active} side={side} inCode={view === "code"} />}
             {mdMode ? <DocViewSwitch side={side} file={active} mode={mdMode} /> : <FileViewSwitch side={side} file={active} />}
           </div>
           {fallback && (
@@ -619,11 +619,13 @@ function ProblemsCount({ file }: { file: string }) {
 /**
  * A changed file's diff against HEAD (or the base branch: the Changes view's choice): the toggle,
  * and while it's on, which change the caret is in with the previous / next arrows (F7 / ⇧F7).
+ * It stands at the row's right end, the toggle last, so nothing on the row moves it (contract IDE-133).
+ * The diff is in the code (`inCode`): from a tree the toggle opens it there.
  */
-function DiffTools({ snapshot, file }: { snapshot: Snapshot; file: string }) {
+function DiffTools({ snapshot, file, side, inCode }: { snapshot: Snapshot; file: string; side: GroupSide; inCode: boolean }) {
   const listed = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files.some((f) => f.path === file) : false));
   const ref = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.ref : undefined));
-  const on = useCodeEditor((s) => !!s.diff[file]);
+  const on = useCodeEditor((s) => !!s.diff[file]) && inCode;
   const changes = useDiffChanges((s) => (s.file === file ? s : undefined));
   if (isComparison(snapshot) || (!listed && !on)) return null;
   const step = (next: boolean) => {
@@ -634,11 +636,6 @@ function DiffTools({ snapshot, file }: { snapshot: Snapshot; file: string }) {
   };
   return (
     <span className="pv-codev__diff">
-      {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
-      {on && <span className="pv-codev__diff-count">Diff vs {ref ?? "HEAD"}</span>}
-      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => setTabDiff(file, !on)}>
-        <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
-      </button>
       {on && changes && (
         <>
           <span className="pv-codev__diff-count">{changes.count ? `${changes.at ? `change ${changes.at} of ` : ""}${changes.count}${changes.at ? "" : changes.count === 1 ? " change" : " changes"}` : "no changes"}</span>
@@ -646,6 +643,11 @@ function DiffTools({ snapshot, file }: { snapshot: Snapshot; file: string }) {
           <ActionIconButton label="Next change (F7)" icon={<IconChevronDown />} size="2xs" disabled={!changes.count} onClick={() => step(true)} />
         </>
       )}
+      {on && <span className="pv-codev__diff-count" data-ref="">Diff vs {ref ?? "HEAD"}</span>}
+      {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
+      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? "Leave the diff: the file's current code (Esc)" : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => (on ? setTabDiff(file, false) : showDiffHere(file, side))}>
+        <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
+      </button>
     </span>
   );
 }
@@ -898,13 +900,7 @@ export function ResultsPanel({ results, tools, narrow }: { results: CodeResults;
  * caret, in YAML and JSON the keys and list items around it.
  */
 function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
-  const line = useCodeEditor((s) => s.caret[file]?.line);
   const parts = file.split("/");
-  const id = line ? elementAtLine(snapshot, file, line) : undefined;
-  const found = id ? snapshot.nodes[id] : undefined;
-  // The file itself (a module at line 1) is already the last folder segment.
-  const el = found && found.kind !== "module" ? found : undefined;
-  const Icon = el ? KIND_META[el.kind].icon : undefined;
   // a segment's picker (VS Code's breadcrumbs): its siblings, a folder's contents one level down
   const [pick, setPick] = useState<{ at: { x: number; y: number }; entries: MenuEntry[]; title: string }>();
   const languages = useLanguagesVersion();
@@ -934,7 +930,7 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
           <button
             type="button"
             className="pv-crumbs__seg"
-            data-last={(i === parts.length - 1 && !el && !inKeys) || undefined}
+            data-last={(i === parts.length - 1 && !inKeys) || undefined}
             title={i === parts.length - 1 ? `Its ${keyed ? "keys" : "declarations"}, and the files beside it` : "The folders and files beside it"}
             onClick={(e) => openAt(e, [...(i === parts.length - 1 ? [...decls(), ...(decls().length ? [{ type: "separator" } as MenuEntry] : [])] : []), ...folderEntries(files, parts.slice(0, i).join("/"), 1)], parts.slice(0, i).join("/") || "Project")}
           >
@@ -942,15 +938,6 @@ function PathCrumbs({ snapshot, file }: { snapshot: Snapshot; file: string }) {
           </button>
         </Fragment>
       ))}
-      {el && el.loc && Icon && (
-        <>
-          <span className="pv-crumbs__sep">›</span>
-          <button type="button" className="pv-crumbs__seg" data-last="" title="Its file's declarations" onClick={(e) => openAt(e, decls(), file.split("/").pop()!)}>
-            <Icon size={12} aria-hidden />
-            {el.name}
-          </button>
-        </>
-      )}
       {keyed && <KeyCrumbs file={file} />}
       <ContextMenu at={pick?.at ?? null} onClose={() => setPick(undefined)} title={pick?.title} entries={pick?.entries ?? []} />
     </>

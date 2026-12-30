@@ -113,9 +113,10 @@ export function comparedSha(dir: string): string | undefined {
   return s.dir === dir ? s.status?.compared?.sha : undefined;
 }
 
-/** Opens a project file in the Code view as a diff against what the Changes view compares with. */
+/** Opens a project file in the Code view as a diff against what the Changes view compares with, at its first change from `line` on. */
 export function openDiff(file: string, line = 1) {
   showCode();
   setTabDiff(file, true);
   openCode({ file, line });
+  useCodeEditor.setState({ diffGo: { file, line } });
 }

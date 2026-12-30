@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.158
+- Fixed: Show diff shows the changes of every file (#284)
+  The diff stayed empty while an assistant's changes were on screen, and in the Call tree and Render tree. It now opens in Code, at a change, also one far down a long file.
+  A click on a deleted file in Changes shows what was in it.
+  The row over a file names only its path, and Show diff keeps its place at the right.
+
 ## 0.8.155
 - Fixed: Your own commit is no longer announced as news from main, and menus stay open while a file loads (#281)
   After Commit and push on main, What changed could say "main brought 1 new commit" about the commit you just made. It now lists only what others brought.

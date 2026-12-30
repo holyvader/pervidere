@@ -1,3 +1,4 @@
+import { appSent, inFile } from "@pervidere/schema/say";
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, sep } from "node:path";
 import { AGENT_ENGINES, type Connector, type ConnectorList, type ConnectorPlace, type ConnectorProof } from "@pervidere/schema";
@@ -26,21 +27,21 @@ export const connectorKey = (c: Pick<Connector, "from" | "sends">) => `${c.from.
 /** What's wrong with an entry, in words; undefined: nothing. */
 export function connectorProblem(c: unknown): string | undefined {
   if (!isObj(c)) return "it isn't an object";
-  if (!place(c.from)) return `"from" must be a function of the project: its file and its name`;
+  if (!place(c.from)) return inFile(".pervidere/connectors.json", `"from"`, `a function of the project: its file and its name`);
   const at = `${c.from.name}`;
-  if (!place(c.sends)) return `${at}: "sends" must be a function of the project: its file and its name`;
+  if (!place(c.sends)) return inFile(".pervidere/connectors.json", `${at}: "sends"`, `a function of the project: its file and its name`);
   if (!isObj(c.request) || typeof c.request.method !== "string" || !METHOD.test(c.request.method)) return `${at}: "request" must have a method (GET, POST…)`;
   if (!text(c.request.path, 1000) || /\s/.test(c.request.path)) return `${at}: "request" must have a path`;
   // (a sign-in in an address goes into git with the file)
   if (/^[a-z][a-z\d+.-]*:\/\/[^/]*@/i.test(c.request.path)) return `${at}: the address has a sign-in in it. This file goes into git: leave it out`;
-  if (c.backend !== undefined && !text(c.backend, 100)) return `${at}: "backend" must be a backend's name`;
-  if (c.endpoint !== undefined && !(text(c.endpoint, 1000) && /^[A-Z]+ \S+$/.test(c.endpoint))) return `${at}: "endpoint" must be a method and a path (GET /v1/x)`;
+  if (c.backend !== undefined && !text(c.backend, 100)) return inFile(".pervidere/connectors.json", `${at}: "backend"`, `a backend's name`);
+  if (c.endpoint !== undefined && !(text(c.endpoint, 1000) && /^[A-Z]+ \S+$/.test(c.endpoint))) return inFile(".pervidere/connectors.json", `${at}: "endpoint"`, `a method and a path (GET /v1/x)`);
   if (c.endpoint !== undefined && c.backend === undefined) return `${at}: an endpoint needs its backend`;
-  if (c.because !== undefined && !(Array.isArray(c.because) && c.because.length <= 20 && c.because.every((b) => isObj(b) && within(b.file) && Number.isInteger(b.line) && (b.line as number) > 0 && typeof b.text === "string" && b.text.length <= 500 && !/[\0\r\n]/.test(b.text)))) return `${at}: "because" must be lines of the project: file, line and text`;
-  if (c.why !== undefined && !(typeof c.why === "string" && c.why.length <= 1000)) return `${at}: "why" must be a sentence`;
-  if (c.by !== "hand" && !(AGENT_ENGINES as readonly string[]).includes(c.by as string)) return `${at}: "by" must be hand or an assistant`;
-  if (c.state !== "suggested" && c.state !== "confirmed") return `${at}: "state" must be suggested or confirmed`;
-  if (c.seen !== undefined && !text(c.seen, 100)) return `${at}: "seen" must be a hash`;
+  if (c.because !== undefined && !(Array.isArray(c.because) && c.because.length <= 20 && c.because.every((b) => isObj(b) && within(b.file) && Number.isInteger(b.line) && (b.line as number) > 0 && typeof b.text === "string" && b.text.length <= 500 && !/[\0\r\n]/.test(b.text)))) return inFile(".pervidere/connectors.json", `${at}: "because"`, `lines of the project: file, line and text`);
+  if (c.why !== undefined && !(typeof c.why === "string" && c.why.length <= 1000)) return inFile(".pervidere/connectors.json", `${at}: "why"`, `a sentence`);
+  if (c.by !== "hand" && !(AGENT_ENGINES as readonly string[]).includes(c.by as string)) return inFile(".pervidere/connectors.json", `${at}: "by"`, `hand or an assistant`);
+  if (c.state !== "suggested" && c.state !== "confirmed") return inFile(".pervidere/connectors.json", `${at}: "state"`, `suggested or confirmed`);
+  if (c.seen !== undefined && !text(c.seen, 100)) return inFile(".pervidere/connectors.json", `${at}: "seen"`, `a hash`);
   return undefined;
 }
 
@@ -96,7 +97,7 @@ export function readConnectors(root: string): { connectors: Connector[]; rest: R
  * so a change made meanwhile (a teammate's pull, an editor) isn't written over.
  */
 export function saveConnectors(root: string, connectors: unknown, was?: unknown): { status: number; error: string } | { connectors: Connector[] } {
-  if (!Array.isArray(connectors)) return { status: 400, error: "connectors must be a list" };
+  if (!Array.isArray(connectors)) return { status: 400, error: appSent("connectors", "a list") };
   const old = readConnectors(root);
   if (old.error) return { status: 409, error: `${CONNECTORS_FILE} can't be read, so it isn't written over: ${old.error}` };
   if (was !== undefined && JSON.stringify(was) !== JSON.stringify(old.connectors)) return { status: 409, error: "The connectors changed since you opened them. Look at them again, then save" };

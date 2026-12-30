@@ -252,7 +252,7 @@ test("the flow's file holds them from version 10; what is asked again is checked
   const ok = parseLoop(g({ where: "**", after: "turn", rules: ["PAY-R1"] }));
   expect(ok).toMatchObject({ nodes: [{ files: { rules: ["PAY-R1"] } }] });
   expect(loopVersion(ok as never)).toBe(10);
-  expect(parseLoop(g({ where: "**", after: "turn" }, 9))).toContain("version: 10");
+  expect(parseLoop(g({ where: "**", after: "turn" }, 9))).toContain('"version": 10');
   expect(parseLoop(g({ where: "**", after: "turn", rules: [] }))).toContain("at least one rule");
   const still = (hits: unknown) => flowFilesRequest("/still", "POST", "application/json", { path: tmp, hits });
   expect((await still([{ rule: rule("importForbidden"), files: [{ file: "../x" }] }])).status).toBe(400);

@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -156,7 +157,7 @@ describe("discardAndRefresh", () => {
     put(dir, "src/Old.tsx", component("Old", "<b>changed</b>"));
     const name = basename(file);
     expect(parseDiscardSnapshot(name)).toBe(name);
-    expect(parseDiscardSnapshot("../x.json")).toEqual({ error: "snapshot must be a snapshot file name" });
+    expect(parseDiscardSnapshot("../x.json")).toEqual({ error: appSent("snapshot", "a snapshot file name") });
     const r = await discardAndRefresh(b, ["src/Old.tsx"], { snapshotsDir: out, snapshot: name, refresh: (f, rootDir) => refreshSnapshot(out, f, { rootDir }) });
     expect(r.restored).toEqual(["src/Old.tsx"]);
     expect(r.refresh?.file).toBe(name);

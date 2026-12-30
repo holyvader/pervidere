@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
 import { type Answer, err, isAnswer } from "./answer.ts";
@@ -64,7 +65,7 @@ export function commitFilesOf(v: unknown): CommitFile[] | string {
   const out: CommitFile[] = [];
   for (const x of v) {
     const o = x as Record<string, unknown> | null;
-    if (!o || typeof o !== "object") return "files must be [{file, from?}]";
+    if (!o || typeof o !== "object") return appSent("files", "a list of files, each with where it was moved from");
     const bad = pathProblem(o.file) ?? (o.from !== undefined ? pathProblem(o.from) : undefined);
     if (bad) return bad;
     out.push({ file: o.file as string, ...(typeof o.from === "string" ? { from: o.from } : {}) });
@@ -110,7 +111,7 @@ export async function gitCommit(ctx: GitWriteCtx, path: unknown, files: unknown,
   if (typeof list === "string") return err(400, "invalid", list);
   const bad = messageProblem(message);
   if (bad) return err(400, "invalid", bad);
-  if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", "hooks must be true or false");
+  if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", appSent("hooks", "true or false"));
   const w = await writable(ctx, path, true);
   if (isAnswer(w)) return w;
   return withRepoLock(w.repo, async () => {
@@ -147,7 +148,7 @@ async function pushRemote(repo: string, branch: string): Promise<string | undefi
 
 /** POST /api/git/push: the current branch to its upstream; one without an upstream is published with `-u`. Never forced. */
 export async function gitPush(ctx: GitWriteCtx, path: unknown, hooks: unknown): Promise<Answer> {
-  if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", "hooks must be true or false");
+  if (hooks !== undefined && typeof hooks !== "boolean") return err(400, "invalid", appSent("hooks", "true or false"));
   const w = await writable(ctx, path, true);
   if (isAnswer(w)) return w;
   return withRepoLock(w.repo, async () => {
@@ -241,8 +242,8 @@ export const fakeMessage = (files: CommitFile[]) => {
 export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: unknown, model: unknown, engine: unknown = "claude"): Promise<Answer> {
   const list = commitFilesOf(files);
   if (typeof list === "string") return err(400, "invalid", list);
-  if (!AGENT_ENGINES.includes(engine as AgentEngine)) return err(400, "invalid", "engine must be claude, codex or gemini");
-  if (model !== undefined && (typeof model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(model))) return err(400, "invalid", "model must be a model name");
+  if (!AGENT_ENGINES.includes(engine as AgentEngine)) return err(400, "invalid", appSent("engine", "claude, codex or gemini"));
+  if (model !== undefined && (typeof model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(model))) return err(400, "invalid", appSent("model", "a model name"));
   const { repoFor } = await import("./gitBranch.ts");
   const r = await repoFor(ctx, path, true);
   if (isAnswer(r)) return r;
@@ -269,7 +270,7 @@ export async function gitCommitMessage(ctx: GitWriteCtx, path: unknown, files: u
 export async function gitCommitRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: GitWriteCtx): Promise<Answer | null> {
   if (!GIT_COMMIT_ROUTES.has(sub)) return null;
   if (method !== "POST") return err(405, "invalid", "POST only");
-  if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return err(415, "invalid", NOT_JSON);
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
   if (sub === "/commit-files") return gitCommit(ctx, b.path, b.files, b.message, b.hooks);

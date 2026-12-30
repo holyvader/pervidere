@@ -1,3 +1,4 @@
+import { inManifest } from "@pervidere/schema/say";
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -176,39 +177,39 @@ describe("validateManifest: slots and the basic scheme", () => {
     ["no slots", (m) => (m.network.userHosts = []), "userHosts: one entry for now"],
     ["a bad slot id", (m) => (m.network.userHosts[0].id = "Site/x"), 'A host slot id "Site/x" isn\'t valid'],
     ["no label", (m) => delete m.network.userHosts[0].label, "Host slot site: label is required"],
-    ["no suffixes", (m) => delete m.network.userHosts[0].suffixes, "Host slot site: suffixes must be like .example.com"],
-    ["a suffix without a dot", (m) => (m.network.userHosts[0].suffixes = ["atlassian.net"]), "Host slot site: suffixes must be like .example.com"],
-    ["a one-label suffix", (m) => (m.network.userHosts[0].suffixes = [".net"]), "Host slot site: suffixes must be like .example.com"],
-    ["a wildcard suffix", (m) => (m.network.userHosts[0].suffixes = [".*.net"]), "Host slot site: suffixes must be like .example.com"],
-    ["three suffixes", (m) => (m.network.userHosts[0].suffixes = [".a.net", ".b.net", ".c.net"]), "Host slot site: suffixes must be like .example.com"],
-    ["a long placeholder", (m) => (m.network.userHosts[0].placeholder = "x".repeat(61)), "Host slot site: placeholder must be one line up to 60 characters"],
+    ["no suffixes", (m) => delete m.network.userHosts[0].suffixes, inManifest("Host slot site: suffixes", "like .example.com")],
+    ["a suffix without a dot", (m) => (m.network.userHosts[0].suffixes = ["atlassian.net"]), inManifest("Host slot site: suffixes", "like .example.com")],
+    ["a one-label suffix", (m) => (m.network.userHosts[0].suffixes = [".net"]), inManifest("Host slot site: suffixes", "like .example.com")],
+    ["a wildcard suffix", (m) => (m.network.userHosts[0].suffixes = [".*.net"]), inManifest("Host slot site: suffixes", "like .example.com")],
+    ["three suffixes", (m) => (m.network.userHosts[0].suffixes = [".a.net", ".b.net", ".c.net"]), inManifest("Host slot site: suffixes", "like .example.com")],
+    ["a long placeholder", (m) => (m.network.userHosts[0].placeholder = "x".repeat(61)), inManifest("Host slot site: placeholder", "one line up to 60 characters")],
     ["both hosts and userHost", (m) => ((m.network.hosts = ["api.example.com"]), (m.secrets[0].hosts = ["api.example.com"])), "Secret api-token: give hosts or userHost, not both"],
     ["an unknown slot", (m) => (m.secrets[0].userHost = "other"), 'Secret api-token: "other" isn\'t one of network.userHosts'],
     ["format and scheme", (m) => (m.secrets[0].format = "Basic {secret}"), "Secret api-token: format and scheme can't both be set"],
-    ["another scheme", (m) => (m.secrets[0].scheme = "digest"), 'Secret api-token: scheme must be "basic"'],
+    ["another scheme", (m) => (m.secrets[0].scheme = "digest"), inManifest("Secret api-token: scheme", '"basic"')],
     ["basic in an X- header", (m) => (m.secrets[0].header = "X-Token"), "Secret api-token: scheme basic needs the Authorization header and a username"],
     ["basic without a username", (m) => delete m.secrets[0].username, "Secret api-token: scheme basic needs the Authorization header and a username"],
     ["a username without basic", (m) => delete m.secrets[0].scheme, "Secret api-token: username needs scheme basic"],
     ["a username without a label", (m) => (m.secrets[0].username = {}), "Secret api-token: username needs a label (one line, up to 40 characters)"],
-    ["slot messages not an object", (m) => (m.network.userHosts[0].messages = "x"), "Host slot site: messages must be an object of empty, port, suffix"],
-    ["an unknown slot message", (m) => (m.network.userHosts[0].messages = { scheme: "x" }), "Host slot site: messages must be an object of empty, port, suffix"],
-    ["a two-line slot message", (m) => (m.network.userHosts[0].messages = { port: "a\nb" }), "Host slot site: messages.port must be one line up to 160 characters"],
-    ["a long slot message", (m) => (m.network.userHosts[0].messages = { suffix: "x".repeat(161) }), "Host slot site: messages.suffix must be one line up to 160 characters"],
-    ["an unknown username message", (m) => (m.secrets[0].username.messages = { colon: "x" }), "Secret api-token: username messages must be an object of empty"],
-    ["an empty username message", (m) => (m.secrets[0].username.messages = { empty: " " }), "Secret api-token: username messages.empty must be one line up to 160 characters"],
+    ["slot messages not an object", (m) => (m.network.userHosts[0].messages = "x"), inManifest("Host slot site: messages", "an object of empty, port, suffix")],
+    ["an unknown slot message", (m) => (m.network.userHosts[0].messages = { scheme: "x" }), inManifest("Host slot site: messages", "an object of empty, port, suffix")],
+    ["a two-line slot message", (m) => (m.network.userHosts[0].messages = { port: "a\nb" }), inManifest("Host slot site: messages.port", "one line up to 160 characters")],
+    ["a long slot message", (m) => (m.network.userHosts[0].messages = { suffix: "x".repeat(161) }), inManifest("Host slot site: messages.suffix", "one line up to 160 characters")],
+    ["an unknown username message", (m) => (m.secrets[0].username.messages = { colon: "x" }), inManifest("Secret api-token: username messages", "an object of empty")],
+    ["an empty username message", (m) => (m.secrets[0].username.messages = { empty: " " }), inManifest("Secret api-token: username messages.empty", "one line up to 160 characters")],
   ])("%s", (_name, f, error) => expect(errorsOf(f)).toContain(error));
   // re-check 1: text that hides or reorders itself (bidi overrides, zero-width, C1, line/paragraph separators, tabs)
   const hidden: [string, string][] = [["RLO", "\u202e"], ["LRI", "\u2066"], ["zero-width space", "\u200b"], ["zero-width joiner", "\u200d"], ["BOM", "\ufeff"], ["C1 NEL", "\u0085"], ["C1 CSI", "\u009b"], ["line separator", "\u2028"], ["paragraph separator", "\u2029"], ["tab", "\t"]];
   test.each(hidden)("a slot message, label, placeholder and hint with a %s are refused", (_name, c) => {
-    expect(errorsOf((m) => (m.network.userHosts[0].messages = { suffix: `evil${c}text` }))).toContain("Host slot site: messages.suffix must be one line up to 160 characters");
-    expect(errorsOf((m) => (m.secrets[0].username.messages = { empty: `a${c}b` }))).toContain("Secret api-token: username messages.empty must be one line up to 160 characters");
+    expect(errorsOf((m) => (m.network.userHosts[0].messages = { suffix: `evil${c}text` }))).toContain(inManifest("Host slot site: messages.suffix", "one line up to 160 characters"));
+    expect(errorsOf((m) => (m.secrets[0].username.messages = { empty: `a${c}b` }))).toContain(inManifest("Secret api-token: username messages.empty", "one line up to 160 characters"));
     expect(errorsOf((m) => (m.network.userHosts[0].label = `Jira${c} site`))).toContain("Host slot site: label is required");
-    expect(errorsOf((m) => (m.network.userHosts[0].placeholder = `your${c}site`))).toContain("Host slot site: placeholder must be one line up to 60 characters");
-    expect(errorsOf((m) => (m.network.userHosts[0].hint = `a${c}b`))).toContain("Host slot site: hint must be text up to 200 characters");
+    expect(errorsOf((m) => (m.network.userHosts[0].placeholder = `your${c}site`))).toContain(inManifest("Host slot site: placeholder", "one line up to 60 characters"));
+    expect(errorsOf((m) => (m.network.userHosts[0].hint = `a${c}b`))).toContain(inManifest("Host slot site: hint", "text up to 200 characters"));
     expect(errorsOf((m) => (m.secrets[0].label = `Jira${c} token`))).toContain("Secret api-token: label is required (one line, up to 40 characters)");
-    expect(errorsOf((m) => (m.secrets[0].hint = `a${c}b`))).toContain("Secret api-token: hint must be text up to 200 characters");
+    expect(errorsOf((m) => (m.secrets[0].hint = `a${c}b`))).toContain(inManifest("Secret api-token: hint", "text up to 200 characters"));
     expect(errorsOf((m) => (m.secrets[0].username.label = `E${c}mail`))).toContain("Secret api-token: username needs a label (one line, up to 40 characters)");
-    expect(errorsOf((m) => (m.secrets[0].username.hint = `a${c}b`))).toContain("Secret api-token: username hint must be text up to 200 characters");
+    expect(errorsOf((m) => (m.secrets[0].username.hint = `a${c}b`))).toContain(inManifest("Secret api-token: username hint", "text up to 200 characters"));
   });
   test("accents, CJK, emoji and the shipped plugins' own text stay valid", () => {
     expect(errorsOf((m) => ((m.network.userHosts[0].messages = { suffix: "Zażółć — 日本語 ✓ 😀" }), (m.secrets[0].hint = "Créez un jeton « sans portée ».")))).toEqual([]);

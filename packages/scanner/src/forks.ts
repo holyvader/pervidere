@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, youGave } from "@pervidere/schema/say";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -230,19 +231,19 @@ export interface ForkRequest {
 /** Checks a fork request's fields (400s), never touching the disk. */
 export function parseForkRequest(b: Record<string, unknown>): ForkRequest | string {
   if (typeof b.path !== "string" || !b.path) return "path is required";
-  if (b.thread !== undefined && (typeof b.thread !== "string" || (b.thread !== "main" && !THREAD_ID.test(b.thread)))) return "thread must be a thread id";
-  if (typeof b.group !== "string" || !LANE_RE.test(b.group)) return "group must be a step id";
-  if (b.loop !== undefined && (typeof b.loop !== "string" || !LOOP_NAME_RE.test(b.loop))) return "loop must be a loop name";
-  if (b.handoff !== undefined && (typeof b.handoff !== "string" || !!handoffProblem(b.handoff))) return "handoff must be a project-relative folder outside .git, .claude and node_modules";
-  if (!Array.isArray(b.lanes) || b.lanes.length < 1 || b.lanes.length > 4) return "lanes: 1 to 4 steps";
+  if (b.thread !== undefined && (typeof b.thread !== "string" || (b.thread !== "main" && !THREAD_ID.test(b.thread)))) return appSent("thread", "a thread id");
+  if (typeof b.group !== "string" || !LANE_RE.test(b.group)) return appSent("group", "a step id");
+  if (b.loop !== undefined && (typeof b.loop !== "string" || !LOOP_NAME_RE.test(b.loop))) return appSent("loop", "a loop name");
+  if (b.handoff !== undefined && (typeof b.handoff !== "string" || !!handoffProblem(b.handoff))) return appSent("handoff", "a project-relative folder outside .git, .claude and node_modules");
+  if (!Array.isArray(b.lanes) || b.lanes.length < 1 || b.lanes.length > 4) return appSent("lanes", "1 to 4 steps");
   const lanes: ForkRequest["lanes"] = [];
   for (const raw of b.lanes as unknown[]) {
     const l = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-    if (typeof l.lane !== "string" || !LANE_RE.test(l.lane)) return "lane must be a step id";
+    if (typeof l.lane !== "string" || !LANE_RE.test(l.lane)) return appSent("lane", "a step id");
     if (lanes.some((x) => x.lane === l.lane)) return `lane "${l.lane}" is listed twice`;
-    if (l.label !== undefined && !validLabel(l.label)) return "label: 1–60 characters without control characters";
-    if (l.carry !== undefined && l.carry !== "all" && l.carry !== "handoff") return "carry must be all or handoff";
-    if (l.writes !== undefined && (typeof l.writes !== "string" || !WRITES_RE.test(l.writes))) return "writes must be a file name";
+    if (l.label !== undefined && !validLabel(l.label)) return youGave("A step's label", "1–60 characters without control characters");
+    if (l.carry !== undefined && l.carry !== "all" && l.carry !== "handoff") return appSent("carry", "all or handoff");
+    if (l.writes !== undefined && (typeof l.writes !== "string" || !WRITES_RE.test(l.writes))) return appSent("writes", "a file name");
     if (l.writes !== undefined && b.handoff === undefined) return "writes needs a handoff folder";
     lanes.push({ lane: l.lane, ...(l.label !== undefined ? { label: l.label as string } : {}), carry: (l.carry as "all" | "handoff" | undefined) ?? "all", ...(l.writes !== undefined ? { writes: l.writes as string } : {}) });
   }
@@ -678,7 +679,7 @@ export async function forksRequest(sub: string, method: string, query: URLSearch
       return { status: 200, body: { forks: listForks(ctx, path) } };
     }
     if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-    if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+    if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
     if (sub === "/fork") {
       const req = parseForkRequest(b);
@@ -686,8 +687,8 @@ export async function forksRequest(sub: string, method: string, query: URLSearch
       return { status: 200, body: await createFork(ctx, req) };
     }
     if (typeof b.path !== "string" || !b.path) return { status: 400, body: { error: "path is required" } };
-    if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a fork id" } };
-    if (b.action !== "merge" && b.action !== "keep" && b.action !== "discard") return { status: 400, body: { error: "action must be merge, keep or discard" } };
+    if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: appSent("id", "a fork id") } };
+    if (b.action !== "merge" && b.action !== "keep" && b.action !== "discard") return { status: 400, body: { error: appSent("action", "merge, keep or discard") } };
     return { status: 200, body: await finishFork(ctx, b.path, b.id, b.action) };
   } catch (e) {
     if (e instanceof HttpError) return { status: e.status, body: { error: e.message, ...e.extra } };

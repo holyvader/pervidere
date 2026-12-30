@@ -1,3 +1,4 @@
+import { appSent, youGave } from "@pervidere/schema/say";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -220,7 +221,7 @@ export async function draftRequest(sub: string, method: string | undefined, root
   }
   if (sub === "/draft/save") {
     if (!job || job.draft.state !== "ready" || job.draft.id !== b.id) return fail(409, "This draft is gone: write a new one");
-    if (!Array.isArray(b.files) || !b.files.length || !b.files.every((f): f is string => typeof f === "string" && job.texts.has(f))) return fail(400, "files: the draft's own");
+    if (!Array.isArray(b.files) || !b.files.length || !b.files.every((f): f is string => typeof f === "string" && job.texts.has(f))) return fail(400, appSent("files", "the draft's own"));
     const saved: string[] = [];
     const left: string[] = [];
     for (const file of b.files as string[]) {
@@ -255,9 +256,9 @@ export async function draftRequest(sub: string, method: string | undefined, root
   const dir = b.dir ?? "";
   if (typeof dir !== "string" || (dir && (!relPathOk(root, dir) || !existsSync(join(root, dir)) || !statSync(join(root, dir)).isDirectory() || dir.split("/").includes(CONTRACTS_DIR)))) return fail(400, "Not a folder of this project");
   const engine = (b.engine ?? "claude") as AgentEngine;
-  if (!AGENT_ENGINES.includes(engine)) return fail(400, `engine must be one of ${AGENT_ENGINES.join(", ")}`);
-  if (b.model !== undefined && (typeof b.model !== "string" || !MODEL_NAME.test(b.model))) return fail(400, "model must be a model name");
-  if (b.words !== undefined && (typeof b.words !== "string" || b.words.length > WORDS_MAX)) return fail(400, `words: up to ${WORDS_MAX} characters`);
+  if (!AGENT_ENGINES.includes(engine)) return fail(400, appSent(`engine`, `one of ${AGENT_ENGINES.join(", ")}`));
+  if (b.model !== undefined && (typeof b.model !== "string" || !MODEL_NAME.test(b.model))) return fail(400, appSent("model", "a model name"));
+  if (b.words !== undefined && (typeof b.words !== "string" || b.words.length > WORDS_MAX)) return fail(400, youGave("The note", `up to ${WORDS_MAX} characters`));
   if (job?.draft.state === "working") return fail(409, "Contracts are being written already");
   const { fakeAgentOn } = await import("./fakeAgent.ts");
   const ask = o.ask ?? (fakeAgentOn() ? fakeAsk : (await import("./askOnce.ts")).askOnce);

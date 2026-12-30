@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { allowedName } from "./projectAccess.ts";
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -344,7 +345,7 @@ function isSafeRef(v: string): boolean {
 /** The `diff` of a scan request body, checked: undefined when absent; throws on anything malformed. */
 export function parseDiffRequest(raw: unknown): ScanDiffRequest | undefined {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object") throw new Error("diff must be an object");
+  if (typeof raw !== "object") throw new Error(appSent("diff", "an object"));
   const d = raw as Record<string, unknown>;
   const ref = (k: string) => {
     const v = d[k];

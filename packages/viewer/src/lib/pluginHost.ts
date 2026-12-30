@@ -1,3 +1,4 @@
+import { pluginSent } from "@pervidere/schema/say";
 import { LEGACY_PLUGIN_GLOBAL } from "@pervidere/schema/legacy";
 import { PLUGIN_BOOT, allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
 import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
@@ -244,8 +245,8 @@ const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ");
 
 /** One call from a worker, checked in the main window: allow-list, arguments, permission, declared ids. */
 export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallResult {
-  if (typeof method !== "string") return no("invalid", "method must be a string");
-  if (!Array.isArray(args)) return no("invalid", "args must be a list");
+  if (typeof method !== "string") return no("invalid", pluginSent("method", "a string"));
+  if (!Array.isArray(args)) return no("invalid", pluginSent("args", "a list"));
   const can = (p: PluginPermission) => ctx.plugin.permissions.includes(p);
   switch (method) {
     case "host.ready":
@@ -260,14 +261,14 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
     case "statusBar.set": {
       const [id, text] = args;
       if (typeof id !== "string" || !ctx.plugin.statusItems.has(id)) return no("invalid", "That status item isn't declared in plugin.json");
-      if (text !== null && typeof text !== "string") return no("invalid", "text must be a string or null");
+      if (text !== null && typeof text !== "string") return no("invalid", pluginSent("text", "a string or null"));
       if (typeof text === "string" && text.length > LIMITS.statusChars) return no("invalid", `text is longer than ${LIMITS.statusChars} characters`);
       ctx.setStatus(id, text === null || !text.trim() ? null : oneLine(text));
       return ok();
     }
     case "ui.notify": {
       const [m] = args;
-      if (typeof m !== "string" || !m.trim()) return no("invalid", "message must be text");
+      if (typeof m !== "string" || !m.trim()) return no("invalid", pluginSent("message", "text"));
       if (m.length > LIMITS.notifyChars) return no("invalid", `message is longer than ${LIMITS.notifyChars} characters`);
       ctx.notify(oneLine(m));
       return ok();
@@ -288,7 +289,7 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
     case "editor.replaceSelection": {
       if (!can("editor:write")) return no("denied", "Needs the editor:write permission");
       const [text] = args;
-      if (typeof text !== "string") return no("invalid", "text must be a string");
+      if (typeof text !== "string") return no("invalid", pluginSent("text", "a string"));
       if (text.length > LIMITS.writeBytes) return no("invalid", "text is larger than 256 KB");
       if (!ctx.userAction()) return no("denied", "Edits are only allowed while running one of the plugin's commands");
       const a = ctx.editor.active();
@@ -302,12 +303,12 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
     }
     case "storage.get": {
       const [key] = args;
-      if (typeof key !== "string" || key.length > 100) return no("invalid", "key must be text up to 100 characters");
+      if (typeof key !== "string" || key.length > 100) return no("invalid", pluginSent("key", "text up to 100 characters"));
       return ok(ctx.storage.get(key) ?? null);
     }
     case "storage.set": {
       const [key, value] = args;
-      if (typeof key !== "string" || key.length > 100) return no("invalid", "key must be text up to 100 characters");
+      if (typeof key !== "string" || key.length > 100) return no("invalid", pluginSent("key", "text up to 100 characters"));
       return ctx.storage.set(key, value) ? ok() : no("invalid", "The plugin's storage is over 64 KB");
     }
     default:
@@ -340,7 +341,7 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
     case "net.fetch": {
       if (!can("network") || !ctx.net) return no("denied", "Needs the network permission");
       const [url, init] = args;
-      if (typeof url !== "string" || url.length > 2048) return no("invalid", "url must be text up to 2,048 characters");
+      if (typeof url !== "string" || url.length > 2048) return no("invalid", pluginSent("url", "text up to 2,048 characters"));
       if (!allowedUrl(url, d.hosts)) {
         let host = url;
         try {
@@ -350,23 +351,23 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
         }
         return no("denied", `Not an allowed site: ${host.slice(0, 100)}`);
       }
-      if (init !== undefined && !isObj(init)) return no("invalid", "init must be an object");
+      if (init !== undefined && !isObj(init)) return no("invalid", pluginSent("init", "an object"));
       const i = (init ?? {}) as Record<string, unknown>;
       const m = i.method === undefined ? "GET" : typeof i.method === "string" ? i.method.toUpperCase() : "";
       if (!METHODS.includes(m)) return no("invalid", `method ${String(i.method).slice(0, 20)} isn't allowed`);
       const headers: Record<string, string> = {};
       if (i.headers !== undefined) {
-        if (!isObj(i.headers)) return no("invalid", "headers must be an object");
+        if (!isObj(i.headers)) return no("invalid", pluginSent("headers", "an object"));
         for (const [k, v] of Object.entries(i.headers)) {
-          if (typeof v !== "string") return no("invalid", `header ${k.slice(0, 40)} must be text`);
+          if (typeof v !== "string") return no("invalid", pluginSent(`header ${k.slice(0, 40)}`, `text`));
           headers[k] = v;
         }
       }
-      if (i.body !== undefined && typeof i.body !== "string") return no("invalid", "body must be text");
+      if (i.body !== undefined && typeof i.body !== "string") return no("invalid", pluginSent("body", "text"));
       if (typeof i.body === "string" && m === "GET") return no("invalid", "A GET request can't have a body");
       if (typeof i.body === "string" && i.body.length > LIMITS.netBodyBytes) return no("invalid", "body is larger than 128 KB");
       if (i.secret !== undefined && !(can("secrets") && secret(i.secret))) return no("denied", "That secret isn't declared, or the secrets permission is missing");
-      if (i.timeoutMs !== undefined && (typeof i.timeoutMs !== "number" || i.timeoutMs < 100 || i.timeoutMs > 30_000)) return no("invalid", "timeoutMs must be 100–30,000");
+      if (i.timeoutMs !== undefined && (typeof i.timeoutMs !== "number" || i.timeoutMs < 100 || i.timeoutMs > 30_000)) return no("invalid", pluginSent("timeoutMs", "100–30,000"));
       if (ctx.netState) {
         const a = admitNet(ctx.netState.log, ctx.netState.inFlight, Date.now());
         ctx.netState.log = a.log;
@@ -455,11 +456,11 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       const why = pluginBranchError(name);
       if (why) return no("invalid", why);
       let issue: { view: string; row: string } | undefined;
-      if (opts !== undefined && !isObj(opts)) return no("invalid", "options must be an object");
+      if (opts !== undefined && !isObj(opts)) return no("invalid", pluginSent("options", "an object"));
       const iss = isObj(opts) ? opts.issue : undefined;
       if (iss !== undefined) {
-        if (!isObj(iss) || !view(iss.view)?.tabs) return no("invalid", "issue.view must be the plugin's tabs view");
-        if (typeof iss.row !== "string" || !iss.row || iss.row.length > 200) return no("invalid", "issue.row must be text up to 200 characters");
+        if (!isObj(iss) || !view(iss.view)?.tabs) return no("invalid", pluginSent("issue.view", "the plugin's tabs view"));
+        if (typeof iss.row !== "string" || !iss.row || iss.row.length > 200) return no("invalid", pluginSent("issue.row", "text up to 200 characters"));
         issue = { view: iss.view as string, row: iss.row };
       }
       return dialog() ?? ctx.git.createBranch(name as string, issue);
@@ -469,8 +470,8 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       const [o] = args;
       if (!isObj(o)) return no("invalid", "Pass {title, prompt}");
       const { title, prompt } = o;
-      if (typeof title !== "string" || !title.trim() || title.length > LIMITS.titleChars || hasControlChar(title)) return no("invalid", "title must be one line of 1–120 characters");
-      if (typeof prompt !== "string" || prompt.length > LIMITS.promptChars) return no("invalid", "prompt must be text up to 4,000 characters");
+      if (typeof title !== "string" || !title.trim() || title.length > LIMITS.titleChars || hasControlChar(title)) return no("invalid", pluginSent("title", "one line of 1–120 characters"));
+      if (typeof prompt !== "string" || prompt.length > LIMITS.promptChars) return no("invalid", pluginSent("prompt", "text up to 4,000 characters"));
       return dialog() ?? ctx.threads.start({ title: title.trim(), prompt });
     }
     default:

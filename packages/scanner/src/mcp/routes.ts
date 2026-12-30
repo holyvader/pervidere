@@ -1,3 +1,4 @@
+import { NOT_JSON } from "@pervidere/schema/say";
 import type { McpChecked } from "@pervidere/schema";
 import { type Answer, projectRoot } from "../agentLibrary.ts";
 import { answer } from "./approval.ts";
@@ -23,7 +24,7 @@ export async function mcpRequest(sub: string, method: string | undefined, params
   }
   if (sub !== "/save" && sub !== "/use" && sub !== "/check" && sub !== "/commands") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   if (!isRecord(body)) return fail(400, "Invalid JSON body");
   const dir = projectRoot(typeof body.path === "string" && body.path ? body.path : homesOf(ctx).home);
   if (typeof dir !== "string") return dir;

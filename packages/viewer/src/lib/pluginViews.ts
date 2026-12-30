@@ -1,3 +1,4 @@
+import { pluginSent } from "@pervidere/schema/say";
 import { allowedUrl, hasControlChar, PLUGIN_ICONS, PLUGIN_TONES, type PluginIcon, type PluginTone } from "@pervidere/schema/plugins";
 import { create } from "zustand";
 
@@ -188,8 +189,8 @@ export const RESET_FILTERS = "@resetFilters";
 
 function message(v: unknown, ctx: NormalizeCtx, resettable: boolean): ViewMessage | undefined {
   if (v === undefined || v === null) return undefined;
-  if (!isObj(v)) return bad("message must be an object");
-  const title = str(v.title, VIEW_LIMITS.messageTitle) ?? bad("message.title must be text");
+  if (!isObj(v)) return bad(pluginSent("message", "an object"));
+  const title = str(v.title, VIEW_LIMITS.messageTitle) ?? bad(pluginSent("message.title", "text"));
   const out: ViewMessage = { title };
   const d = str(v.description, VIEW_LIMITS.messageDescription);
   if (d) out.description = d;
@@ -203,16 +204,16 @@ function message(v: unknown, ctx: NormalizeCtx, resettable: boolean): ViewMessag
 /** A plugin's view state, checked (F4.1, F4.9): caps, shapes, declared command ids, icon/tone names, A1 urls. */
 export function normalizeView(v: unknown, ctx: NormalizeCtx): Normalized<ViewState> {
   return guard(() => {
-    if (!isObj(v)) return bad("state must be an object");
+    if (!isObj(v)) return bad(pluginSent("state", "an object"));
     const ids = new Set<string>();
     let count = 0;
     const rows = (list: unknown, depth: number): ViewRow[] => {
-      if (!Array.isArray(list)) return bad("rows must be a list");
+      if (!Array.isArray(list)) return bad(pluginSent("rows", "a list"));
       if (depth > VIEW_LIMITS.depth) return bad(`rows are nested deeper than ${VIEW_LIMITS.depth}`);
       return list.map((r) => {
-        if (!isObj(r)) return bad("a row must be an object");
+        if (!isObj(r)) return bad(pluginSent("a row", "an object"));
         if (++count > VIEW_LIMITS.rows) return bad(`more than ${VIEW_LIMITS.rows} rows`);
-        if (typeof r.id !== "string" || !r.id || r.id.length > VIEW_LIMITS.rowId) return bad("a row id must be text up to 100 characters");
+        if (typeof r.id !== "string" || !r.id || r.id.length > VIEW_LIMITS.rowId) return bad(pluginSent("a row id", "text up to 100 characters"));
         if (ids.has(r.id)) return bad(`two rows have the id "${r.id.slice(0, 40)}"`);
         ids.add(r.id);
         const row: ViewRow = { id: r.id, label: str(r.label, VIEW_LIMITS.rowLabel) ?? bad(`row "${r.id.slice(0, 40)}" has no label`), actions: [] };
@@ -269,19 +270,19 @@ function tickets(v: unknown, ctx: NormalizeCtx): ViewTickets | undefined {
 }
 
 function filters(v: unknown): ViewFilter[] {
-  if (!Array.isArray(v)) return bad("filters must be a list");
+  if (!Array.isArray(v)) return bad(pluginSent("filters", "a list"));
   if (v.length > VIEW_LIMITS.filters) return bad(`at most ${VIEW_LIMITS.filters} filters`);
   const seen = new Set<string>();
   return v.map((f) => {
-    if (!isObj(f)) return bad("a filter must be an object");
-    if (typeof f.id !== "string" || !FILTER_ID.test(f.id)) return bad("a filter id must be lower-case letters, digits and dashes");
+    if (!isObj(f)) return bad(pluginSent("a filter", "an object"));
+    if (typeof f.id !== "string" || !FILTER_ID.test(f.id)) return bad(pluginSent("a filter id", "lower-case letters, digits and dashes"));
     if (seen.has(f.id)) return bad(`two filters have the id "${f.id}"`);
     seen.add(f.id);
-    if (typeof f.label !== "string" || !f.label.trim() || f.label.length > VIEW_LIMITS.filterLabel || hasControlChar(f.label)) return bad(`filter "${f.id}": the label must be one line of 1–${VIEW_LIMITS.filterLabel} characters`);
+    if (typeof f.label !== "string" || !f.label.trim() || f.label.length > VIEW_LIMITS.filterLabel || hasControlChar(f.label)) return bad(pluginSent(`filter "${f.id}": the label`, `one line of 1–${VIEW_LIMITS.filterLabel} characters`));
     if (!Array.isArray(f.options) || f.options.length < 2 || f.options.length > VIEW_LIMITS.filterOptions) return bad(`filter "${f.id}": 2–${VIEW_LIMITS.filterOptions} options`);
     const opts = new Set<string>();
     const options = f.options.map((o): FilterOption => {
-      if (!isObj(o) || typeof o.id !== "string" || !o.id || o.id.length > VIEW_LIMITS.optionId) return bad(`filter "${f.id}": an option id must be text up to ${VIEW_LIMITS.optionId} characters`);
+      if (!isObj(o) || typeof o.id !== "string" || !o.id || o.id.length > VIEW_LIMITS.optionId) return bad(pluginSent(`filter "${f.id}": an option id`, `text up to ${VIEW_LIMITS.optionId} characters`));
       if (opts.has(o.id)) return bad(`filter "${f.id}": two options have the id "${o.id.slice(0, 40)}"`);
       opts.add(o.id);
       const opt: FilterOption = { id: o.id, label: str(o.label, VIEW_LIMITS.optionLabel) ?? bad(`filter "${f.id}": option "${o.id.slice(0, 40)}" has no label`) };
@@ -304,9 +305,9 @@ const cutBody = (s: string, n: number, name: string) => (s.length > n ? `${s.sli
 /** A plugin's ticket document, checked (F4.11): counts over the caps are `invalid`; long text is cut. */
 export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detail> {
   return guard(() => {
-    if (!isObj(v)) return bad("the document must be an object");
+    if (!isObj(v)) return bad(pluginSent("the document", "an object"));
     const name = ctx.name ?? "the plugin";
-    const d: Detail = { title: str(v.title, VIEW_LIMITS.detailTitle) ?? bad("title must be text"), crumbs: [], fields: [], sections: [], actions: [] };
+    const d: Detail = { title: str(v.title, VIEW_LIMITS.detailTitle) ?? bad(pluginSent("title", "text")), crumbs: [], fields: [], sections: [], actions: [] };
     const k = str(v.kicker, 40);
     if (k) d.kicker = k;
     const url = allowedUrl(v.url, ctx.links);
@@ -321,7 +322,7 @@ export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detai
     if (v.fields !== undefined) {
       if (!Array.isArray(v.fields) || v.fields.length > VIEW_LIMITS.detailFields) return bad(`at most ${VIEW_LIMITS.detailFields} fields`);
       d.fields = v.fields.map((f): DetailField => {
-        if (!isObj(f)) return bad("a field must be an object");
+        if (!isObj(f)) return bad(pluginSent("a field", "an object"));
         const label = str(f.label, 24) ?? bad("a field needs a label");
         const kind = f.kind === "person" || f.kind === "time" || f.kind === "chips" ? f.kind : "text";
         const out: DetailField = { label, kind };
@@ -346,7 +347,7 @@ export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detai
     if (v.sections !== undefined) {
       if (!Array.isArray(v.sections) || v.sections.length > VIEW_LIMITS.detailSections) return bad(`at most ${VIEW_LIMITS.detailSections} sections`);
       d.sections = v.sections.map((s): DetailSection => {
-        if (!isObj(s)) return bad("a section must be an object");
+        if (!isObj(s)) return bad(pluginSent("a section", "an object"));
         const title = str(s.title, 40) ?? bad("a section needs a title");
         if ([s.rows, s.comments, s.attachments].filter((x) => x !== undefined).length !== 1) return bad(`section "${title}": exactly one of rows, comments or attachments`);
         const out: DetailSection = { title };
@@ -370,7 +371,7 @@ export function normalizeDetail(v: unknown, ctx: NormalizeCtx): Normalized<Detai
         } else {
           if (!Array.isArray(s.comments) || s.comments.length > VIEW_LIMITS.detailComments) return bad(`section "${title}": at most ${VIEW_LIMITS.detailComments} comments`);
           out.comments = s.comments.map((c): DetailComment => {
-            if (!isObj(c)) return bad(`section "${title}": a comment must be an object`);
+            if (!isObj(c)) return bad(pluginSent(`section "${title}": a comment`, `an object`));
             return { author: str(c.author, 80) ?? "Someone", time: typeof c.time === "string" && isIsoTime(c.time) ? c.time : "", body: typeof c.body === "string" ? cutBody(c.body, VIEW_LIMITS.detailCommentBody, name) : "" };
           });
         }

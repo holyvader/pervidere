@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,14 +54,14 @@ describe("gates", () => {
   });
   test("at most 200 files and 200 ids", async () => {
     const files = Array.from({ length: 201 }, () => "packages/shop/src/price.test.ts");
-    expect((await run({ package: "packages/shop", files })).body).toEqual({ error: "files: a list of at most 200" });
-    expect((await run({ package: "packages/shop", tests: files })).body).toEqual({ error: "tests: a list of at most 200" });
+    expect((await run({ package: "packages/shop", files })).body).toEqual({ error: appSent("files", "a list of at most 200") });
+    expect((await run({ package: "packages/shop", tests: files })).body).toEqual({ error: appSent("tests", "a list of at most 200") });
   });
   test("package and mode checks: unknown, not installed, unsupported, coverage later, bad mode", async () => {
     expect((await run({ package: "nope" })).status).toBe(400);
     expect((await run({ package: "packages/vt" })).body).toEqual({ error: "vitest isn't installed here. Run install." });
     expect((await run({ package: "packages/mixed", e2e: true })).body).toEqual({ error: "@playwright/test isn't installed here. Run install." });
-    expect((await run({ package: "packages/pw", e2e: true, projects: ["webkit"] })).body).toEqual({ error: "projects: names of this entry's projects" });
+    expect((await run({ package: "packages/pw", e2e: true, projects: ["webkit"] })).body).toEqual({ error: appSent("projects", "names of this entry's projects") });
     expect((await run({ package: "packages/vt" }, "coverage")).body).toEqual({ error: "vitest isn't installed here. Run install." });
     expect((await run({ package: "packages/shop" }, "nope")).status).toBe(400);
     expect((await run({ package: "packages/shop", failed: true })).body).toEqual({ error: "No failed tests to run" });

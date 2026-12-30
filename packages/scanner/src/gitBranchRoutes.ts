@@ -1,3 +1,4 @@
+import { NOT_JSON } from "@pervidere/schema/say";
 import { type Answer, err } from "./answer.ts";
 import { gitBranchIssue, gitCreateBranch, gitSetProvider } from "./gitBranch.ts";
 import type { ThreadsCtx } from "./threads.ts";
@@ -10,7 +11,7 @@ export const GIT_BRANCH_ROUTES = new Set(["/branch", "/branch-issue", "/provider
 /** POST /api/git/branch {path, name, issue?}, /api/git/branch-issue {path, branch, issue?} and /api/git/provider {path, remote, provider}: what both servers answer. */
 export async function gitBranchRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: ThreadsCtx): Promise<Answer> {
   if (method !== "POST") return err(405, "invalid", "POST only");
-  if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return err(415, "invalid", NOT_JSON);
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object") return err(400, "invalid", "Invalid JSON body");
   if (sub === "/branch") return gitCreateBranch(ctx, b.path, b.name, b.issue);

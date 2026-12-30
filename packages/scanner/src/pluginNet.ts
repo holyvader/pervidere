@@ -1,3 +1,4 @@
+import { pluginSent } from "@pervidere/schema/say";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
@@ -175,29 +176,29 @@ const no = (code: NetCode, message: string): never => {
 /** The request's arguments, checked (§7.3 step 1). */
 function args(raw: unknown, plugin: FetchPlugin) {
   const r = raw as Record<string, unknown> | null;
-  if (!r || typeof r !== "object") return no("invalid", "The request must be an object");
-  if (typeof r.url !== "string" || !r.url || r.url.length > NET.urlChars) return no("invalid", `url must be text up to ${NET.urlChars} characters`);
+  if (!r || typeof r !== "object") return no("invalid", pluginSent("The request", "an object"));
+  if (typeof r.url !== "string" || !r.url || r.url.length > NET.urlChars) return no("invalid", pluginSent(`url`, `text up to ${NET.urlChars} characters`));
   const method = r.method === undefined ? "GET" : r.method;
   if (typeof method !== "string" || !["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return no("invalid", `The method ${String(method).slice(0, 10)} isn't allowed (GET, POST, PUT, PATCH, DELETE)`);
   const headers: Record<string, string> = {};
   if (r.headers !== undefined) {
-    if (!r.headers || typeof r.headers !== "object" || Array.isArray(r.headers)) return no("invalid", "headers must be an object");
+    if (!r.headers || typeof r.headers !== "object" || Array.isArray(r.headers)) return no("invalid", pluginSent("headers", "an object"));
     const entries = Object.entries(r.headers as Record<string, unknown>);
     if (entries.length > NET.headers) return no("invalid", `At most ${NET.headers} headers`);
     for (const [k, v] of entries) {
       const name = k.toLowerCase();
       if (!TOKEN.test(name)) return no("invalid", `The header name ${JSON.stringify(k).slice(0, 40)} isn't valid`);
-      if (typeof v !== "string" || v.length > NET.headerChars || hasControlChar(v)) return no("invalid", `The header ${name} must be one line of text up to ${NET.headerChars} characters`);
+      if (typeof v !== "string" || v.length > NET.headerChars || hasControlChar(v)) return no("invalid", pluginSent(`The header ${name}`, `one line of text up to ${NET.headerChars} characters`));
       if (!allowedRequestHeader(name)) return no("invalid", `A plugin can't set the ${name} header`);
       headers[name] = v;
     }
   }
-  if (r.body !== undefined && typeof r.body !== "string") return no("invalid", "body must be text");
+  if (r.body !== undefined && typeof r.body !== "string") return no("invalid", pluginSent("body", "text"));
   const body = r.body as string | undefined;
   if (body !== undefined && method === "GET") return no("invalid", "A GET request has no body");
   if (body !== undefined && Buffer.byteLength(body) > NET.bodyBytes) return no("invalid", "The body is larger than 128 KB");
   const timeoutMs = r.timeoutMs === undefined ? NET.timeoutMs : r.timeoutMs;
-  if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < NET.minTimeoutMs || timeoutMs > NET.maxTimeoutMs) return no("invalid", "timeoutMs must be a whole number from 100 to 30,000");
+  if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < NET.minTimeoutMs || timeoutMs > NET.maxTimeoutMs) return no("invalid", pluginSent("timeoutMs", "a whole number from 100 to 30,000"));
   let secret: PluginSecretDecl | undefined;
   if (r.secret !== undefined) {
     secret = typeof r.secret === "string" ? plugin.manifest.secrets?.find((s) => s.id === r.secret) : undefined;
@@ -515,7 +516,7 @@ export function sniffMedia(b: Uint8Array): string | undefined {
 const unlabelled = (ct: string | undefined) => !ct || /^\s*(application|binary)\/octet-stream\s*(;|$)/i.test(ct);
 
 export async function pluginMedia(plugin: FetchPlugin, rawUrl: unknown, range: string | undefined, deps: NetDeps, secretOf: SecretLookup): Promise<MediaResult> {
-  if (typeof rawUrl !== "string" || !rawUrl || rawUrl.length > NET.urlChars) return no("invalid", `url must be text up to ${NET.urlChars} characters`);
+  if (typeof rawUrl !== "string" || !rawUrl || rawUrl.length > NET.urlChars) return no("invalid", pluginSent(`url`, `text up to ${NET.urlChars} characters`));
   const hosts = [...(plugin.manifest.network?.hosts ?? []), ...Object.values(plugin.savedHosts ?? {})];
   let url = checkUrl(rawUrl, hosts);
   // identity: a range is of the file's own bytes, and the length is the file's. Any Accept: Jira answers 406 to a narrow one

@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { lstatSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { GitSwitchCheck } from "@pervidere/schema";
@@ -194,8 +195,8 @@ export async function gitBranchAt(ctx: GitWriteCtx, path: unknown, name: unknown
   if (typeof name !== "string") return err(400, "invalid", "name is required");
   const bad = branchNameProblem(name);
   if (bad || !isBranchName(name)) return err(400, "invalid", bad ?? "Not a valid branch name");
-  if (typeof sha !== "string" || !SHA.test(sha)) return err(400, "invalid", "sha must be a full commit hash");
-  if (doSwitch !== undefined && typeof doSwitch !== "boolean") return err(400, "invalid", "switch must be true or false");
+  if (typeof sha !== "string" || !SHA.test(sha)) return err(400, "invalid", appSent("sha", "a full commit hash"));
+  if (doSwitch !== undefined && typeof doSwitch !== "boolean") return err(400, "invalid", appSent("switch", "true or false"));
   const link = issue === undefined ? undefined : branchIssueOf(issue);
   if (issue !== undefined && !link) return err(400, "invalid", "That isn't a ticket the app can keep");
   const where = await repoFor(ctx, path);
@@ -235,7 +236,7 @@ async function branchAt(ctx: GitWriteCtx, path: unknown, name: string, sha: stri
 /** POST /api/git/switch {path, branch, stash?}: to a local branch, or a remote one's local twin (made when missing), with nothing ignored in the way; uncommitted changes stashed first only when asked. */
 export async function gitSwitch(ctx: GitWriteCtx, path: unknown, branch: unknown, stash?: unknown): Promise<Answer> {
   if (typeof branch !== "string" || !isBranchName(branch)) return err(400, "invalid", "A valid branch name is required");
-  if (stash !== undefined && typeof stash !== "boolean") return err(400, "invalid", "stash must be true or false");
+  if (stash !== undefined && typeof stash !== "boolean") return err(400, "invalid", appSent("stash", "true or false"));
   const where = await repoFor(ctx, path);
   if (isAnswer(where)) return where;
   return withRepoLock(where.repo, () => switchTo(ctx, path, branch, !!stash));
@@ -338,7 +339,7 @@ export async function gitWriteRequest(sub: string, method: string | undefined, c
     return { status: 200, body: await gitSwitchCheck(resolve(p), branch, sha) };
   }
   if (method !== "POST") return err(405, "invalid", "POST only");
-  if (!contentType.startsWith("application/json")) return err(415, "invalid", "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return err(415, "invalid", NOT_JSON);
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return err(400, "invalid", "Invalid JSON body");
   if (sub === "/init") return gitInit(ctx, b.path);

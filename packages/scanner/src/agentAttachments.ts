@@ -7,6 +7,7 @@
  * inline, as image / document blocks of the user message, the way Claude Code sends a pasted image.
  * The app shows a sent attachment again through `GET /api/agent/attachment?id=` (`attachmentFile`).
  */
+import { appSent } from "@pervidere/schema/say";
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { readFileSync, lstatSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -67,7 +68,7 @@ const decodedSize = (b64: string) => Math.floor((b64.length * 3) / 4) - (b64.end
 
 /** Reads an /api/agent request's `attachments`: the list checked, or an error to send back (400 / 413). */
 export function parseAttachments(raw: unknown): AgentAttachment[] | { error: string; status?: number } {
-  if (!Array.isArray(raw)) return { error: "attachments must be a list" };
+  if (!Array.isArray(raw)) return { error: appSent("attachments", "a list") };
   if (raw.length > ATTACH_MAX) return { error: `At most ${ATTACH_MAX} attachments with one message` };
   const out: AgentAttachment[] = [];
   const ids = new Set<string>();
@@ -76,8 +77,8 @@ export function parseAttachments(raw: unknown): AgentAttachment[] | { error: str
     const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
     if (typeof r.id !== "string" || !ID.test(r.id) || ids.has(r.id)) return { error: "each attachment needs its own id (a UUID)" };
     if (typeof r.name !== "string" || !r.name.trim() || r.name.length > 500) return { error: "each attachment needs a name" };
-    if (r.type !== undefined && (typeof r.type !== "string" || (r.type !== "" && !MIME.test(r.type)))) return { error: "an attachment's type must be a MIME type" };
-    if (typeof r.data !== "string" || !B64.test(r.data) || r.data.length % 4 !== 0) return { error: "an attachment's data must be base64" };
+    if (r.type !== undefined && (typeof r.type !== "string" || (r.type !== "" && !MIME.test(r.type)))) return { error: appSent("an attachment's type", "a MIME type") };
+    if (typeof r.data !== "string" || !B64.test(r.data) || r.data.length % 4 !== 0) return { error: appSent("an attachment's data", "base64") };
     const size = decodedSize(r.data);
     if (size > ATTACH_FILE_MAX) return { error: `${r.name} is larger than ${ATTACH_FILE_MAX / 1024 / 1024} MB`, status: 413 };
     total += size;

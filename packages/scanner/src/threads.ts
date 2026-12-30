@@ -1,3 +1,4 @@
+import { appSent, youGave } from "@pervidere/schema/say";
 import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -241,7 +242,7 @@ export class HttpError extends Error {
 }
 
 export async function createThread(ctx: ThreadsCtx, path: string, title: string, isolated: boolean, flow = false, uncommitted = false): Promise<ThreadRecord> {
-  if (!validTitle(title)) throw new HttpError(400, "title must be 1–120 characters without control characters");
+  if (!validTitle(title)) throw new HttpError(400, youGave("The title", "1–120 characters without control characters"));
   const rootDir = real(path);
   if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) throw new HttpError(400, `Not a folder: ${path}`);
   if (resolveThread(ctx, rootDir)) throw new HttpError(400, "A thread's own folder can't have threads of its own");

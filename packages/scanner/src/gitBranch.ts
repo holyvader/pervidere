@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { ISSUE_KEYS, PROVIDER_KEYS } from "@pervidere/schema/legacy";
@@ -186,7 +187,7 @@ export const PROVIDER_VALUES = ["github", "gitlab", "none", "auto"] as const;
  */
 export async function gitSetProvider(ctx: ThreadsCtx, path: unknown, remote: unknown, provider: unknown): Promise<Answer> {
   if (!isRemoteName(remote)) return err(400, "invalid", "A valid remote name is required");
-  if (typeof provider !== "string" || !(PROVIDER_VALUES as readonly string[]).includes(provider)) return err(400, "invalid", "provider must be github, gitlab, none or auto");
+  if (typeof provider !== "string" || !(PROVIDER_VALUES as readonly string[]).includes(provider)) return err(400, "invalid", appSent("provider", "github, gitlab, none or auto"));
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
   const exists = await git(r.repo, ["config", "--local", "--get", `remote.${remote}.url`]).then((s) => !!s.trim(), () => false);

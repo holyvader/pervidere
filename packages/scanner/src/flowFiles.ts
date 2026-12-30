@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -517,7 +518,7 @@ const fail = (status: number, error: string): Answer => ({ status, body: { error
 export async function flowFilesRequest(sub: string, method: string | undefined, contentType: string, body: unknown, ctx: { knownRoot?: (root: string) => boolean } = {}): Promise<Answer> {
   if (sub !== "/preview" && sub !== "/range" && sub !== "/still") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   const b = (body && typeof body === "object" && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
   const root = projectRoot(resolve(b.path));
@@ -528,14 +529,14 @@ export async function flowFilesRequest(sub: string, method: string | undefined, 
     const rules = parseRules(hits.map((h) => h?.rule));
     if (typeof rules === "string") return fail(400, rules);
     const inside = (f: unknown) => typeof f === "string" && !f.split(/[\\/]/).includes("..") && !/^[/\\]|\0/.test(f);
-    if (!hits.every((h) => Array.isArray(h!.files) && h!.files.length <= 500 && h!.files.every((f) => inside(f?.file)))) return fail(400, "hits: what a turn found");
+    if (!hits.every((h) => Array.isArray(h!.files) && h!.files.length <= 500 && h!.files.every((f) => inside(f?.file)))) return fail(400, appSent("hits", "what a turn found"));
     return { status: 200, body: { hits: await stillThere(root, hits as FlowFileHit[]) } };
   }
   const rules = parseRules(sub === "/preview" ? [b.rule] : b.rules);
   if (typeof rules === "string") return fail(400, rules);
   if (sub === "/preview") return { status: 200, body: await previewRule(root, rules[0]!) };
-  if (typeof b.to !== "string" || !SHA.test(b.to) || (b.from !== undefined && (typeof b.from !== "string" || !SHA.test(b.from)))) return fail(400, "from and to must be commits");
-  if (b.onto !== undefined && (typeof b.onto !== "string" || !/^[\w][\w./-]{0,200}$/.test(b.onto))) return fail(400, "onto must be a branch");
+  if (typeof b.to !== "string" || !SHA.test(b.to) || (b.from !== undefined && (typeof b.from !== "string" || !SHA.test(b.from)))) return fail(400, appSent("from and to", "commits"));
+  if (b.onto !== undefined && (typeof b.onto !== "string" || !/^[\w][\w./-]{0,200}$/.test(b.onto))) return fail(400, appSent("onto", "a branch"));
   try {
     // a branch's first push: from where it left the other one
     const from = b.onto ? (await run("git", ["merge-base", "--end-of-options", `refs/remotes/${b.onto as string}`, b.to], { cwd: root })).stdout.trim() : (b.from as string | undefined);

@@ -222,8 +222,8 @@ describe("validateLoop", () => {
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "" } })], []))).toContain("Verdict words: fill in both, or leave both empty.");
     expect(msgs(graph([agent("a", { verdict: { pass: "ok", fail: "NO" } })], []))).toContain("Verdict words: capital letters and spaces only.");
     expect(msgs(graph([agent("a", { verdict: { pass: "OK", fail: "OK" } })], []))).toContain("Verdict words must differ.");
-    expect(msgs(graph([agent("a")], [], { handoff: ".claude" }))).toContain("handoff: not inside .git, .claude or node_modules");
-    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(msgs(graph([agent("a")], [], { handoff }))).toContain("handoff: not inside .git, .claude or node_modules");
+    expect(msgs(graph([agent("a")], [], { handoff: ".claude" }))).toContain("The handoff folder can't be inside .git, .claude or node_modules. Pick another folder for it in the flow's editor.");
+    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(msgs(graph([agent("a")], [], { handoff }))).toContain("The handoff folder can't be inside .git, .claude or node_modules. Pick another folder for it in the flow's editor.");
     expect(msgs(graph([agent("a", { label: "a\u0001" })], []))).toContain("Name: one line, up to 60 characters.");
     const warn = validateLoop(graph([agent("a"), agent("b")], []));
     expect(warn).toEqual([{ level: "warning", node: "b", message: "Can't be reached from the start." }]);

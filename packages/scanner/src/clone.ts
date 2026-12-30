@@ -1,3 +1,4 @@
+import { NOT_JSON } from "@pervidere/schema/say";
 import { spawn } from "node:child_process";
 import { accessSync, constants, lstatSync, mkdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -415,7 +416,7 @@ export interface CloneJob {
  */
 export function startClone(method: string, contentType: string, body: unknown, onEvent: (e: CloneEvent) => void): { status: number; body: { error: string } } | { job: CloneJob } {
   if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
   const target = cloneTarget(body);
   if ("error" in target) return { status: 400, body: { error: target.error } };
   const git = gitPath();

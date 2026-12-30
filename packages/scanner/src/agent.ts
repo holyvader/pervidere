@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -127,7 +128,7 @@ const forOthers = (o: Partial<Options>): Partial<Options> => ({ ...o, agent: und
 
 /** The models another assistant offers (GET /api/agent/models?engine=): asked of its tool, or why it can't say. */
 export async function engineModels(engine: string | null): Promise<{ status: number; body: unknown }> {
-  if (engine !== "codex" && engine !== "gemini") return { status: 400, body: { error: "engine must be codex or gemini" } };
+  if (engine !== "codex" && engine !== "gemini") return { status: 400, body: { error: appSent("engine", "codex or gemini") } };
   if (fakeAgentOn()) return { status: 200, body: { models: [{ id: `fake-${engine}`, label: `Fake ${ENGINE_NAME[engine]}` }] } };
   const { path, error } = await findEngine(engine);
   if (!path) return { status: 503, body: { error } };
@@ -552,7 +553,7 @@ export function resolveTurn(req: AgentRequest, ctx?: ThreadsCtx): ResolvedTurn |
   if (req.fork !== undefined && !lane) return { error: "fork needs a lane", status: 400 };
   if (req.fork !== undefined && req.scope !== undefined) return { error: "A step with its own copy has no scope", status: 400 };
   if (req.fork !== undefined && (req.mode === "ask" || req.mode === "plan")) return { error: "A step with its own copy edits: not in Read only or Plan", status: 400 };
-  if (lane && req.mode !== "ask" && !req.scope && req.fork === undefined) return { error: "A parallel step must be read only or have a scope", status: 400 };
+  if (lane && req.mode !== "ask" && !req.scope && req.fork === undefined) return { error: "A parallel step has to be read-only or have a folder of its own to write in. Set one of the two on the step in the flow's editor.", status: 400 };
   const scoped = req.scope !== undefined ? { scope: req.scope } : {};
   let t: ResolvedTurn = { root, thread, cwd: dir, isolated: false, lane, ...scoped };
   if (thread !== "main") {
@@ -1241,25 +1242,25 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   if (typeof b.path !== "string" || !b.path) return { error: "path is required" };
   if (typeof b.prompt !== "string" || !b.prompt.trim()) return { error: "prompt is required" };
-  if (b.engine !== undefined && !AGENT_ENGINES.includes(b.engine as AgentEngine)) return { error: `engine must be one of ${AGENT_ENGINES.join(", ")}` };
+  if (b.engine !== undefined && !AGENT_ENGINES.includes(b.engine as AgentEngine)) return { error: appSent(`engine`, `one of ${AGENT_ENGINES.join(", ")}`) };
   // both end up as `claude` arguments: never one that starts with a dash (an option)
-  if (b.resume !== undefined && (typeof b.resume !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(b.resume))) return { error: "resume must be a session id" };
-  if (b.model !== undefined && (typeof b.model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(b.model))) return { error: "model must be a model name" };
-  if (b.snapshot !== undefined && (typeof b.snapshot !== "string" || !/^[\w.-]+\.json$/.test(b.snapshot) || b.snapshot === "index.json")) return { error: "snapshot must be a snapshot file name" };
-  if (b.baseline !== undefined && (typeof b.baseline !== "string" || !/^[0-9a-f-]{36}$/.test(b.baseline))) return { error: "baseline must be a baseline id" };
-  if (b.mode !== undefined && !AGENT_MODES.includes(b.mode as AgentMode)) return { error: `mode must be one of ${AGENT_MODES.join(", ")}` };
-  if (b.agent !== undefined && (typeof b.agent !== "string" || !ENTRY_NAME.test(b.agent))) return { error: "agent must be an agent name" };
-  if (b.thread !== undefined && (typeof b.thread !== "string" || !THREAD_ID.test(b.thread))) return { error: "thread must be a thread id" };
-  if (b.effort !== undefined && !EFFORTS.includes(b.effort as Effort)) return { error: `effort must be one of ${EFFORTS.join(", ")}` };
-  if (b.instructions !== undefined && (typeof b.instructions !== "string" || b.instructions.length > INSTRUCTIONS_MAX || b.instructions.includes("\u0000"))) return { error: `instructions must be text of at most ${INSTRUCTIONS_MAX} characters` };
-  if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: "lane must be a step id" };
-  if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: "scope must be a project-relative path outside .git, .claude and node_modules" };
-  if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: "fork must be a fork id" };
+  if (b.resume !== undefined && (typeof b.resume !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(b.resume))) return { error: appSent("resume", "a session id") };
+  if (b.model !== undefined && (typeof b.model !== "string" || !/^\w[\w.[\]-]{0,99}$/.test(b.model))) return { error: appSent("model", "a model name") };
+  if (b.snapshot !== undefined && (typeof b.snapshot !== "string" || !/^[\w.-]+\.json$/.test(b.snapshot) || b.snapshot === "index.json")) return { error: appSent("snapshot", "a snapshot file name") };
+  if (b.baseline !== undefined && (typeof b.baseline !== "string" || !/^[0-9a-f-]{36}$/.test(b.baseline))) return { error: appSent("baseline", "a baseline id") };
+  if (b.mode !== undefined && !AGENT_MODES.includes(b.mode as AgentMode)) return { error: appSent(`mode`, `one of ${AGENT_MODES.join(", ")}`) };
+  if (b.agent !== undefined && (typeof b.agent !== "string" || !ENTRY_NAME.test(b.agent))) return { error: appSent("agent", "an agent name") };
+  if (b.thread !== undefined && (typeof b.thread !== "string" || !THREAD_ID.test(b.thread))) return { error: appSent("thread", "a thread id") };
+  if (b.effort !== undefined && !EFFORTS.includes(b.effort as Effort)) return { error: appSent(`effort`, `one of ${EFFORTS.join(", ")}`) };
+  if (b.instructions !== undefined && (typeof b.instructions !== "string" || b.instructions.length > INSTRUCTIONS_MAX || b.instructions.includes("\u0000"))) return { error: appSent(`instructions`, `text of at most ${INSTRUCTIONS_MAX} characters`) };
+  if (b.lane !== undefined && (typeof b.lane !== "string" || !LANE_RE.test(b.lane))) return { error: appSent("lane", "a step id") };
+  if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: appSent("scope", "a project-relative path outside .git, .claude and node_modules") };
+  if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: appSent("fork", "a fork id") };
   const attachments = b.attachments === undefined ? undefined : parseAttachments(b.attachments);
   if (attachments && "error" in attachments) return { error: attachments.error };
   const fileRules = b.fileRules === undefined ? undefined : parseRules(b.fileRules);
   if (typeof fileRules === "string") return { error: fileRules };
-  if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: "skillsOff must be up to 100 skill names" };
+  if (b.skillsOff !== undefined && (!Array.isArray(b.skillsOff) || b.skillsOff.length > 100 || !b.skillsOff.every((n) => typeof n === "string" && ENTRY_NAME.test(n)))) return { error: appSent("skillsOff", "up to 100 skill names") };
   return {
     path: b.path,
     prompt: b.prompt,

@@ -186,7 +186,7 @@ test("the flow's file holds the settings, from version 9, and nothing leads to s
   const ok = parseLoop(g(files));
   expect(typeof ok).toBe("object");
   expect(loopVersion(ok as never)).toBe(9);
-  expect(parseLoop(g(files, 8))).toContain("version: 9");
+  expect(parseLoop(g(files, 8))).toContain('"version": 9');
   expect(parseLoop(g({ ...files, limit: 0 }))).toContain("limit");
   expect(parseLoop(g({ ...files, after: "save" }))).toContain("when to look");
   expect(parseLoop(g(files, 9, [{ id: "e", from: "a", to: "f", when: "always" }]))).toContain("only starts");

@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { CONTRACTS_DIR, type ContractsInfo, type ContractTexts, cleanTags, type ImportCheck, parseContract, setTags, splitReasons, whyFileOf } from "@pervidere/schema/contracts";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -14,7 +15,7 @@ export function contractsGate(sub: string, method: string | undefined, contentTy
   if (sub === "/draft" && method === "GET") return undefined;
   if (!["/known", "/reasons", "/tags", "/create", "/rule", "/check", "/restore", "/draft", "/draft/stop", "/draft/save", "/draft/forget"].includes(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   return undefined;
 }
 
@@ -34,7 +35,7 @@ export async function contractsRequest(sub: string, method: string | undefined, 
   if (sub === "/rule") return addRule(root, b, ctx.env);
   if (sub === "/restore") return restore(root, b.file, b.text, b.now);
   if (sub === "/check") {
-    if (b.texts !== undefined && !areTexts(root, b.texts)) return fail(400, "texts: contract files of this project with their text");
+    if (b.texts !== undefined && !areTexts(root, b.texts)) return fail(400, appSent("texts", "contract files of this project with their text"));
     return { status: 200, body: await contractsCheck(root, ctx.env, b.texts) };
   }
   return { status: 200, body: await contractsInfo(root, ctx.env) };
@@ -187,7 +188,7 @@ export async function addRule(root: string, r: Record<string, unknown>, env: Con
   if (kind !== "outside" && !targets) return fail(400, "Say what must not be imported: folders, files or packages");
   if (kind !== "never" && !files) return fail(400, "Say which files");
   const setting = kind === "never" ? `never imports: ${targets}` : kind === "only" ? `only ${files} imports: ${targets}` : kind === "outside" ? `outside uses only: ${files}` : undefined;
-  if (!setting) return fail(400, "kind: never, only or outside");
+  if (!setting) return fail(400, appSent("kind", "never, only or outside"));
   const { info, texts } = await contractsCheck(root, env, undefined, { tests: false });
   const ids = info.folders.flatMap((f) => f.files.flatMap((c) => c.lines.map((l) => l.id)));
   const own = info.folders.find((f) => f.dir === dir)?.files ?? [];

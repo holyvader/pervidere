@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -160,14 +161,14 @@ export async function threadsRequest(subPath: string, method: string, query: URL
     }
     if (sub === "/fork" || sub === "/fork/finish" || sub === "/forks") return await forksRequest(sub, method, query, contentType, body, ctx);
     if (method !== "POST") return { status: 405, body: { error: "GET or POST only" } };
-    if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+    if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
     const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
     if (typeof b.path !== "string" || !b.path) return { status: 400, body: { error: "path is required" } };
     if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true, b.uncommitted === true) };
-    if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a thread id" } };
+    if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: appSent("id", "a thread id") } };
     if (sub === "/finish") {
       if (b.action === "close") return { status: 200, body: await closeThread(ctx, b.path, b.id) };
-      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard, close or tidy" } };
+      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: appSent("action", "apply, keep, discard, close or tidy") } };
       return { status: 200, body: await finishThread(ctx, b.path, b.id, b.action) };
     }
     return { status: 404, body: { error: "not found" } };

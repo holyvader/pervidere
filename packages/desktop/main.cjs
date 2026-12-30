@@ -191,7 +191,7 @@ function start(win) {
   // from source only (tests, a sidecar started by hand): a loopback sidecar that's already running
   if (!app.isPackaged && process.env.PERVIDERE_SIDECAR_URL) {
     const url = menuBar.sidecarUrlFrom(process.env.PERVIDERE_SIDECAR_URL, app.isPackaged);
-    if (!url) return showFailure(win, "PERVIDERE_SIDECAR_URL must be a loopback http address (http://127.0.0.1:<port>).", String(process.env.PERVIDERE_SIDECAR_URL).slice(0, 200));
+    if (!url) return showFailure(win, "The setting PERVIDERE_SIDECAR_URL has to be an address on this computer (http://127.0.0.1:<port>). Change it, or remove it, and start the app again.", String(process.env.PERVIDERE_SIDECAR_URL).slice(0, 200));
     sidecarOrigin = new URL(url).origin;
     console.log(`[pervidere] opening ${url}`);
     void win.loadURL(url);

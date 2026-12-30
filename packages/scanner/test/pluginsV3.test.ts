@@ -16,7 +16,7 @@ describe("validateManifest v4: views[].search", () => {
     expect(r.manifest?.contributes?.views?.[0]?.search).toBeUndefined();
   });
   test.each([true, "", "a\nb", "x".repeat(61)])("%p isn't a placeholder", (search) => {
-    expect(m(4, { search }).errors.join(" ")).toContain("search must be");
+    expect(m(4, { search }).errors.join(" ")).toContain("search should be");
   });
 });
 
@@ -33,7 +33,7 @@ describe("validateManifest v3: views[].container", () => {
     expect(r.manifest?.contributes?.views?.[0]?.container).toBe(c as "left");
   });
   test("an unknown container is an error", () => {
-    expect(m(3, { container: "top" }).errors.join(" ")).toContain('container must be "left", "right" or "bottom"');
+    expect(m(3, { container: "top" }).errors.join(" ")).toContain('container should be "left", "right" or "bottom"');
   });
   test("on apiVersion 2 the container is dropped with a warning (it starts in the left sidebar)", () => {
     const r = m(2, { container: "right" });

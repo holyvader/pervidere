@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, flowNeeds, inFlow, youGave } from "@pervidere/schema/say";
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -66,19 +67,19 @@ function parseSchedule(v: unknown): FlowSchedule | undefined {
 /** A handoff folder's problem (also the viewer's, lib/loopGraph.ts `handoffProblem`). */
 export function handoffProblem(h: string): string | undefined {
   const segs = h.split("/");
-  if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return "handoff: a project-relative folder (letters, digits, . _ -, joined by /)";
+  if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return inFlow("the handoff folder", "a folder inside the project (letters, digits, . _ -, joined by /)");
   // Lower-cased: on a case-insensitive file system (macOS) .GIT is .git.
   const low = segs.map((s) => s.toLowerCase());
-  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
+  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "The handoff folder can't be inside .git, .claude or node_modules. Pick another folder for it in the flow's editor.";
   return undefined;
 }
 
 function parseNode(v: unknown, i: number): LoopNode | string {
   const at = `nodes[${i}]`;
-  if (!isObj(v)) return `${at}: an object`;
-  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return `${at}.id: lowercase letters, digits and dashes, up to 32`;
-  if (!line(v.label, 60)) return `${at}.label: one line, up to 60 characters`;
-  if (!coord(v.x) || !coord(v.y)) return `${at}.x / y: numbers up to 100000`;
+  if (!isObj(v)) return inFlow(`${at}`, `an object`);
+  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return inFlow(`${at}.id`, `lowercase letters, digits and dashes, up to 32`);
+  if (!line(v.label, 60)) return inFlow(`${at}.label`, `one line, up to 60 characters`);
+  if (!coord(v.x) || !coord(v.y)) return inFlow(`${at}.x / y`, `numbers up to 100000`);
   const { id, label } = v;
   const pos = { x: v.x, y: v.y };
   if (v.kind === "end" || v.kind === "contracts") return { id, kind: v.kind, label, ...pos };
@@ -95,27 +96,27 @@ function parseNode(v: unknown, i: number): LoopNode | string {
   if (v.kind === "action") return ACTION_KINDS.includes(v.do as FlowActionKind) ? { id, kind: "action", label, do: v.do as FlowActionKind, ...pos } : `${at}.do: ${ACTION_KINDS.join(", ")}`;
   if (v.kind === "parallel") return v.join === "all" || v.join === "any" ? { id, kind: "parallel", label, join: v.join, ...pos } : `${at}.join: all or any`;
   if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
-  if (typeof v.instructions !== "string" || v.instructions.length > 8000) return `${at}.instructions: up to 8000 characters`;
-  if (INSTRUCTIONS_CONTROL.test(v.instructions)) return `${at}.instructions: no control characters other than tab and newline`;
+  if (typeof v.instructions !== "string" || v.instructions.length > 8000) return inFlow(`${at}.instructions`, `up to 8000 characters`);
+  if (INSTRUCTIONS_CONTROL.test(v.instructions)) return inFlow(`${at}.instructions`, `free of control characters other than tab and newline`);
   if (v.kind === "human") return { id, kind: "human", label, instructions: v.instructions, ...pos };
-  if (v.kind !== "agent") return `${at}.kind: agent, script, human, contracts, event, action, parallel or end`;
-  if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return `${at}.agent: an agent's name or ""`;
-  if (v.skill !== undefined && (typeof v.skill !== "string" || !ENTRY_NAME.test(v.skill))) return `${at}.skill: a skill's name`;
-  if (v.readOnly !== undefined && typeof v.readOnly !== "boolean") return `${at}.readOnly: true or false`;
-  if (v.fresh !== undefined && typeof v.fresh !== "boolean") return `${at}.fresh: true or false`;
+  if (v.kind !== "agent") return inFlow(`${at}.kind`, `agent, script, human, contracts, event, action, parallel or end`);
+  if (typeof v.agent !== "string" || (v.agent !== "" && !ENTRY_NAME.test(v.agent))) return inFlow(`${at}.agent`, `an agent's name or ""`);
+  if (v.skill !== undefined && (typeof v.skill !== "string" || !ENTRY_NAME.test(v.skill))) return inFlow(`${at}.skill`, `a skill's name`);
+  if (v.readOnly !== undefined && typeof v.readOnly !== "boolean") return inFlow(`${at}.readOnly`, `true or false`);
+  if (v.fresh !== undefined && typeof v.fresh !== "boolean") return inFlow(`${at}.fresh`, `true or false`);
   let verdict: { pass: string; fail: string } | undefined;
   if (v.verdict !== undefined) {
     const w = v.verdict;
     const ok = (x: unknown): x is string => typeof x === "string" && WORD_RE.test(x) && !/ {2}| $/.test(x);
-    if (!isObj(w) || !ok(w.pass) || !ok(w.fail) || w.pass === w.fail) return `${at}.verdict: two different words in capital letters`;
+    if (!isObj(w) || !ok(w.pass) || !ok(w.fail) || w.pass === w.fail) return inFlow(`${at}.verdict`, `two different words in capital letters`);
     verdict = { pass: w.pass, fail: w.fail };
   }
-  if (v.writes !== undefined && (typeof v.writes !== "string" || CONTROL.test(v.writes) || !WRITES_RE.test(v.writes.replaceAll("{round}", "1")))) return `${at}.writes: a file name ({round} allowed)`;
-  if (v.group !== undefined && (typeof v.group !== "string" || !ID_RE.test(v.group))) return `${at}.group: a step id`;
+  if (v.writes !== undefined && (typeof v.writes !== "string" || CONTROL.test(v.writes) || !WRITES_RE.test(v.writes.replaceAll("{round}", "1")))) return inFlow(`${at}.writes`, `a file name ({round} allowed)`);
+  if (v.group !== undefined && (typeof v.group !== "string" || !ID_RE.test(v.group))) return inFlow(`${at}.group`, `a step id`);
   // a branch that edits its own copy: only `true`, only on a branch, never read only
-  if (v.tree !== undefined && v.tree !== true) return `${at}.tree: true`;
-  if (v.tree && v.group === undefined) return `${at}.tree: only a step inside a parallel group edits its own copy`;
-  if (v.tree && v.readOnly) return `${at}.tree: a read-only step can't edit its own copy`;
+  if (v.tree !== undefined && v.tree !== true) return inFlow(`${at}.tree`, `true`);
+  if (v.tree && v.group === undefined) return inFlow(`${at}.tree`, `only a step inside a parallel group edits its own copy`);
+  if (v.tree && v.readOnly) return inFlow(`${at}.tree`, `a read-only step can't edit its own copy`);
   return {
     id,
     kind: "agent",
@@ -135,32 +136,32 @@ function parseNode(v: unknown, i: number): LoopNode | string {
 
 function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
   const at = `edges[${i}]`;
-  if (!isObj(v)) return `${at}: an object`;
-  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return `${at}.id: lowercase letters, digits and dashes, up to 32`;
-  if (typeof v.from !== "string" || !ids.has(v.from) || typeof v.to !== "string" || !ids.has(v.to)) return `${at}: from and to must be steps of the loop`;
-  if (v.when !== "always" && v.when !== "pass" && v.when !== "fail") return `${at}.when: always, pass or fail`;
-  if (v.max !== undefined && !count(v.max, 1, 10)) return `${at}.max: a whole number from 1 to 10`;
+  if (!isObj(v)) return inFlow(`${at}`, `an object`);
+  if (typeof v.id !== "string" || !ID_RE.test(v.id)) return inFlow(`${at}.id`, `lowercase letters, digits and dashes, up to 32`);
+  if (typeof v.from !== "string" || !ids.has(v.from) || typeof v.to !== "string" || !ids.has(v.to)) return inFlow(`${at}: from and to`, "steps of the flow");
+  if (v.when !== "always" && v.when !== "pass" && v.when !== "fail") return inFlow(`${at}.when`, `always, pass or fail`);
+  if (v.max !== undefined && !count(v.max, 1, 10)) return inFlow(`${at}.max`, `a whole number from 1 to 10`);
   return { id: v.id, from: v.from, to: v.to, when: v.when, ...(v.max !== undefined ? { max: v.max as number } : {}) };
 }
 
 /** Checks a loop graph field by field (spec §6) and rebuilds it from the known fields only, or says what's wrong. */
 export function parseLoop(v: unknown): LoopGraph | string {
-  if (!isObj(v)) return "graph: an object";
+  if (!isObj(v)) return inFlow("the flow", "an object");
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
   if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7 && v.version !== 8 && v.version !== 9 && v.version !== 10 && v.version !== 11) return typeof v.version === "number" && v.version > 11 ? "made by a newer version of the app" : "version: 1 to 11";
-  if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return "name: lowercase letters, digits and dashes, starting with a letter or digit";
-  if (v.title !== undefined && !line(v.title, TITLE_MAX, true)) return `title: one line, up to ${TITLE_MAX} characters`;
-  if (v.description !== undefined && !line(v.description, 200, true)) return "description: one line, up to 200 characters";
-  if (!count(v.max, 1, 10)) return "max: a whole number from 1 to 10";
-  if (v.layout !== "LR" && v.layout !== "TB") return "layout: LR or TB";
+  if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return inFlow("name", "lowercase letters, digits and dashes, starting with a letter or digit");
+  if (v.title !== undefined && !line(v.title, TITLE_MAX, true)) return inFlow(`title`, `one line, up to ${TITLE_MAX} characters`);
+  if (v.description !== undefined && !line(v.description, 200, true)) return inFlow("description", "one line, up to 200 characters");
+  if (!count(v.max, 1, 10)) return inFlow("max", "a whole number from 1 to 10");
+  if (v.layout !== "LR" && v.layout !== "TB") return inFlow("layout", "LR or TB");
   if (v.handoff !== undefined) {
-    if (typeof v.handoff !== "string") return "handoff: a folder";
+    if (typeof v.handoff !== "string") return inFlow("handoff", "a folder");
     const hp = handoffProblem(v.handoff);
     if (hp) return hp;
   }
-  if (v.limit !== undefined && !count(v.limit, 5, 480)) return "limit: minutes, a whole number from 5 to 480";
-  if (!Array.isArray(v.nodes) || v.nodes.length > 30) return "nodes: up to 30";
-  if (!Array.isArray(v.edges) || v.edges.length > 60) return "edges: up to 60";
+  if (v.limit !== undefined && !count(v.limit, 5, 480)) return inFlow("limit", "minutes, a whole number from 5 to 480");
+  if (!Array.isArray(v.nodes) || v.nodes.length > 30) return "A flow can have up to 30 steps. Remove some steps, or split it into two flows.";
+  if (!Array.isArray(v.edges) || v.edges.length > 60) return "A flow can have up to 60 lines between its steps. Remove some lines, or split it into two flows.";
   const nodes: LoopNode[] = [];
   for (const [i, raw] of v.nodes.entries()) {
     const n = parseNode(raw, i);
@@ -176,22 +177,22 @@ export function parseLoop(v: unknown): LoopGraph | string {
     if (edges.some((x) => x.id === e.id)) return `edges[${i}].id: "${e.id}" is used twice`;
     edges.push(e);
   }
-  if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return "start: a step of the flow";
+  if (typeof v.start !== "string" || (v.start !== "" && !ids.has(v.start))) return inFlow("the start", "one of the flow's steps");
   const grouped = groupProblem(nodes, edges, v.start);
   if (grouped) return grouped;
-  if (v.version === 1 && nodes.some((n) => n.kind === "parallel" || (n.kind === "agent" && n.group))) return "version: 2 is needed for parallel groups";
-  if (v.version < 3 && nodes.some((n) => n.kind === "agent" && n.tree)) return "version: 3 is needed for parallel steps that edit";
-  if (v.version < 4 && nodes.some((n) => n.kind === "contracts")) return "version: 4 is needed for a contracts step";
-  if (v.version < 5 && nodes.some((n) => n.kind === "event")) return "version: 5 is needed for an event step";
-  if (v.version < 6 && nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on))) return "version: 6 is needed for this event step";
-  if (v.version < 7 && (v.limit !== undefined || nodes.some((n) => n.kind === "event" && n.on === "schedule"))) return "version: 7 is needed for a schedule or a time limit";
-  if (v.version < 8 && nodes.some((n) => n.kind === "agent" && n.skill)) return "version: 8 is needed for a step with a skill";
-  if (v.version < 9 && nodes.some((n) => n.kind === "event" && n.files)) return "version: 9 is needed for an event about files";
-  if (v.version < 10 && nodes.some(needsVersion10)) return "version: 10 is needed for an event about the architecture";
-  if (v.version < 11 && nodes.some((n) => n.kind === "event" && n.on === "manual")) return "version: 11 is needed for a manual start";
-  if (v.version < 5 && nodes.some((n) => n.kind === "action")) return "version: 5 is needed for an action step";
-  if (nodes.some((n) => n.kind === "event" && onlyStarts(n.on) && edges.some((e) => e.to === n.id))) return "edges: a schedule, a manual start or an event about files only starts a flow, nothing leads to it";
-  if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "start: not the contracts step";
+  if (v.version === 1 && nodes.some((n) => n.kind === "parallel" || (n.kind === "agent" && n.group))) return flowNeeds(2, "parallel groups");
+  if (v.version < 3 && nodes.some((n) => n.kind === "agent" && n.tree)) return flowNeeds(3, "parallel steps that edit");
+  if (v.version < 4 && nodes.some((n) => n.kind === "contracts")) return flowNeeds(4, "a contracts step");
+  if (v.version < 5 && nodes.some((n) => n.kind === "event")) return flowNeeds(5, "an event step");
+  if (v.version < 6 && nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on))) return flowNeeds(6, "this event step");
+  if (v.version < 7 && (v.limit !== undefined || nodes.some((n) => n.kind === "event" && n.on === "schedule"))) return flowNeeds(7, "a schedule or a time limit");
+  if (v.version < 8 && nodes.some((n) => n.kind === "agent" && n.skill)) return flowNeeds(8, "a step with a skill");
+  if (v.version < 9 && nodes.some((n) => n.kind === "event" && n.files)) return flowNeeds(9, "an event about files");
+  if (v.version < 10 && nodes.some(needsVersion10)) return flowNeeds(10, "an event about the architecture");
+  if (v.version < 11 && nodes.some((n) => n.kind === "event" && n.on === "manual")) return flowNeeds(11, "a manual start");
+  if (v.version < 5 && nodes.some((n) => n.kind === "action")) return flowNeeds(5, "an action step");
+  if (nodes.some((n) => n.kind === "event" && onlyStarts(n.on) && edges.some((e) => e.to === n.id))) return "A schedule, a manual start or an event about files only starts a flow, so no line can lead to it. Remove the line that goes to it in the flow's editor.";
+  if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "A flow can't start at its contracts step. Pick another step to start from in the flow's editor.";
   return {
     version: v.version,
     name: v.name,
@@ -217,8 +218,8 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
   }
   if ([...branches.values()].some((c) => c > 4)) return "At most 4 steps run in parallel";
   const isBranch = (id: string) => nodes.some((n) => n.id === id && n.kind === "agent" && !!n.group);
-  if (edges.some((e) => isBranch(e.from) || isBranch(e.to))) return "edges: connect the group, not a step inside it";
-  if (isBranch(start)) return "start: not a step inside a parallel group";
+  if (edges.some((e) => isBranch(e.from) || isBranch(e.to))) return "A line goes to a step inside a parallel group. Connect it to the group instead, in the flow's editor.";
+  if (isBranch(start)) return "A flow can't start at a step inside a parallel group. Start it at the group instead, in the flow's editor.";
   return undefined;
 }
 
@@ -308,10 +309,10 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const b = isObj(body) ? body : {};
   const name = isObj(b.graph) ? b.graph.name : undefined;
   // the name first: nothing builds a path from anything else
-  if (typeof name !== "string" || !NAME_RE.test(name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
-  if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
-  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
-  if (b.from !== undefined && !isScope(b.from)) return fail(400, "from must be project or user");
+  if (typeof name !== "string" || !NAME_RE.test(name)) return fail(400, youGave("The flow's name", "lowercase letters, digits and dashes, starting with a letter or digit"));
+  if (typeof b.create !== "boolean") return fail(400, appSent("create", "true or false"));
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
+  if (b.from !== undefined && !isScope(b.from)) return fail(400, appSent("from", "project or user"));
   if (b.create && b.from !== undefined) return fail(400, "from is only for an edit");
   const scope: Scope = isScope(b.scope) ? b.scope : "project";
   const from: Scope = isScope(b.from) ? b.from : scope;
@@ -362,8 +363,8 @@ export function saveLoop(body: unknown, ctx: LoopsContext = {}): Answer {
 /** Deletes one loop file (rule 9): a regular file only; the folder stays. */
 export function deleteLoop(body: unknown, ctx: LoopsContext = {}): Answer {
   const b = isObj(body) ? body : {};
-  if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
-  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
+  if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, youGave("The flow's name", "lowercase letters, digits and dashes, starting with a letter or digit"));
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
   const root = writeRoot(b, ctx);
   if (typeof root !== "string") return root;
   const dir = loopsDir(root, isScope(b.scope) ? b.scope : "project", ctx.home ?? homedir(), false);
@@ -392,7 +393,7 @@ export function loopsRequest(sub: string, method: string | undefined, params: UR
   }
   if (sub !== "/save" && sub !== "/delete") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   if (body === undefined) return fail(400, "Invalid JSON body");
   return sub === "/save" ? saveLoop(body, ctx) : deleteLoop(body, ctx);
 }

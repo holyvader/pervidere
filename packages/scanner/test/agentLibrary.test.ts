@@ -1,3 +1,4 @@
+import { youGave } from "@pervidere/schema/say";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -165,10 +166,10 @@ describe("write rules", () => {
     const p = project();
     const err = (extra: Record<string, unknown>) => (saveEntry(agent(p, extra), ctx()).body as { error: string }).error;
     expect(err({ description: undefined })).toBe("description is required");
-    expect(err({ description: "a\nb" })).toBe("description must be one line");
-    expect(err({ description: "x".repeat(1001) })).toBe("description must be up to 1000 characters");
+    expect(err({ description: "a\nb" })).toBe(youGave("The description", "one line"));
+    expect(err({ description: "x".repeat(1001) })).toBe(youGave("The description", "up to 1000 characters"));
     expect(err({ prompt: undefined })).toBe("prompt is required");
-    expect(err({ prompt: "x".repeat(FILE_MAX + 1) })).toBe("prompt must be up to 256 KB");
+    expect(err({ prompt: "x".repeat(FILE_MAX + 1) })).toBe(youGave("The instructions", "up to 256 KB"));
     expect(existsSync(join(p, ".claude"))).toBe(false);
   });
 

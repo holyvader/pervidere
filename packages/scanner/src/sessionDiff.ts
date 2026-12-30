@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { closeSync, constants as fsc, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeSync } from "node:fs";
@@ -316,14 +317,14 @@ export async function discardChanges(b: Baseline, only?: readonly string[]): Pro
 /** A discard request's `files` (optional): project-relative paths, compared only. */
 export function parseDiscardFiles(files: unknown): string[] | undefined | { error: string } {
   if (files === undefined) return undefined;
-  if (!Array.isArray(files) || files.length > 5000 || !files.every((f) => typeof f === "string" && f.length < 4096)) return { error: "files must be a list of paths" };
+  if (!Array.isArray(files) || files.length > 5000 || !files.every((f) => typeof f === "string" && f.length < 4096)) return { error: appSent("files", "a list of paths") };
   return files as string[];
 }
 
 /** A discard request's `snapshot` (optional): the open snapshot's file name, read again after a partial discard. */
 export function parseDiscardSnapshot(snapshot: unknown): string | undefined | { error: string } {
   if (snapshot === undefined) return undefined;
-  if (typeof snapshot !== "string" || !/^[\w.-]+\.json$/.test(snapshot) || snapshot === "index.json") return { error: "snapshot must be a snapshot file name" };
+  if (typeof snapshot !== "string" || !/^[\w.-]+\.json$/.test(snapshot) || snapshot === "index.json") return { error: appSent("snapshot", "a snapshot file name") };
   return snapshot;
 }
 

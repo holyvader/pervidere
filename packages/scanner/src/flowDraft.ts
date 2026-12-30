@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, youGave } from "@pervidere/schema/say";
 import { AGENT_ENGINES, type AgentEngine, type LoopGraph } from "@pervidere/schema";
 import { agentsFolder, BUILTIN_AGENTS, skillsFolder } from "./agentLibrary.ts";
 import { type Answer, projectRoot } from "./agentLibrary.ts";
@@ -90,16 +91,16 @@ export function flowPrompt(a: FlowAsk): string {
 /** POST /api/agent/flow-draft: the assistant's flow as it wrote it. Nothing is saved anywhere. */
 export async function flowDraftRequest(method: string | undefined, contentType: string, body: unknown, ctx: LoopsContext = {}, signal?: AbortSignal): Promise<Answer> {
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   if (!isObj(body)) return fail(400, "Invalid JSON body");
   if (typeof body.path !== "string" || !body.path) return fail(400, "path is required");
   const root = projectRoot(body.path);
   if (typeof root !== "string") return root;
   if (ctx.knownRoot && !ctx.knownRoot(root)) return fail(400, "Not an open project");
-  if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > ASK_MAX) return fail(400, `ask: up to ${ASK_MAX} characters`);
+  if (typeof body.ask !== "string" || !body.ask.trim() || body.ask.length > ASK_MAX) return fail(400, youGave("What you ask for", `up to ${ASK_MAX} characters`));
   const engine = body.engine ?? "claude";
-  if (!AGENT_ENGINES.includes(engine as AgentEngine)) return fail(400, "engine must be claude, codex or gemini");
-  if (body.model !== undefined && (typeof body.model !== "string" || !MODEL_NAME.test(body.model))) return fail(400, "model must be a model name");
+  if (!AGENT_ENGINES.includes(engine as AgentEngine)) return fail(400, appSent("engine", "claude, codex or gemini"));
+  if (body.model !== undefined && (typeof body.model !== "string" || !MODEL_NAME.test(body.model))) return fail(400, appSent("model", "a model name"));
   const graph = parseLoop(body.graph);
   if (typeof graph === "string") return fail(400, graph);
   const again = isObj(body.again) && typeof body.again.text === "string" ? { text: body.again.text.slice(0, 64 * 1024), problems: names(body.again.problems, 20) } : undefined;

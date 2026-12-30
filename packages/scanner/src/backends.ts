@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, inFile } from "@pervidere/schema/say";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Backend, BackendCaller, BackendElsewhere, BackendFolder, BackendFolderInfo, BackendList, BackendRead, Snapshot } from "@pervidere/schema";
@@ -37,14 +38,14 @@ export function repoIdOf(url: string): string {
 function problemOf(b: unknown): string | undefined {
   if (!isObj(b)) return "it isn't an object";
   if (!text(b.name, 100)) return "it has no name";
-  if (b.git !== undefined && (!text(b.git) || /^-/.test(b.git) || /^ext::/i.test(b.git))) return `${b.name}: "git" must be the repository's address`;
+  if (b.git !== undefined && (!text(b.git) || /^-/.test(b.git) || /^ext::/i.test(b.git))) return inFile(".pervidere/backends.json", `${b.name}: "git"`, `the repository's address`);
   if (b.git && (/^[a-z][a-z\d+.-]*:\/\/[^@/]*:[^@/]*@/i.test(b.git) || /^https?:\/\/[^@/]+@/i.test(b.git))) return `${b.name}: the address has a sign-in in it. This file goes into git: leave the password or token out`;
-  if (b.branch !== undefined && !text(b.branch)) return `${b.name}: "branch" must be a name`;
+  if (b.branch !== undefined && !text(b.branch)) return inFile(".pervidere/backends.json", `${b.name}: "branch"`, `a name`);
   const within = (v: unknown) => text(v) && !isAbsolute(v) && !/^[a-z][a-z\d+.-]*:/i.test(v) && !v.split(/[\\/]/).includes("..");
-  if (b.folder !== undefined && !within(b.folder)) return `${b.name}: "folder" must be a folder in the repository`;
-  if (b.openapi !== undefined && !within(b.openapi)) return `${b.name}: "openapi" must be a file in the repository`;
+  if (b.folder !== undefined && !within(b.folder)) return inFile(".pervidere/backends.json", `${b.name}: "folder"`, `a folder in the repository`);
+  if (b.openapi !== undefined && !within(b.openapi)) return inFile(".pervidere/backends.json", `${b.name}: "openapi"`, `a file in the repository`);
   if (!Array.isArray(b.answers) || !b.answers.length || !b.answers.every((a) => text(a))) return `${b.name}: "answers" must list what its addresses start with`;
-  if (b.picks !== undefined && !(isObj(b.picks) && Object.values(b.picks).every((v) => typeof v === "string"))) return `${b.name}: "picks" must be endpoints by request`;
+  if (b.picks !== undefined && !(isObj(b.picks) && Object.values(b.picks).every((v) => typeof v === "string"))) return inFile(".pervidere/backends.json", `${b.name}: "picks"`, `endpoints by request`);
   return undefined;
 }
 
@@ -244,19 +245,19 @@ export async function backendsRequest(sub: string, method: string | undefined, q
   }
   if (op !== "save" && op !== "read" && op !== "connectors/save" && !op.startsWith("connectors/draft")) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   if (!isObj(body)) return fail(400, "Invalid JSON body");
   if (op === "read") {
     if (typeof body.dir !== "string" || !isAbsolute(body.dir) || !statSync(body.dir, { throwIfNoEntry: false })?.isDirectory()) return fail(404, "The folder isn't there any more");
-    if (body.folder !== undefined && problemOf({ name: "x", git: "x", answers: ["/"], folder: body.folder })) return fail(400, "folder must be a folder in the repository");
-    if (body.openapi !== undefined && problemOf({ name: "x", git: "x", answers: ["/"], openapi: body.openapi })) return fail(400, "openapi must be a file in the repository");
+    if (body.folder !== undefined && problemOf({ name: "x", git: "x", answers: ["/"], folder: body.folder })) return fail(400, appSent("folder", "a folder in the repository"));
+    if (body.openapi !== undefined && problemOf({ name: "x", git: "x", answers: ["/"], openapi: body.openapi })) return fail(400, appSent("openapi", "a file in the repository"));
     const openapi = body.openapi as string | undefined;
     const top = realpathSync(body.dir);
     const wanted = body.folder ? join(top, body.folder as string) : top;
     if (!existsSync(wanted)) return fail(404, `The repository has no folder ${body.folder as string}`);
     // (a link in the repository could lead out of it)
     const dir = realpathSync(wanted);
-    if (dir !== top && !dir.startsWith(top + sep)) return fail(400, "folder must be a folder in the repository");
+    if (dir !== top && !dir.startsWith(top + sep)) return fail(400, appSent("folder", "a folder in the repository"));
     gone.add(dir);
     const key = `${dir}\0${openapi ?? ""}`;
     let job = reading.get(key);
@@ -282,7 +283,7 @@ export async function backendsRequest(sub: string, method: string | undefined, q
     const r = saveConnectors(root, body.connectors, body.was);
     return "error" in r ? fail(r.status, r.error) : { status: 200, body: r };
   }
-  if (!Array.isArray(body.backends)) return fail(400, "backends must be a list");
+  if (!Array.isArray(body.backends)) return fail(400, appSent("backends", "a list"));
   const old = readBackends(root);
   if (old.error) return fail(409, `${BACKENDS_FILE} can't be read, so it isn't written over: ${old.error}`);
   // (changed by someone else since it was shown: a teammate's pull, an editor)

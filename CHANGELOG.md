@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.154
-- New: A panel you ask an assistant for can list your Jira and Linear tickets, for example the ones in review
+- New: A panel you ask an assistant for can list your Jira and Linear tickets, for example the ones in review (#280)
   Turn Jira or Linear on in Settings › Plugins, then ask for the panel by your own status, project or "mine".
   A ticket opens in the app; the plugin only gives rows, which the app checks and draws itself.
   The assistant is told the names of your statuses and projects, never a ticket.

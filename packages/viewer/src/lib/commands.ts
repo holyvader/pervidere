@@ -51,6 +51,7 @@ import { openAppUpdate, useAppUpdate } from "./appUpdate.ts";
 import { openSyncNews, useSyncNews } from "./syncNews.ts";
 import type { GitRepo } from "@pervidere/schema";
 import { openBackends } from "./backends.ts";
+import { connectAll, connectOffer, useConnect } from "./connectorsDraft.ts";
 import { openCloneDialog } from "./cloneRepo.ts";
 import { canInitRepository, initRepository, projectRepoState, workingTreeRoot } from "./gitInit.ts";
 import { useGitStatus } from "./gitStatus.ts";
@@ -106,6 +107,13 @@ export function testsCommands(): Command[] {
         ]
       : []),
   ];
+}
+
+/** Project: Connect Requests… (the requests the code doesn't tell, all at once, or what an assistant proposed for them: CONN-12). */
+export function connectCommands(): Command[] {
+  const offer = connectOffer(useConnect.getState(), useExplorer.getState().snapshot?.rootDir);
+  if (!offer || !currentEngine()) return [];
+  return [{ id: "project.connect", label: offer.kind === "connect" ? `Project: Connect ${offer.n === 1 ? "1 Request" : `${offer.n} Requests`} the Code Doesn't Tell with ${aiName()}…` : offer.kind === "review" ? `Project: Review ${offer.n === 1 ? "the Proposal" : `${offer.n} Proposals`} for Requests the Code Doesn't Tell…` : "Project: Show the Requests Being Connected…", run: connectAll }];
 }
 
 /** Contracts: … (the .contracts folders and what proves them). */
@@ -355,6 +363,7 @@ export function listCommands(): Command[] {
     { id: "compare.open", label: "Compare: Branch or Pull Request…", run: openCompareList },
     ...gitCommands(),
     ...(st.snapshot ? [{ id: "project.backends", label: "Project: Backends in Other Repositories…", run: () => openBackends(st.snapshot!.rootDir) }] : []),
+    ...connectCommands(),
     { id: "git.clone", label: "Git: Clone…", run: () => openCloneDialog() },
     { id: "side.toggle", label: "View: Toggle Side Panel", keys: keyHint("sidebarToggle"), run: () => useExplorer.getState().setTreeOpen(!useExplorer.getState().treeOpen) },
     { id: "details.toggle", label: useAssistants.getState().on.length ? `View: Toggle the Right Sidebar (Details · ${aiName()})` : "View: Toggle the Right Sidebar", keys: isMac ? "⌥⌘B" : "Ctrl+Alt+B", run: () => useExplorer.getState().setDetailsOpen(!detailsShown(useExplorer.getState())) },

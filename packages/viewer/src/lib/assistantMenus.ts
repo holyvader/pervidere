@@ -14,7 +14,7 @@ const ASKS = /^Ask Claude\b|\bwith Claude$/;
 const ABOUT_AI = /^Start (?:Claude|Assistant) Thread$|^Follow Claude$/;
 
 /** Entries that start something of their own: the conversation on screen isn't part of it, busy or not. */
-const APART = new Set(["ask-review", "generate", "ask-connect"]);
+const APART = new Set(["ask-review", "generate", "ask-connect", "ask-connect-all"]);
 
 /** The assistants that are on besides the one in use, whether that one is at work, and how to ask one of them. */
 export interface Others {

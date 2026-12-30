@@ -6,7 +6,7 @@ import { mayBeOpen, newRequests, readRequests, requestsWord } from "../../graph/
 import { connectorKey } from "../../graph/connectors.ts";
 import { currentEngine, pickAssistant, useAgent, useEngine } from "../../lib/agent.ts";
 import { nameOf, toolStatus, useAssistants } from "../../lib/assistants.ts";
-import { acceptConnect, closeConnect, connectRequests, dropConnect, startConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
+import { acceptConnect, closeConnect, connectRequests, dropConnect, followConnect, startConnect, stopConnect, tickedOf, tickProposal, useConnect } from "../../lib/connectorsDraft.ts";
 import { inSlices } from "../../lib/inSlices.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { useExplorer } from "../../store.ts";
@@ -22,6 +22,11 @@ import { useConnectorsOf } from "./useAnswer.ts";
 
 export function ConnectHost() {
   const open = useConnect((s) => s.open);
+  const root = useExplorer((s) => s.snapshot?.rootDir);
+  // a project opened (again): what an assistant is doing or has proposed for it is followed from here (CONN-12)
+  useEffect(() => {
+    if (root) void followConnect();
+  }, [root]);
   useNewRequests();
   return open ? <ConnectDialog /> : null;
 }
@@ -46,6 +51,7 @@ function useNewRequests() {
       const was = before.current;
       const again = was?.root === snapshot.rootDir && was.snapshot !== snapshot;
       before.current = { root: snapshot.rootDir, snapshot, work };
+      useConnect.setState({ untold: work, untoldRoot: snapshot.rootDir });
       if (!again || !currentEngine()) return;
       const fresh = newRequests(was.work, work);
       const n = fresh.reduce((sum, w) => sum + Math.max(1, w.ways.length), 0);

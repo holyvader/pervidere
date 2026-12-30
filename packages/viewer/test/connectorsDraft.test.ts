@@ -5,15 +5,17 @@ import { dirname, join } from "node:path";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { Connector, ConnectorsDraft, Snapshot } from "@pervidere/schema";
 import { scan } from "../../scanner/src/scan.ts";
-import { connectDialogEntries, dialogEntries, openWork, proposalEntries, requestEntries, workEntries } from "../src/components/backends/backendMenus.tsx";
+import { allEntries, connectDialogEntries, dialogEntries, openWork, proposalEntries, requestEntries, workEntries } from "../src/components/backends/backendMenus.tsx";
 import type { At } from "../src/components/backends/useAnswer.ts";
 import { type CallRow, callTree } from "../src/graph/callTree.ts";
 import { indexConnectors, setConnectors } from "../src/graph/connectors.ts";
-import { openRequests, requestsWord, workOf } from "../src/graph/connectorWork.ts";
+import { openRequests, requestsWord, WAYS, WAYS_ALL, workOf } from "../src/graph/connectorWork.ts";
+import { WAYS_MAX, WAYS_TOTAL, WORK_MAX, workProblem } from "../../scanner/src/connectorsDraft.ts";
 import { buildIndex } from "../src/graph/relations.ts";
 import { menuFor } from "../src/lib/assistantMenus.ts";
-import { tickedOf } from "../src/lib/connectorsDraft.ts";
+import { connectOffer, offerLabel, tickedOf } from "../src/lib/connectorsDraft.ts";
 import { CONNECTOR_FILES } from "./connectorFixture.ts";
+import { Folded } from "../src/components/backends/Folded.tsx";
 
 const getBooking: Connector = { from: { file: "src/api/bookings.ts", name: "getBooking" }, sends: { file: "src/api/send.ts", name: "send" }, request: { method: "GET", path: "/bookings/{id}" }, by: "hand", state: "confirmed" };
 const proposed: Connector = { ...getBooking, from: { file: "src/api/bookings.ts", name: "cancelBooking" }, request: { method: "POST", path: "/bookings/{id}/cancel" }, backend: "shop-api", endpoint: "POST /v1/bookings/:id/cancel", because: [{ file: "src/api/client.ts", line: 4, text: "cancelBooking: {" }, { file: "src/api/bookings.ts", line: 3, text: "call(" }], why: "The registry says so.", by: "codex" };
@@ -35,7 +37,58 @@ const apis = (rows: CallRow[]): Api[] => rows.flatMap((r) => (r.kind === "api" ?
 const labels = (l: MenuEntry[]): string[] => l.flatMap((e) => (e.type === "item" ? [String(e.label)] : e.type === "submenu" ? [String(e.label), ...labels(e.entries).map((x) => `  ${x}`)] : []));
 const names = (way: { name: string }[]) => way.map((p) => p.name).join(" > ");
 
+test("CONN-14 a backend row's closed {…} opens the row and the click goes no further, so the row doesn't open its code", () => {
+  let opened = 0;
+  let stopped = 0;
+  const el = Folded({ toggle: () => opened++ });
+  expect(el.props.children).toBe("{…}");
+  expect(el.props.className).toBe("pv-calls__folded");
+  el.props.onClick({ stopPropagation: () => stopped++ });
+  expect([opened, stopped]).toEqual([1, 1]);
+  el.props.onDoubleClick({ stopPropagation: () => stopped++ });
+  expect([opened, stopped]).toEqual([1, 2]);
+});
+
 describe("connectors proposed by an assistant", () => {
+  test("CONN-13 what the app asks about is never refused for its size: a sender with hundreds of ways to it is taken", () => {
+    expect(WAYS).toBeLessThanOrEqual(WAYS_MAX);
+    expect(WAYS_ALL).toBeLessThanOrEqual(WAYS_TOTAL);
+    const s = snaps[0]!;
+    const index = buildIndex(s);
+    // a generated client: one sender, a way per operation (Bart's project had 93 to one request)
+    const real = openRequests(s, index, undefined)[0]!;
+    const step = real.ways[0]![0]!;
+    const way = (i: number) => [{ ...step, name: `op${i}` }, ...real.ways[0]!.slice(1)];
+    expect(workProblem([{ ...real, ways: Array.from({ length: 93 }, (_, i) => way(i)) }], [])).toBeUndefined();
+    expect(workProblem([{ ...real, ways: Array.from({ length: WAYS }, (_, i) => way(i)) }], [])).toBeUndefined();
+    expect(workProblem(Array.from({ length: WORK_MAX }, () => ({ ...real, ways: Array.from({ length: WAYS_ALL / WORK_MAX }, (_, i) => way(i)) })), [])).toBeUndefined();
+  });
+
+  test("CONN-12 the open project's untold requests are offered at once wherever requests are shown; an assistant at work, then its proposals, come before a new ask, and only for their own project", () => {
+    const work = openRequests(snaps[0]!, buildIndex(snaps[0]!), undefined);
+    const draft = (state: ConnectorsDraft["state"], proposals: Connector[]): ConnectorsDraft => ({ id: "d1", state, engine: "codex", at: 1, asked: 3, proposals, left: [] });
+    const st = { root: "/p", draft: undefined as ConnectorsDraft | undefined, untold: work, untoldRoot: "/p" };
+    expect(connectOffer(st, "/p")).toEqual({ kind: "connect", n: work.length });
+    expect(connectOffer(st, "/other")).toBeUndefined();
+    expect(connectOffer(st, undefined)).toBeUndefined();
+    expect(connectOffer({ ...st, draft: draft("working", []) }, "/p")).toEqual({ kind: "working", n: 3 });
+    expect(connectOffer({ ...st, draft: draft("ready", [proposed, getBooking]) }, "/p")).toEqual({ kind: "review", n: 2 });
+    // (nothing proposed: they can be asked about again; another project's proposals aren't this one's)
+    expect(connectOffer({ ...st, draft: draft("ready", []) }, "/p")).toEqual({ kind: "connect", n: work.length });
+    expect(connectOffer({ ...st, root: "/other", draft: draft("ready", [proposed]) }, "/p")).toEqual({ kind: "connect", n: work.length });
+    expect(connectOffer({ ...st, untold: [], draft: draft("ready", [proposed]) }, "/p")).toEqual({ kind: "review", n: 1 });
+    // on an untold request's own menu (one request is what "Ask Claude what this request is…" is for)
+    expect(labels(allEntries({ kind: "connect", n: 3 }))).toEqual(["Connect all 3 untold requests with Claude"]);
+    expect(labels(allEntries({ kind: "connect", n: 1 }))).toEqual([]);
+    expect(labels(allEntries({ kind: "review", n: 2 }))).toEqual(["Review the 2 proposals for untold requests…"]);
+    expect(labels(allEntries({ kind: "working", n: 3 }))).toEqual(["Show the requests being connected…"]);
+    expect(labels(allEntries(undefined))).toEqual([]);
+    expect(offerLabel({ kind: "connect", n: 3 }, "Codex")).toBe("Connect 3 requests…");
+    expect(offerLabel({ kind: "connect", n: 1 }, "Codex")).toBe("Connect 1 request…");
+    expect(offerLabel({ kind: "review", n: 2 }, "Codex")).toBe("Review 2 proposals…");
+    expect(offerLabel({ kind: "working", n: 3 }, "Gemini")).toBe("Gemini is connecting requests…");
+  });
+
   test("CONN-7 the work: the sender once, with every way to it; a way a connector tells, or the code, isn't asked about", () => {
     for (const s of snaps) {
       const index = buildIndex(s);

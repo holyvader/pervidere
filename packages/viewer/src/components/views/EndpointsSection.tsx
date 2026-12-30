@@ -11,6 +11,10 @@ import { type At, useBackendsOf, useConnectorsOf } from "../backends/useAnswer.t
 import { showDetails } from "../../lib/showDetails.ts";
 import { viewMenuEntries } from "./viewMenu.tsx";
 import { BackendAnswer, BackendChip, backendEntriesOf } from "../backends/BackendAnswer.tsx";
+import { connectAll, useConnectOffer } from "../../lib/connectorsDraft.ts";
+import { ConnectAll } from "../backends/ConnectAll.tsx";
+import { useEngine } from "../../lib/agent.ts";
+import { nameOf } from "../../lib/assistants.ts";
 import "./endpoints.css";
 
 
@@ -43,6 +47,9 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const filter = useRelationFilter({ allGroups: true }).libraries;
+  const offer = useConnectOffer();
+  const engine = useEngine();
+  const ai = engine && nameOf(engine);
   // (the project's connectors tell some requests: worked out again when they change)
   const connectors = useConnectorsOf(snapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- routeEndpoints reads the connectors kept with the snapshot
@@ -81,7 +88,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
     findUsages: () => setUsages({ of: routeId, key: usageKey === ep.key ? undefined : ep.key }),
   });
   const headMenu = (e: MouseEvent) =>
-    openMenu(e, headlineEntries(snapshot, data, { expandAll: () => setKeys(new Set(data.endpoints.map((x) => x.key))), collapseAll: () => setKeys(new Set()), showRoute: () => showDetails(routeId) }), "Endpoints");
+    openMenu(e, headlineEntries(snapshot, data, { expandAll: () => setKeys(new Set(data.endpoints.map((x) => x.key))), collapseAll: () => setKeys(new Set()), showRoute: () => showDetails(routeId), connect: offer && ai ? { offer, run: connectAll } : undefined }), "Endpoints");
   const rowKey = (e: KeyboardEvent, key: string) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -199,6 +206,7 @@ export function EndpointsSection({ routeId }: { routeId: string }) {
         <span className="pv-endpoints__fold" data-open={open} aria-hidden />
         <span className="pv-endpoints__title">Endpoints</span>
         <span className="pv-endpoints__summary">{summaryLine(data)}</span>
+        <ConnectAll />
       </div>
       {open && data.endpoints.length > 0 && (
         <div className="pv-endpoints__list" role="tree" aria-label="Endpoints of this route">

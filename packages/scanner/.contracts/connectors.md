@@ -13,3 +13,5 @@ CFILE-6 a proposed connector holds only when every line it quotes is in the code
 CFILE-7 what doesn't hold goes back to the assistant once; what still doesn't is left out, and said
 CFILE-8 in Restricted mode no assistant is asked about a project's requests
 CFILE-9 the list says which connectors quote a line that isn't in the code as quoted any more
+CFILE-10 proposals waiting for a review are kept until they are accepted or dropped, also when the app is closed, and never in the project
+CFILE-11 when asking an assistant can't start, or it tells nothing, the message says in plain words what is wrong and what to do about it

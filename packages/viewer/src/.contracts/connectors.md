@@ -15,3 +15,6 @@ CONN-8 what an assistant proposes is reviewed before any of it is kept, and what
 CONN-9 a connector says it may be out of date when the function it hangs on changed since it was said, or a line it quotes isn't in the code as quoted; it stays in use until someone says it's still right, changes it or removes it
 CONN-10 a connector whose function is gone is never used, and one the code has made needless isn't either; both are listed in Backends to remove
 CONN-11 after the project is read again, the new requests the code doesn't tell are counted and offered to an assistant; none is asked by itself
+CONN-12 the open project's requests the code doesn't tell are offered to an assistant all at once wherever requests are listed and in the command list; while one is at them, and until its proposals are reviewed, that is what is offered instead, also after another project was opened in between
+CONN-13 what the app asks an assistant about is never refused for its size: however many functions lead to a request
+CONN-14 in a backend's rows of the call tree, the closed body's `{…}` opens the row as it does in the project's own rows; the name and the place open the code

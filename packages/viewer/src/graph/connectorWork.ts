@@ -13,7 +13,9 @@ import type { GraphIndex } from "./relations.ts";
 type Api = Extract<CallRow, { kind: "api" }>;
 /** The functions kept of a way, counted back from the sender: further up, a function sends many things. */
 const WAY_STEPS = 4;
-const WAYS = 400;
+/** As many as the job takes (scanner connectorsDraft.ts WAYS_MAX, WAYS_TOTAL): what is sent is never refused for its size. */
+export const WAYS = 400;
+export const WAYS_ALL = 4000;
 export const WORK_MOST = 400;
 const STARTS = new Set(["component", "hook", "function", "serverAction"]);
 
@@ -47,7 +49,15 @@ function add(s: Snapshot, out: Map<string, ConnectorWork & { seen: Set<string> }
     w.ways.push(way);
   }
 }
-const done = (out: Map<string, ConnectorWork & { seen: Set<string> }>): ConnectorWork[] => [...out.values()].slice(0, WORK_MOST).map(({ seen: _, ...w }) => w);
+function done(out: Map<string, ConnectorWork & { seen: Set<string> }>): ConnectorWork[] {
+  let left = WAYS_ALL;
+  // (past the job's size the later senders keep fewer ways: they are still asked about)
+  return [...out.values()].slice(0, WORK_MOST).map(({ seen: _, ...w }) => {
+    const ways = w.ways.slice(0, Math.max(0, left));
+    left -= ways.length;
+    return { ...w, ways };
+  });
+}
 
 /** One request of the call tree, on the way it's shown on. */
 export function workOf(s: Snapshot, row: Open): ConnectorWork[] {

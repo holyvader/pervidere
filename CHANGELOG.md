@@ -11,11 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.154
+## 0.8.156
 - New: A panel you ask an assistant for can list your Jira and Linear tickets, for example the ones in review (#280)
   Turn Jira or Linear on in Settings › Plugins, then ask for the panel by your own status, project or "mine".
   A ticket opens in the app; the plugin only gives rows, which the app checks and draws itself.
   The assistant is told the names of your statuses and projects, never a ticket.
+## 0.8.155
+- Fixed: Your own commit is no longer announced as news from main, and menus stay open while a file loads (#281)
+  After Commit and push on main, What changed could say "main brought 1 new commit" about the commit you just made. It now lists only what others brought.
+  A right-click menu opened right after the start no longer closes by itself when the code appears.
 
 ## 0.8.153
 - Better: New and deleted files have no change marks beside the scrollbar (#279)

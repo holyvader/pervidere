@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.151
+- Better: New and deleted files have no change marks beside the scrollbar (#279)
+  Everything in them changed, so the marks said nothing. Files you modified keep theirs, in Code, Call tree and Render tree.
+
 ## 0.8.150
 
 - Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)

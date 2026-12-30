@@ -325,6 +325,8 @@ export default function CheckoutPage() {
   const git = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: proj });
   git("init", "-qb", "master"); git("add", "-A"); git("commit", "-qm", "init"); git("checkout", "-qb", "feature/vouchers");
   put("src/checkout/Checkout.tsx", page(true));
+  // a new file, with a change of another file under it in both trees
+  put("src/checkout/Gift.tsx", `import { CartItems } from "./CartItems";\nimport { subtotal } from "./totals";\nimport type { Item } from "./types";\n\nexport function Gift({ items }: { items: Item[] }) {\n  const sum = subtotal(items);\n  return <section title={String(sum)}><CartItems items={items} /></section>;\n}\nexport const GiftNote = () => <p>Wrapped</p>;\n`);
   put("src/checkout/CartItems.tsx", F["src/checkout/CartItems.tsx"]!.replace("return <div><Button>-</Button>", "return <div aria-label=\"Quantity\"><Button>-</Button>"));
   put("src/checkout/Payment.tsx", F["src/checkout/Payment.tsx"]!.replace(`<Method name="Transfer" />`, `<Method name="Transfer" /><Wallet />`) + `export const Wallet = () => <li><Icon name="wallet" />Wallet</li>;\n`);
   put("src/checkout/totals.ts", F["src/checkout/totals.ts"]!.replace("sum > 200", "sum > 150").replace("export function lineTotal(item: Item) {\n  return round(item.price * item.count);\n}\n", ""));

@@ -115,6 +115,16 @@ try {
   await page.waitForTimeout(1200);
   check((await page.locator(".pv-changes-strip").count()) === 0, "LOOK-R18 a file without changes has no strip");
 
+  // a new file: its lines keep their bars, but no strip, in any view
+  for (const view of ["code", "calls", "tree"] as const) {
+    await open(view, "src/checkout/Gift.tsx");
+    const own = view === "code" ? ".cm-pvDiff[data-diff=added]" : ".pv-view__scroll .pv-base-letter";
+    const marked = await page.locator(own).first().waitFor({ timeout: 6000 }).then(() => true, () => false);
+    await page.waitForTimeout(500);
+    check(marked && (await page.locator(".pv-changes-strip").count()) === 0, `IDE-101 a new file has no marks beside the scrollbar (${view})`, { marked });
+    await shot(`new-${view}`);
+  }
+
   // ── the trees ──
   for (const [view, name] of [["calls", "Call tree"], ["tree", "Render tree"]] as const) {
     await open(view);

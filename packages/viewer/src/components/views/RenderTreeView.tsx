@@ -32,7 +32,7 @@ import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
-import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
+import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
@@ -394,15 +394,17 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   // the change marks beside the scrollbar (contract IDE-101): the changed elements, and the closed branches that hide one
   const scroller = useRef<HTMLDivElement>(null);
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
-    if (!snapshot) return new Map<string, RowMark>();
+    // (a new or deleted file has none)
+    if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((r): StripRow => {
       if (r.kind !== "el") return { key: r.key, depth: r.depth, name: r.kind === "when" ? `when ${clip(r.text)}` : r.kind === "section" ? r.label : "" };
       const name = r.el ? displayName(r.el) : r.node.id;
       return { key: r.key, depth: r.depth, id: r.node.id, name: r.el?.kind === "component" ? `<${r.node.tag ?? name} />` : name };
     });
     return rowMarks(flat, new Set(rows.map((r) => r.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, baseChanges]);
+  }, [snapshot, all, rows, baseChanges, baseFiles, file]);
 
   // side by side (F16): a mark picked in Code lands on the rows with a site or condition there (or the
   // element around the line); their branches open, the first scrolls into view, the selection stays

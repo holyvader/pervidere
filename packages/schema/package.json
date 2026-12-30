@@ -12,6 +12,7 @@
     "./coverage": "./src/coverage.ts",
     "./contracts": "./src/contracts.ts",
     "./say": "./src/say.ts",
-    "./panels": "./src/panels.ts"
+    "./panels": "./src/panels.ts",
+    "./designs": "./src/designs.ts"
   }
 }

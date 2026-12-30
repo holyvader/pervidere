@@ -18,6 +18,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   - A view opens where it lives, so the one you keep below stays while you switch the top. On the rails the views of the top place come first, then a line and the views of the bottom place, so an icon's position says where it opens; a half-filled hexagon marks the two on screen. The rails keep every icon when a panel is folded.
   - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
+## 0.8.147
+- Fixed: The Live preview moves to its own window again in the desktop app
+  "Move to a New Window" did nothing since 0.8.98.
+
+## 0.8.146
+- New: claude.ai designs open in a window of the app, and Claude can build from them
+  A link to a design in the chat opens in its own window, where you view, edit and comment on it. You sign in to claude.ai there once.
+  Right-click the link for "Build this with Claude": it reads the artboards themselves, not a picture of them. It needs a claude.ai sign-in in Claude Code, not an API key.
+  Claude only reads designs from the app; it publishes and changes nothing there.
+
 ## 0.8.145
 - Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
   The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.

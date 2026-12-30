@@ -64,6 +64,11 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `instanceof HTMLElement` (another realm), and posts to the frame with that window's `pvPost`. `debugPreviewIn` moves the debugger with it; the
   place is kept in `<userData>/preview-window.json`. e2e: `bun packages/desktop/e2e/previewWindow.ts` (starts the sidecar from source through `PERVIDERE_SIDECAR_BIN`).
   A window destroyed while its page stands on a breakpoint hangs the app: `closesLater` lets the debugger go, waits for the page, then closes (`ONLY=quit REPEAT=4`).
+- **claude.ai designs' windows** (`designWindow.cjs`, pure; the page's side is viewer `lib/designs.ts`; DESK-6): claude.ai can't be framed, so a design's
+  link opens the real page in a window per design, with a session of its own (`persist:claude-ai`). The page asks with an `<a target="pervidere-design"
+  referrerpolicy="origin">`: the shell knows the app by the referrer, which the server's `Referrer-Policy: no-referrer` hides from a plain `window.open`.
+  Claude reads designs through Claude Code's artifact tools (`scanner/src/designs.ts`: `CLAUDE_CODE_ARTIFACT=1`, undocumented, only in a conversation
+  with such a link; a hook refuses everything but reading). e2e: `bun packages/desktop/e2e/designWindow.ts` (a stand-in answers for claude.ai).
 - **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
   shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in

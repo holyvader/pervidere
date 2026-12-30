@@ -1,10 +1,12 @@
 import type { GitRequest } from "@pervidere/schema";
+import { designId } from "@pervidere/schema/designs";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { fetchGit, fetchGitRequests, fetchGitTools } from "./api.ts";
 import { baseBranchOf } from "./branches.ts";
 import { type ChatRemote, type ChatRequest, requestMark, requestOfUrl, requestRef } from "./chatLinks.ts";
 import { openCompare } from "./compareDialog.ts";
+import { openDesign } from "./designs.ts";
 import { openInBrowser } from "./pluginLinks.ts";
 import { useExplorer } from "../store.ts";
 
@@ -115,9 +117,10 @@ export async function openChatRequest(r: ChatRequest): Promise<void> {
   }
 }
 
-/** A chat link's click: its request in the app, else the browser. */
+/** A chat link's click: its request in the app, a claude.ai design in its own window, else the browser. */
 export function openChatLink(url: string): void {
   const r = chatRequestOf(url);
   if (r) void openChatRequest(r);
+  else if (designId(url)) openDesign(url);
   else openInBrowser(url);
 }

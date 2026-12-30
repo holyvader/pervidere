@@ -4,13 +4,14 @@ import { agentHooks, aiName, useAgent } from "./agent.ts";
 import { useAssistants } from "./assistants.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
 import { readSetting, writeSetting } from "./settings.ts";
-import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, moveView, normalizeLayout, putInHalf, resetLocations, rightShown, splitPair, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
+import { viewSources, BUILTIN_VIEWS, clampRatio, type ContainerId, containerOf, containerOfPlace, isLow, isLowPlace, lowShownIn, lowViews, moveView, normalizeLayout, type Place, placeOf, resetLocations, rightShown, type Side, type ViewId, type ViewInfo, type ViewLayout, viewsIn } from "./viewLayout.ts";
 
 /**
  * View containers (R1 / R5 / R6), the state: the layout (lib/viewLayout.ts, `pervidere.viewLayout`), the
  * view being dragged, and the actions every place calls (tabs, menus, the rail, the drop zones, the
- * keys). The left sidebar's shown view stays `treeView` (store), the bottom panel's its `view:<id>`
- * tab (lib/panel.ts), the right sidebar's `layout.right` or Claude (`useAgent.open`).
+ * keys). The left sidebar's top view stays `treeView` (store), the bottom panel's its `view:<id>`
+ * tab (lib/panel.ts), the right sidebar's top view `layout.right` or Claude (`useAgent.open`); a side
+ * panel's bottom place shows `layout.lowShown`.
  */
 
 const KEY = "pervidere.viewLayout";
@@ -50,30 +51,53 @@ export const whereIs = (id: ViewId): ContainerId | undefined => {
 };
 export const viewsInContainer = (c: ContainerId) => viewsIn(layout(), allViews(), c);
 
+/** The place a view lives in now. */
+export const placeOfView = (id: ViewId): Place | undefined => {
+  const v = viewInfo(id);
+  return v && placeOf(layout(), v);
+};
+export const isLowView = (id: ViewId) => !!placeOfView(id)?.endsWith("-low");
+
 /** The right sidebar's views now (Details leaves it while a plugin workspace is shown, as before). */
 export function rightViews(): ViewInfo[] {
   const space = !!useExplorer.getState().pluginSpace;
   return viewsInContainer("right").filter((v) => !(space && v.id === "details"));
 }
+/** A side panel's views in its top place, and in its bottom one. */
+export const topViewsOf = (c: Side) => (c === "right" ? rightViews() : viewsInContainer("left")).filter((v) => !isLow(layout(), v));
+export const lowViewsOf = (c: Side) => lowViews(layout(), c === "right" ? rightViews() : allViews(), c);
+/** The view a side panel's bottom place shows (none: nothing lives there, and the panel is one view). */
+export const lowShownOf = (c: Side) => lowShownIn(layout(), c === "right" ? rightViews() : allViews(), c);
 
-/** What the right sidebar shows: one view, or two stacked (split). */
-export function rightContent(): { split: [ViewId, ViewId] } | { view: ViewId } | undefined {
-  const views = rightViews();
-  const l = layout();
-  const pair = l.split ? splitPair(l, views) : undefined;
-  if (pair) return { split: pair };
+/** The right sidebar's top view. */
+function rightTop(): ViewId | undefined {
   const open = useAgent.getState().open;
-  const view = rightShown(l, views, open);
+  const view = rightShown(layout(), topViewsOf("right"), open);
   // a plugin workspace has its own details: only Claude, when open, stays beside it
   if (!view || (view === "claude" && !open && useExplorer.getState().pluginSpace)) return undefined;
-  return { view };
+  return view;
 }
+
+/**
+ * What the right sidebar shows: two views stacked while something lives in its bottom place, else one.
+ * With nothing on top, the bottom place's view has the whole height.
+ */
+export function rightContent(): { split: [ViewId, ViewId] } | { view: ViewId } | undefined {
+  const top = rightTop();
+  const low = lowShownOf("right");
+  if (top && low) return { split: [top, low] };
+  const view = top ?? low;
+  return view ? { view } : undefined;
+}
+
+/** The left sidebar's side view on screen (the Git workspace keeps the one it came from, folded). */
+const leftOpen = (ex = useExplorer.getState()) => ex.treeOpen && ex.treeView !== "git";
 
 /** Whether `id` is on screen now (its container unfolded and showing it). */
 export function isViewShown(id: ViewId): boolean {
   const c = whereIs(id);
   const ex = useExplorer.getState();
-  if (c === "left") return ex.treeOpen && ex.treeView === id && !ex.pluginSpace;
+  if (c === "left") return isLowView(id) ? leftOpen(ex) && lowShownOf("left") === id : ex.treeOpen && ex.treeView === id && !ex.pluginSpace;
   if (c === "bottom") return usePanel.getState().open && usePanel.getState().tab === panelTabOf(id);
   if (c === "right") {
     const r = rightContent();
@@ -82,25 +106,27 @@ export function isViewShown(id: ViewId): boolean {
   return false;
 }
 
-/** Shows `id` in its container, unfolding it. */
+/** Shows `id` in the place it lives in, unfolding its container: opening a view never moves it (contract IDE-111). */
 export function revealView(id: ViewId) {
   if (id === "claude" && !useAssistants.getState().on.length) return;
   if (id === "claude") agentHooks.classic();
   const c = whereIs(id);
   const ex = useExplorer.getState();
-  if (c === "left") ex.setTreeView(id as TreeView);
-  else if (c === "bottom") showPanel(panelTabOf(id));
-  else if (c === "right") {
-    if (!detailsShown(ex)) ex.setDetailsOpen(true);
-    const pair = layout().split ? splitPair(layout(), rightViews()) : undefined;
-    // split: already one of the two, or it takes the bottom half
-    if (pair) return pair.includes(id) ? undefined : showInHalf(1, id);
-    if (id === "claude") {
-      if (!useAgent.getState().open) useAgent.getState().setOpen(true);
-    } else {
-      save({ ...layout(), right: id });
-      if (useAgent.getState().open) useAgent.getState().setOpen(false);
-    }
+  if (c === "bottom") return showPanel(panelTabOf(id));
+  if (c !== "left" && c !== "right") return;
+  if (isLowView(id)) {
+    save({ ...layout(), lowShown: { ...layout().lowShown, [c]: id } });
+    if (c === "left" && !ex.treeOpen) ex.setTreeOpen(true);
+    if (c === "right" && !detailsShown(ex)) ex.setDetailsOpen(true);
+    return;
+  }
+  if (c === "left") return ex.setTreeView(id as TreeView);
+  if (!detailsShown(ex)) ex.setDetailsOpen(true);
+  if (id === "claude") {
+    if (!useAgent.getState().open) useAgent.getState().setOpen(true);
+  } else {
+    save({ ...layout(), right: id });
+    if (useAgent.getState().open && !isLowView("claude")) useAgent.getState().setOpen(false);
   }
 }
 
@@ -112,16 +138,17 @@ export function foldContainer(c: ContainerId) {
 }
 
 /**
- * Moves a view to another container and shows it there. The place it left shows another of its
- * views; an unmovable view stays (its menu item is disabled with the reason).
+ * Moves a view to another place and shows it there. The place it left shows another of its views (a
+ * bottom place nothing lives in any more closes, and the panel is one view again); an unmovable view
+ * stays (its menu item is disabled with the reason). A container alone means its top place.
  */
-export function moveViewTo(id: ViewId, to: ContainerId) {
+export function moveViewTo(id: ViewId, to: Place) {
   const v = viewInfo(id);
   if (!v || !v.movable) return;
-  const from = containerOf(layout(), v);
+  const from = placeOf(layout(), v);
   if (from === to) return revealView(id);
   save(moveView(layout(), v, to));
-  leave(from, id);
+  if (!isLowPlace(from)) leave(containerOfPlace(from), id);
   // shown in its new place: that's where the user looks next
   revealView(id);
 }
@@ -146,7 +173,7 @@ export const resetViewLocation = (id: ViewId) => {
 /** After `id` left container `c`: that place shows something else. */
 function leave(c: ContainerId, id: ViewId) {
   const ex = useExplorer.getState();
-  if (c === "left" && ex.treeView === id) ex.setTreeView((viewsInContainer("left")[0]?.id ?? "projects") as TreeView);
+  if (c === "left" && ex.treeView === id) ex.setTreeView((topViewsOf("left")[0]?.id ?? "projects") as TreeView);
   if (c === "bottom" && usePanel.getState().tab === panelTabOf(id)) {
     hidePanel();
     usePanel.setState({ tab: "problems" });
@@ -154,43 +181,31 @@ function leave(c: ContainerId, id: ViewId) {
 }
 const leaveAll = (id: ViewId, home: ContainerId) => (["left", "right", "bottom"] as ContainerId[]).filter((c) => c !== home).forEach((c) => leave(c, id));
 
-// ── The right sidebar's split ──────────────────────────────────────────────────────────────────────
+// ── A side panel's two places ────────────────────────────────────────────────────────────────
 
-export const canSplit = () => rightViews().length >= 2;
-export const isSplit = () => !!layout().split && canSplit();
-
-export function setSplit(on: boolean) {
-  const l = layout();
-  if (on) {
-    const pair = splitPair(l, rightViews());
-    if (!pair) return;
-    save({ ...l, split: true, pair });
-    if (!detailsShown(useExplorer.getState())) useExplorer.getState().setDetailsOpen(true);
-  } else {
-    // the view that was on top stays as the one shown
-    const top = splitPair(l, rightViews())?.[0];
-    save({ ...l, split: false, ...(top && top !== "claude" ? { right: top } : {}) });
-    if (top) useAgent.getState().setOpen(top === "claude");
-  }
-}
-
-export function swapSplit() {
-  const pair = splitPair(layout(), rightViews());
-  if (pair) save({ ...layout(), pair: [pair[1], pair[0]] });
-}
-
-/** A half of the split shows `view` (the other half's view swaps in). */
-export function showInHalf(at: 0 | 1, view: ViewId) {
-  const pair = splitPair(layout(), rightViews());
-  if (pair) save({ ...layout(), pair: putInHalf(pair, at, view) });
-}
+/** Whether a side panel shows two views now (something lives in its bottom place, and something is on top). */
+export const isSplit = (c: Side = "right") => {
+  if (c === "left") return !!lowShownOf("left");
+  const r = rightContent();
+  return !!r && "split" in r;
+};
 
 /** The sash's position (written once the drag ends: `persist`). */
-export function setSplitRatio(r: number, persist = true) {
-  const next = { ...layout(), ratio: clampRatio(r) };
+export function setSplitRatio(r: number, persist = true, c: Side = "right") {
+  const next = { ...layout(), [c === "left" ? "leftRatio" : "ratio"]: clampRatio(r) };
   if (persist) save(next);
   else useViewLayout.setState({ layout: next });
 }
+export const splitRatio = (c: Side) => (c === "left" ? layout().leftRatio : layout().ratio);
+
+// a view that lives in the left sidebar's bottom place never becomes its top view: whatever picks it as the side view shows it below
+useExplorer.subscribe((s, prev) => {
+  if (s.treeView === prev.treeView || !isLowView(s.treeView) || whereIs(s.treeView) !== "left") return;
+  const id = s.treeView;
+  const back = isLowView(prev.treeView) ? ((topViewsOf("left")[0]?.id ?? "projects") as TreeView) : prev.treeView;
+  useExplorer.setState({ treeView: back });
+  save({ ...layout(), lowShown: { ...layout().lowShown, left: id } });
+});
 
 export const setRailHidden = (hidden: boolean) => save({ ...layout(), railHidden: hidden });
 
@@ -202,30 +217,25 @@ export const VIEW_DRAG_TYPE = "application/x-pv-view";
 
 // ── Wiring ──────────────────────────────────────────────────────────────────────────────────────────
 
-/** Claude closed while split: the split ends, the other view stays. */
-function endClaudeSplit() {
-  if (whereIs("claude") !== "right" || !layout().split) return;
-  const pair = splitPair(layout(), rightViews());
-  if (pair?.includes("claude")) save({ ...layout(), split: false, right: pair.find((id) => id !== "claude") });
-}
-useAgent.subscribe((s, prev) => {
-  if (prev.open && !s.open) endClaudeSplit();
-});
-
 // ⌃⌘I toggles by what's on screen, wherever Claude lives; opening it (⌃⌘I, a thread, Ask Claude) shows it there
 agentHooks.shown = () => isViewShown("claude");
 agentHooks.hide = () => {
   const where = whereIs("claude");
-  if (where !== "right" && where) foldContainer(where);
-  // a half of the split shows Claude without `open`: closing it changes nothing there, so the split ends here
-  else if (!useAgent.getState().open) endClaudeSplit();
+  if (where === "left" || where === "right") {
+    if (isLowView("claude")) {
+      // a bottom place always shows one of its views: another one of them, else the panel folds
+      const other = lowViewsOf(where).find((v) => v.id !== "claude");
+      if (other && isViewShown("claude")) save({ ...layout(), lowShown: { ...layout().lowShown, [where]: other.id } });
+      else if (isViewShown("claude")) foldContainer(where);
+    } else if (where === "left") foldContainer(where);
+  } else if (where) foldContainer(where);
   useAgent.getState().setOpen(false);
-  // the right sidebar's only view: there is no other to show in its place
+  // the right sidebar's only view on top: there is no other to show in its place
   if (where === "right" && isViewShown("claude")) foldContainer("right");
 };
 agentHooks.unfold = () => {
   const where = whereIs("claude");
-  if (where === "right" || !where) {
+  if ((where === "right" && !isLowView("claude")) || !where) {
     if (!detailsShown(useExplorer.getState())) useExplorer.getState().setDetailsOpen(true);
   } else revealView("claude");
 };

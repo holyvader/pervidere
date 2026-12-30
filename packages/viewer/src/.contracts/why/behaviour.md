@@ -182,8 +182,28 @@ tickets: #270
 Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
 tickets: #272
 
-## IDE-110 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+## IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
+Bart (2026-12-30), after custom panels: he wants Projects on top and a panel of his choice under it, on either side, "left-top / left-bottom or just left"; "if no left-bottom panel then it means just left panel, full height". So there is no Split button and no pair to remember: a panel is split because of where a view lives, and the right sidebar's earlier Split, Swap and "show in the other half" went (a layout saved with a split keeps its lower view in right bottom).
+tickets: #269
+
+## IDE-111 a view opens in the place it lives in: opening one changes the top of its panel and leaves the bottom alone, until you move a view there yourself
+Bart (2026-12-30): "if something is in left bottom then opening a new panel opens it in left-top, unless it is moved to the left bottom". The view kept below (his panel) must not be pushed out by ordinary work in the Explorer, Search or Changes; a bottom place shows one of its views at a time, as the top does.
+tickets: #269
+
+## IDE-112 the rails keep every icon whether a panel is folded or not; the one view shown has the whole hexagon, of two the top one its upper half and the bottom one its lower half, as outlines while folded
+Bart (2026-12-30) picked half-filled hexagons out of three drawings (canvas: https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ), and asked that the other icons don't disappear when a panel is collapsed, "so the rails stay stable". The half says which of the two is on top without adding anything to the rail, and works when the two icons aren't neighbours.
+tickets: #269
+
+## IDE-113 the right panel works as the left one: a title over its view and no tabs, and its icon rail stays at the window's edge, open or folded, to switch its views
+Bart (2026-12-30), on the first build of the places: "tabs must gone - we follow how the left panel works". With a top and a bottom place, tabs over each half were a second way to switch beside the rail; the left panel has one way, its activity bar. A click on the icon of the view already shown folds the panel, as on the left. The rail can still be hidden from its menu; a view's title menu brings it back.
+tickets: #269
+
+## IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
+Bart (2026-12-30), on the first build: "inactive icons do not bring information to which panel (bottom/top) they are attached to". Of three drawings (canvas https://claude.ai/artifact/V7UJePK3dau4CBYv7rQSfQ, board "Rail marks, redesigned") he picked A, two groups, over a half outline on every icon and a small mark on bottom views only. He also asked there that the half a shown view does not own is dimmed blue, not empty, and that the hexagon's border has one width (IDE-112).
+tickets: #269
+
+## IDE-120 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
 Bart (2026-12-30): "keeping existing view - if main view is code it stays here. The same rule when switching from project panel". A kept project used to bring back the view, the side view and the Welcome tab it was left with, so going between worktrees of one repository kept moving you. The Diagram stays open for the same reason (it used to close for a project opened for the first time); it is still empty then (IDE-5)
 
-## IDE-111 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one
+## IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one
 Bart (2026-12-30) asked for the Projects panel to be reflected in the top bar's dropdown. That was a flat list of recent folders, where four checkouts of one repository had the same name and only their paths told them apart

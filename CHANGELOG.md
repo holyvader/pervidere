@@ -11,11 +11,18 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.148
+## 0.8.149
 - Better: Switching projects keeps the view you are in, and the top bar lists worktrees
   In Code you stay in Code, in the call tree you stay there, with the same side view and the same panels on the right, whether you switch from the top bar, the Projects panel or the keyboard.
   The project button in the top bar opens the Projects list: repositories with their worktrees, tickets and pull requests, with search. ⌘O then Enter goes back to the project before this one.
   A project you closed no longer comes back by itself when its reading in the background ends.
+
+## 0.8.148
+
+- New: each side panel has a top and a bottom place, so you can keep, say, Projects on top and your own panel under it (#269)
+  - Right-click a view's tab or icon, Move to: Left top, Left bottom, Right top, Right bottom or the bottom panel; or drag it there. With nothing in a bottom place the panel is one view at full height.
+  - A view opens where it lives, so the one you keep below stays while you switch the top. On the rails the views of the top place come first, then a line and the views of the bottom place, so an icon's position says where it opens; a half-filled hexagon marks the two on screen. The rails keep every icon when a panel is folded.
+  - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
 ## 0.8.147
 - Fixed: The Live preview moves to its own window again in the desktop app

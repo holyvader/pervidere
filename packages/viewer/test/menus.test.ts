@@ -7,7 +7,7 @@ import { edgeMenuEntries, multiMenuEntries, nodeMenuEntries } from "../src/compo
 import { keyHint } from "../src/lib/keymap.ts";
 import { useAgent } from "../src/lib/agent.ts";
 import { openFromDiff, showNodeCode, useCodeEditor } from "../src/lib/codeEditor.ts";
-import { isViewShown, moveViewTo, resetAllLocations, rightContent, setSplit, showInHalf } from "../src/lib/viewContainers.ts";
+import { isViewShown, moveViewTo, resetAllLocations, rightContent } from "../src/lib/viewContainers.ts";
 import { usePanel } from "../src/lib/panel.ts";
 import { VIEWS } from "../src/lib/views.tsx";
 import { IconCode, IconViewTree } from "@pervidere/design-system/icons";
@@ -112,7 +112,6 @@ const pick = async (id: string, value: string) => {
 describe("IDE-58 Show details brings the Details in front", () => {
   const button = "src/Button.tsx#Button";
   afterEach(() => {
-    setSplit(false);
     resetAllLocations();
     useAgent.setState({ open: false });
     useExplorer.getState().setDetailsOpen(true);
@@ -139,11 +138,10 @@ describe("IDE-58 Show details brings the Details in front", () => {
     expect(shown()).toEqual([true, button]);
     expect(useAgent.getState().open).toBe(true);
   });
-  test("IDE-58 the sidebar split between two others: the Details take the bottom half", async () => {
-    moveViewTo("search", "right");
-    setSplit(true);
-    showInHalf(0, "claude");
-    showInHalf(1, "search");
+  test("IDE-58 the Details live in the sidebar's bottom place, behind another view there: they come in front below", async () => {
+    moveViewTo("details", "right-low");
+    moveViewTo("search", "right-low");
+    useAgent.getState().setOpen(true);
     expect(rightContent()).toEqual({ split: ["claude", "search"] });
     await pick(button, "details");
     expect(rightContent()).toEqual({ split: ["claude", "details"] });

@@ -1,7 +1,7 @@
 import { useExplorer } from "../store.ts";
 
 /*
- * Another project on screen, the same view (contract IDE-110): a project brings its files, tabs,
+ * Another project on screen, the same view (contract IDE-120): a project brings its files, tabs,
  * selection and diagram, never the view it was last left in. Whatever puts another project on screen
  * (its kept slot, or a snapshot read) does it inside `keepView`.
  */

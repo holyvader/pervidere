@@ -315,23 +315,24 @@ const target = await page.evaluate(() => {
 });
 await page.evaluate((id) => (window as any).__pv.getState().inspect(id), target);
 await page.waitForTimeout(400);
-const claudeTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').nth(1);
-const detailsTab = page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first();
-await claudeTab.click();
-check((await detailsTab.getAttribute("aria-selected")) === "false", "the assistant's tab is in front");
+const sideTitle = (view: string) => page.locator(`[data-container="right"] [data-view-title="${view}"]`).first();
+await page.locator('[data-rail] [role=tab][data-view="claude"]').click();
+await sideTitle("claude").waitFor({ timeout: 3000 }).catch(() => {});
+check(!(await sideTitle("details").isVisible()), "the assistant is in front");
 await pickIn(target, /^Show details/);
 await page.waitForTimeout(400);
-check((await detailsTab.getAttribute("aria-selected")) === "true", "IDE-58 Show details brings the Details tab in front");
+check(await sideTitle("details").isVisible(), "IDE-58 Show details brings the Details in front");
 await page.evaluate(() => (window as any).__pv.getState().setDetailsOpen(false));
 await pickIn(target, /^Show details/);
 await page.waitForTimeout(400);
-check(await detailsTab.isVisible(), "IDE-58 Show details opens the folded sidebar");
+check(await sideTitle("details").isVisible(), "IDE-58 Show details opens the folded sidebar");
 await pickIn(target, /^Show file code/);
 await page.waitForTimeout(600);
 const after = await page.evaluate(() => ({ view: (window as any).__pv.getState().viewMode, file: (window as any).__pvCode.useCodeEditor.getState().active, dialogs: document.querySelectorAll("[role=dialog]").length }));
 check(after.view === "code" && after.file === target && after.dialogs === 0, `IDE-59 Show file code opens the file in the Code view (${JSON.stringify(after)})`);
-// R4: the sidebar's tabs
-await expectMenu("sidebar: Details · Claude tabs", page.locator('.pv-sidetabs[role=tablist][aria-label="Sidebar"] [role=tab]').first(), ["Details", "Claude", "Minimize the sidebar"]);
+// R4: the sidebar's title, and its rail
+await expectMenu("sidebar: the view's title", sideTitle("details"), ["Details", "Claude", "Minimize the sidebar"]);
+await expectMenu("sidebar: a rail icon", page.locator('[data-rail] [role=tab][data-view="claude"]'), ["Show Details", "Show Claude", "Move to", "Hide the icon rail"]);
 
 // the status bar's warnings (a formatter failing on a file): the chip, then a row in its dropdown
 await page.keyboard.press("Escape");

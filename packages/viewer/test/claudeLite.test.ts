@@ -4,7 +4,7 @@ import { agentHooks, useAgent } from "../src/lib/agent.ts";
 import { setAssistants } from "../src/lib/assistants.ts";
 import { openClassic, openLite, useLite } from "../src/lib/claudeLite.ts";
 import { usePanel } from "../src/lib/panel.ts";
-import { isSplit, isViewShown, moveViewTo, revealView, setSplit, useViewLayout } from "../src/lib/viewContainers.ts";
+import { isViewShown, moveViewTo, revealView, useViewLayout } from "../src/lib/viewContainers.ts";
 import { EMPTY_LAYOUT } from "../src/lib/viewLayout.ts";
 import { useExplorer } from "../src/store.ts";
 
@@ -53,11 +53,12 @@ describe("IDE-62 the panel or dock mode, never both", () => {
       expect(now()).toEqual(PANEL);
     }
   });
-  test("IDE-62 in a split: Dock ends the split, a new split brings the panel back", () => {
-    setSplit(true);
+  test("IDE-62 in the sidebar's bottom place: Dock takes the panel off the screen, showing it there brings it back", () => {
+    moveViewTo("claude", "right-low");
+    expect(now()).toEqual(PANEL);
     openLite();
-    expect([now(), isSplit()]).toEqual([LITE, false]);
-    setSplit(true);
+    expect([now(), isViewShown("claude")]).toEqual([LITE, false]);
+    revealView("claude");
     expect(now()).toEqual(PANEL);
     openLite();
     expect(now()).toEqual(LITE);

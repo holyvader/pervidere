@@ -287,15 +287,15 @@ describe("what runs", () => {
 describe("the top bar's project list", () => {
   const m = panelModel(LIST, ctx());
   const keys = (x = m, folded = false) => reachable(x, () => folded).map((i) => i.key);
-  test("IDE-111 it has the panel's rows: a repository's worktrees, then the folders; what can't open is passed over", () => {
+  test("IDE-121 it has the panel's rows: a repository's worktrees, then the folders; what can't open is passed over", () => {
     expect(keys()).toEqual([...m.groups[0]!.rows.filter((r) => r.state !== "missing").map((r) => r.dir), "/w/notes"]);
     expect(keys()).not.toContain("/w/web-gone");
     expect(keys()).not.toContain("/w/lost");
   });
-  test("IDE-111 a folded repository is reached by its header", () => {
+  test("IDE-121 a folded repository is reached by its header", () => {
     expect(keys(m, true)).toEqual([m.groups[0]!.key, "/w/notes"]);
   });
-  test("IDE-111 it starts at the project before this one, a search at the first thing found", () => {
+  test("IDE-121 it starts at the project before this one, a search at the first thing found", () => {
     expect(startOf(keys(), false, ["/w/web", "/w/web-hotfix", "/w/notes"], "/w/web")).toBe("/w/web-hotfix");
     // that one closed or folded away: the next one it can reach; none: the first other project
     expect(startOf(keys(), false, ["/w/web", "/w/elsewhere", "/w/notes"], "/w/web")).toBe("/w/notes");

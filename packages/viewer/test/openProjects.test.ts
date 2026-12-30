@@ -181,7 +181,7 @@ describe("the view stays when the project changes", () => {
   };
   const open = (s: Snapshot, name: string) => keepView(s.rootDir, () => load(s, name));
 
-  test("IDE-110 a kept project comes back in the view shown now, not in the one it was left in", async () => {
+  test("IDE-120 a kept project comes back in the view shown now, not in the one it was left in", async () => {
     useExplorer.setState({ viewMode: "code", groupViews: { left: "code", right: "code" }, panels: { diagram: false, preview: false }, area: "editor", pluginSpace: null, treeView: "project" });
     load(snap("/v1", ["src/A.tsx"]), "v1.json");
     // left in the call tree, in its right group, with the search beside it
@@ -202,7 +202,7 @@ describe("the view stays when the project changes", () => {
     expect(view()).toEqual(before);
   });
 
-  test("IDE-110 a workspace over the editor (Tests, Git) and the open Diagram stay too", async () => {
+  test("IDE-120 a workspace over the editor (Tests, Git) and the open Diagram stay too", async () => {
     useExplorer.getState().setPanel("diagram", true);
     useExplorer.getState().enterPluginSpace("tests");
     const before = view();

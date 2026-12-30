@@ -197,24 +197,24 @@ try {
   await shot("ai5-request-link-menu");
   await page.keyboard.press("Escape");
 
-  // ── IDE-98: a claude.ai design (claude.ai itself is never reached here) ────────────────────────
+  // ── IDE-100: a claude.ai design (claude.ai itself is never reached here) ────────────────────────
   const design = "https://claude.ai/artifact/W811Jbk5oEZNTxXqzwkcnN";
   await context.route("https://claude.ai/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>Design</title>" }));
   await send(`[[say The canvas is at ${design}#artboard-Main.]] like ${design}`);
   const said = log().locator('a[data-chat-link="design"]', { hasText: "#artboard-Main" }).last();
   const mine = log().locator(`a[data-chat-link="design"][href="${design}"]`);
-  check((await said.getAttribute("href")) === `${design}#artboard-Main`, "IDE-98 a design in a reply is a design link, its artboard kept");
-  check(await until(async () => (await mine.count()) >= 1), "IDE-98 …and so is one in your own message");
+  check((await said.getAttribute("href")) === `${design}#artboard-Main`, "IDE-100 a design in a reply is a design link, its artboard kept");
+  check(await until(async () => (await mine.count()) >= 1), "IDE-100 …and so is one in your own message");
   const [win] = await Promise.all([context.waitForEvent("page", { timeout: 5000 }), said.click()]);
   await win.waitForURL(/claude\.ai/, { timeout: 5000 }).catch(() => {});
-  check(win.url() === `${design}#artboard-Main`, `IDE-98 a click opens it in a window of its own (${win.url()})`);
+  check(win.url() === `${design}#artboard-Main`, `IDE-100 a click opens it in a window of its own (${win.url()})`);
   await win.close();
   await said.click({ button: "right" });
   await menu().waitFor({ timeout: 3000 });
-  check(JSON.stringify(await menuLabels()) === JSON.stringify(["Open in its own window", "Open in browser", "Copy link", "Build this with Claude"]), `IDE-98 its right-click menu (${await menuLabels()})`);
+  check(JSON.stringify(await menuLabels()) === JSON.stringify(["Open in its own window", "Open in browser", "Copy link", "Build this with Claude"]), `IDE-100 its right-click menu (${await menuLabels()})`);
   await shot("ide98-design-menu");
   await menu().getByRole("menuitem", { name: "Build this with Claude" }).click();
-  check(await until(async () => (await box().inputValue()).startsWith(`Build this design in the project: ${design}#artboard-Main\n`)), "IDE-98 Build this with Claude puts the ask in the message box and sends nothing");
+  check(await until(async () => (await box().inputValue()).startsWith(`Build this design in the project: ${design}#artboard-Main\n`)), "IDE-100 Build this with Claude puts the ask in the message box and sends nothing");
   await shot("ide98-build");
   await box().fill("");
 

@@ -17,6 +17,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Right-click the link for "Build this with Claude": it reads the artboards themselves, not a picture of them. It needs a claude.ai sign-in in Claude Code, not an API key.
   Claude only reads designs from the app; it publishes and changes nothing there.
 
+## 0.8.137
+- New: Select several files in the Files tree, and copy them from one worktree to another
+  ⌘-click (Ctrl-click on Windows and Linux) or ⇧-click picks files and folders, ⇧↑ / ⇧↓ does it from the keyboard, with the diagram open or not.
+  Drag them onto the diagram, or right-click to add, cut, copy, duplicate or delete them all, or to ask an assistant about them.
+  Copied or cut files paste into another project or worktree after you switch to it.
+
 ## 0.8.136
 - New: One filter row in every panel, bars of one height, and Comfortable or Compact (#266)
   A panel's filters are in the Filter button inside its search field. It names the filter that is on, or counts them, and × puts them off.

@@ -135,13 +135,13 @@ export function TestBar({ file }: { file: string }) {
       ) : (
         <>
           <Button size="xs" variant="outline" data-act="bar-run" disabled={!!disabledWhy || !pkg || !canRunPackage(pkg.dir)} title={disabledWhy ?? `Run ${files.length === 1 ? base(files[0]!) : `${files.length} test files`}`} onClick={() => void runFiles(files)}>
-            <IconPlay size={12} /> Run
+            <IconPlay size={12} /> <span>Run</span>
           </Button>
           <Button size="xs" variant="outline" data-act="bar-debug" disabled={!!disabledWhy || !!debugWhy || !pkg} title={disabledWhy ?? debugWhy ?? "Debug: stops at your breakpoints"} onClick={() => void runFiles(files, "debug")}>
-            <IconDebug size={12} /> Debug
+            <IconDebug size={12} /> <span>Debug</span>
           </Button>
           <Button size="xs" variant="outline" data-act="bar-coverage" disabled={!!disabledWhy || !pkg || !canCoverPackage(pkg.dir)} title={disabledWhy ?? "Run these tests with coverage"} onClick={() => void runFiles(files, "coverage")}>
-            <IconCoverage size={12} /> Coverage
+            <IconCoverage size={12} /> <span>Coverage</span>
           </Button>
         </>
       )}

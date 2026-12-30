@@ -357,11 +357,15 @@ function RequestLink({ n, text, provider, remote }: { n: number; text: string; p
   );
 }
 
-/** The branches it is in: the first 3 as chips, "+N" with the rest; each chip has the branch's menu. */
+const isMain = (name: string) => name === "main" || name === "master";
+
+/** The branches it is in: the main one and 2 more as chips, "+N" with the rest; each chip has the branch's menu. */
 function InBranches({ names, more }: { names: string[]; more?: boolean }) {
   if (!names.length) return <span>In no branch</span>;
-  const first = names.slice(0, 3);
-  const rest = names.slice(3);
+  // whether it is on the main branch is what you look for: never behind the "+N"
+  const order = [...names].sort((a, b) => Number(isMain(b)) - Number(isMain(a)));
+  const first = order.slice(0, 3);
+  const rest = order.slice(3);
   return (
     <span data-in-branches={names.length} title={`In ${names.length}${more ? "+" : ""} ${names.length === 1 ? "branch" : "branches"}`}>
       {first.map((n) => (

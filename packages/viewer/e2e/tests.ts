@@ -549,7 +549,7 @@ try {
       await openFromTree(multi);
       const mbar = page.getByRole("toolbar", { name: `Tests for ${multi.split("/").pop()}` });
       await mbar.waitFor({ timeout: 8000 });
-      await mbar.getByRole("button", { name: /\d+ test files/ }).click();
+      await mbar.getByRole("button", { name: /^\d+ test files/ }).click();
       const prow = page.locator(".pv-testbar__list-row").first();
       await prow.waitFor({ timeout: 4000 });
       check(has(await shiftF10(prow), "Open test", "Run", "Show in Tests"), "R7: ⇧F10 on a popover row opens its menu");

@@ -224,7 +224,14 @@ try {
   check(r2.subjectText.length > 0 && r2.subjectW > 100, `R2 the subject cell is filled ("${r2.subjectText}") and has ${r2.subjectW} px after the graph (> 100)`);
   check(r2.past <= 1 && r2.panelRight <= r2.win && r2.scrollX === 0, `R2 nothing of the Commit pane passes the workspace's right edge (${r2.past} px past), the workspace inside the window (${r2.panelRight} ≤ ${r2.win}), the window not scrolled (${r2.scrollX})`);
   check(r2.meta.length === 3 && r2.meta.every((m) => m.text && Math.abs(m.top - r2.meta[0]!.top) <= 4), `R2 author, date and hash on one line (${r2.meta.map((m) => m.text).join(" · ")})`);
+  // back: the panes' default widths (double-click the sashes)
+  await sash(/^Resize the sidebar/).dblclick();
+  await sash(/^Resize the left panel/).dblclick();
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.waitForTimeout(300);
   // the log's columns are hidden from the header's right-click, and back
+  const authorHead = page.locator(".pv-gitlog__cols .pv-gitlog__col--author");
+  check((await authorHead.count()) === 1, "Author is a column of the log at first");
   await page.locator(".pv-gitlog__cols").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Author", exact: true }).click();
   await page.waitForTimeout(150);
@@ -233,11 +240,6 @@ try {
   await page.getByRole("menuitem", { name: "Author", exact: true }).click();
   await page.waitForTimeout(150);
   check((await page.locator(".pv-gitlog__cols .pv-gitlog__col--author").count()) === 1, "and shows it again");
-  // back: the panes' default widths (double-click the sashes)
-  await sash(/^Resize the sidebar/).dblclick();
-  await sash(/^Resize the left panel/).dblclick();
-  await page.setViewportSize({ width: 1600, height: 950 });
-  await page.waitForTimeout(300);
   // m7: the Branches pane's strip opens on a click anywhere on it, not only on its chevron
   await page.getByRole("button", { name: "Collapse the Branches pane" }).click();
   const bStrip = page.locator("[data-branches-strip]");

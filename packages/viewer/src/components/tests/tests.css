@@ -155,6 +155,9 @@
   overflow: hidden;
   outline: none;
 }
+/* a narrow editor: the icons stay on one line, their names are in the tooltips */
+.pv-testbar { container: pv-testbar / inline-size; }
+@container pv-testbar (max-width: 640px) { .pv-testbar button[data-act^="bar-"] > span { display: none; } }
 .pv-testbar__icon { color: var(--chakra-colors-fg-muted); flex-shrink: 0; }
 .pv-testbar__dim { color: var(--chakra-colors-fg-subtle); }
 .pv-testbar__status { flex: 4 1 0; min-width: 0; max-width: max-content; display: flex; gap: 10px; color: var(--chakra-colors-fg-muted); overflow: hidden; text-overflow: ellipsis; }

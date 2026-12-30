@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -135,7 +136,7 @@ describe("threads: worktrees (F2.1)", () => {
     const t = await createThread(ctx, r, "Mine", true);
     expect(resolveTurn({ path: other, prompt: "x", thread: t.id }, ctx)).toMatchObject({ status: 404 });
     expect(resolveTurn({ path: r, prompt: "x", thread: "zzzzzz" }, ctx)).toMatchObject({ status: 404 });
-    expect(parseAgentRequest({ path: r, prompt: "x", thread: "../x" })).toEqual({ error: "thread must be a thread id" });
+    expect(parseAgentRequest({ path: r, prompt: "x", thread: "../x" })).toEqual({ error: appSent("thread", "a thread id") });
   });
 
   test("F2.1.e apply: the checkout gains the file uncommitted; a conflict touches nothing", async () => {

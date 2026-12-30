@@ -1,3 +1,4 @@
+import { inFlow } from "@pervidere/schema/say";
 import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS, whenWord } from "./flowEvents.ts";
 import { filesLine, isFileKind } from "./flowFiles.ts";
@@ -310,10 +311,10 @@ export function whenWords(kind: LoopNode["kind"] | undefined, when: LoopWhen): s
 /** The handoff folder's own rule (A32, also the server's). */
 export function handoffProblem(h: string): string | undefined {
   const segs = h.split("/");
-  if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return "handoff: a project-relative folder (letters, digits, . _ -, joined by /)";
+  if (h.length > 200 || CONTROL.test(h) || h.startsWith("/") || segs.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === "." || s === "..")) return inFlow("the handoff folder", "a folder inside the project (letters, digits, . _ -, joined by /)");
   // Lower-cased: on a case-insensitive file system (macOS) .GIT is .git.
   const low = segs.map((s) => s.toLowerCase());
-  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "handoff: not inside .git, .claude or node_modules";
+  if ([".git", ".claude", "node_modules"].includes(low[0]!) || low.includes(".git")) return "The handoff folder can't be inside .git, .claude or node_modules. Pick another folder for it in the flow's editor.";
   return undefined;
 }
 export function verdictProblem(v: { pass: string; fail: string }): string | undefined {

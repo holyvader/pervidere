@@ -1,3 +1,4 @@
+import { NOT_JSON } from "@pervidere/schema/say";
 import { bodyLimit } from "./security.ts";
 import { testsGate, TESTS_BODY_MAX } from "./tests.ts";
 import { contractsGate, contractsBodyMax } from "./contractsRoutes.ts";
@@ -22,7 +23,7 @@ export function requestBudget(path: string, method: string | undefined, type: st
   if (area === "threads") return THREADS_BODY_MAX;
   if (area === "clone") return CLONE_BODY_MAX;
   if (area === "git" && method === "POST") {
-    if (!type.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+    if (!type.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
     if (GIT_BRANCH_ROUTES.has(sub)) return gitBranchBodyMax(sub);
     if (GIT_COMMIT_ROUTES.has(sub)) return GIT_COMMIT_BODY_MAX;
     if (GIT_WRITE_ROUTES.has(sub)) return GIT_WRITE_BODY_MAX;

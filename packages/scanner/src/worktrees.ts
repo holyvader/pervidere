@@ -1,3 +1,4 @@
+import { appSent, youGave } from "@pervidere/schema/say";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { PackageLabel, WorktreeInfo, WorktreeList, WorktreeRepo } from "@pervidere/schema";
@@ -119,7 +120,7 @@ async function repoKeyOf(dir: string): Promise<{ top: string; common: string } |
 
 /** The Projects panel's list: each asked folder, its repository and that repository's worktrees. */
 export async function listWorktrees(ctx: ThreadsCtx, paths: unknown): Promise<Answer> {
-  if (!Array.isArray(paths) || paths.some((p) => typeof p !== "string" || !p || p.length > 4096)) return err(400, "invalid", "paths must be a list of folders");
+  if (!Array.isArray(paths) || paths.some((p) => typeof p !== "string" || !p || p.length > 4096)) return err(400, "invalid", appSent("paths", "a list of folders"));
   if (paths.length > MAX_LIST_PATHS) return err(400, "invalid", `At most ${MAX_LIST_PATHS} folders`);
   const body: WorktreeList = { repos: [], folders: [] };
   if (!gitPath()) body.error = GIT_MISSING;
@@ -219,8 +220,8 @@ export async function gitCreateWorktree(ctx: ThreadsCtx, path: unknown, name: un
   const bad = pluginBranchError(name);
   if (bad) return err(400, "invalid", bad);
   const branch = name as string;
-  if (base !== undefined && (typeof base !== "string" || !base || base.length > 200 || base.startsWith("-"))) return err(400, "invalid", "base must be a branch or commit");
-  if (chat !== undefined && !validTitle(chat)) return err(400, "invalid", "chat must be a thread's title");
+  if (base !== undefined && (typeof base !== "string" || !base || base.length > 200 || base.startsWith("-"))) return err(400, "invalid", youGave("The branch to start from", "a branch or commit"));
+  if (chat !== undefined && !validTitle(chat)) return err(400, "invalid", youGave("The chat's title", "a thread's title"));
   const r = await repoFor(ctx, path);
   if (isAnswer(r)) return r;
   const k = await repoKeyOf(r.root);

@@ -7,6 +7,7 @@
  *   pervidere-server [--port 0] [--snapshots <dir>] [--static <viewer dist dir>] [--log <file>] [--builtin-plugins <dir>] [--app <bundle> --app-version <v>]
  * Prints `PERVIDERE_SERVER_URL=http://127.0.0.1:<port>` once listening.
  */
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { requestBudget } from "@pervidere/scanner/api-guard";
 import { localLogin, sessionMatches, WorkspacePolicy } from "@pervidere/scanner/security";
 import { createHash, randomBytes } from "node:crypto";
@@ -343,7 +344,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (decision) return json(decision.body, decision.status);
 
   if ((path === "/api/snapshots" || path === "/api/snapshots/") && req.method === "DELETE") {
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let body: { files?: string[] };
     try {
       body = await parsedBody();
@@ -369,7 +370,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     if (req.method !== "PUT") return json({ error: "GET or PUT only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let entries: Record<string, unknown>;
     try {
       entries = ((await parsedBody()) as { entries?: Record<string, unknown> }).entries ?? {};
@@ -396,7 +397,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // Open a pull / merge request's page (or the previewed app's local page) in the default browser: the app's web view stays on the sidecar.
   if (path === "/api/open") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let url: URL;
     try {
       url = new URL(((await parsedBody()) as { url?: string }).url ?? "");
@@ -437,7 +438,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // the window stood still: one line about it (viewer lib/freezeLog.ts)
   if (path === "/api/log/freeze") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const text = await readCapped(req, 4096);
     let line: unknown;
     try {
@@ -445,7 +446,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     } catch {
       /* no line: refused below */
     }
-    if (typeof line !== "string") return json({ error: "line must be text" }, 400);
+    if (typeof line !== "string") return json({ error: appSent("line", "text") }, 400);
     log(`window froze: ${line.replace(/\s+/g, " ").slice(0, 600)}`);
     return json({ ok: true });
   }
@@ -468,7 +469,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // "Reveal in Finder" (a file or folder's menu): the OS file manager, the item selected. Desktop only.
   if (path === "/api/reveal") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const target = ((await parsedBody().catch(() => ({}))) as { path?: unknown }).path;
     if (typeof target !== "string" || (!target.startsWith("/") && !/^[A-Za-z]:[\\/]/.test(target))) return json({ error: "An absolute path is needed" }, 400);
     // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
@@ -507,13 +508,13 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === "/api/git/revert") {
     // the Changes view's selected files: [{file, from?}], at most a few thousand
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
     if (typeof body.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     const many = revertList(body.files);
-    if (body.files !== undefined && !many) return json({ error: "files must be a list of {file, from?}" }, 400);
-    if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json({ error: "file must be a path" }, 400);
-    if (body.from !== undefined && typeof body.from !== "string") return json({ error: "from must be a path" }, 400);
+    if (body.files !== undefined && !many) return json({ error: appSent("files", "a list of {file, from?}") }, 400);
+    if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json({ error: appSent("file", "a path") }, 400);
+    if (body.from !== undefined && typeof body.from !== "string") return json({ error: appSent("from", "a path") }, 400);
     if (agentRunning(body.path)) return json({ error: "An assistant is working on the project: stop it first" }, 409);
     if (scanning) return json({ error: "A project is opening: try again when it's open" }, 409);
     try {
@@ -531,7 +532,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // a closed comparison's exported commits deleted (POST {shas})
   if (path === "/api/git/trees/remove") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { shas?: unknown };
     if (!Array.isArray(body.shas) || !body.shas.every((x) => typeof x === "string")) return json({ error: "shas is required" }, 400);
     const removed = removeTrees(body.shas as string[], treesDir);
@@ -540,7 +541,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   if (path === "/api/git/run-branch" || path === "/api/git/run-branch/remove") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; sha?: unknown; dir?: unknown };
     try {
       if (path.endsWith("/remove")) {
@@ -562,7 +563,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // Fetch / Update project (git fetch --prune; pull --ff-only of the checked-out branch)
   if (path === "/api/git/fetch" || path === "/api/git/pull") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { path?: unknown };
     if (typeof body.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     log(`git ${path.endsWith("fetch") ? "fetch" : "pull"}: ${body.path}`);
@@ -679,7 +680,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   if (path === "/api/ports/free") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let body: { port?: unknown; pids?: unknown };
     try {
       body = await parsedBody();
@@ -694,7 +695,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // live preview: a proxy for the app's dev server that adds the preview script to its pages. Same as the Vite plugin.
   if (path === "/api/preview") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let body: { target?: unknown; path?: unknown; connect?: unknown; check?: unknown };
     try {
       body = await parsedBody();
@@ -712,7 +713,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // saved logins for the live preview's pages (scanner/src/previewLogins.ts). Same as the Vite plugin.
   if (path === "/api/preview-logins") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const r = await previewLoginsApi(previewLogins, await parsedBody().catch(() => undefined));
     return json(r.body, r.status);
   }
@@ -763,7 +764,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   if (path === "/api/scripts/run" || path === "/api/scripts/stop" || path === "/api/scripts/dismiss") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     let body: { path?: unknown; script?: unknown; id?: unknown; debug?: unknown };
     try {
       body = await parsedBody();
@@ -827,7 +828,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // The live preview's debugger (scanner/src/debugger): commands, and its events as NDJSON
   if (path === "/api/debug") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const r = await debugRequest(await parsedBody().catch(() => null));
     return json(r.body, r.status);
   }
@@ -1012,7 +1013,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       return json(await agentStatusFor(url.searchParams));
     }
     if (req.method !== "POST") return json({ error: "GET or POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const sent: unknown = await parsedBody().catch(() => null);
     const parsed = parseAgentRequest(sent);
     if ("error" in parsed) return json(parsed, 400);
@@ -1042,7 +1043,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // a reloaded page takes its running turn back (scanner/src/heldTurns.ts)
   if (path === "/api/agent/attach") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const b = (await parsedBody().catch(() => ({}))) as { turn?: unknown; after?: unknown } | null;
     return turnResponse(req, (sink) => attachTurn(b?.turn, b?.after, sink)) ?? json({ error: "No such turn is running" }, 404);
   }
@@ -1055,7 +1056,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       return json(readHistory(agentHistoryDir, h.root, h.thread));
     }
     if (req.method !== "PUT") return json({ error: "GET or PUT only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => null)) as { path?: unknown; history?: unknown; thread?: unknown } | null;
     if (typeof body?.path !== "string" || !body.path) return json({ error: "path is required" }, 400);
     const history = parseHistory(body.history);
@@ -1215,7 +1216,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // Discard: the files Claude changed in a conversation put back as they were (its baseline, in this server's memory)
   if (path === "/api/agent/discard") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; baseline?: unknown; files?: unknown; snapshot?: unknown };
     if (typeof body.path !== "string" || typeof body.baseline !== "string") return json({ error: "path and baseline are required" }, 400);
     const files = parseDiscardFiles(body.files);
@@ -1242,7 +1243,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // The user's own edits while Claude's changes are on screen: the open snapshot read again, with Claude's changes on it
   if (path === "/api/agent/refresh") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { path?: unknown; baseline?: unknown; snapshot?: unknown };
     if (typeof body.path !== "string" || typeof body.baseline !== "string") return json({ error: "path and baseline are required" }, 400);
     const snapshot = parseDiscardSnapshot(body.snapshot);
@@ -1264,7 +1265,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
   if (path === "/api/agent/permission" || path === "/api/agent/stop") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     const body = (await parsedBody().catch(() => ({}))) as { id?: unknown; allow?: unknown; message?: unknown; always?: unknown; path?: unknown; thread?: unknown };
     if (path === "/api/agent/stop") return json({ stopped: stopAgent(typeof body.path === "string" ? { path: body.path, thread: typeof body.thread === "string" ? body.thread : undefined } : undefined, threadsCtx) });
     if (typeof body.id !== "string" || typeof body.allow !== "boolean") return json({ error: "id and allow are required" }, 400);
@@ -1335,7 +1336,7 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   if (path === "/api/scan") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+    if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: NOT_JSON }, 415);
     if (scanning) return json({ error: "A project is already opening: cancel it first" }, 409);
     let body: { path?: string; types?: boolean; merge?: boolean; diff?: unknown; latest?: unknown };
     let diff: ReturnType<typeof parseDiffRequest>;

@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { Worker as SearchWorker } from "node:worker_threads";
 import { atomicText, projectFile, under } from "./projectAccess.ts";
 import { CONTRACTS_DIR } from "@pervidere/schema/contracts";
@@ -1546,7 +1547,7 @@ export interface RawFile {
  * credential folder, at most 20 MB.
  */
 export async function rawImage(root: string, file: string, rev?: string): Promise<RawFile | { status: number; error: string }> {
-  if (!file || isAbsolute(file) || file.includes("\0") || file.split(/[\\/]/).includes("..")) return { status: 400, error: "file must be inside the project" };
+  if (!file || isAbsolute(file) || file.includes("\0") || file.split(/[\\/]/).includes("..")) return { status: 400, error: appSent("file", "inside the project") };
   if (!isOpenableFile(file)) return { status: 403, error: "Not a file the code view opens" };
   const type = IMAGE_TYPES[file.slice(file.lastIndexOf(".") + 1).toLowerCase()];
   if (!type) return { status: 415, error: "Not an image" };
@@ -1637,7 +1638,7 @@ export async function treeFiles(root: string, rev?: string): Promise<TreeFiles> 
  * credential folder.
  */
 export function listDir(root: string, dir: string): { files: string[]; dirs: string[]; truncated?: boolean } | { error: string } {
-  if (!dir || isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) return { error: "dir must be a folder inside the project" };
+  if (!dir || isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) return { error: appSent("dir", "a folder inside the project") };
   if (!isOpenableFile(dir)) return { error: "Not a folder the tree opens" };
   try {
     const realRoot = realpathSync(root);
@@ -1986,7 +1987,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     const file = q.get("file") ?? "";
     if (!root) return { status: 400, body: { error: "path is required" } };
     const rev = q.get("rev");
-    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: appSent("rev", "a commit sha") } };
     const r = await rawImage(resolve(root), file, rev ?? undefined);
     return "error" in r ? { status: r.status, body: { error: r.error } } : { status: 200, body: undefined, raw: r };
   }
@@ -1997,7 +1998,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     if (typeof b.path !== "string" || typeof b.file !== "string" || !b.file || b.file.split(/[\\/]/).includes("..") || isAbsolute(b.file)) return { status: 400, body: { error: "path and a file inside it are required" } };
     // (any project file edits, as text; never git's own store or a credential folder)
     if (!isOpenableFile(b.file)) return { status: 403, body: { error: "Not a file the code view edits" } };
-    if (b.text !== null && typeof b.text !== "string") return { status: 400, body: { error: "text must be a string (or null for a buffer)" } };
+    if (b.text !== null && typeof b.text !== "string") return { status: 400, body: { error: appSent("text", "a string (or null for a buffer)") } };
     if (op === "buffer") {
       setBuffer(resolve(b.path), b.file, b.text as string | null);
       return { status: 200, body: { ok: true } };
@@ -2050,7 +2051,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     // the project's files with these extensions, imported or not (plugin languages in quick open, A16)
     const ext = (q.get("ext") ?? "").split(",").filter(Boolean);
     if (!root) return { status: 400, body: { error: "path is required" } };
-    if (!ext.length || ext.length > 20 || !ext.every((e) => /^\.[a-z0-9]{1,12}$/.test(e))) return { status: 400, body: { error: "ext must be 1–20 extensions like .graphql" } };
+    if (!ext.length || ext.length > 20 || !ext.every((e) => /^\.[a-z0-9]{1,12}$/.test(e))) return { status: 400, body: { error: appSent("ext", "1–20 extensions like .graphql") } };
     try {
       if (!statSync(resolve(root)).isDirectory()) throw new Error();
     } catch {
@@ -2064,7 +2065,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     // every file of the project, for the file tree (scanned or not): the working tree's, or a commit's (`rev`)
     if (!root) return { status: 400, body: { error: "path is required" } };
     const rev = q.get("rev");
-    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: "rev must be a commit sha" } };
+    if (rev && !/^[0-9a-f]{40,64}$/.test(rev)) return { status: 400, body: { error: appSent("rev", "a commit sha") } };
     try {
       if (!statSync(resolve(root)).isDirectory()) throw new Error();
     } catch {
@@ -2081,7 +2082,7 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
     // (answered on the buffer when there is one: problems while typing)
     const file = q.get("file");
     if (!root || !file) return { status: 400, body: { error: "path and file are required" } };
-    if (file.split(/[\\/]/).includes("..")) return { status: 400, body: { error: "file must be inside the project" } };
+    if (file.split(/[\\/]/).includes("..")) return { status: 400, body: { error: appSent("file", "inside the project") } };
     if (!q.get("rev")) {
       try { projectFile(root, file, true); }
       catch { return { status: 403, body: { error: "Not a project file" } }; }
@@ -2126,7 +2127,7 @@ export function parseCodeNavQuery(q: URLSearchParams): { root: string; file: str
   const col = Number(q.get("col"));
   if (!root || !file) return { error: "path and file are required" };
   if (!Number.isInteger(line) || line < 1 || !Number.isInteger(col) || col < 0) return { error: "line (from 1) and col (from 0) are required" };
-  if (file.split(/[\\/]/).includes("..")) return { error: "file must be inside the project" };
+  if (file.split(/[\\/]/).includes("..")) return { error: appSent("file", "inside the project") };
   if (!q.get("rev")) {
     try { projectFile(root, file, true); }
     catch { return { error: "Not a project file" }; }

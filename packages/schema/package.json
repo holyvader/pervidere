@@ -10,6 +10,7 @@
     "./legacy": "./src/legacy.ts",
     "./tests": "./src/tests.ts",
     "./coverage": "./src/coverage.ts",
-    "./contracts": "./src/contracts.ts"
+    "./contracts": "./src/contracts.ts",
+    "./say": "./src/say.ts"
   }
 }

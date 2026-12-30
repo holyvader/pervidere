@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
 import { cachedStatus, folderOf } from "./gitApi.ts";
@@ -60,12 +61,12 @@ const isThreadId = (v: unknown): v is string => typeof v === "string" && /^[A-Za
 
 function lineComment(v: unknown): LineComment | string {
   const c = v as Record<string, unknown> | undefined;
-  if (!c || typeof c !== "object") return "A comment must be an object";
+  if (!c || typeof c !== "object") return appSent("A comment", "an object");
   if (!isFile(c.file)) return "Invalid file";
   if (c.from !== undefined && !isFile(c.from)) return "Invalid from";
   if (!isLine(c.line)) return "Invalid line";
   if (c.startLine !== undefined && (!isLine(c.startLine) || c.startLine > c.line)) return "Invalid startLine";
-  if (c.side !== "new" && c.side !== "old") return "side must be new or old";
+  if (c.side !== "new" && c.side !== "old") return appSent("side", "new or old");
   if (!isText(c.body)) return "A comment needs text";
   return { file: c.file, ...(c.from ? { from: c.from as string } : {}), line: c.line, ...(c.startLine !== undefined && c.startLine !== c.line ? { startLine: c.startLine as number } : {}), side: c.side, body: c.body };
 }
@@ -74,14 +75,14 @@ function lineComment(v: unknown): LineComment | string {
 export function parseReviewWrite(action: string, b: Record<string, unknown>): { target: ReviewTarget; write: ReviewWrite } | string {
   if (!REVIEW_ACTIONS.includes(action as ReviewAction)) return "Unknown action";
   if (typeof b.path !== "string" || !b.path) return "path is required";
-  if (b.provider !== "github" && b.provider !== "gitlab") return "provider must be github or gitlab";
+  if (b.provider !== "github" && b.provider !== "gitlab") return appSent("provider", "github or gitlab");
   if (!isLine(b.number)) return "Invalid request number";
   const target: ReviewTarget = { path: b.path, provider: b.provider, number: b.number };
   switch (action as ReviewAction) {
     case "comment": {
       const c = lineComment(b.comment);
       if (typeof c === "string") return c;
-      if (!isSha(b.commit)) return "commit must be the head's sha";
+      if (!isSha(b.commit)) return appSent("commit", "the head's sha");
       return { target, write: { action: "comment", comment: c, commit: b.commit } };
     }
     case "reply":
@@ -90,14 +91,14 @@ export function parseReviewWrite(action: string, b: Record<string, unknown>): { 
       return { target, write: { action: "reply", thread: b.thread, body: b.body } };
     case "resolve":
       if (!isThreadId(b.thread)) return "Invalid thread";
-      if (typeof b.resolved !== "boolean") return "resolved must be true or false";
+      if (typeof b.resolved !== "boolean") return appSent("resolved", "true or false");
       return { target, write: { action: "resolve", thread: b.thread, resolved: b.resolved } };
     case "general":
       if (!isText(b.body)) return "A comment needs text";
       return { target, write: { action: "general", body: b.body } };
     case "submit": {
-      if (b.event !== "comment" && b.event !== "approve" && b.event !== "request_changes") return "event must be comment, approve or request_changes";
-      if (!isSha(b.commit)) return "commit must be the head's sha";
+      if (b.event !== "comment" && b.event !== "approve" && b.event !== "request_changes") return appSent("event", "comment, approve or request_changes");
+      if (!isSha(b.commit)) return appSent("commit", "the head's sha");
       const list = Array.isArray(b.comments) ? b.comments : [];
       if (list.length > COMMENTS_MAX) return `At most ${COMMENTS_MAX} comments in one review`;
       const comments: LineComment[] = [];
@@ -239,7 +240,7 @@ async function viaGlab(root: string, remote: { host: string; path: string }, iid
 /** POST /api/git/review/<action> (both servers): checks the body, then writes. */
 export async function gitReviewRequest(action: string, method: string | undefined, contentType: string, body: unknown): Promise<Answer> {
   if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
   const b = body as Record<string, unknown> | undefined;
   if (!b || typeof b !== "object" || Array.isArray(b)) return bad("Invalid JSON body");
   const parsed = parseReviewWrite(action, b);

@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -194,7 +195,7 @@ describe("parseAgentRequest / summarize", () => {
     expect(parseAgentRequest({ path: "/p", prompt: "hi" })).toEqual({ path: "/p", prompt: "hi" });
     expect(parseAgentRequest({ path: "/p", prompt: " " })).toEqual({ error: "prompt is required" });
     expect(parseAgentRequest({ path: "/p", prompt: "hi", resume: "--evil" })).not.toHaveProperty("path");
-    expect(parseAgentRequest({ path: "/p", prompt: "hi", model: "opus; rm" })).toEqual({ error: "model must be a model name" });
+    expect(parseAgentRequest({ path: "/p", prompt: "hi", model: "opus; rm" })).toEqual({ error: appSent("model", "a model name") });
   });
   test("short forms of tool inputs", () => {
     expect(summarize("/p", "Read", { file_path: "/p/a/b.ts" })).toBe("a/b.ts");
@@ -423,7 +424,7 @@ describe("modes, agents, skills", () => {
   });
   test("request validation", () => {
     expect(parseAgentRequest({ path: "/p", prompt: "hi", mode: "plan", agent: "reviewer", skillsOff: ["a", "b:c"] })).toEqual({ path: "/p", prompt: "hi", mode: "plan", agent: "reviewer", skillsOff: ["a", "b:c"] });
-    expect(parseAgentRequest({ path: "/p", prompt: "hi", agent: "--x" })).toEqual({ error: "agent must be an agent name" });
+    expect(parseAgentRequest({ path: "/p", prompt: "hi", agent: "--x" })).toEqual({ error: appSent("agent", "an agent name") });
     expect(parseAgentRequest({ path: "/p", prompt: "hi", mode: "yolo" })).toHaveProperty("error");
     expect(parseAgentRequest({ path: "/p", prompt: "hi", skillsOff: ["../x"] })).toHaveProperty("error");
     expect(parseAgentRequest({ path: "/p", prompt: "hi", skillsOff: Array.from({ length: 101 }, (_, i) => `s${i}`) })).toHaveProperty("error");

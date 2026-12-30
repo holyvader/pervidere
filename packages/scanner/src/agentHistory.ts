@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { createHash } from "node:crypto";
 import { atomicText } from "./projectAccess.ts";
 import { lstatSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync } from "node:fs";
@@ -46,8 +47,8 @@ const isRecord = (r: unknown): r is AgentConversationRecord =>
 /** Checks what the page sends: the shape, at most HISTORY_KEPT past ones, within the size limit. */
 export function parseHistory(body: unknown): AgentHistory | { error: string } {
   const b = (body && typeof body === "object" ? body : {}) as { current?: unknown; past?: unknown };
-  if (b.current !== undefined && b.current !== null && !isRecord(b.current)) return { error: "current must be a conversation" };
-  if (!Array.isArray(b.past) || !b.past.every(isRecord)) return { error: "past must be a list of conversations" };
+  if (b.current !== undefined && b.current !== null && !isRecord(b.current)) return { error: appSent("current", "a conversation") };
+  if (!Array.isArray(b.past) || !b.past.every(isRecord)) return { error: appSent("past", "a list of conversations") };
   return { ...(b.current ? { current: b.current as AgentConversationRecord } : {}), past: (b.past as AgentConversationRecord[]).slice(0, HISTORY_KEPT) };
 }
 

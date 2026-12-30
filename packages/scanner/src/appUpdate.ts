@@ -1,3 +1,4 @@
+import { NOT_JSON } from "@pervidere/schema/say";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -294,6 +295,6 @@ export async function appUpdateRequest(updater: AppUpdater | undefined, op: stri
   if (op === "") return method === "GET" ? { status: 200, body: updater?.state() ?? off } : { status: 405, body: { error: "GET only" } };
   if (op !== "check" && op !== "download" && op !== "cancel" && op !== "install") return { status: 404, body: { error: "Not found" } };
   if (method !== "POST") return { status: 405, body: { error: "POST only" } };
-  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: "Content-Type must be application/json" } };
+  if (!contentType.startsWith("application/json")) return { status: 415, body: { error: NOT_JSON } };
   return { status: 200, body: updater ? await updater[op]() : off };
 }

@@ -230,7 +230,7 @@ export function parseDef(v: unknown): McpDef | string {
   }
   if (v.type !== "command") return `${ENGINE_NAME.claude}, Codex and Gemini use an address or a command`;
   if (!oneLine(v.command) || !v.command.trim()) return "The command is missing";
-  if (v.args !== undefined && (!Array.isArray(v.args) || v.args.length > 200 || !v.args.every((a) => oneLine(a)))) return "The arguments must be text on one line";
+  if (v.args !== undefined && (!Array.isArray(v.args) || v.args.length > 200 || !v.args.every((a) => oneLine(a)))) return "Each argument has to be text on one line. Put every argument on its own line and take out line breaks inside one.";
   const env = pairs(v.env, ENV, "Variables");
   return typeof env === "string" ? env : clean({ type: "command", command: v.command, args: (v.args as string[] | undefined)?.length ? (v.args as string[]) : undefined, env });
 }

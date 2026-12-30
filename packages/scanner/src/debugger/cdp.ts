@@ -95,7 +95,7 @@ export class Cdp {
 export async function browserSocketUrl(spec: string): Promise<string> {
   if (/^wss?:\/\//.test(spec)) return spec;
   const port = Number(spec);
-  if (!Number.isInteger(port) || port <= 0) throw new Error(`PERVIDERE_CDP must be a port or a ws:// URL, not "${spec}"`);
+  if (!Number.isInteger(port) || port <= 0) throw new Error(`The setting PERVIDERE_CDP has to be a port number or a ws:// address, and it is "${spec}". Change it and start the app again.`);
   const res = await fetch(`http://127.0.0.1:${port}/json/version`);
   const info = (await res.json()) as { webSocketDebuggerUrl?: string };
   if (!info.webSocketDebuggerUrl) throw new Error(`No browser debugging endpoint on port ${port}`);

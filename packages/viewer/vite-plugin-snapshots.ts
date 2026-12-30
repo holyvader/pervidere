@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -312,7 +313,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           // a closed comparison's exported commits deleted (scanner/src/git.ts removeTrees)
           if (url.pathname === "/trees/remove") {
             if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
             let body: { shas?: unknown };
             try {
               body = JSON.parse(await readBody(req)) as typeof body;
@@ -324,7 +325,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
           if (url.pathname === "/run-branch" || url.pathname === "/run-branch/remove") {
             if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
             let body: { path?: unknown; sha?: unknown; dir?: unknown };
             try {
               body = JSON.parse(await readBody(req)) as typeof body;
@@ -347,7 +348,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
           if (url.pathname === "/revert") {
             if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
             let body: { path?: unknown; file?: unknown; from?: unknown; files?: unknown };
             try {
               body = JSON.parse(await readBody(req)) as typeof body;
@@ -356,11 +357,11 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             }
             const at = body.path;
             if (typeof at !== "string" || !at) return json(res, 400, { error: "path is required" });
-            if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json(res, 400, { error: "file must be a path" });
-            if (body.from !== undefined && typeof body.from !== "string") return json(res, 400, { error: "from must be a path" });
+            if (body.file !== undefined && (typeof body.file !== "string" || !body.file)) return json(res, 400, { error: appSent("file", "a path") });
+            if (body.from !== undefined && typeof body.from !== "string") return json(res, 400, { error: appSent("from", "a path") });
             // the Changes view's selected files: [{file, from?}]
             const many = Array.isArray(body.files) && body.files.length <= 5000 && body.files.every((x) => !!x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" && (x as { file: string }).file && ((x as { from?: unknown }).from === undefined || typeof (x as { from?: unknown }).from === "string")) ? (body.files as { file: string; from?: string }[]) : undefined;
-            if (body.files !== undefined && !many) return json(res, 400, { error: "files must be a list of {file, from?}" });
+            if (body.files !== undefined && !many) return json(res, 400, { error: appSent("files", "a list of {file, from?}") });
             if (agentRunning(at)) return json(res, 409, { error: "An assistant is working on the project: stop it first" });
             if (running) return json(res, 409, { error: "A project is opening: try again when it's open" });
             try {
@@ -464,7 +465,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           }
           if (url.pathname === "/fetch" || url.pathname === "/pull") {
             if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+            if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
             let at: unknown;
             try {
               at = (JSON.parse(await readBody(req)) as { path?: unknown }).path;
@@ -545,7 +546,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         if (url.pathname !== "/free") return json(res, 404, { error: "Not found" });
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         let body: { port?: unknown; pids?: unknown };
         try {
           body = JSON.parse(await readBody(req));
@@ -559,7 +560,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       // live preview (scanner/src/preview): a proxy for the app's dev server; the same route as the desktop app's server
       server.middlewares.use("/api/preview", async (req, res) => {
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         let body: { target?: unknown; path?: unknown; connect?: unknown; check?: unknown };
         try {
           body = JSON.parse(await readBody(req));
@@ -577,7 +578,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       // saved logins for the live preview's pages (scanner/src/previewLogins.ts); the same route as the desktop app's server
       server.middlewares.use("/api/preview-logins", async (req, res) => {
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         let body: unknown;
         try {
           body = JSON.parse(await readBody(req));
@@ -621,7 +622,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         if (url.pathname === "/running") return json(res, 200, { runs: listRuns().filter((r) => r.status === "running") });
         if (url.pathname === "/run" || url.pathname === "/stop" || url.pathname === "/dismiss") {
           if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
           let body: { path?: unknown; script?: unknown; id?: unknown; debug?: unknown };
           try {
             body = JSON.parse(await readBody(req));
@@ -764,7 +765,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           return;
         }
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         let body: unknown;
         try {
           body = JSON.parse(await readBody(req));
@@ -789,7 +790,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             return json(res, 200, readHistory(historyDir, h.root, h.thread));
           }
           if (req.method !== "PUT") return json(res, 405, { error: "GET or PUT only" });
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
           let body: { path?: unknown; history?: unknown; thread?: unknown };
           try {
             body = JSON.parse(await readBody(req));
@@ -883,7 +884,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
           return json(res, r.status, r.body);
         }
         if (req.method !== "POST") return json(res, 405, { error: top ? "GET or POST only" : "POST only" });
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         let body: Record<string, unknown>;
         try {
           body = JSON.parse(await readBody(req));
@@ -1123,7 +1124,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       server.middlewares.use("/api/scan", async (req, res) => {
         if (req.method !== "POST") return json(res, 405, { error: "POST only" });
         // JSON only: a cross-site form/text POST can't send this without a CORS preflight.
-        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+        if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
         if (running) return json(res, 409, { error: "A project is already opening: cancel it first" });
         let body: { path?: string; types?: boolean; merge?: boolean; diff?: unknown; latest?: unknown };
         let diff: ReturnType<typeof parseDiffRequest>;
@@ -1183,7 +1184,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       server.middlewares.use("/api/snapshots", async (req, res) => {
         const url = (req.url ?? "/").split("?")[0]!;
         if (req.method === "DELETE" && (url === "/" || url === "")) {
-          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Content-Type must be application/json" });
+          if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: NOT_JSON });
           let body: { files?: string[] };
           try {
             body = JSON.parse(await readBody(req));

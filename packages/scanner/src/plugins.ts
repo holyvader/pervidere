@@ -1,3 +1,4 @@
+import { NOT_JSON, inManifest } from "@pervidere/schema/say";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
@@ -70,13 +71,13 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
   else if (!isAssistant && RESERVED_NAMES.includes(o.name.trim().toLowerCase())) errors.push(`The name "${o.name}" is reserved by the app`);
   else if (o.name.includes(":")) errors.push("name can't contain a colon (the palette shows it as <name>: <command>)");
   if (typeof o.version !== "string" || !SEMVER.test(o.version)) errors.push("version must look like 1.2.3");
-  if (typeof o.apiVersion !== "number" || !Number.isInteger(o.apiVersion) || o.apiVersion < 1) errors.push("apiVersion must be a whole number from 1");
-  if (o.description !== undefined && (typeof o.description !== "string" || o.description.length > 200)) errors.push("description must be text up to 200 characters");
-  if (o.author !== undefined && !str(o.author, 80)) errors.push("author must be one line up to 80 characters");
-  if (o.main !== undefined && (!isSafeRelPath(o.main) || !o.main.endsWith(".js"))) errors.push("main must be a relative path to a .js file inside the plugin");
+  if (typeof o.apiVersion !== "number" || !Number.isInteger(o.apiVersion) || o.apiVersion < 1) errors.push(inManifest("apiVersion", "a whole number from 1"));
+  if (o.description !== undefined && (typeof o.description !== "string" || o.description.length > 200)) errors.push(inManifest("description", "text up to 200 characters"));
+  if (o.author !== undefined && !str(o.author, 80)) errors.push(inManifest("author", "one line up to 80 characters"));
+  if (o.main !== undefined && (!isSafeRelPath(o.main) || !o.main.endsWith(".js"))) errors.push(inManifest("main", "a relative path to a .js file inside the plugin"));
   const perms = o.permissions;
   if (perms !== undefined) {
-    if (!Array.isArray(perms)) errors.push("permissions must be a list");
+    if (!Array.isArray(perms)) errors.push(inManifest("permissions", "a list"));
     else {
       if (o.main === undefined && perms.length) errors.push("permissions need main (code)");
       for (const p of perms) if (!PLUGIN_PERMISSIONS.includes(p as PluginPermission)) errors.push(`Unknown permission ${JSON.stringify(p).slice(0, 40)}`);
@@ -89,7 +90,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
   const list = (key: string, max: number): Record<string, unknown>[] => {
     const raw = (c as Record<string, unknown>)[key];
     if (raw === undefined) return [];
-    if (!Array.isArray(raw)) return (errors.push(`contributes.${key} must be a list`), []);
+    if (!Array.isArray(raw)) return (errors.push(inManifest(`contributes.${key}`, `a list`)), []);
     if (raw.length > max) errors.push(`contributes.${key}: at most ${max}`);
     return raw.slice(0, max).filter((x, i) => (x && typeof x === "object" && !Array.isArray(x)) || (errors.push(`contributes.${key}[${i}] isn't an object`), false)) as Record<string, unknown>[];
   };
@@ -101,27 +102,27 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
   };
   const path = (what: string, p: unknown) => isSafeRelPath(p) || (errors.push(`${what}: ${JSON.stringify(p ?? null).slice(0, 80)} is outside the plugin's folder (paths are relative, inside it)`), false);
   if (c !== undefined) {
-    if (!c || typeof c !== "object" || Array.isArray(c)) errors.push("contributes must be an object");
+    if (!c || typeof c !== "object" || Array.isArray(c)) errors.push(inManifest("contributes", "an object"));
     else {
       const knownC = new Set(["themes", "languages", "snippets", "commands", "menus", "statusItems", "views", "assistant"]);
       for (const k of Object.keys(c)) if (!knownC.has(k)) warnings.push(`Unknown contribution "${k}" ignored`);
       const assistant = (c as Record<string, unknown>).assistant;
       if (assistant !== undefined) {
         if (!isAssistant) errors.push("contributes.assistant is only for the app's own assistants");
-        else if (!assistant || (assistant as { engine?: unknown }).engine !== o.id) errors.push("contributes.assistant: engine must be the plugin's id");
+        else if (!assistant || (assistant as { engine?: unknown }).engine !== o.id) errors.push(inManifest("contributes.assistant: engine", "the plugin's id"));
       }
       for (const t of list("themes", 20)) {
         itemId("theme", t.id);
-        if (t.label !== undefined && !str(t.label, 40)) errors.push(`Theme ${String(t.id)}: label must be one line up to 40 characters`);
+        if (t.label !== undefined && !str(t.label, 40)) errors.push(inManifest(`Theme ${String(t.id)}: label`, `one line up to 40 characters`));
         path(`Theme ${String(t.id)}`, t.path);
       }
       for (const l of list("languages", 10)) {
         if (typeof l.id !== "string" || !LANGUAGE_ID_RE.test(l.id)) errors.push(`A language id ${JSON.stringify(l.id ?? null).slice(0, 40)} isn't valid`);
         else if (["script", "json", "yaml", "css", "scss", "less"].includes(l.id)) errors.push(`The language id "${l.id}" is built in`);
         if (!str(l.label, 40)) errors.push(`Language ${String(l.id)}: label is required (up to 40 characters)`);
-        if (!Array.isArray(l.extensions) || !l.extensions.length || l.extensions.length > 10 || !l.extensions.every((e) => typeof e === "string" && EXTENSION_RE.test(e))) errors.push(`Language ${String(l.id)}: extensions must be 1–10 like ".graphql"`);
+        if (!Array.isArray(l.extensions) || !l.extensions.length || l.extensions.length > 10 || !l.extensions.every((e) => typeof e === "string" && EXTENSION_RE.test(e))) errors.push(inManifest(`Language ${String(l.id)}: extensions`, `1–10 like ".graphql"`));
         path(`Language ${String(l.id)}`, l.grammar);
-        if (l.sample !== undefined && (typeof l.sample !== "string" || l.sample.length > 2000)) errors.push(`Language ${String(l.id)}: sample must be text up to 2,000 characters`);
+        if (l.sample !== undefined && (typeof l.sample !== "string" || l.sample.length > 2000)) errors.push(inManifest(`Language ${String(l.id)}: sample`, `text up to 2,000 characters`));
       }
       for (const s of list("snippets", 10)) {
         if (typeof s.language !== "string") errors.push("A snippets entry needs a language");
@@ -137,7 +138,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
       const declared = (id: unknown) => typeof id === "string" && ids.has(`command:${id}`);
       const menus = (c as Record<string, unknown>).menus;
       if (menus !== undefined) {
-        if (!menus || typeof menus !== "object" || Array.isArray(menus)) errors.push("contributes.menus must be an object");
+        if (!menus || typeof menus !== "object" || Array.isArray(menus)) errors.push(inManifest("contributes.menus", "an object"));
         else {
           for (const k of Object.keys(menus)) if (k !== "editor/context") warnings.push(`Unknown menu "${k}" ignored`);
           const entries = (menus as Record<string, unknown>)["editor/context"];
@@ -146,7 +147,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
             else
               for (const m of entries as Record<string, unknown>[]) {
                 if (!m || !declared(m.command)) errors.push(`A menu entry names a command that isn't declared: ${JSON.stringify(m?.command ?? null).slice(0, 40)}`);
-                else if (m.languages !== undefined && (!Array.isArray(m.languages) || !m.languages.every((x) => typeof x === "string" && LANGUAGE_ID_RE.test(x)))) errors.push(`Menu entry ${String(m.command)}: languages must be language ids`);
+                else if (m.languages !== undefined && (!Array.isArray(m.languages) || !m.languages.every((x) => typeof x === "string" && LANGUAGE_ID_RE.test(x)))) errors.push(inManifest(`Menu entry ${String(m.command)}: languages`, `language ids`));
               }
           }
         }
@@ -163,10 +164,10 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
         if (!str(v.title, 30)) errors.push(`View ${String(v.id)}: title is required (one line, up to 30 characters)`);
         if (!PLUGIN_ICONS.includes(v.icon as PluginIcon)) errors.push(`View ${String(v.id)}: the icon ${JSON.stringify(v.icon ?? null).slice(0, 30)} isn't one of the app's icons`);
         if (v.toolbar !== undefined && (!Array.isArray(v.toolbar) || v.toolbar.length > 3 || !v.toolbar.every(declared))) errors.push(`View ${String(v.id)}: toolbar must list at most 3 declared commands`);
-        if (v.tabs !== undefined && typeof v.tabs !== "boolean") errors.push(`View ${String(v.id)}: tabs must be true or false`);
+        if (v.tabs !== undefined && typeof v.tabs !== "boolean") errors.push(inManifest(`View ${String(v.id)}: tabs`, `true or false`));
         // API v3: the container it starts in; older plugins (and a workspace view) stay in the left sidebar
         if (v.container !== undefined) {
-          if (!PLUGIN_VIEW_CONTAINERS.includes(v.container as PluginViewContainer)) errors.push(`View ${String(v.id)}: container must be "left", "right" or "bottom"`);
+          if (!PLUGIN_VIEW_CONTAINERS.includes(v.container as PluginViewContainer)) errors.push(inManifest(`View ${String(v.id)}: container`, `"left", "right" or "bottom"`));
           else if (typeof o.apiVersion === "number" && o.apiVersion < 3) {
             warnings.push(`View ${String(v.id)}: container needs apiVersion 3, so it starts in the left sidebar`);
             delete v.container;
@@ -177,7 +178,7 @@ export function validateManifest(v: unknown, folder: string, builtin = false): {
         }
         // API v4: a search box above the filters
         if (v.search !== undefined) {
-          if (!str(v.search, 60)) errors.push(`View ${String(v.id)}: search must be the box's placeholder (one line, up to 60 characters)`);
+          if (!str(v.search, 60)) errors.push(inManifest(`View ${String(v.id)}: search`, `the box's placeholder (one line, up to 60 characters)`));
           else if (typeof o.apiVersion === "number" && o.apiVersion < 4) {
             warnings.push(`View ${String(v.id)}: search needs apiVersion 4, so it has no search box`);
             delete v.search;
@@ -216,7 +217,7 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
   const slots = new Map<string, unknown>();
   if (o.network !== undefined) {
     const n = o.network as { hosts?: unknown; userHosts?: unknown } | null;
-    if (!n || typeof n !== "object" || Array.isArray(n)) errors.push("network must be an object with hosts");
+    if (!n || typeof n !== "object" || Array.isArray(n)) errors.push(inManifest("network", "an object with hosts"));
     else {
       if (n.hosts === undefined && n.userHosts === undefined) errors.push("network needs hosts or userHosts");
       if (n.hosts !== undefined) hosts = hostList("network.hosts", n.hosts);
@@ -229,7 +230,7 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
     if (asked("secrets")) errors.push("The secrets permission needs secrets declared");
     return;
   }
-  if (!Array.isArray(o.secrets)) return void errors.push("secrets must be a list");
+  if (!Array.isArray(o.secrets)) return void errors.push(inManifest("secrets", "a list"));
   if (!asked("secrets")) errors.push("secrets need the secrets permission");
   if (!asked("network")) errors.push("secrets need the network permission");
   if (o.secrets.length > 4) errors.push("secrets: at most 4");
@@ -245,17 +246,17 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
     else if (seen.has(id)) errors.push(`The secret id "${id}" is declared twice`);
     seen.add(id);
     if (!shown(s.label, 40)) errors.push(`Secret ${id}: label is required (one line, up to 40 characters)`);
-    if (badHint(s.hint)) errors.push(`Secret ${id}: hint must be text up to 200 characters`);
-    if (s.helpUrl !== undefined && (typeof s.helpUrl !== "string" || s.helpUrl.length > 200 || !/^https:\/\//.test(s.helpUrl))) errors.push(`Secret ${id}: helpUrl must be an https URL up to 200 characters`);
+    if (badHint(s.hint)) errors.push(inManifest(`Secret ${id}: hint`, `text up to 200 characters`));
+    if (s.helpUrl !== undefined && (typeof s.helpUrl !== "string" || s.helpUrl.length > 200 || !/^https:\/\//.test(s.helpUrl))) errors.push(inManifest(`Secret ${id}: helpUrl`, `an https URL up to 200 characters`));
     if (s.hosts !== undefined && s.userHost !== undefined) errors.push(`Secret ${id}: give hosts or userHost, not both`);
     else if (s.userHost !== undefined) {
       if (typeof s.userHost !== "string" || !slots.has(s.userHost)) errors.push(`Secret ${id}: ${JSON.stringify(s.userHost).slice(0, 40)} isn't one of network.userHosts`);
     } else for (const h of hostList(`Secret ${id}: hosts`, s.hosts)) if (!hosts.includes(h)) errors.push(`Secret ${id}: ${h} isn't one of network.hosts`);
-    if (typeof s.header !== "string" || (s.header !== "Authorization" && !SECRET_HEADER.test(s.header))) errors.push(`Secret ${id}: header must be Authorization or X-…`);
+    if (typeof s.header !== "string" || (s.header !== "Authorization" && !SECRET_HEADER.test(s.header))) errors.push(inManifest(`Secret ${id}: header`, `Authorization or X-…`));
     if (s.format !== undefined && s.scheme !== undefined) errors.push(`Secret ${id}: format and scheme can't both be set`);
-    else if (s.format !== undefined && (typeof s.format !== "string" || s.format.length > 40 || !PRINTABLE.test(s.format) || s.format.split("{secret}").length !== 2)) errors.push(`Secret ${id}: format must be up to 40 printable characters with {secret} once`);
+    else if (s.format !== undefined && (typeof s.format !== "string" || s.format.length > 40 || !PRINTABLE.test(s.format) || s.format.split("{secret}").length !== 2)) errors.push(inManifest(`Secret ${id}: format`, `up to 40 printable characters with {secret} once`));
     if (s.scheme !== undefined) {
-      if (s.scheme !== "basic") errors.push(`Secret ${id}: scheme must be "basic"`);
+      if (s.scheme !== "basic") errors.push(inManifest(`Secret ${id}: scheme`, `"basic"`));
       else if (s.header !== "Authorization" || s.username === undefined) errors.push(`Secret ${id}: scheme basic needs the Authorization header and a username`);
     }
     if (s.username !== undefined) {
@@ -263,7 +264,7 @@ function validateNet(o: Record<string, unknown>, asked: (p: PluginPermission) =>
       if (s.scheme !== "basic") errors.push(`Secret ${id}: username needs scheme basic`);
       if (!u || typeof u !== "object" || Array.isArray(u) || !shown(u.label, 40)) errors.push(`Secret ${id}: username needs a label (one line, up to 40 characters)`);
       else {
-        if (badHint(u.hint)) errors.push(`Secret ${id}: username hint must be text up to 200 characters`);
+        if (badHint(u.hint)) errors.push(inManifest(`Secret ${id}: username hint`, `text up to 200 characters`));
         validateMessages(u.messages, USERNAME_MESSAGE_KEYS, `Secret ${id}: username messages`, errors);
       }
     }
@@ -287,9 +288,9 @@ function validateSlots(raw: unknown, slots: Map<string, unknown>, errors: string
     slots.set(id, s);
     if (!shown(s.label, 40)) errors.push(`Host slot ${id}: label is required`);
     const sx = s.suffixes;
-    if (!Array.isArray(sx) || !sx.length || sx.length > 2 || !sx.every((v) => typeof v === "string" && v.startsWith(".") && hostPatternError(v.slice(1)) === undefined)) errors.push(`Host slot ${id}: suffixes must be like .example.com`);
-    if (s.placeholder !== undefined && !shown(s.placeholder, 60)) errors.push(`Host slot ${id}: placeholder must be one line up to 60 characters`);
-    if (badHint(s.hint)) errors.push(`Host slot ${id}: hint must be text up to 200 characters`);
+    if (!Array.isArray(sx) || !sx.length || sx.length > 2 || !sx.every((v) => typeof v === "string" && v.startsWith(".") && hostPatternError(v.slice(1)) === undefined)) errors.push(inManifest(`Host slot ${id}: suffixes`, `like .example.com`));
+    if (s.placeholder !== undefined && !shown(s.placeholder, 60)) errors.push(inManifest(`Host slot ${id}: placeholder`, `one line up to 60 characters`));
+    if (badHint(s.hint)) errors.push(inManifest(`Host slot ${id}: hint`, `text up to 200 characters`));
     validateMessages(s.messages, SLOT_MESSAGE_KEYS, `Host slot ${id}: messages`, errors);
   }
 }
@@ -298,8 +299,8 @@ function validateSlots(raw: unknown, slots: Map<string, unknown>, errors: string
 function validateMessages(raw: unknown, keys: readonly string[], what: string, errors: string[]) {
   if (raw === undefined) return;
   const o = raw as Record<string, unknown> | null;
-  if (!o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => !keys.includes(k))) return void errors.push(`${what} must be an object of ${keys.join(", ")}`);
-  for (const [k, v] of Object.entries(o)) if (!shown(v, 160)) errors.push(`${what}.${k} must be one line up to 160 characters`);
+  if (!o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => !keys.includes(k))) return void errors.push(inManifest(`${what}`, `an object of ${keys.join(", ")}`));
+  for (const [k, v] of Object.entries(o)) if (!shown(v, 160)) errors.push(inManifest(`${what}.${k}`, `one line up to 160 characters`));
 }
 
 /** A plugin folder's files (A14): lstat walk, links refused, dot entries skipped, depth and size caps. */
@@ -662,7 +663,7 @@ export function pluginsRequest(sub: string, method: string | undefined, params: 
   }
   if (sub === "/install" || sub === "/remove") {
     if (method !== "POST") return fail(405, "POST only");
-    if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+    if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
     if (body === undefined) return fail(400, "Invalid JSON body");
     try {
       return sub === "/install" ? installPlugin(ctx.dir, body) : removePlugin(ctx.dir, body, ctx.builtinDir);
@@ -722,7 +723,7 @@ const isAnswer = (x: unknown): x is Answer => !!x && typeof x === "object" && "s
 export async function pluginsApi(sub: string, method: string | undefined, params: URLSearchParams, ctx: PluginsApiCtx, contentType = "", body?: unknown, range?: string): Promise<Answer> {
   const post = () => {
     if (method !== "POST") return fail(405, "POST only");
-    if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+    if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
     if (body === undefined || body === null || typeof body !== "object") return fail(400, "Invalid JSON body");
     return undefined;
   };

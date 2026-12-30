@@ -1,3 +1,4 @@
+import { flowNeeds, inFlow } from "@pervidere/schema/say";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,15 +122,15 @@ describe("limits (F2.4)", () => {
     expect(bad(graph({ nodes: [{ ...n0, x: Number.NaN }, ...graph().nodes.slice(1)] }))).toMatch(/x \/ y/);
     expect(bad(graph({ nodes: [{ ...n0, y: 100001 }, ...graph().nodes.slice(1)] }))).toMatch(/x \/ y/);
     expect(bad(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }))).toMatch(/instructions/);
-    for (const handoff of ["../x", "/abs", "a/../b"]) expect(bad(graph({ handoff }))).toMatch(/^handoff/);
-    for (const handoff of [".claude", "a/.git", "node_modules/x"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
+    for (const handoff of ["../x", "/abs", "a/../b"]) expect(bad(graph({ handoff }))).toMatch(/handoff folder/);
+    for (const handoff of [".claude", "a/.git", "node_modules/x"]) expect(bad(graph({ handoff }))).toStartWith("The handoff folder can't be inside .git, .claude or node_modules.");
     // Case-insensitive file systems (macOS): .GIT is .git.
-    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(bad(graph({ handoff }))).toBe("handoff: not inside .git, .claude or node_modules");
+    for (const handoff of [".Git", ".GIT/hooks", ".CLAUDE", ".Claude/agents", "Node_Modules", "a/.GiT"]) expect(bad(graph({ handoff }))).toStartWith("The handoff folder can't be inside .git, .claude or node_modules.");
     expect(bad(graph({ nodes: [{ ...n0, writes: "a/b.md" } as never, ...graph().nodes.slice(1)] }))).toMatch(/writes/);
     expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "done", fail: "NO" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);
     expect(bad(graph({ nodes: [{ ...n0, verdict: { pass: "SAME", fail: "SAME" } } as never, ...graph().nodes.slice(1)] }))).toMatch(/verdict/);
     for (const max of [0, 11]) expect(bad(graph({ edges: [{ id: "e1", from: "dev", to: "ok", when: "always", max }] }))).toMatch(/edges\[0\]\.max/);
-    expect(bad(graph({ max: 11 }))).toMatch(/^max/);
+    expect(bad(graph({ max: 11 }))).toMatch(/max should be/);
     expect(bad(graph({ description: "two\nlines" }))).toMatch(/description/);
     expect(bad(graph({ start: "nope" }))).toMatch(/start/);
     expect(bad(graph({ edges: [{ id: "e1", from: "dev", to: "zz", when: "always" }] }))).toMatch(/edges\[0\]/);
@@ -140,7 +141,7 @@ describe("limits (F2.4)", () => {
     expect(title(" Ship it, then rest ")).toMatchObject({ name: graph().name, title: "Ship it, then rest" });
     expect(title(graph().name)).not.toHaveProperty("title");
     expect(title("")).not.toHaveProperty("title");
-    for (const t of ["a\nb", "x".repeat(81), 3]) expect(title(t)).toMatch(/^title/);
+    for (const t of ["a\nb", "x".repeat(81), 3]) expect(title(t)).toMatch(/title should be/);
   });
 });
 
@@ -188,9 +189,9 @@ describe("code-review fixes", () => {
   test("N3: a control character in instructions gets its own message", () => {
     const n0 = graph().nodes[0]!;
     const a = save(graph({ nodes: [{ ...n0, instructions: "a\x1bb" } as never, ...graph().nodes.slice(1)] }));
-    expect(err(a)).toBe("nodes[0].instructions: no control characters other than tab and newline");
+    expect(err(a)).toBe(inFlow("nodes[0].instructions", "free of control characters other than tab and newline"));
     const b = save(graph({ nodes: [{ ...n0, instructions: "x".repeat(8001) } as never, ...graph().nodes.slice(1)] }));
-    expect(err(b)).toBe("nodes[0].instructions: up to 8000 characters");
+    expect(err(b)).toBe(inFlow("nodes[0].instructions", "up to 8000 characters"));
   });
 });
 
@@ -232,20 +233,20 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   test("a step with a skill needs version 8, and is saved as it", () => {
     const g = graph();
     const nodes = g.nodes.map((n) => (n.kind === "agent" ? { ...n, skill: "notes" } : n));
-    expect(err(save({ ...g, nodes, version: 1 }))).toBe("version: 8 is needed for a step with a skill");
+    expect(err(save({ ...g, nodes, version: 1 }))).toBe(flowNeeds(8, "a step with a skill"));
     expect(save({ ...g, nodes, version: 8 }).status).toBe(200);
-    expect(err(save({ ...g, version: 8, nodes: nodes.map((n) => ({ ...n, ...(n.kind === "agent" ? { skill: "../x" } : {}) })) } as never))).toContain("skill: a skill's name");
+    expect(err(save({ ...g, version: 8, nodes: nodes.map((n) => ({ ...n, ...(n.kind === "agent" ? { skill: "../x" } : {}) })) } as never))).toContain("skill should be a skill's name");
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
-    expect(err(save(grouped(1)))).toBe("version: 2 is needed for parallel groups");
+    expect(err(save(grouped(1)))).toBe(flowNeeds(2, "parallel groups"));
     expect(err(save({ ...graph(), version: 12 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("a contracts step: version 4, saved without settings, never the start", () => {
     const g = graph();
     const with4 = { ...g, version: 4, nodes: [...g.nodes, { id: "contracts", kind: "contracts", label: "Contracts", script: "rm", x: 0, y: 0 }] };
-    expect(err(save({ ...with4, version: 3 }))).toBe("version: 4 is needed for a contracts step");
-    expect(err(save({ ...with4, start: "contracts" }))).toBe("start: not the contracts step");
+    expect(err(save({ ...with4, version: 3 }))).toBe(flowNeeds(4, "a contracts step"));
+    expect(err(save({ ...with4, start: "contracts" }))).toStartWith("A flow can't start at its contracts step.");
     expect(save(with4).status).toBe(200);
     expect(list().loops[0]!.graph).toMatchObject({ version: 4 });
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "contracts", kind: "contracts", label: "Contracts", x: 0, y: 0 });
@@ -253,9 +254,9 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   test("an event step: version 5, one of the four events, may be the start", () => {
     const g = graph();
     const ev = (on: string, version = 5) => ({ ...g, version, start: "e", nodes: [...g.nodes, { id: "e", kind: "event", label: "Push", on, script: "rm", x: 0, y: 0 }] });
-    expect(err(save(ev("push", 4)))).toBe("version: 5 is needed for an event step");
+    expect(err(save(ev("push", 4)))).toBe(flowNeeds(5, "an event step"));
     expect(err(save(ev("reboot")))).toBe(`nodes[${g.nodes.length}].on: commit, push, request, merged, ciFailed, feedback, reviewAsked, mainMoved, testsFailed, contractBroken, appError, ticket, schedule, manual, folderAdded, fileAdded, fileChanged, fileOver, importForbidden, ruleLoosened, importCycle, packageAdded, apiChanged`);
-    expect(err(save(ev("ciFailed")))).toBe("version: 6 is needed for this event step");
+    expect(err(save(ev("ciFailed")))).toBe(flowNeeds(6, "this event step"));
     expect(save(ev("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "e", kind: "event", label: "Push", on: "push", x: 0, y: 0 });
     expect(save({ ...ev("ciFailed", 6), name: "newer" }).status).toBe(200);
@@ -265,8 +266,8 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const first = g.nodes[0]!.id;
     const man = (over: object = {}) => ({ ...g, version: 11, start: "m", nodes: [...g.nodes, { id: "m", kind: "event", label: "Manual", on: "manual", x: 0, y: 0 }, { id: "c", kind: "event", label: "Commit", on: "commit", x: 0, y: 0 }], edges: [...g.edges, { id: "cm", from: "m", to: first, when: "always" }, { id: "cc", from: "c", to: first, when: "always" }], ...over });
     expect(save(man()).status).toBe(200);
-    expect(err(save(man({ version: 10 })))).toBe("version: 11 is needed for a manual start");
-    expect(err(save(man({ start: first, edges: [...g.edges, { id: "cx", from: first, to: "m", when: "always" }] })))).toStartWith("edges: a schedule, a manual start");
+    expect(err(save(man({ version: 10 })))).toBe(flowNeeds(11, "a manual start"));
+    expect(err(save(man({ start: first, edges: [...g.edges, { id: "cx", from: first, to: "m", when: "always" }] })))).toStartWith("A schedule, a manual start or an event about files only starts a flow, so no line can lead to it.");
   });
   test("a schedule: version 7, its times checked, nothing leads to it; a time limit; a second start", () => {
     const g = graph();
@@ -274,12 +275,12 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const at = `nodes[${g.nodes.length}].every`;
     const sch = (every: unknown, over: object = {}) => ({ ...g, version: 7, nodes: [...g.nodes, { id: "s", kind: "event", label: "Schedule", on: "schedule", every, rm: 1, x: 0, y: 0 }], edges: [...g.edges, { id: "cs", from: "s", to: first, when: "always" }], ...over });
     for (const bad of [undefined, { every: "hours", hours: 5 }, { every: "day", at: "24:00" }, { every: "day", at: "9:00" }, { every: "week", at: "09:00" }, { every: "week", day: 7, at: "09:00" }, { every: "month", at: "09:00" }, { every: "day", at: "09:00", missed: "maybe" }]) expect(err(save(sch(bad)))).toStartWith(at);
-    expect(err(save({ ...sch({ every: "day", at: "09:00" }), version: 6 }))).toBe("version: 7 is needed for a schedule or a time limit");
-    expect(err(save(sch({ every: "day", at: "09:00" }, { edges: [...g.edges, { id: "cx", from: first, to: "s", when: "always" }] })))).toBe("edges: a schedule, a manual start or an event about files only starts a flow, nothing leads to it");
+    expect(err(save({ ...sch({ every: "day", at: "09:00" }), version: 6 }))).toBe(flowNeeds(7, "a schedule or a time limit"));
+    expect(err(save(sch({ every: "day", at: "09:00" }, { edges: [...g.edges, { id: "cx", from: first, to: "s", when: "always" }] })))).toStartWith("A schedule, a manual start or an event about files only starts a flow, so no line can lead to it.");
     expect(save(sch({ every: "week", day: 1, at: "09:45", missed: "skip", rm: 1 })).status).toBe(200);
     expect(list().loops[0]!.graph).toMatchObject({ version: 7 });
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "s", kind: "event", label: "Schedule", on: "schedule", every: { every: "week", day: 1, at: "09:45", missed: "skip" }, x: 0, y: 0 });
-    expect(err(save({ ...g, version: 7, name: "long", limit: 3 }))).toBe("limit: minutes, a whole number from 5 to 480");
+    expect(err(save({ ...g, version: 7, name: "long", limit: 3 }))).toBe(inFlow("limit", "minutes, a whole number from 5 to 480"));
     expect(save({ ...g, version: 7, name: "long", limit: 60 }).status).toBe(200);
     // two events that both lead somewhere: an older app would start on one only
     expect(save({ ...sch(undefined), version: 5, name: "two", nodes: [...g.nodes, { id: "s", kind: "event", label: "Push", on: "push", x: 0, y: 0 }] }).status).toBe(200);
@@ -288,7 +289,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   test("an action step: version 5, one of the three", () => {
     const g = graph();
     const ac = (d: string, version = 5) => ({ ...g, version, nodes: [...g.nodes, { id: "a", kind: "action", label: "Push", do: d, force: true, x: 0, y: 0 }] });
-    expect(err(save(ac("push", 4)))).toBe("version: 5 is needed for an action step");
+    expect(err(save(ac("push", 4)))).toBe(flowNeeds(5, "an action step"));
     expect(err(save(ac("force-push")))).toBe(`nodes[${g.nodes.length}].do: commit, push, request`);
     expect(save(ac("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "a", kind: "action", label: "Push", do: "push", x: 0, y: 0 });
@@ -298,11 +299,11 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const node = (i: number, patch: object) => ({ ...g, nodes: g.nodes.map((n, j) => (j === i ? { ...n, ...patch } : n)) });
     expect(err(save(node(1, { join: "most" })))).toBe("nodes[1].join: all or any");
     expect(err(save(node(2, { group: "dev" })))).toContain("isn't a parallel group");
-    expect(err(save(node(2, { group: "Bad id" })))).toBe("nodes[2].group: a step id");
+    expect(err(save(node(2, { group: "Bad id" })))).toBe(inFlow("nodes[2].group", "a step id"));
     const five = { ...g, nodes: [...g.nodes, ...[3, 4, 5].map((i) => ({ id: `r${i}`, kind: "agent", label: `r${i}`, agent: "", instructions: "", readOnly: true, group: "reviews", x: 0, y: 0 }))] };
     expect(err(save(five))).toBe("At most 4 steps run in parallel");
-    expect(err(save({ ...g, edges: [...g.edges, { id: "e3", from: "r1", to: "done", when: "always" }] }))).toBe("edges: connect the group, not a step inside it");
-    expect(err(save({ ...g, start: "r1" }))).toBe("start: not a step inside a parallel group");
+    expect(err(save({ ...g, edges: [...g.edges, { id: "e3", from: "r1", to: "done", when: "always" }] }))).toStartWith("A line goes to a step inside a parallel group.");
+    expect(err(save({ ...g, start: "r1" }))).toStartWith("A flow can't start at a step inside a parallel group.");
     expect(typeof parseLoop(g)).toBe("object");
   });
   test("version 3: tree only true, only on a branch, never read only; v1/v2 can't hold it; the lowest version is written", () => {
@@ -310,8 +311,8 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     const withTree = (patch: object, version = 3) => ({ ...g, version, nodes: g.nodes.map((n) => (n.id === "r2" ? { ...n, ...patch } : n)) });
     expect(save(withTree({ tree: true })).status).toBe(200);
     expect(JSON.parse(readFileSync(join(proj, ".claude", "loops", "pipe.json"), "utf8")).version).toBe(3);
-    expect(err(save(withTree({ tree: true }, 2)))).toBe("version: 3 is needed for parallel steps that edit");
-    expect(err(save(withTree({ tree: "yes" })))).toBe("nodes[3].tree: true");
+    expect(err(save(withTree({ tree: true }, 2)))).toBe(flowNeeds(3, "parallel steps that edit"));
+    expect(err(save(withTree({ tree: "yes" })))).toBe(inFlow("nodes[3].tree", "true"));
     expect(err(save(withTree({ tree: true, readOnly: true })))).toContain("read-only");
     expect(err(save({ ...g, version: 3, nodes: g.nodes.map((n) => (n.id === "dev" ? { ...n, tree: true } : n)) }))).toContain("only a step inside a parallel group");
     // clearing the last tree saves version 2 again

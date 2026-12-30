@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.131
+- Better: Error messages say what is wrong and what to do
+  About 300 short messages like "scope must be project or user" were rewritten in plain words.
+  Each says whose mistake it is (the app's, a plugin's, a file's, or something you typed) and the next step.
+
 ## 0.8.130
 - Better: "Connect requests" is where the requests are, and proposals wait for you
   The call tree's bar, the Endpoints head, a request's menu and the command list offer to connect all untold requests at once.

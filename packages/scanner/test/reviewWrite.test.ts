@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { describe, expect, test } from "bun:test";
 import { ghComment, glPosition, parseReviewWrite } from "../src/reviewWrite.ts";
 
@@ -15,10 +16,10 @@ describe("review writes", () => {
   });
   test("bad input is refused before any CLI runs", () => {
     expect(parseReviewWrite("delete", base)).toBe("Unknown action");
-    expect(parseReviewWrite("general", { ...base, provider: "bitbucket", body: "x" })).toBe("provider must be github or gitlab");
+    expect(parseReviewWrite("general", { ...base, provider: "bitbucket", body: "x" })).toBe(appSent("provider", "github or gitlab"));
     expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "../etc/passwd" }, commit: sha })).toBe("Invalid file");
     expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "/etc/passwd" }, commit: sha })).toBe("Invalid file");
-    expect(parseReviewWrite("comment", { ...base, comment: line, commit: "HEAD" })).toBe("commit must be the head's sha");
+    expect(parseReviewWrite("comment", { ...base, comment: line, commit: "HEAD" })).toBe(appSent("commit", "the head's sha"));
     expect(parseReviewWrite("comment", { ...base, comment: { ...line, startLine: 9 }, commit: sha })).toBe("Invalid startLine");
     expect(parseReviewWrite("reply", { ...base, thread: "--jq .", body: "x" })).toBe("Invalid thread");
     expect(parseReviewWrite("reply", { ...base, thread: "t1", body: "   " })).toBe("A reply needs text");

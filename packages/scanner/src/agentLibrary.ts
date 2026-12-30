@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, youGave } from "@pervidere/schema/say";
 import { under } from "./projectAccess.ts";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants as fsc, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeSync } from "node:fs";
@@ -558,7 +559,7 @@ export interface SaveRequest {
 }
 
 const isEngine = (v: unknown): v is AgentEngine => AGENT_ENGINES.includes(v as AgentEngine);
-const BAD_ENGINE = `engine must be one of ${AGENT_ENGINES.join(", ")}`;
+const BAD_ENGINE = appSent("engine", `one of ${AGENT_ENGINES.join(", ")}`);
 
 // oxlint-disable-next-line no-control-regex -- deliberately matching control characters
 const CONTROL = /[\0-\x1f\x7f\u0085\u2028\u2029]/;
@@ -567,30 +568,30 @@ const oneLine = (v: string) => !/[\r\n]/.test(v);
 /** Checks a save body (rule 2): kind and name first, then the single-line fields. */
 export function parseSave(body: unknown): SaveRequest | Answer {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, "kind must be agent or skill");
+  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, appSent("kind", "agent or skill"));
   if (b.engine !== undefined && !isEngine(b.engine)) return fail(400, BAD_ENGINE);
   const engine = (b.engine as AgentEngine | undefined) ?? "claude";
   // creating names the new file; an edit addresses the file it was listed from (`id`)
   if (b.create !== false || b.id === undefined) {
-    if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
-  } else if (!isEntryId(b.id)) return fail(400, "id must be the entry's file or folder name");
+    if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, youGave("The name", "lowercase letters, digits and dashes, starting with a letter or digit"));
+  } else if (!isEntryId(b.id)) return fail(400, appSent("id", "the entry's file or folder name"));
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
-  if (typeof b.create !== "boolean") return fail(400, "create must be true or false");
-  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
-  if (b.from !== undefined && !isScope(b.from)) return fail(400, "from must be project or user");
+  if (typeof b.create !== "boolean") return fail(400, appSent("create", "true or false"));
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
+  if (b.from !== undefined && !isScope(b.from)) return fail(400, appSent("from", "project or user"));
   if (b.create && b.from !== undefined) return fail(400, "from is only for an edit");
-  if (b.title !== undefined && (typeof b.title !== "string" || b.title.length > TITLE_MAX || CONTROL.test(b.title))) return fail(400, `title must be one line, up to ${TITLE_MAX} characters`);
+  if (b.title !== undefined && (typeof b.title !== "string" || b.title.length > TITLE_MAX || CONTROL.test(b.title))) return fail(400, youGave("The title", `one line, up to ${TITLE_MAX} characters`));
   if (typeof b.description !== "string") return fail(400, "description is required");
-  if (!oneLine(b.description)) return fail(400, "description must be one line");
-  if (b.description.length > 1000) return fail(400, "description must be up to 1000 characters");
+  if (!oneLine(b.description)) return fail(400, youGave("The description", "one line"));
+  if (b.description.length > 1000) return fail(400, youGave("The description", "up to 1000 characters"));
   // Codex and Gemini leave out an entry that doesn't say what it's for
   if (engine !== "claude" && !b.description.trim()) return fail(400, `Write a description: ${ENGINE_NAME[engine]} leaves out ${b.kind}s without one`);
   if (typeof b.prompt !== "string") return fail(400, "prompt is required");
-  if (b.prompt.length > FILE_MAX) return fail(400, `prompt must be up to ${FILE_MAX / 1024} KB`);
-  if (b.model !== undefined && b.model !== "" && (typeof b.model !== "string" || !oneLine(b.model) || !VALUE_RE.test(b.model))) return fail(400, "model must be a model name");
-  if (b.tools !== undefined && (!Array.isArray(b.tools) || b.tools.length > 100 || !b.tools.every((t) => typeof t === "string" && oneLine(t) && VALUE_RE.test(t)))) return fail(400, "tools must be tool names");
-  if (b.skills !== undefined && (!Array.isArray(b.skills) || b.skills.length > 20 || !b.skills.every((x) => typeof x === "string" && ENTRY_NAME.test(x)))) return fail(400, "skills must be up to 20 skill names");
-  if (b.readOnly !== undefined && typeof b.readOnly !== "boolean") return fail(400, "readOnly must be true or false");
+  if (b.prompt.length > FILE_MAX) return fail(400, youGave("The instructions", `up to ${FILE_MAX / 1024} KB`));
+  if (b.model !== undefined && b.model !== "" && (typeof b.model !== "string" || !oneLine(b.model) || !VALUE_RE.test(b.model))) return fail(400, youGave("The model", "a model name"));
+  if (b.tools !== undefined && (!Array.isArray(b.tools) || b.tools.length > 100 || !b.tools.every((t) => typeof t === "string" && oneLine(t) && VALUE_RE.test(t)))) return fail(400, youGave("The tools", "tool names"));
+  if (b.skills !== undefined && (!Array.isArray(b.skills) || b.skills.length > 20 || !b.skills.every((x) => typeof x === "string" && ENTRY_NAME.test(x)))) return fail(400, youGave("The skills", "up to 20 skill names"));
+  if (b.readOnly !== undefined && typeof b.readOnly !== "boolean") return fail(400, appSent("readOnly", "true or false"));
   return {
     path: b.path,
     engine,
@@ -837,14 +838,14 @@ export function saveEntry(body: unknown, ctx: WriteContext = {}): Answer {
 /** Deletes an agent or skill in its scope (rule 7): a regular file only; a skill's folder goes when that leaves it empty. */
 export function removeEntry(body: unknown, ctx: WriteContext = {}): Answer {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, "kind must be agent or skill");
+  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, appSent("kind", "agent or skill"));
   // the file or folder it was listed from (`id`), whatever its frontmatter name; `name` when there's none
   if (b.id !== undefined) {
-    if (!isEntryId(b.id)) return fail(400, "id must be the entry's file or folder name");
-  } else if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, "name: lowercase letters, digits and dashes, starting with a letter or digit");
+    if (!isEntryId(b.id)) return fail(400, appSent("id", "the entry's file or folder name"));
+  } else if (typeof b.name !== "string" || !NAME_RE.test(b.name)) return fail(400, youGave("The name", "lowercase letters, digits and dashes, starting with a letter or digit"));
   const key = (b.id ?? b.name) as string;
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
-  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, "scope must be project or user");
+  if (b.scope !== undefined && !isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
   if (b.engine !== undefined && !isEngine(b.engine)) return fail(400, BAD_ENGINE);
   const engine = (b.engine as AgentEngine | undefined) ?? "claude";
   if (ctx.running) return fail(409, "An assistant is working: try again when it's done");
@@ -907,11 +908,11 @@ function filesUnder(dir: string): { rel: string[]; size: number }[] | string {
  */
 export function copyEntry(body: unknown, ctx: WriteContext = {}): Answer {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, "kind must be agent or skill");
+  if (b.kind !== "agent" && b.kind !== "skill") return fail(400, appSent("kind", "agent or skill"));
   if (!isEngine(b.engine) || !isEngine(b.to)) return fail(400, BAD_ENGINE);
   if (b.engine === b.to) return fail(400, "Pick another assistant");
-  if (!isEntryId(b.id)) return fail(400, "id must be the entry's file or folder name");
-  if (!isScope(b.scope)) return fail(400, "scope must be project or user");
+  if (!isEntryId(b.id)) return fail(400, appSent("id", "the entry's file or folder name"));
+  if (!isScope(b.scope)) return fail(400, appSent("scope", "project or user"));
   if (typeof b.path !== "string" || !b.path) return fail(400, "path is required");
   if (ctx.running) return fail(409, "An assistant is working: try again when it's done");
   const { kind, engine, to, scope, id } = { kind: b.kind as Kind, engine: b.engine, to: b.to, scope: b.scope, id: b.id };
@@ -974,7 +975,7 @@ export function libraryRequest(sub: string, method: string | undefined, params: 
   }
   if (sub !== "/save" && sub !== "/delete" && sub !== "/copy") return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   if (body === undefined) return fail(400, "Invalid JSON body");
   return sub === "/save" ? saveEntry(body, ctx) : sub === "/copy" ? copyEntry(body, ctx) : removeEntry(body, ctx);
 }

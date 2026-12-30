@@ -1,3 +1,4 @@
+import { appSent } from "@pervidere/schema/say";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -430,7 +431,7 @@ export async function gitCommit(path: string, sha: string, against?: string): Pr
     const [h = "", parents = "", author = "", email = "", authorDate = "", committer = "", committerEmail = "", commitDate = "", deco = "", subject = "", body = ""] = out.split("\0");
     if (h !== sha) return { files: [], branches: [], error: "Not a commit here" };
     const ps = parents ? parents.split(" ") : [];
-    if (against && !ps.includes(against)) return { status: 400, error: "against must be one of the commit's parents" };
+    if (against && !ps.includes(against)) return { status: 400, error: appSent("against", "one of the commit's parents") };
     const parent = against ?? ps[0];
     const [changes, contains] = await Promise.all([
       parent
@@ -715,7 +716,7 @@ export async function gitLogRequest(sub: string, method: string | undefined, sp:
     const sha = sp.get("sha") ?? "";
     if (!SHA.test(sha)) return bad("Not a commit sha");
     const against = sp.get("against") || undefined;
-    if (against !== undefined && !SHA.test(against)) return bad("against must be one of the commit's parents");
+    if (against !== undefined && !SHA.test(against)) return bad(appSent("against", "one of the commit's parents"));
     return answer(await gitCommit(path, sha, against));
   }
   if (sub === "/resolve") return answer(await gitResolve(path, sp.get("q") ?? ""));

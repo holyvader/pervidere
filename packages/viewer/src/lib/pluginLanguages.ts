@@ -1,3 +1,4 @@
+import { pluginSent } from "@pervidere/schema/say";
 import { LanguageSupport, StreamLanguage, type StreamParser, type StringStream } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import { useSyncExternalStore } from "react";
@@ -199,7 +200,7 @@ export function validateGrammar(v: unknown): { grammar?: Grammar; errors: string
   for (const n of names.slice(0, GRAMMAR_CAPS.states)) {
     const rules = (raw as Record<string, unknown>)[n];
     if (!Array.isArray(rules)) {
-      errors.push(`State ${n} must be a list of rules`);
+      errors.push(pluginSent(`State ${n}`, `a list of rules`));
       continue;
     }
     count += rules.length;
@@ -229,16 +230,16 @@ export function validateGrammar(v: unknown): { grammar?: Grammar; errors: string
   const g: Grammar = { states };
   const c = o.comments as { line?: unknown; block?: unknown } | undefined;
   if (c !== undefined) {
-    if (!c || typeof c !== "object") errors.push("comments must be an object");
+    if (!c || typeof c !== "object") errors.push(pluginSent("comments", "an object"));
     else {
-      if (c.line !== undefined && (typeof c.line !== "string" || !c.line || c.line.length > 10)) errors.push("comments.line must be up to 10 characters");
+      if (c.line !== undefined && (typeof c.line !== "string" || !c.line || c.line.length > 10)) errors.push(pluginSent("comments.line", "up to 10 characters"));
       const b = c.block;
-      if (b !== undefined && (!Array.isArray(b) || b.length !== 2 || !b.every((x) => typeof x === "string" && x && x.length <= 10))) errors.push('comments.block must be ["open", "close"]');
+      if (b !== undefined && (!Array.isArray(b) || b.length !== 2 || !b.every((x) => typeof x === "string" && x && x.length <= 10))) errors.push(pluginSent("comments.block", '["open", "close"]'));
       g.comments = { ...(typeof c.line === "string" ? { line: c.line } : {}), ...(Array.isArray(b) && b.length === 2 ? { block: { open: String(b[0]), close: String(b[1]) } } : {}) };
     }
   }
   if (o.closeBrackets !== undefined) {
-    if (!Array.isArray(o.closeBrackets) || o.closeBrackets.length > 10 || !o.closeBrackets.every((x) => typeof x === "string" && x.length === 1)) errors.push("closeBrackets must be up to 10 single characters");
+    if (!Array.isArray(o.closeBrackets) || o.closeBrackets.length > 10 || !o.closeBrackets.every((x) => typeof x === "string" && x.length === 1)) errors.push(pluginSent("closeBrackets", "up to 10 single characters"));
     else g.closeBrackets = o.closeBrackets as string[];
   }
   return errors.length ? { errors } : { grammar: g, errors };

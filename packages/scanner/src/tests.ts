@@ -1,3 +1,4 @@
+import { NOT_JSON, appSent, youGave } from "@pervidere/schema/say";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { type ChangedRunAnswer, isE2eRunner, isTestFile, pathMatches, type TestFile, type TestNode, type TestRunMode, type TestScope, type TestsInfo, type TestsState } from "@pervidere/schema/tests";
@@ -150,12 +151,12 @@ export const NO_LINKED = "No tests are linked to the changed files";
  * source files with no linked test: `unlinked`. Every file is checked against the project (pure).
  */
 export function planChanged(root: string, k: Known, files: unknown): { scope: TestScope; more: string[]; unlinked: string[] } | Answer {
-  if (!Array.isArray(files) || !files.length || files.length > MAX_SCOPE) return fail(400, `files: a list of 1 to ${MAX_SCOPE} paths`);
+  if (!Array.isArray(files) || !files.length || files.length > MAX_SCOPE) return fail(400, appSent(`files`, `a list of 1 to ${MAX_SCOPE} paths`));
   const tests: string[] = [];
   const unlinked: string[] = [];
   const known = new Map(k.info.files.filter((f) => !f.e2e).map((f) => [f.file, f]));
   for (const f of files) {
-    if (!relPathOk(root, f)) return fail(400, "files: relative paths inside the project");
+    if (!relPathOk(root, f)) return fail(400, appSent("files", "relative paths inside the project"));
     // a file deleted meanwhile has nothing to run
     if (!existsSync(join(root, f))) continue;
     if (isTestFile(f)) {
@@ -188,15 +189,15 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   const e2eWhy = e2eEntry ? (e2eEntry.why ?? "An end-to-end test: run it from its Playwright entry") : undefined;
   if (pkg.state !== "ready" || !pkg.can.run) return fail(400, pkg.why ?? `${pkg.runner} can't be run from here`);
   if (mode === "debug" && !pkg.can.debug) return fail(400, pkg.debugNote?.why ?? `${pkg.runner} can't be debugged from here`);
-  if (s.projects !== undefined && (!Array.isArray(s.projects) || s.projects.length > 20 || !s.projects.every((x) => typeof x === "string" && (pkg.can.browsers ?? []).some((b) => b.name === x)))) return fail(400, "projects: names of this entry's projects");
+  if (s.projects !== undefined && (!Array.isArray(s.projects) || s.projects.length > 20 || !s.projects.every((x) => typeof x === "string" && (pkg.can.browsers ?? []).some((b) => b.name === x)))) return fail(400, appSent("projects", "names of this entry's projects"));
   if (mode === "coverage") {
     if (!pkg.can.coverage) return fail(400, `${pkg.runner} can't measure coverage from here`);
     // F8: vitest without its coverage provider: nothing is spawned, the page shows the install command
     const cp = pkg.coverageProvider;
     if (pkg.runner === "vitest" && cp && !cp.installed) return fail(409, "coverage-provider", { provider: cp.name, package: pkg.dir, ...(cp.install ? { install: cp.install } : {}) });
   }
-  if (s.files !== undefined && (!Array.isArray(s.files) || s.files.length > MAX_SCOPE)) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
-  if (s.tests !== undefined && (!Array.isArray(s.tests) || s.tests.length > MAX_SCOPE)) return fail(400, `tests: a list of at most ${MAX_SCOPE}`);
+  if (s.files !== undefined && (!Array.isArray(s.files) || s.files.length > MAX_SCOPE)) return fail(400, appSent(`files`, `a list of at most ${MAX_SCOPE}`));
+  if (s.tests !== undefined && (!Array.isArray(s.tests) || s.tests.length > MAX_SCOPE)) return fail(400, appSent(`tests`, `a list of at most ${MAX_SCOPE}`));
   const e2eFile = (f: string) => k.info.files.some((x) => x.file === f && x.package === pkg.dir && x.e2e);
   const mine = new Map(k.info.files.filter((f) => f.package === pkg.dir && !!f.e2e === isE2eRunner(pkg.runner)).map((f) => [f.file, f]));
   const nodes = new Map<string, Walked & { file: TestFile }>();
@@ -232,7 +233,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
   } else if (s.files?.length) {
     files = [];
     for (const f of s.files) {
-      if (!relPathOk(root, f)) return fail(400, "files: relative paths inside the project");
+      if (!relPathOk(root, f)) return fail(400, appSent("files", "relative paths inside the project"));
       if (!mine.has(f)) return fail(400, e2eFile(f) && e2eWhy ? e2eWhy : NOT_TEST);
       if (!files.includes(f)) files.push(f);
     }
@@ -281,7 +282,7 @@ export function planRun(root: string, k: Known, scope: unknown, mode: TestRunMod
     if (mode === "coverage") {
       const c = cfg?.coverage;
       const src = c && c !== "missing" && c !== "lcov" ? join(pkg.abs, c) : c === "lcov" ? join(pkg.abs, "coverage.fake.lcov") : undefined;
-      if (src && !isInside(pkg.abs, src)) return fail(400, "The fake coverage file must be inside its package");
+      if (src && !isInside(pkg.abs, src)) return fail(400, "The fake coverage file is outside its package. Put it inside the package folder and run again.");
       run.plan.coverage = c === "missing" ? { kind: "missing", pkgDir: pkg.abs } : c === "lcov" ? { kind: "lcov", source: src, pkgDir: pkg.abs } : src ? { kind: "json", source: src, pkgDir: pkg.abs } : { kind: "missing", pkgDir: pkg.abs };
     }
   }
@@ -335,7 +336,7 @@ export function testsGate(sub: string, method: string | undefined, contentType: 
   if (GET_ROUTES.has(sub)) return method !== "GET" ? fail(405, "GET only") : undefined;
   if (!POST_ROUTES.has(sub)) return fail(404, "not found");
   if (method !== "POST") return fail(405, "POST only");
-  if (!contentType.startsWith("application/json")) return fail(415, "Content-Type must be application/json");
+  if (!contentType.startsWith("application/json")) return fail(415, NOT_JSON);
   return undefined;
 }
 
@@ -366,7 +367,7 @@ export async function testsRequest(sub: string, method: string | undefined, para
   if (sub.startsWith("/coverage")) return coveragePost(sub, root, body, ctx);
   if (sub === "/run" || sub === "/run-changed") {
     const mode = body.mode ?? "run";
-    if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, "mode: run, debug or coverage");
+    if (mode !== "run" && mode !== "debug" && mode !== "coverage") return fail(400, appSent("mode", "run, debug or coverage"));
     // watch mode (spec test-watch F4): only "watch", only on run-changed, never a debug run
     const trigger = body.trigger;
     if (trigger !== undefined && (trigger !== "watch" || sub !== "/run-changed" || mode === "debug")) return fail(400, 'trigger: "watch" on run-changed (run or coverage) only');
@@ -454,7 +455,7 @@ function coverageGet(sub: string, root: string, params: URLSearchParams, ctx: Te
     return { status: 200, body: coverageSummary(ctx.dataDir, root, snap) };
   }
   const file = params.get("file");
-  if (!relPathOk(root, file)) return fail(400, "file: a relative path inside the project");
+  if (!relPathOk(root, file)) return fail(400, appSent("file", "a relative path inside the project"));
   const fc = fileCoverage(ctx.dataDir, root, file, snap ?? undefined);
   return fc ? { status: 200, body: fc } : fail(404, "No coverage for this file in that run");
 }
@@ -462,10 +463,10 @@ function coverageGet(sub: string, root: string, params: URLSearchParams, ctx: Te
 function coveragePost(sub: string, root: string, body: Record<string, unknown>, ctx: TestsContext): Answer {
   if (sub === "/coverage/files") {
     const files = body.files;
-    if (!Array.isArray(files) || files.length > MAX_SCOPE) return fail(400, `files: a list of at most ${MAX_SCOPE}`);
-    if (!files.every((f) => relPathOk(root, f))) return fail(400, "files: relative paths inside the project");
+    if (!Array.isArray(files) || files.length > MAX_SCOPE) return fail(400, appSent(`files`, `a list of at most ${MAX_SCOPE}`));
+    if (!files.every((f) => relPathOk(root, f))) return fail(400, appSent("files", "relative paths inside the project"));
     if (body.snapshot !== undefined && !snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
-    if (body.raw !== undefined && typeof body.raw !== "boolean") return fail(400, "raw: true or false");
+    if (body.raw !== undefined && typeof body.raw !== "boolean") return fail(400, appSent("raw", "true or false"));
     const out = (files as string[]).flatMap((f) => fileCoverage(ctx.dataDir, root, f, body.snapshot as string | undefined, body.raw === true) ?? []);
     return { status: 200, body: out };
   }
@@ -473,7 +474,7 @@ function coveragePost(sub: string, root: string, body: Record<string, unknown>, 
     if (!snapshotOk(root, body.snapshot, ctx)) return fail(400, BAD_SNAPSHOT);
     const name = body.name;
     // oxlint-disable-next-line no-control-regex -- refusing control characters
-    if (name !== null && (typeof name !== "string" || !name.trim() || name.length > 40 || /[\x00-\x1f\x7f]/.test(name))) return fail(400, "name: 1 to 40 characters, no control characters, or null");
+    if (name !== null && (typeof name !== "string" || !name.trim() || name.length > 40 || /[\x00-\x1f\x7f]/.test(name))) return fail(400, youGave("The name", "1 to 40 characters, no control characters, or null"));
     const r = pinCoverage(ctx.dataDir, root, body.snapshot, name === null ? null : (name as string).trim());
     return "error" in r ? fail(400, r.error) : { status: 200, body: r };
   }

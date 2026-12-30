@@ -7,7 +7,7 @@ import { openClassic } from "../../lib/claudeLite.ts";
 import { groups, I } from "../menus/menuParts.ts";
 import { itemEntries } from "./conversationMenu.tsx";
 
-/* The right-click menus of Claude's lite mode: the floating box (and its step chip), a bubble. */
+/* The right-click menus of Claude's dock mode: the floating box (and its step chip), a bubble. */
 
 const full: MenuEntry = { type: "item", value: "classic", label: "Open the full conversation", icon: <IconDetailsOpen size={I} />, onSelect: openClassic };
 

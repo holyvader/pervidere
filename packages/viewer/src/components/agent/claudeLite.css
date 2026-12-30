@@ -1,4 +1,4 @@
-/* Claude's lite mode (ClaudeLite.tsx): the message box and its bubbles over the main area */
+/* Claude's dock mode (ClaudeLite.tsx): the message box and its bubbles over the main area */
 .pv-lite { position: absolute; left: 0; right: 0; z-index: 10; padding: 0 16px; pointer-events: none; }
 .pv-lite__all { display: flex; flex-direction: column; align-items: center; }
 .pv-lite__log { width: 600px; max-width: 100%; display: flex; flex-direction: column; }
@@ -20,8 +20,13 @@
 .pv-lite__box[data-small] .pv-lite__pill { min-height: 42px; padding: 2px 4px; cursor: text; }
 /* (an empty box is sized by its placeholder: it stays on one line) */
 .pv-lite__box[data-small] textarea { white-space: nowrap; overflow: hidden; max-height: 36px; cursor: text; }
-.pv-lite__extras { margin-bottom: 8px; padding: 10px 12px 2px; border: 1px solid var(--chakra-colors-border); border-radius: 16px; background: var(--chakra-colors-bg-panel); }
-.pv-lite__extras:empty { display: none; }
+/* what goes along with a message, straight over the editor: no frame around it, so each part has a background of its own
+   and the space beside them stays the editor's */
+.pv-lite__extras { display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+.pv-lite__extras > * { max-width: 100%; pointer-events: auto; }
+.pv-lite__extras > .pv-include:not(:hover) { background-color: var(--chakra-colors-bg-panel); }
+.pv-lite__extras > .pv-include[aria-pressed="true"] { background: linear-gradient(var(--chakra-colors-selection-row-bg) 0 0) var(--chakra-colors-bg-panel); }
+.pv-lite__extras > [role="note"] { padding: 2px 8px; border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-panel); }
 /* the end of a file can be scrolled above the box */
 [data-lite-mode] .pv-workbench__editor .cm-content { padding-bottom: 96px; }
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,7 @@
 import { EASE, motionMs } from "@pervidere/design-system";
 
 /*
- * What's new in the conversation fades in (Bart, 2026-12-23), as it does in lite mode. It watches what
+ * What's new in the conversation fades in (Bart, 2026-12-23), as it does in dock mode. It watches what
  * lands in the page rather than the items, so whatever is there when the conversation opens stays
  * still, and a row that only changes (the streamed answer getting its next words) never fades again.
  */

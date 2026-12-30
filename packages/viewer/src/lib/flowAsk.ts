@@ -13,7 +13,7 @@ import { useExplorer } from "../store.ts";
 /*
  * What a flow asks, right over the message box until it's answered (components/agent/FlowAsk.tsx,
  * contract IDE-74): the chat's own flow, or a run outside the chats (another chat's flow asks there). A decision takes what's written in
- * the box as what should change; a permission has its own buttons. In lite mode, or with the chat
+ * the box as what should change; a permission has its own buttons. In dock mode, or with the chat
  * closed, the top bar's card has it (lib/flowPill.ts).
  */
 

@@ -16,7 +16,7 @@ export interface BoxNow {
   taken: boolean;
   /** Files or elements are attached: the message is about those. */
   attached: boolean;
-  /** Lite mode's box at rest. */
+  /** Dock mode's box at rest. */
   small: boolean;
 }
 

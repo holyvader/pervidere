@@ -627,7 +627,7 @@ export function App() {
               {inGit && <Notice />}
             </Box>
           )}
-          {/* Claude's lite mode: its message box over whichever main view */}
+          {/* Claude's dock mode: its message box over whichever main view */}
           {lite && aiOn && snapshot && !loading && (
             <ErrorBoundary area={ai} kind="panel" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.agent}>
               <ClaudeLite />

@@ -18,6 +18,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   - A view opens where it lives, so the one you keep below stays while you switch the top. The rails keep every icon when a panel is folded; a half-filled hexagon says which view is on top and which below.
   - The right panel works as the left one: a title over its view in place of the tabs, and its icon rail stays at the window's edge to switch views. Its Split button is gone (a split you had is kept: its lower view now lives in Right bottom), and the Projects list has the collapse button too.
 
+## 0.8.145
+- Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
+  The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.
+  What goes along with your message (the file you point at, attachments) sits straight over the editor.
+
 ## 0.8.144
 - New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
   Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
